@@ -42,6 +42,10 @@
 .card-hlink:hover { text-decoration: underline; }
 .card-hlink + .card-t { margin-left: 8px; }
 /* The share beside a hero's unit (Delivered's 67%): as loud as the number reads, not the unit's grey. */
+/* A short line beside a hero's number (a past round's "3 left undelivered"), on its own line under the unit. */
+.card-big .card-big-aside { display: block; font-size: 13px; font-weight: 500; color: var(--muted-foreground); margin-top: 2px; }
+/* The state's first word as a small tag; it never wraps out of its cell. */
+.cards .card-table .card-chip { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; line-height: 17px; font-weight: 600; white-space: nowrap; vertical-align: 1px; }
 .card-big .card-pct { font-size: 1.7em; font-weight: 700; color: var(--foreground); }
 .card-t::after { content: ' ›'; color: var(--color-info, #6cb4ff); font-size: 14px; }
 .card-src { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; border: 1px dashed var(--cs-line-2); border-radius: 99px; padding: 0 5px; line-height: 14px; }

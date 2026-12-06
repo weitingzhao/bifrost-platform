@@ -45,7 +45,7 @@ export type CardGroup = { /** Unique within its section (two mixed groups may sh
 
 /** One cell of a card's table: words, the state mark beside them, hatched (a state told apart by shape, not hue), or a
  *  field the reads do not carry yet (drawn dashed, "not measured · <field>"). */
-export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?: boolean; owed?: boolean; muted?: boolean; href?: string; /** A mark drawn as its text in the mark's colour, no dot (the punch list's tick). */ tick?: boolean; /** An empty box drawn by the stylesheet at the tick's size; the text stays for the text face. */ box?: boolean }
+export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?: boolean; owed?: boolean; muted?: boolean; href?: string; /** A mark drawn as its text in the mark's colour, no dot (the punch list's tick). */ tick?: boolean; /** An empty box drawn by the stylesheet at the tick's size; the text stays for the text face. */ box?: boolean; /** The text's first word drawn as a small tag in a design-system role; the rest in the secondary colour. */ chip?: { role: 'success' | 'danger' | 'warning' | 'neutral'; word: string } }
 /** A table under the hero's number: one row per thing it counts (a close condition), its columns named once. */
 export type CardTable = {
   columns: string[]
@@ -67,7 +67,7 @@ export type CardSummary = {
   at: string | null
   every: string
   /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
-  main: { value: string; unit: string; pct?: string }
+  main: { value: string; unit: string; pct?: string; /** A short line beside the number (a past round's "3 left undelivered"). */ aside?: string }
   say: string
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
   link?: { text: string; href: string; title?: string }
@@ -116,7 +116,7 @@ export function sizeOf(c: CardSummary): CardSize {
 
 /** The card in one line of text (as=text, get_brief): the same four things the card draws. */
 export function cardText(c: CardSummary): string {
-  const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
+  const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
   const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
   const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
   const table = c.table ? c.table.rows.map(r => `\n  ${r.cells.map(x => (x.owed ? `not measured · ${x.text}` : x.text)).join(' | ')}`).join('') : ''

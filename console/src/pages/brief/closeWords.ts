@@ -43,6 +43,17 @@ export function deliveryStateOf(f: MovingFacts, stage?: string | null): Delivery
   return { delivered: false, text: 'not started', rank: 1 }
 }
 
+/** The state's first word as a small tag in a design-system role (CoS m_01M96C3P2G): on PROD success, blocked danger,
+ *  waits on warning, not started neutral; any other state is plain text. The ✓ and the empty box still say it. */
+export type ToneRole = 'success' | 'danger' | 'warning' | 'neutral'
+export function toneOf(state: string): { role: ToneRole; word: string } | null {
+  if (state === 'on PROD' || state.startsWith('on PROD ·')) return { role: 'success', word: 'on PROD' }
+  if (state.startsWith('blocked')) return { role: 'danger', word: 'blocked' }
+  if (state.startsWith('waits on')) return { role: 'warning', word: 'waits on' }
+  if (state.startsWith('not started')) return { role: 'neutral', word: 'not started' }
+  return null
+}
+
 /** Observations' states, one per standard. */
 export const EFFECT_WORDS: { kind: EffectKind; word: string; means: string }[] = [
   { kind: 'met', word: 'met', means: 'its reading meets the target, or the audit concluded it does' },

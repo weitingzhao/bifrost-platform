@@ -347,10 +347,76 @@ describe('pm-view: Delivered for a past round', () => {
     const c = past()
     expect(c.name).toBe('Delivered')
     expect(c.table!.rows.map(r => r.id)).toEqual(['i-I9'])
-    expect(c.side!.join(' ')).toContain('R1 closed')
+    expect(c.side!.join(' ')).toContain('R1 ended')
     expect(c.main).toEqual({ value: '1 of 1', unit: 'on PROD', pct: '100%' })
     expect(c.say).not.toContain('ticked')
   })
+})
+
+// CoS m_01M96C3P2G (2026-12-06, additions to m_01M963PTXW): a past round "ended", not "closed"; the number says how many
+// left undelivered; each undelivered row says where it went, only as its stay in the ledger reads; the state's first
+// word is a role-coloured tag. Fixture: R1 also held I12 (carried to R2), I30 (dropped), I31 (moved out of rounds) and
+// I32 (no stay for R1: not measured).
+describe('pm-view: a past round ended, and where its undelivered items went', () => {
+  const ledger = () => {
+    const l = base(served())
+    const r1 = l.rounds![0] as unknown as Record<string, unknown>
+    r1.items = [`${L}/I9`, `${L}/I12`, `${L}/I30`, `${L}/I31`, `${L}/I32`]
+    for (const e of l.items!) if (e.id.endsWith('/I12')) e.rounds = [{ round: R1, joined_at: '2026-12-05T01:00:00Z', outcome: 'carried', to: R2 } as never, stay(R2, 'in_round') as never]
+    l.items!.push(item('I30', { round: null as never, rounds: [stay(R1, 'dropped')] as never }))
+    l.items!.push(item('I31', { round: null as never, rounds: [stay(R1, 'left')] as never }))
+    l.items!.push(item('I32', { round: null as never, rounds: [] as never }))
+    return l
+  }
+  const c = () => byId(cards(ledger(), 'R1'), 'plan-conclusion')
+  const state = (id: string) => c().table!.rows.find(r => r.id === `i-${id}`)!.cells[2]
+  it('says ended and its date, never closed', () => {
+    const k = c()
+    expect(k.scope).toBe('G2 › R1 · ended Dec 5')
+    expect(cardText(k)).not.toMatch(/closed/)
+    expect(k.side!.join(' ')).toContain('R1 ended Dec 5, 3:28 AM CT')
+  })
+  it('counts every item the round held, and says how many left undelivered', () => {
+    expect(c().main).toEqual({ value: '1 of 5', unit: 'on PROD', pct: '20%', aside: '4 left undelivered' })
+  })
+  it('writes where each undelivered item went, as its stay reads', () => {
+    expect(state('I12').text).toBe('not started · carried to R2')
+    expect(state('I30').text).toBe('not started · dropped')
+    expect(state('I31').text).toBe('not started · moved out of rounds')
+    expect(state('I32').text).toBe('not started · where it went: not measured')
+  })
+  // Negative control: a delivered item of the past round carries no destination.
+  it('adds no destination to an item on PROD', () => {
+    expect(state('I9').text).toBe('on PROD')
+  })
+  // Negative control: the current round has no aside and no destinations.
+  it('keeps the current round as it was', () => {
+    const k = byId(cards(ledger()), 'plan-conclusion')
+    expect(k.main.aside).toBeUndefined()
+    expect(k.table!.rows.some(r => / · (carried|dropped|moved out)/.test(r.cells[2]?.text ?? ''))).toBe(false)
+  })
+  it('draws the first word as a tag in its role and the rest in the secondary colour', () => {
+    expect(state('I9').chip).toEqual({ role: 'success', word: 'on PROD' })
+    expect(state('I30').chip).toEqual({ role: 'neutral', word: 'not started' })
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [c()] }))
+    expect(html).toContain('<span class="card-chip bg-success/15 text-success">on PROD</span>')
+    expect(html).toContain('<span class="card-chip bg-muted text-muted-foreground">not started</span><span class="text-muted-foreground"> · dropped</span>')
+    expect(html).not.toMatch(/#[0-9a-f]{3,6}\b/i)
+  })
+})
+
+// CoS m_01M96C3P2G: the four tags, one each; any other state (1 of 3 commits on PROD) is plain text.
+describe('pm-view: state tags, one case each', () => {
+  const cellOf = (over: Record<string, unknown>) => {
+    const l = base(served(false))
+    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, over)
+    return byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === 'i-I12')!.cells[2]
+  }
+  it('blocked in danger', () => expect(cellOf({ status: 'boundary', waiting_on: '8-3-metrics' }).chip).toEqual({ role: 'danger', word: 'blocked' }))
+  it('waits on in warning', () => expect(cellOf({ status: 'pending', progress: { done: 18, total: 18 }, delivered_by: ['8-3-metrics/I9'], status_reason: 'delivered by 1 items: 1 pending' }).chip).toEqual({ role: 'warning', word: 'waits on' }))
+  it('not started in neutral', () => expect(cellOf({ status: 'unknown' }).chip).toEqual({ role: 'neutral', word: 'not started' }))
+  // Negative control: a state none of the four names gets no tag.
+  it('no tag for k of n commits on PROD', () => expect(cellOf({ progress: { done: 1, total: 3 } }).chip).toBeUndefined())
 })
 
 // 2026-12-06, platform 4f098031 (stage verify_overdue): the ledger leaves an item past verify_due out of its verifying

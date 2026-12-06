@@ -28,10 +28,15 @@ function Head({ c, small }: { c: CardSummary; small?: boolean }) {
   )
 }
 
+// Literal class names, so the stylesheet build sees each role (design-system role colours, never a hex here).
+const CHIP_CLASS: Record<'success' | 'danger' | 'warning' | 'neutral', string> = {
+  success: 'bg-success/15 text-success', danger: 'bg-danger/15 text-danger', warning: 'bg-warning/15 text-warning', neutral: 'bg-muted text-muted-foreground',
+}
+
 function Big({ c }: { c: CardSummary }) {
   return (
     <a className="card-big" href={c.href} data-state={c.state}>
-      {c.main.value}{c.main.unit ? <small>{c.main.unit}{c.main.pct ? <> · <b className="card-pct">{c.main.pct}</b></> : null}</small> : null}
+      {c.main.value}{c.main.unit ? <small>{c.main.unit}{c.main.pct ? <> · <b className="card-pct">{c.main.pct}</b></> : null}</small> : null}{c.main.aside ? <small className="card-big-aside">{c.main.aside}</small> : null}
     </a>
   )
 }
@@ -306,7 +311,7 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
         ) : (
           <tr key={r.id}>
             {r.cells.map((x, i) => {
-              const inner = x.box ? <span className="card-box" role="img" aria-label={x.title ?? 'not yet'} /> : x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
+              const inner = x.box ? <span className="card-box" role="img" aria-label={x.title ?? 'not yet'} /> : x.chip && x.text.startsWith(x.chip.word) ? <><span className={`card-chip ${CHIP_CLASS[x.chip.role]}`}>{x.chip.word}</span><span className="text-muted-foreground">{x.text.slice(x.chip.word.length)}</span></> : x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
               return (
                 <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-tick={x.tick ? '' : undefined} data-box={x.box ? '' : undefined} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined}>
                   {x.href ? <a href={x.href}>{inner}</a> : inner}

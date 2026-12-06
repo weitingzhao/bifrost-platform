@@ -503,7 +503,19 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const observations = obsRounds.length ? [...obsById.values()] : null
   const pickedPast = scope?.kind === 'round' && scope.state === 'past' && !scope.implicit ? scope : null
   const closing = {
-    past: pickedPast ? { id: pickedPast.id, started: allRounds.find(r => r.id === pickedPast.full)?.started ?? null, ended: allRounds.find(r => r.id === pickedPast.full)?.ended ?? null, conditions: pickedPast.conditions.map(c => conditionOf(c)) } : null,
+    // A past round's list: every item it held (task m_01M963PTXW), each with how it left the round, from its stay.
+    past: pickedPast ? (() => {
+      const r = allRounds.find(x => x.id === pickedPast.full)
+      const leftOf = (id: string): Pick<MovingFacts, 'left'> => {
+        const e = entryByShort.get(id)
+        const st = e?.rounds?.find(x => x.round === pickedPast.full)
+        return { left: st ? { outcome: st.outcome ?? 'unread', to: st.to ? short(st.to) : null } : null }
+      }
+      const conditions = pickedPast.conditions.map(c => conditionOf(c)).map(c => ({ ...c, facts: (c.facts ?? []).map(f => ({ ...f, ...leftOf(f.id) })) }))
+      const moving = new Set(conditions.flatMap(c => c.facts.map(f => f.id)))
+      const items = (r?.items ?? []).map(short).filter(id => !moving.has(id)).map(id => ({ ...factsOf(id, { id: '', status: 'unknown', reason: '', items: [] } as unknown as RoundCondition), ...leftOf(id) }))
+      return { id: pickedPast.id, started: r?.started ?? null, ended: r?.ended ?? null, conditions, items }
+    })() : null,
     started: goingOn ? allRounds.find(r => r.id === goingOn.full)?.started ?? null : null,
     round: goingOn ? (goingOn.implicit && goalId ? short(goalId) : goingOn.id) : null, items: lacking, groups: nowGroups,
     expectedClose: goingOn ? allRounds.find(r => r.id === goingOn.full)?.expected_close ?? null : null,

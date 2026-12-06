@@ -206,7 +206,9 @@ export type LinePlanView = {
     /** The round's expected close (the line's word in the ledger), and whether the ledger serves items' stage. */
     expectedClose?: string | null; stageServed?: boolean
     /** A past round picked: its standards as they stand now and when it closed; Closes when reads it (impl-brief §8). */
-    past?: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[] } | null
+    past?: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[]
+      /** The round's items that move none of its standards, each with how it left the round. */
+      items?: MovingFacts[] } | null
     /** When the round going on started (its timeline's left end). */
     started?: string | null
     /** What the round lacks, by state (lineBlocks NOW_GROUPS order), longest stopped first; empty groups left out. */
@@ -276,6 +278,9 @@ export type MovingFacts = {
   by?: string[]
   /** The audit concluded it short of reached, and where its conclusion is. Absent: no such conclusion. */
   audit?: { verdict: 'partly' | 'not met'; ref: string | null }
+  /** A past round's item: how it left that round (its stay's outcome, and the round it was carried to). null: the
+   *  ledger serves no stay of it in that round. Absent: not a past round's item. */
+  left?: { outcome: string; to: string | null } | null
 }
 export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Each item in movedBy, as served. */ facts?: MovingFacts[]; /** Items whose standards name it, open first. */ movedBy?: string[]; /** Of those, the ones the ledger reads closed. */ closedBy?: string[]; /** The standard's expected date and the round it was put off to (the ledger's, when written). */ expectedBy?: string | null; deferredTo?: string | null }
 export type PlanVerifying = { id: string; title: string; round: string | null; shippedAt: string | null; verifyDue: string | null; reason: string; standards: string[]; /** Past verify_due with its standard unmet: the ledger reads it warn. */ warn: boolean }

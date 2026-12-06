@@ -13,7 +13,7 @@ import { agoMinutes } from './lineBlocks'
 import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, PlanVerifying } from './planView'
 import type { PlanOrder } from './briefSpec'
 import { owedObservations } from './owedBlocks'
-import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf } from './closeWords'
+import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, toneOf } from './closeWords'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
@@ -352,18 +352,21 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
    *  commit is on PROD, an empty box until then. Delivery words only: whether the work holds once live is the owed
    *  page's, behind the verify link. A timeline from the round's start to its expected close carries today and each
    *  row's until. A past round reads the items it closed on, as they stand now. */
-  const closesWhen = (past: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[] } | null = null): CardSummary => {
+  const closesWhen = (past: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[]; items?: MovingFacts[] } | null = null): CardSummary => {
     const cl = v.now!.closing
     const conditions = past ? past.conditions : conditionsNow
     const round = past ? past.id : roundNow
-    type Row = { id: string; line: string | null; title: string; d: DeliveryState; until: string | null; item: PlanItem | null | undefined; party: string; moves: string[]; /** Accepted by the audit: absent when the ledger does not serve it. */ acceptedAt?: string | null }
+    type Row = { id: string; line: string | null; title: string; d: DeliveryState; until: string | null; item: PlanItem | null | undefined; party: string; moves: string[]; /** Accepted by the audit: absent when the ledger does not serve it. */ acceptedAt?: string | null; /** A past round's item: how it left the round. */ left?: MovingFacts['left'] }
     const byId = new Map<string, Row>()
-    for (const c of conditions) for (const f of c.facts ?? []) {
+    const addFacts = (f: MovingFacts, std: string | null) => {
       const had = byId.get(f.id)
-      if (had) { had.moves.push(c.id); continue }
+      if (had) { if (std) had.moves.push(std); return }
       const item = rowById.get(f.id)?.item
-      byId.set(f.id, { id: f.id, line: f.line, title: f.title, d: deliveryStateOf(f, item?.stage?.text ?? null), until: f.until, item, party: punchParty(f, ctx.line), moves: [c.id], ...('acceptedAt' in f ? { acceptedAt: f.acceptedAt } : {}) })
+      byId.set(f.id, { id: f.id, line: f.line, title: f.title, d: deliveryStateOf(f, item?.stage?.text ?? null), until: f.until, item, party: punchParty(f, ctx.line), moves: std ? [std] : [], ...('acceptedAt' in f ? { acceptedAt: f.acceptedAt } : {}), ...('left' in f ? { left: f.left } : {}) })
     }
+    for (const c of conditions) for (const f of c.facts ?? []) addFacts(f, c.id)
+    // A past round's items that move none of its standards (the current round's come from its rows below).
+    for (const f of past?.items ?? []) addFacts(f, null)
     // The round's own items that move none of its standards are on the list all the same: delivery counts every item
     // of the round. The current round only; a past round's list is what it closed on.
     if (!past) for (const r of rows) {
@@ -395,10 +398,24 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       : { text: '–', muted: true }
     // The empty box is drawn by the stylesheet at the tick's size (data-box); its text stays for the text face.
     const tickCell = (on: boolean): CardTableCell => (on ? { text: '✓', mark: 'done', title: 'on PROD', tick: true } : { text: '☐', title: 'not on PROD yet', tick: true, box: true })
+    // Where a past round's undelivered item went, as its stay says; the page infers none.
+    const LEFT_WORD: Record<string, string> = { dropped: 'dropped', left: 'moved out of rounds', open: 'left open' }
+    const wentOf = (r: Row): string | null => {
+      if (!past || r.d.delivered) return null
+      if (!r.left) return 'where it went: not measured'
+      if (r.left.outcome === 'carried') return `carried to ${r.left.to ?? '(round not served)'}`
+      return LEFT_WORD[r.left.outcome] ?? 'where it went: not measured'
+    }
+    const stateCell = (r: Row): CardTableCell => {
+      const went = wentOf(r)
+      const text = `${r.d.text}${went ? ` · ${went}` : ''}`
+      const tone = toneOf(r.d.text)
+      return { text, title: r.d.title ? `${r.d.title}${went ? ` · ${went}` : ''}` : text, ...(tone ? { chip: { role: tone.role, word: tone.word } } : {}) }
+    }
     const cellsOf = (r: Row) => [
       tickCell(r.d.delivered),
       { text: `${r.id} ${clip(shortTitle(r.title), 40)}`, title: `${r.line ? `${r.line}/` : ''}${r.id} ${r.title}${r.moves.length ? ` · moves ${r.moves.join(', ')}` : ''}`, ...(itemHref(r.id) ? { href: itemHref(r.id) } : {}) },
-      { text: r.d.text, title: r.d.title ?? r.d.text },
+      stateCell(r),
       untilCell(r.until, r.item),
     ] as CardTableCell[]
     const tally = (rs: Row[]) => `${rs.filter(r => r.d.delivered).length} of ${rs.length} on PROD`
@@ -421,12 +438,13 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const start = past?.started ?? cl.started ?? null
     const end = past?.ended ?? cl.expectedClose ?? null
     return card('plan-conclusion', {
-      name: 'Delivered', size: 'hero', ...(past ? { scope: `${where} · closed` } : {}),
-      main: { value: `${nd} of ${n}`, unit: 'on PROD', ...(n ? { pct: `${Math.round((nd / n) * 100)}%` } : {}) },
-      say: `${round}${past ? ` closed${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${nd} of ${n} items on PROD`,
+      // A past round says when it ended, not "closed": its number may be short of all (CoS m_01M96C3P2G).
+      name: 'Delivered', size: 'hero', ...(past ? { scope: `${where} · ${past.ended ? `ended ${dayCT(past.ended)}` : 'ended: when not served'}` } : {}),
+      main: { value: `${nd} of ${n}`, unit: 'on PROD', ...(n ? { pct: `${Math.round((nd / n) * 100)}%` } : {}), ...(past && n - nd > 0 ? { aside: `${n - nd} left undelivered` } : {}) },
+      say: `${round}${past ? ` ended${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${nd} of ${n} items on PROD`,
       link: { text: verifyPct != null ? `verify ${verifyPct}% ›` : 'verify ›', href: `#brief?preset=owed&line=${encodeURIComponent(ctx.line)}`, title: 'of the items on PROD, how many hold once live: the owed page' },
       side: [
-        ...(past ? [past.ended ? `${round} closed ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it closed is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
+        ...(past ? [past.ended ? `${round} ended ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it ended is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
         ...conditions.filter(c => c.deferredTo).map(c => `${c.id} goes to ${c.deferredTo!.slice(c.deferredTo!.lastIndexOf('/') + 1)}`),
       ],
       owed: cl.expectedClose || past ? [] : ['round.expected_close'],
