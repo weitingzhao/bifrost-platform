@@ -58,6 +58,31 @@ export function briefPageUrl(address: string, health: unknown, env: NodeJS.Proce
   return address
 }
 
+let loaded: Promise<SpecModule & TextModule> | undefined
+
+/**
+ * The Console's brief modules, loaded once per process. The Console's sources are TypeScript with extension-less
+ * imports; this server may run prebuilt under plain node (supervisor.ts serverBundle), so they load through tsx on
+ * demand rather than through the process's loader. Each tsImport registers one more tsx loader, and on Node 20/22
+ * the stacked loaders made every later call slower until one never finished (12-06, about 140 s a call in
+ * node:22-slim), so the load happens once, not per call. A failed load is not kept, so the next call tries again.
+ */
+function briefModules(): Promise<SpecModule & TextModule> {
+  loaded ??= (async () => {
+    // A computed specifier, so the type-checker does not follow it into the Console's sources.
+    const specUrl = new URL('briefSpec.ts', BRIEF_MODULES).href
+    const textUrl = new URL('briefText.ts', BRIEF_MODULES).href
+    const { tsImport } = await import('tsx/esm/api')
+    const spec = (await tsImport(specUrl, import.meta.url)) as SpecModule
+    const text = (await tsImport(textUrl, import.meta.url)) as TextModule
+    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform }
+  })().catch((err) => {
+    loaded = undefined
+    throw err
+  })
+  return loaded
+}
+
 export async function briefText(
   args: BriefArgs,
   get: (path: string) => Promise<unknown>,
@@ -66,14 +91,7 @@ export async function briefText(
   getViewed?: (path: string, view: string) => Promise<unknown>,
   git: Git = checkoutGit(),
 ): Promise<string> {
-  // A computed specifier, so the type-checker does not follow it into the Console's sources.
-  const specUrl = new URL('briefSpec.ts', BRIEF_MODULES).href
-  const textUrl = new URL('briefText.ts', BRIEF_MODULES).href
-  // The Console's sources are TypeScript with extension-less imports; this server may run prebuilt under plain node
-  // (supervisor.ts serverBundle), so they load through tsx on demand rather than through the process's loader.
-  const { tsImport } = await import('tsx/esm/api')
-  const { parseBriefHash } = (await tsImport(specUrl, import.meta.url)) as SpecModule
-  const { briefTextFromPlatform } = (await tsImport(textUrl, import.meta.url)) as TextModule
+  const { parseBriefHash, briefTextFromPlatform } = await briefModules()
   const address = briefAddress(args)
   const spec = parseBriefHash(address)
   // The one read that says this call viewed the brief as text, and which blocks (brief-use).
