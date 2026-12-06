@@ -35,9 +35,10 @@ func diskWriteMs(q, window string) string {
 // Prometheus can answer today: work waiting while capacity is idle, the
 // protected tiers being squeezed, the Agent host queueing, and how honest the
 // requests are. Utilisation is deliberately not one of them: high can mean
-// well used or crowded. The readings that cannot be measured yet (wall time
-// per kind of work, the GPU node, the Owner's interventions) are named on the
-// page, not faked here.
+// well used or crowded; the GPU rows are the exception, since the 4090 is
+// powered on for work and its use while on is the question (6-compute/G3).
+// The readings that cannot be measured yet (wall time per kind of work, the
+// Owner's interventions) are named on the page, not faked here.
 func Queries() []telemetry.QuerySpec {
 	w := computeWindow
 	fixed := func(q string) func(string) string { return func(string) string { return q } }
@@ -281,6 +282,48 @@ func Queries() []telemetry.QuerySpec {
 			Build: fixed(`count((sum by (namespace, pod, container) (kube_pod_container_resource_requests{resource="cpu",namespace!="cicd"})` +
 				` / on (namespace, pod, container) quantile_over_time(0.95, sum by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!="",namespace!="cicd"}[5m]))[` + w + `:5m])) >= 0.7 <= 1.5)` +
 				` / count(sum by (namespace, pod, container) (kube_pod_container_resource_requests{resource="cpu",namespace!="cicd"}))`),
+		},
+		// The 4090 (gpu-server) is on only while there is work: bifrost-gpu-metrics on :9835
+		// (card #870, 6-compute/I21) answers per scrape, and the series are absent while it is off.
+		{
+			ID:     "compute_gpu_hours_on",
+			Title:  "4090 hours powered on",
+			Unit:   "h",
+			Target: "a signal: on only while there is work",
+			Note:   "Hours the GPU readings answered over the window. The runner wakes the 4090 for work and powers it off after 30 idle minutes.",
+			Build:  fixed(`sum(sum_over_time(up{job="node-exporter-gpu"}[` + w + `:5m])) * 5 / 60`),
+		},
+		{
+			ID:     "compute_gpu_utilization_avg",
+			Title:  "4090 GPU busy while on, average",
+			Unit:   "ratio",
+			Target: "high while on",
+			Note:   "Share of time the GPU computed, averaged over the samples while it was on. Low means it is kept on waiting for work.",
+			Build:  fixed(`max(avg_over_time(bifrost_gpu_utilization_percent[` + w + `])) / 100`),
+		},
+		{
+			ID:     "compute_gpu_memory_used_p95",
+			Title:  "4090 VRAM in use while on, p95",
+			Unit:   "ratio",
+			Target: "a signal: near 1 means a larger model or context will not fit",
+			Note:   "Share of the 24 GB VRAM used, 95th percentile of the samples while on.",
+			Build:  fixed(`max(quantile_over_time(0.95, (bifrost_gpu_memory_used_mib / bifrost_gpu_memory_total_mib)[` + w + `:5m]))`),
+		},
+		{
+			ID:     "compute_gpu_temperature_max",
+			Title:  "4090 temperature, highest",
+			Unit:   "°C",
+			Target: "<= 83",
+			Note:   "Highest GPU temperature over the window.",
+			Build:  fixed(`max(max_over_time(bifrost_gpu_temperature_celsius[` + w + `]))`),
+		},
+		{
+			ID:     "compute_gpu_power_avg",
+			Title:  "4090 power draw while on, average",
+			Unit:   "W",
+			Target: "a signal, no target",
+			Note:   "Average board power over the samples while on; with hours on it gives the energy the 4090 used.",
+			Build:  fixed(`max(avg_over_time(bifrost_gpu_power_watts[` + w + `]))`),
 		},
 	}
 }
