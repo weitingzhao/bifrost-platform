@@ -114,6 +114,16 @@ describe('pm-view: Push today', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(c.exceptions.find(e => e.text.startsWith('I13'))!.text).toContain('verify past')
   })
+  // PROD 2026-12-06 03:13 CT, whole line: sixteen rows ran 355 px into a 156 px card. Three rows and a count of the rest.
+  it('keeps three rows and counts the rest on a fourth that opens the full list', () => {
+    const l = base(served())
+    for (const n of [50, 51, 52, 53]) l.items!.push(item(`I${n}`, { until: '2026-12-06T12:00:00Z' }))
+    const c = byId(cards(l), 'plan-push-today')
+    expect(c.main.value).toBe('6')
+    expect(c.exceptions).toHaveLength(4)
+    expect(c.exceptions[3]).toMatchObject({ text: '3 more to push', aside: 'all ›' })
+    expect(c.exceptions[3].href).toContain('b=plan-push-today')
+  })
   // Negative control of the case above: shipped, not yet past its verify date, so nobody is pushed for it.
   it('does not push a shipped item before its verify date', () => {
     const ledger = base(served(false))
@@ -272,7 +282,7 @@ describe('pm-view: provenance marks', () => {
   // Negative control: an until still ahead is the line's word (✎) and not stale (no △).
   it('marks an until still ahead with ✎ only', () => {
     const t = untilCell(withUntil('2026-12-06T16:00:00Z'))
-    expect(t).toBe('✎ to Dec 6')
+    expect(t).toBe('✎ Dec 6')
     expect(t).not.toContain('△')
   })
   it('draws no △ for commits after the wait: the page reads no commit times', () => {
@@ -421,6 +431,20 @@ describe('pm-view: who groups named by the head of the wait', () => {
 
 // 2026-12-06 PROD check by the UI CoS: the Who is idle dots wrote "working 3" and "free 4 · ring = letters waiting"
 // on one line of a 168-wide box and they drew over each other. Captions that do not fit share no line.
+// PROD 2026-12-06 03:13 CT at 390: the tick column drew a dot and its tick in 22 px and showed "..", and "today" sat on
+// the round's start date under the timeline.
+describe('pm-view: the punch list at a phone width', () => {
+  it('draws the tick in its colour without a dot', () => {
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [byId(cards(base(served())), 'plan-conclusion')] }))
+    expect(html).toMatch(/<td title="in progress" data-s="doing" data-tick="">○<\/td>/)
+  })
+  it('leaves out the start date when today sits on it, and keeps it otherwise (control)', () => {
+    const span = (now: string) => renderToStaticMarkup(createElement(CardGrid, { cards: [{ id: 'x', name: 'x', size: 'hero', main: { value: '1', unit: '' }, say: '', exceptions: [], chart: null, beside: { kind: 'span', start: '2026-12-05T09:00:00Z', end: '2026-12-10T06:00:00Z', now: Date.parse(now), marks: [] } } as never] }))
+    expect(span('2026-12-05T12:00:00Z')).not.toContain('>Dec 5<')
+    expect(span('2026-12-08T12:00:00Z')).toContain('>Dec 5<')
+  })
+})
+
 describe('cards: dot captions never overlap', () => {
   const dots = (right: string) => renderToStaticMarkup(createElement(CardGrid, { cards: [{ id: 'plan-idle', name: 'Who is idle', scope: 'whole line', size: 'm', main: { value: '4', unit: 'free of 7' }, say: '', exceptions: [], chart: { kind: 'dots', parts: Array.from({ length: 7 }, () => ({ key: 'todo', ring: false, title: '' })), left: 'working 3', right } } as never] }))
   it('puts a long right caption on its own line', () => {

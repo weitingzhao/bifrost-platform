@@ -264,9 +264,10 @@ function Span({ chart }: { chart: Extract<CardChart, { kind: 'span' }> }) {
       {chart.marks.map((m, i) => (
         <g key={i} data-s={m.key}><title>{m.title}</title><circle cx={at(Date.parse(m.at))} cy={12} r={4} className="card-fill" /></g>
       ))}
-      <text x={x0} y={34}>{d(a)}</text>
-      <text x={today} y={34} textAnchor="middle" className="card-v">today</text>
-      <text x={x1} y={34} textAnchor="end">{d(b)}</text>
+      {/* A date under the line gives way to today when they would overlap (PROD 12-06: "today" over "Dec 5"). */}
+      {today - x0 > 44 ? <text x={x0} y={34}>{d(a)}</text> : null}
+      <text x={Math.min(Math.max(today, x0 + 15), x1 - 15)} y={34} textAnchor="middle" className="card-v">today</text>
+      {x1 - today > 44 ? <text x={x1} y={34} textAnchor="end">{d(b)}</text> : null}
     </svg>
   )
 }
@@ -304,9 +305,9 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
         ) : (
           <tr key={r.id}>
             {r.cells.map((x, i) => {
-              const inner = x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
+              const inner = x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
               return (
-                <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined}>
+                <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-tick={x.tick ? '' : undefined} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined}>
                   {x.href ? <a href={x.href}>{inner}</a> : inner}
                 </td>
               )

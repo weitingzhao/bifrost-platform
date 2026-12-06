@@ -230,6 +230,7 @@
   .cards > .card[data-size=hero][data-rows] { grid-row: var(--hero-rows); }
 }
 .cards .card-table[data-cols="4"] td { padding-top: 2px; padding-bottom: 2px; }
+.cards .card-table td[data-tick] { color: var(--c); text-overflow: clip; }
 .cards .card-table[data-cols="4"] tr.card-table-g th { padding-top: 6px; padding-bottom: 2px; }
 
 /* Fields the reads do not carry yet: dashed, never a 0 (plan pm-view, impl-brief rules). */
