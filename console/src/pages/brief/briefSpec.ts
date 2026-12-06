@@ -113,7 +113,17 @@ export function parseBriefHash(hash: string): BriefSpec {
       else if (!isCardBlock(b)) ignored++
     } else ignored++
   }
-  const raw = q.get('b')
+  let raw = q.get('b')
+  // The plan page's old address (b=line-plan, the whole drawing) opens the preset plan now: the cards say what the
+  // drawing said (plan page step 6). The drawing stays one click away: form=full, part= or round= keep it.
+  if (raw?.trim() === 'line-plan' && preset == null && q.get('form') !== 'full' && q.get('part') == null && q.get('round') == null) {
+    const p = UI_PRESETS.find(x => x.id === 'plan')
+    if (p) {
+      preset = p.id
+      for (const b of p.blocks) if (isCardBlock(b) && !cards.includes(b)) cards.push(b)
+      raw = null
+    }
+  }
   if ((raw == null || raw.trim() === '') && preset == null) blocks.push(...DEFAULT_BLOCKS)
   else if (raw != null)
     for (const part of raw.split(',')) {
@@ -242,6 +252,8 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)
   if (spec.group) q.set('group', spec.group)
   if (spec.as === 'text') q.set('as', 'text')
+  // The whole drawing alone says form=full: its bare old address opens the preset plan now (plan page step 6).
+  if (q.get('b') === 'line-plan' && !spec.preset && !q.has('part') && !q.has('round')) q.set('form', 'full')
   return `#${BRIEF_HASH}?${q.toString().replace(/%2C/g, ',').replace(/%40/g, '@')}`
 }
 

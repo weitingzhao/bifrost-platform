@@ -4,7 +4,7 @@
  * (scripts/ui-blocks/scan.py) read the same file.
  *
  * A module that draws blocks says which with one top-level call of defineBlocks, its arguments the literal ids
- * (kebab-case, unique across blocks and products: ci-worse, plan-stages, services-reach, scene-city): the
+ * (kebab-case, unique across blocks and products: ci-worse, plan-items, services-reach, scene-city): the
  * scanner reads those literal ids statically and counts the ones the registry lacks. A component that draws no
  * registered block declares nothing.
  */

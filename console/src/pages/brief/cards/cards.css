@@ -59,7 +59,8 @@
 .card-s-chart { flex: 1; display: flex; align-items: flex-end; min-height: 0; margin-top: 4px; }
 /* A small card's chart sits under its number and never over it: it shrinks to the room left (design review 12-06 B1,
  * the Rounds rings over "R2 now" at 1440). */
-.card[data-size=s] .card-s-chart .card-svg { max-height: 52px; }
+.card[data-size=s] .card-s-chart { overflow: hidden; }
+.card[data-size=s] .card-s-chart .card-svg { height: 100%; max-height: 52px; width: auto; max-width: 100%; }
 .card-s-foot { margin-top: 1px; } .card-s-foot .card-tn { margin-left: auto; }
 
 /* Hero */
@@ -84,7 +85,8 @@
 /* The hero's bar keeps its legend: a grey bar without words reads nothing (design review 12-06 A6). */
 /* The hero's own bar is named by its legend row (card-legend); its second bar (Reached PROD) keeps its own legend:
  * a grey bar without words reads nothing (design review 12-06 A6). */
-.card[data-size=hero] > .card-parts > .card-parts-legend { display: none; }
+.card[data-size=hero] > .card-parts > .card-parts-legend,
+.card[data-size=hero] .card-hero-side > .card-parts > .card-parts-legend { display: none; }
 .card[data-size=hero] .card-second .card-parts-legend { font-size: 11.5px; }
 .card-second .card-parts-legend { display: flex; }
 
@@ -96,6 +98,10 @@
 .card-cells-cap { margin: 4px 0 0; font-size: 11px; color: var(--muted-foreground); }
 /* A conclusion with no chart takes one row, so the cards under it move up (design review 12-05). */
 .card[data-size=hero][data-flat] { grid-row: span 1; }
+/* One-row hero: the number left, its bar, legend and exceptions beside it, all inside one 158px row. */
+.card[data-size=hero][data-flat] .card-hero-top { align-items: center; margin-top: 2px; }
+.card[data-size=hero][data-flat] .card-hero-side { padding-bottom: 0; }
+.card[data-size=hero][data-flat] .card-hero-side .card-legend { margin-top: 2px; }
 .card-cells > div[data-s=none], .card-cells > div[data-s=todo] { color: var(--muted-foreground); }
 
 /* SVG charts */

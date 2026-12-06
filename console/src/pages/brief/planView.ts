@@ -203,8 +203,20 @@ export type LinePlanView = {
 }
 
 /** Each section's name and what it answers: the head of a section shown alone and its "only this" link. Kept in the
- *  block registry (console/ui-blocks.json, product plan), which the skill catalog reads too. */
-export const SECTION_INFO = sectionInfo('plan', PLAN_SECTIONS)
+ *  block registry (console/ui-blocks.json, product plan), which the skill catalog reads too. The sections that are no
+ *  longer blocks of their own (plan page step 6: drawn now as the full forms of the cards' blocks) keep theirs here. */
+const PART_INFO: Partial<Record<PlanSectionId, { name: string; answers: string }>> = {
+  'now': { name: 'Now', answers: "What was sent and is still open, what got no answer, how the round closes, and the line's note" },
+  'push': { name: 'Not moving', answers: 'What is not moving, grouped by what holds it, where to start, and a letter to send from the page' },
+  'tiles': { name: 'At a glance', answers: "How far the plan is, by the ledger's rule, and the eight measures" },
+  'stages': { name: 'How far it got', answers: 'Of the items with commits, how many have all of them on main, on STG and on PROD' },
+  'in-progress': { name: 'In progress', answers: 'What is being done, who is on it and when it last moved' },
+  'recent': { name: 'Recent', answers: 'What happened on the line in the last 24 hours' },
+  'not-started': { name: 'Not started', answers: 'Items no commit names yet, and items with no Work key' },
+  'done': { name: 'Done', answers: 'Items the system reads done' },
+}
+const REGISTERED = sectionInfo('plan', PLAN_SECTIONS)
+export const SECTION_INFO = Object.fromEntries(PLAN_SECTIONS.map(s => [s, REGISTERED[s].answers ? REGISTERED[s] : PART_INFO[s] ?? REGISTERED[s]])) as typeof REGISTERED
 
 export type LinesPlanRow = { id: string; goal: string | null; bar: PlanBar; waiting: number | null; overdue: number; lastWrite: string | null; href: string }
 

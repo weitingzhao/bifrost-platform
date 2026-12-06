@@ -128,9 +128,17 @@ describe('plan card addresses', () => {
     expect([items.full, items.part, items.planFull, items.group]).toEqual([['plan-items'], null, false, 'idle'])
     expect(briefHash(items)).toBe('#brief?b=plan-items&line=x&group=idle')
     expect(parseBriefHash('#brief?b=plan-items,plan-debt&form=summary&line=x').cards).toEqual(['plan-items', 'plan-debt'])
-    // An old address is as before.
+    // Plan page step 6 (12-06): the old address opens the preset plan; form=full, part= or round= keep the drawing, and
+    // the drawing alone writes form=full so its own links do not turn into the cards.
     const old = parseBriefHash('#brief?b=line-plan&line=x')
-    expect([old.cards, old.planFull, old.part]).toEqual([null, true, null])
+    expect([old.preset, old.planFull, old.cards?.includes('plan-conclusion')]).toEqual(['plan', false, true])
+    expect(briefHash(old)).toBe('#brief?preset=plan&line=x')
+    expect(parseBriefHash('#brief?b=line-plan&line=x&goal=G2').preset).toBe('plan')
+    const drawing = parseBriefHash('#brief?b=line-plan&line=x&form=full')
+    expect([drawing.cards, drawing.planFull, drawing.part]).toEqual([null, true, null])
+    expect(briefHash(drawing)).toBe('#brief?b=line-plan&line=x&form=full')
+    expect(parseBriefHash('#brief?b=line-plan&line=x&part=done').planFull).toBe(true)
+    expect(parseBriefHash('#brief?b=line-plan&line=x&round=R1').planFull).toBe(true)
     expect(parseBriefHash('#brief?preset=nope&line=x').ignored).toBe(1)
   })
 

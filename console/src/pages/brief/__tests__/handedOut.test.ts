@@ -11,7 +11,7 @@ import { parseBriefHash } from '../briefSpec'
 
 const now = Date.parse('2026-12-05T03:00:00Z')
 const session = 'local_ui'
-const spec = parseBriefHash('#brief?b=line-plan&line=10-cockpit')
+const spec = parseBriefHash('#brief?b=line-plan&line=10-cockpit&form=full')
 const ledger: LedgerLine = {
   id: '10-cockpit',
   items: [{ id: '10-cockpit/I15', kind: 'item', title: 'Visible handoffs', work: ['LANE-FACE2-HANDOFF'], status: 'pending' }],

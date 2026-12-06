@@ -2,7 +2,7 @@ import type { HandedTask } from './handedOut'
 import type { PlanItem } from './planView'
 
 /*
- * Not moving, by cause (LANE-FACE3-NOW, plan page round 3, block plan-push): the round's open items and the line's
+ * Not moving, by cause (LANE-FACE3-NOW, plan page round 3; drawn in plan-idle's full form): the round's open items and the line's
  * task letters that are not moving, put in groups by what holds them, each with where to start (the thread or line to
  * write to) and the ids an action is about. From records only: an item's flow (liveActivity) and the ledger's wait, a
  * task letter's stall. Waiting on something that is moving (a release, a verdict) is not stuck and is kept apart.

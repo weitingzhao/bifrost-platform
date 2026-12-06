@@ -36,7 +36,7 @@ describe('line-plan sections and notes', () => {
     return node
   }
   const compose = (query: string, notes: BriefNote[] = []) => {
-    const spec = parseBriefHash(`#brief?b=line-plan${query}&line=10-cockpit&words=1`)
+    const spec = parseBriefHash(`#brief?b=line-plan${query}&line=10-cockpit&words=1&form=full`)
     const blocks = buildBlocks(spec, source)
     return { spec, block: pageItems(spec, blocks, notes)[0] as Block, text: briefText(spec, blocks, 'now', false, notes) }
   }
@@ -87,7 +87,7 @@ describe('line-plan sections and notes', () => {
   it('marks an item whose delivery left something unverified, the deliverer\'s words behind the row, in both faces', () => {
     const t = { task_id: 'm_build', from: 'thread:local_ui', to: 'thread:local_worker', summary: 'Build it', spec: { task: 'Build it', context: ['work: LANE-BUILD'] }, at: '2026-12-04T18:00:00Z', state: 'delivered', delivered_at: '2026-12-04T19:00:00Z', need_by: null, overdue: false, unverified: 'not checked on a real phone' }
     const src = { ...source, tasks: { ok: true as const, data: { for: 'thread:local_ui', tasks: [t] } } }
-    const spec = parseBriefHash('#brief?b=line-plan&line=10-cockpit')
+    const spec = parseBriefHash('#brief?b=line-plan&line=10-cockpit&form=full')
     const blocks = buildBlocks(spec, src)
     const block = pageItems(spec, blocks, [])[0] as Block
     const node = dom(block)

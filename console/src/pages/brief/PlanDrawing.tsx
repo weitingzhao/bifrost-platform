@@ -17,8 +17,9 @@ import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, PlanGoalRow, PlanItem, PlanMeasure, PlanView } from './planView'
 import { defineBlocks } from './blockRegistry'
 
-/** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('plan-rounds', 'plan-goal', 'plan-now', 'plan-happening', 'plan-idle', 'plan-push', 'plan-tiles', 'plan-stages', 'plan-rhythm', 'plan-needs-you', 'plan-in-progress', 'plan-recent', 'plan-not-started', 'plan-candidates', 'plan-done', 'plan-handed-out', 'plan-debt', 'plan-decisions', 'plan-changed')
+/** The registered blocks this module draws (console/ui-blocks.json). Its other sections (now, push, tiles, stages,
+ *  in-progress, recent, not-started, done) are drawn as the full forms of the cards' blocks (planCards FULL_FORM). */
+defineBlocks('plan-rounds', 'plan-goal', 'plan-happening', 'plan-idle', 'plan-rhythm', 'plan-needs-you', 'plan-candidates', 'plan-handed-out', 'plan-debt', 'plan-decisions', 'plan-changed')
 
 /*
  * The plan blocks drawn for a person, in the progress-page standard's sections (v1, 2026-12-04): the same sections in

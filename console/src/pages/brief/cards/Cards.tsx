@@ -159,22 +159,23 @@ function Ticks({ chart }: { chart: Extract<CardChart, { kind: 'ticks' }> }) {
 }
 
 function Steps({ parts }: { parts: Extract<CardChart, { kind: 'steps' }>['parts'] }) {
-  const step = 64
+  // One 26px row (a small card's room under its number): each round a ring, its name and count beside it, at full scale
+  // so the words stay readable (design review 12-06 B1: the old 58px-high drawing overflowed up over "R2 now").
+  const step = 62
   const w = Math.max(parts.length, 1) * step
-  const r = 11
+  const r = 9
   const L = 2 * Math.PI * r
   return (
-    <svg className="card-svg card-steps" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} 58`} role="img" aria-label={parts.map(p => `${p.label} ${p.sub}`).join(', ')}>
+    <svg className="card-svg card-steps" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} 26`} role="img" aria-label={parts.map(p => `${p.label} ${p.sub}`).join(', ')}>
       {parts.map((p, i) => {
-        const cx = step / 2 + i * step
+        const cx = 11 + i * step
         const ring = (
           <g data-s="done">
             <title>{p.title}</title>
-            {i > 0 ? <line x1={cx - step + 16} x2={cx - 16} y1={15} y2={15} className="card-base" {...(p.share == null ? { strokeDasharray: '3 3' } : {})} /> : null}
-            <circle cx={cx} cy={15} r={r} className={p.share == null ? 'card-ring-next' : 'card-ring-track'} />
-            {p.share ? <circle cx={cx} cy={15} r={r} className="card-ring" strokeDasharray={`${Math.min(p.share, 1) * L} ${L}`} transform={`rotate(-90 ${cx} 15)`} /> : null}
-            <text className="card-v" x={cx} y={44} textAnchor="middle">{p.label}</text>
-            <text x={cx} y={56} textAnchor="middle">{p.sub}</text>
+            <circle cx={cx} cy={13} r={r} className={p.share == null ? 'card-ring-next' : 'card-ring-track'} />
+            {p.share ? <circle cx={cx} cy={13} r={r} className="card-ring" strokeDasharray={`${Math.min(p.share, 1) * L} ${L}`} transform={`rotate(-90 ${cx} 13)`} /> : null}
+            <text className="card-v" x={cx + 13} y={11}>{p.label}</text>
+            <text x={cx + 13} y={23}>{p.sub}</text>
           </g>
         )
         return <g key={p.label}>{p.href ? <a href={p.href}>{ring}</a> : ring}</g>
@@ -208,27 +209,37 @@ function NotMeasured({ c }: { c: CardSummary }) {
 }
 
 function Hero({ c }: { c: CardSummary }) {
-  return (
-    <article className="card" data-size="hero" data-card={c.id} data-flat={c.chart || c.legend || c.second ? undefined : ''}>
-      <Head c={c} />
-      <div className="card-hero-top">
-        <Big c={c} />
-        <div className="card-hero-side">{c.side?.map(s => <span key={s}>{s}</span>)}</div>
-      </div>
+  // A hero with no second chart takes one row: its bar, legend and exceptions sit beside the number, so no half of the
+  // card stands empty (design review 12-06, the station's conclusion card). With a second chart it keeps two rows.
+  const flat = !c.second
+  const body = (
+    <>
       <Chart chart={c.chart} />
       {c.legend ? (
         <div className="card-legend">
           {c.legend.map(p => <a key={p.label} href={p.href} data-s={p.key} title={p.title} {...(p.value ? {} : { 'data-zero': '' })}><i className="card-dot" aria-hidden="true" />{p.label} <b>{p.value}</b></a>)}
         </div>
       ) : null}
+    </>
+  )
+  return (
+    <article className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined}>
+      <Head c={c} />
+      <div className="card-hero-top">
+        <Big c={c} />
+        <div className="card-hero-side">
+          {c.side?.map(s => <span key={s}>{s}</span>)}
+          {flat ? <>{body}<Exceptions c={c} /><NotMeasured c={c} /></> : null}
+        </div>
+      </div>
+      {flat ? null : body}
       {c.second ? (
         <div className="card-second">
           <div className="card-h"><span className="card-nm">{c.second.name}</span><span className="card-scope">{c.second.aside}</span></div>
           <Chart chart={c.second.chart} />
         </div>
       ) : null}
-      <Exceptions c={c} />
-      <NotMeasured c={c} />
+      {flat ? null : <><Exceptions c={c} /><NotMeasured c={c} /></>}
       {c.foot?.length ? <div className="card-foot">{c.foot.map(f => <span key={f}>{f}</span>)}<a href={c.href}>open the full form ›</a></div> : null}
     </article>
   )

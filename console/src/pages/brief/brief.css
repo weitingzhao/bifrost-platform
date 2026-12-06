@@ -503,5 +503,6 @@
   .full-row-sign { grid-column: 1 / -1; }
   .full-faces { margin-left: 0; }
 }
-/* The preset plan fits one 1440x900 screen: the cards' page keeps no bottom padding past the last row. */
-.brief[data-wide]:has(> .plan-cards:last-child) { padding-bottom: 8px; }
+/* The preset plan fits one 1440x900 screen: the cards' page keeps no bottom padding past the last row (a goal's
+ * title line under the scope took the last 7px, design review 12-06). */
+.brief[data-wide]:has(> .plan-cards:last-child) { padding-bottom: 0; }

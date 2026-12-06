@@ -47,31 +47,23 @@
         "做了多少"
       ],
       "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>",
+      "url": "#brief?preset=plan&line=<line>",
       "owner": "ui",
       "line": "10-cockpit",
       "shows": "ledger.line",
       "blocks": [
         "plan-goal",
         "plan-rounds",
-        "plan-now",
         "plan-note",
-        "plan-tiles",
         "plan-conclusion",
         "plan-closing",
-        "plan-stages",
         "plan-rhythm",
         "plan-happening",
         "plan-idle",
-        "plan-push",
         "plan-needs-you",
-        "plan-in-progress",
         "plan-items",
         "plan-depends",
-        "plan-recent",
-        "plan-not-started",
         "plan-candidates",
-        "plan-done",
         "plan-handed-out",
         "plan-unanswered",
         "plan-debt",
@@ -271,8 +263,8 @@
         "pipeline": "all"
       },
       "confused_with": {
-        "plan-stages": "问一条线的事项走到哪给 plan-stages",
-        "services-reach": "问每个仓库差几个提交给 services-reach"
+        "services-reach": "问每个仓库差几个提交给 services-reach",
+        "plan-items": "问一条线的事项走到哪给 plan-items"
       }
     },
     {
@@ -355,31 +347,6 @@
       }
     },
     {
-      "id": "plan-now",
-      "product": "plan",
-      "kind": "block",
-      "name": "Now",
-      "answers": "What to keep in mind on this page now: what was sent and is still open, what got no answer, what the round still lacks, and the line's note",
-      "ask": [
-        "现在怎么样",
-        "有什么要我留意的",
-        "离收还差什么"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=now",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "within": null,
-      "reads": [
-        "/api/v1/agentrt/tasks",
-        "/api/v1/agentrt/letters",
-        "/api/v1/agentrt/ledger/lines/<line>"
-      ],
-      "params": {
-        "line": "required"
-      }
-    },
-    {
       "id": "plan-happening",
       "product": "plan",
       "kind": "block",
@@ -447,83 +414,6 @@
         ],
         "chart": "one dot per session; ring = letters waiting",
         "size": "m"
-      }
-    },
-    {
-      "id": "plan-push",
-      "product": "plan",
-      "kind": "block",
-      "name": "Not moving",
-      "answers": "What is not moving, grouped by what holds it, where to start, and a letter to send from the page",
-      "ask": [
-        "什么卡住了",
-        "该催谁"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=push",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "shows": "ledger.item",
-      "within": null,
-      "reads": [
-        "/api/v1/agentrt/tasks",
-        "/api/v1/agentrt/ledger/lines/<line>",
-        "/api/v1/agentrt/messages"
-      ],
-      "params": {
-        "line": "required"
-      }
-    },
-    {
-      "id": "plan-tiles",
-      "product": "plan",
-      "kind": "block",
-      "name": "At a glance",
-      "answers": "How far the plan is, by the ledger's rule, and the eight measures",
-      "ask": [
-        "做了多少",
-        "百分比"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=tiles",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "shows": "ledger.goal",
-      "within": null,
-      "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
-      ],
-      "params": {
-        "line": "required"
-      },
-      "confused_with": {
-        "lines-plan": "问整个项目各线做了多少给 lines-plan"
-      }
-    },
-    {
-      "id": "plan-stages",
-      "product": "plan",
-      "kind": "block",
-      "name": "How far it got",
-      "answers": "Of the items with commits, how many have all of them on main, on STG and on PROD",
-      "ask": [
-        "交付走到哪了",
-        "发出去多少"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=stages",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "shows": "ledger.item",
-      "within": null,
-      "reads": [
-        "/api/v1/lineage"
-      ],
-      "params": {
-        "line": "required"
-      },
-      "confused_with": {
-        "ci-flow": "问所有合进 main 的东西走到哪给 ci-flow"
       }
     },
     {
@@ -597,83 +487,6 @@
       }
     },
     {
-      "id": "plan-in-progress",
-      "product": "plan",
-      "kind": "block",
-      "name": "In progress",
-      "answers": "What is being done, who is on it and when it last moved",
-      "ask": [
-        "现在在做什么",
-        "谁在干活",
-        "是不是卡住了"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=in-progress",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "shows": "ledger.item",
-      "within": null,
-      "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>",
-        "/api/v1/lineage",
-        "/api/v1/catalog/workforce",
-        "/api/v1/delivery/released",
-        "/api/v1/delivery/unreleased"
-      ],
-      "params": {
-        "line": "required"
-      },
-      "confused_with": {
-        "ci-flow": "问整个 CI 的东西堵在哪给 ci-flow"
-      }
-    },
-    {
-      "id": "plan-recent",
-      "product": "plan",
-      "kind": "block",
-      "name": "Recent",
-      "answers": "What happened on the line in the last 24 hours",
-      "ask": [
-        "昨晚做了什么",
-        "最近有什么动静"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=recent",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "shows": "ledger.item",
-      "within": null,
-      "reads": [
-        "/api/v1/lineage",
-        "/api/v1/agentrt/tasks"
-      ],
-      "params": {
-        "line": "required"
-      }
-    },
-    {
-      "id": "plan-not-started",
-      "product": "plan",
-      "kind": "block",
-      "name": "Not started",
-      "answers": "Items no commit names yet, and items with no Work key",
-      "ask": [
-        "还有什么没做"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=not-started",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "shows": "ledger.item",
-      "within": null,
-      "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
-      ],
-      "params": {
-        "line": "required"
-      }
-    },
-    {
       "id": "plan-candidates",
       "product": "plan",
       "kind": "block",
@@ -685,28 +498,6 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=candidates",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "shows": "ledger.item",
-      "within": null,
-      "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
-      ],
-      "params": {
-        "line": "required"
-      }
-    },
-    {
-      "id": "plan-done",
-      "product": "plan",
-      "kind": "block",
-      "name": "Done",
-      "answers": "Items the system reads done",
-      "ask": [
-        "做完了哪些"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=done",
       "owner": "ui",
       "line": "10-cockpit",
       "shows": "ledger.item",
@@ -1533,7 +1324,7 @@
         "/api/v1/agentrt/ledger/lines"
       ],
       "confused_with": {
-        "plan-tiles": "问一条线做了多少给那条线的 plan-tiles"
+        "plan-conclusion": "问一条线做了多少给那条线的 plan-conclusion"
       }
     },
     {

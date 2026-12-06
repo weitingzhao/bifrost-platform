@@ -17,7 +17,7 @@ const plan = () => linePlanBlock('5-approvals', { ok: true, data: ledger }, at)
 describe('brief head', () => {
   it('names a one-block page by its block, once, with no window on a plan page', () => {
     const b = plan()
-    const h = headParts(parseBriefHash('#brief?b=line-plan&line=5-approvals'), [b], null)
+    const h = headParts(parseBriefHash('#brief?b=line-plan&line=5-approvals&form=full'), [b], null)
     expect(h.title).toBe(b.title)
     expect(h.usesDays).toBe(false)
     expect(h.tags.map(t => t.label)).toEqual(['1 system'])
