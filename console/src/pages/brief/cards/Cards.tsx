@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties, Fragment } from 'react'
 import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
 import { clearSpan, sevenRow } from './cardLayout'
 import './cards.css'
@@ -212,10 +212,40 @@ function NotMeasured({ c }: { c: CardSummary }) {
   return <p className="card-nm-note" title={c.notMeasured.join('\n')}>not measured: {c.notMeasured.join(' · ')}</p>
 }
 
+/** Fields the reads do not carry yet: one dashed chip each, "not measured · <field>" (never a 0). */
+export function Owed({ fields }: { fields?: string[] }) {
+  if (!fields?.length) return null
+  return <span className="card-owed-row">{fields.map(f => <span key={f} className="card-owed" title={`not measured: the reads do not carry ${f} yet`}>not measured · {f}</span>)}</span>
+}
+
+function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
+  return (
+    <table className="card-table">
+      <thead><tr>{t.columns.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>
+        {t.rows.map(r => (
+          <tr key={r.id}>
+            {r.cells.map((x, i) => {
+              const inner = x.owed ? <span className="card-owed">not measured · {x.text}</span> : <>{x.mark && !x.hatch ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
+              return (
+                <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined}>
+                  {x.href ? <a href={x.href}>{inner}</a> : inner}
+                </td>
+              )
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 function Hero({ c }: { c: CardSummary }) {
   // A hero with no second chart takes one row: its bar, legend and exceptions sit beside the number, so no half of the
-  // card stands empty (design review 12-06, the station's conclusion card). With a second chart it keeps two rows.
-  const flat = !c.second
+  // card stands empty (design review 12-06, the station's conclusion card). With a second chart or a table it keeps two
+  // rows; a table of more than three rows takes a third (pm-view v6: Closes when, a row per standard).
+  const flat = !c.second && !c.table
+  const tall = (c.table?.rows.length ?? 0) > 3
   const body = (
     <>
       <Chart chart={c.chart} />
@@ -227,15 +257,18 @@ function Hero({ c }: { c: CardSummary }) {
     </>
   )
   return (
-    <article className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined}>
+    <article className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined} data-tall={tall ? '' : undefined}>
       <Head c={c} />
       <div className="card-hero-top">
         <Big c={c} />
         <div className="card-hero-side">
           {c.side?.map(s => <span key={s}>{s}</span>)}
+          <Owed fields={c.owed} />
           {flat ? <>{body}<Exceptions c={c} /><NotMeasured c={c} /></> : null}
         </div>
       </div>
+      {c.table ? <Table t={c.table} /> : null}
+      {c.lines?.length ? <div className="card-lines">{c.lines.map(l => <span key={l}>{l}</span>)}</div> : null}
       {flat ? null : body}
       {c.second ? (
         <div className="card-second">
@@ -258,8 +291,12 @@ function List({ c }: { c: CardSummary }) {
         <Chart chart={c.chart} />
       </div>
       <div className="card-groups">
-        {c.groups?.map(g => (
-          <div className="card-group" key={g.key} data-s={g.key}>
+        {c.groups?.map((g, i, all) => (
+          <Fragment key={`${g.section ?? ''}-${g.key}`}>
+          {g.section && g.section !== all[i - 1]?.section ? (
+            <p className="card-group-section">{g.section}{g.sectionNote ? <> <span className="card-scope">{g.sectionNote.text}</span></> : null}{g.sectionNote?.owed ? <> <span className="card-owed">not measured · {g.sectionNote.owed}</span></> : null}</p>
+          ) : null}
+          <div className="card-group" data-s={g.key}>
             <a className="card-group-h" href={g.href}><i className="card-dot" aria-hidden="true" />{g.label} <b>{g.count}</b></a>
             <span className="card-chips">
               {g.chips.map(ch => (
@@ -267,22 +304,27 @@ function List({ c }: { c: CardSummary }) {
               ))}
             </span>
           </div>
+          </Fragment>
         ))}
       </div>
+      <Owed fields={c.owed} />
       <NotMeasured c={c} />
     </article>
   )
 }
 
 function Medium({ c }: { c: CardSummary }) {
+  // A wide card's exceptions are its body: they sit beside the number, where a chart would (pm-view v6: Push today,
+  // Verifying).
+  const beside = c.wide && !c.chart
   return (
-    <article className="card" data-size="m" data-card={c.id} data-source={c.source}>
+    <article className="card" data-size="m" data-card={c.id} data-source={c.source} data-wide={c.wide ? '' : undefined}>
       <Head c={c} />
       <div className="card-m-body">
-        <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p></div>
-        <div className="card-m-chart"><Chart chart={c.chart} /></div>
+        <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p><Owed fields={c.owed} /></div>
+        <div className="card-m-chart">{beside ? <Exceptions c={c} /> : <Chart chart={c.chart} />}</div>
       </div>
-      <Exceptions c={c} />
+      {beside ? null : <Exceptions c={c} />}
       <NotMeasured c={c} />
     </article>
   )

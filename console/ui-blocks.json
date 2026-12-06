@@ -633,7 +633,7 @@
       "product": "plan",
       "kind": "block",
       "name": "Conclusion",
-      "answers": "How far the round (or goal, or line) is: the share of its items done, every item in one of six states, and how much of the line's work reached PROD",
+      "answers": "How the round going on closes: each standard it names in a row with its state, the item that moves it and until when, the rounds and the totals in a line; a line with no round: the share of its items done",
       "ask": [
         "做了多少",
         "到哪了",
@@ -655,15 +655,15 @@
       },
       "shows": "ledger.round",
       "summary": {
-        "main": "share of the round's items done (done of all, other lines' items counted)",
-        "say": "n of m done · being done · nobody moving · closing conditions met",
+        "main": "close conditions met of named (a line with no round: share of items done)",
+        "say": "the standards not met yet and the items that move them",
         "state": "clear, or watch with exceptions",
         "exceptions": "none on the card: the six groups link to Items",
         "reads": [
           "/api/v1/agentrt/ledger/lines/<line>",
           "/api/v1/lineage"
         ],
-        "chart": "tall segmented bar by state; Reached PROD by commits in grey",
+        "chart": "one row per standard; rounds line; totals line",
         "size": "hero"
       }
     },
@@ -705,6 +705,84 @@
         ],
         "chart": "one column per state; every open item listed by group",
         "size": "list"
+      }
+    },
+    {
+      "id": "plan-push-today",
+      "product": "plan",
+      "kind": "block",
+      "name": "Push today",
+      "answers": "What to push today: every open item once under the first case it meets (nobody moving, a wait past its until, due within a day, its commits stuck over a day), by urgency, each with whom to ask",
+      "ask": [
+        "今天该推什么",
+        "该催谁",
+        "卡住的"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-push-today&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/lineage",
+        "/api/v1/catalog/workforce",
+        "/api/v1/agentrt/tasks"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "shows": "ledger.item",
+      "summary": {
+        "main": "items to push today",
+        "say": "count by case: due within a day, stuck, nobody moving, stale",
+        "state": "watch with rows; folds into the strip as nothing to push",
+        "exceptions": "every row: item, why, ask whom",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/lineage",
+          "/api/v1/catalog/workforce"
+        ],
+        "chart": "none: the rows are the card",
+        "size": "m"
+      }
+    },
+    {
+      "id": "plan-verifying",
+      "product": "plan",
+      "kind": "block",
+      "name": "Verifying",
+      "answers": "What shipped and is still waiting on its reading: the goal's shipped items by when the reading is due, whatever round is picked; past due with the standard unmet they go to Push today",
+      "ask": [
+        "验证中",
+        "上线了效果呢",
+        "什么时候看效果"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=verifying",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/lineage",
+        "/api/v1/catalog/workforce",
+        "/api/v1/agentrt/tasks"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "shows": "ledger.item",
+      "summary": {
+        "main": "shipped items waiting on a reading",
+        "say": "next due date and item",
+        "state": "watch with rows; not measured while the ledger does not serve its verifying list",
+        "exceptions": "every row: item, standard, what it reads, round, due",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "none: the rows are the card",
+        "size": "m"
       }
     },
     {
@@ -1678,18 +1756,18 @@
       "blocks": [
         "plan-conclusion",
         "plan-items",
-        "plan-closing",
+        "plan-push-today",
+        "plan-verifying",
         "plan-idle",
+        "plan-decisions",
         "plan-rhythm",
-        "plan-rounds",
         "plan-happening",
         "plan-handed-out",
         "plan-depends",
         "plan-debt",
         "plan-note",
         "plan-needs-you",
-        "plan-unanswered",
-        "plan-decisions"
+        "plan-unanswered"
       ]
     },
     {

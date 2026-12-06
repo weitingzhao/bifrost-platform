@@ -13,14 +13,14 @@ import type { NotMoving } from './notMoving'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { noteLines } from './briefNotes'
-import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
+import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId, type PlanVerifying } from './planView'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, PlanGoalRow, PlanItem, PlanMeasure, PlanView } from './planView'
 import { defineBlocks } from './blockRegistry'
 import { Chart } from './cards/Cards'
 
 /** The registered blocks this module draws (console/ui-blocks.json). Its other sections (now, push, tiles, stages,
  *  in-progress, recent, not-started, done) are drawn as the full forms of the cards' blocks (planCards FULL_FORM). */
-defineBlocks('plan-rounds', 'plan-goal', 'plan-happening', 'plan-idle', 'plan-rhythm', 'plan-needs-you', 'plan-candidates', 'plan-handed-out', 'plan-debt', 'plan-decisions', 'plan-changed')
+defineBlocks('plan-rounds', 'plan-goal', 'plan-happening', 'plan-idle', 'plan-rhythm', 'plan-needs-you', 'plan-candidates', 'plan-verifying', 'plan-handed-out', 'plan-debt', 'plan-decisions', 'plan-changed')
 
 /*
  * The plan blocks drawn for a person, in the progress-page standard's sections (v1, 2026-12-04): the same sections in
@@ -505,6 +505,26 @@ function RoundList({ items }: { items: NonNullable<PlanRounds['pickedView']>['gr
   )
 }
 
+/** Shipped items waiting on a reading, by when it is due (the ledger's order): by time from shipping, not by round. */
+function VerifyingList({ list }: { list: PlanVerifying[] | null }) {
+  const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : null)
+  return (
+    <Section id="verifying" name="Verifying" count={list == null ? 'not measured' : list.length || undefined}>
+      {list == null ? <None text="not measured: the ledger does not serve its verifying list yet" />
+        : list.length ? (
+          <ul className="plan-round-items">
+            {list.map(x => (
+              <li key={x.id} data-warn={x.warn ? '' : undefined}>
+                <b>{x.title}</b> <code>{x.id}</code>
+                <span className="plan-aside">{[x.standards.join(' ') || null, x.reason, x.round ? `from ${x.round}` : 'no round', x.shippedAt ? `shipped ${at(x.shippedAt)}` : null, x.verifyDue ? `due ${at(x.verifyDue)}` : 'due: not measured (no verify_after or expected_by)', x.warn ? 'past due, standard unmet' : null].filter(Boolean).join(' · ')}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <None text="none: nothing shipped waits on a reading" />}
+    </Section>
+  )
+}
+
 /** Open items in no round yet, under a goal a round covers: what the next round may take. Not in any round's numbers. */
 function Candidates({ r }: { r: PlanRounds }) {
   return (
@@ -678,6 +698,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
     'idle': <Idle v={v} />,
     'push': <Push v={v} />,
     'candidates': v.rounds ? <Candidates r={v.rounds} /> : null,
+    'verifying': <VerifyingList list={v.verifying ?? null} />,
     'stages': <Stages st={v.stages} done={{ percent: v.bar.percent, of: v.bar.percentOf }} />,
     'rhythm': <Rhythm r={v.rhythm} last24={v.stuck} days={v.changed.days} />,
     'tiles': <div data-plan-section="tiles">{heroes}<MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid></div>,
@@ -795,6 +816,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
         {content.recent}{notesOf('recent')}
         {content['not-started']}{notesOf('not-started')}
         {v.rounds ? <>{content.candidates}{notesOf('candidates')}</> : null}
+        {v.verifying ? <>{content.verifying}{notesOf('verifying')}</> : null}
         {content.done}{notesOf('done')}
       </div>
       <footer className="plan-foot">{method}{notesOf('changed')}</footer>

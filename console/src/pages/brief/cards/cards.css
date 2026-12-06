@@ -23,6 +23,9 @@
 .card[data-size=list] { grid-column: span 3; grid-row: span 2; }
 .card[data-size=m] { grid-column: span 2; }
 .card[data-size=s] { grid-column: span 1; }
+.card[data-size=m][data-wide] { grid-column: span 3; }
+.card[data-size=m][data-wide] .card-m-body { align-items: start; }
+.card[data-size=hero][data-tall] { grid-row: span 3; }
 /* Seven small cards in one row, a seventh each (sevenRow); narrower, they flow with the rest. */
 .cards-row7 { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: inherit; min-height: 0; }
 @media (max-width: 1100px) { .cards-row7 { display: contents; } }
@@ -168,6 +171,7 @@
   .card-s-foot .card-scope { display: none; }
   .card[data-size=hero], .card[data-size=list] { grid-column: 1 / -1; grid-row: auto; }
   .card[data-size=m] { grid-column: span 2; }
+  .card[data-size=m][data-wide] { grid-column: 1 / -1; }
 }
 /* Phone: 2 columns, same order, number before chart. */
 @media (max-width: 760px) {
@@ -207,3 +211,25 @@
 
 /* A hero with nothing beside it (an address that asks for the conclusion's card alone) takes the row. */
 .cards:not(:has(> .card[data-size=list])) > .card[data-size=hero] { grid-column: 1 / -1; }
+
+/* Fields the reads do not carry yet: dashed, never a 0 (plan pm-view, impl-brief rules). */
+.card-owed-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.card-owed { display: inline-block; font-size: 10.5px; line-height: 16px; padding: 0 6px; border: 1px dashed var(--muted-foreground); border-radius: 4px; color: var(--muted-foreground); white-space: nowrap; }
+/* The hero's table: one row per thing counted (Closes when: a standard each). */
+.card-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; table-layout: fixed; }
+/* Fixed columns, so a long title ends in … instead of pushing Until off the card (Closes when's five columns). */
+.card-table th:nth-child(1) { width: 40px; } .card-table th:nth-child(3) { width: 88px; } .card-table th:nth-child(4) { width: 36%; } .card-table th:nth-child(5) { width: 84px; text-align: right; }
+.cards .card-table th { text-align: left; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); padding: 0 8px 4px 0; border-bottom: 1px solid var(--cs-line); }
+/* .cards before the cells: .brief td (brief.css, later) would otherwise wrap them. */
+.cards .card-table td { padding: 3px 8px 3px 0; border-bottom: 1px solid var(--cs-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; vertical-align: middle; }
+.cards .card-table td:first-child { font-weight: 650; }
+.cards .card-table td[data-muted] { color: var(--muted-foreground); }
+.cards .card-table td:last-child { text-align: right; padding-right: 0; }
+.cards .card-table td .card-dot { margin-right: 6px; }
+.cards .card-table td[data-hatch] { background: repeating-linear-gradient(135deg, var(--cs-track) 0 4px, transparent 4px 8px); border-radius: 3px; padding-left: 6px; }
+.card-table a { color: inherit; } .card-table a:hover { text-decoration: underline; }
+.card-lines { display: grid; gap: 2px; margin-top: 8px; font-size: 12px; color: var(--muted-foreground); }
+.card-lines > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-group-section { margin: 8px 0 2px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); }
+.card-group-section:first-child { margin-top: 0; }
+@media (max-width: 760px) { .card-table th:nth-child(4) { width: auto; } .card-table th:nth-child(2), .cards .card-table td:nth-child(2) { display: none; } }

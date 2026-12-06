@@ -62,6 +62,12 @@ export type PlanItem = {
   red: boolean
   due: string | null
   overdue: boolean
+  /** When its wait or due date runs out (ISO, untilOf), and what it waits on in the line's words; null: not written. */
+  until?: string | null
+  waitingOn?: string | null
+  /** At stage shipped_verifying: every commit shipped, only a reading short; not one of the round's items to push. */
+  shipped?: boolean
+  verifyDue?: string | null
   /** "11h ago": its newest version, else its first write; the dates on hover. */
   changed: string | null
   changedTitle: string | null
@@ -103,7 +109,7 @@ export type PlanTiles = { scope: number; inProgress: number; overdue: number; wa
 export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string }
 
 /** Addressable sections, always in the progress-page standard's order. */
-export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'done', 'handed-out', 'depends', 'debt', 'decisions', 'changed'] as const
+export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'verifying', 'done', 'handed-out', 'depends', 'debt', 'decisions', 'changed'] as const
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
 
 /** One of the eight measures a plan is read by (UI chief of staff's plan-page layout, 2026-12-04 §一): a main number,
@@ -186,6 +192,8 @@ export type LinePlanView = {
   /** Round 3 (LANE-FACE3-NOW): what was sent and got no reply, and what the round going on still lacks (its open items). */
   now?: { noReply: NoReplyPart[]; closing: {
     round: string | null; items: PlanItem[]; conditions: PlanCondition[]
+    /** The round's expected close (the line's word in the ledger), and whether the ledger serves items' stage. */
+    expectedClose?: string | null; stageServed?: boolean
     /** What the round lacks, by state (lineBlocks NOW_GROUPS order), longest stopped first; empty groups left out. */
     groups: { key: string; name: string; items: PlanItem[] }[]
     /** When the page worked this out, and how often it does again while open (null: not live). */
@@ -198,6 +206,8 @@ export type LinePlanView = {
   /** How far the work got through main, STG and PROD, by item; and when each commit passed them. */
   /** The line's rounds; null for a line that writes none (its page is as before). */
   rounds: PlanRounds | null
+  /** Shipped items waiting on a reading, by verify_due, the goal's whatever round is picked; null: not served yet. */
+  verifying?: PlanVerifying[] | null
   stages: PlanStages
   rhythm: PlanRhythm
 }
@@ -225,7 +235,8 @@ export type LinesPlanView = { kind: 'lines'; goal: string | null; total: PlanBar
 export type PlanView = LinePlanView | LinesPlanView
 
 /** One close condition of the round going on: a standard it names, with its state now from its reading. */
-export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Items whose standards name it. */ movedBy?: string[] }
+export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Items whose standards name it, open first. */ movedBy?: string[]; /** Of those, the ones the ledger reads closed. */ closedBy?: string[]; /** The standard's expected date and the round it was put off to (the ledger's, when written). */ expectedBy?: string | null; deferredTo?: string | null }
+export type PlanVerifying = { id: string; title: string; round: string | null; shippedAt: string | null; verifyDue: string | null; reason: string; standards: string[]; /** Past verify_due with its standard unmet: the ledger reads it warn. */ warn: boolean }
 
 export type Rollup = {
   items_done?: number

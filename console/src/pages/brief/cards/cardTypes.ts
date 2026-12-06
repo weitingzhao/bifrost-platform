@@ -39,7 +39,13 @@ export type CardChart =
 export type CardException = { key: Mark; text: string; aside: string; href: string }
 
 /** A group of the block's rows, named on the card (the items card lists every open item, by group). */
-export type CardGroup = { key: CardState; label: string; count: number; href: string; chips: { id: string; text: string; aside: string; other: boolean; title: string; /** Its row in the full form. */ href?: string }[] }
+export type CardGroup = { key: CardState; label: string; count: number; href: string; /** The part of the card it sits in (Holds closing R3); a new section starts with its heading. */ section?: string; sectionNote?: { text: string; owed?: string }; chips: { id: string; text: string; aside: string; other: boolean; title: string; /** Its row in the full form. */ href?: string }[] }
+
+/** One cell of a card's table: words, the state mark beside them, hatched (a state told apart by shape, not hue), or a
+ *  field the reads do not carry yet (drawn dashed, "not measured · <field>"). */
+export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?: boolean; owed?: boolean; muted?: boolean; href?: string }
+/** A table under the hero's number: one row per thing it counts (a close condition), its columns named once. */
+export type CardTable = { columns: string[]; rows: { id: string; cells: CardTableCell[]; href?: string }[] }
 
 export type CardSize = 'hero' | 'list' | 'm' | 's' | 'clear'
 
@@ -62,6 +68,8 @@ export type CardSummary = {
   href: string
   /** The system's numbers, or the line's own words (a note): drawn dashed and marked LINE. */
   source: 'system' | 'line'
+  /** A medium card that takes half the row, its exceptions beside the number (a card whose rows are its answer). */
+  wide?: boolean
   /** The size the block asks for when it has no exceptions; exceptions make a small card medium. */
   size: CardSize
   /** A number that is 0 with nothing else to say folds into the All clear row. */
@@ -72,6 +80,11 @@ export type CardSummary = {
   second?: { name: string; aside: string; chart: CardChart; legend: string[] }
   foot?: string[]
   groups?: CardGroup[]
+  /** The hero's rows (Closes when: one per standard) and the lines under them. */
+  table?: CardTable
+  lines?: string[]
+  /** Fields the reads do not carry yet, each drawn once as a dashed chip "not measured · <field>", never as 0. */
+  owed?: string[]
   /** Numbers the block could not read from any reading (said on the card and in the text face). */
   notMeasured?: string[]
 }
@@ -91,5 +104,8 @@ export function cardText(c: CardSummary): string {
   const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
   const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
   const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
-  return head + ex + nm
+  const table = c.table ? c.table.rows.map(r => `\n  ${r.cells.map(x => (x.owed ? `not measured · ${x.text}` : x.text)).join(' | ')}`).join('') : ''
+  const lines = (c.lines ?? []).map(l => `\n  ${l}`).join('')
+  const owed = c.owed?.length ? `\n  not measured: ${c.owed.join('; ')}` : ''
+  return head + ex + table + lines + nm + owed
 }

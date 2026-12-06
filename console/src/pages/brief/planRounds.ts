@@ -17,7 +17,7 @@ import { type Rollup, unreadText } from './planView'
 export type LedgerRoundStay = { round: string; joined_at: string; left_at?: string; outcome?: string; to?: string; why?: string; by?: string }
 export type LedgerRound = {
   id: string; title: string; text?: string; parent?: string; goals?: string[]; standards?: string[]
-  planned_start?: string; started?: string; ended?: string; decided_by?: string
+  planned_start?: string; started?: string; ended?: string; decided_by?: string; expected_close?: string
   state: 'past' | 'current' | 'scheduled' | string
   items?: string[]; outcomes?: Record<string, number>; carried_to?: Record<string, number>; rollup?: Rollup | null
   /** Each standard the round names, with its state now: its close conditions. */
@@ -27,7 +27,13 @@ export type LedgerRound = {
   /** Not in the ledger: a goal written with no round is drawn as one round, the whole goal (lineBlocks makes it). */
   implicit?: boolean
 }
-export type RoundCondition = { id: string; title?: string; status: string; reason: string; value?: number | null; target?: number | null }
+export type RoundCondition = {
+  id: string; title?: string; status: string; reason: string; value?: number | null; target?: number | null
+  /** The line's expected date for the standard and the round it was put off to, when written. */
+  expected_by?: string; deferred_to?: string
+  /** Every item naming the standard, other lines' included, open or not. */
+  items?: { id: string; line?: string; title?: string; status?: string; open?: boolean }[]
+}
 export type LedgerCandidate = { id: string; title: string; added_at?: string; status?: string }
 
 type Entry = { id: string; title: string; status?: string; round?: string; rounds?: LedgerRoundStay[]; kind?: string }
