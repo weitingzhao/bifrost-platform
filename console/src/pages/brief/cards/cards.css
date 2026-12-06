@@ -225,7 +225,8 @@
 /* A hero with a table (the plan's punch list) takes three columns and as many rows as its rows need; the cards after it
    stack in the three columns beside it, so the plan's first four cards fit one 1440x900 screen. */
 @media (min-width: 1101px) {
-  .cards > .card[data-size=hero][data-table] { grid-column: span 3; }
+  /* As specific as the full-row rule above, which it overrides. */
+  .cards:not(:has(> .card[data-size=list])) > .card[data-size=hero][data-table] { grid-column: span 3; }
   .cards > .card[data-size=hero][data-rows] { grid-row: var(--hero-rows); }
 }
 .cards .card-table[data-cols="4"] td { padding-top: 2px; padding-bottom: 2px; }
