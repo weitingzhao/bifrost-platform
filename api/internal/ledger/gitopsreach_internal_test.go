@@ -300,8 +300,10 @@ func TestGitopsReachPinnedReposByWhatProdRuns(t *testing.T) {
 	if !commits[3].ReachUnknown || !commits[3].ProdAt.IsZero() {
 		t.Fatalf("a plugin delivery cannot read is unknown: %+v", commits[3])
 	}
-	if commits[4].ReachUnknown || len(want) != 1 || want[0] != (reachRead{kind: "running", repo: "bifrost-platform-plugin-flex-query"}) {
-		t.Fatalf("an unread repository asks for its read and marks nothing: %+v %+v", commits[4], want)
+	// Until its read comes back it reads unread, not "not on PROD" (PROD
+	// 2026-12-06 after the 17:33 CT release, m_01M96VCBM5DZ73M6G24WHK4171).
+	if !commits[4].ReachUnknown || len(want) != 1 || want[0] != (reachRead{kind: "running", repo: "bifrost-platform-plugin-flex-query"}) {
+		t.Fatalf("an unread repository asks for its read and reads unknown meanwhile: %+v %+v", commits[4], want)
 	}
 
 	st := stateOf(Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W"}}, []Commit{

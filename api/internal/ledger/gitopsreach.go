@@ -294,8 +294,10 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 		if !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() {
 			continue
 		}
-		if yes, _ := applied(mainSHA(*c)); yes {
+		if yes, read := applied(mainSHA(*c)); yes {
 			c.ProdAt = c.At
+		} else if !read {
+			c.ReachUnknown = true // its lists are still being read (after a restart)
 		}
 	}
 
@@ -307,7 +309,14 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 		p := commits[i]
 		yes, read := applied(mainSHA(p))
 		if !read {
-			return want // the newest pin is not settled yet: say nothing of engine commits
+			// The newest pin is not settled yet: engine commits read unread,
+			// not "not on PROD" (PROD 2026-12-06 after the 17:33 CT release).
+			for j := range commits {
+				if c := &commits[j]; c.Repo == reachEngineRepo && c.Landed && c.ProdAt.IsZero() {
+					c.ReachUnknown = true
+				}
+			}
+			return want
 		}
 		if !yes {
 			continue
@@ -339,6 +348,7 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 		yes, ok := f.ancestor(reachEngineRepo, c.SHA, pinned)
 		if !ok {
 			want = append(want, reachRead{kind: "ancestor", repo: reachEngineRepo, sha: c.SHA, newer: pinned})
+			c.ReachUnknown = c.Landed
 			continue
 		}
 		if yes {
@@ -365,6 +375,7 @@ func applyPinRunning(commits []Commit, f reachFacts) (want []reachRead) {
 		run, ok := f.prodRuns(c.Repo)
 		if !ok {
 			want = append(want, reachRead{kind: "running", repo: c.Repo})
+			c.ReachUnknown = true
 			continue
 		}
 		if !run.Known || run.Commit == "" {
@@ -377,6 +388,7 @@ func applyPinRunning(commits []Commit, f reachFacts) (want []reachRead) {
 			var read bool
 			if yes, read = f.ancestor(c.Repo, sha, run.Commit); !read {
 				want = append(want, reachRead{kind: "ancestor", repo: c.Repo, sha: sha, newer: run.Commit})
+				c.ReachUnknown = true
 				continue
 			}
 		}
