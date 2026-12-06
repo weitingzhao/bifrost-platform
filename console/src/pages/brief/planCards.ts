@@ -409,15 +409,16 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         ...(past ? [past.ended ? `${round} closed ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it closed is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
         `on PROD ${onProd} of ${n} · accepted ${owedAccept ? 'not measured' : `${ticked} of ${n}`}`,
         ...conditions.filter(c => c.deferredTo).map(c => `${c.id} goes to ${c.deferredTo!.slice(c.deferredTo!.lastIndexOf('/') + 1)}`),
+        // Beside the number, not under the table: the plan page shows its first four cards in one 1440×900 screen.
+        ...(past ? [] : [...(roundsLine ? [roundsLine] : []), totalsLine]),
       ],
       owed,
       chart: null,
       ...(start && end ? { beside: { kind: 'span' as const, start, end, now: ctx.now, marks: all.filter(r => r.f.until && r.p.kind !== 'accepted').map(r => ({ at: r.f.until!, key: r.p.mark, title: `${r.f.id} ${r.p.text} · until ${TIME_CT.format(new Date(r.f.until!))} CT` })) } } : {}),
       table: {
         columns: ['', 'Item', 'State', 'Until'], rows: tableRows,
-        legend: { note: PUNCH_RULE, groups: [{ head: 'Punch list', words: PUNCH_WORDS }] },
+        legend: { note: PUNCH_RULE, groups: [{ head: 'Punch list', words: PUNCH_WORDS }], fold: true },
       },
-      lines: [...(roundsLine ? [roundsLine] : []), totalsLine],
       foot: [`${total} items = ${total - others} this line + ${others} other lines`],
     })
   }

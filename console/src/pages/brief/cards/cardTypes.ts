@@ -52,7 +52,7 @@ export type CardTable = {
   /** A row with group is a heading over the rows after it (a standard over its items), spanning every column. */
   rows: { id: string; cells: CardTableCell[]; href?: string; /** The group row this row sits under, when that group folds. */ under?: string; group?: { text: string; aside?: string; title?: string; href?: string; link?: string; /** Folded at first: its rows show on a click. */ fold?: boolean } }[]
   /** Under the table: every word its columns use, each with what it means, and one line on how to read them. */
-  legend?: { note: string; groups: { head: string; words: { word: string; means: string }[] }[] }
+  legend?: { note: string; groups: { head: string; words: { word: string; means: string }[] }[]; /** The words fold into one line at every width; the note stays. */ fold?: boolean }
 }
 
 export type CardSize = 'hero' | 'list' | 'm' | 's' | 'clear'

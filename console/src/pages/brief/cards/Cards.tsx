@@ -271,7 +271,11 @@ function Span({ chart }: { chart: Extract<CardChart, { kind: 'span' }> }) {
   )
 }
 
-function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
+/** The rows a table draws now: a row under a folded group is left out. */
+const foldedOf = (t: NonNullable<CardSummary['table']>, opened: ReadonlySet<string>) => new Set(t.rows.filter(r => r.group?.fold && !opened.has(r.id)).map(r => r.id))
+export const shownRows = (t: NonNullable<CardSummary['table']>, opened: ReadonlySet<string> = new Set()) => { const f = foldedOf(t, opened); return t.rows.filter(r => !r.under || !f.has(r.under)) }
+
+function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; opened: ReadonlySet<string>; toggle: (id: string) => void }) {
   const legend = t.legend ? (
     <>
       {t.legend.groups.map(g => (
@@ -281,15 +285,13 @@ function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
     </>
   ) : null
   // A folding group shows its rows on a click; the rest of the table stays as it is.
-  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
-  const folded = new Set(t.rows.filter(r => r.group?.fold && !opened.has(r.id)).map(r => r.id))
-  const toggle = (id: string) => setOpened(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const folded = foldedOf(t, opened)
   return (
     <>
     <table className="card-table" data-cols={t.columns.length}>
       <thead><tr>{t.columns.map((h, i) => <th key={`${i}-${h}`} scope="col">{h}</th>)}</tr></thead>
       <tbody>
-        {t.rows.filter(r => !r.under || !folded.has(r.under)).map(r => r.group ? (
+        {shownRows(t, opened).map(r => r.group ? (
           <tr key={r.id} className="card-table-g">
             <th colSpan={t.columns.length} scope="rowgroup" title={r.group.title}>
               {r.group.fold ? (
@@ -313,7 +315,12 @@ function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
         ))}
       </tbody>
     </table>
-    {legend ? <>
+    {legend && t.legend!.fold ? <>
+      <p className="card-tlegend-note card-tlegend-fold">{t.legend!.note}</p>
+      <details className="card-tlegend-s" data-fold=""><summary>{t.legend!.groups.map(g => g.head).join(' · ')}: what the words mean</summary>{t.legend!.groups.map(g => (
+        <p key={g.head} className="card-tlegend-g"><b>{g.head}</b>{g.words.map(w => <span key={w.word}><i>{w.word}</i> {w.means}</span>)}</p>
+      ))}</details>
+    </> : legend ? <>
       <div className="card-tlegend">{legend}</div>
       <details className="card-tlegend-s"><summary>{t.legend!.groups.map(g => g.head).join(' · ')}: what the words mean</summary>{legend}</details>
     </> : null}
@@ -327,7 +334,12 @@ function Hero({ c }: { c: CardSummary }) {
   // rows; a table that with the side lines does not fit two rows takes a third, so no row of it is cut (pm-view v6:
   // Closes when, a row per standard; PROD 12-06 00:00 CT: three standards and four side lines cut the totals line).
   const flat = !c.second && !c.table
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
+  const toggle = (id: string) => setOpened(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const tall = (c.table?.rows.length ?? 0) > 3 || (c.table?.rows.length ?? 0) + (c.side?.length ?? 0) + (c.lines?.length ?? 0) > 8
+  // A table takes as many grid rows as its drawn rows need, so none is cut (PROD 12-06 02:34 CT, 10-cockpit R3: twelve
+  // rows and the legend ran 662 px into a 488 px card). Head, number and side about 200 px, a row 24, a grid row 166.
+  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0)) / 166)) : 0
   const body = (
     <>
       <Chart chart={c.chart} />
@@ -339,7 +351,7 @@ function Hero({ c }: { c: CardSummary }) {
     </>
   )
   return (
-    <article className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined} data-tall={tall ? '' : undefined}>
+    <article className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined} data-tall={span > 2 || tall ? '' : undefined} data-table={c.table ? '' : undefined} {...(span > 3 ? { 'data-rows': '', style: { '--hero-rows': `span ${span}` } as CSSProperties } : {})}>
       <Head c={c} />
       <div className="card-hero-top">
         <Big c={c} />
@@ -350,7 +362,7 @@ function Hero({ c }: { c: CardSummary }) {
           {flat ? <>{body}<Exceptions c={c} /><NotMeasured c={c} /></> : null}
         </div>
       </div>
-      {c.table ? <Table t={c.table} /> : null}
+      {c.table ? <Table t={c.table} opened={opened} toggle={toggle} /> : null}
       {c.lines?.length ? <div className="card-lines">{c.lines.map(l => <span key={l}>{l}</span>)}</div> : null}
       {flat ? null : body}
       {c.second ? (

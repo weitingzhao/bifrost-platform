@@ -177,6 +177,17 @@ describe('pm-view: Closes when keeps every line on the card', () => {
   it('takes a third row when the punch list has more than three rows', () => {
     expect(html(byId(cards(base(served())), 'plan-conclusion'))).toContain('data-tall')
   })
+  // PROD 2026-12-06 02:34 CT, 10-cockpit R3: twelve rows and the legend ran 662 px into a 488 px card. A long list takes
+  // more grid rows; the words fold into one line, the rule of closing stays.
+  it('takes as many grid rows as a long punch list needs, with the words folded', () => {
+    const l = base(served())
+    for (const n of [40, 41, 42, 43, 44, 45]) l.items!.push(item(`I${n}`, { standards: [`${L}/S5`] }))
+    const h = html(byId(cards(l), 'plan-conclusion'))
+    expect(h).toContain('data-rows')
+    expect(h).toContain('--hero-rows:span 4')
+    expect(h).toContain('data-fold')
+    expect(h).toContain('class="card-tlegend-note card-tlegend-fold"')
+  })
   it('keeps two rows for a short table (control)', () => {
     expect(html(byId(cards(base(served()), 'R1'), 'plan-conclusion'))).not.toContain('data-tall')
   })

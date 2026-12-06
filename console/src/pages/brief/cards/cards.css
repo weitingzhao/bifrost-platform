@@ -222,6 +222,14 @@
 
 /* A hero with nothing beside it (an address that asks for the conclusion's card alone) takes the row. */
 .cards:not(:has(> .card[data-size=list])) > .card[data-size=hero] { grid-column: 1 / -1; }
+/* A hero with a table (the plan's punch list) takes three columns and as many rows as its rows need; the cards after it
+   stack in the three columns beside it, so the plan's first four cards fit one 1440x900 screen. */
+@media (min-width: 1101px) {
+  .cards > .card[data-size=hero][data-table] { grid-column: span 3; }
+  .cards > .card[data-size=hero][data-rows] { grid-row: var(--hero-rows); }
+}
+.cards .card-table[data-cols="4"] td { padding-top: 2px; padding-bottom: 2px; }
+.cards .card-table[data-cols="4"] tr.card-table-g th { padding-top: 6px; padding-bottom: 2px; }
 
 /* Fields the reads do not carry yet: dashed, never a 0 (plan pm-view, impl-brief rules). */
 .card-owed-row { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -252,6 +260,9 @@
 .card-tlegend-s { display: none; margin-top: 8px; font-size: 11px; color: var(--muted-foreground); }
 .card-tlegend-s > summary { cursor: pointer; }
 .card-tlegend-s[open] { display: block; }
+.card-tlegend-s[data-fold] { display: block; margin-top: 2px; }
+.card-tlegend-fold { margin-top: 8px; font-size: 11px; color: var(--muted-foreground); }
+.card-tlegend-s[data-fold] .card-tlegend-g { margin-top: 4px; }
 @media (max-width: 480px) { .card-tlegend { display: none; } .card-tlegend-s { display: block; } .card-tlegend-s .card-tlegend-g { flex-direction: column; } }
 
 /* The punch list's standard headings (Closes when, task m_01M9557W4D): one row over its items. */
