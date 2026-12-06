@@ -66,6 +66,8 @@ export type PlanItem = {
   /** When its wait or due date runs out (ISO, untilOf), and what it waits on in the line's words; null: not written. */
   until?: string | null
   waitingOn?: string | null
+  /** Whom the wait names as ids (the ledger's wait.on: seat ids, or <line>/I<n>); absent: the line wrote none. */
+  waitOn?: string[]
   /** At stage shipped_verifying: every commit shipped, only a reading short; not one of the round's items to push. */
   shipped?: boolean
   verifyDue?: string | null

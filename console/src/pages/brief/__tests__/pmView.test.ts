@@ -485,6 +485,31 @@ describe('pm-view: who groups named by the head of the wait', () => {
   })
 })
 
+// CoS m_01M95CW8VZ, 2026-12-06: the ledger now writes whom a wait names as ids (wait.on). Under order=who the group is
+// that id, so two waits on one seat written in different words share a group. The negative control is the test above:
+// with no wait.on the head of the sentence still names the group.
+describe('pm-view: who groups named by wait.on', () => {
+  const who = (extra: Partial<LedgerEntry>[]) => {
+    const l = base(served())
+    extra.forEach((e, i) => l.items!.push(item(`I${40 + i}`, e)))
+    return byId(planCards(view(l), ['plan-items'], { line: L, now: at, order: 'who', full: (id, group, row) => fullAddress({ ...scope, order: 'who' }, id, group, row) }), 'plan-items').groups!
+  }
+  it('puts waits on one seat in one group named by its id, the sentences in the title', () => {
+    const gs = who([
+      { waiting_on: '指标线回每条标准绑哪个读数', wait: { on: ['8-3-metrics'] } },
+      { waiting_on: 'law_scan 第一次有值', wait: { on: ['8-3-metrics'] } },
+    ] as Partial<LedgerEntry>[])
+    const g = gs.find(x => x.label === '8-3-metrics')!
+    expect(g.chips.map(c => c.id)).toEqual(expect.arrayContaining(['I40', 'I41']))
+    expect(g.title).toContain('law_scan 第一次有值')
+    expect(gs.map(x => x.label)).not.toContain('指标线回每条标准绑哪个读数')
+  })
+  it('groups a wait on another line\'s item under that line, and lists every id when it names more than one', () => {
+    const g = who([{ waiting_on: 'x', wait: { on: ['8-2-comm-desk/I40', '11-station'] } }] as Partial<LedgerEntry>[]).find(x => x.label === '8-2-comm-desk')!
+    expect(g.title).toContain('on 8-2-comm-desk/I40, 11-station')
+  })
+})
+
 // 2026-12-06 PROD check by the UI CoS: the Who is idle dots wrote "working 3" and "free 4 · ring = letters waiting"
 // on one line of a 168-wide box and they drew over each other. Captions that do not fit share no line.
 // PROD 2026-12-06 03:13 CT at 390: the tick column drew a dot and its tick in 22 px and showed "..", and "today" sat on

@@ -86,7 +86,8 @@ export type LedgerEntry = {
   /** The card or question the item waits on (approval:<n> or question:<n>); the ledger reads it waiting while that
    *  is open on the platform, and no longer once it is decided or expires. */
   request?: string
-  wait?: { what?: string; since?: string; escalate_to?: string; max_minutes?: number }
+  /** on: the seats (or another line's items, <line>/I<n>) the wait names, as ids; the who order groups by it. */
+  wait?: { what?: string; since?: string; escalate_to?: string; max_minutes?: number; on?: string[] }
   progress?: { done: number; total: number; unit: string } | null
   /** The commits, audits and cards that say the state (commit: repo@sha, note = where the lineage sees it). */
   evidence?: CommitEvidence[]
@@ -383,6 +384,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       red: ownerRed || overdue || e.status === 'fail',
       due: e.until ? day(e.until) : null, overdue,
       until: untilOf(e), waitingOn: waitWhat(e) ?? null,
+      ...(e.wait?.on?.length ? { waitOn: e.wait.on } : {}),
       ...(e.stage === 'shipped_verifying' ? { shipped: true, verifyDue: e.verify_due ?? null } : {}),
       // Shipped, its reading still short past verify_due: back to someone (the ledger reads it warn, stage verify_overdue).
       ...(e.stage === 'verify_overdue' ? { verifyOverdue: true, verifyDue: e.verify_due ?? null } : {}),

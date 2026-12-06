@@ -162,8 +162,17 @@ const DUE_GROUPS = [
 export function partyOf(r: ItemRow): string | null {
   if (r.key === 'you') return 'you'
   if (r.other) return r.other
+  const on = r.item?.waitOn?.[0]
+  if (on) return partySeat(on)
   const w = r.item?.waitingOn?.trim()
   return w ? partyName(w) : null
+}
+/** A wait.on id as a group: a seat id as it is, another line's item (<line>/I<n>) as its line, the Owner as you. */
+export function partySeat(on: string): string {
+  const id = on.trim()
+  if (id === 'owner') return 'you'
+  const slash = id.indexOf('/')
+  return slash > 0 ? id.slice(0, slash) : id
 }
 /** A wait written as a sentence named by its head: up to the first bracket, comma, colon or middle dot, cut to 24
  *  (the whole sentence goes in the group's title). A wait that starts with a separator keeps its first 24. */
@@ -209,7 +218,7 @@ export function orderGroups(rows: readonly ItemRow[], order: PlanOrder, now: num
     const named = [...parties.entries()].sort((a, b) => b[1].length - a[1].length)
     return keep([
       ...named.map(([p, rs]) => {
-        const said = [...new Set(rs.map(r => r.item?.waitingOn?.trim()).filter((w): w is string => !!w && w !== p))]
+        const said = [...new Set(rs.flatMap(r => [r.item?.waitingOn?.trim(), (r.item?.waitOn?.length ?? 0) > 1 ? `on ${r.item!.waitOn!.join(', ')}` : undefined]).filter((w): w is string => !!w && w !== p))]
         return { id: `party-${p}`, label: p, key: (p === 'you' ? 'you' : 'waiting') as CardState, mixed: true, stage: 'on others', rows: rs, ...(said.length ? { title: said.join(' · ') } : {}) }
       }),
       { id: 'no-one', label: 'No one named', key: 'todo', mixed: true, stage: 'no one named', rows: open.filter(r => !partyOf(r)) },
