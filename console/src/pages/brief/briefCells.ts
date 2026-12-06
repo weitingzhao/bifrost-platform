@@ -79,6 +79,8 @@ export type BriefSources = {
   sessionManifests?: Read<SessionManifest[]>
   /** The station's desk: the tasks to roster:11-station, every state (station-desk, station-conclusion). */
   stationTasks?: Read<TaskList>
+  /** The audit's desk: the tasks to roster:<audit seat>, every state (audit-desk). */
+  auditTasks?: Read<TaskList>
   /** The asks sent to the station, the last week: counts and waits (letters-asks). */
   stationAsks?: Read<StationAsks>
   /** Every thread's mail waiting unread past 30 min (team-idle all=1's unheard): the doorbell and the station's own. */

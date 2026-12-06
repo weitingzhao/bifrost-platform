@@ -8,14 +8,14 @@ import {
 import { fetchActionCatalog } from '@/api/actions'
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
-import { PlanCardsView, PlanScope } from './PlanCardsView'
+import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { BriefHead } from './BriefHead'
 import { headParts } from './headParts'
 import { blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
 import { FullHead, ItemsFull } from './FullForm'
 import { itemsFull } from './itemsFull'
 import type { PlanCardId } from './planCards'
-import { fetchHandedTasks, fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchLedger, fetchMcpOverview, fetchAliveMap, fetchCards, fetchLineage, fetchLineDebt, fetchDebtAll, fetchLedgerLines, fetchTeamIdle, fetchStationAsks, fetchStationTasks, fetchAllIdle, fetchGuardHints, fetchUnanswered, fetchOwnerQuestions, fetchOwnerRequests, fetchReach, fetchSeats, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
+import { fetchHandedTasks, fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchLedger, fetchMcpOverview, fetchAliveMap, fetchCards, fetchLineage, fetchLineDebt, fetchDebtAll, fetchLedgerLines, fetchTeamIdle, fetchStationAsks, fetchStationTasks, fetchAuditTasks, fetchAllIdle, fetchGuardHints, fetchUnanswered, fetchOwnerQuestions, fetchOwnerRequests, fetchReach, fetchSeats, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
 import { LIVE_REFRESH_MS } from './liveActivity'
 import { type BriefNote, latestLineNote, readNotes, slottedNote, withSeat } from './briefNotes'
 import { seatByThread } from './briefCells'
@@ -223,6 +223,7 @@ export function BriefPage() {
   const ledgerLines = useQuery({ queryKey: ['brief', 'ledger-lines'], queryFn: ({ signal }) => fetchLedgerLines(signal), enabled: plan.lines, staleTime: 60_000, retry: false })
   // The station's page (task m_01M942Z29H): its desk, every thread's mail, the hook hints.
   const stationAsks = useQuery({ queryKey: ['brief', 'station-asks'], queryFn: ({ signal }) => fetchStationAsks(signal), enabled: plan.stationAsks, staleTime: 30_000, retry: false, ...(plan.stationAsks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
+  const auditTasks = useQuery({ queryKey: ['brief', 'audit-tasks'], queryFn: ({ signal }) => fetchAuditTasks(signal), enabled: plan.auditTasks, staleTime: 30_000, retry: false, ...(plan.auditTasks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
   const stationTasks = useQuery({ queryKey: ['brief', 'station-tasks'], queryFn: ({ signal }) => fetchStationTasks(signal), enabled: plan.stationTasks, staleTime: 30_000, retry: false, ...(plan.stationTasks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
   const allIdle = useQuery({ queryKey: ['brief', 'all-idle'], queryFn: ({ signal }) => fetchAllIdle(signal), enabled: plan.allIdle, staleTime: 30_000, retry: false, ...(plan.allIdle ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
   const guardHints = useQuery({ queryKey: ['brief', 'guard-hints', spec.days], queryFn: ({ signal }) => fetchGuardHints(spec.days, signal), enabled: plan.hints, staleTime: 60_000, retry: false })
@@ -256,7 +257,7 @@ export function BriefPage() {
   const handedOutOnly = plan.tasks && Boolean(taskSession) && spec.part != null && spec.part.includes('handed-out')
   const stillReading = (what: string) => ({ ok: false as const, reason: `still reading ${what}; the page fills it in when it comes` })
   const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks) || pending(wantsOverview, overview) || pending(wantsOverview, mainLists) || pending(plan.sessions, sessionLists)
-    || pending(plan.reach && reachHolds, reach) || pending(lineNoteFor != null, lineNote) || pending(plan.releaseWindow, releaseWindow) || pending(wantsSeats, seats) || pending(plan.ledger != null, ledger) || pending(plan.owner, ownerRequests) || pending(plan.owner, ownerQuestions) || pending(plan.workforce && !plan.tasks, workforce) || pending(plan.debt, debt) || pending(plan.debtAll, debtAll) || pending(handedOutOnly, tasks) || pending(plan.lines, ledgerLines) || pending(plan.stationTasks, stationTasks) || pending(plan.stationAsks, stationAsks) || pending(plan.allIdle, allIdle) || pending(plan.hints, guardHints) || pending(plan.ledger != null, cards) || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
+    || pending(plan.reach && reachHolds, reach) || pending(lineNoteFor != null, lineNote) || pending(plan.releaseWindow, releaseWindow) || pending(wantsSeats, seats) || pending(plan.ledger != null, ledger) || pending(plan.owner, ownerRequests) || pending(plan.owner, ownerQuestions) || pending(plan.workforce && !plan.tasks, workforce) || pending(plan.debt, debt) || pending(plan.debtAll, debtAll) || pending(handedOutOnly, tasks) || pending(plan.lines, ledgerLines) || pending(plan.stationTasks, stationTasks) || pending(plan.auditTasks, auditTasks) || pending(plan.stationAsks, stationAsks) || pending(plan.allIdle, allIdle) || pending(plan.hints, guardHints) || pending(plan.ledger != null, cards) || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
   const allNotes: BriefNote[] = notes.data?.map(n => withSeat(n, signers)) ?? (notes.isError ? noteIds.map(id => ({ id, missing: `notes not read: ${String(notes.error)}` })) : [])
   // A note the address names for the plan's own line is drawn in the plan's note place (slottedNote), not twice.
   const slot = slottedNote(spec, allNotes)
@@ -266,7 +267,7 @@ export function BriefPage() {
     ? {
         evaluation, servicesTwoWindows: readOf(two),
         ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview), servicesManifest: readOf(mainLists) } : {}), ...(plan.sessions ? { sessionManifests: readOf(sessionLists) } : {}), ...(plan.seats ? { seats: readOf(seats) } : {}), ...(plan.owner ? { ownerRequests: readOf(ownerRequests), ownerQuestions: readOf(ownerQuestions) } : {}), ...(plan.workforce ? { workforce: readOf(workforce) ?? (plan.tasks ? stillReading('the map') : undefined) } : {}), ...(plan.lineage ? { lineage: readOf(lineage) ?? stillReading('the commits') } : {}), ...(plan.debt ? { debt: readOf(debt) } : {}), ...(plan.debtAll ? { debtAll: readOf(debtAll) } : {}), ...(plan.tasks && taskSession ? { teamIdle: readOf(teamIdle) ?? stillReading('the team'), unanswered: readOf(unanswered) ?? stillReading('the letters') } : {}), ...(plan.lines ? { ledgerLines: readOf(ledgerLines) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}), ...(plan.reach ? { reach: readOf(reach) ?? (reachHolds ? undefined : stillReading('which environment runs each commit')) } : {}), ...(slot >= 0 ? { lineNote: allNotes[slot] } : lineNoteFor != null && lineNote.data ? { lineNote: withSeat(lineNote.data, signers) } : lineNoteFor != null && lineNote.error ? { lineNote: { missing: `notes not read: ${String(lineNote.error)}` } } : {}), ...(plan.releaseWindow ? { releaseWindow: readOf(releaseWindow) } : {}), ...(plan.ledger != null ? { ledger: readOf(ledger), cards: readOf(cards), tasks: readOf({ ...tasks, data: tasks.isError ? undefined : tasks.data }) } : {}),
-        ...(plan.stationTasks ? { stationTasks: readOf(stationTasks) } : {}), ...(plan.stationAsks ? { stationAsks: readOf(stationAsks) } : {}), ...(plan.allIdle ? { allIdle: readOf(allIdle) } : {}), ...(plan.hints ? { guardHints: readOf(guardHints) } : {}),
+        ...(plan.stationTasks ? { stationTasks: readOf(stationTasks) } : {}), ...(plan.auditTasks ? { auditTasks: readOf(auditTasks) } : {}), ...(plan.stationAsks ? { stationAsks: readOf(stationAsks) } : {}), ...(plan.allIdle ? { allIdle: readOf(allIdle) } : {}), ...(plan.hints ? { guardHints: readOf(guardHints) } : {}),
         prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
       }
     : null
@@ -334,7 +335,7 @@ export function BriefPage() {
       {alone ? (spec.ignored > 0 || denied ? <header className="brief-head">{headNotes}</header> : null) : (
         <BriefHead
           title={head?.title ?? 'Brief'}
-          scope={planView && (planCardsValue || spec.full.length) ? <PlanScope spec={spec} view={planView} /> : null}
+          scope={planView && (planCardsValue || spec.full.length) ? <PlanScope spec={spec} view={planView} /> : spec.preset === 'verify' ? <AuditScope spec={spec} lines={(ledgerLines.data?.lines ?? []).map(l => l.id)} /> : null}
           jumps={head?.jumps}
           window={head?.usesDays ? sub.replace(/^Read [^·]+ · /, '') : null}
           read={ev.dataUpdatedAt || ledger.dataUpdatedAt || null}

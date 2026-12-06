@@ -451,7 +451,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       name: 'Delivered', size: 'hero', ...(past ? { scope: `${where} · ${past.ended ? `ended ${dayCT(past.ended)}` : 'ended: when not served'}` } : {}),
       main: { value: `${nd} of ${n}`, unit: 'on PROD', ...(n ? { pct: `${Math.round((nd / n) * 100)}%` } : {}), ...(past && n - nd > 0 ? { aside: `${n - nd} left undelivered` } : {}) },
       say: `${round}${past ? ` ended${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${nd} of ${n} items on PROD`,
-      link: { text: verifyPct != null ? `verify ${verifyPct}% ›` : 'verify ›', href: `#brief?preset=owed&line=${encodeURIComponent(ctx.line)}`, title: 'of the items on PROD, how many hold once live: the owed page' },
+      link: { text: verifyPct != null ? `verify ${verifyPct}% ›` : 'verify ›', href: `#brief?preset=verify&line=${encodeURIComponent(ctx.line)}`, title: 'of the items on PROD, how many hold once live: the verify page' },
       side: [
         ...(past ? [past.ended ? `${round} ended ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it ended is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
         ...conditions.filter(c => c.deferredTo).map(c => `${c.id} goes to ${c.deferredTo!.slice(c.deferredTo!.lastIndexOf('/') + 1)}`),

@@ -82,11 +82,11 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     expect(k.main.value).toBe('1 of 3')
     expect(k.table!.rows.find(r => r.id === 'i-I12')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I12 item I12', '2 of 3 commits on PROD'])
   })
-  it('links to the owed page with the share the audit reached of the items on PROD', () => {
+  it('links to the verify page with the share the audit reached of the items on PROD', () => {
     const l = base(served())
     for (const e of l.items!) if (e.id.endsWith('/I13')) Object.assign(e, { accepted_at: '2026-12-05T12:00:00Z' })
     for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { progress: { done: 3, total: 3 }, accepted_at: null })
-    expect(byId(cards(l), 'plan-conclusion').link).toMatchObject({ text: 'verify 50% ›', href: '#brief?preset=owed&line=10-cockpit' })
+    expect(byId(cards(l), 'plan-conclusion').link).toMatchObject({ text: 'verify 50% ›', href: '#brief?preset=verify&line=10-cockpit' })
   })
   // PROD 5ee865f2f 12:23 CT: once I21 (moving no standard) joined the list, verify lost its number: its acceptance was
   // not carried. An item of the round that moves no standard carries its acceptance too.

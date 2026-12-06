@@ -4,6 +4,7 @@ import { agoText } from './lineBlocks'
 import { type OwnerAsksRead, askerSession, awaitsDecision } from './ownerBlocks'
 import { type LedgerDay, type Rollup, barOf, barText, daysOf, daysText } from './planView'
 import { defineBlocks } from './blockRegistry'
+import type { Acceptance } from './auditBlocks'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('lines-plan')
@@ -25,6 +26,8 @@ export type LedgerLinesRow = {
   rollup?: Rollup
   last_write_at?: string
   headline?: { id?: string; title?: string; status?: string; status_reason?: string; until?: string } | null
+  /** Where the line's items stand on being accepted, with their ids (the audit page). */
+  acceptance?: Acceptance
 }
 
 /** The parts of the all-lines read this block reads. */

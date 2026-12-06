@@ -10,6 +10,7 @@ import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 import { defineBlocks } from './blockRegistry'
 import { STATION_READINGS, isStationBlock, serviceCard, stationBlock } from './stationBlocks'
 import { OWED_READINGS, isOwedBlock, owedBlock } from './owedBlocks'
+import { AUDIT_READINGS, auditBlock, isAuditBlock } from './auditBlocks'
 import type { LinePlanView } from './planView'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
@@ -26,6 +27,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...SERVICE_READINGS,
   ...STATION_READINGS,
   ...OWED_READINGS,
+  ...AUDIT_READINGS,
   'lines-plan': [],
   'line-plan': [],
   'needs-owner': [],
@@ -242,6 +244,7 @@ function linePlanBuilt(spec: BriefSpec, src: BriefSources): Block {
 function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
   if (isStationBlock(id)) return stationBlock(id, spec, src)
+  if (isAuditBlock(id)) return auditBlock(id, spec, src)
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)

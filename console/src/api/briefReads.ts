@@ -10,6 +10,7 @@ import { type LineDebt, lineDebtOf } from '@/pages/brief/lineDebt'
 import { type OwnerQuestion, type OwnerRequest, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
 import type { TeamIdleRead } from '@/pages/brief/teamIdle'
 import { type GuardHints, STATION_SEAT } from '@/pages/brief/stationBlocks'
+import { AUDIT_SEAT } from '@/pages/brief/auditBlocks'
 import { type LettersRead, lettersPath } from '@/pages/brief/noReply'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
@@ -184,6 +185,12 @@ export async function fetchUnanswered(session: string, now: number, signal?: Abo
 /** The station's desk: every task to roster:11-station, all states (station-desk). */
 export async function fetchStationTasks(signal?: AbortSignal): Promise<TaskList> {
   return tasksOf(await readThroughEngine<unknown>('agents', 'tasks', { for: `roster:${STATION_SEAT}`, state: 'all' }, signal))
+}
+
+/** The audit's desk: every task to roster:<audit seat>, all states (audit-desk). */
+export async function fetchAuditTasks(signal?: AbortSignal): Promise<TaskList> {
+  if (!AUDIT_SEAT) throw new Error('the verify preset names no audit seat')
+  return tasksOf(await readThroughEngine<unknown>('agents', 'tasks', { for: `roster:${AUDIT_SEAT}`, state: 'all' }, signal))
 }
 
 /** The asks sent to the station and how it answered them, the last week (letters-asks; counts and waits, no text). */

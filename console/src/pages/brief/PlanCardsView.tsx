@@ -2,6 +2,7 @@ import { CardGrid } from './cards/Cards'
 import type { BriefCards } from './briefCards'
 import { type BriefSpec, PLAN_ORDERS, briefHash } from './briefSpec'
 import type { LinePlanView } from './planView'
+import { AUDIT_ORDERS, auditHref } from './auditBlocks'
 
 /*
  * A plan's cards, and the range they count: the line's goals and the rounds of the goal shown, each a pill that keeps
@@ -47,16 +48,34 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
 }
 
 /** Earlier (n) ▾: what is done, one pick away; nothing drawn when there is none. The picked one inside marks the pill. */
-export function Earlier({ label, items }: { label: string; items: { key: string; text: string; title: string; href: string; current: boolean }[] }) {
+export function Earlier({ label, items, word = 'Earlier' }: { label: string; items: { key: string; text: string; title: string; href: string; current: boolean }[]; /** The pill's word (Earlier; Line on the audit page). */ word?: string }) {
   if (!items.length) return null
   const picked = items.find(i => i.current)
   return (
     <details className="plan-cards-earlier" data-testid="plan-earlier">
-      <summary aria-label={`${label}: ${items.length}`} {...(picked ? { 'aria-current': 'page' as const } : {})}>{picked ? `${picked.text} · ` : ''}Earlier ({items.length}) ▾</summary>
+      <summary aria-label={`${label}: ${items.length}`} {...(picked ? { 'aria-current': 'page' as const } : {})}>{picked ? `${picked.text} · ` : ''}{word} ({items.length}) ▾</summary>
       <span className="plan-cards-earlier-menu" role="menu">
         {items.map(i => <a key={i.key} role="menuitem" href={i.href} title={i.title} {...(i.current ? { 'aria-current': 'page' as const } : {})}><b>{i.text}</b> {i.title}</a>)}
       </span>
     </details>
+  )
+}
+
+/** The audit page's menu (preset=verify): Scope, all lines or one, and Order, by date or by line; its State sits on the
+ *  Verified card's filters. The lines are those the ledger serves; the page names none itself. */
+export function AuditScope({ spec, lines }: { spec: BriefSpec; lines: string[] }) {
+  return (
+    <span className="plan-cards-scope">
+      <nav className="plan-cards-pills" aria-label="Scope">
+        <span className="plan-cards-pills-l">Scope</span>
+        <a href={auditHref(spec, { line: null })} {...(spec.line == null ? { 'aria-current': 'page' as const } : {})}>All lines</a>
+        <Earlier label="Lines" word="Line" items={lines.map(l => ({ key: l, text: l, title: `only ${l}`, href: auditHref(spec, { line: l }), current: spec.line === l }))} />
+      </nav>
+      <nav className="plan-cards-pills" aria-label="Order" data-testid="audit-order">
+        <span className="plan-cards-pills-l">Order</span>
+        {AUDIT_ORDERS.map(o => <a key={o} href={auditHref(spec, { order: o })} {...(spec.auditOrder === o ? { 'aria-current': 'page' as const } : {})}>{o}</a>)}
+      </nav>
+    </span>
   )
 }
 

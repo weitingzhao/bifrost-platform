@@ -57,6 +57,8 @@ export type BriefPlan = {
   /** The station's page: the tasks to the station, every thread's unread mail, the hook hints. */
   stationTasks: boolean
   stationAsks: boolean
+  /** The tasks to the audit seat (audit-desk). */
+  auditTasks: boolean
   allIdle: boolean
   hints: boolean
   /** Every line's debt, counted per domain (the owed page without a line). */
@@ -76,6 +78,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
   const twoNames = twoWindowNames(b)
   const twoDays = spec.days * 2
   const owed = needs(b, 'owed-conclusion', 'owed-list')
+  // The audit page: the acceptance over every line, one line's page for its dates and conclusions, the audit's desk.
+  const audit = needs(b, 'audit-conclusion', 'audit-verdicts', 'audit-unasked')
   return {
     names: readingNames(b),
     twoNames,
@@ -87,7 +91,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     sessions: needs(b, 'services', 'services-current', 'services-reach', 'line-plan'),
     reach: needs(b, 'services-reach', 'line-plan'),
     releaseWindow: needs(b, 'line-plan'),
-    ledger: needs(b, 'line-plan') || (owed && spec.line != null) ? spec.line : null,
+    ledger: needs(b, 'line-plan') || ((owed || audit) && spec.line != null) ? spec.line : null,
     tasks: needs(b, 'line-plan') && spec.line != null,
     // A plan page cut to some sections (part=) reads only what those sections draw: the commits feed In progress's
     // activity, Recent, the stages' STG and the rhythm, the map also feeds Handed out's peers and the names Who is idle leads with, the debt register only Debt.
@@ -97,10 +101,11 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
     workforce: needs(b, 'line-alive', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
-    lines: needs(b, 'lines-plan') || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
+    lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk'),
+    auditTasks: needs(b, 'audit-desk'),
     allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
     hints: needs(b, 'station-hints'),
     series: spec.view === 'trend' ? seriesNames(b) : [],

@@ -13,6 +13,7 @@ import { CARD_STATES, type CardState } from './cards/cardTypes'
 import { UI_PRESETS } from './blockRegistry'
 import { STATION_BLOCKS, STATION_CARD_BLOCKS, type StationCardId } from './stationBlocks'
 import { OWED_BLOCKS, OWED_DUES, OWED_SOURCES, type OwedBlockId, type OwedDue, type OwedSource } from './owedBlocks'
+import { AUDIT_BLOCKS, AUDIT_STATES, type AuditBlockId, type AuditOrder, type AuditState } from './auditBlocks'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
@@ -22,7 +23,7 @@ export type CiSectionId = (typeof CI_SECTIONS)[number]
 /** Blocks about the brief itself, only when named. */
 export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]
@@ -38,11 +39,11 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
-const isStationCard = (id: string): id is StationCardId => (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id)
+const isStationCard = (id: string): id is StationCardId => (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id)
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
-export type CardBlockId = PlanCardId | StationCardId | OwedBlockId
+export type CardBlockId = PlanCardId | StationCardId | OwedBlockId | AuditBlockId
 export const isCardBlock = (id: string): id is CardBlockId => isPlanCard(id) || isStationCard(id)
 /** How a block is drawn: its table, one bar per day (trend) or each row's part of the whole (share). The same few for every block. */
 export const VIEWS = ['table', 'trend', 'share'] as const
@@ -94,6 +95,9 @@ export type BriefSpec = {
   /** The owed page's filters: one source (of=plan|debt|scan), and only overdue or due within a week (due=). */
   of: OwedSource | null
   due: OwedDue | null
+  /** The audit page's list part (state=: action, waiting, accepted; all when not written) and its order (order=due|line). */
+  auditState: AuditState
+  auditOrder: AuditOrder
   /** How many parts of the address were not understood (an unknown block, parameter or value). */
   ignored: number
 }
@@ -215,9 +219,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     else ignored++
   }
   let order: PlanOrder = 'urgency'
+  let auditOrder: AuditOrder = 'due'
   const o = q.get('order')
   if (o != null && o !== '') {
     if ((PLAN_ORDERS as readonly string[]).includes(o)) order = o as PlanOrder
+    else if (o === 'line') auditOrder = 'line'
     else ignored++
   }
   let words = false
@@ -247,13 +253,19 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_SOURCES as readonly string[]).includes(ofQ)) of = ofQ as OwedSource
     else ignored++
   }
+  let auditState: AuditState = 'all'
+  const stateQ = q.get('state')
+  if (stateQ != null && stateQ !== '') {
+    if ((AUDIT_STATES as readonly string[]).includes(stateQ)) auditState = stateQ as AuditState
+    else ignored++
+  }
   let due: OwedDue | null = null
   const dueQ = q.get('due')
   if (dueQ != null && dueQ !== '') {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, cardOnly, preset, full, planFull: namedPlan || drawn.length > 0, group, row, of, due, ignored }
+  return { blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, cardOnly, preset, full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */

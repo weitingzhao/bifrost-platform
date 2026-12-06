@@ -1830,6 +1830,169 @@
         "chart": "none: the rows are the card",
         "size": "hero"
       }
+    },
+    {
+      "id": "audit-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "name": "Verified",
+      "answers": "Of the items on PROD, how many the audit has not accepted yet: waiting on time, short (past due, or judged partly and not fixed), never asked; the short and the waiting listed, the accepted folded",
+      "ask": [
+        "审计怎么样了",
+        "验没验",
+        "上了 PROD 的验过没有"
+      ],
+      "ask_source": "audit-page-spec v1 (12-audit, 12-06); task m_01M96BGKTA (10-cockpit/I35)",
+      "url": "#brief?preset=verify&line=<line>",
+      "owner": "audit",
+      "line": "12-audit",
+      "reads": [
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "optional: without it every line",
+        "state": "action | waiting | accepted | all (default)",
+        "order": "due (default) | line"
+      },
+      "summary": {
+        "main": "items on PROD not accepted yet: shipped_verifying + verify_overdue + shipped_unrequested + judged partly and not fixed (one line; not measured across lines)",
+        "say": "waiting, short, unasked, accepted and the next due",
+        "state": "watch with any short, else clear; unmeasured when the ledger serves no acceptance",
+        "exceptions": "the three short longest",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines",
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "segments: waiting, short, unasked, accepted; a 0 part is not drawn",
+        "size": "hero"
+      }
+    },
+    {
+      "id": "audit-verdicts",
+      "product": "brief",
+      "kind": "block",
+      "name": "Judged, 7 days",
+      "answers": "What the audit concluded in the last seven days, each item's newest conclusion: met, partly, not met",
+      "ask": [
+        "审计判了什么",
+        "达到几件"
+      ],
+      "ask_source": "audit-page-spec v1 (12-audit, 12-06); task m_01M96BGKTA (10-cockpit/I35)",
+      "url": "#brief?preset=verify&line=<line>",
+      "owner": "audit",
+      "line": "12-audit",
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "optional: without it every line"
+      },
+      "summary": {
+        "main": "met · partly · not met (one line; not measured across lines)",
+        "say": "the newest conclusion",
+        "state": "watch with any partly or not met",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "audit-unasked",
+      "product": "brief",
+      "kind": "block",
+      "name": "Never asked",
+      "answers": "Items on PROD that nobody asked the audit to check and no reading measures",
+      "ask": [
+        "没人请验的",
+        "没核的"
+      ],
+      "ask_source": "audit-page-spec v1 (12-audit, 12-06); task m_01M96BGKTA (10-cockpit/I35)",
+      "url": "#brief?preset=verify&line=<line>",
+      "owner": "audit",
+      "line": "12-audit",
+      "reads": [
+        "/api/v1/agentrt/ledger/lines"
+      ],
+      "params": {
+        "line": "optional: without it every line"
+      },
+      "summary": {
+        "main": "acceptance.shipped_unrequested",
+        "say": "the three lines with the most",
+        "state": "watch above 0",
+        "exceptions": "the three lines with the most",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "audit-desk",
+      "product": "brief",
+      "kind": "block",
+      "name": "Waiting on audit",
+      "answers": "Tasks sent to the audit seat that are not delivered yet, and how long",
+      "ask": [
+        "有没有单压在审计"
+      ],
+      "ask_source": "audit-page-spec v1 (12-audit, 12-06); task m_01M96BGKTA (10-cockpit/I35)",
+      "url": "#brief?preset=verify&line=<line>",
+      "owner": "audit",
+      "line": "12-audit",
+      "reads": [
+        "/api/v1/agentrt/tasks"
+      ],
+      "params": {
+        "line": "optional: without it every line"
+      },
+      "summary": {
+        "main": "tasks to roster:<audit seat> queued, claimed or read",
+        "say": "the oldest and how many queued",
+        "state": "watch when a task stays queued past 30 min",
+        "exceptions": "queued past 30 min",
+        "reads": [
+          "/api/v1/agentrt/tasks"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "audit-refused",
+      "product": "brief",
+      "kind": "block",
+      "name": "Rules refused, 7 days",
+      "answers": "How often the hooks and the walls refused a change in the window, and which wall the most",
+      "ask": [
+        "规则拦了几次"
+      ],
+      "ask_source": "audit-page-spec v1 (12-audit, 12-06); task m_01M96BGKTA (10-cockpit/I35)",
+      "url": "#brief?preset=verify&line=<line>",
+      "owner": "audit",
+      "line": "12-audit",
+      "reads": [
+        "/api/v1/readings/evaluation"
+      ],
+      "params": {
+        "days": 7
+      },
+      "summary": {
+        "main": "guard_blocks + wall_blocks over the window",
+        "say": "hooks, walls, the wall with the most; which were right: not measured",
+        "state": "unmeasured when neither reading is read",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     }
   ],
   "presets": [
@@ -1875,6 +2038,21 @@
       "blocks": [
         "owed-conclusion",
         "owed-list"
+      ]
+    },
+    {
+      "id": "verify",
+      "name": "Verify",
+      "answers": "Of what reached PROD, what the audit has accepted, what waits on time, what fell short and what nobody asked it to check; without line= every line",
+      "url": "#brief?preset=verify&line=<line>",
+      "owner": "audit",
+      "line": "12-audit",
+      "blocks": [
+        "audit-conclusion",
+        "audit-verdicts",
+        "audit-unasked",
+        "audit-desk",
+        "audit-refused"
       ]
     }
   ]
