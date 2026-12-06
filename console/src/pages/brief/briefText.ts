@@ -91,7 +91,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     debt: needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt'),
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
     workforce: needs(b, 'line-alive', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
-    lines: needs(b, 'lines-plan'),
+    // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
+    lines: needs(b, 'lines-plan') || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
@@ -167,7 +168,7 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const windowPart = h.usesDays ? head.replace(/^Read [^·]+ · /, '') : null
   const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
   const cardPart = cards ? `\n\n## ${cards.view?.line ?? spec.line ?? ''} · ${cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`} · ${spec.preset ? `preset ${spec.preset}, ` : ''}summary form\n${cards.cards.map(cardText).join('\n')}` : ''
-  const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group), view.scope?.where ?? 'Whole line')}` : ''
+  const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group, spec.order), view.scope?.where ?? 'Whole line')}` : ''
   const top = `${line1}${extra}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.

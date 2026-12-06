@@ -15,7 +15,7 @@ export const CARD_STATE_WORD: Record<CardState, string> = {
 export type Mark = CardState | 'grey-1' | 'grey-2' | 'grey-3' | 'none'
 
 /** One mark of a chart: its value, its word, and the hover text that says it whole. */
-export type ChartPart = { key: Mark; label: string; value: number; title: string; href?: string; /** Said in place of the number (a part not read: "not measured"). */ shown?: string }
+export type ChartPart = { key: Mark; label: string; value: number; title: string; href?: string; /** Said in place of the number (a part not read: "not measured"). */ shown?: string; /** The bar's stage it sits in (a group of the plan page's order); parts of one stage sit together under its heading. */ stage?: string }
 
 /** The small chart, shaped like the data (card standard 5). */
 export type CardChart =
@@ -39,7 +39,7 @@ export type CardChart =
 export type CardException = { key: Mark; text: string; aside: string; href: string }
 
 /** A group of the block's rows, named on the card (the items card lists every open item, by group). */
-export type CardGroup = { key: CardState; label: string; count: number; href: string; /** The part of the card it sits in (Holds closing R3); a new section starts with its heading. */ section?: string; sectionNote?: { text: string; owed?: string }; chips: { id: string; text: string; aside: string; other: boolean; title: string; /** Its row in the full form. */ href?: string }[] }
+export type CardGroup = { key: CardState; label: string; count: number; href: string; /** The part of the card it sits in (Holds closing R3); a new section starts with its heading. */ section?: string; sectionNote?: { text: string; owed?: string }; /** The group mixes states (the page's order is not by state): its heading draws no dot, each chip draws its own. */ mixed?: boolean; chips: { id: string; text: string; aside: string; other: boolean; title: string; /** Its row in the full form. */ href?: string; /** Its own state, in a mixed group. */ key?: CardState }[] }
 
 /** One cell of a card's table: words, the state mark beside them, hatched (a state told apart by shape, not hue), or a
  *  field the reads do not carry yet (drawn dashed, "not measured · <field>"). */

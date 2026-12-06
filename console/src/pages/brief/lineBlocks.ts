@@ -1,4 +1,5 @@
 import { noReplyOf } from './noReply'
+import { type LedgerStructure, waitsOf } from './waitGraph'
 import { idleView, IDLE_KINDS, IDLE_LABEL, threadLead } from './teamIdle'
 import { notMovingOf } from './notMoving'
 import type { TeamIdleRead } from './teamIdle'
@@ -12,7 +13,7 @@ import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, addressName, peopleOf, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
 import { type LineDebt, debtView } from './lineDebt'
 import { type PlanStages, clockText, itemReach, rhythmOf, stagesOf } from './deliveryStages'
-import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
+import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, type RoundCondition, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, barOf, daysOf, daysText, landedPercent, unreadText } from './planView'
 import { defineBlocks } from './blockRegistry'
@@ -42,6 +43,8 @@ export type ReleaseRead = {
   debt?: Read<LineDebt>
   teamIdle?: Read<TeamIdleRead>
   unanswered?: Read<LettersRead>
+  /** The all-lines ledger: its wait graph (structure). */
+  lines?: Read<{ structure?: LedgerStructure }>
 } & LiveRead
 
 /** An item's stage as one line on its row, or nothing when none of its commits waits. */
@@ -417,16 +420,20 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const e = entryById.get(x.id)
     return { id: short(x.id), title: x.title, round: x.round ? short(x.round) : null, shippedAt: x.shipped_at ?? null, verifyDue: x.verify_due ?? null, reason: x.reason, standards: (e?.standards ?? []).map(short), warn: e?.status === 'warn' }
   }) : null
+  // A condition as the page reads it: the ledger's items on it (other lines' too) before the line's own movers, closed
+  // ones counted as done; expected_by and deferred_to from the condition first, else the standard.
+  const conditionOf = (c: RoundCondition) => ({ id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null,
+    movedBy: [...new Set([...(c.items ?? []).filter(x => x.open !== false).map(x => short(x.id)), ...(movers.get(short(c.id)) ?? []), ...(c.items ?? []).filter(x => x.open === false).map(x => short(x.id))])],
+    closedBy: (c.items ?? []).filter(x => x.open === false).map(x => short(x.id)),
+    expectedBy: c.expected_by ?? stdOf.get(short(c.id))?.expected_by ?? null, deferredTo: c.deferred_to ?? stdOf.get(short(c.id))?.deferred_to ?? null })
+  const pickedPast = scope?.kind === 'round' && scope.state === 'past' && !scope.implicit ? scope : null
   const closing = {
+    past: pickedPast ? { id: pickedPast.id, ended: allRounds.find(r => r.id === pickedPast.full)?.ended ?? null, conditions: pickedPast.conditions.map(conditionOf) } : null,
     round: goingOn ? (goingOn.implicit && goalId ? short(goalId) : goingOn.id) : null, items: lacking, groups: nowGroups,
     expectedClose: goingOn ? allRounds.find(r => r.id === goingOn.full)?.expected_close ?? null : null,
     // The ledger serves an item's stage (shipped_verifying) with its verifying list: without it "shipped" is not measured.
     stageServed: Array.isArray(read.data.verifying),
-    // The ledger's items on the condition (other lines' too) come before the line's own movers; closed ones count as done.
-    conditions: (goingOn?.conditions ?? []).map(c => ({ id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null,
-      movedBy: [...new Set([...(c.items ?? []).filter(x => x.open !== false).map(x => short(x.id)), ...(movers.get(short(c.id)) ?? []), ...(c.items ?? []).filter(x => x.open === false).map(x => short(x.id))])],
-      closedBy: (c.items ?? []).filter(x => x.open === false).map(x => short(x.id)),
-      expectedBy: c.expected_by ?? stdOf.get(short(c.id))?.expected_by ?? null, deferredTo: c.deferred_to ?? stdOf.get(short(c.id))?.deferred_to ?? null })),
+    conditions: (goingOn?.conditions ?? []).map(conditionOf),
     at: new Date(now).toISOString(), everySeconds: liveAsked ? LIVE_REFRESH_MS / 1000 : null,
   }
   const idle = idleView(release.teamIdle, seatSession, release.workforce?.ok ? namesOf(release.workforce.data) : {})
@@ -668,11 +675,16 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     inward: (l.handed_in ?? []).map(h => ({ item: h.title, from: h.from_line ?? h.id.split('/')[0] })),
     up: 'none — the project keeps no goal above the lines\' plans',
   }
+  // The wait graph over every line (the all-lines ledger's structure): null while it was not read.
+  const waits = waitsOf(release.lines, line)
   // Depends on as a part of its own (plan-depends' full form): the same three lists the side column draws.
   sectionRows.depends = [head('Depends on', deps.within.length + deps.outward.length + deps.inward.length || 'none'),
       ...deps.outward.map(x => [{ text: x.item }, { text: 'waits on another line' }, { text: x.on }, muted('–'), muted('–')] as Cell[]),
       ...deps.within.map(x => [{ text: x.item }, { text: 'waits within the line' }, { text: x.on }, muted('–'), muted('–')] as Cell[]),
-      ...deps.inward.map(x => [{ text: x.item }, { text: 'handed to this line' }, { text: x.from }, muted('–'), muted('–')] as Cell[])]
+      ...deps.inward.map(x => [{ text: x.item }, { text: 'handed to this line' }, { text: x.from }, muted('–'), muted('–')] as Cell[]),
+      // Lines waiting on each other (the wait graph's seat pairs): not read, it says so; none, nothing is drawn.
+      ...(waits == null ? [[muted('Lines waiting on each other: not measured (the all-lines ledger was not read)')]] as Cell[][]
+        : waits.pairs.map(p => [{ text: p.mine.join(', ') || '–' }, { text: 'this line and another wait on each other' }, { text: p.other }, { text: p.theirs.map(x => x.slice(x.lastIndexOf('/') + 1)).join(', ') || '–' }, muted('–')] as Cell[]))]
 
   // The eight measures (§一), each from the reads above; what no read serves says not measured and what is missing.
   const tasksAll = handedOut.groups.flatMap(g => g.tasks)
@@ -775,7 +787,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, verifying, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
+    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, verifying, waits, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
     notes: sections.flatMap(s => s.notes),
   }
 }

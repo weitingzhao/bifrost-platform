@@ -1,3 +1,4 @@
+import type { PlanWaits } from './waitGraph'
 import type { NoReplyPart } from './noReply'
 import type { IdleView } from './teamIdle'
 import type { NotMoving } from './notMoving'
@@ -194,6 +195,8 @@ export type LinePlanView = {
     round: string | null; items: PlanItem[]; conditions: PlanCondition[]
     /** The round's expected close (the line's word in the ledger), and whether the ledger serves items' stage. */
     expectedClose?: string | null; stageServed?: boolean
+    /** A past round picked: its standards as they stand now and when it closed; Closes when reads it (impl-brief §8). */
+    past?: { id: string; ended: string | null; conditions: PlanCondition[] } | null
     /** What the round lacks, by state (lineBlocks NOW_GROUPS order), longest stopped first; empty groups left out. */
     groups: { key: string; name: string; items: PlanItem[] }[]
     /** When the page worked this out, and how often it does again while open (null: not live). */
@@ -208,6 +211,8 @@ export type LinePlanView = {
   rounds: PlanRounds | null
   /** Shipped items waiting on a reading, by verify_due, the goal's whatever round is picked; null: not served yet. */
   verifying?: PlanVerifying[] | null
+  /** This line's part of the wait graph; null while the all-lines ledger was not read. */
+  waits?: PlanWaits | null
   stages: PlanStages
   rhythm: PlanRhythm
 }

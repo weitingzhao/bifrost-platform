@@ -1,6 +1,6 @@
 import { CardGrid } from './cards/Cards'
 import type { BriefCards } from './briefCards'
-import { type BriefSpec, briefHash } from './briefSpec'
+import { type BriefSpec, PLAN_ORDERS, briefHash } from './briefSpec'
 import type { LinePlanView } from './planView'
 
 /*
@@ -29,6 +29,11 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
           })}
         </nav>
       ) : null}
+      {/* One order for the whole page (impl-brief §3): every block that lists items follows it; the fixed ones say so. */}
+      <nav className="plan-cards-pills" aria-label="Order" data-testid="plan-order">
+        <span className="plan-cards-pills-l">Order</span>
+        {PLAN_ORDERS.map(o => <a key={o} href={briefHash({ ...spec, order: o })} {...(spec.order === o ? { 'aria-current': 'page' as const } : {})}>{o}</a>)}
+      </nav>
       {/* The goal's own sentence under the bar once one is picked (design review 12-06 A5: the scope layer's one line). */}
       {goalNow ? <span className="plan-cards-goal" data-testid="plan-goal-line">{v.goals.find(g => g.id === goalNow)?.title ?? ''}</span> : null}
     </span>

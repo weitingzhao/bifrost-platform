@@ -7,7 +7,8 @@
 
 import { CARD_STATE_WORD, type CardState } from './cards/cardTypes'
 import type { ItemReach } from './deliveryStages'
-import { ITEM_STATES, type ItemRow, itemCounts } from './planCards'
+import { ITEM_STATES, type ItemRow, itemCounts, orderGroups } from './planCards'
+import type { PlanOrder } from './briefSpec'
 import type { LinePlanView } from './planView'
 import type { NotMoving } from './notMoving'
 
@@ -38,7 +39,7 @@ export type FullRow = {
   more: { work: string[]; stuck: string | null; stuckTitle: string | null; next: string | null; due: string | null; overdue: boolean; changed: string | null; changedTitle: string | null }
 }
 
-export type FullGroup = { key: CardState; label: string; count: number; say: string; rows: FullRow[]; unlisted: string | null }
+export type FullGroup = { key: CardState; label: string; count: number; say: string; rows: FullRow[]; unlisted: string | null; /** A group of the page's order that is not one state: its anchor, and no state dot. */ anchor?: string; mixed?: boolean }
 
 export type ItemsFull = {
   open: number; total: number; others: number; counts: Record<CardState, number>; groups: FullGroup[]; group: CardState | null
@@ -70,7 +71,7 @@ const rowOf = (r: ItemRow): FullRow => {
   }
 }
 
-export function itemsFull(v: LinePlanView, group: CardState | null): ItemsFull {
+export function itemsFull(v: LinePlanView, group: CardState | null, order: PlanOrder = 'urgency', now = Date.now()): ItemsFull {
   const { rows, youCount, others, unnamedDone, countOf, total, done } = itemCounts(v)
   const counts = Object.fromEntries(ITEM_STATES.map(k => [k, countOf(k)])) as Record<CardState, number>
   const named = new Set(rows.filter(r => r.key === 'you').map(r => r.title))
@@ -81,6 +82,21 @@ export function itemsFull(v: LinePlanView, group: CardState | null): ItemsFull {
     const unlisted = k === 'done' && unnamedDone ? `${unnamedDone} more done the ledger counts but does not list` : k === 'you' && youCount > asks.length ? `${youCount - asks.length} more waiting on you, not named` : null
     return { key: k, label: CARD_STATE_WORD[k], count: counts[k], say: GROUP_SAY[k], rows: [...askRows, ...mine], unlisted }
   })
+  // Under another order the same rows go in the card's groups, in the card's order (impl-brief §3: the full form
+  // follows); a group= link still opens one state. The asks that name no item stay with waiting on you, the done the
+  // ledger does not list with done.
+  if (order !== 'urgency' && !group) {
+    const byState = new Map(groups.map(g => [g.key, g]))
+    const og = orderGroups(rows, order, now)
+    const askRows = byState.get('you')?.rows.filter(r => !rows.some(x => x.id === r.id)) ?? []
+    const askAt = (og.find(g => g.rows.some(r => r.key === 'you')) ?? og.find(g => g.id !== 'done'))?.id
+    const ordered = og.map((g): FullGroup => ({
+      key: g.key, label: g.label, count: g.rows.length + (g.id === askAt ? askRows.length : 0), say: `by ${order}`, anchor: g.id, ...(g.mixed ? { mixed: true } : {}),
+      rows: [...(g.id === askAt ? askRows : []), ...g.rows.map(rowOf)],
+      unlisted: g.id === 'done' ? byState.get('done')?.unlisted ?? null : null,
+    }))
+    return { open: total - done, total, others, counts, groups: ordered, group, push: v.push ?? null }
+  }
   return { open: total - done, total, others, counts, groups, group, push: v.push ?? null }
 }
 

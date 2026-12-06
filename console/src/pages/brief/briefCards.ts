@@ -14,13 +14,13 @@ import type { LinePlanView } from './planView'
 export type BriefCards = { cards: CardSummary[]; view: LinePlanView | null }
 
 /** The address of a card block's full form at this page's scope; for plan-items, one group's (group=). */
-export function fullAddress(spec: Pick<BriefSpec, 'days' | 'line' | 'goal' | 'round'>, id: PlanCardId, group?: CardState, row?: string): string {
-  return briefHash({ blocks: [], full: [id], pipeline: null, days: spec.days, line: spec.line, goal: spec.goal, round: spec.round, planFull: false, group: group ?? null, row: row ?? null })
+export function fullAddress(spec: Pick<BriefSpec, 'days' | 'line' | 'goal' | 'round'> & { order?: BriefSpec['order'] }, id: PlanCardId, group?: CardState, row?: string): string {
+  return briefHash({ blocks: [], full: [id], pipeline: null, days: spec.days, line: spec.line, goal: spec.goal, round: spec.round, order: spec.order, planFull: false, group: group ?? null, row: row ?? null })
 }
 
 /** The preset plan at this page's scope: where a full form's way back goes. */
-export function planAddress(spec: Pick<BriefSpec, 'days' | 'line' | 'goal' | 'round'>): string {
-  return briefHash({ blocks: [], preset: 'plan', pipeline: null, days: spec.days, line: spec.line, goal: spec.goal, round: spec.round })
+export function planAddress(spec: Pick<BriefSpec, 'days' | 'line' | 'goal' | 'round'> & { order?: BriefSpec['order'] }): string {
+  return briefHash({ blocks: [], preset: 'plan', pipeline: null, days: spec.days, line: spec.line, goal: spec.goal, round: spec.round, order: spec.order })
 }
 
 /** The cards in the address's order: the plan's worked out from the line-plan block, the others each from its own block. */
@@ -30,7 +30,7 @@ export function briefCards(spec: BriefSpec, blocks: readonly Block[], now = Date
   const view = plan && plan.kind === 'line' ? plan : null
   const planIds = spec.cards.filter(id => id.startsWith('plan-'))
   if (planIds.length && (!view || !spec.line)) return null
-  const planned = view && spec.line ? planCards(view, planIds, { line: spec.line, now, full: (id, group, row) => fullAddress(spec, id, group, row) }) : []
+  const planned = view && spec.line ? planCards(view, planIds, { line: spec.line, now, order: spec.order, full: (id, group, row) => fullAddress(spec, id, group, row) }) : []
   const own = new Map(blocks.filter(b => b.card).map(b => [b.id as string, b.card!]))
   const cards = spec.cards.flatMap(id => (id.startsWith('plan-') ? planned.filter(c => c.id === id) : own.has(id) ? [own.get(id)!] : []))
   // group=: the items card lists only that group (its column and count stay whole).

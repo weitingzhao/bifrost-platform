@@ -33,7 +33,11 @@ const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
 const GOAL = /^[A-Za-z][A-Za-z0-9-]{0,15}$/
 /** A round of a line (R2) or the next round's candidates (next). */
 const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row'])
+/** The plan page's one order (impl-brief §3): who should be seen to first, how far the round got, nearest until, whom
+ *  to go to. urgency is the default and is not written. */
+export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
+export type PlanOrder = (typeof PLAN_ORDERS)[number]
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = (id: string): id is StationCardId => (STATION_CARD_BLOCKS as readonly string[]).includes(id)
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
@@ -55,6 +59,8 @@ export type BriefSpec = {
   goal: string | null
   /** One round of that line (R1) or next, for line-plan's rounds: the one shown; null is the round going on. */
   round: string | null
+  /** The order every plan block that lists items follows (order=); urgency when not written. */
+  order: PlanOrder
   /** line-plan sections to keep, in standard order; null means all. */
   part: PlanSectionId[] | null
   /** CI page sections to keep, in the page's order; null means all. A part= id is a plan section or a CI section. */
@@ -204,6 +210,12 @@ export function parseBriefHash(hash: string): BriefSpec {
     if (ROUND.test(r)) round = r
     else ignored++
   }
+  let order: PlanOrder = 'urgency'
+  const o = q.get('order')
+  if (o != null && o !== '') {
+    if ((PLAN_ORDERS as readonly string[]).includes(o)) order = o as PlanOrder
+    else ignored++
+  }
   let words = false
   const w = q.get('words')
   if (w === '1') words = true
@@ -225,11 +237,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
     else ignored++
   }
-  return { blocks, pipeline, domain, line, goal, round, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, cardOnly, preset, full, planFull: namedPlan || drawn.length > 0, group, row, ignored }
+  return { blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, cardOnly, preset, full, planFull: namedPlan || drawn.length > 0, group, row, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; planFull?: boolean; group?: CardState | null; row?: string | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; planFull?: boolean; group?: CardState | null; row?: string | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
@@ -254,6 +266,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.line) q.set('line', spec.line)
   if (spec.goal) q.set('goal', spec.goal)
   if (spec.round) q.set('round', spec.round)
+  if (spec.order && spec.order !== 'urgency') q.set('order', spec.order)
   if (spec.part != null || spec.ciPart != null) q.set('part', [...(spec.part ?? []), ...(spec.ciPart ?? [])].join(','))
   if (spec.words) q.set('words', '1')
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))

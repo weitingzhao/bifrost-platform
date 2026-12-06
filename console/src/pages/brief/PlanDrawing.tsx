@@ -1,3 +1,4 @@
+import type { PlanWaits } from './waitGraph'
 import { NoteComposer } from '@bifrost/ui/communication'
 import { postOwnerNote } from '@/api/agentMessages'
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
@@ -212,7 +213,7 @@ function GoalRows({ rows, composition, selected, shortOf }: { rows: PlanGoalRow[
 }
 
 /** What the plan depends on and what depends on it, from the ledger's fields; none said as none. */
-function Deps({ d }: { d: PlanDeps }) {
+function Deps({ d, waits }: { d: PlanDeps; waits: PlanWaits | null | undefined }) {
   const list = (xs: { item: string; on?: string; from?: string }[], arrow: string) => xs.length
     ? <ul className="plan-asks">{xs.map(x => <li key={x.item + (x.on ?? x.from)}><span className="plan-item-title">{x.item}</span><span className="plan-aside">{arrow} {x.on ?? x.from}</span></li>)}</ul>
     : <None />
@@ -221,6 +222,9 @@ function Deps({ d }: { d: PlanDeps }) {
       <h4 className="plan-sub">Within the line</h4>{list(d.within, 'blocked by')}
       <h4 className="plan-sub">On other lines</h4>{list(d.outward, 'on')}
       <h4 className="plan-sub">Handed to this line</h4>{list(d.inward, 'from')}
+      <h4 className="plan-sub">Lines waiting on each other</h4>
+      {waits == null ? <p className="plan-aside">not measured: the all-lines ledger was not read</p>
+        : list(waits.pairs.map(p => ({ item: p.mine.join(', ') || '–', on: `${p.other} (${p.theirs.map(x => x.slice(x.lastIndexOf('/') + 1)).join(', ') || '–'})` })), 'and')}
       <p className="plan-aside">Above this plan: {d.up}</p>
     </Section>
   )
@@ -725,7 +729,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
     'recent': <Recent value={v.recent} />,
     'handed-out': <Handoffs value={v.handedOut} items={v.handedItems} />,
     // Drawn in the whole page's side column itself (below); as a part, it is the plan-depends block's full form.
-    'depends': <Deps d={v.deps} />,
+    'depends': <Deps d={v.deps} waits={v.waits} />,
     'debt': <>
       <Section id="debt" name="Debt" count={v.debt.count ?? undefined}>
         {v.debt.reason ? <None text={v.debt.reason} /> : v.debt.entries.length ? (
@@ -804,7 +808,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
         <div className="plan-needs">{content['needs-you']}{notesOf('needs-you')}</div>
         <div className="plan-rest">
           {content['handed-out']}{notesOf('handed-out')}
-          <Deps d={v.deps} />
+          <Deps d={v.deps} waits={v.waits} />
           {content.decisions}{notesOf('decisions')}
           {content.debt}{notesOf('debt')}
         </div>

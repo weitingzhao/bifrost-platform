@@ -165,3 +165,15 @@ describe('round 3 sections', () => {
     expect(html).toContain('Did anything the line sent')
   })
 })
+
+// PROD 2026-12-06 00:20 CT (task m_01M94T07Q9): 10-cockpit R3's list still named I13 and I14 after both left it; the
+// page counted them in the round. An item whose stay in the round reads left is out of it; control: I12 still in.
+describe('an item taken out of the round', () => {
+  it('is not counted in it though the round still lists it', () => {
+    const left = { ...ledger, items: [...ledger.items!, item('I13', 'G2', { rounds: [stay(R2, 'left')] })],
+      rounds: ledger.rounds!.map(r => r.id === R2 ? { ...r, items: [...(r.items ?? []), `${L}/I13`] } : r) } as LedgerLine
+    const b = linePlanBlock(L, { ok: true, data: left }, at, false, undefined, null, {}, 'G2', {}, undefined, null, null)
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(b.plan.inProgress.map(i => i.id).sort()).toEqual(['I12', 'I21'])
+  })
+})

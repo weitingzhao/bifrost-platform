@@ -37,14 +37,16 @@ const base = (verifying: unknown) => ({
   ...(verifying === undefined ? {} : { verifying }),
 }) as unknown as LedgerLine
 const served = (warn = true) => [{ id: `${L}/I13`, title: 'item I13', round: R2, shipped_at: '2026-12-05T10:00:00Z', verify_due: warn ? '2026-12-05T20:00:00Z' : '2026-12-08T20:00:00Z', reason: 'reading bound, no number yet' }]
-const view = (ledger: LedgerLine, round: string | null = null) => {
-  const b = linePlanBlock(L, { ok: true, data: ledger }, at, false, undefined, null, {}, 'G2', { unanswered: { ok: true, data: { letters: [] } } } as never, undefined, null, round)
+const noWaits = { wait_cycles: [], seat_wait_pairs: [], waits_unowned: { count: 0, ids: [] } }
+const view = (ledger: LedgerLine, round: string | null = null, structure: unknown = noWaits) => {
+  const lines = structure === null ? {} : { lines: { ok: true, data: { structure } } }
+  const b = linePlanBlock(L, { ok: true, data: ledger }, at, false, undefined, null, {}, 'G2', { unanswered: { ok: true, data: { letters: [] } }, ...lines } as never, undefined, null, round)
   if (b.plan?.kind !== 'line') throw new Error('no line plan')
   return b.plan
 }
 const scope = { days: 7, line: L, goal: 'G2', round: null }
-const cards = (ledger: LedgerLine, round: string | null = null) =>
-  planCards(view(ledger, round), ['plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying'], { line: L, now: at, full: (id, group, row) => fullAddress(scope, id, group, row) })
+const cards = (ledger: LedgerLine, round: string | null = null, structure: unknown = noWaits) =>
+  planCards(view(ledger, round, structure), ['plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying'], { line: L, now: at, full: (id, group, row) => fullAddress(scope, id, group, row) })
 const byId = (cs: ReturnType<typeof cards>, id: string) => cs.find(c => c.id === id)!
 
 describe('pm-view: Closes when', () => {
@@ -133,5 +135,106 @@ describe('pm-view: Closes when keeps every line on the card', () => {
     expect(html(c)).not.toContain('data-tall')
     const more = { ...c, side: [...c.side!, 'a', 'b', 'c', 'd'] }
     expect(html(more)).toContain('data-tall')
+  })
+})
+
+// Task m_01M94T07Q9 add-on m_01M94WH2XX, 2026-12-06: the all-lines ledger's wait graph puts a wait that closes a cycle
+// and one nobody owns first in Push today, and the pairs of lines waiting on each other in Depends on.
+describe('pm-view: the wait graph', () => {
+  it('pushes an item in a wait cycle and one waiting on nobody first, each once', () => {
+    const c = byId(cards(base(served()), null, { wait_cycles: [[`${L}/I21`, '11-station/I52']], seat_wait_pairs: [], waits_unowned: { count: 1, ids: [`${L}/I12`] } }), 'plan-push-today')
+    expect(c.exceptions.map(e => e.text.split(' ')[0])).toEqual(['I21', 'I12', 'I13'])
+    expect(c.exceptions[0].text).toContain('wait cycle I21 → I52')
+    expect(c.say).toContain('wait cycles 1 · unowned waits 1')
+  })
+  it('says the wait graph is not measured when the all-lines ledger was not read, and does not fold', () => {
+    const ledger = base([])
+    ledger.items = ledger.items!.filter(e => e.id.endsWith('/I21'))
+    const c = byId(cards(ledger, null, null), 'plan-push-today')
+    expect(c.owed).toEqual(['wait graph'])
+    expect(sizeOf(c)).not.toBe('clear')
+  })
+  it('names this line\'s pairs in Depends on and leaves other lines\' pairs out', () => {
+    const v = view(base(served()), null, { wait_cycles: [], seat_wait_pairs: [{ lines: ['1-plan', L], items: [['1-plan/I2'], [`${L}/I12`]] }, { lines: ['1-plan', '5-approvals'], items: [['1-plan/I2'], ['5-approvals/I3']] }], waits_unowned: { count: 0, ids: [] } })
+    expect(v.waits?.pairs).toEqual([{ other: '1-plan', mine: ['I12'], theirs: ['1-plan/I2'] }])
+  })
+})
+
+// Task m_01M94T07Q9 (pm-view impl-brief §3, §7), 2026-12-06: one order for the whole page. Every order puts the same
+// items on the page and only moves them; the blocks the order means nothing to do not move.
+describe('pm-view: the page order', () => {
+  const ledger = () => {
+    const l = base(served())
+    l.items!.push(item('I30', { until: '2026-12-09T16:00:00Z', waiting_on: '8-3-metrics' } as Partial<LedgerEntry>))
+    l.done!.recent!.push(item('I31', { status: 'ok', rounds: [stay(R2, 'done')] }))
+    l.done!.count = 2
+    l.rounds![1].items!.push(`${L}/I31`)
+    return l
+  }
+  const ordered = (order: 'urgency' | 'flow' | 'due' | 'who') =>
+    planCards(view(ledger()), ['plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-depends'], { line: L, now: at, order, full: (id, group, row) => fullAddress({ ...scope, order }, id, group, row) })
+  const chipIds = (cs: ReturnType<typeof ordered>) => byId(cs, 'plan-items').groups!.flatMap(g => g.chips.map(ch => ch.id))
+  it('puts the same items on the page under every order, only in another order', () => {
+    const want = [...chipIds(ordered('urgency'))].sort()
+    expect(want.length).toBeGreaterThan(2)
+    for (const o of ['flow', 'due', 'who'] as const) expect([...chipIds(ordered(o))].sort()).toEqual(want)
+  })
+  it('groups by until under due, nearest first, no date after the dated ones and done last', () => {
+    const labels = byId(ordered('due'), 'plan-items').groups!.map(g => g.label)
+    expect(labels.indexOf('Within a day')).toBeLessThan(labels.indexOf('No date'))
+    expect(labels.at(-1)).toBe('Done')
+  })
+  it('names the party under who, and the say line says the order', () => {
+    const c = byId(ordered('who'), 'plan-items')
+    expect(c.groups!.map(g => g.label)).toContain('8-3-metrics')
+    expect(c.say).toContain('by who')
+  })
+  it('draws the bar in stages under flow, done first', () => {
+    const parts = (byId(ordered('flow'), 'plan-items').chart as { parts: { stage?: string }[] }).parts
+    expect(parts[0].stage).toBe('done')
+  })
+  // Fixed blocks: the same rows under every order; a fixed card says its own order in the head once another is picked.
+  it('keeps Push today and Verifying as they are under every order', () => {
+    const rowsOf = (o: 'urgency' | 'due') => ['plan-push-today', 'plan-verifying'].map(id => byId(ordered(o), id).exceptions.map(e => e.text))
+    expect(rowsOf('due')).toEqual(rowsOf('urgency'))
+    expect(byId(ordered('due'), 'plan-depends').scope).toContain('by dependency')
+    expect(byId(ordered('urgency'), 'plan-depends').scope).not.toContain('by dependency')
+  })
+})
+
+// Task m_01M94T07Q9 (pm-view impl-brief §5, §8), 2026-12-06: a date the line wrote carries ✎; once its until has passed
+// it also carries △. Commit times are not in the page's reads, so △ for commits after the wait is never drawn.
+describe('pm-view: provenance marks', () => {
+  const withUntil = (until: string) => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I12')) e.until = until
+    return l
+  }
+  const untilCell = (l: LedgerLine) => byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === 'S5')!.cells[4].text
+  it('marks an until that has passed with △ and ✎', () => {
+    expect(untilCell(withUntil('2026-12-05T16:00:00Z'))).toBe('△ ✎ past Dec 5')
+  })
+  // Negative control: an until still ahead is the line's word (✎) and not stale (no △).
+  it('marks an until still ahead with ✎ only', () => {
+    const t = untilCell(withUntil('2026-12-06T16:00:00Z'))
+    expect(t).toBe('✎ to Dec 6')
+    expect(t).not.toContain('△')
+  })
+  it('draws no △ for commits after the wait: the page reads no commit times', () => {
+    const texts = byId(cards(withUntil('2026-12-09T16:00:00Z')), 'plan-items').groups!.flatMap(g => g.chips.map(c => c.aside))
+    expect(texts.some(t => t.includes('△'))).toBe(false)
+  })
+})
+
+describe('pm-view: Closes when for a past round', () => {
+  it('reads the picked past round: its standards and when it closed', () => {
+    const l = base(served())
+    const r1 = l.rounds![0] as unknown as Record<string, unknown>
+    r1.standards = [`${L}/S6`]
+    r1.standard_states = [{ id: `${L}/S6`, title: 'six', status: 'ok' }]
+    const c = byId(cards(l, 'R1'), 'plan-conclusion')
+    expect(c.name).toBe('Closes when')
+    expect(c.table!.rows.map(r => r.id)).toEqual(['S6'])
+    expect(c.side!.join(' ')).toContain('R1 closed')
   })
 })

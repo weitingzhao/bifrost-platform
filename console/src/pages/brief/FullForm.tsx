@@ -113,8 +113,8 @@ export function ItemsFull({ f, head, groupHref, row }: { f: ItemsFullValue; head
         <a href={groupHref(null)} {...(f.group == null ? { 'aria-current': 'page' as const } : {})}>all {f.total}</a>
       </nav>
       {f.groups.map(g => (
-        <div key={g.key} className="full-group" data-s={g.key} id={`items-${g.key}`}>
-          <h3><i />{g.label} <b>{g.count}</b> <span>{g.say}</span></h3>
+        <div key={g.anchor ?? g.key} className="full-group" data-s={g.mixed ? undefined : g.key} id={`items-${g.anchor ?? g.key}`}>
+          <h3>{g.mixed ? null : <i />}{g.label} <b>{g.count}</b> <span>{g.say}</span></h3>
           {g.key === 'idle' && f.push?.groups.length ? <div className="full-acts" data-testid="full-acts"><PushGroups p={f.push} compact /></div> : null}
           {g.rows.length ? (
             <ul>

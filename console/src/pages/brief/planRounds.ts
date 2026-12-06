@@ -97,7 +97,13 @@ export function roundScopeOf(rounds: readonly LedgerRound[] | undefined, candida
   const items = new Set(r.items ?? [])
   return {
     kind: 'round', id: short(r.id), full: r.id, state: r.state, title: r.title, implicit: r.implicit === true, standards: r.standards ?? [], conditions: r.standard_states ?? [], rollup: r.rollup ?? null,
-    has: e => e.round === r.id || items.has(e.id) || (e.rounds ?? []).some(s => s.round === r.id),
+    // An item taken out of the round (its stay there reads left) is not in it, though the round's list still names it:
+    // R3 of 10-cockpit counted I13 and I14 after they left it (PROD 12-06 00:20 CT).
+    has: e => {
+      const stays = (e.rounds ?? []).filter(s => s.round === r.id)
+      if (stays.length && stays.every(s => s.outcome === 'left')) return false
+      return e.round === r.id || items.has(e.id) || stays.length > 0
+    },
   }
 }
 

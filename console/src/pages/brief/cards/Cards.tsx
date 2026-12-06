@@ -84,6 +84,24 @@ function Columns({ parts, w: wide = 260, h = 62 }: { parts: ChartPart[]; w?: num
 function Segments({ parts, tall }: { parts: ChartPart[]; tall?: boolean }) {
   const shown = parts.filter(p => p.value > 0)
   if (!shown.length) return <div className="card-seg card-seg-empty" data-tall={tall ? '' : undefined} title="nothing to count" />
+  // A bar in stages (the plan page's order other than urgency): each stage its own run under a heading, its width its
+  // count, the stages apart (impl-brief §3, the bar).
+  if (shown.some(p => p.stage)) {
+    const stages = [...new Set(shown.map(p => p.stage ?? ''))].map(name => ({ name, parts: shown.filter(p => (p.stage ?? '') === name) }))
+    return (
+      <div className="card-seg-staged" data-tall={tall ? '' : undefined}>
+        {stages.map(st => {
+          const n = st.parts.reduce((a, p) => a + p.value, 0)
+          return (
+            <div key={st.name} className="card-seg-stage" style={{ flex: n }}>
+              <span className="card-seg-stage-h">{st.name} <b>{n}</b></span>
+              <Segments parts={st.parts.map(({ stage: _s, ...p }) => p)} {...(tall ? { tall: true } : {})} />
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
   return (
     <div className="card-seg" data-tall={tall ? '' : undefined} role="img" aria-label={shown.map(p => `${p.label} ${p.value}`).join(', ')}>
       {shown.map(p => {
@@ -188,6 +206,14 @@ function Steps({ parts }: { parts: Extract<CardChart, { kind: 'steps' }>['parts'
   )
 }
 
+/** The legend under a bar: one entry per state, a staged bar's parts summed by state (the same under every order). */
+function legendOf(parts: ChartPart[]): ChartPart[] {
+  if (!parts.some(p => p.stage)) return parts
+  const by = new Map<string, ChartPart>()
+  for (const p of parts) { const x = by.get(p.label); by.set(p.label, x ? { ...x, value: x.value + p.value, title: `${p.label}: ${x.value + p.value}` } : { ...p, title: `${p.label}: ${p.value}` }) }
+  return [...by.values()]
+}
+
 export function Chart({ chart }: { chart: CardChart | null }) {
   if (!chart) return null
   switch (chart.kind) {
@@ -195,7 +221,7 @@ export function Chart({ chart }: { chart: CardChart | null }) {
     case 'segments': return (
       <div className="card-parts">
         <Segments parts={chart.parts} {...(chart.tall ? { tall: true } : {})} />
-        <div className="card-parts-legend">{chart.parts.map(p => <span key={p.label} data-s={p.key} title={p.title} {...(p.value === 0 ? { 'data-zero': '' } : {})}>{p.label} <b>{p.value}</b></span>)}</div>
+        <div className="card-parts-legend">{legendOf(chart.parts).map(p => <span key={p.label} data-s={p.key} title={p.title} {...(p.value === 0 ? { 'data-zero': '' } : {})}>{p.label} <b>{p.value}</b></span>)}</div>
       </div>
     )
     case 'cells': return <Cells chart={chart} />
@@ -297,11 +323,11 @@ function List({ c }: { c: CardSummary }) {
           {g.section && g.section !== all[i - 1]?.section ? (
             <p className="card-group-section">{g.section}{g.sectionNote ? <> <span className="card-scope">{g.sectionNote.text}</span></> : null}{g.sectionNote?.owed ? <> <span className="card-owed">not measured · {g.sectionNote.owed}</span></> : null}</p>
           ) : null}
-          <div className="card-group" data-s={g.key}>
-            <a className="card-group-h" href={g.href}><i className="card-dot" aria-hidden="true" />{g.label} <b>{g.count}</b></a>
+          <div className="card-group" data-s={g.mixed ? undefined : g.key}>
+            <a className="card-group-h" href={g.href}>{g.mixed ? null : <i className="card-dot" aria-hidden="true" />}{g.label} <b>{g.count}</b></a>
             <span className="card-chips">
               {g.chips.map(ch => (
-                <a key={`${ch.id}-${ch.title}`} className="card-chip" data-other={ch.other ? '' : undefined} href={ch.href ?? g.href} title={ch.title}><b>{ch.id}</b>{ch.text}{ch.aside ? <em>{ch.aside}</em> : null}</a>
+                <a key={`${ch.id}-${ch.title}`} className="card-chip" data-other={ch.other ? '' : undefined} data-s={ch.key} href={ch.href ?? g.href} title={ch.title}><b>{ch.id}</b>{ch.text}{ch.aside ? <em>{ch.aside}</em> : null}</a>
               ))}
             </span>
           </div>

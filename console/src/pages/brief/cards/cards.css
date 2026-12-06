@@ -94,6 +94,14 @@
 .card-seg[data-tall] { height: 28px; margin-top: 10px; }
 .card-seg > * { display: flex; align-items: center; min-width: 4px; border-radius: 4px; background: var(--c); padding-left: 7px; font: 650 12px/1 inherit; color: #0b0b0b; white-space: nowrap; overflow: hidden; }
 .card-seg > [data-s=todo] { color: #fff; }
+.card-seg-staged { display: flex; gap: 6px; align-items: end; }
+.card-seg-staged[data-tall] { margin-top: 4px; }
+.card-seg-stage { display: grid; gap: 3px; min-width: 28px; }
+.card-seg-stage:last-child { text-align: right; }
+.card-seg-stage-h { font-size: 10.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-seg-stage-h b { color: var(--foreground); }
+.card-seg-stage .card-seg { gap: 1.5px; }
+.card-seg-stage .card-seg[data-tall] { margin-top: 0; }
 .card-seg-empty { background: var(--cs-track); border-radius: 4px; }
 .card-parts-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--muted-foreground); }
 .card-parts-legend b { color: var(--foreground); font-weight: 600; }
@@ -205,6 +213,7 @@
 .plan-cards-pills { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)); }
 .plan-cards-pills a { white-space: nowrap; padding: 2px 9px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
 .plan-cards-pills a[aria-current] { background: var(--look-drop, color-mix(in srgb, var(--foreground) 16%, transparent)); box-shadow: var(--look-drop-shadow, none); color: var(--foreground); }
+.plan-cards-pills-l { align-self: center; padding: 0 4px 0 6px; font-size: 11px; color: var(--muted-foreground); }
 /* The preset plan's 14 cards fill rows 1-5 at 1440; All clear takes the free columns of the last row when it has
    some, so the page fits one 1440x900 screen (--clear-span, set by CardGrid for six columns). */
 @media (min-width: 1101px) { .cards .card-clear { grid-column: var(--clear-span, 1 / -1); } }

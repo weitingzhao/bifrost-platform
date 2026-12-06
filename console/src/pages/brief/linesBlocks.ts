@@ -1,3 +1,4 @@
+import type { LedgerStructure } from './waitGraph'
 import { type Block, type Cell, type Read, type SeatEntry, muted } from './briefCells'
 import { agoText } from './lineBlocks'
 import { type OwnerAsksRead, askerSession, awaitsDecision } from './ownerBlocks'
@@ -27,7 +28,7 @@ export type LedgerLinesRow = {
 }
 
 /** The parts of the all-lines read this block reads. */
-export type LedgerLines = { lines: LedgerLinesRow[]; rollup?: Rollup; goal?: string; daily?: LedgerDay[] }
+export type LedgerLines = { lines: LedgerLinesRow[]; rollup?: Rollup; goal?: string; daily?: LedgerDay[]; /** The wait graph over every line. */ structure?: LedgerStructure }
 
 export const LINES_PATH = '/api/v1/agentrt/ledger/lines?days=7'
 

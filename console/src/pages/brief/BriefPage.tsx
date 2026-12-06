@@ -277,7 +277,7 @@ export function BriefPage() {
   const blocks = built ? blocksBesideCards(spec, built) : null
   // Full forms: plan-items draws its own rows; the others head the plan drawing's sections.
   const planView = built ? builtPlan(built) : null
-  const itemsValue = planView && spec.full.includes('plan-items') ? itemsFull(planView, spec.group) : null
+  const itemsValue = planView && spec.full.includes('plan-items') ? itemsFull(planView, spec.group, spec.order) : null
   const drawnFull = spec.full.filter(f => f !== 'plan-items')
   const items = blocks ? pageItems(spec, blocks, noteList) : null
 
@@ -344,7 +344,7 @@ export function BriefPage() {
       {planCardsValue ? <PlanCardsView value={planCardsValue} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
-          head={fullHeadOf(['plan-items'], 'grouped by state, the group that wants someone first · longest stopped first')} />
+          head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />
       ) : null}
       <NowOnly.Provider value={nowOnly}>
       {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : (
