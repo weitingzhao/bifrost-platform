@@ -98,6 +98,8 @@ export type LedgerEntry = {
   stage?: string
   shipped_at?: string
   verify_due?: string
+  /** Who wrote the wait as it stands and when (the oldest version that keeps it); absent on an older ledger. */
+  wait_said?: { by?: string; at?: string }
 }
 
 export type LedgerStandard = { id: string; title: string; parent?: string; expected_by?: string; deferred_to?: string; verify_after?: string; reading?: { name?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
@@ -376,6 +378,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       due: e.until ? day(e.until) : null, overdue,
       until: untilOf(e), waitingOn: waitWhat(e) ?? null,
       ...(e.stage === 'shipped_verifying' ? { shipped: true, verifyDue: e.verify_due ?? null } : {}),
+      // Shipped, its reading still short past verify_due: back to someone (the ledger reads it warn, stage verify_overdue).
+      ...(e.stage === 'verify_overdue' ? { verifyOverdue: true, verifyDue: e.verify_due ?? null } : {}),
+      ...(e.wait_said?.at ? { waitSaid: { at: e.wait_said.at, by: e.wait_said.by ?? null } } : {}),
       changed: c?.text ?? null, changedTitle: c?.title || null,
       measure: measureOf(e),
       stage: stageLine(stage),
@@ -420,6 +425,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const e = entryById.get(x.id)
     return { id: short(x.id), title: x.title, round: x.round ? short(x.round) : null, shippedAt: x.shipped_at ?? null, verifyDue: x.verify_due ?? null, reason: x.reason, standards: (e?.standards ?? []).map(short), warn: e?.status === 'warn' }
   }) : null
+  // The ledger leaves an item out of its verifying list once it is past verify_due (stage verify_overdue); the block
+  // keeps it, first and warn, so a late reading is not lost from where it was being watched (impl-brief §8).
+  if (verifying) {
+    const overdue = allItems.filter(e => e.stage === 'verify_overdue' && (!goalId || e.parent === goalId) && !verifying.some(v => v.id === short(e.id)))
+      .sort((a, b) => Date.parse(a.verify_due ?? '') - Date.parse(b.verify_due ?? ''))
+      .map(e => ({ id: short(e.id), title: e.title, round: e.round ? short(e.round) : null, shippedAt: e.shipped_at ?? null, verifyDue: e.verify_due ?? null, reason: e.status_reason ?? '', standards: (e.standards ?? []).map(short), warn: true }))
+    verifying.unshift(...overdue)
+  }
   // A condition as the page reads it: the ledger's items on it (other lines' too) before the line's own movers, closed
   // ones counted as done; expected_by and deferred_to from the condition first, else the standard.
   const conditionOf = (c: RoundCondition) => ({ id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null,

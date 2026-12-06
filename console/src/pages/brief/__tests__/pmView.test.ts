@@ -238,3 +238,32 @@ describe('pm-view: Closes when for a past round', () => {
     expect(c.side!.join(' ')).toContain('R1 closed')
   })
 })
+
+// 2026-12-06, platform 4f098031 (stage verify_overdue): the ledger leaves an item past verify_due out of its verifying
+// list and reads it warn with stage verify_overdue. Positive case: it is pushed today and kept, warn, in Verifying;
+// the negative control is the shipped-before-its-date case in Push today above.
+describe('pm-view: a reading past verify_due', () => {
+  const ledger = () => {
+    const l = base(served(false))
+    for (const e of l.items!) if (e.id.endsWith('/I13')) Object.assign(e, { status: 'pending' })
+    l.items!.push(item('I40', { standards: [`${L}/S5`], status: 'warn', stage: 'verify_overdue', shipped_at: '2026-12-04T10:00:00Z', verify_due: '2026-12-05T06:00:00Z', status_reason: 'past its date' } as Partial<LedgerEntry>))
+    return l
+  }
+  it('pushes it today, asking the reading of its standard', () => {
+    const c = byId(cards(ledger()), 'plan-push-today')
+    const row = c.exceptions.find(e => e.text.startsWith('I40'))!
+    expect(row.text).toContain('△ verify past Dec 5')
+    expect(row.aside).toBe('ask the reading of S5 ›')
+  })
+  it('keeps it in Verifying, first and warn', () => {
+    const c = byId(cards(ledger()), 'plan-verifying')
+    expect(c.exceptions[0]!.text.startsWith('I40')).toBe(true)
+    expect(c.exceptions[0]!.key).toBe('idle')
+  })
+  it('says who wrote a wait and when on the ✎ hover, from wait_said', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { wait_said: { by: 'thread:local_x', at: '2026-12-05T21:03:00Z' } })
+    const cell = byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === 'S5')!.cells[4]
+    expect(cell.title).toContain('✎ written by thread:local_x Dec 5, 3:03 PM CT')
+  })
+})

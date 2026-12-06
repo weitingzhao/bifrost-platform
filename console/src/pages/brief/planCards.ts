@@ -53,9 +53,11 @@ const TIME_CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', 
 const dayCT = (iso: string) => DAY_CT.format(new Date(iso))
 
 /** Provenance marks (impl-brief §5): ✎ before a date the line wrote (a wait's until, a standard's expected_by), △ once
- *  that until has passed (may be stale). When the wait was written is not served yet (wait.written_at), so ✎ carries no
- *  time; △ for commits newer than the wait needs commit times the page does not read, so it is not drawn. */
+ *  that until has passed (may be stale). Who wrote the wait and when (wait_said) is on hover; △ for commits newer than
+ *  the wait needs commit times the page does not read, so it is not drawn. */
 export const WROTE = "✎ the line's word; when it was written is not served yet"
+/** ✎'s hover: who wrote the wait and when (the ledger's wait_said), else that it is not served. */
+export const wroteOf = (i: PlanItem | null | undefined) => (i?.waitSaid ? `✎ written by ${i.waitSaid.by ?? 'the line'} ${TIME_CT.format(new Date(i.waitSaid.at))} CT` : WROTE)
 export function lineDate(iso: string, now: number, word = ''): string {
   const past = Date.parse(iso) < now
   return past ? `△ ✎ past ${dayCT(iso)}` : `✎ ${word ? `${word} ` : ''}${dayCT(iso)}`
@@ -96,6 +98,8 @@ export function pushRowsOf(rows: readonly ItemRow[], now: number, href: (r: Item
     }
     for (const r of open.filter(x => waits.unowned.includes(x.id))) add(r, 'unowned', 'waits on something nobody owns', 'the line')
   }
+  // Shipped and past verify_due with its reading short (the ledger's verify_overdue): the reading's owner is asked.
+  for (const r of open.filter(x => x.item?.verifyOverdue)) add(r, 'verify', `△ verify past ${r.item!.verifyDue ? dayCT(r.item!.verifyDue) : 'its date'}`, r.item!.standards?.length ? `the reading of ${r.item!.standards.join(', ')}` : 'the line')
   const untilMs = (r: ItemRow) => (r.item?.until ? Date.parse(r.item.until) : NaN)
   for (const k of ITEM_STATES) for (const r of open.filter(x => x.key === k)) {
     const u = untilMs(r)
@@ -311,7 +315,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       key: g.key, label: g.label, count: g.rows.length, href: g.mixed ? href('plan-items') : groupHref(g.key), section: name, ...(note ? { sectionNote: note } : {}), ...(g.mixed ? { mixed: true } : {}),
       chips: g.rows.map(r => ({
         id: r.id, text: full ? clip(shortTitle(r.title), 14) : '', aside: full ? `→ ${std(r)}` : r.item?.until ? lineDate(r.item.until, ctx.now) : r.aside, other: r.other != null,
-        title: `${r.id} ${r.title}${r.other ? ` · ${r.other}'s item` : ''}${std(r) ? ` · moves ${std(r)}` : ''}${r.aside ? ` · ${r.aside}` : ''}${r.item?.until ? ` · until ${TIME_CT.format(new Date(r.item.until))} CT` : ''}`, href: ctx.full('plan-items', r.key, r.id),
+        title: `${r.id} ${r.title}${r.other ? ` · ${r.other}'s item` : ''}${std(r) ? ` · moves ${std(r)}` : ''}${r.aside ? ` · ${r.aside}` : ''}${r.item?.until ? ` · until ${TIME_CT.format(new Date(r.item.until))} CT · ${wroteOf(r.item)}` : ''}`, href: ctx.full('plan-items', r.key, r.id),
         ...(g.mixed ? { key: r.key } : {}),
       })),
     }))
@@ -365,7 +369,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       if (c.status === 'ok') return { text: 'met', muted: true }
       if (cl.stageServed && isShipped(c)) return { text: 'Verifying ›', href: verifyHref }
       const u = allItems.get(c.movedBy?.[0] ?? '')?.until ?? c.expectedBy
-      return u ? { text: lineDate(u, ctx.now, 'to'), title: `${TIME_CT.format(new Date(u))} CT · ${WROTE}` } : { text: 'until', owed: true }
+      return u ? { text: lineDate(u, ctx.now, 'to'), title: `${TIME_CT.format(new Date(u))} CT · ${wroteOf(allItems.get(c.movedBy?.[0] ?? ''))}` } : { text: 'until', owed: true }
     }
     // The standards in the page's order (impl-brief §3): by the moving item's state (urgency), met first (flow), by
     // until (due), by the party it waits on (who); a met or shipped standard needs no push and goes last except in flow.

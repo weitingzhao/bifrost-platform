@@ -69,6 +69,10 @@ export type PlanItem = {
   /** At stage shipped_verifying: every commit shipped, only a reading short; not one of the round's items to push. */
   shipped?: boolean
   verifyDue?: string | null
+  /** Shipped, and its reading still short past verify_due (stage verify_overdue): it needs a push again. */
+  verifyOverdue?: boolean
+  /** Who wrote its wait as it stands, and when (the ledger's wait_said); absent: not served. */
+  waitSaid?: { at: string; by: string | null }
   /** "11h ago": its newest version, else its first write; the dates on hover. */
   changed: string | null
   changedTitle: string | null
