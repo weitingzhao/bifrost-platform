@@ -73,3 +73,42 @@ func TestRoundsWriteAndReadBack(t *testing.T) {
 		t.Fatal("an item named a round that is not written")
 	}
 }
+
+// Origin: 2026-12-05, 10-cockpit/I24. A round's expected_close and a
+// standard's expected_by and deferred_to survive the event body: read back
+// and written again they make no new version.
+func TestPlanDatesWriteAndReadBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db := agentrttest.MigratedWith(t, "seeded", func(ctx context.Context, owner *pgx.Conn) error {
+		_, err := actor.Seed(ctx, owner)
+		return err
+	})
+	rt := db.Pool(t, db.Runtime)
+	a := actor.Writer{Actor: "thread:local_a", Token: "test"}
+	seats := func(string) []string { return []string{"10-cockpit"} }
+	closeAt := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	for _, e := range []ledger.Entry{
+		{ID: "10-cockpit/G2", Kind: ledger.KindGoal, Title: "engine"},
+		{ID: "10-cockpit/R3", Kind: ledger.KindRound, Title: "next", Parent: "10-cockpit/G2", ExpectedClose: &closeAt},
+		{ID: "10-cockpit/S5", Kind: ledger.KindStandard, Title: "s", Parent: "10-cockpit/G2", ExpectedBy: &closeAt, DeferredTo: "10-cockpit/R3"},
+	} {
+		if _, err := ledger.Write(ctx, rt, seats, a, e); err != nil {
+			t.Fatalf("%s: %v", e.ID, err)
+		}
+	}
+	all, _ := ledger.Read(ctx, rt)
+	r, s := all["10-cockpit/R3"], all["10-cockpit/S5"]
+	if r.ExpectedClose == nil || !r.ExpectedClose.Equal(closeAt) || s.ExpectedBy == nil || s.DeferredTo != "10-cockpit/R3" {
+		t.Fatalf("read back: %+v / %+v", r.Entry, s.Entry)
+	}
+	for _, e := range []ledger.Entry{r.Entry, s.Entry} {
+		if v, err := ledger.Write(ctx, rt, seats, a, e); err != nil || v.Version != 1 {
+			t.Fatalf("%s written again: %+v %v", e.ID, v, err)
+		}
+	}
+	// A standard deferred to a round not written is refused.
+	if _, err := ledger.Write(ctx, rt, seats, a, ledger.Entry{ID: "10-cockpit/S6", Kind: ledger.KindStandard, Title: "s", DeferredTo: "10-cockpit/R9"}); err == nil {
+		t.Fatal("deferred_to an unwritten round was written")
+	}
+}

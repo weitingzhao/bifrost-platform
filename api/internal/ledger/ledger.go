@@ -132,6 +132,15 @@ type Entry struct {
 	// DecidedBy names what decided a round (an owner_said message id, a
 	// decision card).
 	DecidedBy string `json:"decided_by,omitempty"`
+	// ExpectedClose is when a round's line expects to close it: the line's
+	// own word, read back with who wrote it and when (10-cockpit/I24).
+	ExpectedClose *time.Time `json:"expected_close,omitempty"`
+	// ExpectedBy is when a standard's line expects it met, its own word as
+	// ExpectedClose is; DeferredTo names the round (<line>/R<n>) a standard
+	// was put off to, read in the standard_states of every other round that
+	// names it (10-cockpit/I24).
+	ExpectedBy *time.Time `json:"expected_by,omitempty"`
+	DeferredTo string     `json:"deferred_to,omitempty"`
 }
 
 // Wait is what an item waits on: what, since when, at most how long, and
@@ -337,6 +346,9 @@ func (e Entry) body() map[string]any {
 	stamp("planned_start", e.PlannedStart)
 	stamp("started", e.Started)
 	stamp("ended", e.Ended)
+	stamp("expected_close", e.ExpectedClose)
+	stamp("expected_by", e.ExpectedBy)
+	put("deferred_to", e.DeferredTo)
 	if w := e.Wait; w != nil {
 		b["wait"] = map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
 	}
@@ -416,7 +428,7 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 		h.At = h.At.UTC().Truncate(time.Second)
 		e.HandedTo = &h
 	}
-	for _, t := range []**time.Time{&e.PlannedStart, &e.Started, &e.Ended} {
+	for _, t := range []**time.Time{&e.PlannedStart, &e.Started, &e.Ended, &e.ExpectedClose, &e.ExpectedBy} {
 		if *t != nil {
 			s := (*t).UTC().Truncate(time.Second)
 			*t = &s
@@ -473,7 +485,8 @@ func sameEntry(a, b Entry) bool {
 		a.WaitingOn == b.WaitingOn && a.Request == b.Request && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
 		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.Superseded, b.Superseded) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.More == b.More && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading) &&
 		a.Round == b.Round && slices.Equal(a.Goals, b.Goals) && slices.Equal(a.Includes, b.Includes) && a.DecidedBy == b.DecidedBy &&
-		sameTime(a.PlannedStart, b.PlannedStart) && sameTime(a.Started, b.Started) && sameTime(a.Ended, b.Ended)
+		sameTime(a.PlannedStart, b.PlannedStart) && sameTime(a.Started, b.Started) && sameTime(a.Ended, b.Ended) &&
+		sameTime(a.ExpectedClose, b.ExpectedClose) && sameTime(a.ExpectedBy, b.ExpectedBy) && a.DeferredTo == b.DeferredTo
 }
 
 func sameTime(a, b *time.Time) bool {
@@ -579,6 +592,7 @@ func fromRow(r eventlog.Row) Version {
 		return &t
 	}
 	v.Entry.PlannedStart, v.Entry.Started, v.Entry.Ended = stamp("planned_start"), stamp("started"), stamp("ended")
+	v.Entry.ExpectedClose, v.Entry.ExpectedBy, v.Entry.DeferredTo = stamp("expected_close"), stamp("expected_by"), str("deferred_to")
 	v.Entry.More, _ = r.Body["more"].(bool)
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
 	num := func(m map[string]any, k string) float64 {
@@ -664,6 +678,8 @@ func init() {
 			{Name: "includes", Kind: eventlog.IDs, Optional: true},
 			{Name: "decided_by", Kind: eventlog.Str, Optional: true}, {Name: "planned_start", Kind: eventlog.Str, Optional: true},
 			{Name: "started", Kind: eventlog.Str, Optional: true}, {Name: "ended", Kind: eventlog.Str, Optional: true},
+			{Name: "expected_close", Kind: eventlog.Str, Optional: true}, {Name: "expected_by", Kind: eventlog.Str, Optional: true},
+			{Name: "deferred_to", Kind: eventlog.ID, Optional: true},
 		}},
 	})
 }

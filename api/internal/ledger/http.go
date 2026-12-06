@@ -605,8 +605,10 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			}
 			if len(ends) > 0 {
 				iv.Round, iv.Rounds = v.Round, stays(all[id], iv.State, ends)
-				every = append(every, iv)
 			}
+			// Every item goes to rounds, also in a line with no written
+			// round: the implicit round of a goal holds its items.
+			every = append(every, iv)
 		}
 		switch {
 		case v.Kind == KindDecided || v.Dropped != "":
@@ -646,7 +648,16 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	}
 	d.Rounds, d.Candidates = rounds(line, latest, every, d.ComputedAt)
 	rt.include(ctx, d.Rounds, latest, commits, readings)
-	roundStandards(d.Rounds, latest, func(id string, ref *ReadingRef) *ReadingView {
+	status := map[string]string{}
+	for _, iv := range every {
+		status[iv.ID] = iv.Status
+	}
+	for i, r := range d.Rounds {
+		if r.ExpectedClose != nil {
+			d.Rounds[i].ExpectedCloseSaid = saidOf(all[r.ID], func(e Entry) string { return timeKey(e.ExpectedClose) })
+		}
+	}
+	roundStandards(d.Rounds, latest, all, status, func(id string, ref *ReadingRef) *ReadingView {
 		rv, seen := readings[id]
 		if !seen {
 			rv = rt.reading(ctx, ref)

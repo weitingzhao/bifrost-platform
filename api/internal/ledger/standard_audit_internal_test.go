@@ -19,7 +19,7 @@ func TestStandardWithoutReadingReadsTheAudit(t *testing.T) {
 	rs := []RoundView{{ID: "l/R1", Standards: []string{"l/S1", "l/S2", "l/S3", "l/S4"}}}
 	audits := map[string]Verdict{"l/S1": {Verdict: auditReached, At: at, Ref: "sha256:a"}, "l/S2": {Verdict: auditPartly, At: at}, "l/S4": {Verdict: auditMissed, At: at}}
 	asked := map[string]bool{}
-	roundStandards(rs, latest, func(string, *ReadingRef) *ReadingView {
+	roundStandards(rs, latest, nil, nil, func(string, *ReadingRef) *ReadingView {
 		return &ReadingView{Status: StateOK, Reason: "1, target 1"}
 	}, func(id string) (Verdict, bool) {
 		asked[id] = true

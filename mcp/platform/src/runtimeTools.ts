@@ -601,7 +601,7 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
  */
 function roundBrief(r: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { id: r.id, title: r.title, state: r.state }
-  for (const k of ['planned_start', 'started', 'ended', 'parent']) if (r[k]) out[k] = r[k]
+  for (const k of ['planned_start', 'started', 'ended', 'expected_close', 'parent']) if (r[k]) out[k] = r[k]
   // 2026-12-05: 10-cockpit wrote R2's includes and could not see them here; the percent counted them unseen.
   if (Array.isArray(r.included) && r.included.length) out.included = r.included
   // 10-cockpit/I25: a goal no round serves reads as one implicit round; the brief says which.

@@ -50,6 +50,15 @@ func (e Entry) checkRound() error {
 	if e.Kind != KindRound && (len(e.Goals) > 0 || len(e.Includes) > 0 || e.PlannedStart != nil || e.Started != nil || e.Ended != nil || e.DecidedBy != "") {
 		return eventlog.Invalid("goals, includes, planned_start, started, ended and decided_by belong to a round")
 	}
+	if e.Kind != KindRound && e.ExpectedClose != nil {
+		return eventlog.Invalid("expected_close belongs to a round")
+	}
+	if e.Kind != KindStandard && (e.ExpectedBy != nil || e.DeferredTo != "") {
+		return eventlog.Invalid("expected_by and deferred_to belong to a standard")
+	}
+	if e.DeferredTo != "" && !roundRE.MatchString(e.DeferredTo) {
+		return eventlog.Invalid("deferred_to names a round, <line>/R<n>")
+	}
 	if e.Round != "" {
 		m := roundRE.FindStringSubmatch(e.Round)
 		if e.Kind != KindItem || m == nil || m[1] != e.Line {
@@ -122,6 +131,9 @@ func refsFit(e Entry, latest map[string]Version) error {
 	if (e.Kind == KindItem || e.Kind == KindStandard || e.Kind == KindRound) && e.Parent != "" && !is(e.Parent, KindGoal) {
 		return eventlog.Invalid("parent %s is not a goal in the ledger: write the goal first", e.Parent)
 	}
+	if e.Kind == KindStandard && e.DeferredTo != "" && !is(e.DeferredTo, KindRound) {
+		return eventlog.Invalid("deferred_to %s is not a round in the ledger: write the round first", e.DeferredTo)
+	}
 	if e.Kind != KindRound {
 		return nil
 	}
@@ -174,9 +186,13 @@ type RoundView struct {
 	Started      *time.Time     `json:"started,omitempty"`
 	Ended        *time.Time     `json:"ended,omitempty"`
 	DecidedBy    string         `json:"decided_by,omitempty"`
-	Refs         []string       `json:"refs"`
-	Version      int            `json:"version"`
-	ChangedAt    time.Time      `json:"changed_at"`
+	// ExpectedClose is when the line expects to close the round, its own
+	// word; ExpectedCloseSaid is who wrote it and when.
+	ExpectedClose     *time.Time `json:"expected_close,omitempty"`
+	ExpectedCloseSaid *Said      `json:"expected_close_said,omitempty"`
+	Refs              []string   `json:"refs"`
+	Version           int        `json:"version"`
+	ChangedAt         time.Time  `json:"changed_at"`
 	// State is past, current or scheduled.
 	State string `json:"state"`
 	// Items are the items whose stays include this round.
@@ -220,6 +236,57 @@ type RoundStandard struct {
 	// Audited is the audit's conclusion a standard with no reading reads
 	// from (a one-off acceptance): its verdict, when and its artifact.
 	Audited *AuditedView `json:"audited,omitempty"`
+	// ExpectedBy is when the standard's line expects it met, its own word,
+	// with who wrote it and when; DeferredTo is the round it was put off
+	// to, given only in the rounds other than that one.
+	ExpectedBy     *time.Time `json:"expected_by,omitempty"`
+	ExpectedBySaid *Said      `json:"expected_by_said,omitempty"`
+	DeferredTo     string     `json:"deferred_to,omitempty"`
+	// Items are the round's items that cite the standard (its own items in
+	// it now and the other lines' items it includes), each with its state;
+	// OpenItems counts those not done. A standard that reads ok while
+	// items citing it are open stays ok: the standard is judged by its
+	// reading or the audit, the items by their own evidence, and neither
+	// closes the other (10-cockpit/I24, S10 with I17).
+	Items     []StandardItem `json:"items"`
+	OpenItems int            `json:"open_items"`
+}
+
+// StandardItem is an item that cites a round's standard, as it reads now.
+type StandardItem struct {
+	ID     string `json:"id"`
+	Line   string `json:"line,omitempty"`
+	Title  string `json:"title,omitempty"`
+	Status string `json:"status"`
+	Open   bool   `json:"open"`
+}
+
+// Said is who wrote a field's current value and when it first said it
+// (the oldest version of the run of versions that keep it).
+type Said struct {
+	By string    `json:"by"`
+	At time.Time `json:"at"`
+}
+
+// saidOf finds when the newest version's value of a field was first
+// written: walking back from the newest version while key stays the same.
+// Nil when the newest version has no value.
+func saidOf(vs []Version, key func(Entry) string) *Said {
+	if len(vs) == 0 || key(vs[len(vs)-1].Entry) == "" {
+		return nil
+	}
+	now, i := key(vs[len(vs)-1].Entry), len(vs)-1
+	for i > 0 && key(vs[i-1].Entry) == now {
+		i--
+	}
+	return &Said{By: vs[i].By, At: vs[i].At}
+}
+
+func timeKey(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
 }
 
 // AuditedView is the audit's newest conclusion on a standard.
@@ -253,7 +320,9 @@ func standardByAudit(st *RoundStandard, v Verdict, audited bool) {
 // roundStandards fills each round's StandardStates from the standards it
 // names (any line's), reading each bound reading once through read; a
 // standard with no reading reads the audit's conclusion on it through audit.
-func roundStandards(rs []RoundView, latest map[string]Version, read func(id string, ref *ReadingRef) *ReadingView, audit func(id string) (Verdict, bool)) {
+// all gives the versions of the line's standards (for who said a date),
+// status the state of each of the line's items.
+func roundStandards(rs []RoundView, latest map[string]Version, all map[string][]Version, status map[string]string, read func(id string, ref *ReadingRef) *ReadingView, audit func(id string) (Verdict, bool)) {
 	for i := range rs {
 		states := []RoundStandard{}
 		for _, id := range rs[i].Standards {
@@ -271,9 +340,54 @@ func roundStandards(rs []RoundView, latest map[string]Version, read func(id stri
 				t := sv.Reading.Target
 				states = append(states, RoundStandard{ID: id, Title: sv.Title, Status: rv.Status, Reason: rv.Reason, Value: rv.Value, Target: &t})
 			}
+			st := &states[len(states)-1]
+			st.Items = citing(rs[i], id, latest, status)
+			for _, it := range st.Items {
+				if it.Open {
+					st.OpenItems++
+				}
+			}
+			if !ok || sv.Kind != KindStandard {
+				continue
+			}
+			if sv.ExpectedBy != nil {
+				st.ExpectedBy = sv.ExpectedBy
+				st.ExpectedBySaid = saidOf(all[id], func(e Entry) string { return timeKey(e.ExpectedBy) })
+			}
+			if sv.DeferredTo != rs[i].ID {
+				st.DeferredTo = sv.DeferredTo
+			}
 		}
 		rs[i].StandardStates = states
 	}
+}
+
+// citing lists the items in round r now (its own line's items whose round
+// is r, or every item of an implicit round, and the other lines' items it
+// includes) that cite standard id.
+func citing(r RoundView, id string, latest map[string]Version, status map[string]string) []StandardItem {
+	out := []StandardItem{}
+	for _, it := range r.Items {
+		v, ok := latest[it]
+		if !ok || !r.Implicit && v.Round != r.ID || !slices.Contains(v.Standards, id) {
+			continue
+		}
+		st := status[it]
+		out = append(out, StandardItem{ID: it, Title: v.Title, Status: st, Open: openItem(v, st)})
+	}
+	for _, in := range r.Included {
+		v, ok := latest[in.ID]
+		if !ok || !slices.Contains(v.Standards, id) {
+			continue
+		}
+		out = append(out, StandardItem{ID: in.ID, Line: in.Line, Title: in.Title, Status: in.Status, Open: openItem(v, in.Status)})
+	}
+	return out
+}
+
+// openItem is an item not done: not ok, not dropped, decided or handed out.
+func openItem(v Version, status string) bool {
+	return status != StateOK && v.Dropped == "" && v.HandedTo == nil && v.Kind == KindItem
 }
 
 // RoundStay is one stay of an item in a round, read from its versions.
@@ -369,7 +483,7 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 		}
 		out = append(out, RoundView{ID: id, Title: v.Title, Text: v.Text, Goals: nonNil(v.Goals), Standards: nonNil(v.Standards),
 			Parent: v.Parent, Included: []IncludedItem{}, PlannedStart: v.PlannedStart, Started: v.Started, Ended: v.Ended, DecidedBy: v.DecidedBy, Refs: nonNil(v.Refs),
-			Version: v.Version, ChangedAt: v.At, State: roundState(v.Entry, now), Items: []string{},
+			Version: v.Version, ExpectedClose: v.ExpectedClose, ChangedAt: v.At, State: roundState(v.Entry, now), Items: []string{},
 			Outcomes: map[string]int{}, CarriedTo: map[string]int{}, Rollup: newRollup()})
 	}
 	sort.Slice(out, func(i, j int) bool { return idLess(out[i].ID, out[j].ID) })

@@ -86,6 +86,10 @@ func structure(latest map[string]Version, all map[string][]Version) Structure {
 					}
 				}
 			}
+		case KindStandard:
+			if v.DeferredTo != "" {
+				missing(v.DeferredTo)
+			}
 		case KindRound:
 			for _, ref := range append(append(append([]string{}, v.Goals...), v.Standards...), v.Includes...) {
 				missing(ref)
