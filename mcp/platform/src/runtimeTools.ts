@@ -782,9 +782,9 @@ export async function getLedgerEntry(input: { id: string }, d: RuntimeDeps = def
   }
   return note(await d.get(`${BASE}/ledger/entry?id=${encodeURIComponent(input.id)}`))
 }
-/** GET /ledger/debt: a line's TECH_DEBT entries (10-cockpit/I16), or the count by domain without line. */
-export async function getLedgerDebt(input: { line?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  const q = input.line ? `?line=${encodeURIComponent(input.line)}` : ''
+/** GET /ledger/debt: a line's TECH_DEBT entries (10-cockpit/I16), or the count by domain without line; entries with no line lists every entry with its line. */
+export async function getLedgerDebt(input: { line?: string; entries?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  const q = input.line ? `?line=${encodeURIComponent(input.line)}` : input.entries ? '?entries=true' : ''
   return note(await d.get(`${BASE}/ledger/debt${q}`))
 }
 /** PUT /ledger/entry: the caller's line's entry as its next version (its state is computed, never written). */

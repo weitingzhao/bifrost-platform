@@ -36,6 +36,7 @@ import {
   getMemories,
   reportLocalMemoryCounts,
   getLedger,
+  getLedgerDebt,
   getLedgerEntry,
   type RuntimeDeps,
 } from './runtimeTools.js'
@@ -614,6 +615,15 @@ describe('ledger reads', () => {
     // m_01M966KBDBQS6PRDH5QX56KYSC: fold by default; parent reads its goal whole, archived reads the page whole.
     assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/lines/10-cockpit?parent=10-cockpit%2FG1&done=10-cockpit%2FR1',
       '/api/v1/agentrt/ledger/lines/10-cockpit?fold=true', '/api/v1/agentrt/ledger/lines/10-cockpit'])
+  })
+  // Task m_01M96GSQ33KDC490ENYTWQ40RG (2026-12-06): every line's debts by date in one read; line wins over entries.
+  it('get_ledger_debt asks for every entry only without line', async () => {
+    const { d, calls } = deps()
+    await getLedgerDebt({ entries: true }, d)
+    await getLedgerDebt({ line: '5-approvals', entries: true }, d)
+    await getLedgerDebt({}, d)
+    assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/debt?entries=true',
+      '/api/v1/agentrt/ledger/debt?line=5-approvals', '/api/v1/agentrt/ledger/debt'])
   })
   it('get_ledger_entry with a line id says how to read the line', async () => {
     const { d, calls } = deps()
