@@ -12,7 +12,11 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-var pythonCIRepos = []string{"bifrost-trade-core", "bifrost-trade-api", "bifrost-trade-worker", "bifrost-research"}
+// The repositories infra's python-ci trigger runs bifrost-ci-python for (trigger-trade-ci.yaml);
+// TestPythonCIRepoFilterEquivalence keeps the two lists equal. The plugins joined 2026-12-06 so a
+// plugin commit has the ci run a PROD apply asks for (I37).
+var pythonCIRepos = []string{"bifrost-trade-core", "bifrost-trade-api", "bifrost-trade-worker", "bifrost-research",
+	"bifrost-platform-plugin", "bifrost-platform-plugin-market-data", "bifrost-platform-plugin-flex-query"}
 
 // isCIPipeline names the four CI pipelines whose inputs are their own (a
 // repo param, a repo-url, the infra check's refs). A repository's CI
