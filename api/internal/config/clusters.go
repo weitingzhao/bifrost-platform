@@ -66,12 +66,11 @@ type ComputeWorkloadSpec struct {
 
 // ComputeNodeSpec — on-demand compute node (WOL + poweroff actuation).
 type ComputeNodeSpec struct {
-	Name             string                `yaml:"name" json:"name"`
-	SSHHost          string                `yaml:"ssh_host" json:"ssh_host"`
-	WolMAC           string                `yaml:"wol_mac" json:"wol_mac"`
-	WolSSHHost       string                `yaml:"wol_ssh_host" json:"wol_ssh_host"`
-	PowerManagerUnit string                `yaml:"power_manager_unit" json:"power_manager_unit"`
-	Workloads        []ComputeWorkloadSpec `yaml:"workloads" json:"workloads"`
+	Name       string                `yaml:"name" json:"name"`
+	SSHHost    string                `yaml:"ssh_host" json:"ssh_host"`
+	WolMAC     string                `yaml:"wol_mac" json:"wol_mac"`
+	WolSSHHost string                `yaml:"wol_ssh_host" json:"wol_ssh_host"`
+	Workloads  []ComputeWorkloadSpec `yaml:"workloads" json:"workloads"`
 }
 
 // DefaultStgAPIDomains — the release smoke's Trade API probes, by route id of

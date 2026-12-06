@@ -55,7 +55,6 @@ clusters:
         ssh_host: vision@192.168.10.60
         wol_mac: "c8:7f:54:5b:b8:33"
         wol_ssh_host: vision@192.168.10.73
-        power_manager_unit: bifrost-gpu-power-manager.service
         workloads:
           - namespace: ai
             deployment: ollama

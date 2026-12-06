@@ -41,7 +41,6 @@ type NodePowerResponse struct {
 	PowerState         string                  `json:"power_state"`
 	WolMAC             string                  `json:"wol_mac,omitempty"`
 	PowerPolicy        string                  `json:"power_policy,omitempty"`
-	PowerManagerActive string                  `json:"power_manager_active,omitempty"`
 	PendingComputePods int                     `json:"pending_compute_pods"`
 	UserPodsOnNode     int                     `json:"user_pods_on_node"`
 	Workloads          []ComputeWorkloadStatus `json:"workloads"`
@@ -111,8 +110,6 @@ func NodePower(ctx context.Context, c *cluster.Service, nodeName string) (NodePo
 		detailParts = append(detailParts, workloadErr.Error())
 	}
 
-	pmActive := probePowerManager(ctx, c, spec)
-
 	return NodePowerResponse{
 		ClusterID:          clusterID,
 		NodeName:           nodeName,
@@ -121,7 +118,6 @@ func NodePower(ctx context.Context, c *cluster.Service, nodeName string) (NodePo
 		PowerState:         powerState,
 		WolMAC:             wolMAC,
 		PowerPolicy:        powerPolicy,
-		PowerManagerActive: pmActive,
 		PendingComputePods: pending,
 		UserPodsOnNode:     userPods,
 		Workloads:          workloads,
@@ -280,27 +276,4 @@ func computeWorkloadStatuses(ctx context.Context, clientset kubernetes.Interface
 		out = append(out, status)
 	}
 	return out, nil
-}
-
-func probePowerManager(ctx context.Context, c *cluster.Service, spec *config.ComputeNodeSpec) string {
-	unit := strings.TrimSpace(spec.PowerManagerUnit)
-	if unit == "" {
-		return "unknown"
-	}
-	host := strings.TrimSpace(spec.WolSSHHost)
-	if host == "" && c.Entry() != nil {
-		host = strings.TrimSpace(c.Entry().SSHHost)
-	}
-	if host == "" {
-		return "unknown"
-	}
-	out, err := runSSHCommand(ctx, host, "systemctl", "is-active", unit)
-	state := strings.TrimSpace(out)
-	if err != nil {
-		if state == "inactive" || state == "failed" {
-			return state
-		}
-		return "unknown"
-	}
-	return state
 }

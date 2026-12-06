@@ -332,7 +332,6 @@ export interface NodePowerResponse {
   power_state: 'online' | 'offline' | string
   wol_mac?: string
   power_policy?: string
-  power_manager_active?: string
   pending_compute_pods: number
   user_pods_on_node: number
   workloads: ComputeWorkloadStatus[]
