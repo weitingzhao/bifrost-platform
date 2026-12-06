@@ -280,14 +280,15 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const ranked = h.refusals ? [...h.refusals].sort((a, b) => b[1] - a[1]) : []
     const hintTotal = h.hints?.total ?? null
     const grew = h.before ? ranked.filter(([k, n]) => n >= 2 * Math.max(1, h.before!.get(k) ?? 0) && n - (h.before!.get(k) ?? 0) >= 3) : []
-    // At most three rules and two hints by name, the rest as others: seven columns' words did not fit (design review 12-05 #5).
+    // At most three rules and one hint by name, the rest as others: eight columns' words ran into each other at 1440 too
+    // (design review 12-05 #5; design re-review 6131e356).
     const rest = (xs: [string, number][], n: number, key: Mark, what: string): ChartPart[] => {
       const shown = xs.slice(0, n).map(([k, v]) => ({ key, label: k, value: v, title: `${what} ${k}: ${v}${what === 'refused' && h.before ? `, before ${h.before.get(k) ?? 0}` : ''}` }))
       const others = xs.slice(n)
       return others.length ? [...shown, { key, label: `+${others.length}`, value: others.reduce((a, [, v]) => a + v, 0), title: others.map(([k, v]) => `${k} ${v}`).join(', ') }] : shown
     }
     const hintRows = [...(h.hints?.kinds ?? [])].sort((a, b) => b.count - a.count).map(k => [k.hint.replace(/^(ledger|progress)-/, ''), k.count] as [string, number])
-    const parts: ChartPart[] = [...rest(ranked, 3, 'grey-2', 'refused'), ...rest(hintRows, 2, 'doing', 'hint')]
+    const parts: ChartPart[] = [...rest(ranked, 3, 'grey-2', 'refused'), ...rest(hintRows, 1, 'doing', 'hint')]
     const notMeasuredParts = [h.refusals ? null : `refusals: ${h.refusalsReason ?? 'not read'}`, h.hints ? null : h.hintsReason, 'whether a hint was taken up: no reading joins hints to ledger writes yet'].filter((x): x is string => !!x)
     return base(id, c, {
       size: 'm',
@@ -318,19 +319,21 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
       { key: 'doing' as const, label: 'tasks', value: d.open.length, title: `${d.open.length} desk tasks open`, href: c.href('station-desk') },
       { key: 'todo' as const, label: 'letters', value: letters, title: `${letters} letters unread at the station`, href: c.href('station-desk') },
       ...(b.reason ? [] : [{ key: 'idle' as const, label: 'silent sessions', value: b.quiet, title: `${b.quiet} sessions have mail and no sign of life`, href: c.href('station-doorbell') }]),
-      ...(l.drift == null ? [] : [{ key: 'waiting' as const, label: 'rows off the law', value: l.drift, title: `${l.drift} rows off the law`, href: c.href('station-law-text') }]),
+      ...(b.reason ? [{ key: 'none' as const, label: 'silent sessions', value: 0, shown: 'not read', title: `doorbell not read: ${b.reason}`, href: c.href('station-doorbell') }] : []),
+      l.drift == null
+        ? { key: 'none' as const, label: 'law text', value: 0, shown: 'not measured', title: `law text: ${l.reason}`, href: c.href('station-law-text') }
+        : { key: 'waiting' as const, label: 'rows off the law', value: l.drift, title: `${l.drift} rows off the law`, href: c.href('station-law-text') },
   ]
   return base(id, c, {
     size: 'hero',
     main: { value: String(waits), unit: `wait${waits === 1 ? 's' : ''} on the station` },
     say: waits ? `${d.open.length} task${d.open.length === 1 ? '' : 's'} and ${letters} letter${letters === 1 ? '' : 's'} wait on the station; oldest ${waitText(oldestMin)}` : 'nothing waits on the station',
     exceptions: oldest,
-    // station-page-spec L0: one bar of what waits, tasks, letters, silent sessions, rules off the law; a part at 0 is
-    // not drawn, one not measured is said on its side line and in the not-measured note, never drawn as 0.
-    chart: { kind: 'segments', parts: conclusionParts },
+    // What waits, side by side: tasks, letters, silent sessions, the law text, each its own number with its dot. No bar:
+    // tasks, letters and sessions are not parts of one whole, so a share of one bar read wrong (design re-review
+    // 6131e356). One that could not be read says so in its place, never 0.
+    chart: null,
     legend: conclusionParts,
-    // The legend gives each part's number; the side says only the parts that could not be read.
-    side: [b.reason ? 'doorbell: not read' : null, l.drift == null ? 'law text: not measured' : null].filter((x): x is string => !!x),
     href: `#brief?preset=plan&line=${STATION_SEAT}`,
     ...(unmeasured.length ? { notMeasured: unmeasured } : {}),
   })

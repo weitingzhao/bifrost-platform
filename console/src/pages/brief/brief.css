@@ -478,6 +478,8 @@
 .full-acts .plan-aside, .full-acts .plan-push-root { margin: 2px 0; font-size: 12px; }
 .full-group li { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px minmax(140px, 220px); gap: 4px 16px; align-items: start; padding: 7px 0 7px 16px; position: relative; border-top: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); font-size: 13px; }
 .full-group li::before { content: ''; position: absolute; left: 2px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+/* The row a card's chip opened (row=): marked so the eye lands on it. */
+.full-group li[data-current] { background: color-mix(in srgb, var(--c) 12%, transparent); border-radius: 6px; }
 .full-row-what code { font-size: 11.5px; color: var(--muted-foreground); margin-left: 4px; }
 .full-tag, .full-std { font-size: 11px; color: var(--muted-foreground); margin-left: 6px; white-space: nowrap; }
 .full-tag { padding: 0 6px; border-radius: 6px; border: 1px dashed color-mix(in srgb, var(--foreground) 22%, transparent); }
@@ -506,3 +508,7 @@
 /* The preset plan fits one 1440x900 screen: the cards' page keeps no bottom padding past the last row (a goal's
  * title line under the scope took the last 7px, design review 12-06). */
 .brief[data-wide]:has(> .plan-cards:last-child) { padding-bottom: 0; }
+
+/* The rhythm full form opens with the card's days (design review 12-06 B13): drawn at the card's size, left. */
+.plan-days { margin: 4px 0 10px; }
+.plan-days .card-svg { width: var(--w, 220px); max-width: 100%; height: auto; display: block; }

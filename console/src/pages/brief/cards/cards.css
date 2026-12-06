@@ -23,6 +23,9 @@
 .card[data-size=list] { grid-column: span 3; grid-row: span 2; }
 .card[data-size=m] { grid-column: span 2; }
 .card[data-size=s] { grid-column: span 1; }
+/* Seven small cards in one row, a seventh each (sevenRow); narrower, they flow with the rest. */
+.cards-row7 { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: inherit; min-height: 0; }
+@media (max-width: 1100px) { .cards-row7 { display: contents; } }
 .card[data-source=line] { border-style: dashed; }
 
 .card-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--c); }
@@ -102,6 +105,9 @@
 .card[data-size=hero][data-flat] .card-hero-top { align-items: center; margin-top: 2px; }
 .card[data-size=hero][data-flat] .card-hero-side { padding-bottom: 0; }
 .card[data-size=hero][data-flat] .card-hero-side .card-legend { margin-top: 2px; }
+/* A one-row hero with no chart: its legend is the drawing, numbers side by side a size up. */
+.card[data-size=hero][data-flat]:not(:has(.card-seg, .card-svg)) .card-legend { font-size: 14px; gap: 6px 22px; }
+.card[data-size=hero][data-flat]:not(:has(.card-seg, .card-svg)) .card-legend b { font-size: 18px; }
 .card-cells > div[data-s=none], .card-cells > div[data-s=todo] { color: var(--muted-foreground); }
 
 /* SVG charts */
@@ -116,7 +122,9 @@
 .card-svg .card-ring-next { fill: none; stroke: var(--cs-line-2); stroke-width: 2; stroke-dasharray: 3 3; }
 .card-svg .card-ring { fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; }
 .card-svg a:hover .card-fill { opacity: .8; }
-.card-line { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--foreground); }
+.card-line { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--foreground); min-width: 0; }
+/* One line, under its number: two lines rose over the number in a small card's 26px (design re-review 6131e356). */
+.card-line > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 /* The items list: every open item by group. */
 .card-list-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: end; }
@@ -144,6 +152,11 @@
 /* Tablet: 4 columns, heights by content. */
 @media (max-width: 1100px) {
   .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(150px, auto); }
+  /* Narrow cells say their id only; the card's sentence says each one's state (design review 12-06 B7). */
+  .card-cells:not([data-bare]) > div { height: 30px; justify-content: center; }
+  .card-cells:not([data-bare]) > div span { display: none; }
+  /* A small card's foot keeps its time only, as drawn; the scope is in its head's link (B10). */
+  .card-s-foot .card-scope { display: none; }
   .card[data-size=hero], .card[data-size=list] { grid-column: 1 / -1; grid-row: auto; }
   .card[data-size=m] { grid-column: span 2; }
 }
@@ -170,7 +183,12 @@
 .plan-cards-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .plan-cards-goal { flex: 1 1 100%; order: 9; font-size: 11.5px; color: var(--muted-foreground); line-height: 1.35; }
 /* Phone: the goal and the round pills each take a line, so Next stays on screen (design review 12-06 B9). */
-@media (max-width: 760px) { .plan-cards-scope { flex: 1 1 100%; } .plan-cards-scope > nav { max-width: 100%; flex-wrap: wrap; } }
+@media (max-width: 760px) {
+  .plan-cards-scope { flex: 1 1 100%; } .plan-cards-scope > nav { max-width: 100%; flex-wrap: wrap; }
+  /* The scope and the goal's sentence go under the title, the whole width, not a narrow column beside it (design
+   * re-review 6131e356, A5 at 390). */
+  .brief-head-left:has(> .plan-cards-scope) { flex: 1 1 100%; flex-wrap: wrap; }
+}
 .plan-cards-pills { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)); }
 .plan-cards-pills a { white-space: nowrap; padding: 2px 9px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
 .plan-cards-pills a[aria-current] { background: var(--look-drop, color-mix(in srgb, var(--foreground) 16%, transparent)); box-shadow: var(--look-drop-shadow, none); color: var(--foreground); }

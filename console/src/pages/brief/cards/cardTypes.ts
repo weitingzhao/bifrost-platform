@@ -15,7 +15,7 @@ export const CARD_STATE_WORD: Record<CardState, string> = {
 export type Mark = CardState | 'grey-1' | 'grey-2' | 'grey-3' | 'none'
 
 /** One mark of a chart: its value, its word, and the hover text that says it whole. */
-export type ChartPart = { key: Mark; label: string; value: number; title: string; href?: string }
+export type ChartPart = { key: Mark; label: string; value: number; title: string; href?: string; /** Said in place of the number (a part not read: "not measured"). */ shown?: string }
 
 /** The small chart, shaped like the data (card standard 5). */
 export type CardChart =
@@ -34,12 +34,12 @@ export type CardChart =
   /** Steps: a ring each, filled by its share; the last may be a dashed one to come. */
   | { kind: 'steps'; parts: { label: string; sub: string; share: number | null; title: string; href?: string }[] }
   /** One line of words in a state's colour mark (a note still holding, or not). */
-  | { kind: 'line'; key: Mark; text: string }
+  | { kind: 'line'; key: Mark; text: string; /** The sentence whole, on hover. */ title?: string }
 
 export type CardException = { key: Mark; text: string; aside: string; href: string }
 
 /** A group of the block's rows, named on the card (the items card lists every open item, by group). */
-export type CardGroup = { key: CardState; label: string; count: number; href: string; chips: { id: string; text: string; aside: string; other: boolean; title: string }[] }
+export type CardGroup = { key: CardState; label: string; count: number; href: string; chips: { id: string; text: string; aside: string; other: boolean; title: string; /** Its row in the full form. */ href?: string }[] }
 
 export type CardSize = 'hero' | 'list' | 'm' | 's' | 'clear'
 

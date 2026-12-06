@@ -16,6 +16,7 @@ import { noteLines } from './briefNotes'
 import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, PlanGoalRow, PlanItem, PlanMeasure, PlanView } from './planView'
 import { defineBlocks } from './blockRegistry'
+import { Chart } from './cards/Cards'
 
 /** The registered blocks this module draws (console/ui-blocks.json). Its other sections (now, push, tiles, stages,
  *  in-progress, recent, not-started, done) are drawn as the full forms of the cards' blocks (planCards FULL_FORM). */
@@ -517,12 +518,18 @@ function Candidates({ r }: { r: PlanRounds }) {
   )
 }
 
-function Rhythm({ r, last24 = null }: { r: PlanRhythm; /** What moved in the last day and what waits on landing or release (design review 12-06 A4: the old page's line). */ last24?: string | null }) {
+function Rhythm({ r, last24 = null, days = [] }: { r: PlanRhythm; /** What moved in the last day and what waits on landing or release (design review 12-06 A4: the old page's line). */ last24?: string | null; /** Commits that reached PROD, a day each: the card's columns, at the head of its full form (design review 12-06 B13). */ days?: PlanDay[] }) {
   const now = r.to
   const foot = `${r.commits} commit${r.commits === 1 ? '' : 's'} reached PROD in ${r.releases} release${r.releases === 1 ? '' : 's'}${r.medianMinutes != null ? ` · commit to PROD median ${r.medianMinutes} min` : ''} · "main" is the commit's own time`
   return (
     <Section id="rhythm" name="Delivery rhythm" count={r.rows.length ? `last ${Math.round((r.to - r.from) / 3_600_000)}h` : undefined}>
       {last24 ? <p className="plan-aside plan-last24" data-testid="plan-last24">{last24}</p> : null}
+      {days.length ? (
+        <div className="plan-days" data-testid="plan-days">
+          <h4 className="plan-sub">Commits to PROD, a day each <span className="plan-sys">system</span></h4>
+          <Chart chart={{ kind: 'days', parts: days.map(d => ({ label: d.day.slice(5).replace('-', '/'), value: d.commits, title: `${d.day}: ${d.commits} commits reached PROD · ${d.done} items done` })) }} />
+        </div>
+      ) : null}
       {r.reason && !r.rows.some(x => x.runs.length) ? <None text={r.reason} /> : (
         <DeliveryRhythm
           label="Each item's commits through main, STG and PROD"
@@ -672,7 +679,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
     'push': <Push v={v} />,
     'candidates': v.rounds ? <Candidates r={v.rounds} /> : null,
     'stages': <Stages st={v.stages} done={{ percent: v.bar.percent, of: v.bar.percentOf }} />,
-    'rhythm': <Rhythm r={v.rhythm} last24={v.stuck} />,
+    'rhythm': <Rhythm r={v.rhythm} last24={v.stuck} days={v.changed.days} />,
     'tiles': <div data-plan-section="tiles">{heroes}<MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid></div>,
     'needs-you': <>
       <Section id="needs-you" name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>

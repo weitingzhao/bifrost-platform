@@ -70,12 +70,13 @@ describe('the station page', () => {
     expect(c.size).toBe('hero')
   })
 
-  // 2026-12-06 UI CoS task: the conclusion draws station-page-spec L0's bar; a part not measured is said, not drawn as 0.
-  it('the conclusion draws tasks, letters and silent sessions as one bar; law text not measured stays off it', () => {
+  // 2026-12-06 UI CoS task, then design re-review 6131e356: tasks, letters and sessions are no one whole, so no bar; each
+  // is its own number side by side, and the law text not measured says so in its place, never 0.
+  it('the conclusion puts tasks, letters, silent sessions and the law text side by side, with no bar', () => {
     const c = cardsOf('#brief?b=station-conclusion@s&line=11-station').cards!.cards[0]!
-    expect(c.chart?.kind).toBe('segments')
-    expect(c.legend?.map(p => [p.label, p.value])).toEqual([['tasks', 2], ['letters', 3], ['silent sessions', 2]])
-    expect(c.side).toEqual(['law text: not measured'])
+    expect(c.chart).toBeNull()
+    expect(c.legend?.map(p => [p.label, p.shown ?? p.value])).toEqual([['tasks', 2], ['letters', 3], ['silent sessions', 2], ['law text', 'not measured']])
+    expect(c.side).toBeUndefined()
   })
 
   it('law text says not measured until its reading comes, and counts it when it does', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { linePlanBlock, type LedgerLine } from '../lineBlocks'
 import { parseBriefHash } from '../briefSpec'
 import { briefCards } from '../briefCards'
-import { clearSpan } from '../cards/Cards'
+import { clearSpan, sevenRow } from '../cards/cardLayout'
 import type { CardSummary } from '../cards/cardTypes'
 import { headParts } from '../headParts'
 
@@ -39,9 +39,14 @@ describe('All clear placement', () => {
   const card = (size: CardSummary['size'], over: Partial<CardSummary> = {}): CardSummary => ({ id: 'x', name: 'x', scope: '', at: null, every: '', main: { value: '1', unit: '' }, say: '', state: 'clear', exceptions: [], chart: null, href: '', source: 'system', size, ...over })
   it('takes the free columns of the last row, or a row of its own', () => {
     // The preset plan on PROD: hero, list, three medium, seven small (one row of six plus one).
-    const preset = [card('hero'), card('list'), card('m'), card('m'), card('m'), ...Array.from({ length: 7 }, () => card('s'))]
-    expect(clearSpan(preset)).toBe('span 5')
+    // Design review 12-06 B6: the seven small cards share one row, so All clear takes a row of its own.
+    const preset = [card('hero'), card('list'), card('m'), card('m'), card('m'), ...Array.from({ length: 7 }, (_, i) => card('s', { id: `s${i}` }))]
+    expect(sevenRow(preset)).toEqual(['s0', 's1', 's2', 's3', 's4', 's5', 's6'])
+    expect(clearSpan(preset)).toBe('1 / -1')
     expect(clearSpan(preset.slice(0, 11))).toBe('1 / -1')
-    expect(clearSpan([...preset.slice(0, 11), card('s'), card('s', { zero: true })])).toBe('span 5')
+    expect(sevenRow(preset.slice(0, 11))).toEqual([])
+    // Eight small cards: one row of six and two, All clear beside them.
+    expect(clearSpan([...preset, card('s', { id: 's7' })])).toBe('span 4')
+    expect(clearSpan([...preset.slice(0, 11), card('s'), card('s', { zero: true })])).toBe('1 / -1')
   })
 })

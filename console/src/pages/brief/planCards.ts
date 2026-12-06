@@ -40,7 +40,7 @@ const NOW_KEY: Record<string, CardState> = { 'you': 'you', 'idle': 'idle', 'wait
 
 /** An item as the cards and the items' full form see it: its group, the line it belongs to when not this one, how long
  *  it has stood. */
-export type ItemRow = { id: string; title: string; key: CardState; other: string | null; aside: string; agoMin: number; overdue: boolean; item: PlanItem | null }
+export type ItemRow = { id: string; title: string; key: CardState; other: string | null; aside: string; agoMin: number; overdue: boolean; item: PlanItem | null; /** Another line's item: what it waits on, as the round's includes say it. */ why?: string | null }
 
 const hoursText = (min: number) => (min >= 1440 ? `${Math.round(min / 1440)} d` : min >= 60 ? `${Math.round(min / 60)} h` : `${Math.max(1, Math.round(min))} min`)
 const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
@@ -68,7 +68,7 @@ export function rowsOf(v: LinePlanView): { rows: ItemRow[]; youCount: number; ot
       if (i.note?.endsWith("'s item") && !rows.some(r => r.id === i.id)) {
         others++
         const key: CardState = i.status === 'ok' ? 'done' : i.status === 'unknown' ? 'todo' : 'waiting'
-        rows.push({ id: i.id.slice(i.id.lastIndexOf('/') + 1), title: i.title, key, other: i.note.replace(/'s item$/, ''), aside: '', agoMin: 0, overdue: false, item: null })
+        rows.push({ id: i.id.slice(i.id.lastIndexOf('/') + 1), title: i.title, key, other: i.note.replace(/'s item$/, ''), aside: '', agoMin: 0, overdue: false, item: null, why: 'why' in i ? (i.why ?? null) : null })
       }
   // Waiting on you with no item of its own (a card the line's session opened): counted in the group, not named.
   const youNamed = rows.filter(r => r.key === 'you').length
@@ -78,7 +78,7 @@ export function rowsOf(v: LinePlanView): { rows: ItemRow[]; youCount: number; ot
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 
 /** full: the address of a card block's full form (b=<block>, the page's scope kept); for plan-items, one group's. */
-export type PlanCardContext = { line: string; now: number; full: (id: PlanCardId, group?: CardState) => string }
+export type PlanCardContext = { line: string; now: number; full: (id: PlanCardId, group?: CardState, row?: string) => string }
 
 /** The six groups in the order that wants someone first, the items' card and full form alike. */
 export const ITEM_STATES: CardState[] = ['you', 'idle', 'waiting', 'doing', 'todo', 'done']
@@ -154,11 +154,14 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       exceptions: itemExceptions,
       groups: STATES.filter(k => countOf(k) > 0).map((k): CardGroup => ({
         key: k, label: CARD_STATE_WORD[k], count: countOf(k), href: groupHref(k),
-        chips: rows.filter(r => r.key === k).map(r => ({ id: r.id, text: clip(r.other && !r.item ? r.other : shortTitle(r.title), 14), aside: r.aside, other: r.other != null, title: `${r.id} ${r.title}${r.other ? ` · ${r.other}'s item` : ''}${r.aside ? ` · ${r.aside}` : ''}` })),
+        // An item from another line says its own short name like any other (its line goes to the hover text): two lines'
+        // I25 read apart (design review 12-06 B2); the chip lands on its row in the full form (B3).
+        chips: rows.filter(r => r.key === k).map(r => ({ id: r.id, text: clip(shortTitle(r.title), 14), aside: r.aside, other: r.other != null, title: `${r.id} ${r.title}${r.other ? ` · ${r.other}'s item` : ''}${r.aside ? ` · ${r.aside}` : ''}`, href: ctx.full('plan-items', k, r.id) })),
       })),
     }),
     'plan-closing': () => {
-      if (!v.now?.closing.round) return card('plan-closing', { size: 'm', main: { value: '–', unit: '' }, say: 'no round going on here: nothing to close', chart: null, state: 'unmeasured' })
+      // Nothing to close folds into the foot row, not a medium card with a dash (design review 12-06 B5).
+      if (!v.now?.closing.round) return card('plan-closing', { size: 's', main: { value: '–', unit: '' }, say: 'no round going on here: nothing to close', chart: null, state: 'unmeasured' })
       // Three ways a condition is not met (round 3): no reading bound to the standard, a reading bound with no number yet,
       // a number under its target. The ledger gives a bound reading's target; a standard with none reads the audit.
       const word = (c: PlanCondition) => {
@@ -206,8 +209,9 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const days = v.changed.days
       return card('plan-rhythm', {
         size: 'm',
-        main: r.reason ? { value: '–', unit: '' } : { value: String(r.commits), unit: `to PROD · ${hours} h` },
-        say: r.reason ?? `${r.releases} releases${r.medianMinutes != null ? ` · commit → PROD median ${r.medianMinutes} min` : ''}`,
+        // The window goes into the sentence: "to PROD · 26 h" wrapped under its number at 768 (design review 12-06 B8).
+        main: r.reason ? { value: '–', unit: '' } : { value: String(r.commits), unit: 'to PROD' },
+        say: r.reason ?? `in ${hours} h · ${r.releases} release${r.releases === 1 ? '' : 's'}${r.medianMinutes != null ? ` · commit → PROD median ${r.medianMinutes} min` : ''}`,
         chart: days.length ? { kind: 'days', parts: days.map(d => ({ label: String(Number(d.day.slice(8))), value: d.commits, title: `${d.day}: ${d.commits} commits reached PROD · ${d.done} items done` })) } : null,
         ...(r.reason ? { state: 'unmeasured' as const } : {}),
         ...(days.length ? {} : { notMeasured: ['commits by day: the ledger served no daily record'] }),
@@ -243,7 +247,9 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       return card('plan-happening', {
         size: 's', every: live ? '60 s' : every,
         main: { value: String(hour.length), unit: 'in the hour' },
-        say: newest ? `newest: ${newest.item} ${newest.text}, ${newest.ago} ago` : v.recent.reason ?? 'nothing in the last day',
+        // Who did what, and how long ago: "ui-chief accepted ISSUE-114 · 14 min". The item it moved stays in the full form
+        // (design review 12-06 B11: the card read "not tied to an item accepted: …").
+        say: newest ? `${newest.who} ${newest.text.replace(/: /, ' ')} · ${newest.ago}` : v.recent.reason ?? 'nothing in the last day',
         chart: { kind: 'ticks', spanMinutes: 60, parts: hour.map(x => ({ minutesAgo: (ctx.now - Date.parse(x.at)) / 60_000, title: `${x.ago} ago · ${x.item} · ${x.text}` })) },
       })
     },
@@ -300,7 +306,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         size: 's', source: 'line', every: 'when written',
         main: ago ? { value: ago[0], unit: `${ago[1]} ago` } : { value: '–', unit: '' },
         say: clip(n.text.replace(/\s+/g, ' '), 80),
-        chart: { kind: 'line', key: n.stale ? 'idle' : 'done', text: n.stale ? 'the ledger changed after it: may be out of date' : 'the ledger has not changed since: still holds' },
+        chart: { kind: 'line', key: n.stale ? 'idle' : 'done', text: n.stale ? 'ledger changed after it' : 'ledger unchanged since', title: n.stale ? 'The ledger changed after the note was written: it may be out of date' : 'The ledger has not changed since the note: it still holds' },
       })
     },
     'plan-needs-you': () => card('plan-needs-you', {

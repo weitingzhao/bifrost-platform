@@ -343,7 +343,7 @@ export function BriefPage() {
       )}
       {planCardsValue ? <PlanCardsView value={planCardsValue} /> : null}
       {itemsValue ? (
-        <ItemsFull f={itemsValue} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
+        <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], 'grouped by state, the group that wants someone first · longest stopped first')} />
       ) : null}
       <NowOnly.Provider value={nowOnly}>

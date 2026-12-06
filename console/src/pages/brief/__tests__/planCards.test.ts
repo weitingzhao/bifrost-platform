@@ -256,3 +256,37 @@ describe('the plan page keeps what the old page said', () => {
     expect(c.say).toBe('rounds are per goal: G1 R2; pick a goal')
   })
 })
+
+// Design review 12-06, second part (B2-B13) and the re-review of 6131e356: what each card says and where it leads.
+describe('the plan cards after the second review', () => {
+  const ctx = { line: '5-approvals', now: at, full: (id: Parameters<typeof fullAddress>[1], group?: Parameters<typeof fullAddress>[2], row?: string) => fullAddress(scope, id, group, row) }
+
+  it('B3: an item chip leads to its own row, and the address keeps row= both ways', async () => {
+    const c = planCards(view().v, ['plan-items'], ctx)[0]!
+    const chip = c.groups!.flatMap(g => g.chips).find(ch => ch.id === 'I9')!
+    expect(chip.href).toContain('row=I9')
+    const spec = parseBriefHash(chip.href!)
+    expect(spec.row).toBe('I9')
+    expect(briefHash(spec)).toBe(chip.href)
+    const { itemsFull } = await import('../itemsFull')
+    const { ItemsFull } = await import('../FullForm')
+    const html = renderToStaticMarkup(createElement(ItemsFull, { f: itemsFull(view().v, null), head: null, groupHref: () => '#', row: 'I9' }))
+    expect(html).toMatch(/data-item-row="I9" data-current=""/)
+  })
+
+  it('B5: Closes when with no round folds into the foot row; B8: the hours go into the sentence', () => {
+    const v = view().v
+    const read = { ...v, rhythm: { ...v.rhythm, reason: null, commits: 3, releases: 1, medianMinutes: 20, from: at - 26 * 3_600_000, to: at } }
+    const [closing, rhythm] = planCards(read, ['plan-closing', 'plan-rhythm'], ctx)
+    expect(sizeOf(closing!)).toBe('clear')
+    expect(rhythm!.main).toEqual({ value: '3', unit: 'to PROD' })
+    expect(rhythm!.say).toBe('in 26 h · 1 release · commit → PROD median 20 min')
+  })
+
+  it('B11: Happening now says who did what and how long ago, not the item it is tied to', () => {
+    const v = view().v
+    const withRow = { ...v, recent: { rows: [{ at: new Date(at - 14 * 60_000).toISOString(), ago: '14 min', who: 'ui-chief', item: 'not tied to an item', text: 'accepted: ISSUE-114 plan cut', kind: 'verdict' as const }], reason: null } }
+    const c = planCards(withRow, ['plan-happening'], ctx)[0]!
+    expect(c.say).toBe('ui-chief accepted ISSUE-114 plan cut · 14 min')
+  })
+})

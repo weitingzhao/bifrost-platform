@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { UI_BLOCKS } from './blockRegistry'
 import { CARD_STATE_WORD, type CardState } from './cards/cardTypes'
 import { headTime } from './BriefHead'
@@ -97,7 +97,12 @@ function RowMore({ m }: { m: FullRow['more'] }) {
   )
 }
 
-export function ItemsFull({ f, head, groupHref }: { f: ItemsFullValue; head: ReactNode; groupHref: (k: CardState | null) => string }) {
+export function ItemsFull({ f, head, groupHref, row }: { f: ItemsFullValue; head: ReactNode; groupHref: (k: CardState | null) => string; row?: string | null }) {
+  // row=: a card's chip opened this form on one item; its row is brought into view and marked (design review 12-06 B3).
+  useEffect(() => {
+    if (!row) return
+    document.querySelector(`[data-item-row="${CSS.escape(row)}"]`)?.scrollIntoView({ block: 'center' })
+  }, [row])
   return (
     <section className="full-form items-full" id="brief-plan-items" data-testid="items-full">
       {head}
@@ -114,7 +119,7 @@ export function ItemsFull({ f, head, groupHref }: { f: ItemsFullValue; head: Rea
           {g.rows.length ? (
             <ul>
               {g.rows.map(r => (
-                <li key={r.id}>
+                <li key={`${r.id}-${r.other ?? ''}`} data-item-row={r.id} {...(row && row === r.id ? { 'data-current': '' } : {})}>
                   <span className="full-row-what">
                     {r.title} <code>{r.id}</code>
                     {r.other ? <span className="full-tag">{r.other}'s item</span> : null}

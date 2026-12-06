@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
+import { clearSpan, sevenRow } from './cardLayout'
 import './cards.css'
 
 /*
@@ -59,7 +60,9 @@ function Columns({ parts, w: wide = 260, h = 62 }: { parts: ChartPart[]; w?: num
   return (
     <svg className="card-svg card-columns" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} ${h + 26}`} role="img" aria-label={parts.map(p => `${p.label} ${p.value}`).join(', ')}>
       {parts.map((p, i) => {
-        const bh = p.value ? Math.max(4, (p.value / max) * h) : 0
+        // The tallest column leaves 14 units over it for its value, inside the drawing: a value drawn above the top was
+        // cut by the card (design review 12-06 B4) or sat on the line above it on a phone (B8, the Hints card).
+        const bh = p.value ? Math.max(4, (p.value / max) * (h - 14)) : 0
         const x = i * (bw + gap)
         const bar = (
           <g data-s={p.key}>
@@ -67,7 +70,8 @@ function Columns({ parts, w: wide = 260, h = 62 }: { parts: ChartPart[]; w?: num
             <rect x={x} y={h - bh} width={bw} height={bh} rx={4} className="card-fill" />
             <rect x={x - 3} y={0} width={bw + 6} height={h + 22} className="card-hit" />
             <text className="card-v" x={x + bw / 2} y={h - bh - 5} textAnchor="middle">{p.value}</text>
-            <text x={x + bw / 2} y={h + 14} textAnchor="middle">{p.label}</text>
+            {/* A word longer than its column's room is cut, whole on hover: long rule names ran into each other. */}
+            <text x={x + bw / 2} y={h + 14} textAnchor="middle">{p.label.length > 9 ? `${p.label.slice(0, 8)}…` : p.label}</text>
           </g>
         )
         return <g key={p.label}>{p.href ? <a href={p.href}>{bar}</a> : bar}<line x1={x - 3} x2={x + bw + 3} y1={h + 0.5} y2={h + 0.5} className="card-base" /></g>
@@ -129,7 +133,7 @@ function Days({ parts, w = 220, h = 46 }: { parts: Extract<CardChart, { kind: 'd
   return (
     <svg className="card-svg card-days" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} ${h + 18}`} role="img" aria-label={parts.map(p => `${p.label} ${p.value}`).join(', ')}>
       {parts.map((p, i) => {
-        const bh = p.value ? Math.max(3, (p.value / max) * h) : 0
+        const bh = p.value ? Math.max(3, (p.value / max) * (h - 14)) : 0
         const x = i * (bw + gap)
         return (
           <g key={p.label} data-s="doing">
@@ -199,7 +203,7 @@ export function Chart({ chart }: { chart: CardChart | null }) {
     case 'days': return <Days parts={chart.parts} />
     case 'ticks': return <Ticks chart={chart} />
     case 'steps': return <Steps parts={chart.parts} />
-    case 'line': return <p className="card-line" data-s={chart.key}><i className="card-dot" aria-hidden="true" />{chart.text}</p>
+    case 'line': return <p className="card-line" data-s={chart.key} title={chart.title ?? chart.text}><i className="card-dot" aria-hidden="true" /><span>{chart.text}</span></p>
   }
 }
 
@@ -217,7 +221,7 @@ function Hero({ c }: { c: CardSummary }) {
       <Chart chart={c.chart} />
       {c.legend ? (
         <div className="card-legend">
-          {c.legend.map(p => <a key={p.label} href={p.href} data-s={p.key} title={p.title} {...(p.value ? {} : { 'data-zero': '' })}><i className="card-dot" aria-hidden="true" />{p.label} <b>{p.value}</b></a>)}
+          {c.legend.map(p => <a key={p.label} href={p.href} data-s={p.key} title={p.title} {...(p.value ? {} : { 'data-zero': '' })}><i className="card-dot" aria-hidden="true" />{p.label} <b>{p.shown ?? p.value}</b></a>)}
         </div>
       ) : null}
     </>
@@ -259,7 +263,7 @@ function List({ c }: { c: CardSummary }) {
             <a className="card-group-h" href={g.href}><i className="card-dot" aria-hidden="true" />{g.label} <b>{g.count}</b></a>
             <span className="card-chips">
               {g.chips.map(ch => (
-                <a key={ch.id} className="card-chip" data-other={ch.other ? '' : undefined} href={g.href} title={ch.title}><b>{ch.id}</b>{ch.text}{ch.aside ? <em>{ch.aside}</em> : null}</a>
+                <a key={`${ch.id}-${ch.title}`} className="card-chip" data-other={ch.other ? '' : undefined} href={ch.href ?? g.href} title={ch.title}><b>{ch.id}</b>{ch.text}{ch.aside ? <em>{ch.aside}</em> : null}</a>
               ))}
             </span>
           </div>
@@ -311,22 +315,17 @@ function AllClear({ cards }: { cards: CardSummary[] }) {
   )
 }
 
-/** The columns All clear takes on six columns: the free ones of the last row when it has some, else a row of its own.
- *  A hero or a list is 3 columns by 2 rows, a medium card 2, a small one 1; the grid packs dense, so the cells add up. */
-export function clearSpan(cards: CardSummary[]): string {
-  const cells = cards.reduce((n, c) => n + ({ hero: 6, list: 6, m: 2, s: 1, clear: 0 } as const)[sizeOf(c)], 0)
-  const free = (6 - (cells % 6)) % 6
-  return free >= 2 ? `span ${free}` : '1 / -1'
-}
-
 /** The cards in their order, sized by what each has to say; the zeros fold into one All clear row at the foot. */
 export function CardGrid({ cards }: { cards: CardSummary[] }) {
   const clear = cards.filter(c => sizeOf(c) === 'clear')
+  const seven = new Set(sevenRow(cards))
+  const sevenCards = cards.filter(c => seven.has(c.id))
   return (
     <div className="cards" data-testid="cards" style={{ '--clear-span': clearSpan(cards) } as CSSProperties}>
       {cards.map(c => {
         const size = sizeOf(c)
         if (size === 'clear') return null
+        if (seven.has(c.id)) return c.id === sevenCards[0].id ? <div key="row7" className="cards-row7" data-testid="cards-row7">{sevenCards.map(s => <Small key={s.id} c={s} />)}</div> : null
         if (size === 'hero') return <Hero key={c.id} c={c} />
         if (size === 'list') return <List key={c.id} c={c} />
         if (size === 'm') return <Medium key={c.id} c={c} />
