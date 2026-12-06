@@ -387,10 +387,11 @@ describe('pm-view: a past round ended, and where its undelivered items went', ()
     expect(state('I31').text).toBe('not started · moved out of rounds')
     expect(state('I32').text).toBe('not started · where it went: not measured')
   })
-  // PROD 12-06 13:53 CT, 1280 px: the destination was cut ("carri…"); a state with one wraps in its cell.
-  it('wraps a state with its destination, not one without', () => {
+  // PROD 12-06 13:53 CT, 1280 px: the destination was cut ("carri…"); 14:23 CT, 390 px: "blocked · 8-3-m…". Every
+  // state wraps in its cell.
+  it('wraps every state, with a destination or not', () => {
     expect(state('I12').wrap).toBe(true)
-    expect(state('I9').wrap).toBeUndefined()
+    expect(state('I9').wrap).toBe(true)
   })
   // Negative control: a delivered item of the past round carries no destination.
   it('adds no destination to an item on PROD', () => {

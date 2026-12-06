@@ -64,6 +64,7 @@ describe('audit page: Verified', () => {
     expect(c.table!.rows.find(r => r.id === 'g-accepted')!.group!.fold).toBe(true)
     // PROD 12-06 13:55 CT: the tick list's widths cut the item to "10…".
     expect(c.table!.layout).toBe('list')
+    expect(c.table!.rows.find(r => r.id === 'waiting-10-cockpit/I13')!.cells.map(x => x.wrap)).toEqual([true, true, undefined])
     expect(c.table!.rows.find(r => r.id === 'waiting-10-cockpit/I13')!.cells.map(x => x.text)).toEqual(['10-cockpit/I13 hints', 'delivered by 1 items: 1 pending', 'Dec 7'])
   })
   it('keeps only the short under state=action', () => {

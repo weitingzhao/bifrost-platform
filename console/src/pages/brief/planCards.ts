@@ -410,7 +410,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const went = wentOf(r)
       const text = `${r.d.text}${went ? ` · ${went}` : ''}`
       const tone = toneOf(r.d.text)
-      return { text, title: r.d.title ? `${r.d.title}${went ? ` · ${went}` : ''}` : text, ...(tone ? { chip: { role: tone.role, word: tone.word } } : {}), ...(went ? { wrap: true } : {}) }
+      return { text, title: r.d.title ? `${r.d.title}${went ? ` · ${went}` : ''}` : text, ...(tone ? { chip: { role: tone.role, word: tone.word } } : {}), wrap: true }
     }
     const cellsOf = (r: Row) => [
       tickCell(r.d.delivered),

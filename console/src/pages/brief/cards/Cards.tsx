@@ -346,9 +346,10 @@ function Hero({ c }: { c: CardSummary }) {
   const tall = (c.table?.rows.length ?? 0) > 3 || (c.table?.rows.length ?? 0) + (c.side?.length ?? 0) + (c.lines?.length ?? 0) > 8
   // A table takes as many grid rows as its drawn rows need, so none is cut (PROD 12-06 02:34 CT, 10-cockpit R3: twelve
   // rows and the legend ran 662 px into a 488 px card). Head, number and side about 200 px, a row 24, a grid row 166;
+  // a row whose state wraps (over 28 characters) 18 more (PROD 12-06 14:22 CT, R2: eight ran 19 px past the card);
   // a bar under it 44, its legend 46, a second bar 60 (PROD 12-06 13:55 CT, Whole line: goal table and both bars ran 90 px
   // past a two-row card).
-  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
+  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + 18 * shownRows(c.table, opened).filter(r => r.cells.some(x => x.wrap && x.text.length > 28)).length + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
   const body = (
     <>
       <Chart chart={c.chart} />

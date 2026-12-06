@@ -228,7 +228,8 @@ function conclusionCard(spec: BriefSpec, v: AuditView, now: number): CardSummary
     const shortNote = p.part === 'short' && !v.partly ? ' · judged partly: not measured' : ''
     tableRows.push({ id: `g-${p.part}`, cells: [], group: { text: `${p.head} · ${n}${shortNote}`, ...(p.fold && rs.length ? { fold: true } : {}) } })
     if (!rs.length) tableRows.push({ id: `${p.part}-none`, cells: [{ text: n ? 'not listed on this read' : 'none', muted: true }, { text: '' }, { text: '' }] })
-    else tableRows.push(...rs.map(r => ({ id: `${p.part}-${r.id}`, cells: cell(r), ...(p.fold ? { under: `g-${p.part}` } : {}) })))
+    // The item and what it waits for wrap, not cut (PROD 12-06 14:24 CT, 390 px: "10-cockpit 2 waiting…", "open the …").
+    else tableRows.push(...rs.map(r => ({ id: `${p.part}-${r.id}`, cells: cell(r).map((x, i) => (i < 2 ? { ...x, wrap: true } : x)), ...(p.fold ? { under: `g-${p.part}` } : {}) })))
   }
   const oldest = sorted(v.rows.filter(r => r.part === 'short'), 'due').slice(0, 3)
   const next = sorted(v.rows.filter(r => r.part === 'waiting' && r.at), 'due')[0]
@@ -265,9 +266,9 @@ function unaskedCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
   const byLine = v.lines.map(l => ({ id: l.id, n: l.a.shipped_unrequested })).filter(l => l.n > 0).sort((a, b) => b.n - a.n).slice(0, 3)
   return cardBase('audit-unasked', spec, now, {
     size: v.unasked.length ? 'm' : 's', name: 'Never asked',
-    main: { value: String(v.unasked.length), unit: 'on PROD, never asked' },
-    // Across lines the list under it names the lines with the most; the say does not repeat it (PROD 12-06 13:55 CT: it
-    // wrapped over the list).
+    main: { value: String(v.unasked.length), unit: 'on PROD' },
+    // The card's name says never asked; the unit stays one line and the say does not repeat the lines its list names
+    // (PROD 12-06 13:55 and 14:22 CT: both wrapped over the list).
     say: spec.line ? `${v.unasked.slice(0, 3).map(shortId).join(', ')}${v.unasked.length > 3 ? ' …' : ''} · which are oldest: not served` : 'which are oldest: not served',
     exceptions: spec.line ? [] : byLine.map((l): CardException => ({ key: 'idle', text: l.id, aside: String(l.n), href: auditHref(spec, { line: l.id }) })),
     state: v.unasked.length ? 'watch' : 'clear',
