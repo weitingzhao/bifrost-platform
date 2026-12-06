@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -166,6 +167,33 @@ type State struct {
 	// standard it cites, before that standard's expected_by (or with none).
 	// Empty for every other state (m_01M94SPH2GZ4H1P7CQDA0NJP6G, item 6).
 	Stage string `json:"stage,omitempty"`
+	// ShippedAt is when the item's last commit went live (on PROD, applied,
+	// or on main with no release step), computed once all of them are; nil
+	// until then.
+	ShippedAt *time.Time `json:"shipped_at,omitempty"`
+	// VerifyDue is when a shipped_verifying item's reading is judged: the
+	// earliest, among the short standards it cites, of shipped_at plus the
+	// standard's verify_after, or the standard's expected_by when it has no
+	// verify_after. Past it the item reads warn.
+	VerifyDue *time.Time `json:"verify_due,omitempty"`
+}
+
+// verifyAfter parses a standard's verify_after, <n>h or <n>d.
+func verifyAfter(s string) (time.Duration, bool) {
+	if len(s) < 2 || len(s) > 5 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s[:len(s)-1])
+	if err != nil || n < 1 || n > 9999 || s[0] == '0' || s[0] == '+' {
+		return 0, false
+	}
+	switch s[len(s)-1] {
+	case 'h':
+		return time.Duration(n) * time.Hour, true
+	case 'd':
+		return time.Duration(n) * 24 * time.Hour, true
+	}
+	return 0, false
 }
 
 // StageShippedVerifying is State.Stage of an item that has shipped and waits
@@ -244,14 +272,28 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		}
 	}
 	live, landedOnly := 0, false
+	var shipped time.Time
 	for _, c := range mine {
+		var at time.Time
 		switch {
 		case !c.ProdAt.IsZero() || !c.AppliedAt.IsZero():
 			live++
+			at = c.ProdAt
+			if c.AppliedAt.After(at) {
+				at = c.AppliedAt
+			}
 		case c.Landed && c.NoRelease:
 			live++
 			landedOnly = true
+			at = c.At
 		}
+		if at.After(shipped) {
+			shipped = at
+		}
+	}
+	if len(mine) > 0 && live == len(mine) {
+		at := shipped.UTC()
+		st.ShippedAt = &at
 	}
 	liveWord := "on PROD or applied"
 	if landedOnly {

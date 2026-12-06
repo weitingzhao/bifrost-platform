@@ -48,6 +48,7 @@ func measuredBy(e Entry, latest map[string]Version) string {
 // by standard id). Each such reading joins the item's evidence.
 func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest map[string]Version, cache map[string]*ReadingView) {
 	var short, late []string
+	var due *time.Time
 	now := rt.now()
 	for _, s := range standards {
 		sv, ok := latest[s]
@@ -62,14 +63,29 @@ func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "reading", Ref: s, Note: rv.Status + ": " + rv.Reason})
 		if rv.Status != StateOK {
 			short = append(short, fmt.Sprintf("%s %s (%s)", s, rv.Status, rv.Reason))
-			if sv.ExpectedBy != nil && now.After(*sv.ExpectedBy) {
-				late = append(late, fmt.Sprintf("%s expected by %s", s, sv.ExpectedBy.UTC().Format(time.RFC3339)))
+			var by *time.Time
+			word := "expected by"
+			if d, ok := verifyAfter(sv.VerifyAfter); ok && st.ShippedAt != nil {
+				t := st.ShippedAt.Add(d)
+				by, word = &t, "due "+sv.VerifyAfter+" after shipping, at"
+			} else if sv.ExpectedBy != nil {
+				by = sv.ExpectedBy
+			}
+			if by != nil {
+				if due == nil || by.Before(*due) {
+					t := by.UTC()
+					due = &t
+				}
+				if now.After(*by) {
+					late = append(late, fmt.Sprintf("%s %s %s", s, word, by.UTC().Format(time.RFC3339)))
+				}
 			}
 		}
 	}
 	if len(short) == 0 {
 		return
 	}
+	st.VerifyDue = due
 	if len(late) > 0 {
 		st.Status, st.Stage = StateWarn, ""
 		st.Reason += "; shipped, and the reading is still short past its date: " + strings.Join(short, ", ") + "; " + strings.Join(late, ", ")
@@ -122,6 +138,9 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 	counts := map[string]int{}
 	// verifying: every part that is not ok is shipped and verifying.
 	verifying := st.Status == StateOK || st.Status == StateUnknown || st.Stage == StageShippedVerifying
+	// The parent shipped when every part did, at the latest of them; it is
+	// due at the earliest of its parts' dues.
+	allShipped, shippedAt, verifyDue := st.Status == StateUnknown || st.ShippedAt != nil, st.ShippedAt, st.VerifyDue
 	for _, ref := range e.DeliveredBy {
 		v, ok := latest[ref]
 		if !ok || v.Kind != KindItem {
@@ -143,6 +162,14 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		if s.Status != StateOK && s.Stage != StageShippedVerifying {
 			verifying = false
 		}
+		if s.ShippedAt == nil {
+			allShipped = false
+		} else if shippedAt == nil || s.ShippedAt.After(*shippedAt) {
+			shippedAt = s.ShippedAt
+		}
+		if s.VerifyDue != nil && (verifyDue == nil || s.VerifyDue.Before(*verifyDue)) {
+			verifyDue = s.VerifyDue
+		}
 		addProg(s.Progress)
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "item", Ref: ref, At: v.At, Note: s.Status + ": " + s.Reason})
 	}
@@ -161,9 +188,12 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 	default:
 		st.Status = StatePending
 	}
-	st.Stage = ""
+	st.Stage, st.ShippedAt, st.VerifyDue = "", nil, nil
+	if allShipped {
+		st.ShippedAt = shippedAt
+	}
 	if st.Status == StatePending && verifying {
-		st.Stage = StageShippedVerifying
+		st.Stage, st.VerifyDue = StageShippedVerifying, verifyDue
 	}
 	keys := make([]string, 0, len(counts))
 	for k := range counts {

@@ -389,6 +389,10 @@ type LineDetail struct {
 	// items no round holds; both absent for a line with no round.
 	Rounds     []RoundView     `json:"rounds,omitempty"`
 	Candidates []CandidateView `json:"candidates,omitempty"`
+	// Verifying are the line's shipped items waiting on a reading
+	// (stage shipped_verifying), by verify_due; those in no round are in no
+	// round's counts and are not candidates.
+	Verifying []VerifyingView `json:"verifying"`
 }
 
 // recentDone is how many done items a line's page lists.
@@ -661,6 +665,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		d.Goals[i].Rollup = r
 	}
 	d.Rounds, d.Candidates = rounds(line, latest, every, d.ComputedAt)
+	d.Verifying = verifyingOf(every, latest)
 	rt.include(ctx, d.Rounds, latest, commits, readings)
 	status := map[string]string{}
 	for _, iv := range every {

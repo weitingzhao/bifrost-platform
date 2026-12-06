@@ -141,6 +141,10 @@ type Entry struct {
 	// names it (10-cockpit/I24).
 	ExpectedBy *time.Time `json:"expected_by,omitempty"`
 	DeferredTo string     `json:"deferred_to,omitempty"`
+	// VerifyAfter on a standard is how long after an item citing it ships
+	// the reading is judged (<n>h or <n>d, the line's own word): the item's
+	// verify_due is its shipped_at plus this.
+	VerifyAfter string `json:"verify_after,omitempty"`
 }
 
 // Wait is what an item waits on: what, since when, at most how long, and
@@ -363,6 +367,7 @@ func (e Entry) body() map[string]any {
 	stamp("expected_close", e.ExpectedClose)
 	stamp("expected_by", e.ExpectedBy)
 	put("deferred_to", e.DeferredTo)
+	put("verify_after", e.VerifyAfter)
 	if w := e.Wait; w != nil {
 		wb := map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
 		if len(w.On) > 0 {
@@ -504,7 +509,7 @@ func sameEntry(a, b Entry) bool {
 		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.Superseded, b.Superseded) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.More == b.More && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading) &&
 		a.Round == b.Round && slices.Equal(a.Goals, b.Goals) && slices.Equal(a.Includes, b.Includes) && a.DecidedBy == b.DecidedBy &&
 		sameTime(a.PlannedStart, b.PlannedStart) && sameTime(a.Started, b.Started) && sameTime(a.Ended, b.Ended) &&
-		sameTime(a.ExpectedClose, b.ExpectedClose) && sameTime(a.ExpectedBy, b.ExpectedBy) && a.DeferredTo == b.DeferredTo
+		sameTime(a.ExpectedClose, b.ExpectedClose) && sameTime(a.ExpectedBy, b.ExpectedBy) && a.DeferredTo == b.DeferredTo && a.VerifyAfter == b.VerifyAfter
 }
 
 func sameTime(a, b *time.Time) bool {
@@ -611,6 +616,7 @@ func fromRow(r eventlog.Row) Version {
 	}
 	v.Entry.PlannedStart, v.Entry.Started, v.Entry.Ended = stamp("planned_start"), stamp("started"), stamp("ended")
 	v.Entry.ExpectedClose, v.Entry.ExpectedBy, v.Entry.DeferredTo = stamp("expected_close"), stamp("expected_by"), str("deferred_to")
+	v.Entry.VerifyAfter = str("verify_after")
 	v.Entry.More, _ = r.Body["more"].(bool)
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
 	num := func(m map[string]any, k string) float64 {
@@ -707,7 +713,7 @@ func init() {
 			{Name: "decided_by", Kind: eventlog.Str, Optional: true}, {Name: "planned_start", Kind: eventlog.Str, Optional: true},
 			{Name: "started", Kind: eventlog.Str, Optional: true}, {Name: "ended", Kind: eventlog.Str, Optional: true},
 			{Name: "expected_close", Kind: eventlog.Str, Optional: true}, {Name: "expected_by", Kind: eventlog.Str, Optional: true},
-			{Name: "deferred_to", Kind: eventlog.ID, Optional: true},
+			{Name: "deferred_to", Kind: eventlog.ID, Optional: true}, {Name: "verify_after", Kind: eventlog.Str, Optional: true},
 		}},
 	})
 }

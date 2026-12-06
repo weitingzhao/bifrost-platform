@@ -215,3 +215,92 @@ func TestShippedItemsWaitingOnAReadingReadVerifying(t *testing.T) {
 		t.Fatalf("past expected_by: %s/%s %q, want warn", st.Status, st.Stage, st.Reason)
 	}
 }
+
+// Origin 2026-12-05: a shipped item verifying its reading could only sit in
+// a round or read as a candidate, and its due date was hand-written,
+// unrelated to when it shipped (UI chief of staff, item 8 of
+// m_01M94WKZB9B16SF959FK2MYD8T). shipped_at is computed from the commits,
+// verify_after on the standard gives verify_due = shipped_at + verify_after
+// (taking precedence over expected_by), past it the item reads warn; such an
+// item in no round is no candidate and in no implicit round, and the line
+// lists it under verifying by verify_due. Negative control: verify_after on
+// an item, or malformed, is refused.
+func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
+	shipped := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	now := shipped.Add(30 * time.Hour)
+	rt := Routes{Evidence: Evidence{
+		Reading: func(context.Context, ReadingRef) (float64, bool, error) { return 3, true, nil },
+		Now:     func() time.Time { return now },
+	}}
+	far := now.Add(240 * time.Hour)
+	std := func(after string) Version {
+		return Version{Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "s", ExpectedBy: &far, VerifyAfter: after,
+			Reading: &ReadingRef{Source: "evaluation", Name: "x", Target: 1}}}
+	}
+	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Parent: "l/G1", Work: []string{"W-1"}, Standards: []string{"l/S1"}}
+	commits := []Commit{
+		{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true, ProdAt: shipped.Add(-time.Hour)},
+		{Repo: "p", SHA: "2", Work: []string{"W-1"}, Landed: true, ProdAt: shipped},
+	}
+	ctx := context.Background()
+	read := func(after string) State {
+		latest := map[string]Version{"l/S1": std(after)}
+		st := rt.state(ctx, item, commits)
+		rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+		return st
+	}
+
+	st := read("2d")
+	if st.ShippedAt == nil || !st.ShippedAt.Equal(shipped) {
+		t.Fatalf("shipped_at = %v, want %v", st.ShippedAt, shipped)
+	}
+	if st.Stage != StageShippedVerifying || st.VerifyDue == nil || !st.VerifyDue.Equal(shipped.Add(48*time.Hour)) {
+		t.Fatalf("2d: %s/%s due %v, want verifying due shipped+48h", st.Status, st.Stage, st.VerifyDue)
+	}
+	if st = read("1d"); st.Status != StateWarn || !strings.Contains(st.Reason, "due 1d after shipping") {
+		t.Fatalf("1d, 30h after shipping: %s %q, want warn", st.Status, st.Reason)
+	}
+	if st = read(""); st.Stage != StageShippedVerifying || st.VerifyDue == nil || !st.VerifyDue.Equal(far) {
+		t.Fatalf("no verify_after: due %v, want expected_by %v", st.VerifyDue, far)
+	}
+
+	verifying := read("2d")
+	tp := func(s string) *time.Time { x, _ := time.Parse(time.RFC3339, s); return &x }
+	latest := map[string]Version{
+		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g"}},
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Parent: "l/G1", Goals: []string{"l/G1"}, Started: tp("2026-12-05T09:00:00Z")}},
+		"l/I1": {Entry: item},
+		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem, Parent: "l/G1"}},
+	}
+	items := []ItemView{
+		{ID: "l/I1", Kind: KindItem, Title: "v", State: verifying},
+		{ID: "l/I2", Kind: KindItem, State: State{Status: StatePending}},
+	}
+	_, cand := rounds("l", latest, items, now)
+	if len(cand) != 1 || cand[0].ID != "l/I2" {
+		t.Fatalf("candidates = %+v, want l/I2 only", cand)
+	}
+	vs := verifyingOf(items, latest)
+	if len(vs) != 1 || vs[0].ID != "l/I1" || vs[0].VerifyDue == nil {
+		t.Fatalf("verifying = %+v", vs)
+	}
+	delete(latest, "l/R1")
+	rs, _ := rounds("l", latest, items, now)
+	if len(rs) != 1 || rs[0].Outcomes[OutcomeInRound] != 1 || slices.Contains(rs[0].Items, "l/I1") {
+		t.Fatalf("implicit round counts the verifying item: %+v %v", rs[0].Items, rs[0].Outcomes)
+	}
+
+	for _, e := range []Entry{
+		{ID: "l/I3", Line: "l", Kind: KindItem, Title: "t", VerifyAfter: "1d"},
+		{ID: "l/S3", Line: "l", Kind: KindStandard, Title: "t", VerifyAfter: "0d"},
+		{ID: "l/S3", Line: "l", Kind: KindStandard, Title: "t", VerifyAfter: "1w"},
+		{ID: "l/S3", Line: "l", Kind: KindStandard, Title: "t", VerifyAfter: "+1d"},
+	} {
+		if err := e.check(); err == nil {
+			t.Errorf("%s verify_after %q accepted", e.Kind, e.VerifyAfter)
+		}
+	}
+	if err := (Entry{ID: "l/S3", Line: "l", Kind: KindStandard, Title: "t", VerifyAfter: "7d"}).check(); err != nil {
+		t.Errorf("7d refused: %v", err)
+	}
+}

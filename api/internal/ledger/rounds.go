@@ -60,6 +60,14 @@ func (e Entry) checkRound() error {
 	if e.DeferredTo != "" && !roundRE.MatchString(e.DeferredTo) {
 		return eventlog.Invalid("deferred_to names a round, <line>/R<n>")
 	}
+	if e.VerifyAfter != "" {
+		if e.Kind != KindStandard {
+			return eventlog.Invalid("verify_after belongs to a standard")
+		}
+		if _, ok := verifyAfter(e.VerifyAfter); !ok {
+			return eventlog.Invalid("verify_after is <n>h or <n>d, 1 to 9999, e.g. 1d or 12h")
+		}
+	}
 	if e.Round != "" {
 		m := roundRE.FindStringSubmatch(e.Round)
 		if e.Kind != KindItem || m == nil || m[1] != e.Line {
@@ -415,6 +423,40 @@ type RoundStay struct {
 	By      string `json:"by,omitempty"`
 }
 
+// VerifyingView is a shipped item of the line whose landing waits on a
+// reading, listed by when it is due.
+type VerifyingView struct {
+	ID        string     `json:"id"`
+	Title     string     `json:"title"`
+	Round     string     `json:"round,omitempty"`
+	ShippedAt *time.Time `json:"shipped_at"`
+	VerifyDue *time.Time `json:"verify_due"`
+	Reason    string     `json:"reason"`
+}
+
+// verifyingOf lists a line's shipped_verifying items by verify_due, those
+// with none last, then by id.
+func verifyingOf(items []ItemView, latest map[string]Version) []VerifyingView {
+	out := []VerifyingView{}
+	for _, iv := range items {
+		if iv.Kind != KindItem || iv.Line != "" || iv.Stage != StageShippedVerifying {
+			continue
+		}
+		out = append(out, VerifyingView{ID: iv.ID, Title: iv.Title, Round: latest[iv.ID].Round, ShippedAt: iv.ShippedAt, VerifyDue: iv.VerifyDue, Reason: iv.Reason})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i].VerifyDue, out[j].VerifyDue
+		switch {
+		case a != nil && b != nil && !a.Equal(*b):
+			return a.Before(*b)
+		case (a == nil) != (b == nil):
+			return a != nil
+		}
+		return idLess(out[i].ID, out[j].ID)
+	})
+	return out
+}
+
 // CandidateView is an open item of a line that has rounds but names none,
 // under a goal some round lists (any goal when no round lists one): a
 // candidate for the next round. Work under a goal no round covers is the
@@ -538,6 +580,12 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 			}
 		}
 		v := latest[iv.ID]
+		// A shipped item verifying its reading in no round of its own goes
+		// by time, not by round: it is neither in an implicit round nor a
+		// candidate, and the page lists it under verifying.
+		if v.Round == "" && iv.Stage == StageShippedVerifying {
+			continue
+		}
 		if v.Round != "" && v.Dropped == "" && v.HandedTo == nil {
 			if i, ok := at[v.Round]; ok {
 				out[i].Rollup.add(iv)
