@@ -20,6 +20,8 @@ const OutOfDomainDefinitionVersion = "2"
 type AgentCommit struct {
 	Repo, SHA, Session, Ref string
 	At                      time.Time
+	// Work is the ledger work ids its Work trailer names (hint adoption).
+	Work []string
 }
 
 // AgentCommits are the agent threads' commits of the last days.

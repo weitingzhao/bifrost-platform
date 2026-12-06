@@ -234,6 +234,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, hints...)
+	adopted, err := s.hintAdoptionReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, adopted...)
 	t.mark("hints")
 	refused, err := s.refusalReadings(w, blocked)
 	if err != nil {

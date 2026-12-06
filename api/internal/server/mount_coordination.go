@@ -74,7 +74,7 @@ func (s *Server) mountCoordination(r chi.Router) {
 			cs := s.lineage.Commits(days)
 			out := make([]coordassembly.EvalAgentCommit, 0, len(cs))
 			for _, c := range cs {
-				out = append(out, coordassembly.EvalAgentCommit{Repo: c.Repo, SHA: c.SHA, Session: c.Session, Ref: c.Ref, At: c.At})
+				out = append(out, coordassembly.EvalAgentCommit{Repo: c.Repo, SHA: c.SHA, Session: c.Session, Ref: c.Ref, At: c.At, Work: c.Work})
 			}
 			return out
 		}

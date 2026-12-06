@@ -17,7 +17,10 @@ const (
 	hintReplyNoBrief = "progress-reply-no-brief"
 )
 
-type guardHint struct{ kind, session string }
+type guardHint struct {
+	kind, session string
+	at            time.Time
+}
 
 // guardHintRows reads every hint the ledger kept up to the window's end,
 // deduplicated as bus/guardhint records them (kind, session, host,
@@ -52,7 +55,7 @@ func (s ledgerSource) guardHintRows(w Window) (seen map[string]bool, in []guardH
 		}
 		seen[kind] = true
 		if !at.Before(w.From) {
-			in = append(in, guardHint{kind: kind, session: session})
+			in = append(in, guardHint{kind: kind, session: session, at: at})
 		}
 	}
 	return seen, in, nil
