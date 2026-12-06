@@ -151,7 +151,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	// #28); their routes and abilities are here with every other, and so are
 	// the bindings of one domain's port to another's code.
 	plan := ownerassembly.PlanAPIRoutes{Host: host{a}, WorkSpans: lineageassembly.WorkSpans, RecorderLogs: recorderLogs{}}
-	laws := lawassembly.Routes{Host: host{a}, Plans: lawPlans, SitsIn: func(actor, domain string) (bool, bool) {
+	laws := lawassembly.Routes{Host: host{a}, SitsIn: func(actor, domain string) (bool, bool) {
 		if a == nil || a.Roster == nil {
 			return false, false
 		}

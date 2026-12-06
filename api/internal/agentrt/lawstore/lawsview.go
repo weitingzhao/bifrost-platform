@@ -2,7 +2,6 @@ package lawstore
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"time"
 
@@ -14,40 +13,18 @@ import (
 // The register as the Owner reads it (closed loop, standard 2: on a page he
 // reads how many standards of a law are reached, missed and unmeasured).
 //
-// The audit line writes one conclusion per standard's step as a note; the
-// plan tree that holds the steps and their latest conclusions is the
-// approvals line's (2026-11-30), so the register reads a law's plan item
-// through the plan's published read (planstore.LawPlans), bound by the
-// assembly as a LawPlansOf, and never the plan's tables or step events. The
-// four grades fold into three numbers as the audit line set (2026-11-24):
-// 达到 is reached; 部分 and 没达到 are missed; 没核, or no conclusion, is
-// unmeasured.
+// Each law's standards are its own (lawstandards.go), graded by the audit's
+// newest verify conclusion on <law>/<standard id>. The plan tree's law items
+// were read here until the tree stopped taking writes (5-approvals/I5,
+// 2026-12-07); no current law read its numbers from one. The four grades
+// fold into three numbers as the audit line set (2026-11-24): 达到 is
+// reached; 部分 and 没达到 are missed; 没核, or no conclusion, is unmeasured.
 
-// LawPlan is the plan item an approved law card made and its live steps in
-// order, each with its latest judgement as written.
-type LawPlan struct {
-	Item  string
-	Steps []LawStep
-}
-
-// LawPlansOf reads the plan item of each approval id that made one, keyed by
-// the id; an id with no item is absent. The assembly binds it to the plan's
-// read (server: lawPlans).
-type LawPlansOf func(ctx context.Context, db eventlog.DB, approvalIDs []string) (map[string]LawPlan, error)
-
-// ErrPlansUnbound: the register's view was asked for with no plan read bound.
-// It is refused rather than shown as if no law had a plan.
-var ErrPlansUnbound = errors.New("lawstore: the plan read of the laws view is not bound")
-
-// LawStep is one standard of a law as its plan step and latest judgement
-// stand.
+// LawStep is one standard of a law and its latest judgement.
 type LawStep struct {
-	Node string `json:"plan_node_id,omitempty"`
-	// Standard is the standard's id when the step is one of the law's own
-	// standards (lawstandards.go) rather than a plan step.
+	// Standard is the standard's id (lawstandards.go).
 	Standard string `json:"standard_id,omitempty"`
-	// Measure is how a law's own standard is measured, in full (titles
-	// clip); empty for plan steps, whose title carries it.
+	// Measure is how the standard is measured, in full (titles clip).
 	Measure string `json:"measure,omitempty"`
 	Title   string `json:"title"`
 	Grade   string `json:"grade,omitempty"` // 达到, 部分, 没达到, 没核; empty when not judged
@@ -83,12 +60,10 @@ type LawCounts struct {
 	Legacy int `json:"legacy"`
 }
 
-// LawView is a law as the register holds it, with the plan item of its
-// current version (when an approved card made one) and its numbers.
+// LawView is a law as the register holds it, with its standards' numbers.
 type LawView struct {
 	Law
 	State  string     `json:"state"` // 现行 (the view leaves out 废止; LAW-1 四)
-	Item   string     `json:"plan_item,omitempty"`
 	Counts *LawCounts `json:"counts,omitempty"`
 	Steps  []LawStep  `json:"steps,omitempty"`
 	// Clauses are the law's clauses with their ids (LAW-1 十).
@@ -115,12 +90,8 @@ func citingDomains(s storedIndex, code string) []string {
 	return out
 }
 
-// LawsView is the register, by number, with each law's numbers; plans is
-// the plan's side (nil refuses with ErrPlansUnbound).
-func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView, error) {
-	if plans == nil {
-		return nil, ErrPlansUnbound
-	}
+// LawsView is the register, by number, with each law's numbers.
+func LawsView(ctx context.Context, db eventlog.DB) ([]LawView, error) {
 	var laws []Law
 	var index storedIndex
 	var indexAt time.Time
@@ -140,7 +111,7 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 		return nil, err
 	}
 	var out []LawView
-	var ids []string
+	var names []string
 	for _, l := range laws {
 		v := LawView{Law: l, State: LawState(l, time.Now()), Clauses: Clauses(l.Code, l.Text)}
 		if indexed && l.Code != "" {
@@ -152,29 +123,8 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 		if v.State == StateRepealed {
 			continue
 		}
-		if l.ApprovalID != "" {
-			ids = append(ids, l.ApprovalID)
-		}
+		names = append(names, standardKeys(l)...)
 		out = append(out, v)
-	}
-	plan := map[string]LawPlan{}
-	if len(ids) > 0 {
-		var err error
-		if plan, err = plans(ctx, db, ids); err != nil {
-			return nil, err
-		}
-	}
-	// The laws whose standards are not plan steps are graded by name, in
-	// one read for the view.
-	ownSteps := func(i int) bool {
-		p, ok := plan[out[i].ApprovalID]
-		return out[i].ApprovalID == "" || !ok || p.Item == "" || len(p.Steps) == 0
-	}
-	var names []string
-	for i := range out {
-		if ownSteps(i) {
-			names = append(names, standardKeys(out[i].Law)...)
-		}
 	}
 	grades, err := readStandardGrades(ctx, db, names)
 	if err != nil {
@@ -182,19 +132,11 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 	}
 	since := standardsSince(records)
 	for i := range out {
-		p, ok := plan[out[i].ApprovalID]
-		steps := p.Steps
-		if ownSteps(i) {
-			own := standardSteps(out[i].Law, grades, since)
-			if len(own) == 0 {
-				if ok && p.Item != "" {
-					out[i].Item, out[i].Counts = p.Item, &LawCounts{}
-				}
-				continue
-			}
-			steps = own
+		steps := standardSteps(out[i].Law, grades, since)
+		if len(steps) == 0 {
+			continue
 		}
-		out[i].Item, out[i].Counts = p.Item, &LawCounts{}
+		out[i].Counts = &LawCounts{}
 		for _, st := range steps {
 			switch st.Grade {
 			case "达到":

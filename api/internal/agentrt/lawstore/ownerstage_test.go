@@ -1,12 +1,10 @@
 package lawstore_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
@@ -63,11 +61,8 @@ func TestLawDomainsFromCiters(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	lawsForText(t, w)
-	none := func(context.Context, eventlog.DB, []string) (map[string]lawstore.LawPlan, error) {
-		return map[string]lawstore.LawPlan{}, nil
-	}
 	domainsOf := func(code string) ([]string, string) {
-		laws, err := lawstore.LawsView(ctx, w.rt, none)
+		laws, err := lawstore.LawsView(ctx, w.rt)
 		ok(t, err)
 		for _, l := range laws {
 			if l.Code == code {

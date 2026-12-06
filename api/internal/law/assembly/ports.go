@@ -16,9 +16,6 @@ type Routes = lawapi.Routes
 // From lawstore.
 type CitersNotify = lawstore.CitersNotify
 type LawCard = lawstore.LawCard
-type LawPlan = lawstore.LawPlan
-type LawPlansOf = lawstore.LawPlansOf
-type LawStep = lawstore.LawStep
 type Loop = lawstore.Loop
 type StandardGrade = lawstore.StandardGrade
 type StepAttribution = lawstore.StepAttribution

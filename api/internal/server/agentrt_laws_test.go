@@ -2,17 +2,14 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/agentrttest"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/artifact"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
@@ -24,8 +21,10 @@ import (
 // and neither imports the other): the register takes the cards first, then
 // the plan records them as items, both from one read of the cards. These
 // tests moved here from lawstore (TestRepealedLawLeavesThePlan, the plan half
-// of TestLawFrameRecorded) and planstore (TestLawsViewCountsConclusions) with
-// the split, and run the step as the controller does.
+// of TestLawFrameRecorded) with the split, and run the step as the controller
+// does. The view's counts read the laws' own standards (lawstore
+// lawstandards_test.go) since the plan tree stopped taking writes
+// (5-approvals/I5, 2026-12-07).
 
 const lawsStepTable = "## 登记\n\n| # | 哪天 | 他的话（要点） | 落在哪 | 机器强制 | 状态 | 旧说法 |\n|---|---|---|---|---|---|---|\n" +
 	"| 1 | 2026-11-14 | 能不能自己做，看有没有后悔药 | §5 | 签名规则 | 未落 | — |\n" +
@@ -124,7 +123,7 @@ func TestLawsStepEnforcedLawGoesIntoThePlan(t *testing.T) {
 	id := "appr_00000000000000e1"
 	frame := map[string]any{"level": 2, "scope": "全系统", "subject": "计划", "modality": "必须", "executor": "legislation"}
 	w.execute(t, id, 401, map[string]any{"op": "add", "after": "a framed law", "revert": "r", "standards": lawStandards(1), "frame": frame})
-	view, err := lawstore.LawsView(context.Background(), w.rt, lawPlans)
+	view, err := lawstore.LawsView(context.Background(), w.rt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +172,7 @@ func TestLawsStepRepealedLawLeavesThePlan(t *testing.T) {
 	if n := w.count(t, live, add); n != 0 {
 		t.Fatalf("a repealed law has %d live steps, want 0", n)
 	}
-	view, err := lawstore.LawsView(context.Background(), w.rt, lawPlans)
+	view, err := lawstore.LawsView(context.Background(), w.rt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,96 +180,6 @@ func TestLawsStepRepealedLawLeavesThePlan(t *testing.T) {
 		if v.Law.Law == "3" {
 			t.Fatalf("the repealed law 3 is in the view: %+v", v)
 		}
-	}
-	w.chainHolds(t, planstore.PlanStream("R2"))
-}
-
-// 2026-11-24, closed loop standard 2 (the Owner reads on a page how many
-// standards of a law are reached, missed and unmeasured; the audit line's
-// fold: 部分 and 没达到 are missed, 没核 and no conclusion unmeasured). An
-// approved add becomes a law with an item; the audit's verify conclusions on
-// its steps are counted by the latest in the register's view
-// (lawstore.LawsView); a later one replaces an earlier one; a note's
-// 「结论」 line counts for nothing (2026-12-04).
-func TestLawsViewCountsConclusions(t *testing.T) {
-	t.Parallel()
-	w := newLawsWorld(t)
-	ctx := context.Background()
-	id := "appr_00000000000000c1"
-	w.execute(t, id, 201, map[string]any{"op": "add", "after": "a law", "revert": "r", "standards": lawStandards(4)})
-	lawOf := func() lawstore.LawView {
-		t.Helper()
-		view, err := lawstore.LawsView(ctx, w.rt, lawPlans)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, v := range view {
-			if v.Law.Law == "1" && (v.Item != "" || v.Counts != nil) {
-				t.Fatalf("a transcribed law has an item: %+v", v)
-			}
-			if v.ApprovalID == id {
-				return v
-			}
-		}
-		return lawstore.LawView{}
-	}
-	law := lawOf()
-	if law.Law.Law != "3" || law.Item == "" || len(law.Steps) != 4 || law.Counts == nil || law.Counts.Unmeasured != 4 {
-		t.Fatalf("law before any conclusion = %+v", law)
-	}
-	audit := actor.Writer{Actor: "thread:audit", Token: "fixture-operator-1"}
-	planstore.SetAuditors(func() []string { return []string{"thread:audit"} })
-	t.Cleanup(func() { planstore.SetAuditors(nil) })
-	post := func(key, step, text string) {
-		if _, err := planstore.PostPlanNote(ctx, w.rt, audit, key, step, text); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// Since 2026-12-02 the audit concludes by verify artifacts; a note's
-	// 「结论」 line grades nothing (audit m_01M8ZW9EP9RF576Y4G3615D9B8).
-	conclude := func(step, verdict string) {
-		t.Helper()
-		body, _ := json.Marshal(map[string]any{"schema": "audit.conclusion/v1", "subject": map[string]any{"kind": "plan_step", "id": step}, "verdict": verdict})
-		if err := eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
-			_, err := artifact.PutArtifact(ctx, tx, audit.Actor, "verify", "application/json", body)
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(5 * time.Millisecond) // created_at orders the conclusions
-	}
-	post("a0", law.Steps[2].Node, "结论 s3：达到｜标准版本 "+id)
-	conclude(law.Steps[0].Node, "没达到")
-	conclude(law.Steps[0].Node, "达到")
-	conclude(law.Steps[1].Node, "没核")
-	conclude(law.Steps[1].Node, "部分")
-	conclude(law.Steps[2].Node, "没核")
-	post("a5", law.Steps[3].Node, "归因 s4：类别 工具｜原因 none｜去向 修")
-	post("a6", law.Steps[0].Node, "归因 s1（更正，替换上一条）：类别 法｜原因：标准按层分，领域没有层｜去向 改标准开新票｜标准版本 "+id)
-	law = lawOf()
-	if c := law.Counts; c.Reached != 1 || c.Missed != 1 || c.Unmeasured != 2 {
-		t.Fatalf("counts = %+v; want 1 reached, 1 missed, 2 unmeasured", c)
-	}
-	if law.Steps[0].Grade != "达到" || law.Steps[3].Grade != "" {
-		t.Fatalf("steps = %+v", law.Steps)
-	}
-	// Audit verdict b57d257c (2026-12-04): the Laws page showed grades with no author or date; GET /laws signs each
-	// (a note's attribution carries its time only: its writer sits in the event table, eventlog's).
-	if s := law.Steps[0]; s.GradeFrom != "verify" || s.GradeBy != "thread:audit" || s.GradeAt.IsZero() || s.GradeRef == "" {
-		t.Fatalf("s1 grade not signed: %+v", s)
-	}
-	if s := law.Steps[3]; s.GradeFrom != "" || !s.GradeAt.IsZero() {
-		t.Fatalf("an ungraded step carries a signature: %+v", s)
-	}
-	// The attributions, as data (2026-11-24, the audit line's page).
-	if a := law.Steps[3].Attribution; a == nil || a.Category != "工具" || a.Cause != "none" || a.Destination != "修" || a.At.IsZero() {
-		t.Fatalf("s4 attribution = %+v", a)
-	}
-	if a := law.Steps[0].Attribution; a == nil || a.Category != "法" || a.Cause != "标准按层分，领域没有层" || a.Version != id {
-		t.Fatalf("s1 attribution = %+v", a)
-	}
-	if law.Steps[1].Attribution != nil {
-		t.Fatalf("s2 has no attribution: %+v", law.Steps[1].Attribution)
 	}
 	w.chainHolds(t, planstore.PlanStream("R2"))
 }

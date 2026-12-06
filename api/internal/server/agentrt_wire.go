@@ -57,10 +57,6 @@ type agentRuntime struct {
 	fullCI atomic.Pointer[verificationassembly.FullCIFullCI]
 }
 
-// lawPlans binds the register's plan read (lawassembly.LawPlansOf) to the
-// plan's published read (ownerassembly.PlanLawPlans): since the plan tree is the
-// approvals line's (2026-11-30, LAW-10), legislation names the port and the
-// assembly fills it, so neither domain imports the other.
 // stepRead is one commit's release-step read in flight; done closes when
 // it ends, err set before.
 type stepRead struct {
@@ -82,28 +78,6 @@ const (
 // errLineageBuilding is what the ledger reads while the commit lineage has
 // no build yet (a new process): its items read commits not read yet.
 var errLineageBuilding = errors.New("the commit lineage is still being built after a restart")
-
-var lawPlans lawassembly.LawPlansOf = func(ctx context.Context, db eventlog.DB, ids []string) (map[string]lawassembly.LawPlan, error) {
-	got, err := ownerassembly.PlanLawPlans(ctx, db, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]lawassembly.LawPlan, len(got))
-	for id, p := range got {
-		lp := lawassembly.LawPlan{Item: p.Item}
-		for _, s := range p.Steps {
-			st := lawassembly.LawStep{Node: s.Node, Title: s.Title, Grade: s.Grade, Version: s.Version,
-				GradeFrom: s.GradeFrom, GradeBy: s.GradeBy, GradeAt: s.GradeAt, GradeRef: s.GradeRef}
-			if a := s.Attribution; a != nil {
-				st.Attribution = &lawassembly.StepAttribution{Category: a.Category, Cause: a.Cause, Destination: a.Destination, Version: a.Version,
-					By: a.By, At: a.At}
-			}
-			lp.Steps = append(lp.Steps, st)
-		}
-		out[id] = lp
-	}
-	return out, nil
-}
 
 // lineageWarmWindows are the lineage windows built at start, in this order.
 // A window read on a page is listed here, or its first read after a start

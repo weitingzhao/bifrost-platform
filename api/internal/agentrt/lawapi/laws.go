@@ -11,8 +11,7 @@ import (
 // lands: LAW-1.10 kind: answer
 // HandleGetLaws is GET /laws: the register of laws by number, each as it
 // stands (its version, text, status and the card that last changed it), and
-// for a law an approved card changed, its plan item and how many of its
-// standards are reached, missed and unmeasured (closed loop, standard 2;
+// for each law how many of its standards are reached, missed and unmeasured (closed loop, standard 2;
 // lawstore.LawsView). Read-only. framework is the framework of laws itself
 // (levels, fields, subjects, rules, states with their counts), so a page
 // shows the frame even when no law is in force. domain (a domain id) narrows
@@ -23,7 +22,7 @@ func (rt Routes) HandleGetLaws(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Error(w, 400, "invalid", "domain is a domain id such as plan or approvals")
 		return
 	}
-	laws, err := lawstore.LawsView(r.Context(), rt.Host.DB(), rt.Plans)
+	laws, err := lawstore.LawsView(r.Context(), rt.Host.DB())
 	if err != nil {
 		rt.Host.Logf("laws: %v", err)
 		rt.Host.Error(w, 503, "unavailable", "the register of laws is unavailable")

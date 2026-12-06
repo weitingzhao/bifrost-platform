@@ -667,7 +667,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
 				return nil, false
 			}
-			laws, err := lawassembly.LawsView(ctx, s.agentRuntime.late, lawPlans)
+			laws, err := lawassembly.LawsView(ctx, s.agentRuntime.late)
 			if err != nil {
 				return nil, false
 			}
@@ -687,7 +687,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
 				return nil, false
 			}
-			laws, err := lawassembly.LawsView(ctx, s.agentRuntime.late, lawPlans)
+			laws, err := lawassembly.LawsView(ctx, s.agentRuntime.late)
 			if err != nil {
 				return nil, false
 			}

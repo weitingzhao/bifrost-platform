@@ -10,7 +10,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/agentrttest"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	// The card events' vocabulary (approval.card.executed), as the server
 	// registers it.
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
@@ -37,13 +36,6 @@ func seedOnly(ctx context.Context, owner *pgx.Conn) error {
 		err = errors.New("seed did nothing on an empty database")
 	}
 	return err
-}
-
-// noPlans is the plan's side as the register's own tests see it: no law
-// has a plan item (the plan's read is bound by the assembly, and the view
-// with it is tested there: server agentrt_laws_test.go).
-func noPlans(context.Context, eventlog.DB, []string) (map[string]lawstore.LawPlan, error) {
-	return nil, nil
 }
 
 type world struct {

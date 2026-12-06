@@ -28,7 +28,7 @@ func TestStandardStepsGradeTheLawsOwnStandards(t *testing.T) {
 	if len(steps) != 2 {
 		t.Fatalf("steps = %+v, want 2", steps)
 	}
-	if s := steps[0]; s.Standard != "s1" || s.Title != "s1：能撤就不批" || s.Measure != "x" || s.Grade != "达到" || s.GradeFrom != GradeSourceVerify || s.GradeRef != "art_1" || !s.GradeAt.Equal(at) || s.Node != "" || s.Attribution == nil {
+	if s := steps[0]; s.Standard != "s1" || s.Title != "s1：能撤就不批" || s.Measure != "x" || s.Grade != "达到" || s.GradeFrom != GradeSourceVerify || s.GradeRef != "art_1" || !s.GradeAt.Equal(at) || s.Attribution == nil {
 		t.Fatalf("step 0 = %+v", s)
 	}
 	if s := steps[1]; s.Grade != "" || s.GradeFrom != "" {
