@@ -20,6 +20,8 @@ export const DELIVERY_WORDS: { word: string; means: string }[] = [
   { word: '☐ waits on <item>', means: 'its own commits are on PROD; it waits on an item another line delivers' },
   { word: '☐ blocked · <seat>', means: 'waits on that seat' },
   { word: '☐ not started', means: 'no commit of it on PROD yet' },
+  { word: '☐ no commits · self-reported', means: 'no commit measures it; only the line\'s own word says how it lands' },
+  { word: '☐ no commits · nothing measures it', means: 'no commit, reading or item measures it' },
 ]
 export const DELIVERY_RULE = 'An item counts as delivered once every commit of it is on PROD.'
 
@@ -38,9 +40,17 @@ export function deliveryStateOf(f: MovingFacts, stage?: string | null): Delivery
     return { delivered: false, text: `blocked · ${who}`, rank: 0, ...(f.waitingOn ? { title: f.waitingOn } : {}) }
   }
   if (stage) return { delivered: false, text: stage, rank: 2 }
+  const unmeasured = noCommitsWord(f.measuredBy)
+  if (unmeasured && !f.progress) return { delivered: false, text: unmeasured, rank: 1 }
   if (f.progress && f.progress.done > 0) return { delivered: false, text: `${f.progress.done} of ${f.progress.total} commits on PROD`, rank: 2 }
   if (f.progress) return { delivered: false, text: `0 of ${f.progress.total} commits on PROD`, rank: 1 }
   return { delivered: false, text: 'not started', rank: 1 }
+}
+
+/** An item no commit measures (the ledger's measured_by self or none, as served): it says so, not "not started"
+ *  (CoS m_01M96DGJV5). Still an empty box, still counted, with the not-on-PROD rows. null: commits or more measure it. */
+export function noCommitsWord(m: string | null | undefined): string | null {
+  return m === 'self' ? 'no commits · self-reported' : m === 'none' ? 'no commits · nothing measures it' : null
 }
 
 /** The state's first word as a small tag in a design-system role (CoS m_01M96C3P2G): on PROD success, blocked danger,
@@ -51,6 +61,7 @@ export function toneOf(state: string): { role: ToneRole; word: string } | null {
   if (state.startsWith('blocked')) return { role: 'danger', word: 'blocked' }
   if (state.startsWith('waits on')) return { role: 'warning', word: 'waits on' }
   if (state.startsWith('not started')) return { role: 'neutral', word: 'not started' }
+  if (state.startsWith('no commits')) return { role: 'neutral', word: 'no commits' }
   return null
 }
 

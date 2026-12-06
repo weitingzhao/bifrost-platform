@@ -13,7 +13,7 @@ import { agoMinutes } from './lineBlocks'
 import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, PlanVerifying } from './planView'
 import type { PlanOrder } from './briefSpec'
 import { owedObservations } from './owedBlocks'
-import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, toneOf } from './closeWords'
+import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, noCommitsWord, toneOf } from './closeWords'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
@@ -376,7 +376,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         : i?.blocked ? { delivered: false, text: `blocked · ${partyOf(r) ?? clip(i.blocked, 30)}`, rank: 0, title: i.blocked }
         : i?.stage?.text ? { delivered: false, text: i.stage.text, rank: 2 }
         : i?.progress && i.progress.total > 0 ? { delivered: false, text: `${i.progress.done} of ${i.progress.total} commits on PROD`, rank: i.progress.done > 0 ? 2 : 1 }
-        : { delivered: false, text: 'not started', rank: 1 }
+        : { delivered: false, text: noCommitsWord(i?.measuredBy) ?? 'not started', rank: 1 }
       byId.set(r.id, { id: r.id, line: null, title: r.title, d, until: i?.until ?? null, item: i, party: (r.key === 'you' ? 'you' : partyOf(r)) ?? ctx.line, moves: [], ...(i && 'acceptedAt' in i ? { acceptedAt: i.acceptedAt } : {}) })
     }
     const items = [...byId.values()]

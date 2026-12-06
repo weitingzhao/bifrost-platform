@@ -411,7 +411,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(e.wait_said?.at ? { waitSaid: { at: e.wait_said.at, by: e.wait_said.by ?? null } } : {}),
       ...acceptedOf(e), ledgerStatus: e.status,
       changed: c?.text ?? null, changedTitle: c?.title || null,
-      measure: measureOf(e),
+      measure: measureOf(e), ...(e.measured_by ? { measuredBy: e.measured_by } : {}),
       stage: stageLine(stage),
       reach: itemReach(e, release.lineage),
       fromRound: fromRoundOf(e, roundEnds),
@@ -471,7 +471,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     if (e) {
       const stage = e.stage ?? ''
       return { id, line: null, title: e.title, status: e.status ?? 'unknown', shipped: e.status === 'ok' || stage === 'shipped_verifying' || stage === 'verify_overdue', verifyDue: e.verify_due ?? null, overdue: stage === 'verify_overdue',
-        ...acceptedOf(e), until: untilOf(e), waitingOn: e.status === 'boundary' ? waitWhat(e) ?? e.request ?? null : null,
+        ...acceptedOf(e), ...(e.measured_by ? { measuredBy: e.measured_by } : {}), until: untilOf(e), waitingOn: e.status === 'boundary' ? waitWhat(e) ?? e.request ?? null : null,
         ...(e.wait?.on?.length ? { waitOn: e.wait.on } : {}),
         ...(e.status !== 'ok' && e.delivered_by?.some(d => entryById.get(d)?.status !== 'ok') ? { by: e.delivered_by.filter(d => entryById.get(d)?.status !== 'ok') } : {}),
         ...(auditShortOf(e) ? { audit: auditShortOf(e)! } : {}),

@@ -89,6 +89,8 @@ export type PlanItem = {
   /** The round it came over from, while it is in the round it was carried to ("from R1"). */
   fromRound?: { text: string; title: string } | null
   measure: 'reading' | 'commits' | 'items' | 'self' | 'none'
+  /** The ledger's measured_by as served (measure above infers one for a ledger that serves none). */
+  measuredBy?: 'reading' | 'commits' | 'items' | 'self' | 'none'
   /** Who is on it and when it last moved (started items only); null for the rest. */
   activity: ItemActivity | null
   /** Doing, waiting on something named, or not moving: what the records say now (started items, live reads only). */
@@ -265,6 +267,8 @@ export type MovingFacts = {
   shipped: boolean; verifyDue: string | null; overdue: boolean
   /** When the audit accepted it (accepted_at); null: not yet; absent: the ledger does not serve it. */
   acceptedAt?: string | null
+  /** The ledger's measured_by as served (never inferred here); absent: not served. */
+  measuredBy?: 'reading' | 'commits' | 'items' | 'self' | 'none'
   until: string | null; waitingOn: string | null; progress: { done: number; total: number } | null
   /** Every commit so far is on PROD and the line says more is to come (the ledger's status_reason "(more)"): what is
    *  still owed, from its wait or text. Absent: not that case. */

@@ -423,6 +423,28 @@ describe('pm-view: state tags, one case each', () => {
   it('no tag for k of n commits on PROD', () => expect(cellOf({ progress: { done: 1, total: 3 } }).chip).toBeUndefined())
 })
 
+// CoS m_01M96DGJV5 (PROD 13:32 CT): an item no commit measures (10-cockpit/I17, measured_by self) read "not started", as if
+// no one had touched it. The ledger's measured_by as served says which; the page infers none.
+describe('pm-view: an item no commit measures', () => {
+  const rowOf = (id: string, over: Record<string, unknown>) => {
+    const l = base(served(false))
+    for (const e of l.items!) if (e.id.endsWith(`/${id}`)) Object.assign(e, over)
+    const k = byId(cards(l), 'plan-conclusion')
+    return { cell: k.table!.rows.find(r => r.id === `i-${id}`)!.cells, main: k.main }
+  }
+  it('self-reported, on a standard\'s mover (I12) and on an item moving none (I21), still an empty box and counted', () => {
+    for (const id of ['I12', 'I21']) {
+      const { cell, main } = rowOf(id, { status: 'unknown', measured_by: 'self' })
+      expect(cell.slice(0, 3).map(x => x.text)).toEqual(['☐', `${id} item ${id}`, 'no commits · self-reported'])
+      expect(cell[2].chip).toEqual({ role: 'neutral', word: 'no commits' })
+      expect(main.value).toBe('1 of 3')
+    }
+  })
+  it('nothing measures it', () => expect(rowOf('I12', { status: 'unknown', measured_by: 'none' }).cell[2].text).toBe('no commits · nothing measures it'))
+  // Negative control: measured by commits, with none yet, still reads not started.
+  it('commits measure it: not started', () => expect(rowOf('I12', { status: 'unknown', measured_by: 'commits' }).cell[2].text).toBe('not started'))
+})
+
 // 2026-12-06, platform 4f098031 (stage verify_overdue): the ledger leaves an item past verify_due out of its verifying
 // list and reads it warn with stage verify_overdue. Positive case: it is pushed today and kept, warn, in Verifying;
 // the negative control is the shipped-before-its-date case in Push today above.
