@@ -6,7 +6,7 @@ import { type LedgerEntry, type LedgerLine, linePlanBlock } from '../lineBlocks'
 import { fullAddress } from '../briefCards'
 import { planCards, rowsOf } from '../planCards'
 import { cardText, sizeOf } from '../cards/cardTypes'
-import { EFFECT_WORDS, PUNCH_RULE, PUNCH_WORDS, effectOf } from '../closeWords'
+import { DELIVERY_RULE, DELIVERY_WORDS, EFFECT_WORDS, effectOf } from '../closeWords'
 import type { MovingFacts, PlanCondition } from '../planView'
 
 // Task m_01M94T07Q9 (pm-view, impl-brief §7/§8), 2026-12-06: the plan's cards answer when the round closes, what holds
@@ -51,52 +51,51 @@ const cards = (ledger: LedgerLine, round: string | null = null, structure: unkno
   planCards(view(ledger, round, structure), ['plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying'], { line: L, now: at, full: (id, group, row) => fullAddress(scope, id, group, row) })
 const byId = (cs: ReturnType<typeof cards>, id: string) => cs.find(c => c.id === id)!
 
-// Task m_01M9557W4D (its change of shape, 2026-12-06): Closes when is the round's punch list. One row per item moving a
-// standard of the round, grouped under the standard; only delivery words. The main number counts accepted rows; while
-// the ledger serves no accepted_at it is not measured, never 0.
-describe('pm-view: Closes when, the punch list', () => {
+// Task m_01M963PTXW (2026-12-06, the plan page's Delivered card): the round's items and how far each got to PROD, one
+// row per item however many standards it moves, delivery words only, a ✓ or an empty box. The main number counts items
+// with every commit on PROD; whether they hold once live is the owed page's, behind the verify link.
+describe('pm-view: Delivered, the round\'s items on PROD', () => {
   const c = () => byId(cards(base(served())), 'plan-conclusion')
-  it('groups a row per moving item under its standard: S5 holds I12 and I13, S6 none of the round', () => {
-    expect(c().name).toBe('Closes when')
-    expect(c().table!.rows.map(r => r.id)).toEqual(['g-S5', 'S5-I12', 'S5-I13', 'g-S6', 'S6-none', 'g-rest', 'rest-I21'])
-    expect(c().table!.rows[0].group).toMatchObject({ text: 'S5 five', aside: '0 of 2', link: 'in Observations ›' })
-    expect(c().table!.rows[0].group!.href).toContain('b=plan-verifying')
+  it('lists each moving item once, no standard heads: I12 not started, I13 on PROD, I21 folded last', () => {
+    expect(c().name).toBe('Delivered')
+    expect(c().table!.rows.map(r => r.id)).toEqual(['i-I12', 'i-I13', 'g-rest', 'rest-I21'])
+    expect(c().table!.rows.find(r => r.id === 'i-I13')!.cells.map(x => x.text)).toEqual(['✓', 'I13 item I13', 'on PROD', '–'])
+    expect(c().table!.rows.find(r => r.id === 'i-I12')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I12 item I12', 'not started'])
   })
-  it('draws accepted as not measured while the ledger serves no accepted_at, never 0 of 2', () => {
-    expect(c().main).toEqual({ value: '–', unit: 'of 2 accepted' })
-    expect(c().owed).toContain('accepted_at')
-    const i13 = c().table!.rows.find(r => r.id === 'S5-I13')!.cells[2]
-    expect(i13).toMatchObject({ text: 'on PROD · accepted', owed: true })
+  it('counts items on PROD of all, with the share beside', () => {
+    expect(c().main).toEqual({ value: '1 of 2', unit: 'on PROD', pct: '50%' })
   })
-  it('counts accepted rows once accepted_at is served, and on PROD apart', () => {
+  // The acceptance: an item with every commit on PROD that the audit has not judged counts as delivered.
+  it('counts an item on PROD the audit has not judged as delivered', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { progress: { done: 3, total: 3 }, accepted_at: null })
+    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '2 of 2', unit: 'on PROD', pct: '100%' })
+  })
+  // Negative control: some of its commits on PROD is not delivered.
+  it('does not count an item with some of its commits on PROD', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { progress: { done: 2, total: 3 } })
+    const k = byId(cards(l), 'plan-conclusion')
+    expect(k.main.value).toBe('1 of 2')
+    expect(k.table!.rows.find(r => r.id === 'i-I12')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I12 item I12', '2 of 3 commits on PROD'])
+  })
+  it('links to the owed page with the share the audit reached of the items on PROD', () => {
     const l = base(served())
     for (const e of l.items!) if (e.id.endsWith('/I13')) Object.assign(e, { accepted_at: '2026-12-05T12:00:00Z' })
-    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { accepted_at: null })
-    const k = byId(cards(l), 'plan-conclusion')
-    expect(k.main).toEqual({ value: '1 of 2', unit: 'accepted' })
-    expect(k.side!.join(' ')).toContain('on PROD 1 of 2 · accepted 1 of 2')
-    expect(k.owed).not.toContain('accepted_at')
+    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { progress: { done: 3, total: 3 }, accepted_at: null })
+    expect(byId(cards(l), 'plan-conclusion').link).toMatchObject({ text: 'verify 50% ›', href: '#brief?preset=owed&line=10-cockpit' })
   })
-  // Platform d2e85f94 leaves accepted_at out until the audit accepts: once any item carries it, one without it reads
-  // not accepted. The negative control is the not-measured case above, where no item carries it.
-  it('reads an item without accepted_at as not accepted once another item carries it', () => {
-    const l = base(served())
-    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { accepted_at: '2026-12-05T12:00:00Z', stage: 'shipped_verifying', shipped_at: '2026-12-05T11:00:00Z' })
-    const k = byId(cards(l), 'plan-conclusion')
-    expect(k.table!.rows.find(r => r.id === 'S5-I13')!.cells[2].text).toBe('on PROD · not accepted')
-    expect(k.main).toEqual({ value: '1 of 2', unit: 'accepted' })
+  // Negative control: acceptance not served for an item on PROD, so no share is made up.
+  it('writes verify with no number while the ledger serves no acceptance', () => {
+    expect(c().link!.text).toBe('verify ›')
   })
-  // The Items card folds into the punch list: I21 moves no standard of the round, so it sits last, folded at first.
-  // CoS m_01M959BSP1: I24 moves S14 and S15 and showed as two rows counted twice. The main number counts items.
-  it('counts an item moving two standards once in the main number, and in each group\'s own count', () => {
+  it('counts an item moving two standards once', () => {
     const l = base(served())
     for (const e of l.items!) if (e.id.endsWith('/I12')) e.standards = [`${L}/S5`, `${L}/S6`]
     const k = byId(cards(l), 'plan-conclusion')
-    expect(k.table!.rows.filter(r => r.id.endsWith('-I12')).map(r => r.id)).toEqual(['S5-I12', 'S6-I12'])
-    expect(k.main).toEqual({ value: '–', unit: 'of 2 accepted' })
-    expect(k.table!.rows.find(r => r.id === 'g-S6')!.group!.aside).toBe('0 of 1')
+    expect(k.table!.rows.filter(r => r.id.endsWith('-I12')).map(r => r.id)).toEqual(['i-I12'])
+    expect(k.main.value).toBe('1 of 2')
   })
-  // CoS m_01M959BSP1: the rounds line and the old totals line disagreed with the list; the card says the list's numbers only.
   it('carries no rounds line and no old totals line', () => {
     expect(c().side!.join(' ')).not.toMatch(/→|measured \d+ of/)
     expect(c().foot).toEqual(['2 items on the list · 1 more in the round'])
@@ -114,9 +113,15 @@ describe('pm-view: Closes when, the punch list', () => {
   it('adds no such group to a past round', () => {
     expect(byId(cards(base(served()), 'R1'), 'plan-conclusion').table!.rows.some(r => r.id === 'g-rest')).toBe(false)
   })
-  it('carries only delivery words: no effect word in any row', () => {
-    const effect = ['met', 'not met', 'verifying', 'overdue', 'no number yet', 'no reading', 'not shipped yet']
-    for (const r of c().table!.rows) for (const x of r.cells) expect(effect).not.toContain(x.text)
+  // Only ✓ and ☐; no audit, acceptance or observation word anywhere on the card.
+  it('draws only the two ticks and no verify word but the link', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I13')) Object.assign(e, { accepted_at: null, status: 'warn', status_reason: 'the audit concluded 部分', evidence: [{ kind: 'audit', ref: 'sha256:aa' }] })
+    const k = byId(cards(l), 'plan-conclusion')
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [k] }))
+    expect(html).not.toMatch(/audit|accepted|Observations|Owed|◐|○|card-dot/)
+    const ticks = new Set(k.table!.rows.filter(r => !r.group).map(r => r.cells[0].text))
+    expect([...ticks].every(t => t === '✓' || t === '☐')).toBe(true)
   })
 })
 
@@ -196,13 +201,13 @@ describe('pm-view: Owed', () => {
 })
 
 // get_ledger 2026-12-06 (task m_01M94T07Q9, delivered fields): a round's standard_states carry every item naming the
-// standard, other lines' included; the punch list draws each as a row, named with its line.
+// standard, other lines' included; Delivered draws each as a row, named with its line.
 describe('pm-view: the round condition fields', () => {
   it('draws the other line\'s open item as a row of its standard', () => {
     const ledger = base(served())
     const r2 = ledger.rounds!.find(r => r.id === R2) as unknown as { standard_states: Record<string, unknown>[] }
     Object.assign(r2.standard_states[0], { expected_by: '2026-12-08T06:00:00Z', items: [{ id: '11-station/I52', line: '11-station', open: true }, { id: `${L}/I12`, open: true }] })
-    const row = byId(cards(ledger), 'plan-conclusion').table!.rows.find(r => r.id === 'S5-I52')!
+    const row = byId(cards(ledger), 'plan-conclusion').table!.rows.find(r => r.id === 'i-I52')!
     expect(row.cells[1].title).toContain('11-station/I52')
   })
 })
@@ -296,21 +301,20 @@ describe('pm-view: the page order', () => {
 
 // Task m_01M94T07Q9 (pm-view impl-brief §5, §8), 2026-12-06: a date the line wrote carries ✎; once its until has passed
 // it also carries △. Commit times are not in the page's reads, so △ for commits after the wait is never drawn.
+// Task m_01M963PTXW: Delivered's Until draws the date alone, "past" once it has gone by; ✎ and who wrote it on hover.
 describe('pm-view: provenance marks', () => {
   const withUntil = (until: string) => {
     const l = base(served())
     for (const e of l.items!) if (e.id.endsWith('/I12')) e.until = until
     return l
   }
-  const untilCell = (l: LedgerLine) => byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === 'S5-I12')!.cells[3].text
-  it('marks an until that has passed with △ and ✎', () => {
-    expect(untilCell(withUntil('2026-12-05T16:00:00Z'))).toBe('△ ✎ past Dec 5')
+  const untilCell = (l: LedgerLine) => byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === 'i-I12')!.cells[3].text
+  it('writes an until that has passed as past <date>', () => {
+    expect(untilCell(withUntil('2026-12-05T16:00:00Z'))).toBe('past Dec 5')
   })
-  // Negative control: an until still ahead is the line's word (✎) and not stale (no △).
-  it('marks an until still ahead with ✎ only', () => {
-    const t = untilCell(withUntil('2026-12-06T16:00:00Z'))
-    expect(t).toBe('✎ Dec 6')
-    expect(t).not.toContain('△')
+  // Negative control: an until still ahead is its date alone.
+  it('writes an until still ahead as its date', () => {
+    expect(untilCell(withUntil('2026-12-06T16:00:00Z'))).toBe('Dec 6')
   })
   it('draws no △ for commits after the wait: the page reads no commit times', () => {
     const texts = byId(cards(withUntil('2026-12-09T16:00:00Z')), 'plan-items').groups!.flatMap(g => g.chips.map(c => c.aside))
@@ -318,31 +322,22 @@ describe('pm-view: provenance marks', () => {
   })
 })
 
-// Task m_01M9557W4D: a past round reads its own punch list and when it closed; ticked at close needs accepted_at.
-describe('pm-view: Closes when for a past round', () => {
-  const past = (accepted?: string | null) => {
+// Task m_01M963PTXW: a past round reads its own items and when it closed, counted as they stand now.
+describe('pm-view: Delivered for a past round', () => {
+  const past = () => {
     const l = base(served())
     const r1 = l.rounds![0] as unknown as Record<string, unknown>
     r1.standards = [`${L}/S6`]
     r1.standard_states = [{ id: `${L}/S6`, title: 'six', status: 'ok' }]
-    if (accepted !== undefined) for (const e of l.done!.recent!) Object.assign(e, { accepted_at: accepted })
     return byId(cards(l, 'R1'), 'plan-conclusion')
   }
-  it('reads the picked past round: its rows and when it closed', () => {
+  it('reads the picked past round: its rows, when it closed and the number now', () => {
     const c = past()
-    expect(c.name).toBe('Closes when')
-    expect(c.table!.rows.map(r => r.id)).toEqual(['g-S6', 'S6-I9'])
+    expect(c.name).toBe('Delivered')
+    expect(c.table!.rows.map(r => r.id)).toEqual(['i-I9'])
     expect(c.side!.join(' ')).toContain('R1 closed')
-    expect(c.main).toEqual({ value: '–', unit: 'of 1 ticked at close' })
-  })
-  it('counts a row ticked at close when it was accepted before the round ended', () => {
-    expect(past('2026-12-05T08:00:00Z').main).toEqual({ value: '1 of 1', unit: 'ticked at close' })
-  })
-  // Negative control: accepted after the round ended is accepted now, not ticked at close.
-  it('does not count a row accepted after the round ended', () => {
-    const c = past('2026-12-05T12:00:00Z')
-    expect(c.main).toEqual({ value: '0 of 1', unit: 'ticked at close' })
-    expect(c.say).toContain('1 accepted now')
+    expect(c.main).toEqual({ value: '1 of 1', unit: 'on PROD', pct: '100%' })
+    expect(c.say).not.toContain('ticked')
   })
 })
 
@@ -362,90 +357,84 @@ describe('pm-view: a reading past verify_due', () => {
     expect(row.text).toContain('△ verify past Dec 5')
     expect(row.aside).toBe('ask the reading of S5 ›')
   })
-  it('ticks it on PROD in the punch list, marked as the audit read it short', () => {
-    const row = byId(cards(ledger()), 'plan-conclusion').table!.rows.find(r => r.id === 'S5-I40')!
-    expect(row.cells[0].text).toBe('◐')
+  // Its commits are on PROD: Delivered ticks it; its reading is the owed page's.
+  it('ticks it on PROD in Delivered', () => {
+    const row = byId(cards(ledger()), 'plan-conclusion').table!.rows.find(r => r.id === 'i-I40')!
+    expect(row.cells[0].text).toBe('✓')
   })
   it('says who wrote a wait and when on the ✎ hover, from wait_said', () => {
     const l = base(served())
     for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { wait_said: { by: 'thread:local_x', at: '2026-12-05T21:03:00Z' } })
-    const cell = byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === 'S5-I12')!.cells[3]
+    const cell = byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === 'i-I12')!.cells[3]
     expect(cell.title).toContain('✎ written by thread:local_x Dec 5, 3:03 PM CT')
   })
 })
 
-// Task m_01M9557W4D, 2026-12-06: Closes when mixed two questions in one cell (met early). Now the punch list says only
-// delivery and Observations only effect, each from one fixed word set (closeWords.ts); one case per word.
-describe('pm-view: punch words, one case each', () => {
-  const rowOf = (mut: (l: LedgerLine) => void, id = 'S5-I12') => { const l = base(served(false)); mut(l); return byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === id)!.cells }
+// Task m_01M963PTXW, 2026-12-06: Delivered says delivery alone, a ✓ or an empty box and one word set
+// (closeWords.ts DELIVERY_WORDS); one case per word.
+describe('pm-view: delivery words, one case each', () => {
+  const rowOf = (mut: (l: LedgerLine) => void, id = 'i-I12') => { const l = base(served(false)); mut(l); return byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === id)!.cells }
   const setItem = (l: LedgerLine, id: string, over: Record<string, unknown>) => { for (const e of l.items!) if (e.id.endsWith(`/${id}`)) Object.assign(e, over) }
-  it('✓ accepted: on PROD and accepted_at set', () => {
-    const c = rowOf(l => setItem(l, 'I13', { accepted_at: '2026-12-05T12:00:00Z' }), 'S5-I13')
-    expect([c[0].text, c[2].text]).toEqual(['✓', 'accepted'])
+  it('✓ on PROD: its commits are on PROD and the audit reached it', () => {
+    const c = rowOf(l => setItem(l, 'I13', { accepted_at: '2026-12-05T12:00:00Z' }), 'i-I13')
+    expect([c[0].text, c[2].text]).toEqual(['✓', 'on PROD'])
   })
-  // PROD 2026-12-06 03:46 CT, round=R2: I14 carried accepted_at and read "0 of 7 commits on PROD". Acceptance ticks it.
-  it('✓ accepted: the audit accepted it, whatever its commits read', () => {
+  // PROD 2026-12-06 03:46 CT, round=R2: I14 carried accepted_at and read "0 of 7 commits on PROD".
+  it('✓ on PROD: the audit reached it, whatever its commits read', () => {
     const c = rowOf(l => setItem(l, 'I12', { accepted_at: '2026-12-05T12:00:00Z', progress: { done: 0, total: 7 } }))
-    expect([c[0].text, c[2].text]).toEqual(['✓', 'accepted'])
+    expect([c[0].text, c[2].text]).toEqual(['✓', 'on PROD'])
   })
-  it('◐ on PROD · not accepted: on PROD, accepted_at served and empty', () => {
-    const c = rowOf(l => setItem(l, 'I13', { accepted_at: null }), 'S5-I13')
-    expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · not accepted'])
+  it('✓ on PROD: on PROD and the audit has not judged it', () => {
+    const c = rowOf(l => setItem(l, 'I13', { accepted_at: null }), 'i-I13')
+    expect([c[0].text, c[2].text]).toEqual(['✓', 'on PROD'])
   })
-  it('○ k of n commits on PROD: some of its commits reached PROD', () => {
+  it('☐ k of n commits on PROD: some of its commits reached PROD', () => {
     const c = rowOf(l => setItem(l, 'I12', { progress: { done: 1, total: 3 } }))
-    expect([c[0].text, c[2].text]).toEqual(['○', '1 of 3 commits on PROD'])
+    expect([c[0].text, c[2].text]).toEqual(['☐', '1 of 3 commits on PROD'])
   })
-  it('○ not started: no commit on PROD and nothing waiting', () => {
+  it('☐ not started: no commit on PROD and nothing waiting', () => {
     const c = rowOf(l => setItem(l, 'I12', { status: 'unknown' }))
-    expect([c[0].text, c[2].text]).toEqual(['○', 'not started'])
+    expect([c[0].text, c[2].text]).toEqual(['☐', 'not started'])
   })
-  it('! blocked: waits on someone, until the date it names', () => {
+  it('☐ blocked · <seat>: waits on a seat, until in its own column', () => {
     const c = rowOf(l => setItem(l, 'I12', { status: 'boundary', waiting_on: '8-3-metrics' }))
-    expect(c[0].text).toBe('!')
-    // CoS m_01M959BSP1: the until is the row's own column, so the state names whom it waits on only.
-    expect(c[2].text).toBe('blocked · 8-3-metrics')
-    expect(c[3].text).toBe('✎ Dec 6')
+    expect([c[0].text, c[2].text, c[3].text]).toEqual(['☐', 'blocked · 8-3-metrics', 'Dec 6'])
   })
-  // CoS m_01M959BSP1 (PROD 12-06 03:05 CT, I24 18 of 18 and I31 5 of 5 under ○): every commit on PROD and the ledger
-  // saying more is to come reads on PROD, more to come, half ticked, with what is still owed on hover.
-  // CoS m_01M95CW8VZ 2026-12-06: I24 and I13 read "18 of 18 commits on PROD" with ○ while they waited on another
-  // line's item (status_reason "delivered by 1 items: ..."). Its own commits in, it reads waits on that item, half ticked.
-  it('◐ on PROD · waits on <item>: own commits all on PROD, another line delivers the rest', () => {
+  it('☐ blocked · <seat>: names the seat its wait.on gives', () => {
+    const c = rowOf(l => setItem(l, 'I12', { status: 'boundary', waiting_on: 'the reading of S5 (owed)', wait: { what: 'the reading', on: ['8-3-metrics/I9'] } }))
+    expect(c[2].text).toBe('blocked · 8-3-metrics')
+  })
+  // CoS m_01M95CW8VZ 2026-12-06: I24 and I13 waited on another line's item with their own commits in.
+  it('☐ on PROD · waits on <item>: own commits all on PROD, another line delivers the rest', () => {
     const c = rowOf(l => setItem(l, 'I12', { status: 'pending', progress: { done: 18, total: 18 }, delivered_by: ['8-3-metrics/I9'], status_reason: 'delivered by 1 items: 1 pending' }))
-    expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · waits on 8-3-metrics/I9'])
+    expect([c[0].text, c[2].text]).toEqual(['☐', 'on PROD · waits on 8-3-metrics/I9'])
   })
   // Negative control for the case above: commits not all in yet, it still reads k of n.
-  it('○ k of n: delivered_by set but its own commits not all on PROD', () => {
+  it('☐ k of n: delivered_by set but its own commits not all on PROD', () => {
     const c = rowOf(l => setItem(l, 'I12', { status: 'pending', progress: { done: 5, total: 18 }, delivered_by: ['8-3-metrics/I9'] }))
-    expect([c[0].text, c[2].text]).toEqual(['○', '5 of 18 commits on PROD'])
+    expect([c[0].text, c[2].text]).toEqual(['☐', '5 of 18 commits on PROD'])
   })
-  it('◐ on PROD · more to come: every commit so far on PROD and the ledger says more', () => {
+  // CoS m_01M959BSP1 (PROD 12-06 03:05 CT, I24 18 of 18 under ○ while the line said more was to come).
+  it('☐ on PROD · more to come: every commit so far on PROD and the ledger says more', () => {
     const c = rowOf(l => setItem(l, 'I12', { progress: { done: 18, total: 18 }, status_reason: 'all 18 commits on PROD or applied; more to come (more)', text: 'the Owed page' }))
-    expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · more to come'])
+    expect([c[0].text, c[2].text]).toEqual(['☐', 'on PROD · more to come'])
     expect(c[2].title).toBe('still owed: the Owed page')
   })
-  // CoS task m_01M95J0PNG (PROD e3a0e7b3, 05:31 CT): once the audit read I20 部分 the ledger dropped its stage and the
-  // row fell back to "○ 32 of 32 commits on PROD". The audit's word wins; what is short is its conclusion, in the title.
-  it('◐ on PROD · audit: partly: the audit concluded 部分, whatever the commits read', () => {
+  // CoS task m_01M95J0PNG: I20, read 部分 by the audit with every commit on PROD. Delivered says delivery only.
+  it('✓ on PROD: the audit read it partly, its commits all on PROD', () => {
     const c = rowOf(l => setItem(l, 'I12', { status: 'warn', status_reason: 'the audit concluded 部分', progress: { done: 32, total: 32 }, evidence: [{ kind: 'audit', ref: 'sha256:abc', note: '部分' }] }))
-    expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · audit: partly'])
-    expect(c[2].title).toContain('sha256:abc')
+    expect([c[0].text, c[2].text]).toEqual(['✓', 'on PROD'])
+    expect(c[2].title).not.toContain('audit')
   })
-  // Negative control for the case above: its commits not all on PROD, the row does not say on PROD.
-  it('○ audit: not met: the audit concluded 没达到 with commits still to come', () => {
+  // Negative control for the case above: its commits not all on PROD, it reads k of n.
+  it('☐ k of n: the audit read it not met with commits still to come', () => {
     const c = rowOf(l => setItem(l, 'I12', { status: 'fail', status_reason: 'the audit concluded 没达到', progress: { done: 3, total: 5 } }))
-    expect([c[0].text, c[2].text]).toEqual(['○', 'audit: not met'])
+    expect([c[0].text, c[2].text]).toEqual(['☐', '3 of 5 commits on PROD'])
   })
-  // Negative control: some commits on PROD and no word of more stays k of n.
-  it('keeps k of n when the ledger says no more', () => {
-    expect(rowOf(l => setItem(l, 'I12', { progress: { done: 2, total: 3 }, status_reason: '2 of 3 commits on PROD' }))[2].text).toBe('2 of 3 commits on PROD')
-  })
-  it('draws the legend with the rule of closing and every punch word', () => {
+  it('draws the legend with the rule and every delivery word', () => {
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [byId(cards(base(served())), 'plan-conclusion')] }))
-    expect(html).toContain(PUNCH_RULE)
-    for (const w of PUNCH_WORDS) expect(html).toContain(w.word.replace(/</g, '&lt;').replace(/>/g, '&gt;'))
-    expect(html).not.toContain('met early')
+    expect(html).toContain(DELIVERY_RULE)
+    for (const w of DELIVERY_WORDS) expect(html).toContain(w.word.replace(/</g, '&lt;').replace(/>/g, '&gt;'))
   })
 })
 
@@ -527,9 +516,11 @@ describe('pm-view: who groups named by wait.on', () => {
 // PROD 2026-12-06 03:13 CT at 390: the tick column drew a dot and its tick in 22 px and showed "..", and "today" sat on
 // the round's start date under the timeline.
 describe('pm-view: the punch list at a phone width', () => {
-  it('draws the tick in its colour without a dot', () => {
+  // Task m_01M963PTXW: ✓ in green, the empty box in the text's colour, neither with a dot.
+  it('draws the tick in its colour without a dot, the empty box uncoloured', () => {
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [byId(cards(base(served())), 'plan-conclusion')] }))
-    expect(html).toMatch(/<td title="in progress" data-s="doing" data-tick="">○<\/td>/)
+    expect(html).toMatch(/<td title="on PROD" data-s="done" data-tick="">✓<\/td>/)
+    expect(html).toMatch(/<td title="not on PROD yet" data-tick="">☐<\/td>/)
   })
   it('leaves out the start date when today sits on it, and keeps it otherwise (control)', () => {
     const span = (now: string) => renderToStaticMarkup(createElement(CardGrid, { cards: [{ id: 'x', name: 'x', size: 'hero', main: { value: '1', unit: '' }, say: '', exceptions: [], chart: null, beside: { kind: 'span', start: '2026-12-05T09:00:00Z', end: '2026-12-10T06:00:00Z', now: Date.parse(now), marks: [] } } as never] }))
@@ -554,7 +545,7 @@ describe('cards: dot captions never overlap', () => {
 // CoS task m_01M95J0PNG (PROD e3a0e7b3, 05:31 CT, goal=G2): order=due and order=who left Closes when's rows as under
 // urgency, each group being one standard of a row or two. Under due its items group by their until; under who by whom
 // each waits on (wait.on, else the lines delivering it), the line's own work that waits on no one last.
-describe('pm-view: Closes when under due and who', () => {
+describe('pm-view: Delivered under due and who', () => {
   const ledger = () => {
     const l = base(served(false))
     for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { wait: { what: 'the reading', on: ['8-3-metrics'] } })
@@ -570,9 +561,9 @@ describe('pm-view: Closes when under due and who', () => {
   it('groups by whom each waits on under who, the line\'s own last', () => {
     expect(groupsOf('who')).toEqual(['8-3-metrics', `${L} · not waiting`])
   })
-  // Control: urgency keeps the list by standard.
-  it('keeps the standards as groups under urgency', () => {
-    expect(groupsOf('urgency')[0]).toMatch(/^S5 /)
+  // Control (task m_01M963PTXW): urgency lists the items with no heads.
+  it('draws no group heads under urgency', () => {
+    expect(groupsOf('urgency')).toEqual([])
   })
 })
 

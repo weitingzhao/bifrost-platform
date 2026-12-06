@@ -1,28 +1,47 @@
 /*
  * The words the plan page reads delivery and effect in, in one place (task m_01M9557W4D and its change of shape,
- * 10-cockpit/I24). Two lists that never mix: the punch list (Closes when) says per item whether the work is delivered,
- * within the round; Observations says per standard whether it works once live, across rounds, by its due date.
+ * 10-cockpit/I24). Two lists that never mix: Delivered says per item whether its commits are on PROD, within the
+ * round; Observations says per standard whether it works once live, across rounds, by its due date.
  * Every card and legend reads these; no card words either any other way.
  */
 
 import type { CardState, Mark } from './cards/cardTypes'
 import type { MovingFacts, PlanCondition } from './planView'
 
-export type PunchKind = 'accepted' | 'on PROD' | 'audit short' | 'more to come' | 'waits on' | 'in progress' | 'not started' | 'blocked'
 export type EffectKind = 'met' | 'not met' | 'verifying' | 'overdue' | 'no number yet' | 'no reading' | 'not shipped yet'
 
-/** The punch list's states, each with its tick: done, half, open. */
-export const PUNCH_WORDS: { kind: PunchKind; word: string; means: string }[] = [
-  { kind: 'accepted', word: '✓ accepted', means: 'on PROD and the audit accepted it' },
-  { kind: 'on PROD', word: '◐ on PROD · not accepted', means: 'on PROD, no audit conclusion yet' },
-  { kind: 'audit short', word: '◐ on PROD · audit: partly / not met', means: 'its commits are on PROD; the audit concluded it partly met or not met (what is short: its conclusion, in the title)' },
-  { kind: 'more to come', word: '◐ on PROD · more to come', means: 'every commit so far is on PROD; the line says more is to come' },
-  { kind: 'waits on', word: '◐ on PROD · waits on <item>', means: 'every commit of its own is on PROD; it waits on an item another line delivers' },
-  { kind: 'in progress', word: '○ k of n commits on PROD', means: 'being done; that many of its commits reached PROD' },
-  { kind: 'not started', word: '○ not started', means: 'no commit of it on PROD and nothing waiting' },
-  { kind: 'blocked', word: '! blocked', means: 'waits on someone, until the date it names' },
+/** The Delivered card's words (task m_01M963PTXW): delivery alone, two ticks. Whether the work holds once live is
+ *  the owed page's, behind the card's verify link. */
+export const DELIVERY_WORDS: { word: string; means: string }[] = [
+  { word: '✓ on PROD', means: 'every commit of it is on PROD' },
+  { word: '☐ k of n commits on PROD', means: 'being done; that many of its commits reached PROD' },
+  { word: '☐ on main, not on STG', means: 'its commits wait to land or to be released' },
+  { word: '☐ on PROD · more to come', means: 'every commit so far is on PROD; the line says more is to come' },
+  { word: '☐ on PROD · waits on <item>', means: 'its own commits are on PROD; it waits on an item another line delivers' },
+  { word: '☐ blocked · <seat>', means: 'waits on that seat' },
+  { word: '☐ not started', means: 'no commit of it on PROD yet' },
 ]
-export const PUNCH_RULE = 'The round closes when every row is ticked (accepted). How the work does once live is read in Observations.'
+export const DELIVERY_RULE = 'An item counts as delivered once every commit of it is on PROD.'
+
+export type DeliveryState = { delivered: boolean; text: string; /** blocked, not started, in progress, partly on PROD, on PROD: the list's order. */ rank: number; title?: string }
+
+/** An item's delivery alone. Delivered: every commit on PROD (or the ledger reads it done, or the audit reached it);
+ *  an item the audit has not judged counts all the same. stage: the item's release stage words, when served. */
+export function deliveryStateOf(f: MovingFacts, stage?: string | null): DeliveryState {
+  const all = f.progress != null && f.progress.total > 0 && f.progress.done >= f.progress.total
+  if (f.more != null) return { delivered: false, text: 'on PROD · more to come', rank: 3, title: `still owed: ${f.more}` }
+  if (f.waitsOn?.length) return { delivered: false, text: `on PROD · waits on ${f.waitsOn.join(', ')}`, rank: 3 }
+  if (f.acceptedAt || f.shipped || all) return { delivered: true, text: 'on PROD', rank: 4 }
+  if (f.status === 'boundary') {
+    const on = f.waitOn?.[0]?.trim()
+    const who = on ? (on === 'owner' ? 'you' : on.includes('/') ? on.slice(0, on.indexOf('/')) : on) : f.waitingOn?.trim() || 'who: not written'
+    return { delivered: false, text: `blocked · ${who}`, rank: 0, ...(f.waitingOn ? { title: f.waitingOn } : {}) }
+  }
+  if (stage) return { delivered: false, text: stage, rank: 2 }
+  if (f.progress && f.progress.done > 0) return { delivered: false, text: `${f.progress.done} of ${f.progress.total} commits on PROD`, rank: 2 }
+  if (f.progress) return { delivered: false, text: `0 of ${f.progress.total} commits on PROD`, rank: 1 }
+  return { delivered: false, text: 'not started', rank: 1 }
+}
 
 /** Observations' states, one per standard. */
 export const EFFECT_WORDS: { kind: EffectKind; word: string; means: string }[] = [
@@ -36,36 +55,8 @@ export const EFFECT_WORDS: { kind: EffectKind; word: string; means: string }[] =
 ]
 export const OBSERVE_RULE = 'Judged by due date, across rounds; it does not hold a round. Met counts only standards whose delivery is in.'
 
-export type PunchState = { kind: PunchKind; text: string; mark: Mark; tick: '✓' | '◐' | '○' | '!'; /** Acceptance not served: on PROD, accepted or not is not measured. */ owed?: boolean; /** The row's title, when the state has more to say than its words. */ why?: string }
-
 const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const day = (iso: string) => DAY.format(new Date(iso))
-// The audit read the item short (warn) or failed: marked so whatever its tick, as the ledger reads it.
-const auditMark = (f: MovingFacts, else_: Mark): Mark => (f.status === 'fail' ? 'you' : f.status === 'warn' && !f.overdue ? 'idle' : else_)
-
-export function punchOf(f: MovingFacts): PunchState {
-  // The audit's acceptance ticks the row whatever the commits read (PROD 12-06 R2: I14 accepted, read 0 of 7 commits).
-  if (f.acceptedAt) return { kind: 'accepted', text: 'accepted', mark: auditMark(f, 'done'), tick: '✓' }
-  // The audit concluded 部分 or 没达到: its word wins over the commit count (CoS task m_01M95J0PNG: I20 fell back to
-  // "32 of 32 commits" once the audit read it partly, the ledger then dropping its stage).
-  if (f.audit) {
-    const live = f.shipped || (f.progress != null && f.progress.total > 0 && f.progress.done >= f.progress.total)
-    const why = `the audit concluded ${f.audit.verdict}; what is short: ${f.audit.ref ? `its conclusion ${f.audit.ref}` : 'the ledger serves no conclusion ref'}`
-    return { kind: 'audit short', text: `${live ? 'on PROD · ' : ''}audit: ${f.audit.verdict}`, mark: f.audit.verdict === 'not met' ? 'you' : 'idle', tick: live ? '◐' : '○', why }
-  }
-  if (f.shipped) {
-    if (f.acceptedAt === undefined) return { kind: 'on PROD', text: 'on PROD', mark: auditMark(f, 'doing'), tick: '◐', owed: true }
-    if (f.acceptedAt) return { kind: 'accepted', text: 'accepted', mark: auditMark(f, 'done'), tick: '✓' }
-    return { kind: 'on PROD', text: 'on PROD · not accepted', mark: auditMark(f, 'waiting'), tick: '◐' }
-  }
-  // The until is the row's own column; the state names whom it waits on only.
-  if (f.status === 'boundary') return { kind: 'blocked', text: `blocked · ${f.waitingOn ?? 'who: not written'}`, mark: 'waiting', tick: '!' }
-  if (f.more != null) return { kind: 'more to come', text: 'on PROD · more to come', mark: auditMark(f, 'doing'), tick: '◐' }
-  if (f.waitsOn?.length) return { kind: 'waits on', text: `on PROD · waits on ${f.waitsOn.join(', ')}`, mark: auditMark(f, 'waiting'), tick: '◐' }
-  if (f.progress && f.progress.done > 0) return { kind: 'in progress', text: `${f.progress.done} of ${f.progress.total} commits on PROD`, mark: auditMark(f, 'doing'), tick: '○' }
-  if (f.status === 'pending' || f.status === 'warn' || f.status === 'fail') return { kind: 'in progress', text: f.progress ? `0 of ${f.progress.total} commits on PROD` : 'in progress', mark: auditMark(f, 'doing'), tick: '○' }
-  return { kind: 'not started', text: 'not started', mark: 'todo', tick: '○' }
-}
 
 /** Delivered: every item moving it is on PROD and, where acceptance is served, accepted. owed: acceptance not served. */
 export function deliveryOf(c: PlanCondition): { delivered: boolean; owed: boolean } {

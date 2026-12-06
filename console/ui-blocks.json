@@ -635,7 +635,7 @@
       "product": "plan",
       "kind": "block",
       "name": "Conclusion",
-      "answers": "How the round going on closes: each standard it names in a row with its state, the item that moves it and until when, the rounds and the totals in a line; a line with no round: the share of its items done",
+      "answers": "How much of the round going on is delivered: its items on PROD of all, each item in a row with how far its commits got and until when, a verify link to what is owed; a line with no round: the share of its items done",
       "ask": [
         "做了多少",
         "到哪了",
@@ -657,7 +657,7 @@
       },
       "shows": "ledger.round",
       "summary": {
-        "main": "close conditions met of named (a line with no round: share of items done)",
+        "main": "items on PROD of the round's, with the share (a line with no round: share of items done)",
         "say": "the standards not met yet and the items that move them",
         "state": "clear, or watch with exceptions",
         "exceptions": "none on the card: the six groups link to Items",
@@ -1836,7 +1836,7 @@
     {
       "id": "plan",
       "name": "Plan",
-      "answers": "What to push today to deliver the round: the punch list with its timeline, who to push, what waits on you, what is owed; the other plan blocks stay registered and open on their own",
+      "answers": "What to push today to deliver the round: what of it is on PROD with its timeline, who to push, what waits on you; what is owed opens from the verify link; the other plan blocks stay registered and open on their own",
       "url": "#brief?preset=plan&line=<line>",
       "owner": "ui",
       "line": "10-cockpit",
@@ -1844,7 +1844,6 @@
         "plan-conclusion",
         "plan-push-today",
         "plan-needs-you",
-        "plan-verifying",
         "plan-note"
       ]
     },

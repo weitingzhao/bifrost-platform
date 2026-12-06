@@ -66,8 +66,11 @@ export type CardSummary = {
   /** When it was worked out (ISO), and how often the page works it out again ("60 s", "when written"). */
   at: string | null
   every: string
-  main: { value: string; unit: string }
+  /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
+  main: { value: string; unit: string; pct?: string }
   say: string
+  /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
+  link?: { text: string; href: string; title?: string }
   /** clear: nothing to watch; watch: has exceptions; unmeasured: the number could not be read. */
   state: 'clear' | 'watch' | 'unmeasured'
   exceptions: CardException[]
@@ -113,7 +116,7 @@ export function sizeOf(c: CardSummary): CardSize {
 
 /** The card in one line of text (as=text, get_brief): the same four things the card draws. */
 export function cardText(c: CardSummary): string {
-  const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
+  const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
   const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
   const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
   const table = c.table ? c.table.rows.map(r => `\n  ${r.cells.map(x => (x.owed ? `not measured · ${x.text}` : x.text)).join(' | ')}`).join('') : ''

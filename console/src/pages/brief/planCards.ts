@@ -13,7 +13,7 @@ import { agoMinutes } from './lineBlocks'
 import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, PlanVerifying } from './planView'
 import type { PlanOrder } from './briefSpec'
 import { owedObservations } from './owedBlocks'
-import { PUNCH_RULE, PUNCH_WORDS, type PunchKind, type PunchState, deliveryOf, effectOf, punchOf } from './closeWords'
+import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf } from './closeWords'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
@@ -347,50 +347,48 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     })
   }
 
-  /** Closes when: the round's punch list (task m_01M9557W4D). One row per item that moves a standard the round names,
-   *  grouped by the standard, each with its tick: accepted, on PROD not accepted, in progress, not started, blocked.
-   *  Only delivery words: how the work does once live is Observations'. A timeline from the round's start to its
-   *  expected close carries today and each row's until. A past round says how many were ticked when it closed. */
+  /** Delivered: the round's items and how far each got to PROD (task m_01M963PTXW). One row per item that moves a
+   *  standard the round names, once however many it moves; a ✓ when every commit is on PROD, an empty box until then.
+   *  Delivery words only: whether the work holds once live is the owed page's, behind the verify link. A timeline from
+   *  the round's start to its expected close carries today and each row's until. A past round reads the same, now. */
   const closesWhen = (past: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[] } | null = null): CardSummary => {
     const cl = v.now!.closing
     const conditions = past ? past.conditions : conditionsNow
     const round = past ? past.id : roundNow
-    type Row = { c: PlanCondition; f: MovingFacts; p: PunchState }
-    const rowsOf = (c: PlanCondition): Row[] => (c.facts ?? []).map(f => ({ c, f, p: punchOf(f) }))
-    const all = conditions.flatMap(rowsOf)
-    // The main number counts items, not rows: an item moving two standards is one thing, ticked once in both groups.
-    const items = [...new Map(all.map(r => [r.f.id, r])).values()]
+    type Row = { f: MovingFacts; d: DeliveryState; moves: string[] }
+    const byId = new Map<string, Row>()
+    for (const c of conditions) for (const f of c.facts ?? []) {
+      const had = byId.get(f.id)
+      if (had) had.moves.push(c.id)
+      else byId.set(f.id, { f, d: deliveryStateOf(f, rowById.get(f.id)?.item?.stage?.text ?? null), moves: [c.id] })
+    }
+    const items = [...byId.values()]
     const n = items.length
-    const owedAccept = all.some(r => r.p.owed)
-    // Ticked then: accepted by the time the round closed (accepted_at not after ended).
-    const tickedThen = past?.ended ? items.filter(r => r.f.acceptedAt && Date.parse(r.f.acceptedAt) <= Date.parse(past.ended!)).length : null
-    const ticked = items.filter(r => r.p.kind === 'accepted').length
-    const onProd = items.filter(r => r.p.kind === 'accepted' || r.p.kind === 'on PROD').length
-    const RANK: Record<PunchKind, number> = { blocked: 0, 'not started': 1, 'in progress': 2, 'audit short': 2, 'more to come': 3, 'waits on': 3, 'on PROD': 4, accepted: 5 }
+    const delivered = items.filter(r => r.d.delivered)
+    const nd = delivered.length
+    // verify N%: of the items on PROD, the share the audit reached; not served for one of them, no number.
+    const verifyPct = nd && delivered.every(r => r.f.acceptedAt !== undefined) ? Math.round((delivered.filter(r => r.f.acceptedAt).length / nd) * 100) : null
     const untilAt = (r: Row) => { const t = r.f.until ? Date.parse(r.f.until) : NaN; return Number.isFinite(t) ? t : Infinity }
     const cmp: Record<PlanOrder, (a: Row, b: Row) => number> = {
-      urgency: (a, b) => RANK[a.p.kind] - RANK[b.p.kind],
-      flow: (a, b) => RANK[b.p.kind] - RANK[a.p.kind],
-      due: (a, b) => untilAt(a) - untilAt(b) || RANK[a.p.kind] - RANK[b.p.kind],
-      who: (a, b) => (a.f.waitingOn ?? '\uffff').localeCompare(b.f.waitingOn ?? '\uffff') || RANK[a.p.kind] - RANK[b.p.kind],
+      urgency: (a, b) => a.d.rank - b.d.rank || untilAt(a) - untilAt(b),
+      flow: (a, b) => b.d.rank - a.d.rank,
+      due: (a, b) => untilAt(a) - untilAt(b) || a.d.rank - b.d.rank,
+      who: (a, b) => a.d.rank - b.d.rank,
     }
-    // Standards in the page's order by their most pressing row; one with nothing left to tick goes last.
-    const settled = (c: PlanCondition) => rowsOf(c).length > 0 && rowsOf(c).every(r => r.p.kind === 'accepted')
-    const head = (c: PlanCondition) => [...rowsOf(c)].sort(cmp[order])[0]
-    const groups = [...conditions].sort((a, b) => Number(settled(a)) - Number(settled(b)) || (head(a) && head(b) ? cmp[order](head(a)!, head(b)!) : head(a) ? -1 : head(b) ? 1 : 0))
     const itemHref = (id: string) => { const r = rowById.get(id); return r ? ctx.full('plan-items', r.key, r.id) : undefined }
-    const cellsOf = (r: Row, moves?: string[]) => [
-      { text: r.p.tick, mark: r.p.mark, title: r.p.kind, tick: true },
-      { text: `${r.f.id} ${clip(shortTitle(r.f.title), 40)}`, title: `${r.f.line ? `${r.f.line}/` : ''}${r.f.id} ${r.f.title}${moves?.length ? ` · moves ${moves.join(', ')}` : ''}`, ...(itemHref(r.f.id) ? { href: itemHref(r.f.id) } : {}) },
-      r.p.owed ? { text: 'on PROD · accepted', owed: true, title: 'on PROD; whether the audit accepted it is not served yet (accepted_at)' } : { text: r.p.text, mark: r.p.mark, title: r.p.why ?? (r.f.more ? `still owed: ${r.f.more}` : r.f.waitingOn ?? r.p.text) },
-      r.f.until ? { text: lineDate(r.f.until, ctx.now), title: `${TIME_CT.format(new Date(r.f.until))} CT · ${wroteOf(rowById.get(r.f.id)?.item)}` } : { text: '–', muted: true },
+    const untilCell = (until: string | null | undefined, item: PlanItem | null | undefined): CardTableCell => until
+      ? { text: `${Date.parse(until) < ctx.now ? 'past ' : ''}${dayCT(until)}`, title: `until ${TIME_CT.format(new Date(until))} CT · ${wroteOf(item)}` }
+      : { text: '–', muted: true }
+    const tickCell = (on: boolean): CardTableCell => (on ? { text: '✓', mark: 'done', title: 'on PROD', tick: true } : { text: '☐', title: 'not on PROD yet', tick: true })
+    const cellsOf = (r: Row) => [
+      tickCell(r.d.delivered),
+      { text: `${r.f.id} ${clip(shortTitle(r.f.title), 40)}`, title: `${r.f.line ? `${r.f.line}/` : ''}${r.f.id} ${r.f.title} · moves ${r.moves.join(', ')}`, ...(itemHref(r.f.id) ? { href: itemHref(r.f.id) } : {}) },
+      { text: r.d.text, title: r.d.title ?? r.d.text },
+      untilCell(r.f.until, rowById.get(r.f.id)?.item),
     ] as CardTableCell[]
-    const tally = (rs: Row[]) => `${rs.filter(r => r.p.kind === 'accepted').length} of ${rs.length}`
-    // urgency and flow keep the list by standard; due and who regroup its items by their until, or by whom each waits on
-    // (CoS task m_01M95J0PNG: under due and who the rows read as under urgency).
+    const tally = (rs: Row[]) => `${rs.filter(r => r.d.delivered).length} of ${rs.length} on PROD`
+    // urgency and flow: one list, no heads; due and who group the items by their until, or by whom each waits on.
     const tableRows: NonNullable<CardSummary['table']>['rows'] = order === 'due' || order === 'who' ? (() => {
-      const moves = new Map<string, string[]>()
-      for (const r of all) moves.set(r.f.id, [...(moves.get(r.f.id) ?? []), r.c.id])
       const sets: { id: string; label: string; title?: string; rows: Row[] }[] = order === 'due'
         ? DUE_GROUPS.map(g => ({ id: g.id, label: g.label, rows: items.filter(r => dueBucket(r.f.until, ctx.now) === g.id).sort(cmp.due) }))
         : (() => {
@@ -398,59 +396,51 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
           for (const r of items) { const p = punchParty(r.f, ctx.line); by.set(p, [...(by.get(p) ?? []), r]) }
           // Parties by how many they hold; the line's own work, waiting on no one, last.
           return [...by.entries()].sort((a, b) => Number(a[0] === ctx.line) - Number(b[0] === ctx.line) || b[1].length - a[1].length)
-            .map(([p, rs]) => ({ id: p, label: p === ctx.line ? `${p} · not waiting` : p, title: [...new Set(rs.map(r => r.f.waitingOn).filter((w): w is string => !!w))].join(' · ') || undefined, rows: rs.sort(cmp.urgency) }))
+            .map(([p, rs]) => ({ id: p, label: p === ctx.line ? `${p} · not waiting` : p, title: [...new Set(rs.map(r => r.f.waitingOn).filter((w): w is string => !!w))].join(' · ') || undefined, rows: rs.sort(cmp.who) }))
         })()
       return sets.filter(s => s.rows.length).flatMap(s => [
         { id: `g-${s.id}`, cells: [], group: { text: s.label, aside: tally(s.rows), ...(s.title ? { title: s.title } : {}) } },
-        ...s.rows.map(r => ({ id: `${s.id}-${r.f.id}`, cells: cellsOf(r, moves.get(r.f.id)) })),
+        ...s.rows.map(r => ({ id: `${s.id}-${r.f.id}`, cells: cellsOf(r) })),
       ])
-    })() : groups.flatMap(c => {
-      const rs = [...rowsOf(c)].sort(cmp[order])
-      return [
-        { id: `g-${c.id}`, cells: [], group: { text: `${c.id} ${c.title ?? ''}`, aside: rs.length ? tally(rs) : 'no item', title: c.title ?? c.id, href: ctx.full('plan-verifying', undefined, c.id), link: 'in Observations ›' } },
-        ...(rs.length ? rs.map(r => ({ id: `${c.id}-${r.f.id}`, cells: cellsOf(r) })) : [{ id: `${c.id}-none`, cells: [{ text: '' }, { text: 'no item of the round moves it', muted: true }, { text: '' }, { text: '' }] as CardTableCell[] }]),
-      ]
-    })
-    // Items of the round that move none of its standards: they do not hold the close, so they sit last, folded (the
-    // Items card folds in here, task m_01M9557W4D). The current round only; a past round's list is what it closed on.
-    const listed = new Set(all.map(r => r.f.id))
-    const rest = past ? [] : rows.filter(r => !r.other && !listed.has(r.id) && !holds(r))
-    const TICK: Partial<Record<CardState, string>> = { done: '✓', waiting: '!', you: '!' }
+    })() : [...items].sort(cmp[order]).map(r => ({ id: `i-${r.f.id}`, cells: cellsOf(r) }))
+    // Items of the round that move none of its standards: they do not hold the close, so they sit last, folded. The
+    // current round only; a past round's list is what it closed on.
+    const rest = past ? [] : rows.filter(r => !r.other && !byId.has(r.id) && !holds(r))
+    const restWord = (r: ItemRow): string => {
+      const i = r.item
+      if (r.key === 'done') return 'on PROD'
+      if (i?.blocked) return `blocked · ${partyOf(r) ?? clip(i.blocked, 30)}`
+      if (i?.stage?.text) return i.stage.text
+      if (i?.progress && i.progress.total > 0) return `${i.progress.done} of ${i.progress.total} commits on PROD`
+      return 'not started'
+    }
     if (rest.length) tableRows.push(
       { id: 'g-rest', cells: [], group: { text: 'in the round, not on the list', aside: `${rest.length}`, title: 'items of the round that move none of its standards: they do not hold the close', fold: true, href: ctx.full('plan-items'), link: 'all items ›' } },
       ...rest.map(r => ({ id: `rest-${r.id}`, under: 'g-rest', cells: [
-        { text: TICK[r.key] ?? '○', mark: r.key, title: CARD_STATE_WORD[r.key], tick: true },
+        tickCell(r.key === 'done'),
         { text: `${r.id} ${clip(shortTitle(r.title), 40)}`, title: `${r.id} ${r.title}`, href: ctx.full('plan-items', r.key, r.id) },
-        { text: r.key === 'waiting' && r.item?.blocked ? `waits · ${clip(r.item.blocked, 30)}` : CARD_STATE_WORD[r.key], mark: r.key, title: r.item?.blocked ?? CARD_STATE_WORD[r.key] },
-        r.item?.until ? { text: lineDate(r.item.until, ctx.now), title: `${TIME_CT.format(new Date(r.item.until))} CT · ${wroteOf(r.item)}` } : { text: '–', muted: true },
+        { text: restWord(r), title: r.item?.blocked ?? restWord(r) },
+        untilCell(r.item?.until, r.item),
       ] as CardTableCell[] })),
     )
     const start = past?.started ?? cl.started ?? null
     const end = past?.ended ?? cl.expectedClose ?? null
-    const owed = [
-      ...(cl.expectedClose || past ? [] : ['round.expected_close']),
-      ...(owedAccept ? ['accepted_at'] : []),
-    ]
-    const main = past
-      ? tickedThen != null && !owedAccept ? { value: `${tickedThen} of ${n}`, unit: 'ticked at close' } : { value: '–', unit: `of ${n} ticked at close` }
-      : owedAccept ? { value: '–', unit: `of ${n} accepted` } : { value: `${ticked} of ${n}`, unit: 'accepted' }
     return card('plan-conclusion', {
-      name: 'Closes when', size: 'hero', ...(past ? { scope: `${where} · closed` } : {}),
-      main,
-      say: past ? `${round} closed${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''} · ${n} items · ${ticked} accepted now` : `${round} closes when every row is ticked · on PROD ${onProd} of ${n}`,
+      name: 'Delivered', size: 'hero', ...(past ? { scope: `${where} · closed` } : {}),
+      main: { value: `${nd} of ${n}`, unit: 'on PROD', ...(n ? { pct: `${Math.round((nd / n) * 100)}%` } : {}) },
+      say: `${round}${past ? ` closed${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${nd} of ${n} items on PROD`,
+      link: { text: verifyPct != null ? `verify ${verifyPct}% ›` : 'verify ›', href: `#brief?preset=owed&line=${encodeURIComponent(ctx.line)}`, title: 'of the items on PROD, how many hold once live: the owed page' },
       side: [
         ...(past ? [past.ended ? `${round} closed ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it closed is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
-        `on PROD ${onProd} of ${n} · accepted ${owedAccept ? 'not measured' : `${ticked} of ${n}`}`,
         ...conditions.filter(c => c.deferredTo).map(c => `${c.id} goes to ${c.deferredTo!.slice(c.deferredTo!.lastIndexOf('/') + 1)}`),
       ],
-      owed,
+      owed: cl.expectedClose || past ? [] : ['round.expected_close'],
       chart: null,
-      ...(start && end ? { beside: { kind: 'span' as const, start, end, now: ctx.now, marks: all.filter(r => r.f.until && r.p.kind !== 'accepted').map(r => ({ at: r.f.until!, key: r.p.mark, title: `${r.f.id} ${r.p.text} · until ${TIME_CT.format(new Date(r.f.until!))} CT` })) } } : {}),
+      ...(start && end ? { beside: { kind: 'span' as const, start, end, now: ctx.now, marks: items.filter(r => r.f.until && !r.d.delivered).map(r => ({ at: r.f.until!, key: 'todo' as CardState, title: `${r.f.id} ${r.d.text} · until ${TIME_CT.format(new Date(r.f.until!))} CT` })) } } : {}),
       table: {
         columns: ['', 'Item', 'State', 'Until'], rows: tableRows,
-        legend: { note: PUNCH_RULE, groups: [{ head: 'Punch list', words: PUNCH_WORDS }], fold: true },
+        legend: { note: DELIVERY_RULE, groups: [{ head: 'Delivered', words: DELIVERY_WORDS }], fold: true },
       },
-      // The list's own counts (CoS m_01M95B0RFS: the old totals disagreed with it).
       foot: [`${n} items on the list${rest.length ? ` · ${rest.length} more in the round` : ''}`],
     })
   }

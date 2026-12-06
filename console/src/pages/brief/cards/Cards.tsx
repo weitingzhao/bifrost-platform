@@ -20,6 +20,7 @@ function Head({ c, small }: { c: CardSummary; small?: boolean }) {
       <span className="card-nm">{c.name}</span>
       {c.source === 'line' ? <span className="card-src" title="The line's own words, not computed by the system">line</span> : null}
       {small ? null : <span className="card-scope">{c.scope}</span>}
+      {c.link && !small ? <a className="card-hlink" href={c.link.href} title={c.link.title}>{c.link.text}</a> : null}
       <a className="card-t" href={c.href} title={`Open the full form · worked out ${timeOf(c.at)} CT, again every ${c.every}`}>
         {small ? null : <span className="card-tn">{timeOf(c.at)} ↻ {c.every}</span>}
       </a>
@@ -30,7 +31,7 @@ function Head({ c, small }: { c: CardSummary; small?: boolean }) {
 function Big({ c }: { c: CardSummary }) {
   return (
     <a className="card-big" href={c.href} data-state={c.state}>
-      {c.main.value}{c.main.unit ? <small>{c.main.unit}</small> : null}
+      {c.main.value}{c.main.unit ? <small>{c.main.unit}{c.main.pct ? <> · <b className="card-pct">{c.main.pct}</b></> : null}</small> : null}
     </a>
   )
 }

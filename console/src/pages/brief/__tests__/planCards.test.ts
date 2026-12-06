@@ -143,11 +143,12 @@ describe('plan card addresses', () => {
     expect(parseBriefHash('#brief?preset=nope&line=x').ignored).toBe(1)
   })
 
-  // Task m_01M9557W4D (CoS note m_01M956C0ZD), 2026-12-06: the plan page serves pushing the delivery only; five cards,
-  // in this order. The blocks it dropped stay registered and open on their own with b=.
-  it('runs the plan preset as five cards, and keeps the dropped blocks registered', () => {
-    expect(UI_PRESETS.find(p => p.id === 'plan')!.blocks).toEqual(['plan-conclusion', 'plan-push-today', 'plan-needs-you', 'plan-verifying', 'plan-note'])
-    for (const id of ['plan-items', 'plan-idle', 'plan-rhythm', 'plan-happening', 'plan-decisions', 'plan-handed-out', 'plan-depends', 'plan-debt']) expect(UI_BLOCKS.some(x => x.id === id), id).toBe(true)
+  // Task m_01M9557W4D (CoS note m_01M956C0ZD), 2026-12-06: the plan page serves pushing the delivery only, in this
+  // order; task m_01M963PTXW took Owed off it (Delivered's verify link opens the owed page). The blocks it dropped stay
+  // registered and open on their own with b=.
+  it('runs the plan preset as four cards, and keeps the dropped blocks registered', () => {
+    expect(UI_PRESETS.find(p => p.id === 'plan')!.blocks).toEqual(['plan-conclusion', 'plan-push-today', 'plan-needs-you', 'plan-note'])
+    for (const id of ['plan-verifying', 'plan-items', 'plan-idle', 'plan-rhythm', 'plan-happening', 'plan-decisions', 'plan-handed-out', 'plan-depends', 'plan-debt']) expect(UI_BLOCKS.some(x => x.id === id), id).toBe(true)
   })
   it('works out the cards from the built blocks, the items cut to one group with group=', () => {
     const { b } = view()

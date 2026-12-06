@@ -38,6 +38,11 @@
 .card-nm { color: var(--foreground); font-weight: 650; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .card-scope { overflow: hidden; text-overflow: ellipsis; }
 .card-t { margin-left: auto; color: var(--muted-foreground); }
+.card-hlink { margin-left: auto; color: var(--color-info, #6cb4ff); font-weight: 600; }
+.card-hlink:hover { text-decoration: underline; }
+.card-hlink + .card-t { margin-left: 8px; }
+/* The share beside a hero's unit (Delivered's 67%): as loud as the number reads, not the unit's grey. */
+.card-big .card-pct { font-size: 1.7em; font-weight: 700; color: var(--foreground); }
 .card-t::after { content: ' ›'; color: var(--color-info, #6cb4ff); font-size: 14px; }
 .card-src { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; border: 1px dashed var(--cs-line-2); border-radius: 99px; padding: 0 5px; line-height: 14px; }
 
