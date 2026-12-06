@@ -8,7 +8,7 @@ import { CardGrid } from '../cards/Cards'
 import { AuditScope } from '../PlanCardsView'
 
 // Task m_01M96BGKTA (10-cockpit/I35, LANE-AUDIT-PAGE), 2026-12-06: the audit page, per audit-page-spec v1 (12-audit).
-// The main number is the ledger's acceptance: shipped_verifying + verify_overdue + shipped_unrequested, the accepted
+// Across lines the main number is the ledger's acceptance: shipped_verifying + verify_overdue + shipped_unrequested, the accepted
 // left out, plus judged partly and not fixed where one line's page says it; across lines that part is not measured.
 // A part of the bar that is 0 is not drawn. Fixture numbers as PROD read them 12-06 19:20Z, cut to two lines.
 const now = Date.parse('2026-12-06T20:00:00Z')
@@ -23,14 +23,23 @@ const lines = () => ({
   },
 })
 const audit = (at: string, note: string) => [{ kind: 'audit', ref: 'sha256:aa', at, note }]
+// CoS m_01M96N1DDY (I37): one line's page reads each item's delivery and verification as the ledger serves them.
+const dl = { delivery: { delivered: true, delivered_at: '2026-12-05T10:00:00Z' } }
 const page = () => ({
   ok: true as const,
   data: {
     id: '10-cockpit',
     items: [
-      { id: '10-cockpit/I13', title: 'hints', status: 'pending', status_reason: 'delivered by 1 items', stage: 'shipped_verifying', verify_due: '2026-12-07T06:30:00Z' },
-      { id: '10-cockpit/I17', title: 'ledgers', status: 'warn', status_reason: 'the audit concluded 部分', evidence: audit('2026-12-06T09:24:00Z', '部分') },
-      { id: '10-cockpit/I14', title: 'skill', status: 'pending', accepted_at: '2026-12-06T08:08:00Z', evidence: audit('2026-12-06T08:08:00Z', '达到') },
+      { id: '10-cockpit/I13', title: 'hints', status: 'pending', status_reason: 'delivered by 1 items', stage: 'shipped_verifying', verify_due: '2026-12-07T06:30:00Z', ...dl, verification: { state: 'verifying', verify_due: '2026-12-07T06:30:00Z' } },
+      { id: '10-cockpit/I26', title: 'skill trigger', status: 'pending', ...dl, verification: { state: 'verifying', verify_due: '2026-12-07T06:30:00Z' } },
+      { id: '10-cockpit/I17', title: 'ledgers', status: 'warn', status_reason: 'the audit concluded 部分', evidence: audit('2026-12-06T09:24:00Z', '部分'), ...dl,
+        verification: { state: 'short', verify_due: '2026-12-06T06:00:00Z', short_of: ['S5 reads 0.3, target 0.5', 'S7 has no number yet'] } },
+      { id: '10-cockpit/I18', title: 'audit page', status: 'warn', ...dl, verification: { state: 'overdue', verify_due: '2026-12-05T06:00:00Z', short_of: ['S6 has no reading'] } },
+      { id: '10-cockpit/I14', title: 'skill', status: 'pending', accepted_at: '2026-12-06T08:08:00Z', evidence: audit('2026-12-06T08:08:00Z', '达到'), ...dl, verification: { state: 'accepted' } },
+      { id: '10-cockpit/I1', title: 'one', status: 'ok', ...dl, verification: { state: 'none' } },
+      { id: '10-cockpit/I3', title: 'three', status: 'ok', ...dl, verification: { state: 'none' } },
+      // Not delivered: neither counted nor listed, whatever its verification reads.
+      { id: '10-cockpit/I30', title: 'not in', status: 'warn', delivery: { delivered: false, why: '1 of 2 commits live' }, verification: { state: 'short', short_of: ['S9'] } },
     ],
     verifying: [{ id: '10-cockpit/I13', title: 'hints', verify_due: '2026-12-07T06:30:00Z', reason: 'delivered by 1 items: 1 pending' }, { id: '10-cockpit/I26', title: 'skill trigger', verify_due: '2026-12-07T06:30:00Z', reason: 'delivered by 1 items: 1 pending' }],
   },
@@ -47,10 +56,20 @@ describe('audit page: Verified', () => {
   })
   it('adds judged partly and not fixed from one line\'s page', () => {
     const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })
-    expect(c.main).toEqual({ value: '5', unit: 'on PROD, awaiting acceptance' })
+    // By verification.state, delivered items only: verifying 2 + overdue 1 + short 1 + none 2; I30 is not delivered.
+    expect(c.main).toEqual({ value: '6', unit: 'on PROD, awaiting acceptance' })
     const short = c.table!.rows.filter(r => r.id.startsWith('short-')).map(r => r.id)
-    expect(short).toEqual(['short-10-cockpit/I17'])
-    expect(c.exceptions.map(e => e.text)).toEqual(['10-cockpit/I17 ledgers'])
+    expect(short).toEqual(['short-10-cockpit/I18', 'short-10-cockpit/I17'])
+    expect(c.table!.rows.some(r => r.id.endsWith('/I30'))).toBe(false)
+  })
+  // CoS m_01M96N1DDY acceptance: each Short row's missing text is the ledger's short_of word for word, wrapped, not
+  // cut; the date is its verify_due. The rows differ from each other.
+  it('writes what each short row misses as its short_of, whole, and its verify_due', () => {
+    const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })
+    const cells = (id: string) => c.table!.rows.find(r => r.id === `short-10-cockpit/${id}`)!.cells
+    expect(cells('I17')[1]).toMatchObject({ text: 'S5 reads 0.3, target 0.5 · S7 has no number yet', wrap: true })
+    expect(cells('I18')[1].text).toBe('S6 has no reading')
+    expect(cells('I18')[2].text).toBe('Dec 5')
   })
   // Negative control of the bar: a part that is 0 (short, across lines here) is not drawn.
   it('draws no part that is 0', () => {
@@ -65,7 +84,7 @@ describe('audit page: Verified', () => {
     // PROD 12-06 13:55 CT: the tick list's widths cut the item to "10…".
     expect(c.table!.layout).toBe('list')
     expect(c.table!.rows.find(r => r.id === 'waiting-10-cockpit/I13')!.cells.map(x => x.wrap)).toEqual([true, true, undefined])
-    expect(c.table!.rows.find(r => r.id === 'waiting-10-cockpit/I13')!.cells.map(x => x.text)).toEqual(['10-cockpit/I13 hints', 'delivered by 1 items: 1 pending', 'Dec 7'])
+    expect(c.table!.rows.find(r => r.id === 'waiting-10-cockpit/I13')!.cells.map(x => x.text)).toEqual(['10-cockpit/I13 hints', '–', 'Dec 7'])
   })
   it('keeps only the short under state=action', () => {
     const c = card('#brief?preset=verify&line=10-cockpit&state=action', 'audit-conclusion', { ledger: page() as never })

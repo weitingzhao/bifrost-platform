@@ -56,11 +56,7 @@ describe('plan cards', () => {
     expect(plan.blocks.every(b => (PLAN_CARD_BLOCKS as readonly string[]).includes(b))).toBe(true)
   })
 
-  it('counts every item once in six groups, the conclusion and the items card the same numbers', () => {
-    const c = byId('plan-conclusion')
-    // 8 items: I3 I4 I8 being done, I9 I13 waiting, I5 not started, I1 I11 done.
-    expect(c.main).toEqual({ value: '25%', unit: 'done' })
-    expect(c.legend!.map(p => [p.key, p.value])).toEqual([['you', 0], ['idle', 0], ['waiting', 2], ['doing', 3], ['todo', 1], ['done', 2]])
+  it('counts every item once in six groups in the items card', () => {
     const items = byId('plan-items')
     expect(items.main).toEqual({ value: '6', unit: 'open of 8' })
     expect(items.groups!.map(g => [g.key, g.count, g.chips.map(x => x.id)])).toEqual([
@@ -69,8 +65,28 @@ describe('plan cards', () => {
     // Each group opens its rows in the full form.
     // A card's group opens that group of the items' full form (second round of m_01M947C1CQ: the cards opened the old table).
     for (const g of items.groups!) expect(g.href).toBe(`#brief?b=plan-items&line=5-approvals&group=${g.key}`)
-    // Reached PROD by the line's own items' commits, in grey.
-    expect(c.second!.chart.kind === 'segments' && c.second!.chart.parts.map(p => p.value)).toEqual([2, 1, 1, 4])
+  })
+
+  // CoS m_01M96N1DDY (I37): the whole line's conclusion counts by delivery, the rollup's items_delivered of
+  // items_total, in two parts; no done share, no six-colour bar, no commits chart of its own.
+  it('counts the whole line by the rollup\'s delivery in two parts', () => {
+    const saved = ledger.rollup
+    Object.assign(ledger, { rollup: { ...saved, items_delivered: 3, percent_delivered: 37.5, left_ids: ['5-approvals/I3', '5-approvals/I4', '5-approvals/I5', '5-approvals/I8', '5-approvals/I9'] } })
+    try {
+      const c = byId('plan-conclusion')
+      expect(c.main).toEqual({ value: '38%', unit: 'delivered' })
+      expect(c.say).toBe('3 of 8 delivered · 5 not delivered')
+      expect(c.chart!.kind === 'segments' && c.chart!.parts.map(p => [p.label, p.value])).toEqual([['delivered', 3], ['not delivered', 5]])
+      expect(c.side).toContain('not delivered: I3, I4, I5, I8 +1')
+      expect(c.legend).toBeUndefined()
+      expect(c.second).toBeUndefined()
+    } finally { Object.assign(ledger, { rollup: saved }) }
+  })
+  // Negative control: a rollup with no delivery is said not measured, not worked out from the items' states.
+  it('says the whole line\'s delivery is not measured when the rollup serves none', () => {
+    const c = byId('plan-conclusion')
+    expect(c.main).toEqual({ value: '–', unit: 'delivered: not measured' })
+    expect(c.chart).toBeNull()
   })
 
   it('names the past-due item as an exception and makes cards medium only when they have one', () => {

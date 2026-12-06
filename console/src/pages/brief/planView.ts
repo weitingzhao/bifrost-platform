@@ -1,3 +1,4 @@
+import type { LedgerDelivery, LedgerVerification } from './lineBlocks'
 import type { PlanWaits } from './waitGraph'
 import type { NoReplyPart } from './noReply'
 import type { IdleView } from './teamIdle'
@@ -34,6 +35,8 @@ export type PlanBar = {
   commits: { done: number; total: number } | null
   /** Items whose state the ledger could not read yet (right after a release, items-v3): no percent while any is. */
   unread?: number
+  /** The rollup's delivery (I37): items_delivered of items_total, percent_delivered, left_ids; null: not served. */
+  delivered?: { n: number; of: number; pct: number | null; left: string[] } | null
 }
 
 /** What a bar says in place of its percent while items are not read yet. */
@@ -91,6 +94,9 @@ export type PlanItem = {
   measure: 'reading' | 'commits' | 'items' | 'self' | 'none'
   /** The ledger's measured_by as served (measure above infers one for a ledger that serves none). */
   measuredBy?: 'reading' | 'commits' | 'items' | 'self' | 'none'
+  /** The ledger's delivery and verification as served (I37); absent: a ledger before them. */
+  delivery?: LedgerDelivery
+  verification?: LedgerVerification
   /** Who is on it and when it last moved (started items only); null for the rest. */
   activity: ItemActivity | null
   /** Doing, waiting on something named, or not moving: what the records say now (started items, live reads only). */
@@ -210,7 +216,9 @@ export type LinePlanView = {
     /** A past round picked: its standards as they stand now and when it closed; Closes when reads it (impl-brief §8). */
     past?: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[]
       /** The round's items that move none of its standards, each with how it left the round. */
-      items?: MovingFacts[] } | null
+      items?: MovingFacts[]; ledger?: RoundDelivery | null } | null
+    /** The round going on as the ledger counts its delivery (I37); null: no round, or not served. */
+    ledger?: RoundDelivery | null
     /** When the round going on started (its timeline's left end). */
     started?: string | null
     /** What the round lacks, by state (lineBlocks NOW_GROUPS order), longest stopped first; empty groups left out. */
@@ -269,6 +277,8 @@ export type MovingFacts = {
   acceptedAt?: string | null
   /** The ledger's measured_by as served (never inferred here); absent: not served. */
   measuredBy?: 'reading' | 'commits' | 'items' | 'self' | 'none'
+  /** The ledger's delivery as served (I37): the Delivered card ticks and counts by it alone; absent: not served. */
+  delivery?: LedgerDelivery
   until: string | null; waitingOn: string | null; progress: { done: number; total: number } | null
   /** Every commit so far is on PROD and the line says more is to come (the ledger's status_reason "(more)"): what is
    *  still owed, from its wait or text. Absent: not that case. */
@@ -286,6 +296,9 @@ export type MovingFacts = {
    *  ledger serves no stay of it in that round. Absent: not a past round's item. */
   left?: { outcome: string; to: string | null } | null
 }
+/** A round's delivery as the ledger counts it (I37): items_delivered of items_total, the ids not delivered (left_ids,
+ *  full ids), ready_to_close, and every item in it now with its delivery; null numbers: the rollup does not serve them. */
+export type RoundDelivery = { delivered: number | null; total: number | null; left: string[]; ready: boolean | null; members: MovingFacts[] }
 export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Each item in movedBy, as served. */ facts?: MovingFacts[]; /** Items whose standards name it, open first. */ movedBy?: string[]; /** Of those, the ones the ledger reads closed. */ closedBy?: string[]; /** The standard's expected date and the round it was put off to (the ledger's, when written). */ expectedBy?: string | null; deferredTo?: string | null }
 export type PlanVerifying = { id: string; title: string; round: string | null; shippedAt: string | null; verifyDue: string | null; reason: string; standards: string[]; /** Past verify_due with its standard unmet: the ledger reads it warn. */ warn: boolean }
 
@@ -300,6 +313,10 @@ export type Rollup = {
   /** Every item the rollup sums, unmeasured ones included (items-v2). */
   items_total?: number
   by_state?: Partial<Record<string, number>>
+  /** Items delivered (commits alone) of items_total, and the ones not delivered: what the plan page counts (I37). */
+  items_delivered?: number
+  percent_delivered?: number | null
+  left_ids?: string[]
   commits_done?: number
   commits_total?: number
   percent_done?: number
@@ -324,9 +341,11 @@ export function barOf(r: Rollup | undefined, counted: Partial<Record<string, num
   const total = typeof r?.items_total === 'number' && r.items_total > 0 ? r.items_total : null
   const countedN = total != null && typeof r?.items_not_started === 'number' ? done + (r?.items_open ?? 0) + r.items_not_started : null
   const unread = r?.items_unread ?? 0
-  if (unread > 0) return { segs, percent: null, percentOf: unreadText(unread), commits: null, unread }
+  const delivered = typeof r?.items_delivered === 'number' && typeof r?.items_total === 'number'
+    ? { n: r.items_delivered, of: r.items_total, pct: typeof r.percent_delivered === 'number' ? r.percent_delivered : null, left: r.left_ids ?? [] } : null
+  if (unread > 0) return { segs, percent: null, percentOf: unreadText(unread), commits: null, unread, delivered }
   return {
-    segs,
+    segs, delivered,
     percent: typeof r?.percent_done === 'number' ? r.percent_done : null,
     percentOf: countedN != null && total != null ? `${done} of ${countedN} counted${total > countedN ? ` · ${total - countedN} not counted` : ''}` : total != null ? `${done} of ${total} items` : `${done} of ${evidenced} items with evidence`,
     commits: typeof r?.commits_done === 'number' && typeof r?.commits_total === 'number' && r.commits_total > 0 ? { done: r.commits_done, total: r.commits_total } : null,

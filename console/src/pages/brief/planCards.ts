@@ -10,10 +10,10 @@ import { UI_BLOCKS, defineBlocks } from './blockRegistry'
 import { type CardException, type CardGroup, type CardState, type CardSummary, type CardTableCell, type ChartPart, CARD_STATE_WORD } from './cards/cardTypes'
 import { IDLE_LABEL } from './teamIdle'
 import { agoMinutes } from './lineBlocks'
-import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, PlanVerifying } from './planView'
+import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, RoundDelivery } from './planView'
 import type { PlanOrder } from './briefSpec'
 import { owedObservations } from './owedBlocks'
-import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, noCommitsWord, toneOf, waitHead } from './closeWords'
+import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, toneOf, waitHead } from './closeWords'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
@@ -66,12 +66,16 @@ export function lineDate(iso: string, now: number, word = ''): string {
 }
 
 /** The six cases of Push today in the order a row is first counted under (urgency); verify late waits on its field. */
-export type PushRow = { id: string; title: string; key: CardState; case: 'cycle' | 'unowned' | 'idle' | 'past' | 'due' | 'stuck' | 'verify'; why: string; who: string; href: string }
-const PUSH_CASE_WORD: Record<PushRow['case'], string> = { cycle: 'wait cycles', unowned: 'unowned waits', idle: 'idle', past: 'stale', due: 'due ≤1 day', stuck: 'stuck', verify: 'verify late' }
+export type PushRow = { id: string; title: string; key: CardState; case: 'cycle' | 'unowned' | 'idle' | 'past' | 'due' | 'stuck'; why: string; who: string; href: string }
+const PUSH_CASE_WORD: Record<PushRow['case'], string> = { cycle: 'wait cycles', unowned: 'unowned waits', idle: 'idle', past: 'stale', due: 'due ≤1 day', stuck: 'stuck' }
 
-/** Today's push list: every open item once, under the first case it meets (nobody moving, a wait past its until, due
- *  within a day, its commits stuck on ready or main over a day), by urgency (impl-brief §4). */
-export function pushRowsOf(rows: readonly ItemRow[], now: number, href: (r: ItemRow) => string, verifying: readonly PlanVerifying[] = [], verifyHref = '', waits: PlanWaits | null = null): PushRow[] {
+/** Not delivered as the ledger reads it (I37); a ledger that serves no delivery leaves the done ones out as before. */
+const undelivered = (r: ItemRow): boolean => !!r.item && (r.item.delivery ? !r.item.delivery.delivered : r.key !== 'done')
+
+/** Today's push list: every item not delivered once, under the first case it meets (nobody moving, a wait past its
+ *  until, due within a day, its commits stuck on ready or main over a day), by urgency (impl-brief §4). A delivered
+ *  item is not pushed here: what it waits on after that is verification, the audit page's. */
+export function pushRowsOf(rows: readonly ItemRow[], now: number, href: (r: ItemRow) => string, waits: PlanWaits | null = null): PushRow[] {
   const out: PushRow[] = []
   const seen = new Set<string>()
   const add = (r: ItemRow, c: PushRow['case'], why: string, who: string) => {
@@ -79,7 +83,7 @@ export function pushRowsOf(rows: readonly ItemRow[], now: number, href: (r: Item
     seen.add(r.id)
     out.push({ id: r.id, title: r.title, key: r.key, case: c, why, who, href: href(r) })
   }
-  const open = rows.filter(r => r.key !== 'done' && r.item)
+  const open = rows.filter(undelivered)
   // A wait that closes a cycle moves only when someone breaks it, and one nobody owns moves for no one: both first
   // (the ledger's wait graph, task m_01M94T07Q9 add-on m_01M94WH2XX).
   if (waits) {
@@ -89,8 +93,6 @@ export function pushRowsOf(rows: readonly ItemRow[], now: number, href: (r: Item
     }
     for (const r of open.filter(x => waits.unowned.includes(x.id))) add(r, 'unowned', 'waits on something nobody owns', 'the line')
   }
-  // Shipped and past verify_due with its reading short (the ledger's verify_overdue): the reading's owner is asked.
-  for (const r of open.filter(x => x.item?.verifyOverdue)) add(r, 'verify', `△ verify past ${r.item!.verifyDue ? dayCT(r.item!.verifyDue) : 'its date'}`, r.item!.standards?.length ? `the reading of ${r.item!.standards.join(', ')}` : 'the line')
   const untilMs = (r: ItemRow) => (r.item?.until ? Date.parse(r.item.until) : NaN)
   for (const k of ITEM_STATES) for (const r of open.filter(x => x.key === k)) {
     const u = untilMs(r)
@@ -98,11 +100,6 @@ export function pushRowsOf(rows: readonly ItemRow[], now: number, href: (r: Item
     else if (Number.isFinite(u) && u < now) add(r, 'past', `△ past ${dayCT(r.item!.until!)}`, r.item?.waitingOn ? clip(r.item.waitingOn, 30) : 'not named')
     else if (Number.isFinite(u) && u - now <= 86_400_000) add(r, 'due', `due ${TIME_CT.format(new Date(u))}`, r.item?.waitingOn ? clip(r.item.waitingOn, 30) : 'not named')
     else if (r.item?.stage?.late) add(r, 'stuck', r.item.stage.text, 'the land queue')
-  }
-  // Shipped and past its verify_due with the standard unmet: the ledger reads it warn; it goes back to someone (§8).
-  for (const x of verifying.filter(y => y.warn && !seen.has(y.id))) {
-    seen.add(x.id)
-    out.push({ id: x.id, title: x.title, key: 'idle', case: 'verify', why: `△ verify past ${x.verifyDue ? dayCT(x.verifyDue) : 'its date'}`, who: x.standards.length ? `the reading of ${x.standards.join(', ')}` : 'the line', href: verifyHref })
   }
   return out
 }
@@ -256,9 +253,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
   const order: PlanOrder = ctx.order ?? 'urgency'
   const open = total - done
   const parts: ChartPart[] = STATES.map(k => ({ key: k, label: SHORT_WORD[k], value: countOf(k), title: `${CARD_STATE_WORD[k]}: ${countOf(k)} of ${total}`, href: groupHref(k) }))
-  const legend: ChartPart[] = STATES.map(k => ({ key: k, label: CARD_STATE_WORD[k], value: countOf(k), title: `${CARD_STATE_WORD[k]}: ${countOf(k)} · open its rows`, href: groupHref(k) }))
   const conditions = v.now?.closing.conditions ?? []
-  const own = rows.filter(r => r.item && !r.other)
   // The card's name is the block's registered name: one place says what a block is called.
   const card = (id: PlanCardId, rest: Omit<CardSummary, 'id' | 'name' | 'href' | 'at' | 'every' | 'scope' | 'source' | 'state' | 'exceptions'> & Partial<Pick<CardSummary, 'scope' | 'source' | 'state' | 'exceptions' | 'every' | 'at' | 'name'>>): CardSummary => ({
     id, name: NAME.get(id) ?? id, href: href(id), at, every, scope: where, source: 'system', exceptions: [], state: rest.exceptions?.length ? 'watch' : 'clear', ...rest,
@@ -271,13 +266,9 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     ...rows.filter(r => r.key === 'waiting' && r.item?.blocked).sort((a, b) => b.agoMin - a.agoMin).slice(0, 1).map(r => ({ key: 'waiting' as const, text: `${r.id} waits on ${clip(r.item!.blocked!, 40)}`, aside: r.aside, href: groupHref('waiting') })),
   ].slice(0, 3)
 
-  const reached = (() => {
-    const all = own.filter(r => r.item?.progress && r.item.progress.done >= r.item.progress.total).length
-    const some = own.filter(r => r.item?.progress && r.item.progress.done > 0 && r.item.progress.done < r.item.progress.total).length
-    const none = own.filter(r => r.item?.progress && r.item.progress.done === 0).length
-    const noCommit = own.length - all - some - none
-    return { n: own.length, all, some, none, noCommit }
-  })()
+  // The line's (or the goal's) delivery as the ledger's rollup counts it (I37); null: not served.
+  const lineDl = v.bar.delivered ?? null
+  const shortId = (id: string) => id.slice(id.lastIndexOf('/') + 1)
 
   const round = v.now?.closing.round ?? null
   const roundNow = round
@@ -350,39 +341,28 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
    *  commit is on PROD, an empty box until then. Delivery words only: whether the work holds once live is the owed
    *  page's, behind the verify link. A timeline from the round's start to its expected close carries today and each
    *  row's until. A past round reads the items it closed on, as they stand now. */
-  const closesWhen = (past: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[]; items?: MovingFacts[] } | null = null): CardSummary => {
+  const closesWhen = (past: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[]; items?: MovingFacts[]; ledger?: RoundDelivery | null } | null = null): CardSummary => {
     const cl = v.now!.closing
     const conditions = past ? past.conditions : conditionsNow
     const round = past ? past.id : roundNow
     type Row = { id: string; line: string | null; title: string; d: DeliveryState; until: string | null; item: PlanItem | null | undefined; party: string; moves: string[]; /** Accepted by the audit: absent when the ledger does not serve it. */ acceptedAt?: string | null; /** A past round's item: how it left the round. */ left?: MovingFacts['left'] }
-    const byId = new Map<string, Row>()
-    const addFacts = (f: MovingFacts, std: string | null) => {
-      const had = byId.get(f.id)
-      if (had) { if (std) had.moves.push(std); return }
-      const item = rowById.get(f.id)?.item
-      byId.set(f.id, { id: f.id, line: f.line, title: f.title, d: deliveryStateOf(f, item?.stage?.text ?? null), until: f.until, item, party: punchParty(f, ctx.line), moves: std ? [std] : [], ...('acceptedAt' in f ? { acceptedAt: f.acceptedAt } : {}), ...('left' in f ? { left: f.left } : {}) })
-    }
-    for (const c of conditions) for (const f of c.facts ?? []) addFacts(f, c.id)
-    // A past round's items that move none of its standards (the current round's come from its rows below).
-    for (const f of past?.items ?? []) addFacts(f, null)
-    // The round's own items that move none of its standards are on the list all the same: delivery counts every item
-    // of the round. The current round only; a past round's list is what it closed on.
-    if (!past) for (const r of rows) {
-      if (r.other || byId.has(r.id)) continue
-      const i = r.item
-      const d: DeliveryState = r.key === 'done' ? { delivered: true, text: 'on PROD', rank: 4 }
-        : i?.blocked ? { delivered: false, text: `blocked · ${clip(partyOf(r) ?? i.blocked, 30)}`, rank: 0, title: i.blocked }
-        : i?.stage?.text ? { delivered: false, text: i.stage.text, rank: 2 }
-        : i?.progress && i.progress.total > 0 ? { delivered: false, text: `${i.progress.done} of ${i.progress.total} commits on PROD`, rank: i.progress.done > 0 ? 2 : 1 }
-        : { delivered: false, text: noCommitsWord(i?.measuredBy) ?? 'not started', rank: 1 }
-      byId.set(r.id, { id: r.id, line: null, title: r.title, d, until: i?.until ?? null, item: i, party: (r.key === 'you' ? 'you' : partyOf(r)) ?? ctx.line, moves: [], ...(i && 'acceptedAt' in i ? { acceptedAt: i.acceptedAt } : {}) })
-    }
-    const items = [...byId.values()]
-    const n = items.length
+    // The round's items and their delivery as the ledger counts them (I37): its members, ticked by delivery alone; the
+    // number is the rollup's items_delivered of items_total. The page infers no delivery of its own.
+    const L = past ? past.ledger ?? null : cl.ledger ?? null
+    const movesOf = new Map<string, string[]>()
+    for (const c of conditions) for (const f of c.facts ?? []) movesOf.set(f.id, [...(movesOf.get(f.id) ?? []), c.id])
+    const items: Row[] = (L?.members ?? []).map(f => {
+      const item = f.line ? null : rowById.get(f.id)?.item
+      return { id: f.id, line: f.line, title: f.title, d: deliveryStateOf({ ...f, waitingOn: f.waitingOn ?? item?.waitingOn ?? null }), until: f.until ?? item?.until ?? null, item, party: punchParty(f, ctx.line),
+        moves: movesOf.get(f.id) ?? [], ...('acceptedAt' in f ? { acceptedAt: f.acceptedAt } : {}), ...('left' in f ? { left: f.left } : {}) }
+    })
+    // Both from the rollup or neither: no number is made up from the rows (I37).
+    const counted = L?.total != null && L.delivered != null
+    const n = counted ? L!.total! : items.length
     const delivered = items.filter(r => r.d.delivered)
-    const nd = delivered.length
+    const nd = counted ? L!.delivered! : 0
     // verify N%: of the items on PROD, the share the audit reached; not served for one of them, no number.
-    const verifyPct = nd && delivered.every(r => r.acceptedAt !== undefined) ? Math.round((delivered.filter(r => r.acceptedAt).length / nd) * 100) : null
+    const verifyPct = delivered.length && delivered.every(r => r.acceptedAt !== undefined) ? Math.round((delivered.filter(r => r.acceptedAt).length / delivered.length) * 100) : null
     const untilAt = (r: Row) => { const t = r.until ? Date.parse(r.until) : NaN; return Number.isFinite(t) ? t : Infinity }
     const cmp: Record<PlanOrder, (a: Row, b: Row) => number> = {
       urgency: (a, b) => a.d.rank - b.d.rank || untilAt(a) - untilAt(b),
@@ -448,8 +428,9 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     return card('plan-conclusion', {
       // A past round says when it ended, not "closed": its number may be short of all (CoS m_01M96C3P2G).
       name: 'Delivered', size: 'hero', ...(past ? { scope: `${where} · ${past.ended ? `ended ${dayCT(past.ended)}` : 'ended: when not served'}` } : {}),
-      main: { value: `${nd} of ${n}`, unit: 'on PROD', ...(n ? { pct: `${Math.round((nd / n) * 100)}%` } : {}), ...(past && n - nd > 0 ? { aside: `${n - nd} left undelivered` } : {}) },
-      say: `${round}${past ? ` ended${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${nd} of ${n} items on PROD`,
+      main: counted ? { value: `${nd} of ${n}`, unit: 'on PROD', ...(n ? { pct: `${Math.round((nd / n) * 100)}%` } : {}), ...(past && n - nd > 0 ? { aside: `${n - nd} left undelivered` } : {}) }
+        : { value: 'not measured', unit: 'on PROD: the round serves no rollup' },
+      say: `${round}${past ? ` ended${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${counted ? `${nd} of ${n} items on PROD` : 'delivery not measured'}`,
       link: { text: verifyPct != null ? `verify ${verifyPct}% ›` : 'verify ›', href: `#brief?preset=verify&line=${encodeURIComponent(ctx.line)}`, title: 'of the items on PROD, how many hold once live: the verify page' },
       side: [
         ...(past ? [past.ended ? `${round} ended ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it ended is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
@@ -462,20 +443,23 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         columns: ['', 'Item', 'State', 'Until'], rows: tableRows,
         legend: { note: DELIVERY_RULE, groups: [{ head: 'Delivered', words: DELIVERY_WORDS }], fold: true },
       },
-      foot: [`${n} items in ${round}`],
+      foot: [`${counted ? n : items.length} items in ${round}`],
     })
   }
 
   const goalTable = (): NonNullable<CardSummary['table']> => {
     const cellsOf = (g: (typeof v.goalRows)[number]): CardTableCell[] => [
       { text: `${g.id} ${clip(shortTitle(g.title), 40)}`, title: `${g.id} ${g.title}`, wrap: true, ...(g.href ? { href: g.href } : {}) },
-      { text: g.bar.percent != null ? `${Math.round(g.bar.percent)}%` : '–', title: g.bar.percentOf || 'the ledger serves no percent' },
-      { text: g.bar.percentOf || 'not measured', wrap: true },
+      // Each goal by delivery, as its rollup counts it (I37).
+      ...((dl => [
+        { text: dl?.pct != null ? `${Math.round(dl.pct)}%` : '–', title: dl ? `${dl.n} of ${dl.of} delivered` : 'the ledger serves no delivery for this goal' },
+        { text: dl ? `${dl.n} of ${dl.of} delivered` : 'not measured', wrap: true, ...(dl?.left.length ? { title: `not delivered: ${dl.left.map(shortId).join(', ')}` } : {}) },
+      ])(g.bar.delivered ?? null) as CardTableCell[]),
       { text: g.round ?? '–', ...(g.round ? {} : { muted: true }) },
     ]
     const closed = v.goalRows.filter(g => g.closed)
     return {
-      columns: ['Goal', 'Done', 'Items', 'Round'],
+      columns: ['Goal', 'Delivered', 'Items', 'Round'],
       layout: 'goals',
       rows: [
         ...v.goalRows.filter(g => !g.closed).map(g => ({ id: `goal-${g.id}`, cells: cellsOf(g) })),
@@ -488,20 +472,14 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
   const make: Record<PlanCardId, () => CardSummary> = {
     'plan-conclusion': () => (round ? closesWhen() : v.now?.closing.past ? closesWhen(v.now.closing.past) : card('plan-conclusion', {
       size: 'hero',
-      main: { value: total ? `${Math.round((done / total) * 100)}%` : '–', unit: 'done' },
-      say: `${done} of ${total} done · ${countOf('doing')} being done · ${countOf('idle')} with nobody moving${conditions.length ? ` · ${met} of ${conditions.length} closing conditions met` : ''}`,
-      side: [`${done} of ${total} items done`, `${countOf('doing')} being done · ${countOf('idle')} with nobody moving`, ...(conditions.length ? [`${met} of ${conditions.length} closing conditions met`] : [])],
-      chart: { kind: 'segments', parts, tall: true },
-      legend,
-      second: {
-        name: 'Reached PROD', aside: `this line's ${reached.n} items, by their commits`, legend: [],
-        chart: { kind: 'segments', parts: [
-          { key: 'grey-1', label: 'all commits on PROD', value: reached.all, title: `${reached.all} items with every commit on PROD` },
-          { key: 'grey-2', label: 'some', value: reached.some, title: `${reached.some} items with some commits on PROD` },
-          { key: 'grey-3', label: 'none yet', value: reached.none, title: `${reached.none} items with commits, none on PROD yet` },
-          { key: 'none', label: 'no commit', value: reached.noCommit, title: `${reached.noCommit} items no commit names yet` },
-        ] },
-      },
+      // Delivery as the ledger counts it (I37): the rollup's items_delivered of items_total; nothing inferred from status.
+      main: lineDl ? { value: lineDl.pct != null ? `${Math.round(lineDl.pct)}%` : `${lineDl.n} of ${lineDl.of}`, unit: 'delivered' } : { value: '–', unit: 'delivered: not measured' },
+      say: lineDl ? `${lineDl.n} of ${lineDl.of} delivered · ${lineDl.of - lineDl.n} not delivered` : 'delivery not served by the ledger',
+      side: lineDl ? [`${lineDl.n} of ${lineDl.of} items delivered`, ...(lineDl.left.length ? [`not delivered: ${lineDl.left.slice(0, 4).map(shortId).join(', ')}${lineDl.left.length > 4 ? ` +${lineDl.left.length - 4}` : ''}`] : [])] : [],
+      chart: lineDl ? { kind: 'segments', tall: true, parts: [
+        { key: 'done', label: 'delivered', value: lineDl.n, title: `${lineDl.n} items delivered` },
+        { key: 'none', label: 'not delivered', value: lineDl.of - lineDl.n, title: lineDl.left.map(shortId).join(', ') || 'none' },
+      ] } : null,
       // Whole line: each open goal a row; the closed ones fold into one row (LANE-PLAN-ARCHIVE-FOLD), as the ledger reads them.
       ...(v.goalRows.length ? { table: goalTable() } : {}),
       foot: [`${total} items = ${total - others} this line + ${others} other lines`, `measured by the system ${measuredN} of ${measuredOf} open`],
@@ -520,13 +498,16 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       })),
     })),
     'plan-push-today': () => {
-      const push = pushRowsOf(rows, ctx.now, r => ctx.full('plan-items', r.key, r.id), v.verifying ?? [], ctx.full('plan-verifying'), v.waits ?? null)
+      const push = pushRowsOf(rows, ctx.now, r => ctx.full('plan-items', r.key, r.id), v.waits ?? null)
       const by = (c: PushRow['case']) => push.filter(p => p.case === c).length
-      const cases = ([...(v.waits ? ['cycle' as const, 'unowned' as const] : []), 'stuck', 'due', 'idle', 'past', ...(v.verifying ? ['verify' as const] : [])] as const)
+      const cases = ([...(v.waits ? ['cycle' as const, 'unowned' as const] : []), 'stuck', 'due', 'idle', 'past'] as const)
+      // The round closes on delivery alone (ready_to_close, I37): how many of its items are delivered and how many left.
+      const rl = v.now?.closing.ledger
+      const closeLine = rl?.ready ? 'all on PROD · ready to close' : rl && rl.total != null && rl.delivered != null ? `closes when ${rl.total} of ${rl.total} on PROD · ${rl.total - rl.delivered} left` : null
       return card('plan-push-today', {
         size: 'm', wide: true, scope: `${v.goalShown?.id ?? 'Whole line'} · now · always by urgency`,
         main: { value: String(push.length), unit: 'to push' },
-        say: push.length ? cases.map(c => `${PUSH_CASE_WORD[c]} ${by(c)}`).join(' · ') : 'nothing to push',
+        say: `${closeLine ? `${closeLine} · ` : ''}${push.length ? cases.map(c => `${PUSH_CASE_WORD[c]} ${by(c)}`).join(' · ') : 'nothing to push'}`,
         chart: null,
         // The card holds three rows; the rest are counted on a fourth that opens the full list (PROD 12-06 03:13 CT,
         // whole line: sixteen rows ran 355 px into a 156 px card).
@@ -534,9 +515,9 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
           ...push.slice(0, push.length > 4 ? 3 : 4).map(p => ({ key: p.key, text: `${p.id} ${clip(shortTitle(p.title), 18)} · ${p.why}`, aside: `ask ${p.who} ›`, href: p.href })),
           ...(push.length > 4 ? [{ key: push[3].key, text: `${push.length - 3} more to push`, aside: 'all ›', href: href('plan-push-today') }] : []),
         ],
-        // Verify late reads the ledger's verifying list (verify_due); without it the case is not measured, never 0.
-        ...(v.verifying && v.waits ? {} : { owed: [...(v.verifying ? [] : ['verify late (verify_due)']), ...(v.waits ? [] : ['wait graph'])] }),
-        zero: push.length === 0 && v.verifying != null && v.waits != null,
+        // Without the wait graph the cycle and unowned cases are not measured, never 0.
+        ...(v.waits ? {} : { owed: ['wait graph'] }),
+        zero: push.length === 0 && v.waits != null,
       })
     },
     // Owed (task m_01M9557W4D): what delivery left to pay back, in one small card lighter than Items and Push today:

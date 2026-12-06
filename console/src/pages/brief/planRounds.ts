@@ -23,7 +23,9 @@ export type LedgerRound = {
   /** Each standard the round names, with its state now: its close conditions. */
   standard_states?: RoundCondition[]
   /** Other lines' items the round counts on (the round's includes), with their own state; not in its numbers. */
-  included?: { id: string; line: string; title: string; status?: string | null; reason?: string | null }[]
+  included?: { id: string; line: string; title: string; status?: string | null; reason?: string | null; delivery?: { delivered: boolean; delivered_at?: string; why?: string } }[]
+  /** Every item in it delivered (its rollup's items_delivered equals items_total), whatever its standards read. */
+  ready_to_close?: boolean
   /** Not in the ledger: a goal written with no round is drawn as one round, the whole goal (lineBlocks makes it). */
   implicit?: boolean
 }

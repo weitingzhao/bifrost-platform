@@ -112,7 +112,7 @@ export function auditView(spec: BriefSpec, src: BriefSources, now: number): Audi
   if (!withA.length) return { ...empty, reason: 'not measured: the ledger serves no acceptance per line' }
   const accepted = new Set(withA.flatMap(l => ids(l.a.accepted_ids)))
   const notAccepted = (xs: string[]) => xs.filter(x => !accepted.has(x))
-  const waiting = notAccepted(withA.flatMap(l => ids(l.a.shipped_verifying_ids)))
+  const waiting: string[] = notAccepted(withA.flatMap(l => ids(l.a.shipped_verifying_ids)))
   const overdue = notAccepted(withA.flatMap(l => ids(l.a.verify_overdue_ids)))
   const unasked = notAccepted(withA.flatMap(l => ids(l.a.shipped_unrequested_ids)))
   const missing: string[] = []
@@ -124,28 +124,22 @@ export function auditView(spec: BriefSpec, src: BriefSources, now: number): Audi
   let verdicts: AuditView['verdicts'] = null
   if (page) {
     const items = [...(page.items ?? []), ...(page.done?.recent ?? [])]
-    const byId = new Map(items.map(e => [e.id, e]))
     const itemHref = (id: string) => `#brief?b=plan-items&line=${enc(lineOfId(id))}&row=${enc(shortId(id))}`
-    // Judged partly or not met by its newest conclusion, not accepted since: short, like one past its due.
-    partly = items.filter(e => { const v = auditOf(e); return (v?.note === PARTLY || v?.note === NOT_MET) && !e.accepted_at && !accepted.has(e.id) && !overdue.includes(e.id) }).map(e => e.id)
-    for (const id of overdue) {
-      const e = byId.get(id)
-      out.push({ part: 'short', id, line: lineOfId(id), title: e?.title ?? null, what: e?.status_reason ?? null, at: (e as { verify_due?: string } | undefined)?.verify_due ?? null, href: itemHref(id) })
-    }
-    for (const id of partly) {
-      const e = byId.get(id)!
-      const v = auditOf(e)!
-      out.push({ part: 'short', id, line: lineOfId(id), title: e.title, what: `judged ${VERDICT_WORD[v.note!] ?? v.note}: what is missing is in the conclusion, not served here`, at: v.at ?? null, href: itemHref(id) })
-    }
-    const ver = new Map((page.verifying ?? []).map(v => [v.id, v]))
-    for (const id of waiting) {
-      const v = ver.get(id), e = byId.get(id)
-      out.push({ part: 'waiting', id, line: lineOfId(id), title: v?.title ?? e?.title ?? null, what: v?.reason ?? e?.status_reason ?? null, at: v?.verify_due ?? (e as { verify_due?: string } | undefined)?.verify_due ?? null, href: itemHref(id) })
-    }
-    for (const id of accepted) {
-      const e = byId.get(id)
-      out.push({ part: 'accepted', id, line: lineOfId(id), title: e?.title ?? null, what: null, at: e?.accepted_at ?? null, href: itemHref(id) })
-    }
+    // One line reads each item's verification as the ledger serves it (I37): only the delivered ones, grouped by its
+    // state; what falls short is the ledger's short_of word for word, the date its verify_due. Nothing inferred here.
+    const vs = items.filter(e => e.delivery?.delivered && e.verification).map(e => ({ e, v: e.verification! }))
+    const of = (...st: string[]) => vs.filter(x => st.includes(x.v.state))
+    const row = (part: AuditRow['part'], x: (typeof vs)[number], at: string | null): AuditRow => ({ part, id: x.e.id, line: lineOfId(x.e.id), title: x.e.title,
+      what: x.v.short_of?.length ? x.v.short_of.join(' · ') : null, at, href: itemHref(x.e.id) })
+    waiting.splice(0, waiting.length, ...of('verifying').map(x => x.e.id))
+    overdue.splice(0, overdue.length, ...of('overdue').map(x => x.e.id))
+    unasked.splice(0, unasked.length, ...of('none').map(x => x.e.id))
+    partly = of('short').map(x => x.e.id)
+    accepted.clear()
+    for (const x of of('accepted', 'met')) accepted.add(x.e.id)
+    for (const x of of('overdue', 'short')) out.push(row('short', x, x.v.verify_due ?? null))
+    for (const x of of('verifying')) out.push(row('waiting', x, x.v.verify_due ?? null))
+    for (const x of of('accepted', 'met')) out.push({ ...row('accepted', x, x.e.accepted_at ?? null), what: x.v.state === 'met' ? 'met by its reading; not accepted by the audit yet' : null })
     const recent = items.map(e => ({ e, v: auditOf(e) })).filter(x => x.v?.at && now - Date.parse(x.v.at) <= WEEK_MS)
     const n = (w: string) => recent.filter(x => x.v!.note === w).length
     const newest = recent.sort((a, b) => Date.parse(b.v!.at!) - Date.parse(a.v!.at!))[0]
