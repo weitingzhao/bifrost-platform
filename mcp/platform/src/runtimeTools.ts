@@ -489,10 +489,13 @@ export async function lawClause(clause: string, d: RuntimeDeps): Promise<unknown
   }
   return { clause: id, law: code, version: law.version, text, landing }
 }
-/** GET /owner-issues[?to=][&archived=1]: the Owner's complaints, pains and needs as issues (ISSUE-新). */
-export async function getOwnerIssues(input: { to?: string; archived?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  const q = [input.to ? `to=${id(input.to)}` : '', input.archived ? 'archived=1' : ''].filter(Boolean).join('&')
-  return note(await d.get(q ? `${BASE}/owner-issues?${q}` : `${BASE}/owner-issues`))
+/** GET /owner-issues: brief list fields unless full or issue (one issue whole); sort and limit cut the list. */
+export async function getOwnerIssues(input: { to?: string; archived?: boolean; issue?: string; sort?: 'last_at' | 'first_at' | 'times'; limit?: number; full?: boolean },
+  d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  const q = input.issue ? [`issue=${id(input.issue)}`] : [input.to ? `to=${id(input.to)}` : '', input.archived ? 'archived=1' : '',
+    input.sort ? `sort=${input.sort}` : '', input.limit ? `limit=${input.limit}` : '', input.full ? '' : 'brief=1']
+  const qs = q.filter(Boolean).join('&')
+  return note(await d.get(qs ? `${BASE}/owner-issues?${qs}` : `${BASE}/owner-issues`))
 }
 /** One issue as recorded (lawstore.OwnerIssue). */
 export interface OwnerIssueInput {
