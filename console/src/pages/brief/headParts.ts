@@ -19,14 +19,21 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
   const beside = blocks.flatMap(b => b.sections?.flatMap(s => s.agentNotes ?? []) ?? []).length
   const preset = spec.preset ? UI_PRESETS.find(p => p.id === spec.preset) : undefined
   const cardNames = cards?.cards.map(c => c.name) ?? []
-  const title = cards
-    ? `${cards.view.line} · ${preset ? preset.name.toLowerCase() : cardNames.join(' · ')}`
+  // Full forms the address names (b=plan-items) are on the page too: named after the cards, counted as the system's.
+  const fullNames = spec.full.map(id => UI_BLOCKS.find(b => b.id === id)?.name ?? id)
+  const planLine = cards?.view.line ?? spec.line
+  const title = cards || fullNames.length
+    ? `${planLine} · ${preset ? preset.name.toLowerCase() : [...cardNames, ...fullNames].join(' · ')}`
     : items.length === 1
       ? itemTitle(items[0]!)
       : items.length === 0
         ? 'Brief'
         : blocks.map(b => b.title).join(' · ')
-  const system = (cards?.cards.filter(c => c.source === 'system').length ?? 0) + blocks.length
+  // line-plan is counted when it is drawn as itself; built for the cards or drawn as other full forms' sections, the
+  // full forms count instead.
+  const viaFull = spec.full.some(id => id !== 'plan-items')
+  const drawn = blocks.filter(b => b.id !== 'line-plan' || (spec.planFull && !viaFull))
+  const system = (cards?.cards.filter(c => c.source === 'system').length ?? 0) + spec.full.filter(id => id !== 'plan-note').length + drawn.length
   const line = (cards?.cards.filter(c => c.source === 'line').length ?? 0) + notes + beside
   const tags: HeadTag[] = [
     { label: `${system} system`, title: `${system} block${system === 1 ? '' : 's'} of the system's numbers` },

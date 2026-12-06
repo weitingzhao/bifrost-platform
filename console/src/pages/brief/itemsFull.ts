@@ -41,7 +41,10 @@ export type ItemsFull = { open: number; total: number; others: number; counts: R
 const rowOf = (r: ItemRow): FullRow => {
   const i = r.item
   const flow = i?.flow ?? null
-  const last = flow ? `${flow.what}${flow.ago ? ` · ${flow.ago} ago` : ''}` : i?.changed ? `ledger changed ${i.changed}` : r.other ? `${r.other}'s item` : ''
+  const who = i?.activity?.who ?? null
+  // The record's own line names who; the row says who in its own column.
+  const what = flow ? (who ? flow.what.replace(`: ${who}`, '').replace(who, '').replace(/[:\s·]+$/, '') : flow.what) : ''
+  const last = flow ? `${what}${flow.ago ? ` ${flow.ago} ago` : ''}` : i?.changed ? `ledger changed ${i.changed}` : r.other ? `${r.other}'s item` : ''
   return {
     id: r.id, title: r.title, other: r.other && !i ? r.other : null,
     fromRound: i?.fromRound?.text ?? null,

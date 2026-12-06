@@ -151,3 +151,6 @@
 /* The preset plan's 14 cards fill rows 1-5 at 1440; All clear takes the free columns of the last row when it has
    some, so the page fits one 1440x900 screen (--clear-span, set by CardGrid for six columns). */
 @media (min-width: 1101px) { .cards .card-clear { grid-column: var(--clear-span, 1 / -1); } }
+
+/* A hero with nothing beside it (an address that asks for the conclusion's card alone) takes the row. */
+.cards:not(:has(> .card[data-size=list])) > .card[data-size=hero] { grid-column: 1 / -1; }
