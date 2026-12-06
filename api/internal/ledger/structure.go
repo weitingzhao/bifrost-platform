@@ -3,6 +3,7 @@ package ledger
 import (
 	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -27,6 +28,27 @@ type Structure struct {
 	// than one goal, each with when it was first written; a reader counts
 	// those after the date it cares about.
 	RoundsNotOneGoal []StructureRound `json:"rounds_not_one_goal"`
+	// WaitCycles are groups of open items that wait on one another round a
+	// cycle, by wait.on and delivered_by (an item delivered by another waits
+	// on it); each group sorted, the groups by their first id.
+	WaitCycles [][]string `json:"wait_cycles"`
+	// SeatWaitPairs are two lines each with an open item waiting on the
+	// other line (wait.on a seat or another line's item, delivered_by, a
+	// request on the Owner counts for owner): reported, not judged a cycle,
+	// since the items may be unrelated.
+	SeatWaitPairs []SeatWaitPair `json:"seat_wait_pairs"`
+	// WaitsUnowned are open items that wait on words alone: waiting_on with
+	// no wait (so no due time and no one to call) and no request. Nothing
+	// makes such a wait end.
+	WaitsUnowned StructureCount `json:"waits_unowned"`
+}
+
+// SeatWaitPair is two lines that wait on each other, and which items do.
+type SeatWaitPair struct {
+	Lines [2]string `json:"lines"`
+	// Items are the open items behind the two directions: Items[0] are the
+	// first line's items waiting on the second, Items[1] the other way.
+	Items [2][]string `json:"items"`
 }
 
 // StructureCount is how many entries, and which.
@@ -50,7 +72,8 @@ func (c *StructureCount) add(id string) {
 // structure reads the hierarchy's gaps from the ledger as it stands.
 func structure(latest map[string]Version, all map[string][]Version) Structure {
 	s := Structure{ItemsWithoutGoal: StructureCount{IDs: []string{}}, ItemsOutsideRoundGoal: StructureCount{IDs: []string{}},
-		ParentNotGoal: StructureCount{IDs: []string{}}, Dangling: StructureCount{IDs: []string{}}, RoundsNotOneGoal: []StructureRound{}}
+		ParentNotGoal: StructureCount{IDs: []string{}}, Dangling: StructureCount{IDs: []string{}}, RoundsNotOneGoal: []StructureRound{},
+		WaitsUnowned: StructureCount{IDs: []string{}}}
 	ids := make([]string, 0, len(latest))
 	for id := range latest {
 		ids = append(ids, id)
@@ -75,6 +98,16 @@ func structure(latest map[string]Version, all map[string][]Version) Structure {
 		}
 		switch v.Kind {
 		case KindItem:
+			if v.Wait != nil {
+				for _, o := range v.Wait.On {
+					if itemRE.MatchString(o) {
+						missing(o)
+					}
+				}
+			}
+			if v.WaitingOn != "" && v.Wait == nil && v.Request == "" {
+				s.WaitsUnowned.add(id)
+			}
 			if v.Parent == "" {
 				s.ItemsWithoutGoal.add(id)
 			}
@@ -102,5 +135,128 @@ func structure(latest map[string]Version, all map[string][]Version) Structure {
 			s.Dangling.add(id)
 		}
 	}
+	s.WaitCycles, s.SeatWaitPairs = waitGraph(latest, ids)
 	return s
+}
+
+// waitGraph joins the open items' waits into a graph: an item points at the
+// items its wait.on names and at those it is delivered by, and its line at
+// the seats those name. It answers the item cycles (Tarjan's strongly
+// connected components of more than one item, or an item on itself) and the
+// pairs of lines pointing at each other. ids come sorted.
+func waitGraph(latest map[string]Version, ids []string) ([][]string, []SeatWaitPair) {
+	open := func(id string) bool {
+		v, ok := latest[id]
+		return ok && v.Kind == KindItem && v.Dropped == "" && v.HandedTo == nil
+	}
+	next := map[string][]string{}
+	type lineEdge struct{ from, to string }
+	seatItems := map[lineEdge][]string{}
+	seat := func(from, to, item string) {
+		if from == to {
+			return
+		}
+		k := lineEdge{from, to}
+		if !slices.Contains(seatItems[k], item) {
+			seatItems[k] = append(seatItems[k], item)
+		}
+	}
+	for _, id := range ids {
+		if !open(id) {
+			continue
+		}
+		v := latest[id]
+		var on []string
+		if v.Wait != nil {
+			on = v.Wait.On
+		}
+		for _, o := range append(append([]string{}, on...), v.DeliveredBy...) {
+			if itemRE.MatchString(o) {
+				if open(o) {
+					next[id] = append(next[id], o)
+					seat(v.Line, latest[o].Line, id)
+				}
+				continue
+			}
+			seat(v.Line, o, id)
+		}
+		if v.Request != "" {
+			seat(v.Line, "owner", id)
+		}
+	}
+	// Tarjan, iterating ids in order so the answer is stable.
+	index, low, onStack := map[string]int{}, map[string]int{}, map[string]bool{}
+	var stack []string
+	var cycles [][]string
+	n := 0
+	var visit func(string)
+	visit = func(v string) {
+		index[v], low[v] = n, n
+		n++
+		stack = append(stack, v)
+		onStack[v] = true
+		for _, w := range next[v] {
+			if _, seen := index[w]; !seen {
+				visit(w)
+				low[v] = min(low[v], low[w])
+			} else if onStack[w] {
+				low[v] = min(low[v], index[w])
+			}
+		}
+		if low[v] != index[v] {
+			return
+		}
+		var comp []string
+		for {
+			w := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			onStack[w] = false
+			comp = append(comp, w)
+			if w == v {
+				break
+			}
+		}
+		if len(comp) > 1 || slices.Contains(next[v], v) {
+			sort.Slice(comp, func(i, j int) bool { return lineIDLess(comp[i], comp[j]) })
+			cycles = append(cycles, comp)
+		}
+	}
+	for _, id := range ids {
+		if _, seen := index[id]; !seen && len(next[id]) > 0 {
+			visit(id)
+		}
+	}
+	sort.Slice(cycles, func(i, j int) bool { return lineIDLess(cycles[i][0], cycles[j][0]) })
+	var pairs []SeatWaitPair
+	for k, items := range seatItems {
+		if k.from > k.to {
+			continue
+		}
+		back, ok := seatItems[lineEdge{k.to, k.from}]
+		if !ok {
+			continue
+		}
+		pairs = append(pairs, SeatWaitPair{Lines: [2]string{k.from, k.to}, Items: [2][]string{items, back}})
+	}
+	sort.Slice(pairs, func(i, j int) bool {
+		a, b := pairs[i].Lines, pairs[j].Lines
+		return a[0] < b[0] || a[0] == b[0] && a[1] < b[1]
+	})
+	if cycles == nil {
+		cycles = [][]string{}
+	}
+	if pairs == nil {
+		pairs = []SeatWaitPair{}
+	}
+	return cycles, pairs
+}
+
+// lineIDLess orders ids of several lines: by line, then as idLess does.
+func lineIDLess(a, b string) bool {
+	la, _, _ := strings.Cut(a, "/")
+	lb, _, _ := strings.Cut(b, "/")
+	if la != lb {
+		return la < lb
+	}
+	return idLess(a, b)
 }

@@ -150,6 +150,10 @@ type Wait struct {
 	Since      time.Time `json:"since"`
 	MaxMinutes int       `json:"max_minutes"`
 	EscalateTo string    `json:"escalate_to"`
+	// On names what the wait is on, so the ledger can join waits into a
+	// graph: items (<line>/I<n>, of any line) or seat ids (a line id, or
+	// owner). Optional; a wait without it is on its What alone.
+	On []string `json:"on,omitempty"`
 }
 
 // Handed is the line an item went to and when.
@@ -286,6 +290,16 @@ func (e Entry) check() error {
 	if w := e.Wait; w != nil && (strings.TrimSpace(w.What) == "" || w.Since.IsZero() || w.MaxMinutes < 1 || w.MaxMinutes > 43200 || strings.TrimSpace(w.EscalateTo) == "") {
 		return eventlog.Invalid("wait is {what, since, max_minutes 1..43200, escalate_to}")
 	}
+	if w := e.Wait; w != nil {
+		if len(w.On) > 20 {
+			return eventlog.Invalid("wait.on names at most 20 items or seats")
+		}
+		for _, o := range w.On {
+			if !itemRE.MatchString(o) && !lineRE.MatchString(o) || o == e.ID {
+				return eventlog.Invalid("wait.on names items (<line>/I<n>, not the item itself) or seat ids (a line id, or owner); %q is neither", o)
+			}
+		}
+	}
 	if h := e.HandedTo; h != nil && (!lineRE.MatchString(h.Line) || h.At.IsZero()) {
 		return eventlog.Invalid("handed_to is {line: a seat id, at}")
 	}
@@ -350,7 +364,11 @@ func (e Entry) body() map[string]any {
 	stamp("expected_by", e.ExpectedBy)
 	put("deferred_to", e.DeferredTo)
 	if w := e.Wait; w != nil {
-		b["wait"] = map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
+		wb := map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
+		if len(w.On) > 0 {
+			wb["on"] = w.On
+		}
+		b["wait"] = wb
 	}
 	if h := e.HandedTo; h != nil {
 		b["handed_to"] = map[string]any{"line": h.Line, "at": h.At.UTC().Format(time.RFC3339)}
@@ -620,6 +638,16 @@ func fromRow(r eventlog.Row) Version {
 	sv := func(m map[string]any, k string) string { s, _ := m[k].(string); return s }
 	if w := obj("wait"); w != nil {
 		v.Wait = &Wait{What: sv(w, "what"), Since: at(w, "since"), MaxMinutes: int(num(w, "max_minutes")), EscalateTo: sv(w, "escalate_to")}
+		switch on := w["on"].(type) {
+		case []string:
+			v.Wait.On = append([]string(nil), on...)
+		case []any:
+			for _, o := range on {
+				if s, ok := o.(string); ok {
+					v.Wait.On = append(v.Wait.On, s)
+				}
+			}
+		}
 	}
 	if h := obj("handed_to"); h != nil {
 		v.HandedTo = &Handed{Line: sv(h, "line"), At: at(h, "at")}
