@@ -21,7 +21,7 @@ const LawScanDefinitionVersion = "3"
 // itself: blocks drawn inside a
 // block of a lower data layer, blocks with no layer, and blocks drawn after
 // a block of a lower layer in a product's order.
-var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order"}
+var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order"}
 
 // lawFlowScans count hits on the commits that entered main in a span (git
 // log --since/--until); the others count what main's head holds.
@@ -34,10 +34,19 @@ func lawScanWhat(scan string) string {
 		return "A record counts the hits on the commits that entered main in the span the scanner read. A record that names its span (since, until) is placed by since, so window D counts the commits of D; one that does not is placed by checked_at, and the daily run after Chicago midnight reads the Chicago day before, so there window D counts the commits of D-1. A flow: days add up." + rerun
 	}
 	stock := "A record counts what main's head held when the scanner ran (checked_at); the daily run after Chicago midnight reads main as it stood at the end of the day before, so window D shows main at the end of D-1. A stock: days do not add up."
+	if what, ok := infraScanWhat[scan]; ok {
+		return what + " " + stock
+	}
 	if what, ok := uiScanWhat[scan]; ok {
 		return what + " Read at each repository's universe commit (laws-checkup); one record per repository, by_repo names each and the value is their sum; a repository the job could not read sends no record. " + stock
 	}
 	return stock
+}
+
+// infraScanWhat says what an infra scripts/laws/ scan counts, where its name
+// does not say it; the unit is count.
+var infraScanWhat = map[string]string{
+	"owner_law": "residual_scan's owner_law.drift: rows of agent-config/OWNER_LAW.md marked landed whose file or section they name is no longer there.",
 }
 
 // uiScanWhat says what each ZONE-2 count of scripts/ui-blocks/scan.py

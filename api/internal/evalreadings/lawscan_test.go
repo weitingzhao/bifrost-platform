@@ -58,7 +58,7 @@ func TestLawScanReadings(t *testing.T) {
 	if o := by["law_scan_origin"]; o.Status != StatusOK || *o.Value != 0 {
 		t.Fatalf("a scan that found nothing is 0, measured: %+v", o)
 	}
-	for _, name := range []string{"law_scan_label", "law_scan_clause_refs", "law_scan_words"} {
+	for _, name := range []string{"law_scan_label", "law_scan_clause_refs", "law_scan_words", "law_scan_owner_law"} {
 		if r := by[name]; r.Status != StatusUnmeasured || r.Value != nil || r.Note == "" {
 			t.Fatalf("%s with no record is unmeasured: %+v", name, r)
 		}
@@ -70,7 +70,7 @@ func TestLawScanReadings(t *testing.T) {
 // first fix called origin and label a state of main: they count a day's
 // commits (git log --since/--until), the other three main's head.
 func TestLawScanDefinitionSaysWhatItCounts(t *testing.T) {
-	for scan, want := range map[string]string{"origin": "commits of D-1", "label": "commits of D-1", "debt": "A stock", "clause_refs": "A stock", "words": "A stock", "ui_api_direct": "A stock"} {
+	for scan, want := range map[string]string{"origin": "commits of D-1", "label": "commits of D-1", "debt": "A stock", "clause_refs": "A stock", "words": "A stock", "owner_law": "A stock", "ui_api_direct": "A stock"} {
 		if got := lawScanWhat(scan); !strings.Contains(got, want) {
 			t.Fatalf("%s: %q lacks %q", scan, got, want)
 		}
