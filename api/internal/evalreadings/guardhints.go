@@ -8,7 +8,7 @@ import (
 
 // GuardHintsDefinitionVersion is the version of guard_hints and
 // progress_reply_no_brief_ratio.
-const GuardHintsDefinitionVersion = "1"
+const GuardHintsDefinitionVersion = "2"
 
 // The hint kinds progress-ask-hint.py gives after a progress question: the
 // reply before it named a #brief address or did not.
@@ -75,7 +75,7 @@ func (s ledgerSource) guardHintReadings(w Window) ([]Reading, error) {
 	hd := def(src, "distinct (hint, session, host, hinted_at) placed by hinted_at (by posting time when it names none) in the window, session not \"-\" or \"s\"; one row per hint kind recorded before the window's end, labels.hint the hook's kind")
 	hd.Version, hd.Code = GuardHintsDefinitionVersion, "api/internal/evalreadings/guardhints.go"
 	rd := lineDef(src+" and owner_said's transcript-to-thread pairs",
-		hintReplyNoBrief+" / ("+hintReplyBrief+" + "+hintReplyNoBrief+") in the window, counted as guard_hints counts them; too_few under "+fmt.Sprint(RatioMinSamples)+" replies; one row in all and one per roster domain of the replying session's thread")
+		hintReplyNoBrief+" / ("+hintReplyBrief+" + "+hintReplyNoBrief+") in the window, counted as guard_hints counts them; too_few under "+fmt.Sprint(RatioMinSamples)+" replies; one row in all and one per roster domain of the replying session's thread (the hint's session when it is a local_ thread, else the thread its transcript pairs with)")
 	rd.Version, rd.Code = GuardHintsDefinitionVersion, "api/internal/evalreadings/guardhints.go"
 
 	seen, in, err := s.guardHintRows(w)
@@ -115,7 +115,13 @@ func (s ledgerSource) guardHintReadings(w Window) ([]Reading, error) {
 		if h.kind != hintReplyBrief && h.kind != hintReplyNoBrief {
 			continue
 		}
-		dom := s.domain(threads[h.session])
+		// Hooks send the host's session id (local_...), which is the
+		// thread itself; a transcript id goes through the pairs.
+		thread := threads[h.session]
+		if thread == "" && strings.HasPrefix(h.session, "local_") {
+			thread = h.session
+		}
+		dom := s.domain(thread)
 		p := byDomain[dom]
 		p.all++
 		total.all++

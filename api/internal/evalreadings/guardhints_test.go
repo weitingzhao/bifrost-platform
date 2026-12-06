@@ -28,6 +28,9 @@ func TestGuardHintReadings(t *testing.T) {
 		h(hintReplyNoBrief, "t2", in.Add(3*time.Minute)),
 		h(hintReplyBrief, "t2", in.Add(4*time.Minute)),
 		h(hintReplyBrief, "t3", in.Add(5*time.Minute)),
+		// 12-06: hooks send local_ thread ids, not transcript ids; all six
+		// replies of 12-05 read domain unknown before the readout took them as threads.
+		h(hintReplyNoBrief, "local_s", in.Add(6*time.Minute)),
 		h(hintReplyNoBrief, "-", in),                     // a self-test
 		h("progress-asked", "t1", day.To.Add(time.Hour)), // only after the window
 		row("guard.hint.recorded", in, map[string]any{"hint": "ledger-wait-overdue", "session": "t2"}),
@@ -42,7 +45,9 @@ func TestGuardHintReadings(t *testing.T) {
 		transcripts: func() (map[string]string, error) {
 			return map[string]string{"t1": "thread:a", "t2": "thread:a", "t3": "thread:b"}, nil
 		},
-		domainOf: func(thread string) string { return map[string]string{"a": "ui", "b": "plan"}[thread] },
+		domainOf: func(thread string) string {
+			return map[string]string{"a": "ui", "b": "plan", "local_s": "station"}[thread]
+		},
 	}
 	rs, err := src.guardHintReadings(day)
 	if err != nil {
@@ -60,7 +65,7 @@ func TestGuardHintReadings(t *testing.T) {
 			t.Fatalf("unexpected %s", r.Name)
 		}
 	}
-	want := map[string]float64{"ledger-unchanged": 0, "ledger-wait-overdue": 1, hintReplyNoBrief: 3, hintReplyBrief: 3}
+	want := map[string]float64{"ledger-unchanged": 0, "ledger-wait-overdue": 1, hintReplyNoBrief: 4, hintReplyBrief: 3}
 	if len(hints) != len(want) {
 		t.Fatalf("kinds: %v", hints)
 	}
@@ -72,8 +77,11 @@ func TestGuardHintReadings(t *testing.T) {
 	if _, ok := hints["progress-asked"]; ok {
 		t.Fatal("a kind first recorded after the window has no row")
 	}
-	if r := ratios[""]; r.Status != StatusOK || *r.Value != 0.5 || r.Samples != 6 {
-		t.Fatalf("in all, 3 of 6: %+v", r)
+	if r := ratios[""]; r.Status != StatusOK || r.Note != "4 of 7 replies named no #brief address" || r.Samples != 7 {
+		t.Fatalf("in all, 4 of 7: %+v", r)
+	}
+	if r := ratios["station"]; r.Samples != 1 {
+		t.Fatalf("a local_ session is its own thread: %+v", r)
 	}
 	if r := ratios["ui"]; r.Status != StatusOK || *r.Value != 0.6 {
 		t.Fatalf("ui, 3 of 5: %+v", r)
