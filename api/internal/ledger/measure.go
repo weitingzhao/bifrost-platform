@@ -52,15 +52,30 @@ func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest
 	now := rt.now()
 	for _, s := range standards {
 		sv, ok := latest[s]
-		if !ok || sv.Kind != KindStandard || sv.Reading == nil {
+		if !ok || sv.Kind != KindStandard {
+			continue
+		}
+		// A standard with no reading gates only when its line dated it
+		// (expected_by or verify_after): then the audit's conclusion on it
+		// stands for the reading (m_01M94XJDZMXVD7YG69WJF54CN1, gap 1).
+		dated := sv.ExpectedBy != nil || sv.VerifyAfter != ""
+		if sv.Reading == nil && !dated {
 			continue
 		}
 		rv, seen := cache[s]
 		if !seen {
-			rv = rt.reading(ctx, sv.Reading)
+			if sv.Reading != nil {
+				rv = rt.reading(ctx, sv.Reading)
+			} else {
+				rv = rt.byAudit(ctx, s)
+			}
 			cache[s] = rv
 		}
-		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "reading", Ref: s, Note: rv.Status + ": " + rv.Reason})
+		kind := "reading"
+		if sv.Reading == nil {
+			kind = "audit"
+		}
+		st.Evidence = append(st.Evidence, EvidenceRef{Kind: kind, Ref: s, Note: rv.Status + ": " + rv.Reason})
 		if rv.Status != StateOK {
 			short = append(short, fmt.Sprintf("%s %s (%s)", s, rv.Status, rv.Reason))
 			var by *time.Time
@@ -93,6 +108,19 @@ func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest
 	}
 	st.Status, st.Stage = StatePending, StageShippedVerifying
 	st.Reason += "; shipped, verifying: landing waits on the reading of " + strings.Join(short, ", ")
+}
+
+// byAudit reads a standard with no reading as the audit concluded on it:
+// 达到 ok, 部分 or 没达到 warn, nothing yet unknown.
+func (rt Routes) byAudit(ctx context.Context, id string) *ReadingView {
+	var v Verdict
+	audited := false
+	if rt.Evidence.Audit != nil {
+		v, audited, _ = rt.Evidence.Audit(ctx, id)
+	}
+	var st RoundStandard
+	standardByAudit(&st, v, audited)
+	return &ReadingView{Status: st.Status, Reason: st.Reason}
 }
 
 // sharedWork are the item's Work ids that another open item of the same line

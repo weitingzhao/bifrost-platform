@@ -579,7 +579,7 @@ export async function getMemories(
 type LedgerItem = {
   id?: string; kind?: string; title?: string; status?: string; status_reason?: string; work?: string[]
   waiting_on?: string; wait?: { what?: string; escalate_to?: string }; handed_to?: { line?: string }; line?: string; changed_at?: string
-  round?: string
+  round?: string; stage?: string; verify_due?: string
 }
 
 /** One open item in a few fields: what it is, its state and why, its work keys, whom it waits on, when it last changed. */
@@ -591,6 +591,8 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
   if (i.handed_to?.line) out.handed_to = i.handed_to.line
   if (i.line) out.from_line = i.line
   if (i.round) out.round = i.round
+  if (i.stage) out.stage = i.stage
+  if (i.verify_due) out.verify_due = i.verify_due
   if (i.changed_at) out.changed_at = i.changed_at
   return out
 }
@@ -623,6 +625,8 @@ export function ledgerOpenOnly(page: Record<string, unknown>): Record<string, un
   const candidates = Array.isArray(page.candidates) ? page.candidates.length : undefined
   return {
     id: page.id, goal: page.goal, rollup: page.rollup, ...(rounds ? { rounds, candidates } : {}),
+    // Item 8 of m_01M94SPH: the shipped items verifying by time are listed whole (a few fields each) under open_only too.
+    ...(Array.isArray(page.verifying) ? { verifying: page.verifying } : {}),
     items: list('items').map(itemBrief), handed_in: list('handed_in').map(itemBrief), handed_out: list('handed_out').map(itemBrief),
     done: done?.count ?? 0, refs: list('refs').length, liveness: page.liveness,
     left_out: 'goals, standards, decided, item text and evidence: get_ledger without open_only, or get_ledger_entry id=<line>/<entry>',

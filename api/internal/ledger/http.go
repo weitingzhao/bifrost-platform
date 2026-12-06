@@ -919,6 +919,13 @@ func underGoal(d LineDetail, goal, line string, latest map[string]Version) LineD
 	}
 	d.Standards = std
 	d.Items, d.Decided, d.HandedOut = keep(d.Items), keep(d.Decided), keep(d.HandedOut)
+	vs := []VerifyingView{}
+	for _, v := range d.Verifying {
+		if under(v.ID) {
+			vs = append(vs, v)
+		}
+	}
+	d.Verifying = vs
 	d.Done.Recent = keep(d.Done.Recent)
 	d.Done.every = keep(d.Done.every)
 	d.Done.Count = d.Rollup.ItemsDone

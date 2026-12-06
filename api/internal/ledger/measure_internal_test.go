@@ -304,3 +304,52 @@ func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 		t.Errorf("7d refused: %v", err)
 	}
 }
+
+// Origin 2026-12-05: 10-cockpit/I12 cites S5, a standard with no reading
+// that the audit judges on 12-11; with every commit live it read ok and
+// folded into done (UI chief of staff, gap 1 of
+// m_01M94XJDZMXVD7YG69WJF54CN1). A standard the line dated (expected_by or
+// verify_after) gates its items by the audit's conclusion: none yet or
+// short reads shipped_verifying, past the date warn, 达到 ok. Negative
+// control: an undated standard with no reading gates nothing, as before.
+func TestADatedStandardWithNoReadingGatesByTheAudit(t *testing.T) {
+	shipped := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	now := shipped.Add(time.Hour)
+	verdicts := map[string]Verdict{}
+	rt := Routes{Evidence: Evidence{
+		Now: func() time.Time { return now },
+		Audit: func(_ context.Context, id string) (Verdict, bool, error) {
+			v, ok := verdicts[id]
+			return v, ok, nil
+		},
+	}}
+	due := time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
+	latest := map[string]Version{
+		"l/S5": {Entry: Entry{ID: "l/S5", Line: "l", Kind: KindStandard, Title: "s", ExpectedBy: &due}},
+		"l/S6": {Entry: Entry{ID: "l/S6", Line: "l", Kind: KindStandard, Title: "undated"}},
+	}
+	commits := []Commit{{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true, ProdAt: shipped}}
+	ctx := context.Background()
+	read := func(std string) State {
+		item := Entry{ID: "l/I12", Line: "l", Kind: KindItem, Work: []string{"W-1"}, Standards: []string{std}}
+		st := rt.state(ctx, item, commits)
+		rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+		return st
+	}
+
+	if st := read("l/S5"); st.Status != StatePending || st.Stage != StageShippedVerifying || st.VerifyDue == nil || !st.VerifyDue.Equal(due) {
+		t.Fatalf("not audited yet: %s/%s due %v %q, want verifying due %v", st.Status, st.Stage, st.VerifyDue, st.Reason, due)
+	}
+	if st := read("l/S6"); st.Status != StateOK {
+		t.Fatalf("undated, no reading: %s %q, want ok as before", st.Status, st.Reason)
+	}
+	verdicts["l/S5"] = Verdict{Verdict: auditReached, At: now}
+	if st := read("l/S5"); st.Status != StateOK {
+		t.Fatalf("audit 达到: %s %q, want ok", st.Status, st.Reason)
+	}
+	verdicts["l/S5"] = Verdict{Verdict: auditPartly, At: now}
+	now = due.Add(time.Hour)
+	if st := read("l/S5"); st.Status != StateWarn {
+		t.Fatalf("audit 部分 past expected_by: %s %q, want warn", st.Status, st.Reason)
+	}
+}
