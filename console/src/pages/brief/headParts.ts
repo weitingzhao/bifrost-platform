@@ -23,7 +23,8 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
   const fullNames = spec.full.map(id => UI_BLOCKS.find(b => b.id === id)?.name ?? id)
   const planLine = cards?.view?.line ?? spec.line
   const title = cards || fullNames.length
-    ? `${planLine} · ${preset ? preset.name.toLowerCase() : [...cardNames, ...fullNames].join(' · ')}`
+    // A station preset reads no line: without line= in the address the head said "null · station" (PROD 12-06).
+    ? [planLine, preset ? preset.name.toLowerCase() : [...cardNames, ...fullNames].join(' · ')].filter(Boolean).join(' · ')
     : items.length === 1
       ? itemTitle(items[0]!)
       : items.length === 0

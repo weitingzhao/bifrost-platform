@@ -3,6 +3,7 @@ import { parseBriefHash, briefHash } from '../briefSpec'
 import { buildBlocks, type BriefSources } from '../briefModel'
 import { briefCards, blocksBesideCards } from '../briefCards'
 import type { HandedTask } from '../handedOut'
+import { headParts } from '../headParts'
 
 // 2026-12-05, task m_01M942Z29H (the station's page, station-page-spec v1): five blocks of the station's own and four
 // services blocks, each as a card, read from the desk's tasks, every thread's unread mail, the roster and the hints.
@@ -45,6 +46,14 @@ describe('the station page', () => {
     expect(cards?.cards.map(c => c.id)).toEqual(spec.cards)
     // The address names the preset only: the blocks built to work the cards out are not written back.
     expect(briefHash(spec)).toBe('#brief?preset=station&line=11-station')
+  })
+
+  // 2026-12-06, PROD check of 5234d897: an address without line= titled the page "null · station".
+  it('the head names the preset alone when the address names no line', () => {
+    const { spec, built, cards } = cardsOf('#brief?preset=station')
+    expect(headParts(spec, built, cards).title).not.toContain('null')
+    const named = cardsOf('#brief?preset=station&line=11-station')
+    expect(headParts(named.spec, named.built, named.cards).title).toBe('11-station · station')
   })
 
   it('the desk counts open tasks and the station thread\'s unread letters; a queued task past 30 min is the exception', () => {

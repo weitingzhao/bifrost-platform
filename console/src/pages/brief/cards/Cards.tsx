@@ -195,7 +195,7 @@ export function Chart({ chart }: { chart: CardChart | null }) {
     case 'segments': return (
       <div className="card-parts">
         <Segments parts={chart.parts} {...(chart.tall ? { tall: true } : {})} />
-        <div className="card-parts-legend">{chart.parts.map(p => <span key={p.label} data-s={p.key} title={p.title}>{p.label} <b>{p.value}</b></span>)}</div>
+        <div className="card-parts-legend">{chart.parts.map(p => <span key={p.label} data-s={p.key} title={p.title} {...(p.value === 0 ? { 'data-zero': '' } : {})}>{p.label} <b>{p.value}</b></span>)}</div>
       </div>
     )
     case 'cells': return <Cells chart={chart} />
