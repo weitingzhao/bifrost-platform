@@ -243,9 +243,10 @@ function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
 function Hero({ c }: { c: CardSummary }) {
   // A hero with no second chart takes one row: its bar, legend and exceptions sit beside the number, so no half of the
   // card stands empty (design review 12-06, the station's conclusion card). With a second chart or a table it keeps two
-  // rows; a table of more than three rows takes a third (pm-view v6: Closes when, a row per standard).
+  // rows; a table that with the side lines does not fit two rows takes a third, so no row of it is cut (pm-view v6:
+  // Closes when, a row per standard; PROD 12-06 00:00 CT: three standards and four side lines cut the totals line).
   const flat = !c.second && !c.table
-  const tall = (c.table?.rows.length ?? 0) > 3
+  const tall = (c.table?.rows.length ?? 0) > 3 || (c.table?.rows.length ?? 0) + (c.side?.length ?? 0) + (c.lines?.length ?? 0) > 8
   const body = (
     <>
       <Chart chart={c.chart} />

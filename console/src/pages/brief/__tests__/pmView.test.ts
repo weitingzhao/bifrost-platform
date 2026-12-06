@@ -1,4 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { CardGrid } from '../cards/Cards'
 import { type LedgerEntry, type LedgerLine, linePlanBlock } from '../lineBlocks'
 import { fullAddress } from '../briefCards'
 import { planCards } from '../planCards'
@@ -118,5 +121,17 @@ describe('pm-view: the round condition fields', () => {
     expect(s5.cells[3].text.startsWith('I52 +')).toBe(true)
     expect(c.side!.join(' ')).toContain('standards expected Dec 8')
     expect(c.owed).not.toContain('standard.expected_by')
+  })
+})
+
+// PROD 2026-12-06 00:00 CT, 10-cockpit R3: three standards, four side lines and two lines cut the card's last lines at
+// two rows; it takes a third. Control: the fixture's two standards fit two rows.
+describe('pm-view: Closes when keeps every line on the card', () => {
+  it('takes a third row only when the table and its lines do not fit two', () => {
+    const c = byId(cards(base(served())), 'plan-conclusion')
+    const html = (x: typeof c) => renderToStaticMarkup(createElement(CardGrid, { cards: [x] }))
+    expect(html(c)).not.toContain('data-tall')
+    const more = { ...c, side: [...c.side!, 'a', 'b', 'c', 'd'] }
+    expect(html(more)).toContain('data-tall')
   })
 })
