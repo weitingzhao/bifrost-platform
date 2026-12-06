@@ -2,7 +2,9 @@ package ledger
 
 import (
 	"context"
+	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -70,8 +72,13 @@ type GitopsReach struct {
 	paths    func(ctx context.Context, repo, rev, path string, since time.Time) (map[string][]string, bool, error)
 	ancestor func(ctx context.Context, repo, older, newer string) (bool, error)
 
+	// file reads a file at a revision (the overlay's kustomization.yaml);
+	// nil until Files sets it, and then only the source path counts.
+	file func(ctx context.Context, repo, ref, path string) (string, bool, error)
+
 	mu    sync.Mutex
 	lists map[string]pathList // repo@path -> the list for the newest revision read
+	bases map[string]appBases // repo@source path -> the dirs its kustomization names
 	anc   map[string]bool     // repo@older@newer -> answer
 	busy  atomic.Bool
 	last  atomic.Int64 // unix seconds of the newest pass
@@ -84,16 +91,59 @@ func NewGitopsReach(apps func(context.Context) []SyncedApp,
 	paths func(context.Context, string, string, string, time.Time) (map[string][]string, bool, error),
 	ancestor func(context.Context, string, string, string) (bool, error)) *GitopsReach {
 	return &GitopsReach{apps: apps, paths: paths, ancestor: ancestor,
-		lists: map[string]pathList{}, anc: map[string]bool{}}
+		lists: map[string]pathList{}, anc: map[string]bool{}, bases: map[string]appBases{}}
+}
+
+// Files lets the reach read an application's kustomization.yaml, so the
+// directories it builds from (../../base-platform, ../../components/...)
+// count as the application's own (2026-12-05, Foundation's I6 and I23:
+// infra commits under k8s/base-platform/ and commits changing both
+// platform overlays read "not on PROD" after Argo applied them).
+func (g *GitopsReach) Files(file func(ctx context.Context, repo, ref, path string) (string, bool, error)) {
+	if g != nil {
+		g.file = file
+	}
+}
+
+// appBases is the directories an application's kustomization names, as
+// read at a revision.
+type appBases struct {
+	rev  string
+	dirs []string
+}
+
+var kustomizeRef = regexp.MustCompile(`^\s*-\s*((?:\.\./)+[A-Za-z0-9._/-]+?)/?\s*$`)
+
+// kustomizeDirs is the directories a kustomization.yaml at dir names by a
+// relative path that leaves dir (resources, components, bases), cleaned and
+// relative to the repository root. One level: a base's own references are
+// not followed.
+func kustomizeDirs(dir, body string) []string {
+	var out []string
+	for _, line := range strings.Split(body, "\n") {
+		m := kustomizeRef.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		p := path.Clean(path.Join(dir, m[1]))
+		if p == "." || strings.HasPrefix(p, "..") || slices.Contains(out, p) {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // reachFacts is what one application of the rules reads: the PROD
 // auto-synced applications of the infra repository and the cached answers.
 type reachFacts struct {
 	apps []SyncedApp
-	// under is the commits app's synced revision has under its path, with
-	// their files; ok is false until that list is read.
-	under    func(app SyncedApp) (commits map[string][]string, ok bool)
+	// under is the commits rev has under dir, with their files; ok is
+	// false until that list is read.
+	under func(dir, rev string) (commits map[string][]string, ok bool)
+	// bases is the directories app's kustomization names besides its path;
+	// ok is false until read (or when files cannot be read: then nil, true).
+	bases    func(app SyncedApp) (dirs []string, ok bool)
 	ancestor func(repo, older, newer string) (answer, ok bool)
 }
 
@@ -116,8 +166,8 @@ func applyGitopsReach(commits []Commit, f reachFacts) []reachRead {
 		at[c.Repo+"@"+c.SHA] = c.At
 	}
 	sort.SliceStable(want, func(i, j int) bool {
-		if (want[i].kind == "path") != (want[j].kind == "path") {
-			return want[i].kind == "path"
+		if wi, wj := want[i].kind != "ancestor", want[j].kind != "ancestor"; wi != wj {
+			return wi
 		}
 		return at[want[i].repo+"@"+want[i].sha].After(at[want[j].repo+"@"+want[j].sha])
 	})
@@ -126,34 +176,62 @@ func applyGitopsReach(commits []Commit, f reachFacts) []reachRead {
 
 func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 	var apps []SyncedApp
+	var auto []string // every path an infra application syncs on its own, any environment
 	for _, a := range f.apps {
-		if a.Prod && a.AutomatedSync && a.Revision != "" && a.SourcePath != "" && repoOfURL(a.SourceRepo) == reachInfraRepo {
+		if !a.AutomatedSync || a.SourcePath == "" || repoOfURL(a.SourceRepo) != reachInfraRepo {
+			continue
+		}
+		auto = append(auto, a.SourcePath)
+		if a.Prod && a.Revision != "" {
 			apps = append(apps, a)
 		}
 	}
 	if len(apps) == 0 {
 		return nil
 	}
+	under := func(p string, dirs []string) bool {
+		for _, d := range dirs {
+			if strings.HasPrefix(p, strings.TrimSuffix(d, "/")+"/") {
+				return true
+			}
+		}
+		return false
+	}
 	// applied says whether an application's synced revision has the commit
-	// and every file it changes is under that application's path; read is
-	// false while a list it needs is not read yet.
+	// under a directory it builds from (its path or a directory its
+	// kustomization names) and every file the commit changes is under one
+	// of those or under a path another application syncs on its own (a
+	// commit changing the PROD and STG overlays together); read is false
+	// while a list it needs is not read yet.
 	applied := func(sha string) (yes, read bool) {
 		read = true
 		for _, a := range apps {
-			list, ok := f.under(a)
-			if !ok {
-				want = append(want, reachRead{kind: "path", repo: reachInfraRepo, sha: a.SourcePath, newer: a.Revision})
+			dirs := []string{a.SourcePath}
+			if b, ok := f.bases(a); ok {
+				dirs = append(dirs, b...)
+			} else {
+				want = append(want, reachRead{kind: "kustomize", repo: reachInfraRepo, sha: a.SourcePath, newer: a.Revision})
 				read = false
+			}
+			var files []string
+			for _, d := range dirs {
+				list, ok := f.under(d, a.Revision)
+				if !ok {
+					want = append(want, reachRead{kind: "path", repo: reachInfraRepo, sha: d, newer: a.Revision})
+					read = false
+					continue
+				}
+				if fs := list[sha]; len(fs) > 0 {
+					files = fs
+				}
+			}
+			if len(files) == 0 {
 				continue
 			}
-			files, in := list[sha]
-			if !in || len(files) == 0 {
-				continue
-			}
-			prefix := strings.TrimSuffix(a.SourcePath, "/") + "/"
+			allowed := append(append([]string{}, dirs...), auto...)
 			all := true
 			for _, p := range files {
-				if !strings.HasPrefix(p, prefix) {
+				if !under(p, allowed) {
 					all = false
 					break
 				}
@@ -241,8 +319,9 @@ func mainSHA(c Commit) string {
 	return c.SHA
 }
 
-// reachRead is one Gitea read a rule was missing: a path list (sha holds the
-// path, newer the revision) or an engine ancestry.
+// reachRead is one Gitea read a rule was missing: a path list or an
+// application's kustomization (sha holds the path, newer the revision) or an
+// engine ancestry.
 type reachRead struct{ kind, repo, sha, newer string }
 
 // repoOfURL is the repository name of a clone URL (".../bifrost-trade-infra.git").
@@ -266,9 +345,16 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 	g.mu.Lock()
 	want := applyGitopsReach(commits, reachFacts{
 		apps: apps,
-		under: func(a SyncedApp) (map[string][]string, bool) {
-			l, ok := g.lists[reachInfraRepo+"@"+a.SourcePath]
-			return l.commits, ok && l.rev == a.Revision
+		under: func(dir, rev string) (map[string][]string, bool) {
+			l, ok := g.lists[reachInfraRepo+"@"+dir]
+			return l.commits, ok && l.rev == rev
+		},
+		bases: func(a SyncedApp) ([]string, bool) {
+			if g.file == nil {
+				return nil, true
+			}
+			b, ok := g.bases[reachInfraRepo+"@"+a.SourcePath]
+			return b.dirs, ok && b.rev == a.Revision
 		},
 		ancestor: func(repo, older, newer string) (bool, bool) {
 			yes, ok := g.anc[repo+"@"+older+"@"+newer]
@@ -299,6 +385,18 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 				}
 				g.mu.Lock()
 				g.lists[r.repo+"@"+r.sha] = pathList{rev: r.newer, commits: list}
+				g.mu.Unlock()
+			case "kustomize":
+				body, found, err := g.file(bctx, r.repo, r.newer, strings.TrimSuffix(r.sha, "/")+"/kustomization.yaml")
+				if err != nil {
+					continue
+				}
+				var dirs []string
+				if found {
+					dirs = kustomizeDirs(strings.TrimSuffix(r.sha, "/"), body)
+				}
+				g.mu.Lock()
+				g.bases[r.repo+"@"+r.sha] = appBases{rev: r.newer, dirs: dirs}
 				g.mu.Unlock()
 			case "ancestor":
 				yes, err := g.ancestor(bctx, r.repo, r.sha, r.newer)

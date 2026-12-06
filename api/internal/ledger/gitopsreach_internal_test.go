@@ -23,14 +23,24 @@ var reachApps = []SyncedApp{
 type reachFake struct {
 	lists map[string]map[string][]string // path@revision -> the commits it has under the path, with their files
 	anc   map[string]bool                // repo@older@newer
+	// bases is an app's kustomization dirs by path@revision; nil: files
+	// are not read (only the source path counts).
+	bases map[string][]string
 }
 
 func (f reachFake) facts(apps []SyncedApp) reachFacts {
 	return reachFacts{
 		apps: apps,
-		under: func(a SyncedApp) (map[string][]string, bool) {
-			l, ok := f.lists[a.SourcePath+"@"+a.Revision]
+		under: func(dir, rev string) (map[string][]string, bool) {
+			l, ok := f.lists[dir+"@"+rev]
 			return l, ok
+		},
+		bases: func(a SyncedApp) ([]string, bool) {
+			if f.bases == nil {
+				return nil, true
+			}
+			b, ok := f.bases[a.SourcePath+"@"+a.Revision]
+			return b, ok
 		},
 		ancestor: func(repo, older, newer string) (bool, bool) {
 			yes, ok := f.anc[repo+"@"+older+"@"+newer]
@@ -186,5 +196,66 @@ func TestGitopsReachEnginePinOfAnUnkeptCommit(t *testing.T) {
 	}
 	if !commits[2].ProdAt.IsZero() {
 		t.Fatalf("an engine commit after the pin must stay not live: %v", commits[2].ProdAt)
+	}
+}
+
+// 2026-12-05, Foundation (m_01M93TQGJBHJ5CD90CQGEG4XH2): infra f9d130ee
+// changed k8s/base-platform/manifest.yaml, which the platform-prod overlay
+// builds from, and 080b4a6b changed both platform overlays' clusters.yaml;
+// Argo applied both, the ledger read them not on PROD.
+func TestGitopsReachKustomizeBasesAndBothOverlays(t *testing.T) {
+	t0 := time.Date(2026, 12, 5, 1, 0, 0, 0, time.UTC)
+	apps := append([]SyncedApp{{Prod: false, AutomatedSync: true,
+		SourceRepo: "http://gitea/bifrost/bifrost-trade-infra.git", SourcePath: "k8s/overlays/platform-stg", Revision: "r9"}}, reachApps...)
+	commits := []Commit{
+		{Repo: "bifrost-trade-infra", SHA: "b1", At: t0, Landed: true}, // base-platform only
+		{Repo: "bifrost-trade-infra", SHA: "b2", At: t0, Landed: true}, // both overlays
+		{Repo: "bifrost-trade-infra", SHA: "b3", At: t0, Landed: true}, // platform-prod and a path nothing syncs on its own
+		{Repo: "bifrost-trade-infra", SHA: "b4", At: t0, Landed: true}, // platform-stg only: no PROD reach
+	}
+	lists := map[string]map[string][]string{
+		"k8s/overlays/platform-prod@r9": {
+			"b2": {"k8s/overlays/platform-prod/config/clusters.yaml", "k8s/overlays/platform-stg/config/clusters.yaml"},
+			"b3": {"k8s/overlays/platform-prod/x.yaml", "k8s/overlays/prod/y.yaml"},
+		},
+		"k8s/base-platform@r9":              {"b1": {"k8s/base-platform/manifest.yaml"}},
+		"k8s/components/platform-config@r9": {},
+	}
+	// Before the kustomization is read, a base's commit is not settled and
+	// the read is asked for.
+	f := reachFake{lists: lists, bases: map[string][]string{}}
+	cs := append([]Commit{}, commits...)
+	want := applyGitopsReach(cs, f.facts(apps))
+	if !cs[0].ProdAt.IsZero() || len(want) == 0 || want[0].kind != "kustomize" && want[0].kind != "path" {
+		t.Fatalf("unread kustomization: %+v want %+v", cs[0], want)
+	}
+	asked := false
+	for _, w := range want {
+		asked = asked || w.kind == "kustomize" && w.sha == "k8s/overlays/platform-prod"
+	}
+	if !asked {
+		t.Fatalf("kustomization read not asked: %+v", want)
+	}
+	f.bases = map[string][]string{"k8s/overlays/platform-prod@r9": {"k8s/base-platform", "k8s/components/platform-config"}}
+	cs = append([]Commit{}, commits...)
+	applyGitopsReach(cs, f.facts(apps))
+	if cs[0].ProdAt.IsZero() || cs[1].ProdAt.IsZero() {
+		t.Fatalf("base and both overlays: %+v %+v", cs[0], cs[1])
+	}
+	// Controls: a file under a path no application syncs on its own keeps
+	// the commit off PROD; a commit only in the STG overlay has no PROD reach.
+	if !cs[2].ProdAt.IsZero() || !cs[3].ProdAt.IsZero() {
+		t.Fatalf("controls: %+v %+v", cs[2], cs[3])
+	}
+}
+
+func TestKustomizeDirs(t *testing.T) {
+	body := "resources:\n  - ../../base-platform\n  - config/x.yaml\n  - https://example/remote\ncomponents:\n  - ../../components/platform-config/\n  - ../../base-platform\n"
+	got := kustomizeDirs("k8s/overlays/platform-prod", body)
+	if len(got) != 2 || got[0] != "k8s/base-platform" || got[1] != "k8s/components/platform-config" {
+		t.Fatalf("dirs: %v", got)
+	}
+	if got := kustomizeDirs("k8s", "  - ../../../etc\n"); len(got) != 0 {
+		t.Fatalf("outside the repository: %v", got)
 	}
 }
