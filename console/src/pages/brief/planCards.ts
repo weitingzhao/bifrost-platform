@@ -13,7 +13,7 @@ import { agoMinutes } from './lineBlocks'
 import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, PlanVerifying } from './planView'
 import type { PlanOrder } from './briefSpec'
 import { owedObservations } from './owedBlocks'
-import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, noCommitsWord, toneOf } from './closeWords'
+import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, noCommitsWord, toneOf, waitHead } from './closeWords'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
@@ -192,9 +192,7 @@ export function partySeat(on: string): string {
 /** A wait written as a sentence named by its head: up to the first bracket, comma, colon or middle dot, cut to 24
  *  (the whole sentence goes in the group's title). A wait that starts with a separator keeps its first 24. */
 export function partyName(w: string): string {
-  const cut = w.search(/[（(，,：:；;·—]/)
-  const head = (cut > 0 ? w.slice(0, cut) : w).trim()
-  return clip(head || w, 24)
+  return clip(waitHead(w), 24)
 }
 const untilOf = (r: ItemRow) => (r.item?.until ? Date.parse(r.item.until) : NaN)
 const byUntil = (a: ItemRow, b: ItemRow) => {

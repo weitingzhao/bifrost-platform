@@ -41,6 +41,22 @@ describe('crewOf', () => {
     const wf = { ...WF, domains: [ops, { ...plan, members: plan.members.map(m => ({ ...m, thread_title: 'Plan desk', display_name: '0 Legislation 立法', display_from: 'roster' })) }] }
     expect(crewOf(wf, [], [], [])[0].people[0].name).toBe('0 Legislation 立法')
   })
+  // PROD #crew 12-06 15:25 CT (I7 check): five temporary seats read as the bare local_<uuid> in the person list.
+  it('never names a person by a bare session id', () => {
+    const [ops] = WF.domains
+    const seat = 'local_183b6bd5-82ce-4675-9ff0-71f5294f442b'
+    const bare = { ...ops.members[0], seat, title: undefined, thread_title: undefined, display_name: undefined, thread: `thread:${seat}` }
+    const wf = { ...WF, domains: [{ ...ops, members: [bare] }] }
+    expect(crewOf(wf, [], [], [])[0].people[0].name).toBe('session 183b6bd5')
+    const beat = { thread: seat, title: 'Console audit page', status: 'idle', at: '2026-12-06T21:00:00Z' } as never
+    expect(crewOf(wf, [], [beat], [])[0].people[0].name).toBe('Console audit page')
+  })
+  // Negative control: a seat id that is not a session id keeps its name.
+  it('keeps a seat id that is not a session id', () => {
+    const [ops] = WF.domains
+    const wf = { ...WF, domains: [{ ...ops, members: [{ ...ops.members[0], title: undefined, thread_title: undefined, display_name: undefined }] }] }
+    expect(crewOf(wf, [], [], [])[0].people[0].name).toBe(ops.members[0].seat)
+  })
 })
 
 // Owner walk 2026-12-03: no dot ever said working; the workforce's thread:local_… never matched the beats' bare id.

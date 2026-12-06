@@ -102,6 +102,17 @@ function namer(wf: Workforce): (m: WorkforceMember) => string {
   }
 }
 
+/*
+ * A seat the roster holds only by its session id (a temporary seat with no title) would read as the bare local_<uuid>:
+ * it reads as its session's heartbeat title when one is heard, else "session <8>", like a letter's address (I7).
+ */
+const BARE_SESSION = /^(?:thread:)?local_([0-9a-f]{8})-[0-9a-f-]+$/
+function personName(name: string, m: WorkforceMember, live: AgentThread | null): string {
+  const bare = BARE_SESSION.exec(name)
+  if (!bare || name !== m.seat) return name
+  return live?.title?.trim() || `session ${bare[1]}`
+}
+
 export function crewOf(wf: Workforce, letters: LetterRow[], threads: AgentThread[], statuses: SeatStatus[]): Dept[] {
   const nameOf = namer(wf)
   // The workforce names a thread by the desktop's id (thread:local_…), the beats by the vendor's transcript id; both
@@ -122,13 +133,14 @@ export function crewOf(wf: Workforce, letters: LetterRow[], threads: AgentThread
     .map(d => {
       const people = ordered(d.members).map(([m, depth]): Person => {
         const mine = new Set([m.seat, m.thread, ...m.addresses].filter(Boolean) as string[])
+        const live = liveOf(m)
         return {
           ...m,
           domainId: d.domain,
           domainName: deptName(d),
-          name: nameOf(m),
+          name: personName(nameOf(m), m, live),
           depth,
-          live: liveOf(m),
+          live,
           status: bySeat.get(m.seat) ?? null,
           asksWaiting: letters.filter(l => mine.has(l.to) && openAsk(l)),
           asksOut: letters.filter(l => mine.has(l.from) && openAsk(l)),

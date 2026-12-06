@@ -430,6 +430,12 @@ describe('pm-view: state tags, one case each', () => {
     expect(x.text.length).toBeLessThanOrEqual('blocked · '.length + 30)
     expect(x.title).toContain('12-08 CT 前')
   })
+  // PROD 12-06 15:30 CT, R2 I18 (I7 check): the cut still showed "(thread:local_716b8924)"; the wait is named by its head.
+  it('names a wait sentence by its head, never its thread id', () => {
+    const x = cellOf({ status: 'boundary', waiting_on: 'UI 参谋长 (thread:local_716b8924-70f4) re-judges after PROD' })
+    expect(x.text).toBe('blocked · UI 参谋长')
+    expect(x.title).toContain('thread:local_716b8924')
+  })
   it('waits on in warning', () => expect(cellOf({ status: 'pending', progress: { done: 18, total: 18 }, delivered_by: ['8-3-metrics/I9'], status_reason: 'delivered by 1 items: 1 pending' }).chip).toEqual({ role: 'warning', word: 'waits on' }))
   it('not started in neutral', () => expect(cellOf({ status: 'unknown' }).chip).toEqual({ role: 'neutral', word: 'not started' }))
   // Negative control: a state none of the four names gets no tag.

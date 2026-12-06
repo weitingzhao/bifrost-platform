@@ -27,6 +27,13 @@ export const DELIVERY_RULE = 'An item counts as delivered once every commit of i
 
 export type DeliveryState = { delivered: boolean; text: string; /** blocked, not started, in progress, partly on PROD, on PROD: the list's order. */ rank: number; title?: string }
 
+/** A wait written as a sentence, named by its head: up to the first bracket, comma, colon or middle dot, so a
+ *  "(thread:local_…)" after the seat's name never shows (I7); a sentence that starts with a separator stays whole. */
+export function waitHead(w: string): string {
+  const cut = w.search(/[（(，,：:；;·—]/)
+  return (cut > 0 ? w.slice(0, cut) : w).trim() || w.trim()
+}
+
 /** An item's delivery alone. Delivered: every commit on PROD (or the ledger reads it done, or the audit reached it);
  *  an item the audit has not judged counts all the same. stage: the item's release stage words, when served. */
 export function deliveryStateOf(f: MovingFacts, stage?: string | null): DeliveryState {
@@ -36,7 +43,7 @@ export function deliveryStateOf(f: MovingFacts, stage?: string | null): Delivery
   if (f.acceptedAt || f.shipped || all) return { delivered: true, text: 'on PROD', rank: 4 }
   if (f.status === 'boundary') {
     const on = f.waitOn?.[0]?.trim()
-    const who = on ? (on === 'owner' ? 'you' : on.includes('/') ? on.slice(0, on.indexOf('/')) : on) : f.waitingOn?.trim() || 'who: not written'
+    const who = on ? (on === 'owner' ? 'you' : on.includes('/') ? on.slice(0, on.indexOf('/')) : on) : (f.waitingOn?.trim() ? waitHead(f.waitingOn) : 'who: not written')
     // Who, cut to 30: the line's whole wait sentence wrapped a row to five lines (PROD 12-06 14:58 CT, R2 I18); in full on hover.
     const short = who.length > 30 ? `${who.slice(0, 29)}…` : who
     return { delivered: false, text: `blocked · ${short}`, rank: 0, ...(f.waitingOn ? { title: f.waitingOn } : {}) }
