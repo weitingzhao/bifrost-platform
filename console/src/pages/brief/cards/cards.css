@@ -85,6 +85,10 @@
 .card-cells { display: grid; gap: 4px; }
 .card-cells > div { height: 52px; border-radius: 6px; padding: 6px 7px; display: flex; flex-direction: column; justify-content: space-between; background: var(--c); color: #0b0b0b; min-width: 0; }
 .card-cells > div b { font-size: 12px; } .card-cells > div span { font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-cells[data-bare] > div { height: 22px; padding: 0; }
+.card-cells-cap { margin: 4px 0 0; font-size: 11px; color: var(--muted-foreground); }
+/* A conclusion with no chart takes one row, so the cards under it move up (design review 12-05). */
+.card[data-size=hero][data-flat] { grid-row: span 1; }
 .card-cells > div[data-s=none], .card-cells > div[data-s=todo] { color: var(--muted-foreground); }
 
 /* SVG charts */
@@ -141,6 +145,11 @@
   .card[data-size=s] .card-ev { display: none; }
   .card-h .card-tn { display: none; }
   .card-s-foot .card-tn { display: inline; }
+  /* Charts keep their drawn size, so their 10.5px labels do not grow past the text (design review 12-05). */
+  .card-svg { max-width: var(--w, 100%); }
+  /* An exception's time and source go under its title, so the title is not cut. */
+  .card-ex li { grid-template-columns: 8px minmax(0, 1fr); row-gap: 1px; }
+  .card-ex li em { grid-column: 2; white-space: normal; }
 }
 
 /* The scope bar over a plan's cards: the line, its goals, the goal's rounds. */

@@ -55,7 +55,7 @@ function Columns({ parts, w = 260, h = 62 }: { parts: ChartPart[]; w?: number; h
   const bw = 22
   const gap = parts.length > 1 ? (w - bw * parts.length) / (parts.length - 1) : 0
   return (
-    <svg className="card-svg card-columns" viewBox={`0 0 ${w} ${h + 26}`} role="img" aria-label={parts.map(p => `${p.label} ${p.value}`).join(', ')}>
+    <svg className="card-svg card-columns" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} ${h + 26}`} role="img" aria-label={parts.map(p => `${p.label} ${p.value}`).join(', ')}>
       {parts.map((p, i) => {
         const bh = p.value ? Math.max(4, (p.value / max) * h) : 0
         const x = i * (bw + gap)
@@ -90,11 +90,15 @@ function Segments({ parts, tall }: { parts: ChartPart[]; tall?: boolean }) {
   )
 }
 
-function Cells({ parts }: { parts: Extract<CardChart, { kind: 'cells' }>['parts'] }) {
+function Cells({ chart }: { chart: Extract<CardChart, { kind: 'cells' }> }) {
+  const { parts, bare, caption } = chart
   return (
-    <div className="card-cells" style={{ gridTemplateColumns: `repeat(${Math.max(parts.length, 1)}, minmax(0, 1fr))` }}>
-      {parts.map(p => <div key={p.label} data-s={p.key} title={p.title}><b>{p.label}</b><span>{p.sub}</span></div>)}
-    </div>
+    <>
+      <div className="card-cells" data-bare={bare ? '' : undefined} style={{ gridTemplateColumns: `repeat(${Math.max(parts.length, 1)}, minmax(0, 1fr))` }}>
+        {parts.map((p, i) => <div key={`${p.label}-${i}`} data-s={p.key} title={p.title}>{bare ? null : <><b>{p.label}</b><span>{p.sub}</span></>}</div>)}
+      </div>
+      {caption ? <p className="card-cells-cap">{caption}</p> : null}
+    </>
   )
 }
 
@@ -102,7 +106,7 @@ function Dots({ chart }: { chart: Extract<CardChart, { kind: 'dots' }> }) {
   const step = 24
   const w = Math.max(chart.parts.length * step, 120)
   return (
-    <svg className="card-svg card-dots" viewBox={`0 0 ${w} 44`} role="img" aria-label={`${chart.left} · ${chart.right}`}>
+    <svg className="card-svg card-dots" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} 44`} role="img" aria-label={`${chart.left} · ${chart.right}`}>
       {chart.parts.map((p, i) => (
         <g key={i} data-s={p.key} data-ring={p.ring ? '' : undefined}>
           <title>{p.title}</title>
@@ -121,7 +125,7 @@ function Days({ parts, w = 220, h = 46 }: { parts: Extract<CardChart, { kind: 'd
   const gap = parts.length > 1 ? (w - bw * parts.length) / (parts.length - 1) : 0
   const top = parts.reduce((k, p, i) => (p.value > parts[k].value ? i : k), 0)
   return (
-    <svg className="card-svg card-days" viewBox={`0 0 ${w} ${h + 18}`} role="img" aria-label={parts.map(p => `${p.label} ${p.value}`).join(', ')}>
+    <svg className="card-svg card-days" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} ${h + 18}`} role="img" aria-label={parts.map(p => `${p.label} ${p.value}`).join(', ')}>
       {parts.map((p, i) => {
         const bh = p.value ? Math.max(3, (p.value / max) * h) : 0
         const x = i * (bw + gap)
@@ -158,7 +162,7 @@ function Steps({ parts }: { parts: Extract<CardChart, { kind: 'steps' }>['parts'
   const r = 11
   const L = 2 * Math.PI * r
   return (
-    <svg className="card-svg card-steps" viewBox={`0 0 ${w} 58`} role="img" aria-label={parts.map(p => `${p.label} ${p.sub}`).join(', ')}>
+    <svg className="card-svg card-steps" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} 58`} role="img" aria-label={parts.map(p => `${p.label} ${p.sub}`).join(', ')}>
       {parts.map((p, i) => {
         const cx = step / 2 + i * step
         const ring = (
@@ -187,7 +191,7 @@ export function Chart({ chart }: { chart: CardChart | null }) {
         <div className="card-parts-legend">{chart.parts.map(p => <span key={p.label} data-s={p.key} title={p.title}>{p.label} <b>{p.value}</b></span>)}</div>
       </div>
     )
-    case 'cells': return <Cells parts={chart.parts} />
+    case 'cells': return <Cells chart={chart} />
     case 'dots': return <Dots chart={chart} />
     case 'days': return <Days parts={chart.parts} />
     case 'ticks': return <Ticks chart={chart} />
@@ -203,7 +207,7 @@ function NotMeasured({ c }: { c: CardSummary }) {
 
 function Hero({ c }: { c: CardSummary }) {
   return (
-    <article className="card" data-size="hero" data-card={c.id}>
+    <article className="card" data-size="hero" data-card={c.id} data-flat={c.chart || c.legend || c.second ? undefined : ''}>
       <Head c={c} />
       <div className="card-hero-top">
         <Big c={c} />

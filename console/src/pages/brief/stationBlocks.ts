@@ -129,7 +129,7 @@ function lawOf(c: StationCtx): Law {
   return { drift: v.value ?? 0, rows: rs.filter(r => r.labels?.row).map(r => ({ text: r.labels!.row! })), reason: '' }
 }
 
-type Hints = { refusals: Map<string, number> | null; before: Map<string, number> | null; total: number | null; hints: GuardHints | null; hintsReason: string | null; refusalsReason: string | null }
+type Hints = { refusals: Map<string, number> | null; before: Map<string, number> | null; total: number | null; hints: GuardHints | null; hintsReason: string | null; hintsSince: string | null; refusalsReason: string | null }
 
 function hintsOf(c: StationCtx): Hints {
   const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
@@ -149,6 +149,8 @@ function hintsOf(c: StationCtx): Hints {
   return {
     refusals, before, total: refusals ? [...refusals.values()].reduce((a, b) => a + b, 0) : null,
     hints: h?.ok && !before1st ? h.data : null,
+    // A window that starts before the first record counts only the part since then (a 0 there is not a week of zero).
+    hintsSince: h?.ok && !before1st && Date.parse(h.data.since) < HINTS_RECORDED_FROM ? 'recorded since Dec 5' : null,
     hintsReason: before1st ? 'recording started Dec 5' : h ? (h.ok ? null : `hints not read: ${h.reason}`) : 'hints not read',
     refusalsReason: here ? 'not read here: STG keeps no guard ledger' : rs ? null : c.src.evaluation.ok ? null : `readings not read: ${c.src.evaluation.reason}`,
   }
@@ -289,7 +291,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const notMeasuredParts = [h.refusals ? null : `refusals: ${h.refusalsReason ?? 'not read'}`, h.hints ? null : h.hintsReason, 'whether a hint was taken up: no reading joins hints to ledger writes yet'].filter((x): x is string => !!x)
     return base(id, c, {
       size: 'm',
-      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason === 'recording started Dec 5' ? 'hints: recording started Dec 5' : 'hints not read') : `${hintTotal} hints`}` },
+      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason === 'recording started Dec 5' ? 'hints: recording started Dec 5' : 'hints not read') : `${hintTotal} hints${h.hintsSince ? ` · ${h.hintsSince}` : ''}`}` },
       say: ranked[0] ? `${ranked[0][0]} refused ${ranked[0][1]} times` : h.refusals ? 'no refusal in the window' : 'refusals not read',
       exceptions: grew.slice(0, 2).map(([k, n]) => ({ key: 'idle' as const, text: `${k}: ${n}, was ${h.before!.get(k) ?? 0}`, aside: 'doubled', href: c.href(id) })),
       chart: parts.length ? { kind: 'columns', parts } : null,
@@ -326,6 +328,13 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
 }
 
 /** A services block the station's page shows as a card, worked out from the block the page built and the same reads. */
+/** "ui 2 · trade 3 · platform 3": checkouts counted by the repository family their name starts with. */
+function repoCounts(names: string[]): string {
+  const n = new Map<string, number>()
+  for (const x of names) { const k = x.replace(/^bifrost-/, '').split('-')[0]!; n.set(k, (n.get(k) ?? 0) + 1) }
+  return [...n].map(([k, v]) => `${k} ${v}`).join(' · ')
+}
+
 export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = Date.now()): CardSummary | null {
   const c: StationCtx = { spec, src, now, href: x => `#brief?b=${x}` }
   const id = b.id as StationCardId
@@ -350,7 +359,7 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     return base(id, c, {
       size: 'm', scope: 'shared checkouts', name: 'Checkouts vs main',
       main: { value: `${behind.length}/${ck.length}`, unit: 'behind main' },
-      chart: { kind: 'cells', parts: ck.map(r => ({ key: r[2]?.tone === 'down' ? 'idle' as const : 'done' as const, label: r[0].text.replace(/^bifrost-/, ''), sub: r[2]?.tone === 'down' ? `${r[2].text} behind` : 'main', title: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2]?.text ?? ''}` })) },
+      chart: { kind: 'cells', bare: true, caption: repoCounts(ck.map(r => r[0].text)), parts: ck.map(r => ({ key: r[2]?.tone === 'down' ? 'idle' as const : 'done' as const, label: r[0].text.replace(/^bifrost-/, ''), sub: r[2]?.tone === 'down' ? `${r[2].text} behind` : 'main', title: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2]?.text ?? ''}` })) },
       say: `${behind.length} of ${ck.length} shared checkouts lack commits on main`,
       exceptions: behind.slice(0, 2).map(r => ({ key: 'idle' as const, text: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2].text} behind`, aside: r[3]?.text ?? '', href: c.href(id) })),
       zero: behind.length === 0,

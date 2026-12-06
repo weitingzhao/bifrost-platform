@@ -24,7 +24,7 @@ export type CardChart =
   /** A whole in parts: one bar, a segment each, 2px apart. */
   | { kind: 'segments'; parts: ChartPart[]; tall?: boolean }
   /** A share as cells: one per thing counted (a close condition), its word inside. */
-  | { kind: 'cells'; parts: { key: Mark; label: string; sub: string; title: string }[] }
+  | { kind: 'cells'; parts: { key: Mark; label: string; sub: string; title: string }[]; /** No text in the cells (names go to the hover title) and one line under them. */ bare?: boolean; caption?: string }
   /** A set of sessions: a dot each; ring marks letters waiting unread. */
   | { kind: 'dots'; parts: { key: Mark; ring: boolean; title: string }[]; left: string; right: string }
   /** A time series: one column a day, the value on the highest and the last. */

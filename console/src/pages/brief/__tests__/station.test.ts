@@ -80,7 +80,8 @@ describe('the station page', () => {
 
   it('hints and refusals: refusals by rule from guard_blocks, hints from the hints read', () => {
     const h = cardsOf('#brief?b=station-hints@s&line=11-station').cards!.cards[0]!
-    expect(h.main).toEqual({ value: '51', unit: 'refusals · 5 hints' })
+    // The fixture's window starts Nov 28, before hints were first recorded on Dec 5 (11-station, 12-05 20:08 CT).
+    expect(h.main).toEqual({ value: '51', unit: 'refusals · 5 hints · recorded since Dec 5' })
     expect(h.say).toBe('owner refused 31 times')
   })
 
