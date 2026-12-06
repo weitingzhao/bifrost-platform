@@ -29,6 +29,9 @@ func TestAuditConclusionReadings(t *testing.T) {
 		// I4: superseded through the body's supersedes
 		{ID: "a4", At: at(5), Body: conclusionBody("ledger_item", "10-cockpit/I4", "部分", "")},
 		{ID: "a4b", At: at(6), Body: conclusionBody("ledger_item", "10-cockpit/I5", "部分", "a4")},
+		// 2026-12-06 v2: law standards count under their law, alerts under alert.
+		{ID: "a7", At: at(7), Body: conclusionBody("law_standard", "LAW-19/s3", "没达到", "")},
+		{ID: "a8", At: at(7), Body: conclusionBody("alert", "ApprovalClaimInText", "达到", "")},
 		// a plan step is read by the plan, not here
 		{ID: "a5", At: at(7), Body: conclusionBody("plan_step", "P1", "达到", "")},
 		// not JSON
@@ -53,6 +56,8 @@ func TestAuditConclusionReadings(t *testing.T) {
 		"达到|ledger_item|8-3-metrics": 1,
 		"部分|ledger_item|10-cockpit":  1,
 		"没核|standard|LAW-6":          1,
+		"没达到|law_standard|LAW-19":    1,
+		"达到|alert|alert":             1,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d rows, want %d: %+v", len(got), len(want), got)

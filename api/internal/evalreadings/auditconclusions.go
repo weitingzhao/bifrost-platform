@@ -13,7 +13,9 @@ import (
 )
 
 // AuditConclusionDefinitionVersion is audit_conclusions' version.
-const AuditConclusionDefinitionVersion = "1"
+// 2: law_standard and alert conclusions are counted too (audit's reply
+// m_01M96H67V5, 12-06).
+const AuditConclusionDefinitionVersion = "2"
 
 // auditConclusionSchema is the body schema the audit writes its conclusions
 // in (planstore.AuditSchema).
@@ -21,7 +23,7 @@ const auditConclusionSchema = "audit.conclusion/v1"
 
 // auditConclusionKinds are the subjects audit_conclusions counts; a
 // conclusion about another kind (plan_step) is read by the plan, not here.
-var auditConclusionKinds = map[string]bool{"ledger_item": true, "standard": true}
+var auditConclusionKinds = map[string]bool{"ledger_item": true, "standard": true, "law_standard": true, "alert": true}
 
 // auditNoteIDs bounds the ids a row's note lists.
 const auditNoteIDs = 40
@@ -63,7 +65,7 @@ func readAuditConclusions(ctx context.Context, tx pgx.Tx, who []string, to time.
 }
 
 // auditConclusionReadings: audit_conclusions, the audit's conclusions made
-// in the window about ledger items and standards, one per subject (the
+// in the window about ledger items, standards, law standards and alerts, one per subject (the
 // newest in the window; one another conclusion supersedes is not counted),
 // by verdict, subject kind and line. Every conclusion an auditor stores is
 // kept, so none in the window is a measured 0; without the auditors it is
@@ -71,7 +73,7 @@ func readAuditConclusions(ctx context.Context, tx pgx.Tx, who []string, to time.
 func (s ledgerSource) auditConclusionReadings(w Window) []Reading {
 	const name = "audit_conclusions"
 	d := def("agentrt.artifact kind verify, body schema "+auditConclusionSchema+", stored by a thread that sits the audit's seat now or sat it before (the roster and its successions)",
-		"per subject (subject.kind, subject.id) of kind ledger_item or standard, the newest conclusion created in the window; a conclusion another one stored before the window's end supersedes (supersedes_artifact_id, or the body's supersedes) is not counted; counted by verdict, subject_kind and line (subject.id before its first /); a writer is counted for every conclusion it stored, whenever in its tenure; the note lists the counted subjects")
+		"per subject (subject.kind, subject.id) of kind ledger_item, standard, law_standard or alert, the newest conclusion created in the window; a conclusion another one stored before the window's end supersedes (supersedes_artifact_id, or the body's supersedes) is not counted; counted by verdict, subject_kind and line (subject.id before its first /: a ledger line, or the law of a law_standard; alert for an alert); a writer is counted for every conclusion it stored, whenever in its tenure; the note lists the counted subjects")
 	d.Version, d.Code = AuditConclusionDefinitionVersion, "api/internal/evalreadings/auditconclusions.go"
 	unmeasured := func(note string) []Reading {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: note}, false)}
@@ -131,7 +133,12 @@ func (s ledgerSource) auditConclusionReadings(w Window) []Reading {
 	type key struct{ verdict, kind, line string }
 	by := map[key][]string{}
 	for _, c := range newest {
+		// A ledger subject's line and a law standard's law (LAW-19/s3 ->
+		// LAW-19) are the id before its first /; an alert's is alert.
 		line, _, _ := strings.Cut(c.subject, "/")
+		if c.kind == "alert" {
+			line = "alert"
+		}
 		v := c.verdict
 		if v == "" {
 			v = lineUnknown
