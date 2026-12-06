@@ -10,8 +10,13 @@ type Points = { points?: { labels?: Record<string, string>; value: number }[] }
  * route answers instant vectors, so a history is one instant query per point `offset` minutes back: every point is a
  * value Prometheus kept, never interpolated. A point whose read fails stays null (a gap).
  */
-export const STEP_MINUTES = 30
-export const POINTS = 13 // six hours
+// Seven days, one point per six hours: the health overview's history (Prometheus keeps 5-10 days, infra
+// kube-prometheus-stack retention). Read every 30 minutes, about as many queries per hour as the six-hour trend took.
+export const STEP_MINUTES = 360
+export const POINTS = 29
+export const REFRESH_MS = 30 * 60000
+/** At most this many reads in flight at once, so one refresh does not burst 87 queries at the engine. */
+const BATCH = 8
 const HISTORY = [
   { id: 'alerts', label: 'Warnings firing', unit: '' },
   { id: 'cpu', label: 'CPU busy cores', unit: '' },
@@ -23,7 +28,7 @@ export async function readHistory(get: Get): Promise<{ trends: SignalTrend[]; ev
   const trends = await Promise.all(HISTORY.map(async h => {
     const offsets = Array.from({ length: POINTS }, (_, i) => (POINTS - 1 - i) * STEP_MINUTES)
     const reads: ReadEvidence[] = []
-    const values = await Promise.all(offsets.map(async min => {
+    const one = async (min: number) => {
       const source = signalQueryPath(h.id, min), receivedAt = new Date().toISOString()
       try {
         const b = await get(source) as Points
@@ -34,7 +39,9 @@ export async function readHistory(get: Get): Promise<{ trends: SignalTrend[]; ev
         reads.push({ source, receivedAt, outcome: 'error', detail: String(e) })
         return null
       }
-    }))
+    }
+    const values: (number | null)[] = []
+    for (let i = 0; i < offsets.length; i += BATCH) values.push(...await Promise.all(offsets.slice(i, i + BATCH).map(one)))
     evidence['trend:' + h.id] = reads
     return { id: h.id, label: h.label, unit: h.unit, values, stepMinutes: STEP_MINUTES, source: `${signalQueryPath(h.id)} at ${STEP_MINUTES}-minute offsets` }
   }))

@@ -6,7 +6,7 @@ import { communicationPanels } from './communication'
 import { readOperations } from './operations'
 import { engineOperationsGet } from './engineOperations'
 import { databasePanels, gitopsPanel, readCoverage, readStates, workloadPanels } from './states'
-import { readDomainEdges, readHistory, STEP_MINUTES } from './controlRoomReads'
+import { readDomainEdges, readHistory, REFRESH_MS } from './controlRoomReads'
 import { controlRoomOf } from './controlRoom'
 import { readServices } from './servicesReads'
 import { flowsOf, readFlows } from './flows'
@@ -25,8 +25,8 @@ export function useRuntimeObservationSnapshot() {
   const states = useQuery({ queryKey: ['runtime-observation', 'bus-states'], queryFn: ({ signal }) => readStates(path => signalSource(path, signal)), refetchInterval: 60000 })
   // The readout is a closed day computed on request with every other reading; it changes once a day.
   const coverage = useQuery({ queryKey: ['runtime-observation', 'coverage'], queryFn: ({ signal }) => readCoverage(path => signalSource(path, signal)), refetchInterval: 1800000, staleTime: 1800000 })
-  // The control room's trends: one point per 30 minutes, so read again every 15 (controlRoomReads.ts).
-  const history = useQuery({ queryKey: ['runtime-observation', 'history'], queryFn: ({ signal }) => readHistory(path => signalSource(path, signal)), refetchInterval: STEP_MINUTES * 30000, staleTime: STEP_MINUTES * 30000 })
+  // The health overview's trends: seven days, a point per six hours, read again every 30 minutes (controlRoomReads.ts).
+  const history = useQuery({ queryKey: ['runtime-observation', 'history'], queryFn: ({ signal }) => readHistory(path => signalSource(path, signal)), refetchInterval: REFRESH_MS, staleTime: REFRESH_MS })
   // A domain's uses and users, shown when it is opened: the package graph changes with main, read every 10 minutes.
   const edges = useQuery({ queryKey: ['runtime-observation', 'domain-edges'], queryFn: ({ signal }) => readDomainEdges(path => signalSource(path, signal)), refetchInterval: 600000, staleTime: 600000 })
   // Services: platform and trade runtime routes, the same 30 s as the other operations reads.

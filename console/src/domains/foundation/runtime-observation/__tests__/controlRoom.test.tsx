@@ -138,10 +138,27 @@ it('says a signed-out read needs a signed-in viewer, not that it could not be re
   expect(plain(refused('something new'))).toBe('The domain status could not be read')  // control: an unclassified failure keeps the old line
 })
 
-it('shows the control room first: what needs attention counted apart from what cannot be read, the card wall one tap away', () => {
+/**
+ * From the health overview to the lamp board by the system card named; on a ui whose first screen is the board (CI
+ * runs ui's stable pin, which reaches 0.115.0 only after these tests are on main), the board is already there.
+ * Drop the branch once the stable pin is at 0.115.0 or later.
+ */
+function toBoard(card: RegExp) {
+  const open = screen.queryByRole('button', { name: card })
+  if (open) fireEvent.click(open)
+}
+
+// 2026-12-06 (ISSUE-9): the first screen is the health overview; a system card opens the lamp board at its stage.
+it('shows the health overview first, then the control room a system card away: what needs attention counted apart from what cannot be read', () => {
   const snapshot = { ...hardware, layerPanels: { domains: [], ci: [], data: [] }, controlRoom: controlRoomOf(input) }
   render(<RuntimeWorld snapshot={snapshot} frame={{ hrefs: { city: '#city', agents: '#collaboration', console: '#system' }, env: 'PROD' }}/>)
   // fail: node-b, infra CI, postgres; warn: node-a, olap, TargetDown, ns/b (read as not ready) → 7; unknown: station, python CI → 2
+  const health = screen.queryByLabelText('System health')
+  if (health) {
+    expect(health.querySelector('.hv-verdict')?.textContent).toBe('3 down. 4 need a look; the rest is healthy.')
+    expect(screen.getAllByRole('listitem').map(l => l.textContent ?? '')[0]).toMatch(/Down$/)
+  }
+  toBoard(/^Devices: /)
   expect(screen.getByRole('heading', { name: /need attention/ }).textContent).toBe('7 need attention')
   expect(screen.getByText("2 can't be read")).toBeTruthy()
   const lamps = screen.getAllByRole('listitem').map(l => l.textContent ?? '')
@@ -168,6 +185,7 @@ it('puts a stage\'s red groups first and names alert groups by the words that te
     { id: 'BifrostIBGatewaySecondaryDisconnected|', name: 'BifrostIBGatewaySecondaryDisconnected', severity: 'warning', summary: 'x', at: null }]
   const m = controlRoomOf({ hardware: { ...hardware, content: { ...hardware.content, alerts: { source: 'a', alerts } } } as never })
   render(<RuntimeWorld snapshot={{ ...hardware, layerPanels: { domains: [], ci: [], data: [] }, controlRoom: m }} frame={{ hrefs: { city: '#city', agents: '#collaboration', console: '#system' }, env: 'PROD' }}/>)
+  toBoard(/^Other alerts: /)
   const groups = [...document.querySelectorAll('.cr-stage')].find(s => /^other alerts/i.test(s.querySelector('h3')?.textContent ?? ''))!.querySelectorAll('.cr-group')
   expect([...groups].map(g => g.querySelector('.cr-gname')?.textContent)).toEqual(['IBGatewayDisconnected', 'TargetDown', 'IBGatewayIngestSilent', 'IBGatewaySecondaryDisconnected'])
   expect(groups[0].getAttribute('aria-label')).toBe('BifrostIBGatewayDisconnected: fail') // the full name stays
