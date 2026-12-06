@@ -17,7 +17,7 @@ import { linesPlanBlock } from '../linesBlocks'
 describe('brief address', () => {
   it('reads blocks, pipeline and days', () => {
     const s = parseBriefHash('#brief?b=ci-runs,ci-failures&pipeline=platform&days=1')
-    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, line: null, goal: null, round: null, part: null, ciPart: null, words: false, days: 1, as: 'page', view: 'table', notes: [], cards: null, preset: null, planFull: false, group: null, ignored: 0 })
+    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, line: null, goal: null, round: null, part: null, ciPart: null, words: false, days: 1, as: 'page', view: 'table', notes: [], cards: null, preset: null, full: [], planFull: false, group: null, ignored: 0 })
   })
   it('opens every block but the line blocks for a bare #brief', () => {
     expect(parseBriefHash('#brief').blocks).toEqual([...DEFAULT_BLOCKS])
@@ -392,7 +392,8 @@ describe('brief text from the platform', () => {
       return Promise.reject(new Error('HTTP 503'))
     }, Date.parse('2026-12-04T19:00:00Z'))
     expect([...new Set(asked)].sort()).toEqual(['/api/v1/mcp/tools', '/api/v1/readings/evaluation', '/health'])
-    expect(text).toMatch(/^Brief · Read Dec 4, 13:00 CT/)
+    // The first line is the page head's (one line since 2026-12-05): the blocks' names, when read, the window, whose.
+    expect(text).toMatch(/^CI runs and success · MCP tools[^\n]* · read Dec 4, 13:00 CT · the last 7 whole days[^\n]* · 2 system/)
     expect(text).toContain('MCP tools: HTTP 503')
   })
 })

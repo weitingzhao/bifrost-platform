@@ -11,7 +11,7 @@ import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
 import { type LineDebt, debtView } from './lineDebt'
-import { type PlanStages, clockText, rhythmOf, stagesOf } from './deliveryStages'
+import { type PlanStages, clockText, itemReach, rhythmOf, stagesOf } from './deliveryStages'
 import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, barOf, daysOf, daysText, landedPercent, unreadText } from './planView'
@@ -343,6 +343,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       changed: c?.text ?? null, changedTitle: c?.title || null,
       measure: measureOf(e),
       stage: stageLine(stage),
+      reach: itemReach(e, release.lineage),
       fromRound: fromRoundOf(e, roundEnds),
       standards: (e.standards ?? []).map(short),
       activity,

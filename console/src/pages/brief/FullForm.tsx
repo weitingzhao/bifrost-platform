@@ -1,0 +1,117 @@
+import type { ReactNode } from 'react'
+import { UI_BLOCKS } from './blockRegistry'
+import { CARD_STATE_WORD, type CardState } from './cards/cardTypes'
+import { headTime } from './BriefHead'
+import { type ItemsFull as ItemsFullValue, reachText } from './itemsFull'
+import { ITEM_STATES, type PlanCardId } from './planCards'
+import type { ItemReach } from './deliveryStages'
+
+/*
+ * A plan block's full form: one head for every block (the way back to the plan, its name and scope, summary / full /
+ * text, what it answers, whose numbers from which reads, when worked out and how often, in what order), then its rows.
+ * plan-items draws its rows here; the other blocks are the plan drawing's sections under the same head.
+ */
+
+/** A read's path as a short word (the ledger, letters, commits, the map). */
+function readWord(path: string): string {
+  if (/ledger/.test(path)) return 'ledger'
+  if (/lineage/.test(path)) return 'commits'
+  if (/tasks|letters|mail/.test(path)) return 'letters'
+  if (/workforce|seats/.test(path)) return 'map'
+  if (/debt/.test(path)) return 'debt register'
+  if (/notes/.test(path)) return "the line's note"
+  return path.replace(/^\/api\/v1\//, '').split('/')[0] ?? path
+}
+
+export function FullHead({ id, name, scope, at, every, order, back, summary, text, pills }: {
+  id: PlanCardId | PlanCardId[]
+  name?: string
+  scope: string
+  at: number
+  every: string
+  order: string
+  back: string
+  summary: string
+  text: string
+  pills?: ReactNode
+}) {
+  const ids = Array.isArray(id) ? id : [id]
+  const reg = ids.map(i => UI_BLOCKS.find(b => b.id === i)).filter(b => b != null)
+  const title = name ?? reg.map(b => b.name).join(' · ')
+  const reads = [...new Set(reg.flatMap(b => b.summary?.reads ?? b.reads ?? []).map(readWord))]
+  const source = reg.some(b => b.id === 'plan-note') ? 'the line' : 'system'
+  return (
+    <header className="full-head" data-testid="full-head">
+      <div className="full-head-top">
+        <a className="full-back" href={back} title="Back to the plan, the same scope">← plan</a>
+        <h2>{title}</h2>
+        <span className="full-scope">{scope}</span>
+        {pills}
+        <nav className="full-faces" aria-label="Form">
+          <a href={summary}>summary</a>
+          <a aria-current="page">full</a>
+          <a href={text}>text</a>
+        </nav>
+      </div>
+      {reg.length === 1 ? <p className="full-answers">{reg[0]!.answers}</p> : null}
+      <p className="full-meta">
+        <span>{source} · {reads.join(', ')}</span>
+        <span>computed {headTime(at)} · every {every}</span>
+        <span>{order}</span>
+      </p>
+    </header>
+  )
+}
+
+function Reach({ r }: { r: ItemReach | null }) {
+  const cell = (label: string, x: [number, number] | null) => {
+    const fill = x == null ? 'none' : x[0] >= x[1] ? 'all' : x[0] > 0 ? 'some' : 'zero'
+    return <i data-fill={fill} title={x ? `${label}: ${x[0]} of ${x[1]} commits` : `${label}: not judged`} />
+  }
+  if (!r) return <span className="full-reach" title="no commit names it yet"><span className="full-reach-cells"><i data-fill="none" /><i data-fill="none" /><i data-fill="none" /></span><span className="full-reach-n">–</span></span>
+  const end = r.prod ?? r.main
+  return (
+    <span className="full-reach" title={reachText(r)}>
+      <span className="full-reach-cells">{cell('main', r.main)}{cell('STG', r.stg)}{cell('PROD', r.prod)}</span>
+      <span className="full-reach-n">{end[0]}/{end[1]}</span>
+    </span>
+  )
+}
+
+/** The items' full form: the state chips (each a group, all), then each group and its rows. */
+export function ItemsFull({ f, head, groupHref }: { f: ItemsFullValue; head: ReactNode; groupHref: (k: CardState | null) => string }) {
+  return (
+    <section className="full-form items-full" id="brief-plan-items" data-testid="items-full">
+      {head}
+      <nav className="full-chips" aria-label="Groups">
+        {ITEM_STATES.map(k => (
+          <a key={k} href={groupHref(k)} data-s={k} {...(f.group === k ? { 'aria-current': 'page' as const } : {})}><i />{CARD_STATE_WORD[k]} {f.counts[k]}</a>
+        ))}
+        <a href={groupHref(null)} {...(f.group == null ? { 'aria-current': 'page' as const } : {})}>all {f.total}</a>
+      </nav>
+      {f.groups.map(g => (
+        <div key={g.key} className="full-group" data-s={g.key} id={`items-${g.key}`}>
+          <h3><i />{g.label} <b>{g.count}</b> <span>{g.say}</span></h3>
+          {g.rows.length ? (
+            <ul>
+              {g.rows.map(r => (
+                <li key={r.id}>
+                  <span className="full-row-what">
+                    {r.title} <code>{r.id}</code>
+                    {r.other ? <span className="full-tag">{r.other}'s item</span> : null}
+                    {r.fromRound ? <span className="full-tag">↩ {r.fromRound}</span> : null}
+                    {r.standards.length ? <span className="full-std">→ {r.standards.join(', ')}</span> : null}
+                  </span>
+                  <span className="full-row-who">{r.who ?? 'nobody named'}</span>
+                  <Reach r={r.reach} />
+                  <span className="full-row-sign">{r.sign || '–'}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="full-none">none</p>}
+          {g.unlisted ? <p className="full-none">+ {g.unlisted}</p> : null}
+        </div>
+      ))}
+    </section>
+  )
+}

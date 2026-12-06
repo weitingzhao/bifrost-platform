@@ -10,7 +10,9 @@ import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerB
 import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import type { PlanSectionId } from './planView'
-import { blocksBesideCards, briefCards } from './briefCards'
+import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
+import { headParts } from './headParts'
+import { itemsFull, itemsFullText } from './itemsFull'
 import { cardText } from './cards/cardTypes'
 import { seriesNames } from './briefViews'
 import { type Reach, readReach } from './reachBlock'
@@ -147,12 +149,19 @@ function noteSection(n: BriefNote, pageDays: number): string {
 /** The text face's first line, then the blocks. */
 export function briefText(spec: BriefSpec, all: Block[], head: string, denied = false, notes: readonly (BriefNote | null)[] = []): string {
   const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: sign in on the Console' : '')
-  // Cards first, each the same four things the page draws (number, sentence, state, exceptions); then the blocks.
+  // The first line is the page head's (BriefHead): what it answers, when read, the window only when a block reads
+  // days, whose numbers. Then the cards, each the same four things the page draws; the items' full form; the blocks.
   const cards = briefCards(spec, all)
-  const blocks = blocksBesideCards(spec, all, cards)
+  const blocks = blocksBesideCards(spec, all)
   const items = pageItems(spec, blocks, notes)
+  const h = headParts(spec, items, cards)
+  const view = builtPlan(all)
+  const read = /^Read [^·]+/.exec(head)?.[0].trim().replace(/^Read/, 'read')
+  const windowPart = h.usesDays ? head.replace(/^Read [^·]+ · /, '') : null
+  const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
   const cardPart = cards ? `\n\n## ${cards.view.line} · ${cards.view.scope?.where ?? 'Whole line'} · ${spec.preset ? `preset ${spec.preset}, ` : ''}summary form\n${cards.cards.map(cardText).join('\n')}` : ''
-  const top = `Brief · ${head}${extra}\n${cards ? `Cards: ${cards.cards.map(c => c.name).join(' · ')}${items.length ? '\n' : ''}` : ''}${items.length || !cards ? contentsLine(items) : ''}${cardPart}`
+  const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group), view.scope?.where ?? 'Whole line')}` : ''
+  const top = `${line1}${extra}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]

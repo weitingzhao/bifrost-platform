@@ -11,7 +11,7 @@ import type { NotMoving } from './notMoving'
 import type { HandedOut } from './handedOut'
 import type { ItemActivity, ItemFlow, RecentRow } from './liveActivity'
 import type { DebtView } from './lineDebt'
-import type { PlanRhythm, PlanStages } from './deliveryStages'
+import type { ItemReach, PlanRhythm, PlanStages } from './deliveryStages'
 import type { PlanRounds } from './planRounds'
 import { sectionInfo } from './blockRegistry'
 
@@ -78,6 +78,8 @@ export type PlanItem = {
   flow: ItemFlow | null
   /** What deliveries of its task letters left unverified, each in its deliverer's own words. */
   unverified: { task: string; by: string; text: string }[]
+  /** Its commits through main, STG and PROD (null: no commit names it). */
+  reach?: ItemReach | null
 }
 
 /** One thing waiting on the Owner: what, which card or question and its state on the platform, how long. */

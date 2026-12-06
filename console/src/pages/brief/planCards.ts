@@ -35,21 +35,20 @@ export const FULL_FORM: Record<PlanCardId, PlanSectionId[]> = {
   'plan-decisions': ['decisions'],
 }
 
-/** The items' six groups, in the order that wants someone first; each opens its rows in the full form. */
-const GROUP_SECTION: Record<CardState, PlanSectionId> = { you: 'needs-you', idle: 'in-progress', waiting: 'in-progress', doing: 'in-progress', todo: 'not-started', done: 'done' }
 const SHORT_WORD: Record<CardState, string> = { you: 'you', idle: 'still', waiting: 'others', doing: 'doing', todo: 'new', done: 'done' }
 const NOW_KEY: Record<string, CardState> = { 'you': 'you', 'idle': 'idle', 'waiting': 'waiting', 'doing': 'doing', 'not-started': 'todo' }
 
-/** An item as the cards see it: its group, the line it belongs to when not this one, how long it has stood. */
-type Row = { id: string; title: string; key: CardState; other: string | null; aside: string; agoMin: number; overdue: boolean; item: PlanItem | null }
+/** An item as the cards and the items' full form see it: its group, the line it belongs to when not this one, how long
+ *  it has stood. */
+export type ItemRow = { id: string; title: string; key: CardState; other: string | null; aside: string; agoMin: number; overdue: boolean; item: PlanItem | null }
 
 const hoursText = (min: number) => (min >= 1440 ? `${Math.round(min / 1440)} d` : min >= 60 ? `${Math.round(min / 60)} h` : `${Math.max(1, Math.round(min))} min`)
 const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 
 /** Every item of the view once, in its group: the round's open items as Now groups them (or, with no round going on,
  *  in progress by what the records say and not started), the done ones, and other lines' items the round counts on. */
-function rowsOf(v: LinePlanView): { rows: Row[]; youCount: number; others: number } {
-  const rows: Row[] = []
+export function rowsOf(v: LinePlanView): { rows: ItemRow[]; youCount: number; others: number } {
+  const rows: ItemRow[] = []
   const add = (i: PlanItem, key: CardState) => {
     const ago = i.flow?.ago ?? null
     const min = agoMinutes(ago)
@@ -78,24 +77,30 @@ function rowsOf(v: LinePlanView): { rows: Row[]; youCount: number; others: numbe
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 
-export type PlanCardContext = { line: string; now: number; base: string }
+/** full: the address of a card block's full form (b=<block>, the page's scope kept); for plan-items, one group's. */
+export type PlanCardContext = { line: string; now: number; full: (id: PlanCardId, group?: CardState) => string }
 
-/** The address of a card block's full form, or of one of its sections. */
-export const fullHref = (base: string, parts: PlanSectionId[]) => `${base}&part=${parts.join(',')}`
+/** The six groups in the order that wants someone first, the items' card and full form alike. */
+export const ITEM_STATES: CardState[] = ['you', 'idle', 'waiting', 'doing', 'todo', 'done']
+
+/** Each group's count: its rows, the asks waiting on you that name no item, the done items the ledger does not list. */
+export function itemCounts(v: LinePlanView) {
+  const { rows, youCount, others } = rowsOf(v)
+  const unnamedDone = Math.max(0, v.done.total - v.done.items.length)
+  const countOf = (k: CardState) => rows.filter(r => r.key === k).length + (k === 'you' ? youCount : k === 'done' ? unnamedDone : 0)
+  const total = ITEM_STATES.reduce((n, k) => n + countOf(k), 0)
+  return { rows, youCount, others, unnamedDone, countOf, total, done: countOf('done') }
+}
 
 export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCardContext): CardSummary[] {
   const at = new Date(ctx.now).toISOString()
   const where = v.scope?.where ?? (v.goalShown ? v.goalShown.id : 'Whole line')
-  const href = (id: PlanCardId) => fullHref(ctx.base, FULL_FORM[id])
-  const groupHref = (k: CardState) => fullHref(ctx.base, [GROUP_SECTION[k]])
+  const href = (id: PlanCardId) => ctx.full(id)
+  const groupHref = (k: CardState) => ctx.full('plan-items', k)
   const live = v.now != null
   const every = live ? '60 s' : 'on open'
-  const { rows, youCount, others } = rowsOf(v)
-  const unnamedDone = Math.max(0, v.done.total - v.done.items.length)
-  const countOf = (k: CardState) => rows.filter(r => r.key === k).length + (k === 'you' ? youCount : k === 'done' ? unnamedDone : 0)
-  const STATES: CardState[] = ['you', 'idle', 'waiting', 'doing', 'todo', 'done']
-  const total = STATES.reduce((n, k) => n + countOf(k), 0)
-  const done = countOf('done')
+  const { rows, others, countOf, total, done } = itemCounts(v)
+  const STATES = ITEM_STATES
   const open = total - done
   const parts: ChartPart[] = STATES.map(k => ({ key: k, label: SHORT_WORD[k], value: countOf(k), title: `${CARD_STATE_WORD[k]}: ${countOf(k)} of ${total}`, href: groupHref(k) }))
   const legend: ChartPart[] = STATES.map(k => ({ key: k, label: CARD_STATE_WORD[k], value: countOf(k), title: `${CARD_STATE_WORD[k]}: ${countOf(k)} · open its rows`, href: groupHref(k) }))
@@ -205,11 +210,15 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const past = r.cards.filter(c => c.when === 'past').at(-1)
       const share = (t: string | undefined) => { const m = /(\d+) of (\d+)/.exec(t ?? ''); return m ? Number(m[1]) / Math.max(1, Number(m[2])) : null }
       const frac = (t: string | undefined) => { const m = /(\d+) of (\d+)/.exec(t ?? ''); return m ? `${m[1]}/${m[2]}` : t ?? '' }
+      // The round going on says the conclusion's count when the page counts that round (one number for one round);
+      // a closed round says the count it closed with.
+      const counted = v.now?.closing.round ?? null
+      const ofRound = (c: (typeof r.cards)[number]) => (c.when === 'now' && counted === c.id ? `${done} of ${total}` : c.main?.value)
       return card('plan-rounds', {
         size: 's', scope: v.goalShown?.id ?? 'Whole line',
         main: { value: r.picked, unit: cur && cur.id === r.picked ? 'now' : '' },
         say: [past ? `${past.id} ${past.lines[0] ?? ''}`.trim() : null, `next: ${r.candidates.length} candidate${r.candidates.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '),
-        chart: { kind: 'steps', parts: r.cards.map(c => ({ label: c.when === 'next' ? 'Next' : c.id, sub: c.when === 'next' ? `${r.candidates.length} cand.` : frac(c.main?.value), share: c.when === 'next' ? null : share(c.main?.value) ?? 0, title: `${c.title} · ${c.main ? `${c.main.value} ${c.main.label}` : c.tag}`, href: c.href })) },
+        chart: { kind: 'steps', parts: r.cards.map(c => ({ label: c.when === 'next' ? 'Next' : c.id, sub: c.when === 'next' ? `${r.candidates.length} cand.` : frac(ofRound(c)), share: c.when === 'next' ? null : share(ofRound(c)) ?? 0, title: `${c.title} · ${c.when === 'now' && counted === c.id ? `${done} of ${total} done, as Conclusion counts it` : c.main ? `${c.main.value} ${c.main.label}` : c.tag}`, href: c.href })) },
       })
     },
     'plan-happening': () => {

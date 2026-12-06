@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { fetchReleaseWindow } from '@/domains/delivery/api/delivery'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
@@ -11,7 +11,10 @@ import { PlanDrawing } from './PlanDrawing'
 import { PlanCardsView, PlanScope } from './PlanCardsView'
 import { BriefHead } from './BriefHead'
 import { headParts } from './headParts'
-import { blocksBesideCards, briefCards } from './briefCards'
+import { blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
+import { FullHead, ItemsFull } from './FullForm'
+import { itemsFull } from './itemsFull'
+import type { PlanCardId } from './planCards'
 import { fetchHandedTasks, fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchLedger, fetchMcpOverview, fetchAliveMap, fetchCards, fetchLineage, fetchLineDebt, fetchLedgerLines, fetchTeamIdle, fetchUnanswered, fetchOwnerQuestions, fetchOwnerRequests, fetchReach, fetchSeats, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
 import { LIVE_REFRESH_MS } from './liveActivity'
 import { type BriefNote, latestLineNote, readNotes, slottedNote, withSeat } from './briefNotes'
@@ -123,9 +126,10 @@ function colOf(block: BlockId, i: number, column?: string): 'entity' | 'num' | '
 }
 
 
-function BlockView({ block, days, named = true }: { block: Block; days: number; /** false: the page head already says its name. */ named?: boolean }) {
+function BlockView({ block, days, named = true, fullHead }: { block: Block; days: number; /** false: the page head already says its name. */ named?: boolean; /** A plan block's full form head, above the plan's sections (they then draw no head of their own). */ fullHead?: ReactNode }) {
   return (
-    <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} {...(block.columns[1] === 'By day' ? { 'data-view': 'trend' } : block.columns[1] === 'Share' ? { 'data-view': 'share' } : {})}>
+    <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} {...(block.columns[1] === 'By day' ? { 'data-view': 'trend' } : block.columns[1] === 'Share' ? { 'data-view': 'share' } : {})} {...(fullHead ? { 'data-full': '' } : {})}>
+      {fullHead}
       <h2 id={`brief-${block.id}`} {...(named ? {} : { className: 'brief-name-said' })}>{block.title}</h2>
       {/* A plan block's drawing says its lead in a bar; the lead stays for the text face. */}
       {block.lead && !block.plan ? <p className="brief-lead">{block.lead}</p> : null}
@@ -134,7 +138,7 @@ function BlockView({ block, days, named = true }: { block: Block; days: number; 
       {block.rows.length === 0 && block.empty ? (
         <p className="brief-empty">{block.empty}</p>
       ) : block.plan ? (
-        <PlanDrawing plan={block.plan} sections={block.sections} days={days} />
+        <PlanDrawing plan={block.plan} sections={block.sections} days={days} headless={fullHead != null} />
       ) : block.rows.length === 0 ? (
         <p className="brief-empty">{block.empty}</p>
       ) : (
@@ -265,7 +269,11 @@ export function BriefPage() {
   const built = waiting || !sources ? null : buildBlocks(spec, sources)
   // Cards (preset=plan, b=<block>@s): worked out from the line-plan block; its drawing stays only when the address shows it.
   const planCardsValue = built ? briefCards(spec, built) : null
-  const blocks = built ? blocksBesideCards(spec, built, planCardsValue) : null
+  const blocks = built ? blocksBesideCards(spec, built) : null
+  // Full forms: plan-items draws its own rows; the others head the plan drawing's sections.
+  const planView = built ? builtPlan(built) : null
+  const itemsValue = planView && spec.full.includes('plan-items') ? itemsFull(planView, spec.group) : null
+  const drawnFull = spec.full.filter(f => f !== 'plan-items')
   const items = blocks ? pageItems(spec, blocks, noteList) : null
 
   const headNotes = (
@@ -299,22 +307,40 @@ export function BriefPage() {
   }
 
   // A plan block uses the screen's width: two columns on a desktop (plan-page layout §二); other blocks stay one column.
-  const wide = (blocks?.some(b => b.plan) ?? false) || planCardsValue != null
+  const wide = (blocks?.some(b => b.plan) ?? false) || planCardsValue != null || spec.full.length > 0
   const head = items ? headParts(spec, items, planCardsValue) : null
+  const scopeWord = planView?.scope?.where ?? (planView?.goalShown ? planView.goalShown.id : 'Whole line')
+  const fullHeadOf = (ids: PlanCardId[], order: string) => (
+    <FullHead id={ids} scope={scopeWord} at={ledger.dataUpdatedAt || Date.now()} every={planView?.now ? '60 s' : 'on open'} order={order}
+      back={planAddress(spec)} summary={briefHash({ blocks: [], cards: ids, pipeline: null, days: spec.days, line: spec.line, goal: spec.goal, round: spec.round, planFull: false })}
+      text={briefHash({ ...spec, as: 'text' })}
+      pills={alone && planView ? <PlanScope spec={spec} view={planView} /> : null} />
+  )
+  // A page that is one full form and nothing else: its full head is the page's head.
+  const alone = planCardsValue == null && spec.full.length > 0 && (items?.length ?? 0) <= (drawnFull.length ? 1 : 0)
   return (
     <main className="brief" data-testid="brief" {...(wide ? { 'data-wide': '' } : {})}>
-      <BriefHead
-        title={head?.title ?? 'Brief'}
-        scope={planCardsValue ? <PlanScope spec={spec} value={planCardsValue} /> : null}
-        jumps={head?.jumps}
-        window={head?.usesDays ? sub.replace(/^Read [^·]+ · /, '') : null}
-        read={ev.dataUpdatedAt || ledger.dataUpdatedAt || null}
-        written={head?.written ?? null}
-        tags={head?.tags}
-        notes={headNotes}
-      />
+      {alone ? (spec.ignored > 0 || denied ? <header className="brief-head">{headNotes}</header> : null) : (
+        <BriefHead
+          title={head?.title ?? 'Brief'}
+          scope={planView && (planCardsValue || spec.full.length) ? <PlanScope spec={spec} view={planView} /> : null}
+          jumps={head?.jumps}
+          window={head?.usesDays ? sub.replace(/^Read [^·]+ · /, '') : null}
+          read={ev.dataUpdatedAt || ledger.dataUpdatedAt || null}
+          written={head?.written ?? null}
+          tags={head?.tags}
+          notes={headNotes}
+        />
+      )}
       {planCardsValue ? <PlanCardsView value={planCardsValue} /> : null}
-      {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : <BlockView key={`${i.id}-${k}`} block={i} days={spec.days} named={items.length > 1 || planCardsValue != null} />)) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
+      {itemsValue ? (
+        <ItemsFull f={itemsValue} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
+          head={fullHeadOf(['plan-items'], 'grouped by state, the group that wants someone first · longest stopped first')} />
+      ) : null}
+      {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : (
+        <BlockView key={`${i.id}-${k}`} block={i} days={spec.days} named={items.length > 1 || planCardsValue != null}
+          fullHead={i.id === 'line-plan' && drawnFull.length ? fullHeadOf(drawnFull, "in the plan's standard order") : undefined} />
+      ))) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
     </main>
   )
 }

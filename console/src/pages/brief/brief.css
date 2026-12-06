@@ -445,3 +445,51 @@
 }
 /* The plan drawing's own "ledger last written" line is said once, in the head. */
 .brief:has(.brief-head [data-ledger]) .plan-head { display: none; }
+
+/* A plan block's full form (FullForm.tsx): one head for every block, then its rows; plan-items' rows grouped by
+   state with the state chips above (plan-page-story blocks b). State colours are the cards' (cards.css). */
+.full-form, .brief-block[data-full] { --cs-you: #f0685f; --cs-idle: #e5b13a; --cs-waiting: #e26fd0; --cs-doing: #4da3ff; --cs-todo: #6b7280; --cs-done: #3dd07a; }
+.full-form { background: var(--card-fill, var(--card)); border: 1px solid var(--card-border, transparent); border-radius: 16px; padding: 14px 16px 10px; margin: 0 0 14px; }
+.full-form [data-s=you] { --c: var(--cs-you); } .full-form [data-s=idle] { --c: var(--cs-idle); } .full-form [data-s=waiting] { --c: var(--cs-waiting); }
+.full-form [data-s=doing] { --c: var(--cs-doing); } .full-form [data-s=todo] { --c: var(--cs-todo); } .full-form [data-s=done] { --c: var(--cs-done); }
+.full-head { display: grid; gap: 3px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); }
+.full-head-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.full-head-top h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.full-back { font-size: 12.5px; color: var(--color-lamp-blue, #4da3ff); text-decoration: none; }
+.full-scope { font-size: 11.5px; color: var(--muted-foreground); padding: 0 7px; border-radius: 999px; line-height: 18px; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.full-faces { margin-left: auto; display: flex; gap: 4px; }
+.full-faces a { font-size: 11.5px; padding: 1px 8px; border-radius: 6px; color: var(--muted-foreground); text-decoration: none; background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+.full-faces a[aria-current] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+.full-answers { margin: 0; font-size: 13px; color: var(--foreground); }
+.full-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 11.5px; color: var(--muted-foreground); }
+.full-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.full-chips a { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; color: var(--muted-foreground); text-decoration: none; background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+.full-chips a i, .full-group h3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--muted-foreground)); flex: none; }
+.full-chips a[aria-current] { color: var(--foreground); box-shadow: inset 0 0 0 1.5px var(--c, var(--foreground)); }
+.full-group { margin: 0 0 8px; }
+.full-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 4px; font-size: 13px; font-weight: 600; }
+.full-group h3 i { align-self: center; }
+.full-group h3 span { font-weight: 400; font-size: 12px; color: var(--muted-foreground); }
+.full-group ul { list-style: none; margin: 0; padding: 0; }
+.full-group li { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px minmax(140px, 220px); gap: 4px 16px; align-items: start; padding: 7px 0 7px 16px; position: relative; border-top: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); font-size: 13px; }
+.full-group li::before { content: ''; position: absolute; left: 2px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.full-row-what code { font-size: 11.5px; color: var(--muted-foreground); margin-left: 4px; }
+.full-tag, .full-std { font-size: 11px; color: var(--muted-foreground); margin-left: 6px; white-space: nowrap; }
+.full-tag { padding: 0 6px; border-radius: 6px; border: 1px dashed color-mix(in srgb, var(--foreground) 22%, transparent); }
+.full-row-who, .full-row-sign { color: var(--muted-foreground); font-size: 12.5px; }
+.full-reach { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+.full-reach-cells { display: inline-flex; gap: 3px; }
+.full-reach-cells i { width: 22px; height: 7px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 14%, transparent); }
+.full-reach-cells i[data-fill=all] { background: color-mix(in srgb, var(--foreground) 88%, transparent); }
+.full-reach-cells i[data-fill=some] { background: linear-gradient(90deg, color-mix(in srgb, var(--foreground) 88%, transparent) 50%, color-mix(in srgb, var(--foreground) 14%, transparent) 50%); }
+.full-reach-cells i[data-fill=none] { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--foreground) 14%, transparent) 0 3px, transparent 3px 6px); }
+.full-none { margin: 2px 0 6px 16px; font-size: 12.5px; color: var(--muted-foreground); }
+.brief-block[data-full] > .full-head { margin-bottom: 12px; }
+@media (max-width: 760px) {
+  .full-group li { grid-template-columns: minmax(0, 1fr) auto; }
+  .full-row-who { grid-column: 1; }
+  .full-row-sign { grid-column: 1 / -1; }
+  .full-faces { margin-left: 0; }
+}
+/* The preset plan fits one 1440x900 screen: the cards' page keeps no bottom padding past the last row. */
+.brief[data-wide]:has(> .plan-cards:last-child) { padding-bottom: 8px; }

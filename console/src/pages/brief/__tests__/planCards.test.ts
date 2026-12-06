@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { linePlanBlock, type LedgerEntry, type LedgerLine } from '../lineBlocks'
 import { briefHash, parseBriefHash } from '../briefSpec'
-import { briefCards, planBase } from '../briefCards'
+import { briefCards, fullAddress, planAddress } from '../briefCards'
 import { CardGrid } from '../cards/Cards'
 import { cardText, sizeOf } from '../cards/cardTypes'
 import { PLAN_CARD_BLOCKS, planCards } from '../planCards'
@@ -38,8 +38,8 @@ const view = () => {
   if (b.plan?.kind !== 'line') throw new Error('no line plan')
   return { b, v: b.plan }
 }
-const base = '#brief?b=line-plan&line=5-approvals'
-const all = () => planCards(view().v, PLAN_CARD_BLOCKS, { line: '5-approvals', now: at, base })
+const scope = { days: 7, line: '5-approvals', goal: null, round: null }
+const all = () => planCards(view().v, PLAN_CARD_BLOCKS, { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })
 const byId = (id: string) => all().find(c => c.id === id)!
 
 describe('plan cards', () => {
@@ -66,8 +66,8 @@ describe('plan cards', () => {
       ['waiting', 2, ['I9', 'I13']], ['doing', 3, ['I8', 'I3', 'I4']], ['todo', 1, ['I5']], ['done', 2, ['I1', 'I11']],
     ])
     // Each group opens its rows in the full form.
-    expect(items.groups![0].href).toBe(`${base}&part=in-progress`)
-    expect(items.groups![3].href).toBe(`${base}&part=done`)
+    // A card's group opens that group of the items' full form (second round of m_01M947C1CQ: the cards opened the old table).
+    for (const g of items.groups!) expect(g.href).toBe(`#brief?b=plan-items&line=5-approvals&group=${g.key}`)
     // Reached PROD by the line's own items' commits, in grey.
     expect(c.second!.chart.kind === 'segments' && c.second!.chart.parts.map(p => p.value)).toEqual([2, 1, 1, 4])
   })
@@ -94,7 +94,7 @@ describe('plan cards', () => {
     expect(html).toContain('data-size="list"')
     expect(html).toContain('data-card="cards-all-clear"')
     expect(html).toContain('<title>Being done: 3 of 8</title>')
-    expect(html).toContain(`href="${base.replace(/&/g, '&amp;')}&amp;part=tiles,stages"`)
+    expect(html).toContain('href="#brief?b=plan-conclusion&amp;line=5-approvals"')
   })
 
   it('says the same four things on the text face', () => {
@@ -112,7 +112,8 @@ describe('plan card addresses', () => {
     expect(s.ignored).toBe(0)
     // A goal pill keeps the preset and writes no b.
     expect(briefHash({ ...s, goal: 'G1' })).toBe('#brief?preset=plan&line=10-cockpit&goal=G1')
-    expect(planBase(s)).toBe('#brief?b=line-plan&line=10-cockpit&goal=G2')
+    expect(planAddress(s)).toBe('#brief?preset=plan&line=10-cockpit&goal=G2')
+    expect(fullAddress(s, 'plan-items', 'idle')).toBe('#brief?b=plan-items&line=10-cockpit&goal=G2&group=idle')
   })
 
   it('reads @s and form=summary as cards and a bare plan block as its full form, group= cutting the items', () => {
@@ -122,7 +123,10 @@ describe('plan card addresses', () => {
     expect(s.part).toEqual(['tiles', 'stages'])
     expect(s.planFull).toBe(true)
     expect(s.group).toBe('idle')
-    expect(parseBriefHash('#brief?b=plan-items&line=x&group=idle').part).toEqual(['in-progress'])
+    // plan-items draws its own full form: no line-plan section, the group kept for it.
+    const items = parseBriefHash('#brief?b=plan-items&line=x&group=idle')
+    expect([items.full, items.part, items.planFull, items.group]).toEqual([['plan-items'], null, false, 'idle'])
+    expect(briefHash(items)).toBe('#brief?b=plan-items&line=x&group=idle')
     expect(parseBriefHash('#brief?b=plan-items,plan-debt&form=summary&line=x').cards).toEqual(['plan-items', 'plan-debt'])
     // An old address is as before.
     const old = parseBriefHash('#brief?b=line-plan&line=x')
@@ -136,5 +140,26 @@ describe('plan card addresses', () => {
     const out = briefCards(s, [b], at)!
     expect(out.cards.find(c => c.id === 'plan-items')!.groups!.map(g => g.key)).toEqual(['doing'])
     expect(out.cards.find(c => c.id === 'plan-items')!.main.value).toBe('6')
+  })
+})
+
+// 2026-12-05, PROD, second round of m_01M947C1CQ: the items card said 17 (13 of this line + 4 other lines') and its
+// full form, the old table, said 13; group=idle drew every group; a card's group opened the old table.
+describe('items full form', () => {
+  it('lists every item the card counts, in the same groups and numbers', async () => {
+    const { itemsFull, itemsFullText } = await import('../itemsFull')
+    const f = itemsFull(view().v, null)
+    const card = byId('plan-items')
+    expect(`${f.open}`).toBe(card.main.value)
+    expect(f.groups.map(g => [g.key, g.count])).toEqual(card.groups!.map(g => [g.key, g.count]))
+    for (const g of f.groups) expect(g.rows.length + (g.unlisted ? Number(/^\d+/.exec(g.unlisted)![0]) : 0)).toBe(g.count)
+    expect(itemsFullText(f, 'Whole line')).toContain('## Items [Whole line] full form · 6 open of 8')
+  })
+  it('draws only the group the address names', async () => {
+    const { itemsFull } = await import('../itemsFull')
+    const f = itemsFull(view().v, 'waiting')
+    expect(f.groups.map(g => g.key)).toEqual(['waiting'])
+    expect(f.groups[0]!.rows.map(r => r.id)).toEqual(expect.arrayContaining(['I9', 'I13']))
+    expect(itemsFull(view().v, 'idle').groups.map(g => [g.key, g.rows.length])).toEqual([['idle', 0]])
   })
 })

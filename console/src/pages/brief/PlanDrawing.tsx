@@ -619,7 +619,7 @@ function Recent({ value }: { value: LinePlanView['recent'] }) {
   )
 }
 
-function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['sections']; days: number }) {
+function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; sections?: Block['sections']; days: number; headless?: boolean }) {
   const t = v.tiles
   const ns = v.notStarted.noCommit.length + v.notStarted.noKey.length
   const heroes = <>
@@ -722,7 +722,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
     return (
       <Frame.Provider value={{ base: whole, card: true, alone: one != null }}>
         <div className="plan plan-part">
-          {one ? (
+          {headless ? drawn : one ? (
             <SectionPage topic={`Plan · ${v.line}${v.goalShown ? ` · ${v.goalShown.id}` : ''}`} title={SECTION_INFO[one].name} goal={SECTION_INFO[one].answers} wholeHref={whole}>
               {head}{scopeLine}{drawn}
             </SectionPage>
@@ -822,6 +822,7 @@ function LinesPlan({ v }: { v: LinesPlanView }) {
   )
 }
 
-export function PlanDrawing({ plan, sections, days = 7 }: { plan: PlanView; sections?: Block['sections']; days?: number }) {
-  return plan.kind === 'line' ? <LinePlan v={plan} sections={sections} days={days} /> : <LinesPlan v={plan} />
+/** headless: a block's full form head (FullForm.FullHead) stands above, so the part drawn says no head of its own. */
+export function PlanDrawing({ plan, sections, days = 7, headless = false }: { plan: PlanView; sections?: Block['sections']; days?: number; headless?: boolean }) {
+  return plan.kind === 'line' ? <LinePlan v={plan} sections={sections} days={days} headless={headless} /> : <LinesPlan v={plan} />
 }

@@ -1,0 +1,87 @@
+/*
+ * plan-items in its full form: every item of the round once, grouped by state (the group that wants someone first),
+ * longest stopped first, each row with who is on it, its commits through main, STG and PROD, and its last sign. Worked
+ * out from the same rows as the items card (planCards.rowsOf), so the card's numbers are the full form's: other lines'
+ * items the round counts on are rows here too (plan-page-story, blocks b; task m_01M947C1CQ, second round).
+ */
+
+import { CARD_STATE_WORD, type CardState } from './cards/cardTypes'
+import type { ItemReach } from './deliveryStages'
+import { ITEM_STATES, type ItemRow, itemCounts } from './planCards'
+import type { LinePlanView } from './planView'
+
+/** What each group means, one line under its name. */
+export const GROUP_SAY: Record<CardState, string> = {
+  you: 'a card or question waits on the Owner',
+  idle: 'no commit, letter or delivery moved it lately',
+  waiting: 'waits on another line, item or person',
+  doing: 'a commit, letter or delivery moved it lately',
+  todo: 'no commit names it yet',
+  done: 'closed',
+}
+
+export type FullRow = {
+  id: string
+  title: string
+  /** Another line's item the round counts on: that line. */
+  other: string | null
+  fromRound: string | null
+  standards: string[]
+  who: string | null
+  reach: ItemReach | null
+  /** Its last sign: what moved it and when, or why nothing did; past due said first. */
+  sign: string
+  agoMin: number
+}
+
+export type FullGroup = { key: CardState; label: string; count: number; say: string; rows: FullRow[]; unlisted: string | null }
+
+export type ItemsFull = { open: number; total: number; others: number; counts: Record<CardState, number>; groups: FullGroup[]; group: CardState | null }
+
+const rowOf = (r: ItemRow): FullRow => {
+  const i = r.item
+  const flow = i?.flow ?? null
+  const last = flow ? `${flow.what}${flow.ago ? ` · ${flow.ago} ago` : ''}` : i?.changed ? `ledger changed ${i.changed}` : r.other ? `${r.other}'s item` : ''
+  return {
+    id: r.id, title: r.title, other: r.other && !i ? r.other : null,
+    fromRound: i?.fromRound?.text ?? null,
+    standards: i?.standards ?? [],
+    who: i?.activity?.who ?? (r.other && !i ? r.other : null),
+    reach: i?.reach ?? null,
+    sign: [r.overdue && i?.due ? `due ${i.due}, past` : null, last || null].filter(Boolean).join(' · '),
+    agoMin: r.agoMin,
+  }
+}
+
+export function itemsFull(v: LinePlanView, group: CardState | null): ItemsFull {
+  const { rows, youCount, others, unnamedDone, countOf, total, done } = itemCounts(v)
+  const counts = Object.fromEntries(ITEM_STATES.map(k => [k, countOf(k)])) as Record<CardState, number>
+  const named = new Set(rows.filter(r => r.key === 'you').map(r => r.title))
+  const asks = v.needsYou.filter(a => !named.has(a.what)).slice(0, youCount)
+  const groups = ITEM_STATES.filter(k => (group ? k === group : counts[k] > 0)).map((k): FullGroup => {
+    const mine = rows.filter(r => r.key === k).sort((a, b) => b.agoMin - a.agoMin).map(rowOf)
+    const askRows: FullRow[] = k === 'you' ? asks.map(a => ({ id: a.ref, title: a.what, other: null, fromRound: null, standards: [], who: null, reach: null, sign: `${a.state}${a.waited ? ` · waiting ${a.waited}` : ''}`, agoMin: 0 })) : []
+    const unlisted = k === 'done' && unnamedDone ? `${unnamedDone} more done the ledger counts but does not list` : k === 'you' && youCount > asks.length ? `${youCount - asks.length} more waiting on you, not named` : null
+    return { key: k, label: CARD_STATE_WORD[k], count: counts[k], say: GROUP_SAY[k], rows: [...askRows, ...mine], unlisted }
+  })
+  return { open: total - done, total, others, counts, groups, group }
+}
+
+/** A row's commits as text: main 3/3 · STG 2/3 · PROD 0/3, or why a stage is not judged. */
+export function reachText(r: ItemReach | null): string {
+  if (!r) return 'no commit'
+  const f = (n: string, x: [number, number] | null) => (x ? `${n} ${x[0]}/${x[1]}` : null)
+  return [f('main', r.main), f('STG', r.stg), f('PROD', r.prod)].filter(Boolean).join(' · ') + (r.why ? ` (${r.why})` : '')
+}
+
+/** The full form as text (as=text, get_brief): its groups and rows, the same the page draws. */
+export function itemsFullText(f: ItemsFull, scope: string): string {
+  const head = `## Items [${scope}] full form · ${f.open} open of ${f.total}${f.others ? ` · ${f.others} from other lines counted` : ''}${f.group ? ` · group ${CARD_STATE_WORD[f.group]} only` : ''}`
+  const body = f.groups.flatMap(g => [
+    `${g.label} ${g.count} · ${g.say}`,
+    ...g.rows.map(r => `  ${r.id} ${r.title}${r.other ? ` (${r.other}'s item)` : ''}${r.fromRound ? ` · ${r.fromRound}` : ''}${r.who ? ` · ${r.who}` : ''} · ${reachText(r.reach)}${r.sign ? ` · ${r.sign}` : ''}`),
+    ...(g.rows.length === 0 ? ['  none'] : []),
+    ...(g.unlisted ? [`  + ${g.unlisted}`] : []),
+  ])
+  return [head, ...body].join('\n')
+}

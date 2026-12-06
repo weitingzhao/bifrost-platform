@@ -65,6 +65,22 @@ function reachedIndex(lineage: Read<Lineage> | undefined): LineageCommit[] | nul
   return lineage.data.threads.flatMap(t => (t.repos ?? []).flatMap(r => r.commits ?? []))
 }
 
+/** One item's commits through main, STG and PROD: [reached, of] each. STG and PROD are null when its commits release
+ *  nothing, when a release step was not read (whether they apply is unknown), or (STG) when the lineage was not read. */
+export type ItemReach = { main: [number, number]; stg: [number, number] | null; prod: [number, number] | null; why: string | null }
+
+export function itemReach(e: LedgerEntry, lineage: Read<Lineage> | undefined): ItemReach | null {
+  const cs = commitsOf(e)
+  if (!cs.length) return null
+  const main: [number, number] = [cs.filter(c => c.note !== 'not on main').length, cs.length]
+  const rel = cs.filter(c => c.note !== NOTE_NO_RELEASE)
+  if (!rel.length) return { main, stg: null, prod: null, why: 'its commits release nothing: counted at main' }
+  if (rel.some(c => c.note === NOTE_STEP_NOT_READ)) return { main, stg: null, prod: null, why: 'a release step was not read: STG and PROD not judged' }
+  const seen = reachedIndex(lineage)
+  const onStg = (c: CommitEvidence) => onProd(c) || (seen?.some(l => sameSha(l.sha, shaOf(c.ref)) && (l.reached ?? []).some(r => r.env === 'stg')) ?? false)
+  return { main, stg: seen ? [rel.filter(onStg).length, rel.length] : null, prod: [rel.filter(onProd).length, rel.length], why: seen ? null : 'STG beyond PROD not read' }
+}
+
 export function stagesOf(items: readonly LedgerEntry[], measured: (e: LedgerEntry) => string, hasKey: (e: LedgerEntry) => boolean, lineage: Read<Lineage> | undefined, done: { served: number; total: number }): PlanStages {
   const seen = reachedIndex(lineage)
   const onStg = (c: CommitEvidence) => onProd(c) || (seen?.some(l => sameSha(l.sha, shaOf(c.ref)) && (l.reached ?? []).some(r => r.env === 'stg')) ?? false)

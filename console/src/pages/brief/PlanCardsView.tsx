@@ -1,6 +1,7 @@
 import { CardGrid } from './cards/Cards'
 import type { BriefCards } from './briefCards'
 import { type BriefSpec, briefHash } from './briefSpec'
+import type { LinePlanView } from './planView'
 
 /*
  * A plan's cards, and the range they count: the line's goals and the rounds of the goal shown, each a pill that keeps
@@ -9,8 +10,7 @@ import { type BriefSpec, briefHash } from './briefSpec'
  * reads no narrower one says whole line.
  */
 
-export function PlanScope({ spec, value }: { spec: BriefSpec; value: BriefCards }) {
-  const v = value.view
+export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanView }) {
   const to = (goal: string | null, round: string | null) => briefHash({ ...spec, goal, round })
   const goalNow = v.goalShown?.id ?? null
   const rounds = v.rounds?.cards ?? []
