@@ -768,6 +768,8 @@ describe('pm-view: done apart from going on', () => {
   it('draws the goal table in its own widths', () => expect(whole(base(served())).table!.layout).toBe('goals'))
   // PROD 12-06 15:00 CT, 390 px: the goal's name was cut; it wraps.
   it('wraps the goal\'s name', () => expect(whole(base(served())).table!.rows[0].cells[0].wrap).toBe(true))
+  // PROD 12-06 15:20 CT, 1280 px: "9 items being read after a release" was cut in the Items column; it wraps.
+  it('wraps what the goal\'s items are doing', () => expect(whole(base(served())).table!.rows[0].cells[2].wrap).toBe(true))
   // Negative control: with no goal closed, the whole line draws no closed row.
   it('draws no closed row when no goal is closed', () => {
     expect(whole(base(served())).table!.rows.map(r => r.id)).toEqual(['goal-G2'])

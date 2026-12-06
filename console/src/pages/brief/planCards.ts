@@ -472,7 +472,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const cellsOf = (g: (typeof v.goalRows)[number]): CardTableCell[] => [
       { text: `${g.id} ${clip(shortTitle(g.title), 40)}`, title: `${g.id} ${g.title}`, wrap: true, ...(g.href ? { href: g.href } : {}) },
       { text: g.bar.percent != null ? `${Math.round(g.bar.percent)}%` : '–', title: g.bar.percentOf || 'the ledger serves no percent' },
-      { text: g.bar.percentOf || 'not measured' },
+      { text: g.bar.percentOf || 'not measured', wrap: true },
       { text: g.round ?? '–', ...(g.round ? {} : { muted: true }) },
     ]
     const closed = v.goalRows.filter(g => g.closed)
