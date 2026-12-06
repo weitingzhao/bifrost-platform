@@ -1234,7 +1234,7 @@ reg(
 )
 
 
-reg('get_plan_view', `One read-only plan snapshot, including external work freshness. ${RUNTIME_DATA_NOTE}`,
+reg('get_plan_view', `One read-only plan snapshot, including external work freshness. Answers { note, body }: body is the platform's plan-view answer as it is. ${RUNTIME_DATA_NOTE}`,
   { root: z.string(), recent_cursor: z.string().optional() }, async (input) => jsonResult(await getPlanView(input)))
 reg('get_law_brief', `The register of laws in brief, the same text the full server sends as its instructions when a session starts: one line a law (道 DAO, 根本法 CORE, 基本法 LAW, 领域法 ZONE), CORE-1's classes and DAO-2's beliefs item by item, and where to read more. A harness that does not show a server's instructions reads it here; call it when you start work. Read live from the register; get_laws has every law whole. ${RUNTIME_DATA_NOTE}`,
   {}, async () => {

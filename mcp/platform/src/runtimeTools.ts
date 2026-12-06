@@ -477,8 +477,10 @@ export async function ackMessages(input: { message_ids?: string[]; older_than_da
   return d.send('POST', `${BASE}/messages/ack`, ids.length > 0 ? { message_ids: ids } : { older_than_days: input.older_than_days })
 }
 
+/** The plan view as `{ note, body }`: body is the platform's /plan-view answer as it is, so it goes to the Console's
+ *  closed parsePlanSnapshot unchanged; the note stays outside it (TD-500). */
 export async function getPlanView(input: { root: string; recent_cursor?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  return note(await d.get(`${BASE}/plan-view?root=${id(input.root)}${input.recent_cursor ? `&recent_cursor=${id(input.recent_cursor)}` : ''}`))
+  return { note: RUNTIME_DATA_NOTE, body: await d.get(`${BASE}/plan-view?root=${id(input.root)}${input.recent_cursor ? `&recent_cursor=${id(input.recent_cursor)}` : ''}`) }
 }
 export async function getLaws(input: { clause?: string, domain?: string } = {}, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   if (!input.clause) return note(await d.get(input.domain ? `${BASE}/laws?domain=${encodeURIComponent(input.domain)}` : `${BASE}/laws`))

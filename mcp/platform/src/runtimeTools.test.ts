@@ -417,6 +417,16 @@ describe('plan view and external work', () => {
     assert.equal(calls[2].path, '/api/v1/agentrt/external-work/ew_1/events')
     assert.deepEqual(calls[2].body, { idempotency_key: 'hb', seq: 2, type: 'heartbeat' })
   })
+  // 2026-12-06, TD-500: the note was merged into the answer's top level, and the Console's closed parsePlanSnapshot
+  // refused the unknown key. The stub answers with the Console's handler fixture; body must come back as it was sent.
+  it('answers { note, body } with the plan-view answer untouched in body', async () => {
+    const answer = JSON.parse(readFileSync(new URL('../../../console/src/api/__fixtures__/plan-view-handler.json', import.meta.url), 'utf8'))
+    const d: RuntimeDeps = { ...deps().d, get: async () => structuredClone(answer) }
+    const out = (await getPlanView({ root: 'R4' }, d)) as Record<string, unknown>
+    assert.deepEqual(Object.keys(out).sort(), ['body', 'note'])
+    assert.equal(out.note, RUNTIME_DATA_NOTE)
+    assert.deepEqual(out.body, answer)
+  })
   it('an event without seq sends none, and without a key gets one it reports', async () => {
     const { d, calls } = deps()
     const sha = '0123456789abcdef0123456789abcdef01234567'
