@@ -423,6 +423,13 @@ describe('pm-view: state tags, one case each', () => {
     return byId(cards(l), 'plan-conclusion').table!.rows.find(r => r.id === 'i-I12')!.cells[2]
   }
   it('blocked in danger', () => expect(cellOf({ status: 'boundary', waiting_on: '8-3-metrics' }).chip).toEqual({ role: 'danger', word: 'blocked' }))
+  // PROD 12-06 14:58 CT, R2 I18: the line's whole wait sentence wrapped the row to five lines; cut to 30, whole on hover.
+  it('cuts a long wait to 30 characters, whole in the title', () => {
+    const long = 'UI 参谋长（thread:local_716b8924）：交付卡、审计页、Earlier 下拉上 PROD 后重新评一遍，12-08 CT 前'
+    const x = cellOf({ status: 'boundary', waiting_on: long })
+    expect(x.text.length).toBeLessThanOrEqual('blocked · '.length + 30)
+    expect(x.title).toContain('12-08 CT 前')
+  })
   it('waits on in warning', () => expect(cellOf({ status: 'pending', progress: { done: 18, total: 18 }, delivered_by: ['8-3-metrics/I9'], status_reason: 'delivered by 1 items: 1 pending' }).chip).toEqual({ role: 'warning', word: 'waits on' }))
   it('not started in neutral', () => expect(cellOf({ status: 'unknown' }).chip).toEqual({ role: 'neutral', word: 'not started' }))
   // Negative control: a state none of the four names gets no tag.
@@ -759,6 +766,8 @@ describe('pm-view: done apart from going on', () => {
   })
   // PROD 12-06 13:55 CT: the goal table took the tick list's widths (Goal 22 px, its name cut to "G…").
   it('draws the goal table in its own widths', () => expect(whole(base(served())).table!.layout).toBe('goals'))
+  // PROD 12-06 15:00 CT, 390 px: the goal's name was cut; it wraps.
+  it('wraps the goal\'s name', () => expect(whole(base(served())).table!.rows[0].cells[0].wrap).toBe(true))
   // Negative control: with no goal closed, the whole line draws no closed row.
   it('draws no closed row when no goal is closed', () => {
     expect(whole(base(served())).table!.rows.map(r => r.id)).toEqual(['goal-G2'])

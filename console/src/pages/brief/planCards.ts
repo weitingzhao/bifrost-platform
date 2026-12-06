@@ -373,7 +373,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       if (r.other || byId.has(r.id)) continue
       const i = r.item
       const d: DeliveryState = r.key === 'done' ? { delivered: true, text: 'on PROD', rank: 4 }
-        : i?.blocked ? { delivered: false, text: `blocked · ${partyOf(r) ?? clip(i.blocked, 30)}`, rank: 0, title: i.blocked }
+        : i?.blocked ? { delivered: false, text: `blocked · ${clip(partyOf(r) ?? i.blocked, 30)}`, rank: 0, title: i.blocked }
         : i?.stage?.text ? { delivered: false, text: i.stage.text, rank: 2 }
         : i?.progress && i.progress.total > 0 ? { delivered: false, text: `${i.progress.done} of ${i.progress.total} commits on PROD`, rank: i.progress.done > 0 ? 2 : 1 }
         : { delivered: false, text: noCommitsWord(i?.measuredBy) ?? 'not started', rank: 1 }
@@ -414,7 +414,8 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     }
     const cellsOf = (r: Row) => [
       tickCell(r.d.delivered),
-      { text: `${r.id} ${clip(shortTitle(r.title), 40)}`, title: `${r.line ? `${r.line}/` : ''}${r.id} ${r.title}${r.moves.length ? ` · moves ${r.moves.join(', ')}` : ''}`, ...(itemHref(r.id) ? { href: itemHref(r.id) } : {}) },
+      // The item wraps as the state does (PROD 12-06 15:00 CT, 390 px: "I24 计划页从…").
+      { text: `${r.id} ${clip(shortTitle(r.title), 40)}`, title: `${r.line ? `${r.line}/` : ''}${r.id} ${r.title}${r.moves.length ? ` · moves ${r.moves.join(', ')}` : ''}`, wrap: true, ...(itemHref(r.id) ? { href: itemHref(r.id) } : {}) },
       stateCell(r),
       untilCell(r.until, r.item),
     ] as CardTableCell[]
@@ -469,7 +470,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
 
   const goalTable = (): NonNullable<CardSummary['table']> => {
     const cellsOf = (g: (typeof v.goalRows)[number]): CardTableCell[] => [
-      { text: `${g.id} ${clip(shortTitle(g.title), 40)}`, title: `${g.id} ${g.title}`, ...(g.href ? { href: g.href } : {}) },
+      { text: `${g.id} ${clip(shortTitle(g.title), 40)}`, title: `${g.id} ${g.title}`, wrap: true, ...(g.href ? { href: g.href } : {}) },
       { text: g.bar.percent != null ? `${Math.round(g.bar.percent)}%` : '–', title: g.bar.percentOf || 'the ledger serves no percent' },
       { text: g.bar.percentOf || 'not measured' },
       { text: g.round ?? '–', ...(g.round ? {} : { muted: true }) },

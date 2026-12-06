@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment, useState } from 'react'
+import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
 import { clearSpan, sevenRow } from './cardLayout'
 import './cards.css'
@@ -346,10 +346,23 @@ function Hero({ c }: { c: CardSummary }) {
   const tall = (c.table?.rows.length ?? 0) > 3 || (c.table?.rows.length ?? 0) + (c.side?.length ?? 0) + (c.lines?.length ?? 0) > 8
   // A table takes as many grid rows as its drawn rows need, so none is cut (PROD 12-06 02:34 CT, 10-cockpit R3: twelve
   // rows and the legend ran 662 px into a 488 px card). Head, number and side about 200 px, a row 24, a grid row 166;
-  // a row whose state wraps (over 28 characters) 18 more (PROD 12-06 14:22 CT, R2: eight ran 19 px past the card);
+  // a wrapped cell 20 more per 30 characters past its first line (PROD 12-06 14:22 and 14:58 CT, R2: wrapped rows ran
+  // 19 and 72 px past the card);
   // a bar under it 44, its legend 46, a second bar 60 (PROD 12-06 13:55 CT, Whole line: goal table and both bars ran 90 px
   // past a two-row card).
-  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + 18 * shownRows(c.table, opened).filter(r => r.cells.some(x => x.wrap && x.text.length > 28)).length + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
+  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + 20 * shownRows(c.table, opened).reduce((n, r) => n + Math.max(0, ...r.cells.filter(x => x.wrap).map(x => Math.ceil(x.text.length / 30) - 1)), 0) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
+  // What the estimate misses (wrapped CJK text runs three lines a row: PROD 12-06 14:58 CT, the audit's Verified ran
+  // 88 px past four rows) is measured once drawn: while the card overflows, it takes another grid row. Only where the
+  // grid gives a table hero its rows (min-width 1101 px), and at most eight more.
+  const ref = useRef<HTMLElement>(null)
+  const [more, setMore] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !c.table || more >= 8 || typeof window.matchMedia !== 'function' || !window.matchMedia('(min-width: 1101px)').matches) return
+    const over = el.scrollHeight - el.clientHeight
+    if (over > 2) setMore(m => Math.min(8, m + Math.ceil(over / 166)))
+  }, [c, opened, more])
+  const rowsNow = span + more
   const body = (
     <>
       <Chart chart={c.chart} />
@@ -361,7 +374,7 @@ function Hero({ c }: { c: CardSummary }) {
     </>
   )
   return (
-    <article className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined} data-tall={span > 2 || tall ? '' : undefined} data-table={c.table ? '' : undefined} {...(span > 3 ? { 'data-rows': '', style: { '--hero-rows': `span ${span}` } as CSSProperties } : {})}>
+    <article ref={ref} className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined} data-tall={rowsNow > 2 || tall ? '' : undefined} data-table={c.table ? '' : undefined} {...(rowsNow > 3 ? { 'data-rows': '', style: { '--hero-rows': `span ${rowsNow}` } as CSSProperties } : {})}>
       <Head c={c} />
       <div className="card-hero-top">
         <Big c={c} />

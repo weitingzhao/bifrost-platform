@@ -37,7 +37,9 @@ export function deliveryStateOf(f: MovingFacts, stage?: string | null): Delivery
   if (f.status === 'boundary') {
     const on = f.waitOn?.[0]?.trim()
     const who = on ? (on === 'owner' ? 'you' : on.includes('/') ? on.slice(0, on.indexOf('/')) : on) : f.waitingOn?.trim() || 'who: not written'
-    return { delivered: false, text: `blocked · ${who}`, rank: 0, ...(f.waitingOn ? { title: f.waitingOn } : {}) }
+    // Who, cut to 30: the line's whole wait sentence wrapped a row to five lines (PROD 12-06 14:58 CT, R2 I18); in full on hover.
+    const short = who.length > 30 ? `${who.slice(0, 29)}…` : who
+    return { delivered: false, text: `blocked · ${short}`, rank: 0, ...(f.waitingOn ? { title: f.waitingOn } : {}) }
   }
   if (stage) return { delivered: false, text: stage, rank: 2 }
   const unmeasured = noCommitsWord(f.measuredBy)
