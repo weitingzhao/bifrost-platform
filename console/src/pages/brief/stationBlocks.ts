@@ -13,7 +13,7 @@ import { defineBlocks, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardChart, CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
-import type { HandedTask, TaskList } from './handedOut'
+import type { HandedTask, StationAsks, TaskList } from './handedOut'
 import type { UnheardThread } from './teamIdle'
 import { peopleOf, unnamed } from './liveActivity'
 import { byRule, currentSummary } from './servicesBlocks'
@@ -88,7 +88,9 @@ function endedThreads(seats: Read<SeatEntry[]> | undefined): Set<string> {
   return new Set(seats?.ok ? seats.data.filter(s => s.ended && s.thread).map(s => bare(s.thread!)) : [])
 }
 
-type Desk = { tasks: HandedTask[]; open: HandedTask[]; late: HandedTask[]; counts: Record<(typeof DESK_COLUMNS)[number], number>; letters: UnheardThread | null; lettersRead: boolean; reason: string | null }
+type Desk = { tasks: HandedTask[]; open: HandedTask[]; late: HandedTask[]; counts: Record<(typeof DESK_COLUMNS)[number], number>; letters: UnheardThread | null; lettersRead: boolean; reason: string | null
+  /** The asks sent to the station the last week (letters-asks); null with asksReason when not read. */
+  asks: StationAsks | null; asksReason: string | null }
 
 function deskOf(c: StationCtx): Desk {
   const t: Read<TaskList> | undefined = c.src.stationTasks
@@ -96,14 +98,25 @@ function deskOf(c: StationCtx): Desk {
   const st = stationThread(c.src.seats)
   const letters = idle?.ok && st ? (idle.data.unheard ?? []).find(u => bare(u.thread) === st) ?? null : null
   const counts = Object.fromEntries(DESK_COLUMNS.map(k => [k, 0])) as Desk['counts']
-  if (!t?.ok) return { tasks: [], open: [], late: [], counts, letters, lettersRead: Boolean(idle?.ok && st), reason: t ? `tasks not read: ${t.reason}` : 'tasks not read' }
+  const a = c.src.stationAsks
+  const asks = a?.ok ? a.data : null
+  const asksReason = a?.ok ? null : a ? `asks not read: ${a.reason}` : 'asks not read'
+  if (!t?.ok) return { tasks: [], open: [], late: [], counts, letters, lettersRead: Boolean(idle?.ok && st), reason: t ? `tasks not read: ${t.reason}` : 'tasks not read', asks, asksReason }
   for (const x of t.data.tasks) {
     const k = (DESK_COLUMNS as readonly string[]).includes(x.state) ? (x.state as (typeof DESK_COLUMNS)[number]) : x.state === 'read' ? 'claimed' : 'closed'
     counts[k]++
   }
   const open = t.data.tasks.filter(x => OPEN.has(x.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   const late = open.filter(x => x.state === 'queued' && minutes(x.at, c.now) > DESK_LATE_MINUTES)
-  return { tasks: t.data.tasks, open, late, counts, letters, lettersRead: Boolean(idle?.ok && st), reason: null }
+  return { tasks: t.data.tasks, open, late, counts, letters, lettersRead: Boolean(idle?.ok && st), reason: null, asks, asksReason }
+}
+
+/** The asks line: how often the station was asked this week, answered, unanswered, how fast it replied. */
+function asksText(d: Desk): string {
+  const x = d.asks
+  if (!x) return `asks: not measured (${d.asksReason})`
+  const secs = (n: number | null) => (n == null ? null : waitText(Math.round(n / 60)))
+  return `asked ${x.asked} in 7 d · answered ${x.answered} · unanswered ${x.unanswered}${x.unanswered && x.open_oldest_seconds != null ? ` (oldest ${secs(x.open_oldest_seconds)})` : ''} · reply median ${secs(x.reply_median_seconds) ?? 'none answered'}`
 }
 
 type Bell = { rows: (UnheardThread & { seat: SeatEntry | null })[]; quiet: number; busy: number; reason: string | null }
@@ -126,7 +139,9 @@ function lawOf(c: StationCtx): Law {
   const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
   const rs = ev ? rowsOf(ev, LAW_TEXT_READING) : []
   const v = rs.find(r => r.value != null)
-  if (!v) return { drift: null, rows: [], reason: rs.find(r => r.note)?.note ?? 'the owner_law drift residual_scan works out is not posted as a reading yet (law_scan_owner_law)' }
+  // The daily laws-checkup posts the record; the readout serves closed CT days only, so a record reads the day after it
+  // was posted. Said as that rule, not as a date guessed here.
+  if (!v) return { drift: null, rows: [], reason: `${rs.find(r => r.note)?.note ?? 'the owner_law drift residual_scan works out is not posted as a reading yet (law_scan_owner_law)'} · the daily laws-checkup (00:30 CT) posts one; it reads once that CT day has ended` }
   return { drift: v.value ?? 0, rows: rs.filter(r => r.labels?.row).map(r => ({ text: r.labels!.row! })), reason: '' }
 }
 
@@ -168,7 +183,7 @@ export function stationBlock(id: StationBlockId, spec: BriefSpec, src: BriefSour
 function tableOf(id: StationBlockId, c: StationCtx): Block {
   if (id === 'station-desk') {
     const d = deskOf(c)
-    const base = { id, title: NAME.get(id) ?? id, columns: ['Task', 'From', 'State', 'Waited', 'Need by'], source: 'tasks to roster:11-station (GET /api/v1/agentrt/tasks?for=roster:11-station&state=all) · the station thread\'s mail unread past 30 min (GET /api/v1/agentrt/team-idle?all=1, unheard)' }
+    const base = { id, title: NAME.get(id) ?? id, columns: ['Task', 'From', 'State', 'Waited', 'Need by'], source: `tasks to roster:${STATION_SEAT} (GET /api/v1/agentrt/tasks?for=roster:${STATION_SEAT}&state=all) · asks to it the last week (GET /api/v1/agentrt/letters/asks?to=roster:${STATION_SEAT}) · the station thread's mail unread past 30 min (GET /api/v1/agentrt/team-idle?all=1, unheard)` }
     if (d.reason) return { ...base, rows: [], empty: d.reason }
     const rows: Cell[][] = d.open.map(t => [
       { text: clip(t.summary, 80), title: `${t.task_id}: ${t.spec.task}` },
@@ -181,7 +196,7 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
     return {
       ...base, rows,
       lead: `${d.open.length} open of ${d.tasks.length} · ${Object.entries(d.counts).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ')} · returned ${d.counts.returned} of ${delivered} delivered`,
-      notes: [d.letters ? `The station's thread: ${d.letters.unread} letters unread, oldest ${waitText(d.letters.waiting_minutes)}${d.letters.busy ? ' (busy: the session works, the letters wait)' : ''}.` : d.lettersRead ? 'The station\'s thread: no letter unread past 30 min.' : 'The station\'s thread: mail not read (the roster or the team read failed).'],
+      notes: [`Asks to the station: ${asksText(d)}.`, d.letters ? `The station's thread: ${d.letters.unread} letters unread, oldest ${waitText(d.letters.waiting_minutes)}${d.letters.busy ? ' (busy: the session works, the letters wait)' : ''}.` : d.lettersRead ? 'The station\'s thread: no letter unread past 30 min.' : 'The station\'s thread: mail not read (the roster or the team read failed).'],
       ...(rows.length ? {} : { empty: 'no task to the station is open' }),
     }
   }
@@ -250,15 +265,17 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const parts: ChartPart[] = DESK_COLUMNS.map(k => ({ key: DESK_MARK[k], label: k, value: d.counts[k], title: `${k}: ${d.counts[k]} of ${d.tasks.length}` }))
     return base(id, c, {
       size: 'm',
-      main: { value: String(d.open.length), unit: `open · ${d.lettersRead ? `${letters} letter${letters === 1 ? '' : 's'} unread` : 'letters not read'}` },
+      // Unanswered asks wait on the desk like open tasks: one main number, its parts said beside it (letter m_01M951EGME).
+      main: { value: String(d.open.length + (d.asks?.unanswered ?? 0)), unit: `open: ${d.open.length} task${d.open.length === 1 ? '' : 's'}, ${d.asks ? `${d.asks.unanswered} ask${d.asks.unanswered === 1 ? '' : 's'}` : 'asks not measured'} · ${d.lettersRead ? `${letters} letter${letters === 1 ? '' : 's'} unread` : 'letters not read'}` },
       say: d.late.length ? `${d.late.length} task${d.late.length === 1 ? '' : 's'} unread for ${waitText(minutes(d.late[0].at, c.now))}` : oldest ? `${d.open.length} open, oldest ${waitText(minutes(oldest.at, c.now))}` : 'no task waits on the station',
       exceptions: [
         ...d.late.slice(0, 2).map((t): CardException => ({ key: 'idle', text: `${clip(t.summary, 46)}`, aside: `${waitText(minutes(t.at, c.now))} · from ${namer(c.src)(t.from)}${t.need_by ? ` · need by ${CT_TIME.format(new Date(t.need_by))}` : ''}`, href: c.href(id) })),
         ...(d.letters && !d.letters.busy ? [{ key: 'idle' as const, text: `${d.letters.unread} letters unread on the station's thread`, aside: waitText(d.letters.waiting_minutes), href: c.href(id) }] : []),
       ].slice(0, 3),
       chart: { kind: 'columns', parts },
-      foot: [`returned ${d.counts.returned} of ${delivered} delivered`],
-      zero: d.open.length === 0 && letters === 0,
+      foot: [`returned ${d.counts.returned} of ${delivered} delivered`, asksText(d)],
+      ...(d.asks ? {} : { notMeasured: [d.asksReason ?? 'asks'] }),
+      zero: d.open.length === 0 && letters === 0 && d.asks?.unanswered === 0,
     })
   }
   if (id === 'station-doorbell') {
@@ -309,16 +326,20 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
   // station-conclusion
   const d = deskOf(c), b = bellOf(c), l = lawOf(c)
   const letters = d.letters?.unread ?? 0
-  const waits = d.open.length + letters
-  const oldestMin = Math.max(d.open[0] ? minutes(d.open[0].at, c.now) : 0, d.letters?.waiting_minutes ?? 0)
+  const asksOpen = d.asks?.unanswered ?? 0
+  const waits = d.open.length + letters + asksOpen
+  const oldestMin = Math.max(d.open[0] ? minutes(d.open[0].at, c.now) : 0, d.letters?.waiting_minutes ?? 0, asksOpen && d.asks?.open_oldest_seconds != null ? Math.round(d.asks.open_oldest_seconds / 60) : 0)
   const oldest: CardException[] = [
     ...d.open.map(t => ({ min: minutes(t.at, c.now), e: { key: (minutes(t.at, c.now) > 60 ? 'idle' : 'waiting') as Mark, text: `${clip(t.summary, 40)}`, aside: `${waitText(minutes(t.at, c.now))} · from ${namer(c.src)(t.from)}`, href: c.href('station-desk') } })),
     ...(d.letters ? [{ min: d.letters.waiting_minutes, e: { key: (d.letters.waiting_minutes > 60 ? 'idle' : 'waiting') as Mark, text: `${d.letters.unread} letters unread`, aside: waitText(d.letters.waiting_minutes), href: c.href('station-desk') } }] : []),
   ].sort((a, b) => b.min - a.min).slice(0, 3).map(x => x.e)
-  const unmeasured = [d.reason, d.lettersRead ? null : 'the station\'s mail', b.reason, l.drift == null ? `law text: ${l.reason}` : null].filter((x): x is string => !!x)
+  const unmeasured = [d.reason, d.asks ? null : d.asksReason, d.lettersRead ? null : 'the station\'s mail', b.reason, l.drift == null ? `law text: ${l.reason}` : null].filter((x): x is string => !!x)
   const conclusionParts: ChartPart[] = [
       { key: 'doing' as const, label: 'tasks', value: d.open.length, title: `${d.open.length} desk tasks open`, href: c.href('station-desk') },
       { key: 'todo' as const, label: 'letters', value: letters, title: `${letters} letters unread at the station`, href: c.href('station-desk') },
+      d.asks
+        ? { key: 'waiting' as const, label: 'asks unanswered', value: asksOpen, title: `${asksOpen} of ${d.asks.asked} asks this week unanswered`, href: c.href('station-desk') }
+        : { key: 'none' as const, label: 'asks unanswered', value: 0, shown: 'not measured', title: d.asksReason ?? 'asks not read', href: c.href('station-desk') },
       ...(b.reason ? [] : [{ key: 'idle' as const, label: 'silent sessions', value: b.quiet, title: `${b.quiet} sessions have mail and no sign of life`, href: c.href('station-doorbell') }]),
       ...(b.reason ? [{ key: 'none' as const, label: 'silent sessions', value: 0, shown: 'not read', title: `doorbell not read: ${b.reason}`, href: c.href('station-doorbell') }] : []),
       l.drift == null
@@ -328,7 +349,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
   return base(id, c, {
     size: 'hero',
     main: { value: String(waits), unit: `wait${waits === 1 ? 's' : ''} on the station` },
-    say: waits ? `${d.open.length} task${d.open.length === 1 ? '' : 's'} and ${letters} letter${letters === 1 ? '' : 's'} wait on the station; oldest ${waitText(oldestMin)}` : 'nothing waits on the station',
+    say: waits ? `${d.open.length} task${d.open.length === 1 ? '' : 's'}, ${asksOpen} ask${asksOpen === 1 ? '' : 's'} and ${letters} letter${letters === 1 ? '' : 's'} wait on the station; oldest ${waitText(oldestMin)}` : 'nothing waits on the station',
     exceptions: oldest,
     // What waits, side by side: tasks, letters, silent sessions, the law text, each its own number with its dot. No bar:
     // tasks, letters and sessions are not parts of one whole, so a share of one bar read wrong (design re-review

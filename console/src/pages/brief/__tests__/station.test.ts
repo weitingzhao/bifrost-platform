@@ -17,6 +17,7 @@ function sources(over: Partial<BriefSources> = {}): BriefSources {
     evaluation: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 63, labels: { by_rule: 'owner 31, approval 10, push-main 10' } }] } },
     seats: { ok: true, data: [{ seat: '11-station', title: 'Station', thread: 'thread:local_station' }, { seat: '3-4-verify-release-ci', title: 'CI', thread: 'thread:local_ci' }] },
     stationTasks: { ok: true, data: { for: 'roster:11-station', tasks: [task('m_1', 'queued', 113), task('m_2', 'claimed', 20), task('m_3', 'accepted', 900), task('m_4', 'returned', 800), task('m_5', 'delivered', 700)] } },
+    stationAsks: { ok: true, data: { to: 'roster:11-station', since: ago(7 * 1440), asked: 6, answered: 5, unanswered: 1, reply_median_seconds: 600, open_oldest_seconds: 3600 } },
     allIdle: { ok: true, data: { unheard: [
       { thread: 'thread:local_station', unread: 3, oldest_at: ago(252), waiting_minutes: 252, busy: true },
       { thread: 'thread:local_ci', unread: 2, oldest_at: ago(1334), waiting_minutes: 1334 },
@@ -58,10 +59,10 @@ describe('the station page', () => {
 
   it('the desk counts open tasks and the station thread\'s unread letters; a queued task past 30 min is the exception', () => {
     const desk = cardsOf('#brief?b=station-desk@s&line=11-station').cards!.cards[0]!
-    expect(desk.main).toEqual({ value: '2', unit: 'open · 3 letters unread' })
+    expect(desk.main).toEqual({ value: '3', unit: 'open: 2 tasks, 1 ask · 3 letters unread' })
     expect(desk.say).toBe('1 task unread for 113 min')
     expect(desk.exceptions[0]!.key).toBe('idle') // red is only for what waits on the Owner (design review 12-05 #1)
-    expect(desk.foot).toEqual(['returned 1 of 3 delivered'])
+    expect(desk.foot).toEqual(['returned 1 of 3 delivered', 'asked 6 in 7 d · answered 5 · unanswered 1 (oldest 60 min) · reply median 10 min'])
   })
 
   it('the doorbell counts sessions with mail and no sign of life; a seated one is the exception, named by the roster', () => {
@@ -73,8 +74,8 @@ describe('the station page', () => {
 
   it('the conclusion adds the desk\'s tasks and letters, the oldest first; law text not measured is said, never 0', () => {
     const c = cardsOf('#brief?b=station-conclusion@s&line=11-station').cards!.cards[0]!
-    expect(c.main.value).toBe('5')
-    expect(c.say).toBe('2 tasks and 3 letters wait on the station; oldest 4 h 12 min')
+    expect(c.main.value).toBe('6')
+    expect(c.say).toBe('2 tasks, 1 ask and 3 letters wait on the station; oldest 4 h 12 min')
     expect(c.notMeasured?.some(n => n.startsWith('law text'))).toBe(true)
     expect(c.size).toBe('hero')
   })
@@ -84,8 +85,21 @@ describe('the station page', () => {
   it('the conclusion puts tasks, letters, silent sessions and the law text side by side, with no bar', () => {
     const c = cardsOf('#brief?b=station-conclusion@s&line=11-station').cards!.cards[0]!
     expect(c.chart).toBeNull()
-    expect(c.legend?.map(p => [p.label, p.shown ?? p.value])).toEqual([['tasks', 2], ['letters', 3], ['silent sessions', 2], ['law text', 'not measured']])
+    expect(c.legend?.map(p => [p.label, p.shown ?? p.value])).toEqual([['tasks', 2], ['letters', 3], ['asks unanswered', 1], ['silent sessions', 2], ['law text', 'not measured']])
     expect(c.side).toBeUndefined()
+  })
+
+  // 2026-12-06, letter m_01M951EGME (station page gap 2): the asks to the station come from letters-asks through the
+  // engine. Positive case above (one unanswered ask joins the desk's and the conclusion's main number); negative
+  // control: asks not read are said not measured and counted as nothing, never 0 asks.
+  it('asks not read are said not measured on the desk and the conclusion, and add nothing to the main number', () => {
+    const src = sources({ stationAsks: { ok: false, reason: 'engine does not serve letters-asks' } })
+    const desk = cardsOf('#brief?b=station-desk@s&line=11-station', src).cards!.cards[0]!
+    expect(desk.main.value).toBe('2')
+    expect(desk.main.unit).toContain('asks not measured')
+    const c = cardsOf('#brief?b=station-conclusion@s&line=11-station', src).cards!.cards[0]!
+    expect(c.main.value).toBe('5')
+    expect(c.legend?.find(p => p.label === 'asks unanswered')?.shown).toBe('not measured')
   })
 
   it('law text says not measured until its reading comes, and counts it when it does', () => {

@@ -1590,6 +1590,7 @@
       "line": "11-station",
       "reads": [
         "/api/v1/agentrt/tasks",
+        "/api/v1/agentrt/letters/asks",
         "/api/v1/agentrt/team-idle",
         "/api/v1/catalog/seats",
         "/api/v1/readings/evaluation"
@@ -1598,12 +1599,13 @@
         "days": 7
       },
       "summary": {
-        "main": "tasks open at the desk + letters unread on the station's thread past 30 min",
+        "main": "tasks open at the desk + asks unanswered this week + letters unread on the station's thread past 30 min",
         "say": "how many tasks and letters wait, the oldest",
         "state": "you when one waited over an hour, idle when any waits, done when none",
         "exceptions": "the oldest three",
         "reads": [
           "/api/v1/agentrt/tasks",
+          "/api/v1/agentrt/letters/asks",
           "/api/v1/agentrt/team-idle",
           "/api/v1/catalog/seats",
           "/api/v1/readings/evaluation"
@@ -1628,6 +1630,7 @@
       "line": "11-station",
       "reads": [
         "/api/v1/agentrt/tasks",
+        "/api/v1/agentrt/letters/asks",
         "/api/v1/agentrt/team-idle",
         "/api/v1/catalog/seats"
       ],
@@ -1635,12 +1638,13 @@
         "days": 7
       },
       "summary": {
-        "main": "tasks to roster:11-station not yet delivered · letters unread",
+        "main": "tasks to roster:11-station not yet delivered + asks unanswered this week · letters unread; how often it was asked and its reply median under them",
         "say": "the oldest queued task and how long",
         "state": "you when a task stays queued past 30 min, doing when only claimed, done when none",
         "exceptions": "queued tasks: who sent, how long, need by",
         "reads": [
           "/api/v1/agentrt/tasks",
+          "/api/v1/agentrt/letters/asks",
           "/api/v1/agentrt/team-idle",
           "/api/v1/catalog/seats"
         ],

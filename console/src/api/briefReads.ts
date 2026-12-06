@@ -1,4 +1,4 @@
-import { type TaskList, tasksOf } from '@/pages/brief/handedOut'
+import { type StationAsks, type TaskList, tasksOf } from '@/pages/brief/handedOut'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
@@ -179,6 +179,13 @@ export async function fetchUnanswered(session: string, now: number, signal?: Abo
 /** The station's desk: every task to roster:11-station, all states (station-desk). */
 export async function fetchStationTasks(signal?: AbortSignal): Promise<TaskList> {
   return tasksOf(await readThroughEngine<unknown>('agents', 'tasks', { for: `roster:${STATION_SEAT}`, state: 'all' }, signal))
+}
+
+/** The asks sent to the station and how it answered them, the last week (letters-asks; counts and waits, no text). */
+export async function fetchStationAsks(signal?: AbortSignal): Promise<StationAsks> {
+  const body = await readThroughEngine<unknown>('agents', 'letters-asks', { to: `roster:${STATION_SEAT}` }, signal) as { asks?: StationAsks } | null
+  if (!body?.asks || typeof body.asks.asked !== 'number') throw new Error('asks: unexpected answer')
+  return body.asks
 }
 
 /** Every thread's mail waiting unread past the watch's line (team-idle all=1; the doorbell). */

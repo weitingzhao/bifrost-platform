@@ -56,6 +56,7 @@ export type BriefPlan = {
   owner: boolean
   /** The station's page: the tasks to the station, every thread's unread mail, the hook hints. */
   stationTasks: boolean
+  stationAsks: boolean
   allIdle: boolean
   hints: boolean
   /** The map's workforce (line-alive). */
@@ -95,6 +96,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     lines: needs(b, 'lines-plan') || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
+    stationAsks: needs(b, 'station-conclusion', 'station-desk'),
     allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
     hints: needs(b, 'station-hints'),
     series: spec.view === 'trend' ? seriesNames(b) : [],
