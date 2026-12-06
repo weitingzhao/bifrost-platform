@@ -23,7 +23,7 @@ function sources(over: Partial<BriefSources> = {}): BriefSources {
       { thread: 'thread:local_ci', unread: 2, oldest_at: ago(1334), waiting_minutes: 1334 },
       { thread: 'thread:local_side', unread: 1, oldest_at: ago(90), waiting_minutes: 90 },
     ] } },
-    guardHints: { ok: true, data: { days: 7, since: ago(7 * 1440), total: 5, kinds: [{ hint: 'ledger-unchanged', count: 4, sessions: 3, last: ago(10) }, { hint: 'progress-asked', count: 1, sessions: 1, last: ago(40) }] } },
+    guardHints: { ok: true, data: { days: 7, since: ago(7 * 1440), total: 5, first_recorded: '2026-12-05T22:09:24Z', kinds: [{ hint: 'ledger-unchanged', count: 4, sessions: 3, last: ago(10) }, { hint: 'progress-asked', count: 1, sessions: 1, last: ago(40) }] } },
     prodRecords: true,
     ...over,
   }
@@ -147,10 +147,24 @@ describe('the station page', () => {
   })
 
   // 2026-12-05 note from 11-station: hints were first recorded on Dec 5; a window before that is not a zero.
+  // TD-619 (12-06): when the first record was is the route's first_recorded, not a date written in the page.
   it('hints before the first record say recording started', () => {
-    const src = sources({ guardHints: { ok: true, data: { days: 1, since: '2026-12-04T05:00:00Z', total: 0, kinds: [] } } })
+    const src = sources({ guardHints: { ok: true, data: { days: 1, since: '2026-12-04T05:00:00Z', total: 0, kinds: [], first_recorded: '2026-12-05T22:09:24Z' } } })
     const h = cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!
     expect(h.main.unit).toContain('recording started Dec 5')
+  })
+  it('takes the date from first_recorded, whatever day it is', () => {
+    const src = sources({ guardHints: { ok: true, data: { days: 1, since: '2026-12-04T05:00:00Z', total: 0, kinds: [], first_recorded: '2026-12-08T15:00:00Z' } } })
+    expect(cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!.main.unit).toContain('recording started Dec 8')
+  })
+  it('says no hint is recorded yet when first_recorded is null', () => {
+    const src = sources({ guardHints: { ok: true, data: { days: 1, since: '2026-12-04T05:00:00Z', total: 0, kinds: [], first_recorded: null } } })
+    expect(cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!.main.unit).toContain('no hint recorded yet')
+  })
+  // Negative control: an older server serves no first_recorded; a 0 is then read as it comes, no date made up.
+  it('makes up no start date when first_recorded is not served', () => {
+    const src = sources({ guardHints: { ok: true, data: { days: 1, since: '2026-12-04T05:00:00Z', total: 0, kinds: [] } } })
+    expect(cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!.main.unit).not.toMatch(/recording started|recorded since/)
   })
 
   it('a read that failed says so on the card', () => {

@@ -41,11 +41,11 @@ export const STATION_READINGS: Record<StationBlockId, string[]> = {
   'station-law-text': [LAW_TEXT_READING],
 }
 
-/** The first hook hint the platform could record: the guard-hints route went live on PROD 12-05 16:09 CT. */
-export const HINTS_RECORDED_FROM = Date.parse('2026-12-05T22:09:00Z')
+/** GET /api/v1/bus/guard-hints?days=N: how often each hook hint was given in the window, to how many sessions.
+ *  first_recorded: when the platform recorded its first hint, null when none yet; absent from an older server. */
+export type GuardHints = { days: number; since: string; total: number; kinds: { hint: string; count: number; sessions: number; last: string }[]; first_recorded?: string | null; note?: string }
 
-/** GET /api/v1/bus/guard-hints?days=N: how often each hook hint was given in the window, to how many sessions. */
-export type GuardHints = { days: number; since: string; total: number; kinds: { hint: string; count: number; sessions: number; last: string }[]; note?: string }
+const DAY_CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 
 /** A task to the station still waiting for someone: not yet delivered nor closed. */
 const OPEN = new Set(['queued', 'claimed', 'read'])
@@ -159,15 +159,19 @@ function hintsOf(c: StationCtx): Hints {
   const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0)
   const before = both && refusals && sum(both) >= sum(refusals) && sum(both) > 0 ? new Map([...both].map(([k, n]) => [k, Math.max(0, n - (refusals.get(k) ?? 0))])) : null
   const h = c.src.guardHints
-  // A window that ends before the hints were first recorded has no record, not zero hints (11-station, 12-05).
+  // A window that ends before the hints were first recorded has no record, not zero hints (11-station, 12-05); when
+  // that was is the route's first_recorded (TD-619), null while no hint has been recorded at all.
   const end = h?.ok ? Date.parse(h.data.since) + h.data.days * 86_400_000 : NaN
-  const before1st = h?.ok && h.data.total === 0 && Number.isFinite(end) && end <= HINTS_RECORDED_FROM
+  const first = h?.ok ? h.data.first_recorded : undefined
+  const firstAt = first ? Date.parse(first) : NaN
+  const noneYet = first === null
+  const before1st = h?.ok && h.data.total === 0 && (noneYet || (Number.isFinite(end) && end <= firstAt))
   return {
     refusals, before, total: refusals ? [...refusals.values()].reduce((a, b) => a + b, 0) : null,
     hints: h?.ok && !before1st ? h.data : null,
     // A window that starts before the first record counts only the part since then (a 0 there is not a week of zero).
-    hintsSince: h?.ok && !before1st && Date.parse(h.data.since) < HINTS_RECORDED_FROM ? 'recorded since Dec 5' : null,
-    hintsReason: before1st ? 'recording started Dec 5' : h ? (h.ok ? null : `hints not read: ${h.reason}`) : 'hints not read',
+    hintsSince: h?.ok && !before1st && first && Date.parse(h.data.since) < firstAt ? `recorded since ${DAY_CT.format(new Date(firstAt))}` : null,
+    hintsReason: before1st ? (noneYet ? 'no hint recorded yet' : `recording started ${DAY_CT.format(new Date(firstAt))}`) : h ? (h.ok ? null : `hints not read: ${h.reason}`) : 'hints not read',
     refusalsReason: here ? 'not read here: STG keeps no guard ledger' : rs ? null : c.src.evaluation.ok ? null : `readings not read: ${c.src.evaluation.reason}`,
   }
 }
@@ -310,7 +314,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const notMeasuredParts = [h.refusals ? null : `refusals: ${h.refusalsReason ?? 'not read'}`, h.hints ? null : h.hintsReason, 'whether a hint was taken up: no reading joins hints to ledger writes yet'].filter((x): x is string => !!x)
     return base(id, c, {
       size: 'm',
-      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason === 'recording started Dec 5' ? 'hints: recording started Dec 5' : 'hints not read') : `${hintTotal} hint${hintTotal === 1 ? '' : 's'}${h.hintsSince ? ` · ${h.hintsSince}` : ''}`}` },
+      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason && !h.hintsReason.startsWith('hints not read') ? `hints: ${h.hintsReason}` : 'hints not read') : `${hintTotal} hint${hintTotal === 1 ? '' : 's'}${h.hintsSince ? ` · ${h.hintsSince}` : ''}`}` },
       say: ranked[0] ? `${ranked[0][0]} refused ${ranked[0][1]} times` : h.refusals ? 'no refusal in the window' : 'refusals not read',
       exceptions: grew.slice(0, 2).map(([k, n]) => ({ key: 'idle' as const, text: `${k}: ${n}, was ${h.before!.get(k) ?? 0}`, aside: 'doubled', href: c.href(id) })),
       chart: parts.length ? { kind: 'columns', parts } : null,
