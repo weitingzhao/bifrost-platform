@@ -87,6 +87,9 @@ var EvalHandler = evalreadings.Handler
 var EvalLatest = evalreadings.Latest
 var EvalMemoPathOwner = evalreadings.MemoPathOwner
 
+// EvalLawScanPlacesHandler serves GET /readings/law-scan/places.
+var EvalLawScanPlacesHandler = evalreadings.LawScanPlacesHandler
+
 type EvalLookups = evalreadings.Lookups
 type EvalLedgerWaitState = evalreadings.LedgerWaitState
 type EvalLineVerify = evalreadings.LineVerify

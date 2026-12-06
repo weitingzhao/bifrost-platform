@@ -107,14 +107,15 @@ func (s *Server) mountCoordination(r chi.Router) {
 			return out
 		}
 	}
+	pathOwner := coordassembly.EvalMemoPathOwner(func(repo string) (func(string) ([]string, bool), error) {
+		of, err := s.catalogScanner().OwnerLookup(repo)
+		if err != nil {
+			return nil, err
+		}
+		return func(p string) ([]string, bool) { o := of(p); return o.Domains, o.Perceived }, nil
+	}, time.Now)
 	lookups := coordassembly.EvalLookups{Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
-		Commits: agentCommits, Files: commitFiles, PathOwner: coordassembly.EvalMemoPathOwner(func(repo string) (func(string) ([]string, bool), error) {
-			of, err := s.catalogScanner().OwnerLookup(repo)
-			if err != nil {
-				return nil, err
-			}
-			return func(p string) ([]string, bool) { o := of(p); return o.Domains, o.Perceived }, nil
-		}, time.Now), SeatDomains: seatDomains,
+		Commits: agentCommits, Files: commitFiles, PathOwner: pathOwner, SeatDomains: seatDomains,
 		LedgerWaits: func(ctx context.Context, at time.Time) (coordassembly.EvalLedgerWaitState, error) {
 			if s.agentRuntime == nil || s.agentRuntime.api == nil {
 				return coordassembly.EvalLedgerWaitState{}, errors.New("agent runtime not wired")
@@ -143,6 +144,8 @@ func (s *Server) mountCoordination(r chi.Router) {
 			return out
 		}}
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", coordassembly.EvalHandler(s.recordDB, s.evalProm, lookups, nil))
+	// The places behind law_scan_<scan>, each with the map's owner of its path.
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/law-scan/places", coordassembly.EvalLawScanPlacesHandler(s.recordDB, pathOwner, nil))
 	s.evalLatest = coordassembly.EvalLatest(s.recordDB, s.evalProm, lookups, nil)
 	// A checker's raw record of what one audit check read of a repository
 	// (evalreadings/checkup); the same writers as /bus/guard-blocks.

@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
 // LawScanDefinitionVersion is the version of the law_scan_<scan> readings.
@@ -72,34 +74,7 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 	if err != nil {
 		return nil, fmt.Errorf("law.scan.recorded: %w", err)
 	}
-	type rec struct {
-		at   time.Time
-		body map[string]any
-	}
-	latest := map[string]map[string]rec{}
-	samples := map[string]int{}
-	for _, r := range rows {
-		at, ok := instant(r.Body, "checked_at")
-		if !ok {
-			continue
-		}
-		// A flow record that names its span is placed by the span's start.
-		if since, ok := instant(r.Body, "since"); ok {
-			if !in(since, w) {
-				continue
-			}
-		} else if !in(at, w) {
-			continue
-		}
-		scan, repo := str(r.Body, "scan"), str(r.Body, "repo")
-		samples[scan]++
-		if latest[scan] == nil {
-			latest[scan] = map[string]rec{}
-		}
-		if cur, ok := latest[scan][repo]; !ok || at.After(cur.at) {
-			latest[scan][repo] = rec{at, r.Body}
-		}
-	}
+	latest, samples := latestLawScans(rows, w)
 	out := make([]Reading, 0, len(lawScans))
 	for _, scan := range lawScans {
 		name := "law_scan_" + scan
@@ -148,4 +123,42 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 			Samples: samples[scan], Window: w, Definition: d}, false))
 	}
 	return out, nil
+}
+
+// lawScanRec is one law.scan.recorded body and the time it was checked.
+type lawScanRec struct {
+	at   time.Time
+	body map[string]any
+}
+
+// latestLawScans keeps, per scan and repository, the record checked last of
+// those the window holds (a record naming its span by since, else by
+// checked_at), and counts the records per scan. law_scan_<scan> and GET
+// /readings/law-scan/places read the same records through it.
+func latestLawScans(rows []eventlog.Row, w Window) (map[string]map[string]lawScanRec, map[string]int) {
+	latest := map[string]map[string]lawScanRec{}
+	samples := map[string]int{}
+	for _, r := range rows {
+		at, ok := instant(r.Body, "checked_at")
+		if !ok {
+			continue
+		}
+		// A flow record that names its span is placed by the span's start.
+		if since, ok := instant(r.Body, "since"); ok {
+			if !in(since, w) {
+				continue
+			}
+		} else if !in(at, w) {
+			continue
+		}
+		scan, repo := str(r.Body, "scan"), str(r.Body, "repo")
+		samples[scan]++
+		if latest[scan] == nil {
+			latest[scan] = map[string]lawScanRec{}
+		}
+		if cur, ok := latest[scan][repo]; !ok || at.After(cur.at) {
+			latest[scan][repo] = lawScanRec{at, r.Body}
+		}
+	}
+	return latest, samples
 }

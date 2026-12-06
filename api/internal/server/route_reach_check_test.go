@@ -138,6 +138,8 @@ var intendedRouteAdditions = map[string][]string{
 	"POST /api/v1/readings/checkup-coverage": {"reporter", "operator", "admin", "trade-satellite"},
 	// 2026-12-01: a law scanner's places found in one repository; the same writers (evalreadings/checkup).
 	"POST /api/v1/readings/law-scan": {"reporter", "operator", "admin", "trade-satellite"},
+	// 2026-12-06: the places behind law_scan_<scan>, read like /readings/evaluation (evalreadings).
+	"GET /api/v1/readings/law-scan/places": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-15 relay F: retained run/step timings, read-only like /units/runs.
 	"GET /api/v1/delivery/pipelines/{name}/timings": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// Wave 2b (2026-11-12): a trial of the release policy on one run request,
