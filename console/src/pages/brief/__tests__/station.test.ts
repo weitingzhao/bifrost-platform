@@ -84,6 +84,13 @@ describe('the station page', () => {
     expect(h.say).toBe('owner refused 31 times')
   })
 
+  // 12-05 PROD 19:29 CT: the two-window read held fewer refusals than this window, and every rule read "was 0, doubled".
+  it('says no rule doubled when the window before cannot be worked out', () => {
+    const src = sources({ servicesTwoWindows: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 5, labels: { by_rule: 'owner 5' } }] } } })
+    const h = cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!
+    expect(h.exceptions).toEqual([])
+  })
+
   it('b=station-desk without @s draws the desk\'s table', () => {
     const { spec, built } = cardsOf('#brief?b=station-desk&line=11-station')
     const shown = blocksBesideCards(spec, built)

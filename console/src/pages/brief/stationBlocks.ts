@@ -10,7 +10,7 @@
  */
 
 import { defineBlocks, UI_BLOCKS } from './blockRegistry'
-import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf, secondsText } from './briefCells'
+import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardChart, CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
 import type { HandedTask, TaskList } from './handedOut'
@@ -120,7 +120,10 @@ function hintsOf(c: StationCtx): Hints {
   const rs = ev && !here ? rowsOf(ev, 'guard_blocks') : null
   const refusals = rs && rs.some(r => r.value != null) ? byRule(rs) : rs ? new Map<string, number>() : null
   const both = two && !here ? byRule(rowsOf(two, 'guard_blocks')) : null
-  const before = both && refusals ? new Map([...both].map(([k, n]) => [k, Math.max(0, n - (refusals.get(k) ?? 0))])) : null
+  // The two windows together hold this one: a total under this window's means the read did not cover both (12-05 PROD:
+  // every rule read "was 0, doubled"), so the window before is not measured, not 0.
+  const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0)
+  const before = both && refusals && sum(both) >= sum(refusals) && sum(both) > 0 ? new Map([...both].map(([k, n]) => [k, Math.max(0, n - (refusals.get(k) ?? 0))])) : null
   const h = c.src.guardHints
   return {
     refusals, before, total: refusals ? [...refusals.values()].reduce((a, b) => a + b, 0) : null,
@@ -242,9 +245,9 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const chart: CardChart = { kind: 'dots', parts: b.rows.map(r => ({ key: r.busy ? 'doing' : 'grey-2', ring: Boolean(r.seat), title: `${threadName(r)}: ${r.unread} unread, oldest ${waitText(r.waiting_minutes)}${r.busy ? ' · busy' : ' · no sign of life'}` })), left: `${b.quiet} quiet`, right: `${b.busy} busy` }
     return base(id, c, {
       size: 'm',
-      main: { value: String(b.quiet), unit: `session${b.quiet === 1 ? '' : 's'} not hearing mail` },
+      main: { value: String(b.quiet), unit: 'silent with mail' },
       say: b.quiet ? `${b.quiet} sessions have mail and no sign of life; oldest ${waitText(oldest!.waiting_minutes)}` : b.busy ? `${b.busy} busy sessions have mail waiting; none is silent` : 'every letter is read within 30 min',
-      exceptions: seatedQuiet.slice(0, 3).map(r => ({ key: 'you' as const, text: `${threadName(r)}: ${r.unread} unread`, aside: waitText(r.waiting_minutes), href: c.href(id) })),
+      exceptions: seatedQuiet.slice(0, 2).map(r => ({ key: 'you' as const, text: `${threadName(r)}: ${r.unread} unread`, aside: waitText(r.waiting_minutes), href: c.href(id) })),
       chart,
       zero: b.rows.length === 0,
     })
@@ -279,7 +282,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
   const letters = d.letters?.unread ?? 0
   const waits = d.open.length + letters
   const oldestMin = Math.max(d.open[0] ? minutes(d.open[0].at, c.now) : 0, d.letters?.waiting_minutes ?? 0)
-  const seg = (key: Mark, label: string, value: number | null, title: string): ChartPart[] => (value ? [{ key, label: `${label} ${value}`, value, title }] : [])
+  const seg = (key: Mark, label: string, value: number | null, title: string): ChartPart[] => (value ? [{ key, label, value, title }] : [])
   const parts: ChartPart[] = [
     ...seg('you', 'tasks', d.open.length, `${d.open.length} tasks open at the desk`),
     ...seg('idle', 'letters', letters, `${letters} letters unread on the station's thread`),
@@ -314,9 +317,9 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     const seated = s.lacking.filter(x => x.seat)
     return base(id, c, {
       size: 'm', scope: 'every session',
-      main: { value: `${s.reached.full} of ${s.reached.reported}`, unit: 'sessions have every hook and skill' },
-      say: s.arrival ? `new hooks and skills reach a session in ${secondsText(s.arrival.median)} (median of ${s.arrival.pairs})` : 'no new hook or skill timed yet',
-      exceptions: seated.slice(0, 3).map(x => ({ key: 'idle' as const, text: `${x.seat}: lacks ${clip(x.lacks.join(', '), 40)}`, aside: '', href: c.href(id) })),
+      main: { value: `${s.reached.full}/${s.reached.reported}`, unit: 'complete' },
+      say: s.arrival ? `new hooks and skills reach a session in ${waitText(Math.round(s.arrival.median / 60))} (median)` : 'no new hook or skill timed yet',
+      exceptions: seated.slice(0, 2).map(x => ({ key: 'idle' as const, text: `${x.seat}: lacks ${clip(x.lacks.join(', '), 40)}`, aside: '', href: c.href(id) })),
       ...(s.mcp ? { foot: [`MCP: ${s.mcp.current} current, ${s.mcp.behind} behind, ${s.mcp.unknown} unknown`] } : {}),
     })
   }
@@ -326,9 +329,9 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     if (!ck.length) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: 'no shared checkout reported its commits', state: 'unmeasured', scope: 'shared checkouts' })
     return base(id, c, {
       size: 'm', scope: 'shared checkouts',
-      main: { value: String(behind.length), unit: `of ${ck.length} shared checkouts behind main` },
-      say: b.lead ?? `${ck.length - behind.length} run main`,
-      exceptions: behind.slice(0, 3).map(r => ({ key: 'idle' as const, text: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2].text} behind`, aside: r[3]?.text ?? '', href: c.href(id) })),
+      main: { value: `${behind.length}/${ck.length}`, unit: 'behind main' },
+      say: `${behind.length} of ${ck.length} shared checkouts lack commits on main`,
+      exceptions: behind.slice(0, 2).map(r => ({ key: 'idle' as const, text: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2].text} behind`, aside: r[3]?.text ?? '', href: c.href(id) })),
       zero: behind.length === 0,
     })
   }
