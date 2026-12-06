@@ -48,6 +48,7 @@
     "get_domain",
     "get_domain_status",
     "get_evaluation_readings",
+    "get_events",
     "get_full_ci",
     "get_gitops_apps",
     "get_law_brief",
@@ -829,6 +830,22 @@
     "name",
     "series",
     "to"
+   ],
+   "consequence_note": false
+  },
+  {
+   "name": "get_events",
+   "description": "Agent runtime: the event ledger across streams, newest first (read-only; GET /api/v1/agentrt/events). types: event types of the closed vocabulary, e.g. policy_alert (a text that claims the Owner's approval: its rule, source, the list's phrase it holds, and message_id, the letter it was found in, for the alert ApprovalClaimInText), seat.mail.unheard, seat.team.idle; limit 1 to 500 (default 100); before_event_id reads further back; after (a cursor a read gave as next) reads what came since. Each event has event_id, event_stream_id, event_type, actor_id, at, cause_event_id and body_json. Bodies name letters by id, never their text.",
+   "level": null,
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null,
+   "params": [
+    "after",
+    "before_event_id",
+    "limit",
+    "types"
    ],
    "consequence_note": false
   },

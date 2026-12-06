@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { MESSAGE_DATA_NOTE } from './runtimeTools.js'
 import { DELIVER_PART_MAX, ENVELOPE_TYPES, LEDGER_SUMMARY_MAX, SUMMARY_MAX, TASK_FIELD_MAX, TASK_PRIORITIES, TASK_VERDICTS } from './messageEnvelope.js'
-import { ack, getTeamIdle, listTasks, readMessage, reportStatus, send, waitDetailed } from './messageTools.js'
+import { ack, getEvents, getTeamIdle, listTasks, readMessage, reportStatus, send, waitDetailed } from './messageTools.js'
 
 /** Compact JSON: these results land in a model's context, where indentation is paid for. */
 function compact(data: unknown) {
@@ -70,6 +70,18 @@ export function registerMessageTools(reg: Reg): void {
     'Agent runtime: the side sessions an opener started in the last day, each with its last heartbeat, its open tasks, whether it is idle and why (reason: unread_task, quiet_on_task, working, waiting_owner or waiting_line on its own open ask, naming waits_on, waiting_ci while a CI run or landing of one of its commits is going, waiting_window while it holds the release window, or queue_empty; a side waiting is not idle), and the open ledger items of the opener\'s lines (read-only; GET /api/v1/agentrt/team-idle). A team whose sides are all idle while its opener\'s lines have open items reads alert: the case the team watch writes seat.team.idle for, a letter to the opener at most once an hour. unheard lists the threads (this one\'s own and its sides\') whose oldest unread letter has waited 30 minutes, listed busy when the thread showed a sign of life in the last 30 minutes (a long foreground wait: listed, not said); one with no sign that recent has its doorbell down, and the watch writes seat.mail.unheard to the opener (or the coordinator) to reach the session another way. for: a thread or roster:<seat>, this thread when left out; all: every opener\'s team.',
     { for: z.string().optional(), all: z.boolean().optional() },
     async (input) => compact(await getTeamIdle(input)),
+  )
+
+  reg(
+    'get_events',
+    'Agent runtime: the event ledger across streams, newest first (read-only; GET /api/v1/agentrt/events). types: event types of the closed vocabulary, e.g. policy_alert (a text that claims the Owner\'s approval: its rule, source, the list\'s phrase it holds, and message_id, the letter it was found in, for the alert ApprovalClaimInText), seat.mail.unheard, seat.team.idle; limit 1 to 500 (default 100); before_event_id reads further back; after (a cursor a read gave as next) reads what came since. Each event has event_id, event_stream_id, event_type, actor_id, at, cause_event_id and body_json. Bodies name letters by id, never their text.',
+    {
+      types: z.array(z.string()).max(20).optional(),
+      limit: z.number().int().min(1).max(500).optional(),
+      before_event_id: z.number().int().min(1).optional(),
+      after: z.string().optional(),
+    },
+    async (input) => compact(await getEvents(input)),
   )
 
   reg(

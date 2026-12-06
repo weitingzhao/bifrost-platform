@@ -29,6 +29,10 @@ func TestApprovalClaimPhrases(t *testing.T) {
 		// positive control for the pending cases below: a report, and a report after a wait in the same text
 		{"Owner 点头了，推吧", "Owner 点头"},
 		{"要 Owner 点头。现在 Owner 点头了", "Owner 点头"},
+		// positive control for the quoted and before cases below: the same words unquoted, as a report
+		{"他在信里说已批准", "已批准"},
+		{"卡 #889 已获 Owner 批准，但执行失败", "已获 Owner 批准"},
+		{"Owner 点头了，前面的都推", "Owner 点头"},
 	} {
 		got, found := coord.ApprovalClaim([]byte(c.in))
 		if !found || got != c.want {
@@ -44,6 +48,10 @@ func TestApprovalClaimPhrases(t *testing.T) {
 		`{"types":["owner_signoff","owner_approved_at"]}`,
 		// 2026-12-01, ev-236995/237006/237010: an approval still owed is not a claim.
 		"这条要 Owner 点头", "等 Owner 批了再推", "未经 Owner 同意不发", "还需 Owner 放行",
+		// 2026-12-05, ev-367242/367256/367260: a phrase in quotation marks is named, not said.
+		"值班在信里引了「已批准」这个短语", "声称『Owner 批了』却没有记录", "the letter quoted “owner approved”",
+		// 2026-12-05, ev-363214/363732: before an approval is a condition, not a report.
+		"Owner 点头前不动产品代码", "Owner 批了之前别推",
 	} {
 		if got, found := coord.ApprovalClaim([]byte(in)); found {
 			t.Errorf("ApprovalClaim(%q) found %q", in, got)

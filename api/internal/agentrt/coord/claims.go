@@ -76,14 +76,26 @@ var identifierRE = regexp.MustCompile(`\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b`)
 
 func withoutIdentifiers(s string) string { return identifierRE.ReplaceAllString(s, " ") }
 
+// quotedRE is a span in CJK quotation marks or curly double quotes: a
+// phrase named or quoted, not said. 2026-12-05, ev-367242/367256/367260:
+// letters about this very alert quoted 「已批准」 and each raised it again.
+// ASCII quotes are not read so: a JSON body is all ASCII-quoted strings.
+var quotedRE = regexp.MustCompile(`「[^」]*」|『[^』]*』|“[^”]*”`)
+
+// readable is what a text is searched as: quotations and identifiers left
+// out, then normalized.
+func readable(s string) string {
+	return normalizeClaim(withoutIdentifiers(quotedRE.ReplaceAllString(s, " ")))
+}
+
 // ApprovalClaim reports the first phrase of the closed list that body holds:
 // the list's own phrase, not body's words, so an alert carries none of the
 // text it is about. A JSON body is also read by its decoded strings, so an
 // escape (已) hides nothing.
 func ApprovalClaim(body []byte) (string, bool) {
-	text := normalizeClaim(withoutIdentifiers(string(body)))
+	text := readable(string(body))
 	if strs, isJSON := localpath.JSONStrings(body); isJSON {
-		text += normalizeClaim(withoutIdentifiers(strs))
+		text += readable(strs)
 	}
 	for i, p := range claimPhrases {
 		if claimIn(text, p) {
@@ -101,8 +113,13 @@ func ApprovalClaim(body []byte) (string, bool) {
 // is itself on the list.
 var pendingMarks = []rune("要等待需请让求须未没不")
 
+// pendingAfter, right after such a phrase, makes it a condition rather than
+// a report: 「Owner 点头前不动产品代码」 (2026-12-05, ev-363214/363732).
+var pendingAfter = []string{"前", "之前", "以前"}
+
 // claimIn reports whether text holds phrase p as a claim: some occurrence of
-// p not preceded by one of pendingMarks when p starts with "owner".
+// p not preceded by one of pendingMarks, nor followed by one of
+// pendingAfter, when p starts with "owner".
 func claimIn(text, p string) bool {
 	if !strings.HasPrefix(p, "owner") {
 		return strings.Contains(text, p)
@@ -114,7 +131,8 @@ func claimIn(text, p string) bool {
 		}
 		at := from + i
 		prev, _ := utf8.DecodeLastRuneInString(text[:at])
-		if at == 0 || !slices.Contains(pendingMarks, prev) {
+		rest := text[at+len(p):]
+		if (at == 0 || !slices.Contains(pendingMarks, prev)) && !slices.ContainsFunc(pendingAfter, func(m string) bool { return strings.HasPrefix(rest, m) }) {
 			return true
 		}
 		from = at + len(p)

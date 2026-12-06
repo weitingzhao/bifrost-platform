@@ -142,6 +142,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'request_work',
   'list_tasks',
   'get_team_idle',
+  'get_events',
   'report_status',
   'wait_for_messages',
   'read_message',

@@ -183,6 +183,19 @@ export async function listTasks(
 }
 
 /** GET /api/v1/agentrt/team-idle: an opener's side sessions and whether the team is idle. */
+export async function getEvents(
+  input: { types?: string[]; limit?: number; before_event_id?: number; after?: string },
+  d: RuntimeDeps = defaultRuntimeDeps(),
+): Promise<unknown> {
+  const q = new URLSearchParams()
+  if (input.types?.length) q.set('types', input.types.join(','))
+  if (input.limit) q.set('limit', String(input.limit))
+  if (input.before_event_id) q.set('before_event_id', String(input.before_event_id))
+  if (input.after) q.set('after', input.after)
+  const qs = q.toString()
+  return d.get(`/api/v1/agentrt/events${qs ? `?${qs}` : ''}`)
+}
+
 export async function getTeamIdle(
   input: { for?: string; all?: boolean },
   d: RuntimeDeps = defaultRuntimeDeps(),
