@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 // MCP plan D (2026-12-02): finding the tool for a task meant reading a hand-written 248-line directory; the
 // server had no "which tool for this" answer.
 import assert from 'node:assert/strict'
@@ -33,4 +35,13 @@ test('a miss is reported with its query; a hit is not; a failing or slow post gi
   assert.equal(sent[0].body.query, '借算力')
   assert.equal(await reportMiss('x', async () => { throw new Error('down') }), false)
   assert.equal(await reportMiss('x', () => new Promise(() => {}), 20), false)
+})
+
+// 2026-12-06: the default sender was the write gate, which answers an unmapped route with an error body instead of
+// throwing, so every miss read as reported and none reached PROD. Positive control: with the old `.then(() => true)`
+// the first assertion is true.
+test('an answer carrying an error is not a report, and the default sender does not go through the write gate', async () => {
+  assert.equal(await reportMiss('x', async () => ({ error: 'unmapped write' })), false)
+  const src = readFileSync(fileURLToPath(new URL('./findCapability.ts', import.meta.url)), 'utf8')
+  assert.ok(!/\bplatformPost\b/.test(src), 'reportMiss must not send through platformPost (the write gate)')
 })

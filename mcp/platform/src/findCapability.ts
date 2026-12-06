@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
  * rows in infra (agent-config/CAPABILITIES.md, Chinese task names), so a search in either language finds it.
  */
 import { registeredTools } from './toolRegistry.js'
-import { platformPost } from './platformClient.js'
+import { platformSend } from './platformClient.js'
 import { bifrostSessionId } from './sessionId.js'
 import { harnessOf } from './toolContext.js'
 
@@ -82,11 +82,14 @@ export function isMiss(answer: unknown): answer is { query: string; tools: unkno
  */
 export async function reportMiss(
   query: string,
-  post: (path: string, body: unknown) => Promise<unknown> = platformPost,
+  post: (path: string, body: unknown) => Promise<unknown> = (path, body) => platformSend('POST', path, body),
   waitMs = 2000,
 ): Promise<boolean> {
+  // Runtime state, not a cluster action: sent like the other agentrt writes, past the write gate. Through the
+  // gated POST the gate answered "unmapped write" without sending and the miss read as reported: PROD held no
+  // capability_missed event at all until 2026-12-06. An answer carrying an error is therefore not a report.
   const sent = post('/api/v1/agentrt/capability-misses', { query: query.slice(0, 200), harness: harnessOf(), session: bifrostSessionId() })
-    .then(() => true, () => false)
+    .then((answer) => !(answer != null && typeof answer === 'object' && 'error' in answer), () => false)
   const late = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), waitMs).unref())
   return Promise.race([sent, late])
 }
