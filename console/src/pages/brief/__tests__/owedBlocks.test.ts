@@ -15,8 +15,8 @@ const planOf = (obs: (PlanCondition & { round: string })[] | null) => ({ observa
 const scan = (name: string, value: number | null, rule = 'A stock: days do not add up.'): Reading =>
   ({ name, value, status: value == null ? 'unmeasured' : 'ok', unit: 'count', labels: { by_repo: `bifrost-platform ${value ?? 0}, bifrost-ui 0` }, definition: { version: '3', rule } })
 const src = (over: Partial<BriefSources> = {}): BriefSources => ({
-  evaluation: { ok: true, data: { readings: [scan('law_scan_words', 3), scan('law_scan_owner_law', null), scan('law_scan_debt', 0)] } },
-  debt: { ok: true, data: { measured: true, entries: [{ id: 'TD-9', title: 'old debt', priority: 'P1', domain: 'ui', first_seen: { at: '2026-11-01T00:00:00Z' } }, { id: 'TD-12', title: 'new debt', priority: 'P2', first_seen: { at: '2026-12-01T00:00:00Z' } }] } },
+  evaluation: { ok: true, data: { readings: [scan('law_scan_ui_hardcoded_ids', 3), scan('law_scan_ui_layer_order', null), scan('law_scan_words', 4), scan('law_scan_debt', 0)] } },
+  debt: { ok: true, data: { measured: true, domains: ['ui'], entries: [{ id: 'TD-9', title: 'old debt', priority: 'P1', domain: 'ui', first_seen: { at: '2026-11-01T00:00:00Z' } }, { id: 'TD-12', title: 'new debt', priority: 'P2', first_seen: { at: '2026-12-01T00:00:00Z' } }] } },
   ...over,
 })
 const spec = (hash: string) => parseBriefHash(hash)
@@ -30,24 +30,43 @@ const PLAN = planOf([
 describe('owed page: one list of three sources', () => {
   it('lists dated standards not met, debt entries and stock scans above 0, each row marked with its source', () => {
     const v = owedView(spec('#brief?preset=owed&line=10-cockpit'), src(), PLAN, NOW)
-    expect(v.rows.map(r => `${r.source}:${r.id}`)).toEqual(['plan:S1', 'plan:S2', 'debt:TD-9', 'debt:TD-12', 'scan:law_scan_words'])
+    expect(v.rows.map(r => `${r.source}:${r.id}`)).toEqual(['plan:S1', 'plan:S2', 'debt:TD-9', 'debt:TD-12', 'scan:law_scan_ui_hardcoded_ids'])
     expect(v.rows[0]).toMatchObject({ overdue: true, line: '10-cockpit', href: '#brief?b=plan-verifying&line=10-cockpit&row=S1' })
-    expect(v.rows.find(r => r.id === 'law_scan_words')).toMatchObject({ now: '3 · bifrost-platform 3', line: null })
+    expect(v.rows.find(r => r.id === 'law_scan_ui_hardcoded_ids')).toMatchObject({ now: '3 · bifrost-platform 3', line: '10-cockpit' })
+  })
+  // CoS m_01M95ENXB6 (PROD 12-06 04:35 CT): law_scan_debt and law_scan_words sat on 10-cockpit's page with line "not
+  // served". A line's page keeps its own domains' scans; one no domain claims goes to the every-line page, no owner.
+  it('keeps a scan on the page of the line whose domain it names, the rest on the every-line page', () => {
+    const all = owedView(spec('#brief?preset=owed'), src({ debtAll: { ok: true, data: { measured: true, by_domain: { ui: 2 } } } }), null, NOW)
+    expect(all.rows.filter(r => r.source === 'scan').map(r => [r.id, r.line])).toEqual([['law_scan_ui_hardcoded_ids', 'ui'], ['law_scan_words', null]])
   })
   it('counts plan rows by the plan page\'s own rule, so the two pages agree', () => {
     expect(owedObservations(PLAN.observations!, NOW).map(r => r.c.id)).toEqual(['S1', 'S2'])
   })
   // Negative control: a scan whose definition says it counts a flow is no standing debt; one with no reading is said, not 0.
   it('leaves out flow scans and says which scans have no reading', () => {
-    const v = owedView(spec('#brief?preset=owed&line=10-cockpit'), src({ evaluation: { ok: true, data: { readings: [scan('law_scan_words', 4, 'A flow: days add up.'), scan('law_scan_owner_law', null)] } } }), PLAN, NOW)
+    const v = owedView(spec('#brief?preset=owed&line=10-cockpit'), src({ evaluation: { ok: true, data: { readings: [scan('law_scan_ui_api_direct', 4, 'A flow: days add up.'), scan('law_scan_ui_layer_order', null)] } } }), PLAN, NOW)
     expect(v.rows.filter(r => r.source === 'scan')).toEqual([])
-    expect(v.missing).toContainEqual({ source: 'scan', why: 'no reading in the window: owner_law', short: 'scan: 1 without a reading' })
+    expect(v.missing).toContainEqual({ source: 'scan', why: 'no reading in the window: ui_layer_order', short: 'scan: 1 without a reading' })
   })
   it('without line: debt by domain, plan said not measured across lines', () => {
     const v = owedView(spec('#brief?preset=owed'), src({ debtAll: { ok: true, data: { measured: true, by_domain: { ui: 2, payload: 53 }, no_domain: ['TD-1'] } } }), null, NOW)
     expect(v.rows.filter(r => r.source === 'debt').map(r => [r.id, r.count])).toEqual([['payload', 53], ['ui', 2], ['no domain', 1]])
     expect(v.missing[0].source).toBe('plan')
     expect(v.missing[0].why).toMatch(/across lines/)
+  })
+})
+
+describe('owed page: observations read alone', () => {
+  // CoS m_01M95ENXB6 (PROD 12-06 04:35 CT): S7 read "not shipped yet (1 of 0.2)" though its item was on PROD and
+  // accepted, and S13 "not shipped yet (0 of 0)". The page reads the observation alone, value vs target.
+  it('reads not met with value vs target, whatever the delivery', () => {
+    const v = owedView(spec('#brief?preset=owed&line=10-cockpit'), src(), planOf([std('S7', { value: 1, target: 0.2, expectedBy: '2026-12-07T00:00:00Z', facts: [] })]), NOW)
+    expect(v.rows[0].now).toBe('not met (1 vs 0.2)')
+  })
+  it('does not list a standard whose reading is met, its delivery open or not', () => {
+    const v = owedView(spec('#brief?preset=owed&line=10-cockpit'), src(), planOf([std('S13', { status: 'ok', value: 0, target: 0, expectedBy: '2026-12-10T00:00:00Z', facts: [] })]), NOW)
+    expect(v.rows.filter(r => r.source === 'plan')).toEqual([])
   })
 })
 
@@ -72,13 +91,16 @@ describe('owed page: order, filters and cards', () => {
     expect(c.exceptions[0].aside).toBe('plan · overdue 5 d (Nov 30)')
     // PROD 2026-12-06 04:28 CT: the reasons in full and three chips ran out of this small card; it says them short.
     expect(c.chart).toBeNull()
+    // CoS m_01M95ENXB6: the three "not measured · scan …" chips read as nothing; the reasons say it once.
     expect(c.owed).toBeUndefined()
     expect(c.notMeasured).toEqual(['scan: 1 without a reading'])
   })
   it('list: a group per source, the observation words in its legend, filters as links', () => {
     const c = owedBlock('owed-list', spec('#brief?preset=owed&line=10-cockpit'), src(), PLAN, NOW).card!
     expect(c.table!.rows.filter(r => r.group).map(r => r.group!.text)).toEqual(['plan', 'debt', 'scan'])
-    expect(c.table!.legend!.groups[0].words.map(w => w.word)).toContain('no number yet')
+    // CoS m_01M95ENXB6: the observation words only; delivery is the punch list's matter.
+    expect(c.table!.legend!.groups[0].words.map(w => w.word)).toEqual(['met', 'not met', 'verifying · due <date>', 'overdue', 'no number yet', 'no reading'])
+    expect(c.owed).toBeUndefined()
     expect(c.filters!.map(f => f.label)).toEqual(['plan', 'debt', 'scan', 'overdue', 'due ≤ 7 d', 'every line'])
   })
   it('opens both cards from preset=owed, with or without a line', () => {

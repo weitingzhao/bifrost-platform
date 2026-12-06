@@ -70,11 +70,21 @@ export type EffectState = { kind: EffectKind; text: string; mark: Mark; hatch?: 
 
 /** Not delivered first (not counted); met wins; a delivered standard is judged by its date; then by its reading. */
 export function effectOf(c: PlanCondition, now: number): EffectState {
+  if (!deliveryOf(c).delivered) {
+    const x = observeOf(c, now, 'of')
+    return { kind: 'not shipped yet', text: 'not shipped yet', mark: 'none', due: x.due, ...(x.detail ? { detail: x.detail } : {}) }
+  }
+  return observeOf(c, now, 'of')
+}
+
+/** The observation alone, whether or not its delivery is in (the owed page: delivery is the punch list's matter, task
+ *  m_01M9557W4D part 2, CoS m_01M95ENXB6): met, not met, verifying · due, overdue, no number yet, no reading. The
+ *  number beside it reads "<value> vs <target>" there. */
+export function observeOf(c: PlanCondition, now: number, join: 'of' | 'vs' = 'vs'): EffectState {
   const fs = c.facts ?? []
   const dues = fs.filter(f => f.shipped && f.verifyDue).map(f => f.verifyDue!).sort()
   const due = dues[0] ?? c.expectedBy ?? null
-  const detail = c.value != null && c.target != null ? { detail: `${c.value} of ${c.target}` } : {}
-  if (!deliveryOf(c).delivered) return { kind: 'not shipped yet', text: 'not shipped yet', mark: 'none', due, ...detail }
+  const detail = c.value != null && c.target != null ? { detail: `${c.value} ${join} ${c.target}` } : {}
   const s = c.status
   if (s === 'ok') return { kind: 'met', text: 'met', mark: 'done', due, ...detail }
   if (fs.some(f => f.overdue) || (s === 'warn' && due != null && Date.parse(due) < now)) return { kind: 'overdue', text: 'overdue', mark: 'idle', due, ...detail }

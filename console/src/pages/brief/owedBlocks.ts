@@ -15,7 +15,7 @@ import type { Block, BriefSources, Cell, Reading } from './briefCells'
 import { muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, CardTable, CardTableCell, Mark } from './cards/cardTypes'
-import { EFFECT_WORDS, effectOf } from './closeWords'
+import { EFFECT_WORDS, observeOf } from './closeWords'
 import type { DebtEntry } from './lineDebt'
 import type { LinePlanView, PlanCondition } from './planView'
 
@@ -36,10 +36,11 @@ export type OwedSource = (typeof OWED_SOURCES)[number]
 export const OWED_DUES = ['overdue', 'week'] as const
 export type OwedDue = (typeof OWED_DUES)[number]
 
-/** Owed observations: standards with an observation date (expected_by, or an item's verify_due) not met yet, whether or
- *  not their delivery is in. The plan page's Owed card and this page count by this one rule. */
+/** Owed observations: standards with an observation date (expected_by, or an item's verify_due) whose observation is
+ *  not met, read alone (observeOf: whether the delivery is in is the punch list's matter). The plan page's Owed card and
+ *  this page count by this one rule. */
 export function owedObservations<C extends PlanCondition>(obs: readonly C[], now: number) {
-  return obs.map(c => ({ c, e: effectOf(c, now) })).filter(r => r.e.kind !== 'met' && (r.c.expectedBy != null || (r.c.facts ?? []).some(f => f.verifyDue)))
+  return obs.map(c => ({ c, e: observeOf(c, now) })).filter(r => r.e.kind !== 'met' && (r.c.expectedBy != null || (r.c.facts ?? []).some(f => f.verifyDue)))
 }
 
 export type OwedRow = {
@@ -71,12 +72,11 @@ const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const enc = encodeURIComponent
 
 /** What the page reads, worked out once: the rows of each source, or why a source is not read. */
-export type OwedView = { rows: OwedRow[]; missing: { source: OwedSource; why: string; /** A few words for the small card. */ short: string }[]; owed: string[] }
+export type OwedView = { rows: OwedRow[]; missing: { source: OwedSource; why: string; /** A few words for the small card. */ short: string }[] }
 
 export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView | null, now: number): OwedView {
   const rows: OwedRow[] = []
   const missing: OwedView['missing'] = []
-  const owed: string[] = []
   const line = spec.line
   // plan: one line's observations; across lines there is no read of them yet.
   if (!line) missing.push({ source: 'plan', why: 'not measured across lines: no read serves every line\'s observations; open one line (line=)', short: 'plan: one line at a time' })
@@ -97,36 +97,40 @@ export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView 
   else if (line) rows.push(...(debt.data.entries ?? []).map(d => debtRow(d, line)))
   else {
     for (const [domain, n] of Object.entries(debt.data.by_domain ?? {}).sort((a, b) => b[1] - a[1]))
-      rows.push({ source: 'debt', id: domain, what: `${n} entr${n === 1 ? 'y' : 'ies'} of domain ${domain}`, line: null, due: null, overdue: false, since: null, now: `${n}`, mark: 'idle', count: n, href: null, title: `TECH_DEBT.md entries whose domain is ${domain}` })
+      rows.push({ source: 'debt', id: domain, what: `${n} entr${n === 1 ? 'y' : 'ies'} of domain ${domain}`, line: domain, due: null, overdue: false, since: null, now: `${n}`, mark: 'idle', count: n, href: null, title: `TECH_DEBT.md entries whose domain is ${domain}` })
     const loose = debt.data.no_domain ?? []
     if (loose.length) rows.push({ source: 'debt', id: 'no domain', what: `${loose.length} entries naming no domain`, line: null, due: null, overdue: false, since: null, now: `${loose.length}`, mark: 'idle', count: loose.length, href: null, title: loose.join(', ') })
-    owed.push('debt.line (a domain\'s entries by line)')
   }
   // scan: the stock scans above 0, one row each.
   const ev = src.evaluation
   if (!ev.ok) missing.push({ source: 'scan', why: `readings not read (${ev.reason})`, short: 'scan: not read' })
   else {
-    const read = (ev.data.readings ?? []).filter(r => OWED_SCANS.includes(r.name) && !/A flow/.test(r.definition?.rule ?? ''))
+    // Whose a scan is: the domain its name starts with (law_scan_<domain>_...), among the domains the debt read serves:
+    // the line's own with line=, every domain without. A line's page keeps only its own domains' scans; a scan no
+    // domain claims sits on the every-line page (CoS m_01M95ENXB6).
+    const domains = debt?.ok ? (line ? debt.data.domains ?? [] : Object.keys(debt.data.by_domain ?? {})) : []
+    const domainOf = (name: string) => domains.find(d => name.startsWith(`law_scan_${d}_`)) ?? null
+    const read = (ev.data.readings ?? []).filter(r => OWED_SCANS.includes(r.name) && !/A flow/.test(r.definition?.rule ?? '') && (!line || domainOf(r.name)))
     const unread = read.filter(r => r.status !== 'ok' || r.value == null).map(r => r.name)
-    for (const r of read.filter(r => r.status === 'ok' && (r.value ?? 0) > 0)) rows.push(scanRow(r))
+    for (const r of read.filter(r => r.status === 'ok' && (r.value ?? 0) > 0)) rows.push(scanRow(r, line ?? domainOf(r.name)))
+    if (line && !debt?.ok) missing.push({ source: 'scan', why: 'whose scans these are is read from the line\'s domains (the debt read), which was not read', short: 'scan: domains not read' })
     if (unread.length) missing.push({ source: 'scan', why: `no reading in the window: ${unread.map(n => n.replace(/^law_scan_/, '')).join(', ')}`, short: `scan: ${unread.length} without a reading` })
-    if (rows.some(r => r.source === 'scan')) owed.push('scan file:line', 'scan target', 'scan line')
   }
-  return { rows: sortOwed(rows), missing, owed }
+  return { rows: sortOwed(rows), missing }
 }
 
 function debtRow(d: DebtEntry, line: string): OwedRow {
   return {
-    source: 'debt', id: d.id, what: d.title, line: d.domain ?? line, due: null, overdue: false, since: d.first_seen?.at ?? null,
+    source: 'debt', id: d.id, what: d.title, line, due: null, overdue: false, since: d.first_seen?.at ?? null,
     now: d.priority ?? 'no priority', mark: d.priority === 'P0' || d.priority === 'P1' ? 'you' : 'idle', count: 1,
     href: `#brief?b=plan-debt&line=${enc(line)}`, title: [d.id, d.title, d.evidence, d.fix && `fix: ${d.fix}`].filter(Boolean).join(' · '),
   }
 }
 
-function scanRow(r: Reading): OwedRow {
+function scanRow(r: Reading, line: string | null): OwedRow {
   const repos = (r.labels?.by_repo ?? '').split(',').map(s => s.trim()).filter(s => s && !/ 0$/.test(s))
   return {
-    source: 'scan', id: r.name, what: '', line: null, due: null, overdue: false, since: null,
+    source: 'scan', id: r.name, what: '', line, due: null, overdue: false, since: null,
     now: `${r.value}${repos.length ? ` · ${repos.join(', ')}` : ''}`, mark: 'idle', count: 1, href: null,
     title: `${r.name}: ${r.value} ${r.unit ?? ''}${r.labels?.rule ? ` · rule ${r.labels.rule}` : ''}`,
   }
@@ -167,7 +171,7 @@ export function owedBlock(id: OwedBlockId, spec: BriefSpec, src: BriefSources, p
   const rows: Cell[][] = shown.map(r => [
     { text: SOURCE_WORD[r.source] },
     { text: r.what ? `${r.id} ${clip(r.what, 70)}` : r.id, title: r.title },
-    r.line ? { text: r.line } : muted('not served', 'the read does not say which line it belongs to'),
+    r.line ? { text: r.line } : muted('no owner', 'no domain claims it: its name starts with no domain the debt read serves'),
     r.due || r.since ? { text: whenText(r, now), ...(r.overdue ? { tone: 'down' as const } : {}) } : muted('–', 'no date served'),
     { text: r.now },
   ])
@@ -213,7 +217,7 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
   const cell = (r: OwedRow): CardTableCell[] => [
     { text: r.overdue ? '!' : '○', mark: r.overdue ? 'idle' : r.mark, title: r.overdue ? 'overdue' : 'owed', tick: true },
     { text: r.what ? `${r.id} ${clip(r.what, 44)}` : r.id, title: r.title, ...(r.href ? { href: r.href } : {}) },
-    r.line ? { text: r.line } : { text: 'not served', muted: true, title: 'the read does not say which line it belongs to' },
+    r.line ? { text: r.line } : { text: 'no owner', muted: true, title: 'no domain claims it: its name starts with no domain the debt read serves' },
     r.due || r.since ? { text: whenText(r, now), ...(r.overdue ? { mark: 'idle' as Mark } : {}) } : { text: '–', muted: true },
     { text: r.now, title: r.now },
   ]
@@ -243,7 +247,7 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
       rows: tableRows,
       legend: {
         note: 'plan rows: standards with an observation date not met yet. debt rows: TECH_DEBT.md entries. scan rows: law scans counting a stock above 0.',
-        groups: [{ head: 'Observations', words: EFFECT_WORDS.map(w => ({ word: w.word, means: w.means })) }],
+        groups: [{ head: 'Observations', words: EFFECT_WORDS.filter(w => w.kind !== 'not shipped yet').map(w => ({ word: w.word, means: w.means })) }],
         fold: true,
       },
     },
@@ -251,6 +255,5 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
     ...(v.missing.length ? { lines: v.missing.map(m => `${m.source}: ${m.why}`) } : {}),
     foot: [`${shown.length} row${shown.length === 1 ? '' : 's'}${shown.length !== v.rows.length ? ` of ${v.rows.length}` : ''}`],
     state: shown.some(r => r.overdue) ? 'watch' : 'clear',
-    ...(v.owed.length ? { owed: v.owed } : {}),
   })
 }
