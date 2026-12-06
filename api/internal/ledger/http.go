@@ -196,9 +196,9 @@ type ItemView struct {
 	Wait      *Wait     `json:"wait,omitempty"`
 	// WaitSaid is who wrote the wait as it stands and when (the oldest
 	// version of the run that keeps it); the wait runs out at Until.
-	WaitSaid *Said `json:"wait_said,omitempty"`
-	HandedTo  *Handed   `json:"handed_to,omitempty"`
-	Revisit   string    `json:"revisit,omitempty"`
+	WaitSaid *Said   `json:"wait_said,omitempty"`
+	HandedTo *Handed `json:"handed_to,omitempty"`
+	Revisit  string  `json:"revisit,omitempty"`
 	// Line is the line an item handed in comes from.
 	Line string `json:"line,omitempty"`
 	// Rollup sums the items under a goal (through their parents); goals
@@ -225,7 +225,7 @@ type Rollup struct {
 	// and have no evidence yet: not started, counted as 0 done.
 	ItemsNotStarted int `json:"items_not_started"`
 	// ItemsTotal is every item the rollup sums, unmeasured ones included.
-	ItemsTotal   int            `json:"items_total"`
+	ItemsTotal int `json:"items_total"`
 	// ItemsUnread are the items whose state was not read on this page
 	// (State.Unread): counted in neither done nor open, and while any is,
 	// PercentDone is nil.
@@ -234,9 +234,12 @@ type Rollup struct {
 	// shipped_verifying: counted in ItemsOpen too, so a page can show the
 	// open ones that still have work apart from those waiting on a reading.
 	ItemsShippedVerifying int `json:"items_shipped_verifying"`
-	ByState      map[string]int `json:"by_state"`
-	CommitsDone  int            `json:"commits_done"`
-	CommitsTotal int            `json:"commits_total"`
+	// ItemsVerifyOverdue are the open items whose Stage is verify_overdue:
+	// shipped, and the reading still short past verify_due (they read warn).
+	ItemsVerifyOverdue int            `json:"items_verify_overdue"`
+	ByState            map[string]int `json:"by_state"`
+	CommitsDone        int            `json:"commits_done"`
+	CommitsTotal       int            `json:"commits_total"`
 	// PercentDone is ItemsDone over done, open and not started items in
 	// percent, one decimal, by RollupRule; nil when there are none. Items
 	// that nothing measures (measured_by none or self) are left out.
@@ -273,6 +276,7 @@ func (r *Rollup) merge(o Rollup) {
 	r.ItemsTotal += o.ItemsTotal
 	r.ItemsUnread += o.ItemsUnread
 	r.ItemsShippedVerifying += o.ItemsShippedVerifying
+	r.ItemsVerifyOverdue += o.ItemsVerifyOverdue
 	r.CommitsDone += o.CommitsDone
 	r.CommitsTotal += o.CommitsTotal
 	for k, v := range o.ByState {
@@ -314,8 +318,11 @@ func (r *Rollup) add(iv ItemView) {
 		}
 	default:
 		r.ItemsOpen++
-		if iv.Stage == StageShippedVerifying {
+		switch iv.Stage {
+		case StageShippedVerifying:
 			r.ItemsShippedVerifying++
+		case StageVerifyOverdue:
+			r.ItemsVerifyOverdue++
 		}
 	}
 	if p := iv.Progress; p != nil {

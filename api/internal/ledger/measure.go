@@ -102,7 +102,7 @@ func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest
 	}
 	st.VerifyDue = due
 	if len(late) > 0 {
-		st.Status, st.Stage = StateWarn, ""
+		st.Status, st.Stage = StateWarn, StageVerifyOverdue
 		st.Reason += "; shipped, and the reading is still short past its date: " + strings.Join(short, ", ") + "; " + strings.Join(late, ", ")
 		return
 	}

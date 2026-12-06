@@ -208,6 +208,10 @@ func verifyAfter(s string) (time.Duration, bool) {
 // only on a reading.
 const StageShippedVerifying = "shipped_verifying"
 
+// StageVerifyOverdue is State.Stage of a shipped item whose reading is still
+// short past its verify_due: it reads warn.
+const StageVerifyOverdue = "verify_overdue"
+
 // Progress counts an item's commits: Done of Total are on PROD or applied
 // by apply_manifest (unit commits_on_prod covers both).
 type Progress struct {

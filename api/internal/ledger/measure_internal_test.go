@@ -211,8 +211,15 @@ func TestShippedItemsWaitingOnAReadingReadVerifying(t *testing.T) {
 	latest["l/S1"] = s1
 	st = rt.state(ctx, item, shipped)
 	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
-	if st.Status != StateWarn || st.Stage != "" || !strings.Contains(st.Reason, "past its date") {
-		t.Fatalf("past expected_by: %s/%s %q, want warn", st.Status, st.Stage, st.Reason)
+	if st.Status != StateWarn || st.Stage != StageVerifyOverdue || !strings.Contains(st.Reason, "past its date") {
+		t.Fatalf("past expected_by: %s/%s %q, want warn/verify_overdue", st.Status, st.Stage, st.Reason)
+	}
+	// 2026-12-06, 8-3 m_01M950ZS: the daily archive stores how many items
+	// are past verify_due; the rollup counts them apart from verifying.
+	ru := newRollup()
+	ru.add(ItemView{ID: "l/I1", State: st})
+	if ru.ItemsVerifyOverdue != 1 || ru.ItemsShippedVerifying != 0 {
+		t.Fatalf("rollup: overdue %d verifying %d, want 1 and 0", ru.ItemsVerifyOverdue, ru.ItemsShippedVerifying)
 	}
 }
 
