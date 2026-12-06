@@ -66,6 +66,19 @@ func TestOwnerRunKnownTrapsAreRefused(t *testing.T) {
 	if res := buildOwnerRun(svc, "psql -c 'DROP TABLE t'", twoLines+"\nDROP TABLE t: 16 张空表，迁移里有不空就中止"); res.Status != http.StatusCreated {
 		t.Fatalf("named DROP = %d %v", res.Status, res.Body)
 	}
+	// 2026-12-06, #919: a Job manifest that hardens its container drops its
+	// capabilities; that drop is not SQL and the card was refused twice for it.
+	// Its positive control is "drop not in reason" above, and the lower-case
+	// and other-object forms just below.
+	harden := "kubectl apply -f - <<'EOF'\nsecurityContext:\n  capabilities:\n    drop: [ALL]\n    drop:\n    - ALL\nEOF"
+	if res := buildOwnerRun(svc, harden, twoLines); res.Status != http.StatusCreated {
+		t.Fatalf("capabilities drop = %d %v", res.Status, res.Body)
+	}
+	for _, sql := range []string{"psql -c 'drop table t'", "psql -c 'DROP SCHEMA s CASCADE'", "psql -c 'DROP\n  OWNED BY r'"} {
+		if res := buildOwnerRun(svc, sql, twoLines); res.Status != http.StatusBadRequest {
+			t.Fatalf("%q = %d %v", sql, res.Status, res.Body)
+		}
+	}
 }
 
 // A drill is shown, never approved: no lines needed.

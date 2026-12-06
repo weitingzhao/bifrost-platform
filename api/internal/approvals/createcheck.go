@@ -49,7 +49,17 @@ var (
 	dryRunAny     = regexp.MustCompile(`--dry-run(=[^\s'"]*)?`)
 	connectionArg = regexp.MustCompile(`--(kubeconfig|server|token|certificate-authority|client-key|client-certificate)(\s|=|$)`)
 	// Words that destroy data in a database; each must be named in the reason.
-	destructive = []string{"DROP", "TRUNCATE", "DELETE FROM"}
+	// Each is found as SQL writes it: DROP followed by what it drops, so a
+	// manifest's securityContext capabilities "drop: [ALL]" is not one
+	// (#919 refused twice for it, 2026-12-06).
+	destructive = []struct {
+		word string
+		in   *regexp.Regexp
+	}{
+		{"DROP", regexp.MustCompile(`\bDROP\s+[A-Z]`)},
+		{"TRUNCATE", regexp.MustCompile(`TRUNCATE`)},
+		{"DELETE FROM", regexp.MustCompile(`DELETE FROM`)},
+	}
 )
 
 // ownerRunProblem returns a plain-language reason the card cannot be built,
@@ -79,8 +89,8 @@ func ownerRunProblem(command, reason string) string {
 	}
 	upper := strings.ToUpper(command)
 	upperReason := strings.ToUpper(reason)
-	for _, word := range destructive {
-		if strings.Contains(upper, word) && !strings.Contains(upperReason, word) {
+	for _, d := range destructive {
+		if word := d.word; d.in.MatchString(upper) && !strings.Contains(upperReason, word) {
 			return "the command contains " + word + " and the reason does not say so: name what is dropped or deleted, and what holds the data, in the reason (origin #558/#559)"
 		}
 	}
