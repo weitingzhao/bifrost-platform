@@ -353,3 +353,41 @@ func TestADatedStandardWithNoReadingGatesByTheAudit(t *testing.T) {
 		t.Fatalf("audit 部分 past expected_by: %s %q, want warn", st.Status, st.Reason)
 	}
 }
+
+// 2026-12-05, 11-station m_01M94Y14: line owners knew how to drive a round
+// and did not; the receipt says it at the moment of writing. An item in a
+// round citing none of its close standards, a standard nothing measures, a
+// goal's or round's first version get a hint; never a refusal. Positive
+// controls: an item citing a close standard, a standard with measure and a
+// round's second version get none.
+func TestReceiptSaysWhatARoundLacks(t *testing.T) {
+	latest := map[string]Version{
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Standards: []string{"l/S1", "l/S2"}}},
+		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem, Round: "l/R2", Standards: []string{"l/S9"}}},
+	}
+	has := func(got []string, sub string) bool {
+		return slices.ContainsFunc(got, func(h string) bool { return strings.Contains(h, sub) })
+	}
+	if got := hints(Entry{ID: "l/I1", Kind: KindItem, Round: "l/R1", Work: []string{"W"}, Standards: []string{"l/S9"}}, latest); !has(got, "cites none of its close standards") {
+		t.Fatalf("item off its round's standards: %q", got)
+	}
+	if got := hints(Entry{ID: "l/I1", Kind: KindItem, Round: "l/R1", Work: []string{"W"}, Standards: []string{"l/S2"}}, latest); has(got, "close standards") {
+		t.Fatalf("item citing a close standard: %q", got)
+	}
+	if got := hints(Entry{ID: "l/S3", Kind: KindStandard}, latest); !has(got, "how it is measured") {
+		t.Fatalf("standard nothing measures: %q", got)
+	}
+	if got := hints(Entry{ID: "l/S3", Kind: KindStandard, Measure: "audit reads it"}, latest); len(got) != 0 {
+		t.Fatalf("standard with measure: %q", got)
+	}
+	got := hints(Entry{ID: "l/R2", Kind: KindRound, Standards: []string{"l/S1"}}, latest)
+	if !has(got, "1 close standards") || !has(got, "1 of its 1 items") || !has(got, "line-owner-loop") {
+		t.Fatalf("a round's first version: %q", got)
+	}
+	if got := hints(Entry{ID: "l/R1", Kind: KindRound, Standards: []string{"l/S1"}}, latest); len(got) != 0 {
+		t.Fatalf("a round's later version: %q", got)
+	}
+	if got := hints(Entry{ID: "l/G3", Kind: KindGoal}, latest); !has(got, "first round") {
+		t.Fatalf("a goal's first version: %q", got)
+	}
+}

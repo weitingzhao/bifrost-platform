@@ -1138,10 +1138,28 @@ var cardMention = regexp.MustCompile(`#[0-9]+|\bq_[0-9a-f]{6,}`)
 // receipt, never refused (a probe, LAW-17 六). latest is the ledger as it
 // stood before the write.
 func hints(e Entry, latest map[string]Version) []string {
-	if e.Kind != KindItem || e.Dropped != "" || e.HandedTo != nil {
+	if e.Dropped != "" || e.HandedTo != nil {
+		return nil
+	}
+	switch e.Kind {
+	case KindStandard:
+		if e.Reading == nil && strings.TrimSpace(e.Measure) == "" {
+			return []string{"nothing says how it is measured: bind a reading, or say in measure how; for an effect, say how long it is watched (verify_after)"}
+		}
+		return nil
+	case KindGoal, KindRound:
+		if _, seen := latest[e.ID]; seen {
+			return nil
+		}
+		return startHints(e, latest)
+	case KindItem:
+	default:
 		return nil
 	}
 	var out []string
+	if r, ok := latest[e.Round]; ok && r.Kind == KindRound && len(r.Standards) > 0 && !slices.ContainsFunc(e.Standards, func(id string) bool { return slices.Contains(r.Standards, id) }) {
+		out = append(out, "an item in round "+e.Round+" cites none of its close standards ("+strings.Join(r.Standards, ", ")+"): cite the one it moves")
+	}
 	// A round with a parent refuses an item of another goal (roundFits); a
 	// round of several goals only says so here.
 	if r, ok := latest[e.Round]; ok && e.Parent != "" && e.Round != "" && r.Parent == "" && len(r.Goals) > 0 && !slices.Contains(r.Goals, e.Parent) {
@@ -1166,6 +1184,36 @@ func hints(e Entry, latest map[string]Version) []string {
 		out = append(out, "wait without max_minutes: it never turns warn")
 	}
 	return out
+}
+
+// startHints say, on a goal's or a round's first version, what the round
+// still lacks to be driven: three close standards, items, items citing them.
+func startHints(e Entry, latest map[string]Version) []string {
+	var out []string
+	if e.Kind == KindGoal {
+		out = append(out, "next: write its first round (kind round, parent "+e.ID+") with the standards that close it, and put items in it")
+	} else {
+		if n := len(e.Standards); n < 3 {
+			out = append(out, fmt.Sprintf("the round names %d close standards; a round is closed by standards (three or more)", n))
+		}
+		items, citing := 0, 0
+		for _, v := range latest {
+			if v.Kind != KindItem || v.Round != e.ID || v.Dropped != "" {
+				continue
+			}
+			items++
+			if slices.ContainsFunc(v.Standards, func(id string) bool { return slices.Contains(e.Standards, id) }) {
+				citing++
+			}
+		}
+		switch {
+		case items == 0:
+			out = append(out, "no item names this round yet: put its items in with round "+e.ID)
+		case citing < items:
+			out = append(out, fmt.Sprintf("%d of its %d items cite none of its close standards", items-citing, items))
+		}
+	}
+	return append(out, "how: Skill line-owner-loop")
 }
 
 func nonNil(s []string) []string {
