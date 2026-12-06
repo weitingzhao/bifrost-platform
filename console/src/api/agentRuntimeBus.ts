@@ -27,14 +27,16 @@ export const COORDINATOR_SIGN_IN = 'Connect with the Owner token to read the coo
 /**
  * The coordinating thread (2.5 G3): it tells the Owner what it is doing and what is next as a note in the Owner's
  * mailbox (send_message to owner, kind note), and Work shows the latest one. Which session that is comes from the
- * seat roster (the seat below), never a session id written here: a new coordinator session is found the day it sits.
+ * seat roster, never a seat or session id written here (S16, LANE-NO-HARDCODE): the coordinator is the top of the
+ * roster, the owner seat that reports to no one and that the others report to.
  */
-export const COORDINATOR_SEAT = 'company-coordinator'
-
-/** The coordinator's thread as the roster names it ("thread:<session>"); null when the roster names none. */
-export function coordinatorThreadOf(seats: readonly { seat: string; thread?: string; ended?: string | null }[] | undefined): string | null {
-  const row = seats?.find(s => s.seat === COORDINATOR_SEAT && s.thread && !s.ended)
-  if (!row?.thread) return null
+export function coordinatorThreadOf(seats: readonly { seat: string; thread?: string; ended?: string | null; kind?: string; reports_to?: string }[] | undefined): string | null {
+  if (!seats) return null
+  const leads = new Set(seats.map(s => s.reports_to).filter((x): x is string => !!x))
+  const tops = seats.filter(s => !s.reports_to && leads.has(s.seat) && (s.kind == null || s.kind === 'owner'))
+  // Not one top (no reports_to served, or two): who coordinates is not known, not guessed.
+  const row = tops.length === 1 ? tops[0] : null
+  if (!row?.thread || row.ended) return null
   return row.thread.startsWith('thread:') ? row.thread : `thread:${row.thread}`
 }
 class ActionsUnavailable extends Error {}

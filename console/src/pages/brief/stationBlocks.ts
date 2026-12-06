@@ -9,7 +9,7 @@
  * (catalog seats), never from matching session ids here.
  */
 
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardChart, CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
@@ -27,8 +27,9 @@ export const STATION_CARD_BLOCKS: readonly StationCardId[] = [...STATION_BLOCKS,
 
 export const isStationBlock = (id: string): id is StationBlockId => (STATION_BLOCKS as readonly string[]).includes(id)
 
-/** The seat whose desk this is. */
-export const STATION_SEAT = '11-station'
+/** The seat whose desk this is: the line the block registry's station preset opens (ui-blocks.json presets), not an id
+ *  written here (S16, LANE-NO-HARDCODE). */
+export const STATION_SEAT = UI_PRESETS.find(p => p.id === 'station')?.line ?? ''
 /** The reading the law-text block waits for (residual_scan's owner_law drift, gap 4 of the page spec). */
 export const LAW_TEXT_READING = 'law_scan_owner_law'
 

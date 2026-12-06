@@ -52,10 +52,19 @@ describe('runtime bus', () => {
   })
   // 2026-12-01 audit: the coordinator's session was written into the console and went stale when it moved.
   it('finds the coordinator in the seat roster, and none when the roster names none or the seat ended', () => {
-    expect(coordinatorThreadOf([{ seat: 'company-coordinator', thread: 'local_abc' }])).toBe('thread:local_abc')
-    expect(coordinatorThreadOf([{ seat: 'company-coordinator', thread: 'thread:local_abc', ended: '2026-12-01' }])).toBeNull()
+    const plan = { seat: '1-plan', thread: 'thread:local_x', kind: 'owner', reports_to: 'top' }
+    expect(coordinatorThreadOf([{ seat: 'top', thread: 'local_abc', kind: 'owner' }, plan])).toBe('thread:local_abc')
+    expect(coordinatorThreadOf([{ seat: 'top', thread: 'thread:local_abc', kind: 'owner', ended: '2026-12-01' }, plan])).toBeNull()
     expect(coordinatorThreadOf([{ seat: '1-plan', thread: 'thread:local_x' }])).toBeNull()
     expect(coordinatorThreadOf(undefined)).toBeNull()
+  })
+  // 2026-12-06, S16 (LANE-NO-HARDCODE): the coordinator is the roster's top, not a seat id in the console. Positive
+  // case: whichever seat the others report to; negative control: two tops, or no reports_to served, name nobody.
+  it('reads the coordinator as the seat the others report to, whatever its id', () => {
+    const lead = (to: string) => ({ seat: `s-${to}`, thread: 'thread:local_s', kind: 'owner', reports_to: to })
+    expect(coordinatorThreadOf([{ seat: 'renamed-lead', thread: 'local_new', kind: 'owner' }, lead('renamed-lead')])).toBe('thread:local_new')
+    expect(coordinatorThreadOf([{ seat: 'a', thread: 'local_a', kind: 'owner' }, { seat: 'b', thread: 'local_b', kind: 'owner' }, lead('a'), lead('b')])).toBeNull()
+    expect(coordinatorThreadOf([{ seat: 'a', thread: 'local_a', kind: 'owner' }, { seat: 'b', thread: 'local_b', kind: 'owner' }])).toBeNull()
   })
   it('says the window was full when no note is among the latest messages (review 350 A4)', async () => {
     const messages = Array.from({ length: COORDINATOR_WINDOW }, (_, i) => ({ message_id: `m_${i}`, from: COORDINATOR_THREAD, to: 'owner', kind: 'help', body: 'x', created_at: '2026-10-19T12:00:00Z' }))

@@ -24,6 +24,8 @@ export type SeatRow = {
   charter?: string
   started?: string
   ended?: string | null
+  /** Whom the seat reports to, as the roster writes it (roster.seats[].reports_to); absent at the top. */
+  reports_to?: string
 }
 /** The people of the roster as written (seats.yaml humans: {id: owner, role: lawgiver, …}). */
 export type HumanRow = { id?: string; role?: string; name?: string; harness?: string; mailbox?: string }
@@ -40,7 +42,12 @@ function parse(body: unknown): SeatRoster {
   // The people are in the roster as written (platform f2744415: roster.humans); an older platform has none.
   const written = (body as { roster?: { humans?: unknown } } | null)?.roster?.humans
   const humans = Array.isArray(written) ? written.filter((h): h is HumanRow => !!h && typeof h === 'object' && typeof (h as HumanRow).id === 'string') : undefined
-  return { seats: b.seats, ...(b.commit ? { commit: b.commit } : {}), ...(b.at ? { at: b.at } : {}), ...(b.domains ? { domains: b.domains } : {}), ...(humans ? { humans } : {}) }
+  // Who reports to whom is in the roster as written (seats[].reports_to); the served rows do not carry it.
+  const lead = new Map<string, string>()
+  const writtenSeats = (body as { roster?: { seats?: unknown } } | null)?.roster?.seats
+  if (Array.isArray(writtenSeats)) for (const w of writtenSeats as { id?: unknown; reports_to?: unknown }[]) if (typeof w?.id === 'string' && typeof w.reports_to === 'string') lead.set(w.id, w.reports_to)
+  const seats = lead.size ? b.seats.map(x => (lead.has(x.seat) ? { ...x, reports_to: lead.get(x.seat)! } : x)) : b.seats
+  return { seats, ...(b.commit ? { commit: b.commit } : {}), ...(b.at ? { at: b.at } : {}), ...(b.domains ? { domains: b.domains } : {}), ...(humans ? { humans } : {}) }
 }
 
 /** The roster, through the engine (an unreached engine is said so); `viaEngine` false (the engine does not list the

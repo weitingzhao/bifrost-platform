@@ -12,7 +12,8 @@ import type { ShellRouteId } from './consoleRoutes'
 export type PageChange = 'new' | 'remade'
 
 export type PageReview = {
-  /** Who reviewed the three widths: the UI owner seat. */
+  /** Who reviewed the three widths: the owner seat of this domain (a domain id of the ownership table), so a seat
+   *  renamed or reseated needs no change here (S16, LANE-NO-HARDCODE). */
   by: string
   /** True when the Owner also looked at it. */
   ownerSeen?: boolean
@@ -38,34 +39,34 @@ export const PAGE_DESIGN: readonly PageDesign[] = [
     route: 'status',
     question: 'Is everything okay right now, and which check is not?',
     change: 'remade',
-    review: { by: '10-cockpit' },
+    review: { by: 'ui' },
   },
   {
     route: 'work',
     section: 'activity',
     question: 'Which lines and sessions are working, which are silent, and what waits on whom?',
     change: 'remade',
-    review: { by: '10-cockpit' },
+    review: { by: 'ui' },
   },
   {
     route: 'work',
     section: 'ci',
     question: 'Is CI passing, how long does a run take, and where is delivery waiting?',
     change: 'remade',
-    review: { by: '10-cockpit' },
+    review: { by: 'ui' },
   },
   {
     route: 'releases',
     question: 'What is delivering, what finished, and what needs approval?',
     change: 'remade',
-    review: { by: '10-cockpit' },
+    review: { by: 'ui' },
   },
   {
     route: 'infrastructure',
     section: 'hosts',
     question: 'Which hosts run which parts, and which probes answer?',
     change: 'remade',
-    review: { by: '10-cockpit' },
+    review: { by: 'ui' },
   },
 ]
 
