@@ -830,9 +830,6 @@
         "commands": [
           {"kind": "mcp_tool", "name": "get_plan", "routes": ["/api/v1/agentrt/plan", "/api/v1/agentrt/plan/{id}"]},
           {"kind": "mcp_tool", "name": "get_plan_view", "routes": ["/api/v1/agentrt/plan-view"]},
-          {"kind": "mcp_tool", "name": "post_plan_note", "routes": ["/api/v1/agentrt/plan/{id}/notes"]},
-          {"kind": "mcp_tool", "name": "propose_plan_change", "routes": ["/api/v1/agentrt/plan/proposals"]},
-          {"kind": "mcp_tool", "name": "propose_plan_import", "routes": ["/api/v1/agentrt/plan/imports"]},
           {"kind": "action", "id": "plan_manifest", "tier": "B", "route": "POST /api/v1/actuation/manifests/plan"},
           {"kind": "action", "id": "apply_manifest", "tier": "C", "route": "POST /api/v1/actuation/manifests/apply"},
           {"kind": "action", "id": "create_job_from_cronjob", "tier": "B", "route": "POST /api/v1/actuation/jobs/from-cronjob"},

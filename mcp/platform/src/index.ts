@@ -27,7 +27,6 @@ import {
 } from './deliveryTools.js'
 import { AUDIT_MAX_LIMIT, REQUESTS_DEFAULT_LIMIT, REQUESTS_MAX_LIMIT, filterAudit } from './readFilters.js'
 import {
-  PROPOSAL_KEY_RULE,
   RUNTIME_DATA_NOTE,
   STOP_KEY_RULE,
   getArtifact,
@@ -41,7 +40,6 @@ import {
   COMMIT_SHA,
   defaultRuntimeDeps,
   isRFC3339,
-  proposePlanChange,
   putArtifact,
   requestStop,
   whoami, getLedger, getLedgerEntry, getLedgerDebt, putLedgerEntry } from './runtimeTools.js'
@@ -58,7 +56,6 @@ import { asCaller, bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './windowTools.js'
 import { presenceSkip, registerPresence } from './presence.js'
 import { keyCheck, serveShared } from './httpServe.js'
-import { registerPlanImportTools } from './registerPlanImport.js'
 import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, uiBlocksPath, GET_UI_BLOCKS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, repoUsersPath, GET_REPO_USERS_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
 import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
@@ -1364,37 +1361,6 @@ reg(
   {},
   async () => jsonResult(await releaseReleaseWindow()),
 )
-registerPlanImportTools(reg)
-
-reg(
-  'propose_plan_change',
-  `Propose changes to a plan tree (root R2, …). Ops: adopt_plan_view (artifact digest, expected_version; dev only, no completion bindings, existing decision path), add_node (parent, kind item or step; a step needs step_kind and may name mission_id), retitle (node, title), set_done_rule (node, rule, bind: approvals and questions the rule names), rebind_step (node, mission_id: the step and its tasks move), move_task (task, node), drop_step (node: the step leaves the count and keeps its number; refused while it has unfinished tasks), set_marks (node, owner_step, effect_step: either or both). Within the standing authorization (a step added to an item with an active step, the title of a step not started, and while the signed plan-standing rule grants it, the first done rule of a step not done that names no manual atom) the change lands at once; otherwise it is checked, rolled back, and the Owner decides on a card; a change the plan's rules refuse is refused with the reason. ${PROPOSAL_KEY_RULE}`,
-  {
-    root: z.string(),
-    reason: z.string(),
-    changes: z.array(
-      z.object({
-        op: z.enum(['add_node', 'retitle', 'set_done_rule', 'rebind_step', 'move_task', 'drop_step', 'set_marks', 'adopt_plan_view']),
-        node: z.string().optional(),
-        parent: z.string().optional(),
-        kind: z.enum(['item', 'step']).optional(),
-        step_kind: z.string().optional(),
-        title: z.string().optional(),
-        mission_id: z.string().optional(),
-        rule: z.unknown().optional(),
-        bind: z.array(z.object({ kind: z.enum(['approval', 'question']), ref: z.string() })).optional(),
-        task: z.string().optional(),
-        owner_step: z.boolean().optional(),
-        effect_step: z.boolean().optional(),
-        artifact: z.string().optional(),
-        expected_version: z.number().int().min(0).optional(),
-      }),
-    ),
-    idempotency_key: z.string().min(1).describe('One key per proposal; see the description'),
-  },
-  async (input) => jsonResult(await proposePlanChange(input)),
-)
-
 reg(
   'put_artifact',
   'Upload an artifact to the agent runtime (addressed by its sha256; uploading it again is harmless): text as content, or a local file as file, such as a screenshot for a page\'s acceptance (at most 1 MiB; get_artifact shows an image as the image). A local path in the text is refused for most kinds.',

@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import {
-  PROPOSAL_KEY_RULE,
   RUNTIME_DATA_NOTE,
   RUNTIME_SESSION_REFUSAL,
   STOP_KEY_RULE,
@@ -15,16 +12,6 @@ import {
   searchArtifacts,
   getPlan,
   getPlanView, registerExternalWork, recordExternalWorkEvent, COMMIT_SHA,
-  proposePlanChange,
-  proposePlanImport,
-  postPlanNote,
-  NOTE_KEY_RULE,
-  defaultRequestFiles,
-  readRequestFile,
-  nodeRequestFs,
-  PLAN_IMPORT_MAX_BYTES,
-  PLAN_IMPORT_FORMAT,
-  RECORDER_IMPORT_FORMAT,
   putArtifact,
   requestStop,
   whoami,
@@ -98,145 +85,6 @@ describe('agent runtime reads', () => {
 })
 
 describe('agent runtime writes', () => {
-  it('propose_plan_change sends the changes with the caller\'s key, and none without one', async () => {
-    const { d, calls } = deps()
-    const changes = [{ op: 'add_node' as const, parent: 'R2:2.1', kind: 'step' as const, step_kind: 'agent', title: 'next' }]
-    const missing = await proposePlanChange({ root: 'R2', reason: 'r', changes, idempotency_key: '' }, d)
-    assert.deepEqual(missing, { error: 'idempotency_key is required', hint: PROPOSAL_KEY_RULE })
-    assert.equal(calls.length, 0)
-    await proposePlanChange({ root: 'R2', reason: 'r', changes, idempotency_key: 'c-1' }, d)
-    assert.equal(calls[0].path, '/api/v1/agentrt/plan/proposals')
-    assert.deepEqual(calls[0].body, { idempotency_key: 'c-1', root: 'R2', reason: 'r', changes })
-  })
-
-  it('propose_plan_change passes drop_step and set_marks through as they are', async () => {
-    const { d, calls } = deps()
-    const changes = [
-      { op: 'drop_step' as const, node: 'R2:2.1-6' },
-      { op: 'set_marks' as const, node: 'R2:2.1-5', owner_step: true, effect_step: false },
-    ]
-    await proposePlanChange({ root: 'R2', reason: 'r', changes, idempotency_key: 'c-2' }, d)
-    assert.deepEqual(calls[0].body, { idempotency_key: 'c-2', root: 'R2', reason: 'r', changes })
-  })
-
-  it('post_plan_note posts to the row with the caller\'s key, and nothing without one, a session or writes on', async () => {
-    const { d, calls } = deps()
-    const missing = await postPlanNote({ plan_node_id: 'ARCH:state-db', text: 'both environments', idempotency_key: '' }, d)
-    assert.deepEqual(missing, { error: 'idempotency_key is required', hint: NOTE_KEY_RULE })
-    assert.equal(calls.length, 0)
-    await postPlanNote({ plan_node_id: 'ARCH:state-db', text: 'both environments', idempotency_key: 'n-1' }, d)
-    // The row's ':' as the platform stores it, the rest escaped.
-    await postPlanNote({ plan_node_id: 'ARCH:a/b', text: 'x', idempotency_key: 'n-2' }, d)
-    assert.deepEqual(calls, [
-      { kind: 'send', path: '/api/v1/agentrt/plan/ARCH:state-db/notes', body: { idempotency_key: 'n-1', text: 'both environments' } },
-      { kind: 'send', path: '/api/v1/agentrt/plan/ARCH:a%2Fb/notes', body: { idempotency_key: 'n-2', text: 'x' } },
-    ])
-    for (const over of [{ fellBack: true }]) {
-      const { d: d2, calls: c2 } = deps(over)
-      const out = (await postPlanNote({ plan_node_id: 'ARCH:state-db', text: 'x', idempotency_key: 'n-3' }, d2)) as { error?: string }
-      assert.ok(out.error)
-      assert.equal(c2.length, 0)
-    }
-  })
-
-  it('the import formats are the platform\'s (planimport.Format, recorderimport.Format)', () => {
-    const go = (file: string) => readFileSync(new URL(`../../../api/internal/agentrt/${file}`, import.meta.url), 'utf8')
-    assert.match(go('planimport/request.go'), new RegExp(`const Format = "${PLAN_IMPORT_FORMAT.replace(/[./]/g, '\\$&')}"`))
-    assert.match(go('recorderimport/recorder.go'), new RegExp(`const Format = "${RECORDER_IMPORT_FORMAT.replace(/[./]/g, '\\$&')}"`))
-  })
-
-  it('propose_plan_import reads a request only from its folder and sends it with the caller\'s key', async () => {
-    const base = mkdtempSync(join(tmpdir(), 'plan-import-'))
-    const dir = join(base, 'plan-import')
-    mkdirSync(dir)
-    const request = { format: PLAN_IMPORT_FORMAT, root: { id: 'R2' }, nodes: [] }
-    writeFileSync(join(dir, 'r2.json'), JSON.stringify(request))
-    // A recorder log's request goes to the same route (W-31 2.3).
-    const recorder = { format: RECORDER_IMPORT_FORMAT, source: { work_id: 'td-336' }, lines: [] }
-    writeFileSync(join(dir, 'recorder-td-336.json'), JSON.stringify(recorder))
-    writeFileSync(join(dir, 'formatless.json'), JSON.stringify({ root: { id: 'R2' } }))
-    writeFileSync(join(dir, 'other.json'), JSON.stringify({ format: 'something else' }))
-    writeFileSync(join(dir, 'bad.json'), '{not json')
-    writeFileSync(join(base, 'outside.json'), JSON.stringify(request))
-    symlinkSync(join(base, 'outside.json'), join(dir, 'link.json'))
-    const saved = process.env.AGENTRT_PLAN_IMPORT_DIR
-    process.env.AGENTRT_PLAN_IMPORT_DIR = dir
-    try {
-      const files = defaultRequestFiles()
-      const { d, calls } = deps()
-      const refusals: Array<[string, RegExp]> = [
-        [join(base, 'outside.json'), /the only folder request files are read from/],
-        [join(dir, 'link.json'), /cannot read .*link\.json/],
-        [join(dir, 'other.json'), /is not an import request \(agentrt\.plan_import\/v1 or agentrt\.recorder_import\/v1\)/],
-        [join(dir, 'formatless.json'), /is not an import request/],
-        [join(dir, 'bad.json'), /is not JSON/],
-        [join(dir, 'missing.json'), /cannot read/],
-        ['r2.json', /an absolute path/],
-        [join(dir, 'r2.txt'), /an absolute path to a \.json file/],
-      ]
-      for (const [file, want] of refusals) {
-        const out = (await proposePlanImport({ request_file: file, reason: 'r', idempotency_key: 'i-1' }, d, files)) as { error: string }
-        assert.match(out.error, want, file)
-      }
-      assert.equal(calls.length, 0, 'nothing is sent for a refused file')
-      const missing = await proposePlanImport({ request_file: join(dir, 'r2.json'), reason: 'r', idempotency_key: '' }, d, files)
-      assert.deepEqual(missing, { error: 'idempotency_key is required', hint: PROPOSAL_KEY_RULE })
-      await proposePlanImport({ request_file: join(dir, 'r2.json'), reason: 'round 2', idempotency_key: 'i-1' }, d, files)
-      assert.equal(calls[0].path, '/api/v1/agentrt/plan/imports')
-      assert.deepEqual(calls[0].body, { idempotency_key: 'i-1', reason: 'round 2', request })
-      // The whole body is bounded, its key and reason with it, in UTF-8 bytes (review 491 B2).
-      const before = calls.length
-      const long = (await proposePlanImport({ request_file: join(dir, 'r2.json'), reason: 'x'.repeat(1 << 20), idempotency_key: 'i-big' }, d, files)) as { error: string }
-      assert.match(long.error, /POST \/plan\/imports takes at most 1048576/)
-      const wide = (await proposePlanImport({ request_file: join(dir, 'r2.json'), reason: '已'.repeat(350_000), idempotency_key: 'i-wide' }, d, files)) as { error: string }
-      assert.match(wide.error, /bytes; POST \/plan\/imports/, '350 000 characters of three bytes each are over 1 MiB')
-      assert.equal(calls.length, before, 'nothing is sent for a body over the bound')
-      await proposePlanImport({ request_file: join(dir, 'recorder-td-336.json'), reason: 'retire the recorder', idempotency_key: 'i-3' }, d, files)
-      assert.equal(calls[1].path, '/api/v1/agentrt/plan/imports')
-      assert.deepEqual(calls[1].body, { idempotency_key: 'i-3', reason: 'retire the recorder', request: recorder })
-      const off = deps({ fellBack: true })
-      await proposePlanImport({ request_file: join(dir, 'r2.json'), reason: 'r', idempotency_key: 'i-2' }, off.d, files)
-      assert.equal(off.calls.length, 0, 'no session sends nothing')
-    } finally {
-      if (saved === undefined) delete process.env.AGENTRT_PLAN_IMPORT_DIR
-      else process.env.AGENTRT_PLAN_IMPORT_DIR = saved
-    }
-  })
-
-  it('reads a request from the descriptor it checked: a file swapped, linked out or grown is refused (review 313 A1)', () => {
-    const base = mkdtempSync(join(tmpdir(), 'plan-import-race-'))
-    const dir = join(base, 'plan-import')
-    mkdirSync(dir)
-    writeFileSync(join(dir, 'r2.json'), '{"format":"agentrt.plan_import/v1"}')
-    writeFileSync(join(base, 'outside.json'), '{"format":"agentrt.plan_import/v1","secret":1}')
-    const real = nodeRequestFs
-    assert.deepEqual(readRequestFile(join(dir, 'r2.json'), dir, real), { text: '{"format":"agentrt.plan_import/v1"}' })
-    // The path is swapped for a link out after it was opened: the path now
-    // names another file than the one opened.
-    const swapped = { ...real, stat: (p: string) => (p.endsWith('r2.json') ? real.stat(join(base, 'outside.json')) : real.stat(p)) }
-    assert.match((readRequestFile(join(dir, 'r2.json'), dir, swapped) as { error: string }).error, /the only folder/)
-    // The folder's path resolves elsewhere once the file is open.
-    const moved = { ...real, realpath: (p: string) => (p.endsWith('r2.json') ? join(base, 'outside.json') : real.realpath(p)) }
-    assert.match((readRequestFile(join(dir, 'r2.json'), dir, moved) as { error: string }).error, /the only folder/)
-    // The file grows while it is read.
-    let calls = 0
-    const growing = { ...real, read: (_fd: number, buf: Buffer) => (calls++ < 2 ? buf.fill(32).length : 0) }
-    assert.match((readRequestFile(join(dir, 'r2.json'), dir, growing) as { error: string }).error, /grew past/)
-    // A FIFO with no writer is refused at once, not waited on (review 314 B1),
-    // read in a child process with a deadline: a read that waits fails the
-    // test instead of hanging it (review 315 B1).
-    execFileSync('mkfifo', [join(dir, 'pipe.json')])
-    const module = JSON.stringify(new URL('./runtimeTools.ts', import.meta.url).href)
-    const child = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e',
-      `import { readRequestFile } from ${module}; process.stdout.write(JSON.stringify(readRequestFile(${JSON.stringify(join(dir, 'pipe.json'))}, ${JSON.stringify(dir)})))`],
-    { timeout: 15000, encoding: 'utf8' })
-    assert.equal(child.error, undefined, `the read of a FIFO did not return within 15 s: ${child.error?.message}`)
-    assert.match((JSON.parse(child.stdout) as { error: string }).error, /not a regular file/)
-    // A descriptor that does not open (a link in the last part) is refused.
-    const refuses = { ...real, openNoFollow: () => { throw new Error('ELOOP: too many symbolic links') } }
-    assert.match((readRequestFile(join(dir, 'r2.json'), dir, refuses) as { error: string }).error, /cannot read .*ELOOP/)
-  })
-
   it('put_artifact addresses the content by its sha256 and names its kind', async () => {
     const { d, calls } = deps()
     await putArtifact({ kind: 'task_spec', content: '# implement x\n' }, d)
@@ -299,7 +147,6 @@ describe('agent runtime writes', () => {
     it(`sends no write under ${name}`, async () => {
       const { d, calls } = deps(over)
       for (const got of [
-        await proposePlanChange({ root: 'R2', reason: 'r', changes: [{ op: 'retitle', node: 'R2', title: 't' }], idempotency_key: 'k' }, d),
         await putArtifact({ kind: 'task_spec', content: 'x' }, d),
         await requestStop({ scope: 'global', kind: 'stop', reason: 'x', idempotency_key: 'k' }, d),
       ]) {
@@ -314,14 +161,11 @@ describe('agent runtime tools are served', () => {
   it('every runtime tool is registered and listed', () => {
     const index = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
     const messages = readFileSync(new URL('./registerMessages.ts', import.meta.url), 'utf8')
-    const imports = readFileSync(new URL('./registerPlanImport.ts', import.meta.url), 'utf8')
-    // the inbox tools are registered from registerMessages.ts, the plan
-    // import from registerPlanImport.ts, each called with the scoped reg
+    // the inbox tools are registered from registerMessages.ts, called with the scoped reg
     assert.match(index, /registerMessageTools\(reg\)/)
-    assert.match(index, /registerPlanImportTools\(reg\)/)
-    const served = index + messages + imports
+    const served = index + messages
     const listed = new Set<string>(PLATFORM_STDIO_TOOL_NAMES)
-    for (const name of ['whoami', 'get_plan', 'propose_plan_change', 'propose_plan_import', 'post_plan_note', 'put_artifact', 'search_artifacts', 'get_artifact', 'request_stop', 'send_message', 'wait_for_messages', 'ack_messages']) {
+    for (const name of ['whoami', 'get_plan', 'put_artifact', 'search_artifacts', 'get_artifact', 'request_stop', 'send_message', 'wait_for_messages', 'ack_messages']) {
       assert.equal(listed.has(name), true, name)
       assert.match(served, new RegExp(`reg\\(\\s*'${name}'`), name)
     }
@@ -490,11 +334,7 @@ describe('plan view and external work', () => {
       assert.equal(calls.length, 0)
     }
   })
-  it('passes adoption CAS through the existing proposal path', async () => {
-    const { d, calls } = deps()
-    const changes = [{ op: 'adopt_plan_view' as const, artifact: 'sha256:' + 'a'.repeat(64), expected_version: 0 }]
-    await proposePlanChange({ root: 'R4', reason: 'adopt', changes, idempotency_key: 'adopt' }, d)
-    assert.deepEqual((calls[0].body as { changes: unknown }).changes, changes)
+  it('lists the plan view and external work tools', () => {
     for (const name of ['get_plan_view', 'register_external_work', 'record_external_work_event'] as const) assert(PLATFORM_STDIO_TOOL_NAMES.includes(name))
   })
 })

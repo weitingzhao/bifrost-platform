@@ -1,14 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { platformGet, platformGetText, platformSend, platformUpload } from './platformClient.js'
 import { seatFields } from './whoamiSeat.js'
 
 // The agent runtime's tools (design v5 §5.2 「MCP 工具」): reads of the plan
-// and artifacts, and the writes a thread may make — propose
-// plan changes, upload an artifact, ask for a stop. Writes are
+// and artifacts, and the writes a thread may make — upload an
+// artifact, ask for a stop (the plan tree's writes are retired, 410). Writes are
 // runtime state, not cluster actions: like the question tools they do not go
 // through the approvals write gate, and they refuse when the session id fell
 // back. The platform records each write as this thread
@@ -73,9 +72,6 @@ export async function getPlan(input: { root?: string; node?: string }, d: Runtim
   return note(await d.get(`${BASE}/plan`))
 }
 
-export const PROPOSAL_KEY_RULE =
-  'idempotency_key names this one proposal: reuse it only to retry the same request; proposing the same again (for example after the tasks were cancelled) needs a new key, or the platform answers with the old proposal.'
-
 const RFC3339 = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/
 
 /**
@@ -92,214 +88,6 @@ export function isRFC3339(s: string): boolean {
   if (mo < 1 || mo > 12 || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return false
   if (h > 23 || mi > 59 || sec > 59) return false
   return m[9] === undefined || (Number(m[9]) <= 23 && Number(m[10]) <= 59)
-}
-
-export interface PlanChange {
-  op: 'add_node' | 'retitle' | 'set_done_rule' | 'rebind_step' | 'move_task' | 'drop_step' | 'set_marks' | 'adopt_plan_view'
-  node?: string
-  parent?: string
-  kind?: 'item' | 'step'
-  step_kind?: string
-  title?: string
-  mission_id?: string
-  rule?: unknown
-  bind?: Array<{ kind: 'approval' | 'question'; ref: string }>
-  task?: string
-  owner_step?: boolean
-  effect_step?: boolean
-  artifact?: string
-  expected_version?: number
-}
-
-/**
- * Propose changes to a plan tree. Within the standing authorization (a step
- * added to an item in progress, the title of a step not started) they land
- * at once; otherwise the Owner decides on a card. The key is the caller's,
- * as for tasks.
- */
-export async function proposePlanChange(
-  input: { root: string; reason: string; changes: PlanChange[]; idempotency_key: string },
-  d: RuntimeDeps = defaultRuntimeDeps(),
-): Promise<unknown> {
-  const refused = refuseWrite(d)
-  if (refused) return refused
-  if (!input.idempotency_key) return { error: 'idempotency_key is required', hint: PROPOSAL_KEY_RULE }
-  return d.send('POST', `${BASE}/plan/proposals`, {
-    idempotency_key: input.idempotency_key,
-    root: input.root,
-    reason: input.reason,
-    changes: input.changes,
-  })
-}
-
-export const NOTE_KEY_RULE =
-  'idempotency_key names this one note: reuse it only to retry the same note; a new note needs a new key, or the platform answers with the old one (another text under a used key is refused).'
-
-/**
- * Write what an architecture row (ARCH:…) actually is now: a note appended
- * to the row (POST /plan/{id}/notes, W-31 2.5 G2 A); the platform shows the
- * latest beside the row's tick, which the row's gate tests decide. The key
- * is the caller's, as for proposals.
- */
-export async function postPlanNote(
-  input: { plan_node_id: string; text: string; idempotency_key: string },
-  d: RuntimeDeps = defaultRuntimeDeps(),
-): Promise<unknown> {
-  const refused = refuseWrite(d)
-  if (refused) return refused
-  if (!input.idempotency_key) return { error: 'idempotency_key is required', hint: NOTE_KEY_RULE }
-  return d.send('POST', `${BASE}/plan/${id(input.plan_node_id)}/notes`, {
-    idempotency_key: input.idempotency_key,
-    text: input.text,
-  })
-}
-
-/** The plan import request format (planimport.Format on the platform). */
-export const PLAN_IMPORT_FORMAT = 'agentrt.plan_import/v1'
-
-/**
- * A recorder log's import request (recorderimport.Format; agentrt-plan-import
- * recorder writes it): the same route takes it by its format (W-31 2.3,
- * 决定 2026-10-21: item 4 of 2.3, option A).
- */
-export const RECORDER_IMPORT_FORMAT = 'agentrt.recorder_import/v1'
-
-/** The request formats POST /plan/imports takes. */
-export const IMPORT_FORMATS: readonly string[] = [PLAN_IMPORT_FORMAT, RECORDER_IMPORT_FORMAT]
-
-/** The largest request file read, as the platform's artifact bound. */
-export const PLAN_IMPORT_MAX_BYTES = 1 << 20
-
-/**
- * Where request files are read from: AGENTRT_PLAN_IMPORT_DIR, or
- * ~/agent-work/plan-import. A file is read only from there, so the tool
- * cannot be pointed at any other file of the host.
- */
-export function planImportDir(env: NodeJS.ProcessEnv = process.env): string {
-  return env.AGENTRT_PLAN_IMPORT_DIR || path.join(os.homedir(), 'agent-work', 'plan-import')
-}
-
-/** Reads a request file; injected by tests. */
-export interface RequestFiles {
-  dir: () => string
-  read: (file: string) => { text: string } | { error: string }
-}
-
-/** The file system calls a request read makes; injected by tests. */
-export interface RequestFs {
-  realpath: (p: string) => string
-  openNoFollow: (p: string) => number
-  fstat: (fd: number) => { isFile: boolean; size: number; dev: number; ino: number }
-  stat: (p: string) => { dev: number; ino: number }
-  read: (fd: number, buf: Buffer) => number
-  close: (fd: number) => void
-}
-
-export const nodeRequestFs: RequestFs = {
-  realpath: (p) => fs.realpathSync(p),
-  // O_NONBLOCK: a FIFO in the folder does not hang the server before it is
-  // refused as not a regular file (review 314 B1).
-  openNoFollow: (p) => fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK),
-  fstat: (fd) => {
-    const st = fs.fstatSync(fd)
-    return { isFile: st.isFile(), size: st.size, dev: st.dev, ino: st.ino }
-  },
-  stat: (p) => {
-    const st = fs.statSync(p)
-    return { dev: st.dev, ino: st.ino }
-  },
-  read: (fd, buf) => fs.readSync(fd, buf, 0, buf.length, null),
-  close: (fd) => fs.closeSync(fd),
-}
-
-/**
- * Read a request file from dir only (review 313 A1): the file is opened once,
- * not following a link in its last part; what is checked is the opened file —
- * a regular file, the one the path names inside dir (same device and inode
- * after resolving the path), at most the bound — and what is read is read
- * from that descriptor, at most one byte past the bound. A file swapped,
- * linked out or grown between the steps is refused. What this does not stop
- * (review 314 A1): another process of the same user swapping the folder
- * itself back and forth between the path lookups, for Node opens nothing
- * relative to a held directory; such a process can read the file without the
- * tool. The check is against a caller pointing the tool at another file.
- */
-export function readRequestFile(file: string, dirPath: string, f: RequestFs = nodeRequestFs): { text: string } | { error: string } {
-  let fd: number | undefined
-  try {
-    const dir = f.realpath(dirPath)
-    fd = f.openNoFollow(file)
-    const opened = f.fstat(fd)
-    if (!opened.isFile) return { error: `${file} is not a regular file` }
-    if (opened.size > PLAN_IMPORT_MAX_BYTES) return { error: `${file} is ${opened.size} bytes; a request is at most ${PLAN_IMPORT_MAX_BYTES}` }
-    const real = f.realpath(file)
-    const named = f.stat(real)
-    if (path.dirname(real) !== dir || named.dev !== opened.dev || named.ino !== opened.ino) {
-      return { error: `${file} is not in ${dir}, the only folder request files are read from` }
-    }
-    const buf = Buffer.alloc(PLAN_IMPORT_MAX_BYTES + 1)
-    let n = 0
-    for (;;) {
-      const got = f.read(fd, buf.subarray(n))
-      if (got <= 0) break
-      n += got
-      if (n > PLAN_IMPORT_MAX_BYTES) return { error: `${file} grew past ${PLAN_IMPORT_MAX_BYTES} bytes while it was read` }
-    }
-    return { text: buf.subarray(0, n).toString('utf8') }
-  } catch (e) {
-    return { error: `cannot read ${file}: ${(e as Error).message}` }
-  } finally {
-    if (fd !== undefined) {
-      try {
-        f.close(fd)
-      } catch {
-        // nothing more to do with a descriptor that will not close
-      }
-    }
-  }
-}
-
-export function defaultRequestFiles(): RequestFiles {
-  return { dir: () => planImportDir(), read: (file) => readRequestFile(file, planImportDir()) }
-}
-
-/**
- * Propose a plan's first import (POST /plan/imports): the request is the file
- * agentrt-plan-import generate wrote, read from the request folder only,
- * checked to be a request, and sent; the Owner decides on one card. The key
- * is the caller's.
- */
-export async function proposePlanImport(
-  input: { request_file: string; reason: string; idempotency_key: string },
-  d: RuntimeDeps = defaultRuntimeDeps(),
-  files: RequestFiles = defaultRequestFiles(),
-): Promise<unknown> {
-  const refused = refuseWrite(d)
-  if (refused) return refused
-  if (!input.idempotency_key) return { error: 'idempotency_key is required', hint: PROPOSAL_KEY_RULE }
-  if (!input.request_file.endsWith('.json') || !path.isAbsolute(input.request_file)) {
-    return { error: 'request_file is an absolute path to a .json file in ' + files.dir(), hint: 'No request was sent.' }
-  }
-  const got = files.read(input.request_file)
-  if ('error' in got) return { error: got.error, hint: 'No request was sent.' }
-  let request: unknown
-  try {
-    request = JSON.parse(got.text)
-  } catch (e) {
-    return { error: `${input.request_file} is not JSON: ${(e as Error).message}`, hint: 'No request was sent.' }
-  }
-  const format = request != null && typeof request === 'object' ? (request as { format?: unknown }).format : undefined
-  if (typeof format !== 'string' || !IMPORT_FORMATS.includes(format)) {
-    return { error: `${input.request_file} is not an import request (${IMPORT_FORMATS.join(' or ')})`, hint: 'No request was sent.' }
-  }
-  // What is sent is bounded as the platform bounds its body (maxBody, 1 MiB): the request with its key and
-  // reason, as JSON, in UTF-8 bytes (review 491 B2).
-  const body = { idempotency_key: input.idempotency_key, reason: input.reason, request }
-  const bytes = Buffer.byteLength(JSON.stringify(body), 'utf8')
-  if (bytes > PLAN_IMPORT_MAX_BYTES) {
-    return { error: `the request with its key and reason is ${bytes} bytes; POST /plan/imports takes at most ${PLAN_IMPORT_MAX_BYTES}`, hint: 'No request was sent.' }
-  }
-  return d.send('POST', `${BASE}/plan/imports`, body)
 }
 
 /** The platform's limit on one artifact (recordsapi maxBody). */

@@ -2,8 +2,9 @@
 // log of the infra event recorder (DIR/ID/events.jsonl; format
 // agentrt.recorder_import/v1, CUT-gate-b-2026-10-19.md §2 item 3 A) and checks
 // it as the runtime will: the hash chain, and the local paths it will mask.
-// It reads and writes files only: the request goes to the platform through the
-// MCP tool propose_plan_import.
+// It reads and writes files only. The import entry it fed (POST
+// /api/v1/agentrt/plan/imports, MCP tool propose_plan_import) is retired and
+// answers 410 Gone.
 //
 //	agentrt-recorder-import -root DIR -work ID [-o request.json]
 //

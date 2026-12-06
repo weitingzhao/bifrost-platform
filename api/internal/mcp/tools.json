@@ -106,10 +106,7 @@
     "market_data_heal",
     "plan_manifest",
     "platform_mcp_health",
-    "post_plan_note",
     "poweroff_compute_node",
-    "propose_plan_change",
-    "propose_plan_import",
     "put_artifact",
     "put_brief_note",
     "put_ledger_entry",
@@ -1073,36 +1070,12 @@
    "phase": "P5"
   },
   {
-   "name": "post_plan_note",
-   "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
-  },
-  {
    "name": "poweroff_compute_node",
    "level": "confirm",
    "method": "POST",
    "route": "/api/v1/cluster/nodes/{name}/poweroff",
    "role": "admin",
    "phase": "P1"
-  },
-  {
-   "name": "propose_plan_change",
-   "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
-  },
-  {
-   "name": "propose_plan_import",
-   "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
   },
   {
    "name": "put_artifact",
