@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -40,6 +41,11 @@ type ObservedStandard struct {
 	Labels map[string]string `json:"labels,omitempty"`
 }
 
+// standardRE is a standard's id. An item's evidence also carries the audit's
+// conclusions on the item itself (Ref an artifact id); those are not a
+// standard it waits on.
+var standardRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}/S[1-9][0-9]{0,4}$`)
+
 // observingOf lists the observed items of every line, by verify_due (none
 // last), then line and id. standards holds every line's standards by id.
 func observingOf(details []LineDetail, latest map[string]Version) []Observing {
@@ -59,7 +65,7 @@ func observingOf(details []LineDetail, latest map[string]Version) []Observing {
 				o := Observing{Line: latest[iv.ID].Line, ID: iv.ID, Title: iv.Title, Stage: iv.Stage, Round: latest[iv.ID].Round,
 					ShippedAt: iv.ShippedAt, VerifyDue: iv.VerifyDue, Standards: []ObservedStandard{}}
 				for _, ev := range iv.Evidence {
-					if ev.Kind != "reading" && ev.Kind != "audit" {
+					if ev.Kind != "reading" && ev.Kind != "audit" || !standardRE.MatchString(ev.Ref) {
 						continue
 					}
 					status, reason, _ := strings.Cut(ev.Note, ": ")

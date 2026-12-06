@@ -25,7 +25,9 @@ func TestObservingListsEveryLinesShippedItemsWaitingOnAReading(t *testing.T) {
 			Items: []ItemView{item("a/I1", StageShippedVerifying, &due2, EvidenceRef{Kind: "reading", Ref: "a/S1", Note: "warn: 2 over the target 0"}),
 				item("a/I2", "", nil)}},
 		{Items: []ItemView{item("b/I3", StageVerifyOverdue, &due1, EvidenceRef{Kind: "audit", Ref: "c/S9", Note: "warn: the audit concluded 部分"},
-			EvidenceRef{Kind: "commit", Ref: "x@abc"})},
+			EvidenceRef{Kind: "commit", Ref: "x@abc"},
+			// PROD 2026-12-06: the audit's conclusion on the item itself is evidence too, named by artifact; not a standard.
+			EvidenceRef{Kind: "audit", Ref: "sha256:80b4", Note: "达到"})},
 			Done: DoneView{every: []ItemView{item("b/I4", "", nil)}}},
 	}
 	got := observingOf(details, latest)
