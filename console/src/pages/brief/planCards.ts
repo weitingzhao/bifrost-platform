@@ -374,7 +374,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         : i?.stage?.text ? { delivered: false, text: i.stage.text, rank: 2 }
         : i?.progress && i.progress.total > 0 ? { delivered: false, text: `${i.progress.done} of ${i.progress.total} commits on PROD`, rank: i.progress.done > 0 ? 2 : 1 }
         : { delivered: false, text: 'not started', rank: 1 }
-      byId.set(r.id, { id: r.id, line: null, title: r.title, d, until: i?.until ?? null, item: i, party: (r.key === 'you' ? 'you' : partyOf(r)) ?? ctx.line, moves: [] })
+      byId.set(r.id, { id: r.id, line: null, title: r.title, d, until: i?.until ?? null, item: i, party: (r.key === 'you' ? 'you' : partyOf(r)) ?? ctx.line, moves: [], ...(i && 'acceptedAt' in i ? { acceptedAt: i.acceptedAt } : {}) })
     }
     const items = [...byId.values()]
     const n = items.length

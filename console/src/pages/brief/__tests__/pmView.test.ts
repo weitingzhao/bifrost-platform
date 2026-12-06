@@ -86,6 +86,17 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { progress: { done: 3, total: 3 }, accepted_at: null })
     expect(byId(cards(l), 'plan-conclusion').link).toMatchObject({ text: 'verify 50% ›', href: '#brief?preset=owed&line=10-cockpit' })
   })
+  // PROD 5ee865f2f 12:23 CT: once I21 (moving no standard) joined the list, verify lost its number: its acceptance was
+  // not carried. An item of the round that moves no standard carries its acceptance too.
+  it('counts the acceptance of an item that moves no standard in verify', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I13')) Object.assign(e, { accepted_at: '2026-12-05T12:00:00Z' })
+    l.done!.recent!.push(item('I22', { status: 'ok', accepted_at: null } as Partial<LedgerEntry>))
+    l.rounds![1].items!.push(`${L}/I22`)
+    const k = byId(cards(l), 'plan-conclusion')
+    expect(k.table!.rows.find(r => r.id === 'i-I22')!.cells[0].text).toBe('✓')
+    expect(k.link!.text).toBe('verify 50% ›')
+  })
   // Negative control: acceptance not served for an item on PROD, so no share is made up.
   it('writes verify with no number while the ledger serves no acceptance', () => {
     expect(c().link!.text).toBe('verify ›')
