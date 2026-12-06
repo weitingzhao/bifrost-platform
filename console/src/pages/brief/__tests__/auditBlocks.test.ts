@@ -42,12 +42,12 @@ describe('audit page: Verified', () => {
   it('counts every line: verifying not accepted + overdue + unrequested, judged partly not measured', () => {
     const c = card('#brief?preset=verify', 'audit-conclusion')
     // I12 is verifying and accepted: left out. 2 waiting (I13, I26) + 0 overdue + 7 unrequested.
-    expect(c.main).toEqual({ value: '9', unit: 'on PROD, not yet accepted', aside: 'judged partly across lines: not measured' })
+    expect(c.main).toEqual({ value: '9', unit: 'on PROD, awaiting acceptance', aside: 'judged partly across lines: not measured' })
     expect(c.lines).toEqual(['across lines: judged partly and not fixed is not measured (no read counts it); open one line'])
   })
   it('adds judged partly and not fixed from one line\'s page', () => {
     const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })
-    expect(c.main).toEqual({ value: '5', unit: 'on PROD, not yet accepted' })
+    expect(c.main).toEqual({ value: '5', unit: 'on PROD, awaiting acceptance' })
     const short = c.table!.rows.filter(r => r.id.startsWith('short-')).map(r => r.id)
     expect(short).toEqual(['short-10-cockpit/I17'])
     expect(c.exceptions.map(e => e.text)).toEqual(['10-cockpit/I17 ledgers'])

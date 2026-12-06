@@ -311,7 +311,7 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
         ) : (
           <tr key={r.id}>
             {r.cells.map((x, i) => {
-              const inner = x.box ? <span className="card-box" role="img" aria-label={x.title ?? 'not yet'} /> : x.chip && x.text.startsWith(x.chip.word) ? <><span className={`card-chip ${CHIP_CLASS[x.chip.role]}`}>{x.chip.word}</span><span className="text-muted-foreground">{x.text.slice(x.chip.word.length)}</span></> : x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
+              const inner = x.box ? <span className="card-box" role="img" aria-label={x.title ?? 'open'} /> : x.chip && x.text.startsWith(x.chip.word) ? <><span className={`card-chip ${CHIP_CLASS[x.chip.role]}`}>{x.chip.word}</span><span className="text-muted-foreground">{x.text.slice(x.chip.word.length)}</span></> : x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
               return (
                 <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-tick={x.tick ? '' : undefined} data-box={x.box ? '' : undefined} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined} data-wrap={x.wrap ? '' : undefined}>
                   {x.href ? <a href={x.href}>{inner}</a> : inner}

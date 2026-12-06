@@ -70,7 +70,7 @@ export type CardSummary = {
   at: string | null
   every: string
   /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
-  main: { value: string; unit: string; pct?: string; /** A short line beside the number (a past round's "3 left undelivered"). */ aside?: string }
+  main: { value: string; unit: string; pct?: string; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }
   say: string
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
   link?: { text: string; href: string; title?: string }

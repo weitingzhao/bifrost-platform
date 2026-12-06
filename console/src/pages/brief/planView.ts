@@ -335,7 +335,7 @@ export function barOf(r: Rollup | undefined, counted: Partial<Record<string, num
 
 /** A bar said in one line for the text face: "19% done (4 of 21 items with evidence) · done 4 · in progress 13 …". */
 export function barText(b: PlanBar): string {
-  const pct = b.unread ? `done share not yet: ${b.percentOf}` : b.percent == null ? 'done share not served' : `${b.percent}% done (${b.percentOf})`
+  const pct = b.unread ? `done share pending: ${b.percentOf}` : b.percent == null ? 'done share not served' : `${b.percent}% done (${b.percentOf})`
   const segs = b.segs.map(s => `${s.label} ${s.count}`).join(' · ')
   const commits = b.commits ? ` · ${b.commits.done} of ${b.commits.total} commits on PROD` : ''
   return `${pct}${segs ? ` · ${segs}` : ''}${commits}`

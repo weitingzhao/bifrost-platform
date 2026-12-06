@@ -235,7 +235,7 @@ function conclusionCard(spec: BriefSpec, v: AuditView, now: number): CardSummary
   const next = sorted(v.rows.filter(r => r.part === 'waiting' && r.at), 'due')[0]
   return cardBase('audit-conclusion', spec, now, {
     size: 'hero', name: 'Verified',
-    main: { value: String(notAcceptedN(v)), unit: 'on PROD, not yet accepted', ...(v.partly ? {} : { aside: 'judged partly across lines: not measured' }) },
+    main: { value: String(notAcceptedN(v)), unit: 'on PROD, awaiting acceptance', ...(v.partly ? {} : { aside: 'judged partly across lines: not measured' }) },
     say: `${v.waiting.length} waiting · ${short} short · ${v.unasked.length} unasked · ${v.accepted.length} accepted${next?.at ? ` · next due ${day(next.at)}` : ''}`,
     link: { text: 'owed ›', href: owedOf(spec), title: 'what delivery left owed: the owed page' },
     chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
