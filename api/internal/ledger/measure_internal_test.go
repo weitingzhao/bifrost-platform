@@ -437,17 +437,19 @@ func TestAcceptanceCountsWhereEachShippedItemStands(t *testing.T) {
 		item("l/I2", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due1}, MeasuredByReading),
 		item("l/I3", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due2}, MeasuredByReading),
 		item("l/I4", State{Status: StateWarn, Stage: StageVerifyOverdue}, MeasuredByReading),
-		item("l/I5", State{Status: StateOK}, MeasuredByCommits),
+		item("l/I5", State{Status: StateOK, Delivery: &Delivery{Delivered: true, DeliveredAt: &due1}}, MeasuredByCommits),
 		// Controls: an audit conclusion short of 达到, a reading-bound item, an open item and a note are not "unrequested".
 		item("l/I6", State{Status: StateOK, Evidence: []EvidenceRef{{Kind: "audit", Note: auditPartly}}}, MeasuredByCommits),
 		item("l/I7", State{Status: StateOK}, MeasuredByReading),
-		item("l/I8", State{Status: StatePending}, MeasuredByCommits),
+		item("l/I8", State{Status: StatePending, Delivery: &Delivery{Delivered: true, DeliveredAt: &due2}}, MeasuredByCommits),
 		{ID: "l/N1", Kind: KindNote, State: State{Status: StateOK}},
 	} {
 		acc.add(iv)
 	}
 	want := Acceptance{Accepted: 2, AcceptedIDs: []string{"l/I1", "l/I9"}, ShippedVerifying: 3, ShippedVerifyingIDs: []string{"l/I9", "l/I2", "l/I3"}, NextVerifyDue: &due2,
-		VerifyOverdue: 1, VerifyOverdueIDs: []string{"l/I4"}, ShippedUnrequested: 1, ShippedUnrequestedIDs: []string{"l/I5"}}
+		VerifyOverdue: 1, VerifyOverdueIDs: []string{"l/I4"}, ShippedUnrequested: 1, ShippedUnrequestedIDs: []string{"l/I5"},
+		// Delivered at, by id, for the ids listed only (l/I8 is delivered and in no list: 10-cockpit, m_01M96RADP974864MYHB1JSEGS6).
+		DeliveredAt: map[string]time.Time{"l/I5": due1}}
 	if !reflect.DeepEqual(acc, want) {
 		t.Fatalf("acceptance %+v, want %+v", acc, want)
 	}

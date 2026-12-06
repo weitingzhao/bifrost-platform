@@ -96,10 +96,15 @@ type Acceptance struct {
 	VerifyOverdueIDs      []string   `json:"verify_overdue_ids"`
 	ShippedUnrequested    int        `json:"shipped_unrequested"`
 	ShippedUnrequestedIDs []string   `json:"shipped_unrequested_ids"`
+	// DeliveredAt is when each item in the lists above was delivered, by id
+	// (10-cockpit, m_01M96RADP974864MYHB1JSEGS6); an item not delivered yet
+	// is not in it.
+	DeliveredAt map[string]time.Time `json:"delivered_at"`
 }
 
 func newAcceptance() Acceptance {
-	return Acceptance{AcceptedIDs: []string{}, ShippedVerifyingIDs: []string{}, VerifyOverdueIDs: []string{}, ShippedUnrequestedIDs: []string{}}
+	return Acceptance{AcceptedIDs: []string{}, ShippedVerifyingIDs: []string{}, VerifyOverdueIDs: []string{}, ShippedUnrequestedIDs: []string{},
+		DeliveredAt: map[string]time.Time{}}
 }
 
 // add counts one item. A note or goal is not counted.
@@ -107,14 +112,24 @@ func (a *Acceptance) add(iv ItemView) {
 	if iv.Kind != KindItem {
 		return
 	}
+	mark := func() {
+		if d := iv.Delivery; d != nil && d.Delivered && d.DeliveredAt != nil {
+			if a.DeliveredAt == nil {
+				a.DeliveredAt = map[string]time.Time{}
+			}
+			a.DeliveredAt[iv.ID] = d.DeliveredAt.UTC()
+		}
+	}
 	if iv.AcceptedAt != nil {
 		a.Accepted++
 		a.AcceptedIDs = append(a.AcceptedIDs, iv.ID)
+		mark()
 	}
 	switch iv.Stage {
 	case StageShippedVerifying:
 		a.ShippedVerifying++
 		a.ShippedVerifyingIDs = append(a.ShippedVerifyingIDs, iv.ID)
+		mark()
 		if d := iv.VerifyDue; d != nil && (a.NextVerifyDue == nil || d.Before(*a.NextVerifyDue)) {
 			at := *d
 			a.NextVerifyDue = &at
@@ -123,6 +138,7 @@ func (a *Acceptance) add(iv ItemView) {
 	case StageVerifyOverdue:
 		a.VerifyOverdue++
 		a.VerifyOverdueIDs = append(a.VerifyOverdueIDs, iv.ID)
+		mark()
 		return
 	}
 	if iv.AcceptedAt != nil || iv.Status != StateOK || iv.MeasuredBy == MeasuredByReading {
@@ -135,6 +151,7 @@ func (a *Acceptance) add(iv ItemView) {
 	}
 	a.ShippedUnrequested++
 	a.ShippedUnrequestedIDs = append(a.ShippedUnrequestedIDs, iv.ID)
+	mark()
 }
 
 // merge adds another line's counts, keeping the earliest verify_due; ids stay
@@ -292,6 +309,15 @@ type ItemView struct {
 	// round, with how it left, read from its versions (rounds.go).
 	Round  string      `json:"round,omitempty"`
 	Rounds []RoundStay `json:"rounds,omitempty"`
+	// Verifies, How, After, Owner and FixedBy: a verification's own fields.
+	Verifies []string `json:"verifies,omitempty"`
+	How      string   `json:"how,omitempty"`
+	After    string   `json:"after,omitempty"`
+	Owner    string   `json:"owner,omitempty"`
+	FixedBy  []string `json:"fixed_by,omitempty"`
+	// Implicit marks a verification read from an item's own standards and
+	// the audit's conclusion on it (id <item>/V), not written.
+	Implicit bool `json:"implicit,omitempty"`
 	State
 }
 
@@ -511,6 +537,9 @@ type LineDetail struct {
 	// (stage shipped_verifying), by verify_due; those in no round are in no
 	// round's counts and are not candidates.
 	Verifying []VerifyingView `json:"verifying"`
+	// Verifications are the line's verifications (kind verification), by
+	// id, each with its check; they count in no rollup and no round.
+	Verifications []ItemView `json:"verifications"`
 	// Archived counts what the page leaves out by default (archived entries,
 	// closed goals and what sits under them, past rounds), with ids; only
 	// with ?fold=true (and no ?parent=).
@@ -688,7 +717,7 @@ func (rt Routes) liveness(ctx context.Context, line string, latest map[string]Ve
 
 func (rt Routes) detail(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) LineDetail {
 	d := LineDetail{ID: line, WindowDays: rt.Evidence.WindowDays, Goals: []ItemView{}, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
-		Decided: []ItemView{}, HandedOut: []ItemView{}, HandedIn: []ItemView{}, Refs: []RefView{}, ComputedAt: time.Now().UTC()}
+		Decided: []ItemView{}, HandedOut: []ItemView{}, HandedIn: []ItemView{}, Refs: []RefView{}, Verifications: []ItemView{}, ComputedAt: time.Now().UTC()}
 	ids := make([]string, 0)
 	for id, v := range latest {
 		if v.Line == line || v.HandedTo != nil && v.HandedTo.Line == line {
@@ -696,7 +725,8 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		}
 	}
 	sort.Slice(ids, func(i, j int) bool { return idLess(ids[i], ids[j]) })
-	var done, every []ItemView
+	var done, every, checks []ItemView
+	deliveries := map[string]*Delivery{}
 	ends := roundEnds(line, latest)
 	readings := map[string]*ReadingView{}
 	total, byGoal := newRollup(), map[string]*Rollup{}
@@ -733,6 +763,10 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			continue
 		case KindRound:
 			continue
+		case KindVerification:
+			iv.Verifies, iv.How, iv.After, iv.Owner, iv.FixedBy = v.Verifies, v.How, v.After, v.Owner, v.FixedBy
+			checks = append(checks, iv) // after the items, whose deliveries it reads
+			continue
 		case KindGoal:
 			iv.State = State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
 			d.Goals = append(d.Goals, iv)
@@ -746,6 +780,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			iv.WaitSaid = saidOf(all[id], waitKey)
 		}
 		if v.Kind == KindItem {
+			deliveries[v.ID] = iv.Delivery
 			iv.MeasuredBy = measuredBy(v.Entry, latest)
 			if iv.Status == StateOK && v.Dropped == "" && v.HandedTo == nil {
 				rt.gate(ctx, &iv.State, v.Standards, latest, readings)
@@ -779,6 +814,24 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 				d.Refs = append(d.Refs, RefView{Item: v.ID, Standard: s, VersionSeen: seen, VersionNow: now})
 			}
 		}
+	}
+	for _, iv := range checks {
+		iv.State = rt.checkState(ctx, latest[iv.ID].Entry, latest, commits, deliveries, readings)
+		d.Verifications = append(d.Verifications, iv)
+	}
+	for _, it := range every {
+		audited := false
+		for _, ev := range it.Evidence {
+			audited = audited || ev.Kind == "audit" && !standardRE.MatchString(ev.Ref)
+		}
+		e, ok := implicitOf(latest[it.ID].Entry, latest, audited)
+		if !ok {
+			continue
+		}
+		iv := ItemView{ID: e.ID, Kind: KindVerification, Title: e.Title, Standards: e.Standards, Work: []string{}, Commits: []string{}, Refs: []string{},
+			Verifies: e.Verifies, How: e.How, After: e.After, Implicit: true}
+		iv.State = rt.checkState(ctx, e, latest, commits, deliveries, readings)
+		d.Verifications = append(d.Verifications, iv)
 	}
 	sort.Slice(done, func(i, j int) bool { return latestEvidence(done[i]).After(latestEvidence(done[j])) })
 	d.Done.Count = len(done)
@@ -1352,7 +1405,20 @@ func hints(e Entry, latest map[string]Version) []string {
 	if e.Wait != nil && e.Wait.MaxMinutes <= 0 {
 		out = append(out, "wait without max_minutes: it never turns warn")
 	}
+	if len(e.Standards) > 0 && !verifiedBy(e.ID, latest) {
+		out = append(out, "what is checked after delivery goes in a verification: kind verification, verifies ["+e.ID+"], how reading (with these standards), audit or self, after <n>h|<n>d")
+	}
 	return out
+}
+
+// verifiedBy says whether a verification in the ledger verifies the item.
+func verifiedBy(id string, latest map[string]Version) bool {
+	for _, v := range latest {
+		if v.Kind == KindVerification && slices.Contains(v.Verifies, id) {
+			return true
+		}
+	}
+	return false
 }
 
 // startHints say, on a goal's or a round's first version, what the round

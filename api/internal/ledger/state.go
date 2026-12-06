@@ -155,6 +155,8 @@ type EvidenceRef struct {
 
 // State is an item's computed state.
 type State struct {
+	// Check is a verification's state (kind verification only).
+	Check    *CheckView    `json:"check,omitempty"`
 	Status   string        `json:"status"`
 	Reason   string        `json:"status_reason"`
 	Evidence []EvidenceRef `json:"evidence"`

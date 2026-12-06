@@ -140,6 +140,18 @@ func refsFit(e Entry, latest map[string]Version) error {
 	if (e.Kind == KindItem || e.Kind == KindStandard || e.Kind == KindRound) && e.Parent != "" && !is(e.Parent, KindGoal) {
 		return eventlog.Invalid("parent %s is not a goal in the ledger: write the goal first", e.Parent)
 	}
+	if e.Kind == KindVerification {
+		for _, id := range append(append([]string{}, e.Verifies...), e.FixedBy...) {
+			if !is(id, KindItem) {
+				return eventlog.Invalid("%s is not an item in the ledger: a verification verifies and is fixed by items", id)
+			}
+		}
+		for _, id := range e.Standards {
+			if !is(id, KindStandard) {
+				return eventlog.Invalid("standard %s is not in the ledger", id)
+			}
+		}
+	}
 	if e.Kind == KindStandard && e.DeferredTo != "" && !is(e.DeferredTo, KindRound) {
 		return eventlog.Invalid("deferred_to %s is not a round in the ledger: write the round first", e.DeferredTo)
 	}

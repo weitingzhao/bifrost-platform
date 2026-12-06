@@ -52,7 +52,7 @@ const (
 	KindRound = "round"
 )
 
-var kindLetter = map[string]string{KindGoal: "G", KindStandard: "S", KindItem: "I", KindNote: "N", KindDecided: "D", KindRound: "R"}
+var kindLetter = map[string]string{KindGoal: "G", KindStandard: "S", KindItem: "I", KindNote: "N", KindDecided: "D", KindRound: "R", KindVerification: "V"}
 
 var (
 	lineRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -153,6 +153,14 @@ type Entry struct {
 	// archived; nothing is deleted and every count and percent reads it as
 	// before. Empty takes it back (m_01M966KBDBQS6PRDH5QX56KYSC).
 	Archived string `json:"archived,omitempty"`
+	// Verifies, How, After, Owner and FixedBy belong to a verification
+	// (verification.go): what it checks, how, how long after delivery, who
+	// checks, and which items make up a short result.
+	Verifies []string `json:"verifies,omitempty"`
+	How      string   `json:"how,omitempty"`
+	After    string   `json:"after,omitempty"`
+	Owner    string   `json:"owner,omitempty"`
+	FixedBy  []string `json:"fixed_by,omitempty"`
 }
 
 // Wait is what an item waits on: what, since when, at most how long, and
@@ -261,7 +269,7 @@ func (e Entry) check() error {
 	}
 	letter, ok := kindLetter[e.Kind]
 	if !ok {
-		return eventlog.Invalid("kind is goal, standard, item, note, decided or round")
+		return eventlog.Invalid("kind is goal, standard, item, note, decided, round or verification")
 	}
 	if !regexp.MustCompile(`^` + regexp.QuoteMeta(e.Line) + `/` + letter + `[1-9][0-9]{0,4}$`).MatchString(e.ID) {
 		return eventlog.Invalid("id of a %s of %s is %s/%s<n>", e.Kind, e.Line, e.Line, letter)
@@ -325,6 +333,9 @@ func (e Entry) check() error {
 	if err := e.checkRound(); err != nil {
 		return err
 	}
+	if err := e.checkVerification(); err != nil {
+		return err
+	}
 	if len(e.Goals) > 20 || len(e.Includes) > 50 || len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 || len(e.DeliveredBy) > 20 || len(e.Superseded) > 20 {
 		return eventlog.Invalid("at most 20 work ids, commits, standards, refs, delivered_by and superseded; 50 includes")
 	}
@@ -380,6 +391,11 @@ func (e Entry) body() map[string]any {
 	put("deferred_to", e.DeferredTo)
 	put("verify_after", e.VerifyAfter)
 	put("archived", e.Archived)
+	list("verifies", e.Verifies)
+	put("how", e.How)
+	put("after", e.After)
+	put("owner", e.Owner)
+	list("fixed_by", e.FixedBy)
 	if w := e.Wait; w != nil {
 		wb := map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
 		if len(w.On) > 0 {
@@ -522,7 +538,8 @@ func sameEntry(a, b Entry) bool {
 		a.Round == b.Round && slices.Equal(a.Goals, b.Goals) && slices.Equal(a.Includes, b.Includes) && a.DecidedBy == b.DecidedBy &&
 		sameTime(a.PlannedStart, b.PlannedStart) && sameTime(a.Started, b.Started) && sameTime(a.Ended, b.Ended) &&
 		sameTime(a.ExpectedClose, b.ExpectedClose) && sameTime(a.ExpectedBy, b.ExpectedBy) && a.DeferredTo == b.DeferredTo && a.VerifyAfter == b.VerifyAfter &&
-		a.Archived == b.Archived
+		a.Archived == b.Archived && slices.Equal(a.Verifies, b.Verifies) && a.How == b.How && a.After == b.After && a.Owner == b.Owner &&
+		slices.Equal(a.FixedBy, b.FixedBy)
 }
 
 func sameTime(a, b *time.Time) bool {
@@ -638,6 +655,7 @@ func fromRow(r eventlog.Row) Version {
 	v.Entry.ExpectedClose, v.Entry.ExpectedBy, v.Entry.DeferredTo = stamp("expected_close"), stamp("expected_by"), str("deferred_to")
 	v.Entry.VerifyAfter = str("verify_after")
 	v.Entry.Archived = str("archived")
+	v.Entry.Verifies, v.Entry.How, v.Entry.After, v.Entry.Owner, v.Entry.FixedBy = list("verifies"), str("how"), str("after"), str("owner"), list("fixed_by")
 	v.Entry.More, _ = r.Body["more"].(bool)
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
 	num := func(m map[string]any, k string) float64 {
@@ -736,6 +754,9 @@ func init() {
 			{Name: "expected_close", Kind: eventlog.Str, Optional: true}, {Name: "expected_by", Kind: eventlog.Str, Optional: true},
 			{Name: "deferred_to", Kind: eventlog.ID, Optional: true}, {Name: "verify_after", Kind: eventlog.Str, Optional: true},
 			{Name: "archived", Kind: eventlog.Str, Optional: true},
+			{Name: "verifies", Kind: eventlog.IDs, Optional: true}, {Name: "how", Kind: eventlog.Str, Optional: true},
+			{Name: "after", Kind: eventlog.Str, Optional: true}, {Name: "owner", Kind: eventlog.ID, Optional: true},
+			{Name: "fixed_by", Kind: eventlog.IDs, Optional: true},
 		}},
 	})
 }
