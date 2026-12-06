@@ -292,6 +292,8 @@
 .cards .card[data-card=owed-list] .card-table td:first-child { font-weight: 600; text-align: center; padding-right: 4px; }
 @media (max-width: 760px) {
   .card[data-card=owed-list] .card-table th:nth-child(2), .cards .card[data-card=owed-list] .card-table td:nth-child(2) { display: table-cell; }
-  .card[data-card=owed-list] .card-table th:nth-child(3), .cards .card[data-card=owed-list] .card-table td:nth-child(3) { display: none; }
+  /* The line column goes to 0 px, not display: none: the group rows span five columns, and with the header cell
+     gone the fifth column kept 80 px of nothing (PROD 12-06 05:04 CT). */
+  .card[data-card=owed-list] .card-table th:nth-child(3), .cards .card[data-card=owed-list] .card-table td:nth-child(3) { width: 0; padding: 0; font-size: 0; overflow: hidden; }
   .card[data-card=owed-list] .card-table th:nth-child(4) { width: 62px; } .card[data-card=owed-list] .card-table th:nth-child(5) { width: 24%; }
 }
