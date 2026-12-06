@@ -59,7 +59,8 @@ test('get_brief answers the page as a whole https address', () => {
 test('get_brief assembles the Console blocks as text from platform reads', async () => {
   const text = await briefText({ b: 'ci-runs,services-tools' }, fakeGet, Date.parse('2026-12-04T19:00:00Z'))
   const lines = text.split('\n')
-  assert.match(lines[0], /^Brief · Read Dec 4, 13:00 CT · the last 7 whole days/)
+  // The head is one line since c3560ac00 (12-05): the blocks' names, then when it was read and the window.
+  assert.match(lines[0], /^CI runs and success · MCP tools, most used first · read Dec 4, 13:00 CT · the last 7 whole days/)
   assert.ok(lines.some(l => l.startsWith('## ')), 'has block titles')
   assert.ok(lines.some(l => l.includes('90.0%')), 'carries the reading as the page shows it')
   assert.ok(lines.some(l => l.startsWith('get_laws | 12')), 'a tool row with its calls')
