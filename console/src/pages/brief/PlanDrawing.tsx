@@ -263,13 +263,13 @@ const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', 
  * one line. The line's own note sits under it, marked as the line's words with its age (LineNote).
  */
 function NowPart({ v }: { v: LinePlanView }) {
+  const only = useContext(NowOnly)
   const n = v.now
   if (!n) return null
   const c = n.closing
   const waiting = n.noReply.reduce((k, p) => k + p.rows.length, 0)
   const allQuiet = n.noReply.every(p => !p.rows.length && !p.reason)
   const met = c.conditions.filter(x => x.status === 'ok').length
-  const only = useContext(NowOnly)
   const shows = (p: NowPartId) => !only || only.has(p)
   // The line's note alone (plan-note's full form): its own words, byline, when and whether the ledger moved since.
   if (only && !only.has('unanswered') && !only.has('closing'))
