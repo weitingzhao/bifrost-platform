@@ -612,9 +612,13 @@ describe('ledger reads', () => {
     await getLedger({ line: '10-cockpit', parent: '10-cockpit/G1', done: '10-cockpit/R1' }, d)
     await getLedger({ line: '10-cockpit' }, d)
     await getLedger({ line: '10-cockpit', archived: true }, d)
+    await getLedger({ line: '10-cockpit', undelivered: true }, d)
     // m_01M966KBDBQS6PRDH5QX56KYSC: fold by default; parent reads its goal whole, archived reads the page whole.
     assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/lines/10-cockpit?parent=10-cockpit%2FG1&done=10-cockpit%2FR1',
-      '/api/v1/agentrt/ledger/lines/10-cockpit?fold=true', '/api/v1/agentrt/ledger/lines/10-cockpit'])
+      '/api/v1/agentrt/ledger/lines/10-cockpit?fold=true', '/api/v1/agentrt/ledger/lines/10-cockpit',
+      // m_01M96HPAW6WDC5NQF9M3ZWVPHP: undelivered goes to the page read; without line it is refused.
+      '/api/v1/agentrt/ledger/lines/10-cockpit?fold=true&undelivered=true'])
+    await assert.rejects(getLedger({ undelivered: true }, d), /needs line/)
   })
   // Task m_01M96GSQ33KDC490ENYTWQ40RG (2026-12-06): every line's debts by date in one read; line wins over entries.
   it('get_ledger_debt asks for every entry only without line', async () => {

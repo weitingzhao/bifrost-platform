@@ -640,6 +640,7 @@ type LedgerItem = {
   id?: string; kind?: string; title?: string; status?: string; status_reason?: string; work?: string[]
   waiting_on?: string; wait?: { what?: string; escalate_to?: string }; handed_to?: { line?: string }; line?: string; changed_at?: string
   round?: string; stage?: string; verify_due?: string; accepted_at?: string; archived?: string; closed?: boolean
+  delivery?: { delivered?: boolean; delivered_at?: string; why?: string }; verification?: { state?: string; verify_due?: string; short_of?: string[] }
 }
 
 /** One open item in a few fields: what it is, its state and why, its work keys, whom it waits on, when it last changed. */
@@ -656,6 +657,9 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
   if (i.accepted_at) out.accepted_at = i.accepted_at
   if (i.archived) out.archived = i.archived
   if (i.closed) out.closed = true
+  // m_01M96HPAW6WDC5NQF9M3ZWVPHP: delivery from commits alone, verification apart; neither moves the other.
+  if (i.delivery) out.delivery = i.delivery
+  if (i.verification && i.verification.state !== 'none') out.verification = i.verification
   if (i.changed_at) out.changed_at = i.changed_at
   return out
 }
@@ -673,6 +677,14 @@ function roundBrief(r: Record<string, unknown>): Record<string, unknown> {
   if (r.implicit) out.implicit = true
   out.outcomes = r.outcomes
   out.percent_done = (r.rollup as { percent_done?: number | null } | undefined)?.percent_done ?? null
+  const ru = r.rollup as { items_delivered?: number; items_total?: number; percent_delivered?: number | null; left_ids?: string[] } | undefined
+  if (ru) {
+    out.items_delivered = ru.items_delivered ?? 0
+    out.items_total = ru.items_total ?? 0
+    out.percent_delivered = ru.percent_delivered ?? null
+    if (ru.left_ids?.length) out.left_ids = ru.left_ids
+  }
+  out.ready_to_close = !!r.ready_to_close
   return out
 }
 
@@ -756,13 +768,14 @@ export function ledgerBrief(page: Record<string, unknown>, openOnly: boolean): R
 }
 
 /** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
-export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; parent?: string; done?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; parent?: string; done?: string; undelivered?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   if (input.line) {
     const params = new URLSearchParams()
     if (input.parent) params.set('parent', input.parent)
     // Task m_01M966KBDBQS6PRDH5QX56KYSC: what is archived, closed or past is left out unless asked for.
     else if (!input.archived) params.set('fold', 'true')
     if (input.done) params.set('done', input.done)
+    if (input.undelivered) params.set('undelivered', 'true')
     const q = params.size ? `?${params.toString()}` : ''
     const page = await d.get(`${BASE}/ledger/lines/${encodeURIComponent(input.line)}${q}`)
     if (page && typeof page === 'object' && !Array.isArray(page)) {
@@ -771,6 +784,7 @@ export async function getLedger(input: { line?: string; archived?: boolean; open
     }
     return note(page)
   }
+  if (input.undelivered) throw new Error('undelivered needs line (a seat id such as 3-4-verify-release-ci)')
   if (input.open_only || input.brief) throw new Error('open_only and brief need line (a seat id such as 3-4-verify-release-ci); without line every line is already a summary')
   return note(await d.get(`${BASE}/ledger/lines`))
 }

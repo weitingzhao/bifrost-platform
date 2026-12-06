@@ -189,6 +189,95 @@ type State struct {
 	// conclusion is newest; shipped with no AcceptedAt is shipped, not yet
 	// accepted.
 	AcceptedAt *time.Time `json:"accepted_at,omitempty"`
+	// Delivery is whether the item is delivered, from its commits alone
+	// (and the items that deliver it, and more): no standard, reading,
+	// audit conclusion or wait moves it. Items only. Verification is what
+	// is checked after delivery, apart: neither moves the other
+	// (m_01M96HPAW6WDC5NQF9M3ZWVPHP).
+	Delivery     *Delivery     `json:"delivery,omitempty"`
+	Verification *Verification `json:"verification,omitempty"`
+}
+
+// Delivery is an item's delivery: Delivered when every commit it names is
+// live (on PROD, applied, or on main with no release step), every item that
+// delivers it is delivered, and the line has not said more is to come;
+// DeliveredAt is when the last of them went live. Why says what is missing
+// while it is not delivered.
+type Delivery struct {
+	Delivered   bool       `json:"delivered"`
+	DeliveredAt *time.Time `json:"delivered_at,omitempty"`
+	Why         string     `json:"why,omitempty"`
+}
+
+// Verification is what is checked once an item is delivered: the readings
+// of the standards it cites that are bound to a reading or dated, and the
+// audit's conclusion on the item. State is one of the Verify* words;
+// VerifyDue is when a short reading is judged; ShortOf says what falls short.
+type Verification struct {
+	State     string     `json:"state"`
+	VerifyDue *time.Time `json:"verify_due,omitempty"`
+	ShortOf   []string   `json:"short_of,omitempty"`
+}
+
+// Verification states.
+const (
+	// VerifyNone: nothing is checked after delivery (no dated or read
+	// standard, no audit conclusion).
+	VerifyNone = "none"
+	// VerifyWaitingDelivery: something is to be checked, and the item is not
+	// delivered yet.
+	VerifyWaitingDelivery = "waiting_delivery"
+	// VerifyVerifying: delivered, a reading is short, before its due.
+	VerifyVerifying = "verifying"
+	// VerifyOverdue: delivered, a reading is still short past its due.
+	VerifyOverdue = "overdue"
+	// VerifyMet: delivered, every reading meets its target, and the audit has
+	// not concluded on the item.
+	VerifyMet = "met"
+	// VerifyAccepted: the audit concluded 达到 on the item.
+	VerifyAccepted = "accepted"
+	// VerifyShort: the audit concluded 部分 or 没达到 on the item.
+	VerifyShort = "short"
+)
+
+// deliveryOf is an item's delivery from its own commits (excluded ones left
+// out): mine its commits, live how many are live, shipped when the last went
+// live.
+func deliveryOf(e Entry, mine []Commit, live int, shipped time.Time) *Delivery {
+	switch {
+	case len(mine) == 0 && len(e.Work) == 0 && len(e.Commits) == 0:
+		return &Delivery{Why: "no commit measures it: the item names no Work id or commit"}
+	case len(mine) == 0:
+		return &Delivery{Why: fmt.Sprintf("no commit names %v in the lineage's window yet", e.Work)}
+	case live < len(mine):
+		var notMain, notProd, unread int
+		for _, c := range mine {
+			switch {
+			case !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() || c.Landed && c.NoRelease:
+			case c.Landed && c.ReachUnknown || !c.Landed && c.MainUnread:
+				unread++
+			case c.Landed:
+				notProd++
+			default:
+				notMain++
+			}
+		}
+		var at []string
+		if notMain > 0 {
+			at = append(at, fmt.Sprintf("%d not on main", notMain))
+		}
+		if notProd > 0 {
+			at = append(at, fmt.Sprintf("%d on main, not on PROD", notProd))
+		}
+		if unread > 0 {
+			at = append(at, fmt.Sprintf("%d where PROD or main is not read", unread))
+		}
+		return &Delivery{Why: fmt.Sprintf("%d of %d commits live: %s", live, len(mine), strings.Join(at, ", "))}
+	case e.More:
+		return &Delivery{Why: fmt.Sprintf("all %d commits live; more to come (more)", len(mine))}
+	}
+	at := shipped.UTC()
+	return &Delivery{Delivered: true, DeliveredAt: &at}
 }
 
 // verifyAfter parses a standard's verify_after, <n>h or <n>d.
@@ -322,6 +411,9 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 	}
 	if len(mine) > 0 {
 		st.Progress = &Progress{Done: live, Total: len(mine), Unit: UnitCommitsOnProd}
+	}
+	if e.Kind == KindItem {
+		st.Delivery = deliveryOf(e, mine, live, shipped)
 	}
 	if audited {
 		st.Evidence = append([]EvidenceRef{{Kind: "audit", Ref: v.Ref, At: v.At, Note: v.Verdict}}, st.Evidence...)

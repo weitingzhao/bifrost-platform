@@ -219,6 +219,11 @@ type RoundView struct {
 	CarriedTo map[string]int `json:"carried_to"`
 	// Rollup sums the items in the round now, by the line's rule.
 	Rollup *Rollup `json:"rollup"`
+	// ReadyToClose says every item in the round is delivered (Rollup's
+	// items_delivered equals its items_total, at least one): the round's
+	// standards are what is watched after it closes and do not hold it
+	// (m_01M96HPAW6WDC5NQF9M3ZWVPHP).
+	ReadyToClose bool `json:"ready_to_close"`
 	// Implicit marks the default round of a goal no round serves: it is
 	// computed, never written, and goes away once the line writes the
 	// goal's first round (10-cockpit/I25).
@@ -237,6 +242,9 @@ type IncludedItem struct {
 	Status string `json:"status"`
 	Reason string `json:"reason"`
 	Stage  string `json:"stage,omitempty"`
+	// Delivery and Verification as the item's own line reads them.
+	Delivery     *Delivery     `json:"delivery,omitempty"`
+	Verification *Verification `json:"verification,omitempty"`
 }
 
 // RoundStandard is one standard a round names and its state now.
@@ -614,6 +622,7 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 	}
 	for i := range out {
 		out[i].Rollup.finish()
+		out[i].ReadyToClose = out[i].Rollup.readyToClose()
 	}
 	sort.Slice(candidates, func(i, j int) bool { return idLess(candidates[i].ID, candidates[j].ID) })
 	return out, candidates

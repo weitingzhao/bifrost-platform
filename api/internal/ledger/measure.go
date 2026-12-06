@@ -47,17 +47,46 @@ func measuredBy(e Entry, latest map[string]Version) string {
 // warn, back among the items to act on. Readings are read once a page (cache,
 // by standard id). Each such reading joins the item's evidence.
 func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest map[string]Version, cache map[string]*ReadingView) {
-	var short, late []string
-	var due *time.Time
+	sr := rt.readStandards(ctx, standards, st.ShippedAt, latest, cache)
+	st.Evidence = append(st.Evidence, sr.evidence...)
+	if len(sr.short) == 0 {
+		return
+	}
+	st.VerifyDue = sr.due
+	if len(sr.late) > 0 {
+		st.Status, st.Stage = StateWarn, StageVerifyOverdue
+		st.Reason += "; shipped, and the reading is still short past its date: " + strings.Join(sr.short, ", ") + "; " + strings.Join(sr.late, ", ")
+		return
+	}
+	st.Status, st.Stage = StatePending, StageShippedVerifying
+	st.Reason += "; shipped, verifying: landing waits on the reading of " + strings.Join(sr.short, ", ")
+}
+
+// standardsRead is what the standards an item cites read now: checked counts
+// those that are bound to a reading or dated, short says which fall short,
+// late which of those are past their date, due the earliest date of a short
+// one, evidence one entry per checked standard.
+type standardsRead struct {
+	checked  int
+	short    []string
+	late     []string
+	due      *time.Time
+	evidence []EvidenceRef
+}
+
+// readStandards reads the standards an item cites, shipped at shippedAt (nil
+// when not all its commits are live): a standard with no reading counts only
+// when its line dated it (expected_by or verify_after), and then the audit's
+// conclusion on it stands for the reading (m_01M94XJDZMXVD7YG69WJF54CN1, gap
+// 1). Readings are read once a page (cache, by standard id).
+func (rt Routes) readStandards(ctx context.Context, standards []string, shippedAt *time.Time, latest map[string]Version, cache map[string]*ReadingView) standardsRead {
+	var out standardsRead
 	now := rt.now()
 	for _, s := range standards {
 		sv, ok := latest[s]
 		if !ok || sv.Kind != KindStandard {
 			continue
 		}
-		// A standard with no reading gates only when its line dated it
-		// (expected_by or verify_after): then the audit's conclusion on it
-		// stands for the reading (m_01M94XJDZMXVD7YG69WJF54CN1, gap 1).
 		dated := sv.ExpectedBy != nil || sv.VerifyAfter != ""
 		if sv.Reading == nil && !dated {
 			continue
@@ -71,43 +100,71 @@ func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest
 			}
 			cache[s] = rv
 		}
+		out.checked++
 		kind := "reading"
 		if sv.Reading == nil {
 			kind = "audit"
 		}
-		st.Evidence = append(st.Evidence, EvidenceRef{Kind: kind, Ref: s, Note: rv.Status + ": " + rv.Reason})
-		if rv.Status != StateOK {
-			short = append(short, fmt.Sprintf("%s %s (%s)", s, rv.Status, rv.Reason))
-			var by *time.Time
-			word := "expected by"
-			if d, ok := verifyAfter(sv.VerifyAfter); ok && st.ShippedAt != nil {
-				t := st.ShippedAt.Add(d)
-				by, word = &t, "due "+sv.VerifyAfter+" after shipping, at"
-			} else if sv.ExpectedBy != nil {
-				by = sv.ExpectedBy
+		out.evidence = append(out.evidence, EvidenceRef{Kind: kind, Ref: s, Note: rv.Status + ": " + rv.Reason})
+		if rv.Status == StateOK {
+			continue
+		}
+		out.short = append(out.short, fmt.Sprintf("%s %s (%s)", s, rv.Status, rv.Reason))
+		var by *time.Time
+		word := "expected by"
+		if d, ok := verifyAfter(sv.VerifyAfter); ok && shippedAt != nil {
+			t := shippedAt.Add(d)
+			by, word = &t, "due "+sv.VerifyAfter+" after shipping, at"
+		} else if sv.ExpectedBy != nil {
+			by = sv.ExpectedBy
+		}
+		if by != nil {
+			if out.due == nil || by.Before(*out.due) {
+				t := by.UTC()
+				out.due = &t
 			}
-			if by != nil {
-				if due == nil || by.Before(*due) {
-					t := by.UTC()
-					due = &t
-				}
-				if now.After(*by) {
-					late = append(late, fmt.Sprintf("%s %s %s", s, word, by.UTC().Format(time.RFC3339)))
-				}
+			if now.After(*by) {
+				out.late = append(out.late, fmt.Sprintf("%s %s %s", s, word, by.UTC().Format(time.RFC3339)))
 			}
 		}
 	}
-	if len(short) == 0 {
+	return out
+}
+
+// verify sets an item's Verification from the standards it cites and the
+// audit's conclusion on the item, apart from its delivery: it does not move
+// the item's delivery, and its delivery moves it only from waiting_delivery
+// (m_01M96HPAW6WDC5NQF9M3ZWVPHP). The audit's conclusion is the evidence of
+// kind audit whose ref is not a standard.
+func (rt Routes) verify(ctx context.Context, st *State, standards []string, latest map[string]Version, cache map[string]*ReadingView) {
+	if st.Delivery == nil {
 		return
 	}
-	st.VerifyDue = due
-	if len(late) > 0 {
-		st.Status, st.Stage = StateWarn, StageVerifyOverdue
-		st.Reason += "; shipped, and the reading is still short past its date: " + strings.Join(short, ", ") + "; " + strings.Join(late, ", ")
-		return
+	verdict := ""
+	for _, ev := range st.Evidence {
+		if ev.Kind == "audit" && !standardRE.MatchString(ev.Ref) {
+			verdict = ev.Note
+			break
+		}
 	}
-	st.Status, st.Stage = StatePending, StageShippedVerifying
-	st.Reason += "; shipped, verifying: landing waits on the reading of " + strings.Join(short, ", ")
+	sr := rt.readStandards(ctx, standards, st.Delivery.DeliveredAt, latest, cache)
+	v := &Verification{State: VerifyNone, ShortOf: sr.short}
+	switch {
+	case sr.checked == 0 && verdict == "":
+	case !st.Delivery.Delivered:
+		v.State, v.ShortOf = VerifyWaitingDelivery, nil
+	case verdict == auditReached:
+		v.State = VerifyAccepted
+	case verdict == auditPartly || verdict == auditMissed:
+		v.State, v.ShortOf = VerifyShort, append([]string{"the audit concluded " + verdict}, sr.short...)
+	case len(sr.late) > 0:
+		v.State, v.VerifyDue = VerifyOverdue, sr.due
+	case len(sr.short) > 0:
+		v.State, v.VerifyDue = VerifyVerifying, sr.due
+	default:
+		v.State = VerifyMet
+	}
+	st.Verification = v
 }
 
 // byAudit reads a standard with no reading as the audit concluded on it:
@@ -169,11 +226,28 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 	// The parent shipped when every part did, at the latest of them; it is
 	// due at the earliest of its parts' dues.
 	allShipped, shippedAt, verifyDue := st.Status == StateUnknown || st.ShippedAt != nil, st.ShippedAt, st.VerifyDue
+	// Delivery follows the parts' deliveries, not their states: a part that
+	// waits only on a reading is delivered (m_01M96HY30MMF6F4C7SN055KXQ9). The
+	// item's own commits are a part when it names any.
+	own := len(e.Work) > 0 || len(e.Commits) > 0
+	delivered, deliveredAt := true, (*time.Time)(nil)
+	var undelivered []string
+	if own && st.Delivery != nil {
+		if !st.Delivery.Delivered {
+			delivered = false
+			undelivered = append(undelivered, "its own commits: "+st.Delivery.Why)
+		} else {
+			deliveredAt = st.Delivery.DeliveredAt
+		}
+	}
+	parted := own
 	for _, ref := range e.DeliveredBy {
 		v, ok := latest[ref]
 		if !ok || v.Kind != KindItem {
 			parts = append(parts, StateUnknown)
 			counts["missing"]++
+			parted, delivered = true, false
+			undelivered = append(undelivered, ref+" (no such item)")
 			st.Evidence = append(st.Evidence, EvidenceRef{Kind: "item", Ref: ref, Note: "no such item"})
 			continue
 		}
@@ -184,6 +258,14 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		s := rt.state(ctx, v.Entry, commits)
 		if s.Status == StateOK && v.HandedTo == nil {
 			rt.gate(ctx, &s, v.Standards, latest, cache)
+		}
+		parted = true
+		switch {
+		case s.Delivery == nil || !s.Delivery.Delivered:
+			delivered = false
+			undelivered = append(undelivered, ref)
+		case deliveredAt == nil || s.Delivery.DeliveredAt != nil && s.Delivery.DeliveredAt.After(*deliveredAt):
+			deliveredAt = s.Delivery.DeliveredAt
 		}
 		parts = append(parts, s.Status)
 		counts[s.Status]++
@@ -200,6 +282,16 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		}
 		addProg(s.Progress)
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "item", Ref: ref, At: v.At, Note: s.Status + ": " + s.Reason})
+	}
+	switch {
+	case !parted:
+		st.Delivery = &Delivery{Why: "every item that delivers it was dropped"}
+	case !delivered:
+		st.Delivery = &Delivery{Why: "not delivered yet: " + strings.Join(undelivered, "; ")}
+	case e.More:
+		st.Delivery = &Delivery{Why: "every part delivered; more to come (more)"}
+	default:
+		st.Delivery = &Delivery{Delivered: true, DeliveredAt: deliveredAt}
 	}
 	if len(parts) == 0 {
 		st.Status, st.Reason = StateUnknown, "unmeasured: every item that delivers it was dropped"

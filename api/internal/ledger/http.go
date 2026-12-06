@@ -320,10 +320,18 @@ type Rollup struct {
 	ItemsShippedVerifying int `json:"items_shipped_verifying"`
 	// ItemsVerifyOverdue are the open items whose Stage is verify_overdue:
 	// shipped, and the reading still short past verify_due (they read warn).
-	ItemsVerifyOverdue int            `json:"items_verify_overdue"`
-	ByState            map[string]int `json:"by_state"`
-	CommitsDone        int            `json:"commits_done"`
-	CommitsTotal       int            `json:"commits_total"`
+	ItemsVerifyOverdue int `json:"items_verify_overdue"`
+	// ItemsDelivered are the items whose Delivery says delivered: from
+	// commits alone, apart from readings, audit and waits; PercentDelivered
+	// is them over ItemsTotal in percent, one decimal (nil when there are no
+	// items or any is not read yet); LeftIDs are the items not delivered, on
+	// a line, goal or round (the overview's sum keeps only the counts).
+	ItemsDelivered   int            `json:"items_delivered"`
+	PercentDelivered *float64       `json:"percent_delivered"`
+	LeftIDs          []string       `json:"left_ids,omitempty"`
+	ByState          map[string]int `json:"by_state"`
+	CommitsDone      int            `json:"commits_done"`
+	CommitsTotal     int            `json:"commits_total"`
 	// PercentDone is ItemsDone over done, open and not started items in
 	// percent, one decimal, by RollupRule; nil when there are none. Items
 	// that nothing measures (measured_by none or self) are left out.
@@ -341,7 +349,7 @@ const RollupRule = "items-v3: items_done / (items_done + items_open + items_not_
 // finish sets the percent from the counts.
 func (r *Rollup) finish() {
 	r.Rule = RollupRule
-	r.PercentDone = nil
+	r.PercentDone, r.PercentDelivered = nil, nil
 	if r.ItemsUnread > 0 {
 		return
 	}
@@ -349,6 +357,15 @@ func (r *Rollup) finish() {
 		p := math.Round(float64(r.ItemsDone)*1000/float64(n)) / 10
 		r.PercentDone = &p
 	}
+	if r.ItemsTotal > 0 {
+		p := math.Round(float64(r.ItemsDelivered)*1000/float64(r.ItemsTotal)) / 10
+		r.PercentDelivered = &p
+	}
+}
+
+// readyToClose says every item summed is delivered, and there is one.
+func (r *Rollup) readyToClose() bool {
+	return r != nil && r.ItemsTotal > 0 && r.ItemsDelivered == r.ItemsTotal
 }
 
 // merge adds another rollup's counts.
@@ -361,6 +378,7 @@ func (r *Rollup) merge(o Rollup) {
 	r.ItemsUnread += o.ItemsUnread
 	r.ItemsShippedVerifying += o.ItemsShippedVerifying
 	r.ItemsVerifyOverdue += o.ItemsVerifyOverdue
+	r.ItemsDelivered += o.ItemsDelivered
 	r.CommitsDone += o.CommitsDone
 	r.CommitsTotal += o.CommitsTotal
 	for k, v := range o.ByState {
@@ -379,6 +397,11 @@ func newRollup() *Rollup {
 func (r *Rollup) add(iv ItemView) {
 	r.ByState[iv.Status]++
 	r.ItemsTotal++
+	if iv.Delivery != nil && iv.Delivery.Delivered {
+		r.ItemsDelivered++
+	} else {
+		r.LeftIDs = append(r.LeftIDs, iv.ID)
+	}
 	if iv.MeasuredBy != "" {
 		r.MeasuredBy[iv.MeasuredBy]++
 	}
@@ -532,6 +555,9 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 		st := rt.stateOf(ctx, e, nil)
 		if st.Status == StateUnknown {
 			st.Status, st.Reason = StatePending, "commits not read yet ("+*why+"); read again in a minute"
+		}
+		if st.Delivery != nil {
+			st.Delivery = &Delivery{Why: "commits not read yet (" + *why + ")"}
 		}
 		st.Unread = st.Status != StateOK
 		return st
@@ -723,6 +749,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil {
 				rt.follow(ctx, &iv.State, v.Entry, latest, commits, readings)
 			}
+			rt.verify(ctx, &iv.State, v.Standards, latest, readings)
 			if len(ends) > 0 {
 				iv.Round, iv.Rounds = v.Round, stays(all[id], iv.State, ends)
 			}
@@ -985,7 +1012,26 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 	if boolParam(r, "fold") && r.URL.Query().Get("parent") == "" {
 		d = folded(d, line, latest)
 	}
+	// ?undelivered=true keeps in items only what is not delivered, done
+	// items included (one the audit accepted with no commit live is done and
+	// not delivered); what waits only on verification reads under verifying
+	// and the overview's observing (m_01M96HPAW6WDC5NQF9M3ZWVPHP).
+	if boolParam(r, "undelivered") {
+		d.Items = undelivered(append(append([]ItemView{}, d.Items...), d.Done.every...))
+	}
 	rt.Host.JSON(w, http.StatusOK, d)
+}
+
+// undelivered keeps the items whose delivery is not delivered, notes left
+// out.
+func undelivered(items []ItemView) []ItemView {
+	out := []ItemView{}
+	for _, iv := range items {
+		if iv.Kind == KindItem && (iv.Delivery == nil || !iv.Delivery.Delivered) {
+			out = append(out, iv)
+		}
+	}
+	return out
 }
 
 // doneIn is the done items ?done= asks for: all of them, or those that were
@@ -1213,10 +1259,13 @@ func (rt Routes) include(ctx context.Context, rs []RoundView, latest map[string]
 			if len(it.DeliveredBy) > 0 && it.HandedTo == nil {
 				rt.follow(ctx, &st, it.Entry, latest, commits, readings)
 			}
-			rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Line: it.Line, Title: it.Title, Status: st.Status, Reason: st.Reason, Stage: st.Stage})
-			rs[i].Rollup.add(ItemView{ID: id, State: st, MeasuredBy: measuredBy(it.Entry, latest)})
+			rt.verify(ctx, &st, it.Standards, latest, readings)
+			rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Line: it.Line, Title: it.Title, Status: st.Status, Reason: st.Reason, Stage: st.Stage,
+				Delivery: st.Delivery, Verification: st.Verification})
+			rs[i].Rollup.add(ItemView{ID: id, Kind: KindItem, State: st, MeasuredBy: measuredBy(it.Entry, latest)})
 		}
 		rs[i].Rollup.finish()
+		rs[i].ReadyToClose = rs[i].Rollup.readyToClose()
 	}
 }
 
