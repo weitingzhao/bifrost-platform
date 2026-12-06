@@ -48,6 +48,10 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
 	src.agentCommits, src.commitFiles, src.pathOwner, src.seatDomains = lk.Commits, lk.Files, lk.PathOwner, lk.SeatDomains
 	src.ledgerWaits = lk.LedgerWaits
+	src.auditors = lk.Auditors
+	src.auditConclusions = func(who []string, to time.Time) ([]auditConclusionRow, error) {
+		return readTx(ctx, db, func(tx pgx.Tx) ([]auditConclusionRow, error) { return readAuditConclusions(ctx, tx, who, to) })
+	}
 	if lk.Tasks != nil {
 		m, _ := src.readMapLaws()
 		src.tasks = labelledTasks(ctx, lk.Tasks, claimedTests(m))
@@ -112,6 +116,10 @@ type ledgerSource struct {
 	// ledgerWaits reads the ledger's waits at an instant; nil leaves the
 	// ledger wait readings unmeasured.
 	ledgerWaits LedgerWaits
+	// auditors and auditConclusions are for audit_conclusions: who the audit
+	// is, and the conclusions they stored before an instant.
+	auditors         Auditors
+	auditConclusions func(who []string, to time.Time) ([]auditConclusionRow, error)
 }
 
 func (s ledgerSource) readings(w Window) ([]Reading, error) {
@@ -246,6 +254,8 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	t.mark("hints")
 	out = append(out, s.ledgerWaitReadings(w)...)
 	t.mark("ledgerWaits")
+	out = append(out, s.auditConclusionReadings(w)...)
+	t.mark("auditConclusions")
 	refused, err := s.refusalReadings(w, blocked)
 	if err != nil {
 		return nil, err

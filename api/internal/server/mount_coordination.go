@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
@@ -98,6 +99,25 @@ func (s *Server) mountCoordination(r chi.Router) {
 			a := s.agentRuntime.api
 			st, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.StructureAt(ctx, at)
 			return coordassembly.EvalLedgerWaitState{Cycles: st.WaitCycles, Unowned: st.WaitsUnowned.IDs}, err
+		},
+		// audit_conclusions: the threads that sit an audit seat now and the
+		// ones that sat it before (the roster's successions).
+		Auditors: func() []string {
+			doc := s.catalogScanner().Seats()
+			now, sitting := doc.SittingNow()
+			pred := s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting}).Predecessors
+			var out []string
+			for _, st := range doc.Seats {
+				if st.Thread == "" || st.Via == "liaison" || (st.Domain != "audit" && !slices.Contains(st.AlsoDomains, "audit")) {
+					continue
+				}
+				for _, t := range append([]string{st.Thread}, pred(st.Thread)...) {
+					if t = strings.TrimPrefix(t, "thread:"); t != "" {
+						out = append(out, "thread:"+t)
+					}
+				}
+			}
+			return out
 		}}
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", coordassembly.EvalHandler(s.recordDB, s.evalProm, lookups, nil))
 	s.evalLatest = coordassembly.EvalLatest(s.recordDB, s.evalProm, lookups, nil)
