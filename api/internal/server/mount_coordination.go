@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
+	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"net/http"
@@ -54,11 +55,33 @@ func (s *Server) mountCoordination(r chi.Router) {
 	// The line_* readings name a session's domain from the seat roster the
 	// map last kept: the first of its seats that has one (a thread may sit a
 	// seat with no domain and one with a domain).
+	// A thread that sat a seat before the one sitting it now (the roster's
+	// successions) reads as that seat's: a line's earlier sessions are the
+	// line's, so a window before a seat changed hands keeps its domain.
+	pastSeat := func(session string, seat func(catalog.Seat) []string) []string {
+		doc := s.catalogScanner().Seats()
+		now, sitting := doc.SittingNow()
+		pred := s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting}).Predecessors
+		for _, st := range doc.Seats {
+			if st.Domain == "" || st.Thread == "" || st.Via == "liaison" {
+				continue
+			}
+			for _, p := range pred(st.Thread) {
+				if strings.TrimPrefix(p, "thread:") == session {
+					return seat(st)
+				}
+			}
+		}
+		return nil
+	}
 	domainOf := func(session string) string {
 		for _, st := range s.catalogScanner().Seats().Seats {
 			if st.Domain != "" && strings.TrimPrefix(st.Thread, "thread:") == session {
 				return st.Domain
 			}
+		}
+		if d := pastSeat(session, func(st catalog.Seat) []string { return []string{st.Domain} }); len(d) > 0 {
+			return d[0]
 		}
 		return ""
 	}
@@ -71,7 +94,7 @@ func (s *Server) mountCoordination(r chi.Router) {
 				return append([]string{st.Domain}, st.AlsoDomains...)
 			}
 		}
-		return nil
+		return pastSeat(session, func(st catalog.Seat) []string { return append([]string{st.Domain}, st.AlsoDomains...) })
 	}
 	var agentCommits coordassembly.EvalAgentCommits
 	if s.lineage != nil {

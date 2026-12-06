@@ -16,8 +16,9 @@ import (
 // LineDefinitionVersion is the version of the line_* readings; the
 // definition is shared notes domains/2-lineage/audit/
 // spec-line-scorecard-readings-2026-12-01.md. Each line's numbers are read
-// apart; nothing here adds them into one score.
-const LineDefinitionVersion = "1"
+// apart; nothing here adds them into one score. 2 (12-06) also gives a
+// thread the domain of the seat it sat before the present one sat it.
+const LineDefinitionVersion = "2"
 
 // DomainOf names the domain (an id of config/domain-ownership.json) of the
 // seat a session sits, from the seat roster (charters/seats.yaml) as the map
@@ -59,7 +60,7 @@ func (s ledgerSource) domain(session string) string {
 }
 
 func lineDef(source, rule string) Definition {
-	d := def(source, rule+"; domain = the seat roster's domain_id for the session, as the map last kept the roster (today's roster: after a seat changes hands, an earlier window reads differently); unknown when the session or its domain is not there")
+	d := def(source, rule+"; domain = the seat roster's domain_id for the session, as the map last kept the roster, or of the seat a thread sat before the one sitting it now (the roster's successions); unknown when the session is in neither or its seat has no domain")
 	d.Version, d.Code = LineDefinitionVersion, "api/internal/evalreadings/lines.go"
 	return d
 }
