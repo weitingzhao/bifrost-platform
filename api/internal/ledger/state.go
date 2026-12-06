@@ -24,12 +24,15 @@ const (
 // Commit is one commit as the evidence of an item: the Work ids its trailer
 // names, whether it is on main and whether a PROD release carried it.
 type Commit struct {
-	Repo     string
-	SHA      string
-	At       time.Time
-	Work     []string
-	Landed   bool
-	ChangeID string
+	Repo   string
+	SHA    string
+	At     time.Time
+	Work   []string
+	Landed bool
+	// MainUnread: not found on main, but lineage read main only in part;
+	// such a commit reads unknown, not "not on main".
+	MainUnread bool
+	ChangeID   string
 	// LandedSHA is the main commit carrying this change when SHA is not on main.
 	LandedSHA string
 	ProdAt    time.Time // zero: no PROD release carried it
@@ -264,6 +267,8 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 			note = "on main; what PROD runs of " + c.Repo + " is not read"
 		case c.Landed:
 			note = noteOnMainNotOnPRD
+		case c.MainUnread:
+			note = "main read only in part; not found in what was read"
 		}
 		if reason := excluded[c.Repo+"@"+c.SHA]; reason != "" {
 			note = reason
@@ -349,12 +354,12 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 	}
 	unknownReach := 0
 	for _, c := range mine {
-		if c.ProdAt.IsZero() && c.AppliedAt.IsZero() && !(c.Landed && c.NoRelease) && c.Landed && c.ReachUnknown {
+		if c.ProdAt.IsZero() && c.AppliedAt.IsZero() && !(c.Landed && c.NoRelease) && (c.Landed && c.ReachUnknown || !c.Landed && c.MainUnread) {
 			unknownReach++
 		}
 	}
 	if live < len(mine) && live+unknownReach == len(mine) {
-		st.Status, st.Reason = StateUnknown, fmt.Sprintf("%d of %d commits %s; for the other %d, what PROD runs of their repository is not read", live, len(mine), liveWord, unknownReach)
+		st.Status, st.Reason = StateUnknown, fmt.Sprintf("%d of %d commits %s; for the other %d, what PROD runs of their repository, or whether main has them (main read only in part), is not read", live, len(mine), liveWord, unknownReach)
 		return st
 	}
 	if live < len(mine) {

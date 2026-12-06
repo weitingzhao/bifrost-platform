@@ -408,7 +408,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			var out []ownerassembly.LedgerCommit
 			for _, c := range kept {
-				lc := ownerassembly.LedgerCommit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, ChangeID: c.ChangeID, LandedSHA: c.LandedSHA, Subject: c.Subject}
+				lc := ownerassembly.LedgerCommit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, ChangeID: c.ChangeID, LandedSHA: c.LandedSHA, Subject: c.Subject, MainUnread: c.MainUnread}
 				for _, reach := range c.Reached {
 					if reach.Env == "prod" && (lc.ProdAt.IsZero() || reach.At.Before(lc.ProdAt)) {
 						lc.ProdAt = reach.At

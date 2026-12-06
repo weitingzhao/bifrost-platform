@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -314,5 +315,22 @@ func TestGitopsReachPinnedReposByWhatProdRuns(t *testing.T) {
 	r.add(ItemView{ID: "l/I1", State: st, MeasuredBy: MeasuredByCommits})
 	if r.ItemsUnknown != 1 || r.ItemsNotStarted != 0 {
 		t.Fatalf("rollup: unknown %d not started %d, want 1 and 0", r.ItemsUnknown, r.ItemsNotStarted)
+	}
+}
+
+// 2026-12-05, foundation m_01M93TQG class 3: infra commits of October read
+// "not on main" while main held them; lineage read main only in part and
+// now says so (main_unread). The ledger reads such a commit unknown.
+// Positive control: a commit not on main with main read whole stays pending.
+func TestMainReadInPartReadsUnknown(t *testing.T) {
+	now := time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC)
+	e := Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W"}}
+	st := stateOf(e, []Commit{{Repo: "bifrost-trade-infra", SHA: "a1", Work: []string{"W"}, MainUnread: true}}, Verdict{}, false, now)
+	if st.Status != StateUnknown || len(st.Evidence) != 1 || !strings.Contains(st.Evidence[0].Note, "main read only in part") {
+		t.Fatalf("main read in part: %s %q %+v", st.Status, st.Reason, st.Evidence)
+	}
+	st = stateOf(e, []Commit{{Repo: "bifrost-trade-infra", SHA: "a1", Work: []string{"W"}}}, Verdict{}, false, now)
+	if st.Status != StatePending {
+		t.Fatalf("not on main, main read whole: %s %q", st.Status, st.Reason)
 	}
 }
