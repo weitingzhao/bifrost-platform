@@ -2307,7 +2307,7 @@
     },
     {
       "id": "ci",
-      "name": "CI",
+      "name": "CI/CD",
       "answers": "How CI is doing, as a department manager reports: what reached PROD and how fast, the rhythm of deploys, what got worse and why, what is stuck, what waits on you, what merged",
       "url": "#brief?preset=ci",
       "owner": "ui",

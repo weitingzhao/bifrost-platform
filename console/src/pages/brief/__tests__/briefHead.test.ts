@@ -29,6 +29,9 @@ describe('brief head', () => {
     const s = parseBriefHash('#brief?preset=plan&line=5-approvals')
     const h = headParts(s, [], briefCards(s, [b], at))
     expect(h.title).toBe('5-approvals · board')
+    // 2026-12-07, 8-5-ci-brief task m_01M97MF0: the CI report is named CI/CD; an acronym keeps its capitals (not "ci/cd").
+    const ciSpec = parseBriefHash('#brief?preset=ci')
+    expect(headParts(ciSpec, [], briefCards(ciSpec, [b], at)).title).toMatch(/(^| · )CI\/CD$/)
     expect(h.tags[0]!.label).toMatch(/system$/)
     expect(h.tags.some(t => t.line)).toBe(true)
     const ci = { ...b, id: 'ci-trend' as const, plan: undefined, title: 'CI by day' }

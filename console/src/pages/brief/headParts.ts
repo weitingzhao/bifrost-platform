@@ -35,8 +35,9 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
   const fullNames = spec.full.map(id => UI_BLOCKS.find(b => b.id === id)?.name ?? id)
   const planLine = cards?.view?.line ?? spec.line
   const title = cards || fullNames.length
+    // An acronym name (CI, CI/CD) keeps its capitals; a word name is lower case in the line.
     // A station preset reads no line: without line= in the address the head said "null · station" (PROD 12-06).
-    ? [planLine, preset ? (/^[A-Z]+$/.test(preset.name) ? preset.name : preset.name.toLowerCase()) : [...cardNames, ...fullNames].join(' · ')].filter(Boolean).join(' · ')
+    ? [planLine, preset ? (/^[A-Z/]+$/.test(preset.name) ? preset.name : preset.name.toLowerCase()) : [...cardNames, ...fullNames].join(' · ')].filter(Boolean).join(' · ')
     : items.length === 1
       ? itemTitle(items[0]!)
       : items.length === 0
