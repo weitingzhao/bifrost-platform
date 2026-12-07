@@ -32,3 +32,19 @@ func TestPutReceiptHintsWhatAnItemLacks(t *testing.T) {
 		}
 	}
 }
+
+// Origin 2026-12-07: 11-station/I89 took the Work id of platform a446c1cc and
+// read delivered the moment it was written (8-4-cadence,
+// m_01M994CK84H1BFY4A27AM8802Y). The receipt names the Work ids commits
+// already carry and how many. Positive control: an id no commit carries
+// gets no hint.
+func TestAReceiptSaysWhichWorkIDsCommitsAlreadyCarry(t *testing.T) {
+	commits := []Commit{{SHA: "a", Work: []string{"W-1"}}, {SHA: "b", Work: []string{"W-1", "W-2"}}}
+	got := takenWork([]string{"W-1", "W-3"}, commits)
+	if len(got) != 1 || !strings.Contains(got[0], "W-1 (2)") || strings.Contains(got[0], "W-3") {
+		t.Fatalf("takenWork = %q", got)
+	}
+	if got := takenWork([]string{"W-9"}, commits); got != nil {
+		t.Fatalf("an id no commit carries hints %q", got)
+	}
+}

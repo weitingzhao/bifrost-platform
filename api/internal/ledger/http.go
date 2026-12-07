@@ -1293,7 +1293,49 @@ func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 	rt.Host.JSON(w, http.StatusOK, struct {
 		Version
 		Hints []string `json:"hints,omitempty"`
-	}{v, hints(e, latest)})
+	}{v, append(hints(e, latest), rt.takenWorkHints(r.Context(), e, latest)...)})
+}
+
+// takenWorkHints say, on a new item's first version, which of its Work ids
+// commits already carry (5-approvals/I47; 11-station/I89 took a Work id of
+// an earlier platform change and read delivered the moment it was written,
+// never reaching Backlog). Commits are read only then: other writes pay
+// nothing.
+func (rt Routes) takenWorkHints(ctx context.Context, e Entry, latest map[string]Version) []string {
+	if e.Kind != KindItem || len(e.Work) == 0 || e.Dropped != "" || e.HandedTo != nil || rt.Evidence.Commits == nil {
+		return nil
+	}
+	if _, seen := latest[e.ID]; seen {
+		return nil
+	}
+	commits, err := rt.Evidence.Commits(ctx)
+	if err != nil {
+		return nil
+	}
+	return takenWork(e.Work, commits)
+}
+
+// takenWork is the hint for the Work ids commits already carry, with how
+// many carry each; none when no commit carries one.
+func takenWork(work []string, commits []Commit) []string {
+	n := map[string]int{}
+	for _, c := range commits {
+		for _, w := range c.Work {
+			if slices.Contains(work, w) {
+				n[w]++
+			}
+		}
+	}
+	var said []string
+	for _, w := range work {
+		if n[w] > 0 {
+			said = append(said, fmt.Sprintf("%s (%d)", w, n[w]))
+		}
+	}
+	if len(said) == 0 {
+		return nil
+	}
+	return []string{"Work ids commits already carry: " + strings.Join(said, ", ") + "; those commits count for this new item, which reads delivered once they are live: if it is new work, give it its own Work id"}
 }
 
 // putEntry reads a PUT body. The entry sent replaces the newest version
