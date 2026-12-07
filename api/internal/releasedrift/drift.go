@@ -191,8 +191,12 @@ func (r Recorder) tick(ctx context.Context, st store, now time.Time) (Outcome, e
 	// Why: 2026-12-07 02:09 UTC, after release 0db68bd29, every line read 0:
 	// the ledger had not read the commits yet, its rollups said items_unread
 	// and their counts were zeros, and the probe lettered eleven falls to 0.
+	// Why: 2026-12-07 08:05 UTC, while release 4af5851ed rolled out, every
+	// line read commits_done and items_done 0 with items_delivered as before
+	// and no items_unread: items delivered by their commits with no commit
+	// done is a read that missed the commits, so it counts as unread.
 	for line, c := range lines {
-		if c.Unread {
+		if c.Unread || (c.ItemsDelivered > 0 && c.CommitsDone == 0) {
 			out.Unread = append(out.Unread, line)
 			delete(lines, line)
 		}

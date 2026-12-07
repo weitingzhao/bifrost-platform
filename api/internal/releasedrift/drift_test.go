@@ -216,6 +216,29 @@ func TestRecorderLeavesOutUnreadLines(t *testing.T) {
 	}
 }
 
+// Origin: 2026-12-07 08:05 UTC, during release 4af5851ed's rollout every
+// line read commits_done and items_done 0 with items_delivered unchanged and
+// no items_unread. Delivered items with no commit done is a missed read: the
+// line is left out like an unread one, and nothing is lettered.
+func TestRecorderLeavesOutDeliveredWithNoCommitsDone(t *testing.T) {
+	ctx := context.Background()
+	before := map[string]LineDone{"a": {CommitsDone: 514, ItemsDone: 29, ItemsDelivered: 43}, "b": {CommitsDone: 42, ItemsDone: 19, ItemsDelivered: 19}}
+	st := &memStore{snaps: []Snapshot{{Run: "prod-1", SHA: "aaa", TakenAt: t0, Lines: before}}}
+	g := &rig{lines: map[string]LineDone{"a": {ItemsDelivered: 43}, "b": {ItemsDelivered: 19}}}
+	g.rels = []Release{{Run: "prod-1", SHA: "aaa", CompletedAt: t0.Add(-10 * time.Minute)}, {Run: "prod-2", SHA: "bbb", CompletedAt: t0.Add(time.Hour)}}
+	r := g.recorder()
+	out, err := r.tick(ctx, st, t0.Add(80*time.Minute))
+	if err != nil || out.Kept || len(out.Drops) != 0 || len(out.Unread) != 2 || len(g.letters) != 0 || len(st.snaps) != 1 {
+		t.Fatalf("missed read: %+v %v letters %d", out, err, len(g.letters))
+	}
+	// Positive control: a line with nothing delivered and no commits is a
+	// true reading and is compared.
+	g.lines = map[string]LineDone{"a": {CommitsDone: 400, ItemsDone: 29, ItemsDelivered: 43}, "b": {}}
+	if out, err = r.tick(ctx, st, t0.Add(80*time.Minute)); err != nil || !out.Lettered || len(out.Drops) != 2 || len(out.Unread) != 0 {
+		t.Fatalf("control: %+v %v", out, err)
+	}
+}
+
 // Origin: I28, reads drop for a minute or two while a release rolls out: a
 // release that finished under five minutes ago is left alone, then kept.
 func TestRecorderWaitsForTheReleaseToSettle(t *testing.T) {
