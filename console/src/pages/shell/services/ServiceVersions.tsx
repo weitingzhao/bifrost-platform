@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow } from '@bifrost/ui'
 import { OpsSection } from '@/components/layout/OpsSection'
+import { StateRow } from '@/components/layout/consoleLayoutV0'
+import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { fetchReleaseRecords, fetchRunningImages } from '@/api/releases'
 import { RELEASE_RECORD_LIMIT, versionCell, versionLanes } from '../releases/releaseView'
 function errorText(error: unknown): string | null { return error instanceof Error ? error.message : null }
@@ -27,12 +29,14 @@ export function ServiceVersions() {
         overflow="visible"
         bodyClassName="ops-section-body--table"
       >
-        {releaseError != null && releaseError !== '' && (
-          <p className="m-0 px-3 py-2 text-[var(--text-dense-meta)] text-[var(--destructive)]">{releaseError}</p>
-        )}
-        {errorText(runningImages.error) != null && (
-          <p className="m-0 px-3 py-2 text-[var(--text-dense-meta)] text-[var(--destructive)]">{errorText(runningImages.error)}</p>
-        )}
+        {/* Layout rules v0: each read that failed is one StateRow (signed out is its own); the cells it feeds say
+            Unknown, never a made-up version (I99 batch 1). */}
+        {releaseError != null && releaseError !== '' && (isSignedOutError(releases.error)
+          ? <StateRow kind="signedout" title="Sign in to read the release records" detail="Versions without a live image are unknown until then." />
+          : <StateRow kind="failed" title="Release records could not be read" detail={`${releaseError}. Versions without a live image are unknown.`} />)}
+        {runningImages.error != null && (isSignedOutError(runningImages.error)
+          ? <StateRow kind="signedout" title="Sign in to read the running images" detail="Live versions are unknown until then." />
+          : <StateRow kind="failed" title="Running images could not be read" detail={`${errorText(runningImages.error) ?? 'Read failed'}. Live versions are unknown.`} />)}
         <DenseDataTable>
           <DenseTableHeader>
             <DenseTableHeadRow>
