@@ -19,6 +19,9 @@ describe('page design records', () => {
   })
 
   it('list the pages still owed a review', () => {
-    expect(reviewsOwed().map(p => p.route)).toContain('command')
+    const owed = { route: 'command', question: 'q', change: 'remade', review: null } as const
+    expect(reviewsOwed([...PAGE_DESIGN, owed])).toEqual([...reviewsOwed(), owed])
+    // 10-cockpit/I99 (2026-12-07): Loop · Overview passed its three-width review on PROD (f29fce03).
+    expect(reviewsOwed().map(p => p.route)).not.toContain('command')
   })
 })

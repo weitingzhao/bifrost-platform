@@ -33,7 +33,7 @@ export const PAGE_DESIGN: readonly PageDesign[] = [
     route: 'command',
     question: 'What waits on me across the loop, and where do I act on it?',
     change: 'remade',
-    review: null,
+    review: { by: 'ui' },
   },
   {
     route: 'status',
