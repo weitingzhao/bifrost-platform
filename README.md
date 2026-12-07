@@ -31,6 +31,24 @@ cd console && npm install && cd ..
 # Context: http://127.0.0.1:8780/api/v1/context
 ```
 
+### See a Console change against PROD, before it lands (read only)
+
+A page change is checked on this machine against PROD's real ledger and readings, at 1280, 768 and 390, before it goes
+to main; PROD is left only to confirm (10-cockpit/I45).
+
+```bash
+cd console && npm run dev:prod-read        # http://127.0.0.1:5190, /api /engine /health proxied to https://ops.bifrost.lan
+# another origin or port: PROD_READ_TARGET=https://… PLATFORM_CONSOLE_PORT=5191 npm run dev:prod-read
+```
+
+- Read only by construction (`console/devProdRead.ts`): any method but GET and HEAD under `/api`, `/engine`, `/health`
+  is answered 405 locally and never forwarded. Buttons that write fail there; that is the mode, not a bug.
+- Who it reads as: with `PROD_READ_TOKEN_FILE=<path>` set, every request is signed as that file's token, which must be
+  a PROD token of role **viewer**, kept outside every repository (the Owner issues it; CORE-1). Without it, the page's
+  own sign-in goes through as it is; signed in to nobody, the ledger answers 401 and the page says so.
+- Run it from your own worktree, on its own port; leave bdev's `platform-console` (:5180) as it is.
+- In a delivery, write two lines: what was confirmed locally against PROD, and what is left to confirm on PROD.
+
 With the trade dev stack running (`cd ../bifrost-trade-infra && make dev`), the matrix should show green reachability for local nginx + APIs.
 
 ```bash

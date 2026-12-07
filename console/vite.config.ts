@@ -2,15 +2,18 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { prodRead } from './devProdRead'
 
 const uiRoot = path.resolve(__dirname, '../../bifrost-ui')
 // Default loopback-only. run_platform.py sets PLATFORM_CONSOLE_HOST=0.0.0.0 for LAN.
 const consoleHost = (process.env.PLATFORM_CONSOLE_HOST || '127.0.0.1').trim() || '127.0.0.1'
 const consolePort = Number(process.env.PLATFORM_CONSOLE_PORT || 5180)
 const apiTarget = (process.env.PLATFORM_API_TARGET || 'http://127.0.0.1:8780').trim()
+// PROD read mode (devProdRead.ts): /api, /engine and /health go to PROD, reads only.
+const prod = prodRead(process.env)
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), ...(prod ? [prod.plugin] : [])],
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(__dirname, './src') },
@@ -42,7 +45,7 @@ export default defineConfig({
     fs: {
       allow: [path.resolve(__dirname, '..'), uiRoot],
     },
-    proxy: {
+    proxy: prod ? prod.proxy : {
       // Local owner-exec, when one is running (OWNER_EXEC_TARGET=http://127.0.0.1:8787). Listed first: it is the longer prefix.
       ...(process.env.OWNER_EXEC_TARGET ? { '/api/owner-exec': { target: process.env.OWNER_EXEC_TARGET, changeOrigin: true } } : {}),
       '/api': {

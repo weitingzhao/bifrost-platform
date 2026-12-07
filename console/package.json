@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:prod-read": "PROD_READ_TARGET=${PROD_READ_TARGET:-https://ops.bifrost.lan} PLATFORM_CONSOLE_PORT=${PLATFORM_CONSOLE_PORT:-5190} vite",
     "build": "vite build",
     "preview": "vite preview",
     "type-check": "tsc --noEmit",
