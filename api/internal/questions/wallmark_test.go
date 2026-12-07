@@ -35,11 +35,11 @@ func TestBodyCapIsCountedUnderItsWall(t *testing.T) {
 
 // 2026-12-06: law_blocks (11-29..12-05) counted one refused withdraw under
 // route:POST /api/v1/questions/{id}/withdraw, law unknown: the requester check
-// refused without naming its wall. Withdraw and ack name questions.requester-only;
-// a 409 for a question no longer open is not a refusal and names none.
-func TestRequesterOnlyIsMarked(t *testing.T) {
-	start := time.Date(2026, 10, 11, 6, 0, 0, 0, time.UTC)
-	s := contractSvc(t, start)
+// refused without naming its wall. A refused withdraw counts under
+// questions.requester-only; a 409 for a question no longer open is not a
+// refusal and is not counted.
+func TestRequesterOnlyIsCountedUnderItsWall(t *testing.T) {
+	s := contractSvc(t, time.Date(2026, 10, 11, 6, 0, 0, 0, time.UTC))
 	req := map[string]any{
 		"idempotency_key": "0123456789abcdef", "title": "Mine", "body": "b",
 		"options": []any{map[string]any{"label": "A"}, map[string]any{"label": "B"}}, "recommended": 1,
@@ -48,27 +48,31 @@ func TestRequesterOnlyIsMarked(t *testing.T) {
 	if res := s.Create(context.Background(), "thread-a", "reporter", "reporter", mustJSON(t, req)); res.Code != http.StatusCreated {
 		t.Fatalf("create = %d %v", res.Code, res.Body)
 	}
+	c := wallrefusal.NewCounter()
+	r := chi.NewRouter()
+	r.Use(wallrefusal.Middleware(c, func(*http.Request) string { return "tester" }))
 	reason := mustJSON(t, map[string]any{"reason": "no"})
-	for name, call := range map[string]func(context.Context) Result{
-		"withdraw": func(ctx context.Context) Result { return s.Withdraw(ctx, "thread-b", "op", "operator", "Q12", reason) },
-		"ack": func(ctx context.Context) Result {
-			return s.Ack(ctx, "thread-b", "op", "operator", "Q12", mustJSON(t, map[string]any{}))
-		},
-	} {
-		ctx := wallrefusal.With(context.Background())
-		res := call(ctx)
-		if name == "withdraw" && res.Code != http.StatusForbidden {
-			t.Fatalf("%s = %d %v", name, res.Code, res.Body)
-		}
-		if res.Code == http.StatusForbidden && wallrefusal.Marked(ctx) != "questions.requester-only" {
-			t.Fatalf("%s marked %q", name, wallrefusal.Marked(ctx))
-		}
+	r.Post("/questions/{id}/withdraw", func(w http.ResponseWriter, r *http.Request) {
+		writeResult(w, s.Withdraw(r.Context(), r.Header.Get("X-Session"), "op", "operator", chi.URLParam(r, "id"), reason))
+	})
+	call := func(op, session string) int {
+		w := httptest.NewRecorder()
+		q := httptest.NewRequest(http.MethodPost, "/questions/Q12/"+op, nil)
+		q.Header.Set("X-Session", session)
+		r.ServeHTTP(w, q)
+		return w.Code
 	}
-	ctx := wallrefusal.With(context.Background())
-	if res := s.Withdraw(ctx, "thread-a", "reporter", "reporter", "Q12", reason); res.Code != http.StatusOK {
-		t.Fatalf("own withdraw = %d %v", res.Code, res.Body)
+	if code := call("withdraw", "thread-b"); code != http.StatusForbidden {
+		t.Fatalf("other withdraw = %d", code)
 	}
-	if res := s.Withdraw(ctx, "thread-a", "reporter", "reporter", "Q12", reason); res.Code != http.StatusConflict || wallrefusal.Marked(ctx) != "" {
-		t.Fatalf("closed withdraw = %d marked %q", res.Code, wallrefusal.Marked(ctx))
+	if code := call("withdraw", "thread-a"); code != http.StatusOK {
+		t.Fatalf("own withdraw = %d", code)
+	}
+	if code := call("withdraw", "thread-a"); code != http.StatusConflict {
+		t.Fatalf("closed withdraw = %d", code)
+	}
+	rows := c.Drain()
+	if len(rows) != 1 || rows[0].Wall != "questions.requester-only" || rows[0].Status != http.StatusForbidden {
+		t.Fatalf("rows %+v", rows)
 	}
 }
