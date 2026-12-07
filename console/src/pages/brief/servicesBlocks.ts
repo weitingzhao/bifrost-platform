@@ -35,8 +35,9 @@ export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
   'services-gaps': [],
 }
 
-/** The counts whose window before is the two-window read less this one. */
-export const TWO_WINDOW_READINGS = ['mcp_tool_calls', 'agent_actions', 'skill_calls', 'guard_blocks']
+/** The counts whose window before is the two-window read less this one. ci_failures: the CI report's Fixed steps,
+ *  which the compare read cannot show (ciGlance fixedSteps). */
+export const TWO_WINDOW_READINGS = ['mcp_tool_calls', 'agent_actions', 'skill_calls', 'guard_blocks', 'ci_failures']
 
 export const isServiceBlock = (id: BlockId): id is ServiceBlockId => (SERVICE_BLOCKS as readonly string[]).includes(id)
 

@@ -5,6 +5,7 @@ import { clearSpan, sevenRow } from './cardLayout'
 import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
+import { MergeGraph } from './MergeGraph'
 
 /*
  * The card faces every block's summary form uses (plan-page-story step 3, card standard 1-7): one 6-column grid, four
@@ -268,6 +269,7 @@ export function Chart({ chart }: { chart: CardChart | null }) {
     case 'ticks': return <Ticks chart={chart} />
     case 'steps': return <Steps parts={chart.parts} />
     case 'span': return <Span chart={chart} />
+    case 'graph': return <MergeGraph chart={chart} />
     case 'line': return <p className="card-line" data-s={chart.key} title={chart.title ?? chart.text}><i className="card-dot" aria-hidden="true" /><span>{chart.text}</span></p>
   }
 }

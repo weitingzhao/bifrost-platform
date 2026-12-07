@@ -2,6 +2,7 @@ import { useMemo, useState, type MouseEvent, type UIEvent } from 'react'
 import { DenseTag } from '@bifrost/ui'
 import type { LineageGraphCommit, LineageGraphMarker, LineageRepoGraph, LineageThread } from '@/api/lineage'
 import { laneHeaderHeight, laneLabel, shortRepo } from '@/components/lineage/laneLabel'
+import { BAND, PALETTE, RAIL } from '@/components/lineage/lineagePalette'
 
 /**
  * Multi-repo commit graph: one row per commit, one vertical lane per repo
@@ -19,13 +20,7 @@ const HEADER_MIN = 40
 /** Room the commit column keeps beside the lanes; on a narrow screen the graph scrolls sideways instead. */
 const COMMIT_COLUMN_MIN = 360
 
-/** Distinct hues readable on dark and light surfaces (git-graph style). */
-const PALETTE = ['#f472b6', '#60a5fa', '#34d399', '#fbbf24', '#a78bfa', '#f87171', '#22d3ee', '#fb923c', '#a3e635', '#e879f9']
 const NO_THREAD = 'var(--color-muted-foreground, #8a8f98)'
-/** Lane rails: visible on both themes without competing with thread colours. */
-const RAIL = 'color-mix(in srgb, var(--color-muted-foreground, #8a8f98) 70%, transparent)'
-/** Alternating repo-group bands: a repo and its branch lanes share one. */
-const BAND = 'color-mix(in srgb, var(--color-muted-foreground, #8a8f98) 7%, transparent)'
 /** The "no thread" pseudo-session in the thread filter. */
 const NONE = ''
 

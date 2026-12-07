@@ -152,6 +152,21 @@ function failureSteps(ev: Evaluation, spec: BriefSpec): { steps: WorseStep[]; gr
   return { steps: list, groups: [...groups.values()].sort((a, b) => b.total - a.total) }
 }
 
+/** A fixed step: it failed in the window before and not once in this one. */
+export type FixedStep = { key: string; where: string; name: string; before: number }
+
+/**
+ * The steps that failed the window before and not at all in this one (CI line m_01M97QKVJ4: the Fixed group). The
+ * compare read has no row for them (a row only before has no row now), so they are the same reading over both windows
+ * (`two`, days × 2) less this one: a step in `two` with no row now failed only before, all its count before.
+ */
+export function fixedSteps(ev: Evaluation, two: Evaluation, spec: BriefSpec): FixedStep[] {
+  const now = new Set(failureSteps(ev, spec).steps.map(s => s.key))
+  return failureSteps(two, spec).steps.filter(s => !now.has(s.key) && s.now > 0)
+    .map(s => ({ key: s.key, where: s.where, name: s.name, before: s.now }))
+    .sort((a, b) => b.before - a.before || a.key.localeCompare(b.key))
+}
+
 /** The steps whose failed runs rose, by failed runs added, most first. */
 export function worseSteps(ev: Evaluation, spec: BriefSpec): WorseStep[] {
   return failureSteps(ev, spec).steps.filter(s => s.added > 0).map(s => ({ ...s, tests: s.tests.filter(t => t.added > 0) })).sort((a, b) => b.added - a.added || b.now - a.now)

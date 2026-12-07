@@ -5,7 +5,7 @@ import { buildBlocks } from '../briefModel'
 import { parseBriefHash } from '../briefSpec'
 import { briefText } from '../briefText'
 import { ciGlance } from '../ciGlance'
-import { ctDayStart, noteOn, shipsRepo } from '../ciReport'
+import { MERGE_GRAPH_ROWS, ctDayStart, noteOn, shipsRepo } from '../ciReport'
 
 // The CI report (preset=ci), task m_01M979QGHS in the shape the CI line sent on 12-06 (m_01M97D3T4H): the Owner asked
 // CI "how are you" and wants a department manager's report, one card a question. The numbers are PROD's evaluation
@@ -144,6 +144,27 @@ describe('CI report (preset=ci)', () => {
     expect(why[2]).toEqual({ text: 'Same as above', title: long })
   })
 
+  // CI line m_01M97QKVJ4: a step that failed the window before and not once now is Fixed (done), last and folded. The
+  // compare read has no row for it, so it is the two-window read (days × 2) less this one; unread, no Fixed group.
+  it('adds the steps fixed since the window before as a folded done group, from the two-window read', () => {
+    const W2 = { ...W, from: '2026-11-22T06:00:00Z', days: 14 }
+    const two: Evaluation = { window: W2, readings: [
+      ...ev.readings.filter(x => x.name === 'ci_failures').map(x => ({ ...x, value: (x.value ?? 0) + (x.prev ?? 0), window: W2 })),
+      { ...r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-docs' }, 6, null, 'count'), window: W2 },
+      { ...r('ci_failures', { pipeline: 'bifrost-ci-infra', failed_task: 'lint' }, 2, null, 'count'), window: W2 },
+    ] }
+    const c = cards(src({ servicesTwoWindows: { ok: true, data: two } }))['ci-issues']
+    const fixed = c.table!.rows.filter(x => x.group?.text.startsWith('Fixed') || x.id.startsWith('fixed-'))
+    expect(fixed.map(x => (x.group ? `[${x.group.mark} ${x.group.text}${x.group.fold ? ' folded' : ''}]` : `${x.cells.map(y => y.text).join(' | ')}${x.under ? ' (under)' : ''}`))).toEqual([
+      '[done Fixed: failed before, not now · 2 folded]',
+      'platform · test-docs |  | −6 (under)',
+      'infra · lint |  | −2 (under)',
+    ])
+    expect(c.table!.rows.at(-1)!.id).toBe('fixed-infra/lint')
+    expect(c.main.tone).toBe('doing')
+    expect(c.legend?.map(p => `${p.key} ${p.label} ${p.value}`)).toEqual(['doing Worse 3', 'todo New 1', 'done Fixed 2'])
+  })
+
   // Round 2 point 2, round 3 and task m_01M97MF04N: a Trade place (trade-stg behind with it) waits on the Owner's
   // release, its own group (waiting), never stuck; the stuck ones by segment, doing under a day, idle past it. Groups
   // in the board's state order (rule 2, CI line m_01M97Q8Y15): waiting before doing; the number's colour is the stuck
@@ -172,6 +193,21 @@ describe('CI report (preset=ci)', () => {
     expect(all['ci-needs-owner'].main.value).toBe('none')
     expect(all['ci-merges'].main).toMatchObject({ value: '2', unit: 'commits merged to main' })
     expect(all['ci-merges'].exceptions.map(e => e.text)).toEqual(['platform · feat-report'])
+  })
+
+  // CI line m_01M97QKVJ4: the merges card draws the last day as a git graph, a lane a repository and a sub-lane an open
+  // branch, newest first, 30 rows at most and the rest as +N; from the card's own model, not /api/v1/lineage (ZONE-2).
+  it('draws the merges as a git graph, a lane a repository and one an open branch, 30 rows at most', () => {
+    const chart = cards(src())['ci-merges'].chart
+    expect(chart?.kind).toBe('graph')
+    const g = chart as Extract<NonNullable<typeof chart>, { kind: 'graph' }>
+    expect(g.lanes.map(l => `${l.key}${l.branch ? ' (branch)' : ''}`)).toEqual(['bifrost-platform main', 'bifrost-platform feat-report (branch)'])
+    expect(g.rows.map(r => `${r.lane} ${r.text}`)).toEqual(['0 one', '0 two', '1 the CI report'])
+    expect(g.more).toBe(0)
+    const many: LineageResponse = { ...ciLineage, graph: [{ ...ciLineage.graph![0], main: Array.from({ length: 33 }, (_, i) => ({ sha: `x${i}`, subject: `c${i}`, at: new Date(Date.parse('2026-12-06T11:00:00Z') - i * 60_000).toISOString() })) }] }
+    const big = cards(src({ ciLineage: { ok: true, data: many } }))['ci-merges'].chart as typeof g
+    expect(big.rows).toHaveLength(MERGE_GRAPH_ROWS)
+    expect(big.more).toBe(34 - MERGE_GRAPH_ROWS)
   })
 
   it('gives the text face the same six cards in the same order, the median with them', () => {

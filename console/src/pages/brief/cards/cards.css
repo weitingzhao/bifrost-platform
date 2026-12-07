@@ -392,3 +392,12 @@
   .cards > .card[data-card="ci-issues"], .cards > .card[data-card="ci-stuck"] { grid-column: span 3 !important; }
   .cards > .card[data-card="ci-rhythm"], .cards > .card[data-card="ci-merges"], .cards > .card[data-card="ci-needs-owner"] { grid-column: span 2 !important; grid-row: auto !important; }
 }
+
+/* The merges graph (MergeGraph): the lanes beside one line a commit, its words cut to the card, whole on hover. */
+.card-graph { margin-top: 8px; }
+.card-graph-body { display: grid; column-gap: 8px; align-items: start; }
+.card-graph-rows { list-style: none; margin: 0; padding: 0; min-width: 0; font-size: 11.5px; }
+.card-graph-rows li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.card-graph-rows li span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-graph-rows li em { flex: none; font-style: normal; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.card-graph-more { display: inline-block; margin-top: 4px; font-size: 11.5px; color: var(--muted-foreground); }

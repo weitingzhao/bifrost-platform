@@ -3,7 +3,7 @@ import { type Block, type BriefSources, type Evaluation, type Read, NOT_MEASURED
 import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
 import { CARD_STATES, type CardChart, type CardException, type CardState, type CardSummary } from './cards/cardTypes'
-import { CI_LINE, type CiGlance, type WorseStep, before, ciGlance, span } from './ciGlance'
+import { CI_LINE, type CiGlance, type FixedStep, type WorseStep, before, ciGlance, fixedSteps, span } from './ciGlance'
 import { type CiReportBlockId, ciMergesModel, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
@@ -60,7 +60,9 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
   const evWhy = src.evaluation.ok ? null : plainReason(src.evaluation.reason).text
   const glance = ev ? ciGlance(ev, spec, src.ciTargets) : null
   if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now)
-  if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now)
+  // Fixed needs the two-window read; unread or failed, the group is left out rather than shown empty.
+  const two = src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null
+  if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev && two ? fixedSteps(ev, two, spec) : null)
   if (id === 'ci-stuck') return stuck(spec, src, now)
   return needsOwner(spec, src, now)
 }
@@ -122,13 +124,42 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
   }
   const m = ciMergesModel(read.data, now)
   const oldest = m.commits.filter(c => c.on !== 'main').sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0]
+  const graph = mergeGraph(m)
   return card(id, spec, now, {
     main: { value: count(m.total.merged), unit: m.total.merged === 1 ? 'commit merged to main' : 'commits merged to main', aside: 'last 24 h' },
     say: `${count(m.total.open)} on open branches${m.total.oldestOpenAt ? `, the oldest ${spanText(m.to - Date.parse(m.total.oldestOpenAt))} old` : ''}`,
     state: oldest ? 'watch' : 'clear', scope: 'CI · 24 h',
     exceptions: oldest ? [{ key: 'waiting', text: `${oldest.repo.replace(/^bifrost-/, '')} · ${oldest.on}`, aside: `${spanText(m.to - Date.parse(oldest.at))} old · ${clip(oldest.subject, 60)}`, href: '#work?tab=lineage' }] : [],
-    href: '#work?tab=lineage', ...(m.total.merged === 0 && !oldest ? { zero: true } : {}),
+    href: '#work?tab=lineage', ...(graph ? { chart: graph } : {}), ...(m.total.merged === 0 && !oldest ? { zero: true } : {}),
   })
+}
+
+/** The merges' git graph rows at most (CI line m_01M97QKVJ4); the rest are said as +N, the whole in Work → Lineage. */
+export const MERGE_GRAPH_ROWS = 30
+
+/** The merges model's commits as a git graph: a lane a repository in the model's order, a sub-lane a branch after it in
+ *  the order its newest commit comes; newest first, MERGE_GRAPH_ROWS at most. Null when there is no commit. */
+export function mergeGraph(m: ReturnType<typeof ciMergesModel>): Extract<CardChart, { kind: 'graph' }> | null {
+  if (!m.commits.length) return null
+  const shown = m.commits.slice(0, MERGE_GRAPH_ROWS)
+  const repos = [...new Set([...m.rows.map(r => r.repo), ...shown.map(c => c.repo)])].filter(r => shown.some(c => c.repo === r))
+  const lanes: Extract<CardChart, { kind: 'graph' }>['lanes'] = []
+  const laneOf = new Map<string, number>()
+  repos.forEach((repo, g) => {
+    laneOf.set(`${repo} main`, lanes.length)
+    lanes.push({ key: `${repo} main`, group: g, branch: false, title: `${repo} · main` })
+    for (const on of [...new Set(shown.filter(c => c.repo === repo && c.on !== 'main').map(c => c.on))]) {
+      laneOf.set(`${repo} ${on}`, lanes.length)
+      lanes.push({ key: `${repo} ${on}`, group: g, branch: true, title: `${repo} · ${on} (open)` })
+    }
+  })
+  const rows = shown.map(c => ({
+    lane: laneOf.get(`${c.repo} ${c.on}`)!,
+    text: c.subject,
+    aside: `${c.repo.replace(/^bifrost-/, '')} · ${spanText(m.to - Date.parse(c.at))}`,
+    title: `${c.repo} · ${c.on === 'main' ? 'merged to main' : `on ${c.on}, not on main`} · ${c.short} · ${c.subject} (${spanText(m.to - Date.parse(c.at))} ago)`,
+  }))
+  return { kind: 'graph', lanes, rows, more: m.commits.length - shown.length, href: '#work?tab=lineage' }
 }
 
 /** The sentence of the CI line's note that names the step or its test, or null when the note says nothing of it. */
@@ -140,7 +171,7 @@ export function noteOn(note: BriefSources['ciNote'], w: WorseStep): string | nul
 }
 
 /** The steps whose failed runs rose most, three at most, each with what the CI line said of it. */
-function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: BriefSources['ciNote'], now: number): Block {
+function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: BriefSources['ciNote'], now: number, fixed: FixedStep[] | null): Block {
   const src = 'evaluation reading ci_failures against the window before (a step\'s tests counted under it); why: the CI line\'s newest brief note'
   if (!g) {
     const c = card('ci-issues', spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: `readings not read: ${why ?? 'no answer'}`, state: 'unmeasured', href: page('worse') })
@@ -175,6 +206,12 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
   const groups: BoardGroup[] = [
     { id: 'worse', label: 'Worse: failed more than before', mark: 'doing', rows: g.worse.filter(w => (w.before ?? 0) > 0).map(rowOf) },
     { id: 'new', label: 'New: did not fail before', mark: 'todo', rows: g.worse.filter(w => !(w.before ?? 0)).map(rowOf) },
+    // Fixed (done): failed before, not once now; last and folded (board rule 2, CI line m_01M97QKVJ4).
+    ...(fixed ? [{ id: 'fixed', label: 'Fixed: failed before, not now', mark: 'done' as const, fold: true, rows: fixed.map(f => ({ id: `fixed-${f.key}`, cells: [
+      { text: `${f.where} · ${f.name}`, href: page('worse'), wrap: true },
+      ...(anySaid ? [{ text: '' }] : []),
+      { text: `−${count(f.before)}`, title: `0 failed runs, ${count(f.before)} ${before(spec.days)}` },
+    ] })) }] : []),
   ]
   const top = g.worse.slice(0, 3)
   const noteLine = !note ? 'the CI line\'s note: not read yet' : 'missing' in note ? `the CI line's note: ${note.missing}` : anySaid ? `the CI line's note, ${DAY.format(new Date(note.at))}` : 'The CI line has not said why yet'
