@@ -21,6 +21,8 @@ import { AGENT_DIALOGUE_LANGUAGE_OPTIONS } from '@/lib/agent/agentDialogueLangua
 import { type PatrolOutputLanguage } from '@/lib/patrol/logLanguage'
 import { usePatrolOutputLanguage } from '@/lib/patrol/usePatrolOutputLanguage'
 import { OpsSection } from '@/components/layout/OpsSection'
+import { StateRow } from '@/components/layout/consoleLayoutV0'
+import { LAYOUT_V0, isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { enablePatrolSkill, fetchPatrolRuns, fetchPatrolSkills, triggerPatrolSkill } from '@/api/patrol'
 import type { PatrolRun, PatrolSkill } from '@/api/patrol'
 import { usePlatformAuth } from '@/hooks/usePlatformAuth'
@@ -108,7 +110,7 @@ export function AutonomousSkillsPage() {
   }
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4">
+    <div {...LAYOUT_V0} className="flex w-full min-w-0 flex-col gap-4">
       <OpsSection
         title="Patrol Skills"
         description={
@@ -148,10 +150,13 @@ export function AutonomousSkillsPage() {
         </div>
       </OpsSection>
 
-      {hasError && (
-        <p className="text-[var(--text-dense-meta)] text-[var(--destructive)]">
-          Failed to load skills: {(skillsQuery.error as Error).message}
-        </p>
+      {/* Layout rules v0: a read that failed is one StateRow and the table is not drawn, so it never says the
+          skills are empty; signed out is not a failure (I99 batch 1). */}
+      {hasError && (isSignedOutError(skillsQuery.error)
+        ? <StateRow kind="signedout" title="Sign in to read the patrol skills" detail="The skills are unknown until then." />
+        : <StateRow kind="failed" title="Patrol skills could not be read" detail={`${(skillsQuery.error as Error).message}. The skills are unknown.`} />)}
+      {!hasError && !isLoading && skills.length === 0 && (
+        <StateRow kind="empty" title="No patrol skills loaded" detail="Check config/patrol-skills on platform-api." />
       )}
       {actionError != null && (
         <p className="text-[var(--text-dense-meta)] text-[var(--destructive)]">
@@ -159,7 +164,7 @@ export function AutonomousSkillsPage() {
         </p>
       )}
 
-      <DenseDataTable>
+      {hasError || (!isLoading && skills.length === 0) ? null : <DenseDataTable>
         <DenseTableHeader>
           <DenseTableHeadRow>
             <DenseTableHead>Skill</DenseTableHead>
@@ -177,13 +182,6 @@ export function AutonomousSkillsPage() {
             <DenseTableRow>
               <DenseTableCell colSpan={8} className="text-center text-[var(--muted-foreground)]">
                 Loading skills…
-              </DenseTableCell>
-            </DenseTableRow>
-          )}
-          {!isLoading && skills.length === 0 && (
-            <DenseTableRow>
-              <DenseTableCell colSpan={8} className="text-center text-[var(--muted-foreground)]">
-                No patrol skills loaded. Check config/patrol-skills on platform-api.
               </DenseTableCell>
             </DenseTableRow>
           )}
@@ -231,7 +229,7 @@ export function AutonomousSkillsPage() {
             )
           })}
         </DenseTableBody>
-      </DenseDataTable>
+      </DenseDataTable>}
     </div>
   )
 }

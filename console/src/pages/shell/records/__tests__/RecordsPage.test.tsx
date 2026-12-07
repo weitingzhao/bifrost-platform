@@ -160,6 +160,15 @@ describe('RecordsPage', () => {
     expect(screen.queryByText('No actuation records yet')).toBeNull()
   })
 
+  // I99 batch 1 (2026-12-07): a failed skills read said both the failure and "No patrol skills loaded".
+  it('says a failed patrol read once, never that there are no skills', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'unavailable' }, 503)))
+    window.location.hash = '#records?tab=patrol'
+    render(wrapper(<RecordsPage />))
+    expect(await screen.findByText('Patrol skills could not be read')).toBeTruthy()
+    expect(screen.queryByText('No patrol skills loaded')).toBeNull()
+  })
+
   it('keeps the Autopilot patrol content and the audit history, and writes the tab to the address', async () => {
     window.location.hash = '#records?tab=patrol&entity=host-1'
     render(wrapper(<RecordsPage />))
