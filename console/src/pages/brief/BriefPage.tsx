@@ -237,6 +237,8 @@ export function BriefPage() {
   const onBoard = spec.line != null && spec.preset === 'plan'
   // Any page of one line carries the seat and the agent working it: the same head at every level (Owner 12-07).
   const ofLine = spec.line != null
+  // Summaries drawn as tiles with the one-widget pick (Owner 12-07): the Board, and CI/CD (8-5-ci-brief F2, m_01M97MEZZD).
+  const tiled = (onBoard || spec.preset === 'ci')
   const seatCard = useQuery({ queryKey: ['brief', 'seat-card', spec.line], queryFn: ({ signal }) => fetchSeatCard(spec.line!, signal), enabled: ofLine, staleTime: 60_000, retry: false })
   const threads = useQuery({ queryKey: ['brief', 'agent-threads'], queryFn: () => fetchAgentThreads(), enabled: ofLine, staleTime: 30_000, retry: false })
   const ledgerLines = useQuery({ queryKey: ['brief', 'ledger-lines'], queryFn: ({ signal }) => fetchLedgerLines(signal), enabled: plan.lines, staleTime: 60_000, retry: false })
@@ -375,7 +377,7 @@ export function BriefPage() {
           written={head?.written ?? null}
           tags={alone ? undefined : head?.tags}
           notes={headNotes}
-          summary={onBoard && planCardsValue ? planCardsValue.cards : null}
+          summary={tiled && planCardsValue ? planCardsValue.cards : null}
           asks={alone ? undefined : head?.asks}
           every={plan.tasks ? LIVE_REFRESH_MS : null}
           picked={picked}
@@ -384,7 +386,7 @@ export function BriefPage() {
           account={<UserMenu opsApiHealthy={undefined} onRefresh={() => { void client.invalidateQueries() }} signIn className="brief-account" />}
         />
       )}
-      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={onBoard ? picked : null} /> : null}
+      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />

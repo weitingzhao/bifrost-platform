@@ -31,7 +31,7 @@ function useLobbyLine(): string | null {
 }
 
 /** The new summary head (tiles, widgets): Board has it; the others still draw the older layout. */
-const SUMMARY_HEAD = new Set(['plan'])
+const SUMMARY_HEAD = new Set(['plan', 'ci'])
 
 export function BriefLobby() {
   // Opened from a line's page, the lobby carries that line's seat and the agent sitting it, the same head as there.
