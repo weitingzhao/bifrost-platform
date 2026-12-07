@@ -20,6 +20,19 @@ export const packageUsersPath = (pkg?: string): string =>
 
 export const SEATS_PATH = '/api/v1/catalog/seats'
 
+/** GET /api/v1/catalog/overlap, one session's or one domain's rows, another window in days. */
+export const overlapPath = (q: { session?: string; domain?: string; days?: number }): string => {
+  const p = new URLSearchParams()
+  if (q.session) p.set('session', q.session)
+  if (q.domain) p.set('domain', q.domain)
+  if (q.days !== undefined) p.set('days', String(q.days))
+  const qs = p.toString()
+  return '/api/v1/catalog/overlap' + (qs ? '?' + qs : '')
+}
+
+export const GET_OVERLAP_DESCRIPTION =
+  'What agent sessions changed against the map (read-only; record only, no gate reads it). From the agent commits (Claude-Session trailer) of the last days and each changed path\'s owner by the map\'s newest scan, answered from memory (a commit\'s files are read once; read_at says how old). Returns {read_at, window {from, to, days}, rule, sessions: [{session, seat, domains, commits, files, first_at, last_at, out_of_domain_files, unperceived_files, touched: [{domain, files, samples}]}], domains: [{domain, sessions: [{session, seat, own, files, first_at, last_at}], overlaps: [{a, b, from, to}]}], totals {commits, commits_unread, sessions, sessions_unseated, sessions_crossing, out_of_domain_files, domains_shared}, notes}. A session\'s domains are its seat\'s domain and also_domains (an earlier thread of a seat reads as the seat\'s); out_of_domain_files counts paths whose owners include none of them; a path no row covers is unperceived, not a crossing; an unseated session crosses nothing. A domain\'s overlaps are pairs of its sessions whose spans (first to last change of it) intersect. session (thread:local_... or local_...) or domain keep those rows; days (1-14, default 7) reads another window from the files already kept. Crossing is not a verdict: whose call it is goes by the seat cards (another line\'s matter: send_message to roster:<seat>).'
+
 /** GET /api/v1/catalog/ui-blocks, narrowed by id, product or ask. */
 export const uiBlocksPath = (q: { id?: string; product?: string; ask?: string }): string => {
   const p = new URLSearchParams()

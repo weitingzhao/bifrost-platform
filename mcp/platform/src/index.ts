@@ -58,7 +58,7 @@ import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './win
 import { saveEngineReads } from './engineReads.js'
 import { presenceSkip, registerPresence } from './presence.js'
 import { keyCheck, serveShared } from './httpServe.js'
-import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, uiBlocksPath, GET_UI_BLOCKS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, repoUsersPath, GET_REPO_USERS_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
+import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, uiBlocksPath, GET_UI_BLOCKS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, repoUsersPath, GET_REPO_USERS_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, overlapPath, GET_OVERLAP_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
 import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
 
@@ -772,6 +772,17 @@ reg(
   { package: z.string().min(1).max(256).optional().describe('A package directory, e.g. api/internal/catalog; leave out for every package') },
   async ({ package: pkg }) =>
     jsonResult(await platformGet(packageUsersPath(pkg))),
+)
+
+reg(
+  'get_overlap',
+  GET_OVERLAP_DESCRIPTION,
+  {
+    session: z.string().min(1).max(128).optional().describe('A session: thread:local_... or local_...'),
+    domain: z.string().min(1).max(64).optional().describe('A domain id from the ownership table'),
+    days: z.number().int().min(1).max(14).optional().describe('Window in days back from now; default 7'),
+  },
+  async ({ session, domain, days }) => jsonResult(await platformGet(overlapPath({ session, domain, days }))),
 )
 
 reg(

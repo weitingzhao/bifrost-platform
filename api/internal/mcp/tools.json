@@ -60,6 +60,7 @@
     "get_memories",
     "get_memory_readings",
     "get_ops_context",
+    "get_overlap",
     "get_owner",
     "get_owner_issues",
     "get_owner_said",
@@ -680,6 +681,14 @@
    "route": "/api/v1/context",
    "role": "viewer",
    "phase": "P0"
+  },
+  {
+   "name": "get_overlap",
+   "level": "read",
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null
   },
   {
    "name": "get_owner",

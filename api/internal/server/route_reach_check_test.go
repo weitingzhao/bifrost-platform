@@ -201,6 +201,9 @@ var intendedRouteAdditions = map[string][]string{
 	// 2026-11-25 (map line, UI / Engine's ask for Agents and the City): which
 	// thread sits which seat of which domain, the roster the scan kept.
 	"GET /api/v1/catalog/seats": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	// 2026-12-07 (map line, 0-2-catalog/I39): which agent sessions changed
+	// another domain's files and which shared a domain (read-only, record only).
+	"GET /api/v1/catalog/overlap": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-12-04 (lineage, done by compute for the brief's services-current):
 	// the hooks and skills main gives each harness, with first sightings.
 	"GET /api/v1/catalog/services-manifest": {"viewer", "reporter", "operator", "admin", "trade-satellite"},

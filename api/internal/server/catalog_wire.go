@@ -562,6 +562,46 @@ func (s *Server) mountCatalog(r chi.Router) {
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/repositories", catalog.RepositoriesRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/domain", catalog.DomainRoute{Scanner: s.catalogScanner()})
+	// The overlap read is lent the agent commits (lineage), a commit's changed
+	// paths (delivery's Gitea read, the one line_out_of_domain reads) and a
+	// session's seat by the roster, a thread that sat a seat before reading
+	// as that seat's (the successions mail follows).
+	overlapIn := catalog.OverlapInputs{SeatOf: func(session string) (catalog.Seat, bool) {
+		doc := s.catalogScanner().Seats()
+		for _, st := range doc.Seats {
+			if st.Domain != "" && st.Via != "liaison" && strings.TrimPrefix(st.Thread, "thread:") == session {
+				return st, true
+			}
+		}
+		pred := seatsPast(doc)
+		for _, st := range doc.Seats {
+			if st.Domain == "" || st.Thread == "" || st.Via == "liaison" {
+				continue
+			}
+			for _, p := range pred(st.Thread) {
+				if strings.TrimPrefix(p, "thread:") == session {
+					return st, true
+				}
+			}
+		}
+		return catalog.Seat{}, false
+	}}
+	if s.lineage != nil {
+		overlapIn.Commits = func(days int) []catalog.OverlapCommit {
+			cs := s.lineage.Commits(days)
+			out := make([]catalog.OverlapCommit, 0, len(cs))
+			for _, c := range cs {
+				out = append(out, catalog.OverlapCommit{Repo: c.Repo, SHA: c.SHA, Session: c.Session, Ref: c.Ref, At: c.At})
+			}
+			return out
+		}
+	}
+	if s.delivery != nil {
+		overlapIn.Files = s.delivery.PolicyFacts().CommitFiles
+	}
+	overlapRoute := catalog.NewOverlapRoute(s.catalogScanner(), overlapIn)
+	overlapRoute.Warm(catalog.WorkforceWarmAfter)
+	viewer.Method(http.MethodGet, "/catalog/overlap", overlapRoute)
 }
 
 func replicasOf(n *int32) int {

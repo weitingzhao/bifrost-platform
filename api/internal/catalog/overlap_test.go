@@ -1,0 +1,183 @@
+package catalog
+
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+// Origin: 0-2-catalog/I39, task m_01M98T5922 from 8-4-cadence (12-07): the map
+// shows which sessions change another domain's files and which share a
+// domain at the same time, record only.
+
+type overlapFixture struct {
+	commits []OverlapCommit
+	files   map[string][]string
+	reads   int
+}
+
+func (f *overlapFixture) inputs() OverlapInputs {
+	seats := map[string]Seat{
+		"s1": {Seat: "1-plan", Domain: "plan"},
+		"s2": {Seat: "2-lineage", Domain: "lineage"},
+	}
+	return OverlapInputs{
+		Commits: func(int) []OverlapCommit { return f.commits },
+		Files: func(_ context.Context, repo, sha string) ([]string, bool, bool, error) {
+			f.reads++
+			p, ok := f.files[sha]
+			return p, false, ok, nil
+		},
+		SeatOf: func(s string) (Seat, bool) { st, ok := seats[s]; return st, ok },
+	}
+}
+
+func overlapScanner(t *testing.T, now time.Time) *Scanner {
+	t.Helper()
+	s := scanned(t, "api/internal/a/a.go", "api/internal/m/m.go", "api/internal/b/b.go")
+	s.Now = func() time.Time { return now }
+	return s
+}
+
+func newOverlapFixture(t0 time.Time) *overlapFixture {
+	return &overlapFixture{
+		commits: []OverlapCommit{
+			{Repo: "r", SHA: "c1", Session: "s1", At: t0},
+			{Repo: "r", SHA: "c2", Session: "s2", At: t0.Add(time.Hour)},
+			{Repo: "r", SHA: "c3", Session: "s3", At: t0.Add(2 * time.Hour)},
+			{Repo: "r", SHA: "c4", Session: "s1", At: t0.Add(3 * time.Hour)},
+			{Repo: "r", SHA: "c4", Session: "s1", At: t0.Add(3 * time.Hour)}, // listed twice
+		},
+		files: map[string][]string{
+			// own (plan), shared with its own (plan+lineage), no row
+			"c1": {"api/internal/a/a.go", "api/internal/m/m.go", "api/internal/b/b.go"},
+			"c2": {"api/internal/a/a.go"}, // lineage's session in plan's package
+			"c3": {"api/internal/a/a.go"}, // unseated: crosses nothing
+			"c4": {"api/internal/a/a.go"},
+		},
+	}
+}
+
+func TestOverlapCountsCrossingsBySessionAndSharedSpansByDomain(t *testing.T) {
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	s := overlapScanner(t, t0.Add(24*time.Hour))
+	f := newOverlapFixture(t0)
+	doc := s.overlap(context.Background(), f.inputs(), OverlapDays, &overlapFiles{}, 100)
+
+	if doc.partial || doc.Totals.Commits != 4 || doc.Totals.CommitsUnread != 0 {
+		t.Fatalf("totals %+v partial %v notes %v", doc.Totals, doc.partial, doc.Notes)
+	}
+	by := map[string]OverlapSession{}
+	for _, x := range doc.Sessions {
+		by[x.Session] = x
+	}
+	if x := by["s1"]; x.Seat != "1-plan" || x.Commits != 2 || x.Files != 4 || x.OutOfDomain != 0 || x.Unperceived != 1 {
+		t.Errorf("s1: %+v", x)
+	}
+	if x := by["s2"]; x.OutOfDomain != 1 || len(x.Touched) != 1 || x.Touched[0].Domain != "plan" || x.Touched[0].Samples[0] != "r:api/internal/a/a.go" {
+		t.Errorf("s2: %+v", x)
+	}
+	if x := by["s3"]; x.Seat != "" || x.OutOfDomain != 0 {
+		t.Errorf("s3 unseated: %+v", x)
+	}
+	if doc.Sessions[0].Session != "s2" {
+		t.Errorf("the crossing session first: %s", doc.Sessions[0].Session)
+	}
+	if doc.Totals.SessionsCrossing != 1 || doc.Totals.OutOfDomainFiles != 1 || doc.Totals.SessionsUnseated != 1 || doc.Totals.DomainsShared != 1 {
+		t.Errorf("totals %+v", doc.Totals)
+	}
+
+	var plan OverlapDomain
+	for _, d := range doc.Domains {
+		if d.Domain == "plan" {
+			plan = d
+		}
+	}
+	// s1 spans 10:00-13:00 on plan; s2 (11:00) and s3 (12:00) fall in it and
+	// not in each other's.
+	if len(plan.Sessions) != 3 || len(plan.Overlaps) != 2 {
+		t.Fatalf("plan: %+v", plan)
+	}
+	for _, p := range plan.Overlaps {
+		if p.A != "s1" || (p.B != "s2" && p.B != "s3") || !p.From.Equal(p.To) {
+			t.Errorf("pair %+v", p)
+		}
+	}
+	for _, u := range plan.Sessions {
+		if u.Session == "s2" && u.Own {
+			t.Errorf("s2 is not plan's own: %+v", u)
+		}
+	}
+}
+
+func TestOverlapReadsEachCommitOnceWithinABudget(t *testing.T) {
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	s := overlapScanner(t, t0.Add(24*time.Hour))
+	f := newOverlapFixture(t0)
+	kept := &overlapFiles{}
+	doc := s.overlap(context.Background(), f.inputs(), OverlapDays, kept, 1)
+	if !doc.partial || doc.Totals.CommitsUnread != 3 || f.reads != 1 || len(doc.Notes) == 0 {
+		t.Fatalf("first build: reads %d totals %+v", f.reads, doc.Totals)
+	}
+	doc = s.overlap(context.Background(), f.inputs(), OverlapDays, kept, 10)
+	if doc.partial || f.reads != 4 {
+		t.Fatalf("second build reads only the rest: reads %d totals %+v", f.reads, doc.Totals)
+	}
+	// A shorter window asks Gitea nothing and drops nothing kept.
+	doc = s.overlap(context.Background(), f.inputs(), 1, kept, 0)
+	if f.reads != 4 || len(kept.paths) != 4 {
+		t.Fatalf("days=1: reads %d kept %d", f.reads, len(kept.paths))
+	}
+}
+
+func TestOverlapLeavesOutCommitsBeforeTheWindow(t *testing.T) {
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	s := overlapScanner(t, t0.Add(8*24*time.Hour))
+	f := newOverlapFixture(t0)
+	f.commits = append(f.commits, OverlapCommit{Repo: "r", SHA: "c5", Session: "s2", At: t0.Add(7*24*time.Hour + time.Hour)})
+	f.files["c5"] = []string{"api/internal/a/a.go"}
+	doc := s.overlap(context.Background(), f.inputs(), OverlapDays, &overlapFiles{}, 10)
+	if doc.Totals.Commits != 1 || f.reads != 1 {
+		t.Fatalf("totals %+v reads %d", doc.Totals, f.reads)
+	}
+}
+
+func TestOverlapRouteServesFromMemoryAndFilters(t *testing.T) {
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	s := overlapScanner(t, t0.Add(24*time.Hour))
+	f := newOverlapFixture(t0)
+	rt := NewOverlapRoute(s, f.inputs())
+	get := func(q string) Overlap {
+		t.Helper()
+		w := httptest.NewRecorder()
+		rt.ServeHTTP(w, httptest.NewRequest("GET", "/catalog/overlap"+q, nil))
+		if w.Code != 200 {
+			t.Fatalf("%s: %d %s", q, w.Code, w.Body.String())
+		}
+		var o Overlap
+		if err := json.Unmarshal(w.Body.Bytes(), &o); err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	if o := get(""); len(o.Sessions) != 3 || o.Totals.Commits != 4 {
+		t.Fatalf("whole: %+v", o.Totals)
+	}
+	reads := f.reads
+	if o := get("?session=thread:s2"); len(o.Sessions) != 1 || o.Sessions[0].Session != "s2" || len(o.Domains) != 1 || o.Domains[0].Domain != "plan" {
+		t.Errorf("session filter: %+v %+v", o.Sessions, o.Domains)
+	}
+	if o := get("?domain=lineage"); len(o.Domains) != 1 || len(o.Sessions) != 1 || o.Sessions[0].Session != "s1" {
+		t.Errorf("domain filter: %+v %+v", o.Sessions, o.Domains)
+	}
+	if f.reads != reads {
+		t.Errorf("a fresh answer read Gitea again: %d -> %d", reads, f.reads)
+	}
+	w := httptest.NewRecorder()
+	rt.ServeHTTP(w, httptest.NewRequest("GET", "/catalog/overlap?days=99", nil))
+	if w.Code != 400 {
+		t.Errorf("days=99: %d", w.Code)
+	}
+}

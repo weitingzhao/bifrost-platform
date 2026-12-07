@@ -65,6 +65,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'get_domain_status',
   'get_domain',
   'find_by_task',
+  'get_overlap',
   'get_package_users',
   'get_seats',
   'get_ui_blocks',
