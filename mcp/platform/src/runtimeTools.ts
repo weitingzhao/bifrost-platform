@@ -497,6 +497,23 @@ export function ledgerOpenOnly(page: Record<string, unknown>): Record<string, un
   }
 }
 
+/**
+ * The numbers alone: the rollup (items_delivered of items_total, percent_delivered, left_ids), each round's, how many
+ * items wait in the backlog and the line's liveness. 12-07 (10-cockpit task m_01M973VJTK, 11-station/I77): get_ledger
+ * with line averaged 67 KB a call over 7 days (330 calls); to report progress a line needs only these numbers.
+ */
+export function ledgerSummary(page: Record<string, unknown>): Record<string, unknown> {
+  const rounds = Array.isArray(page.rounds) ? (page.rounds as Record<string, unknown>[]).map(roundBrief) : undefined
+  const live = page.liveness as { lamp?: unknown; reason?: unknown } | undefined
+  return {
+    id: page.id, goal: page.goal, rollup: page.rollup, ...(rounds ? { rounds } : {}),
+    ...(Array.isArray(page.candidates) ? { candidates: page.candidates.length } : {}),
+    ...(page.archived ? { archived: page.archived } : {}),
+    ...(live ? { liveness: { lamp: live.lamp, reason: live.reason } } : {}),
+    left_out: 'goals, standards, items and their text: get_ledger with brief or open_only, or get_ledger_entry id=<line>/<entry>',
+  }
+}
+
 /** The first n characters of a text, with … when cut. */
 function head(t: unknown, n = 200): string | undefined {
   if (typeof t !== 'string' || !t) return undefined
@@ -556,7 +573,7 @@ export function ledgerBrief(page: Record<string, unknown>, openOnly: boolean): R
 }
 
 /** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
-export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; parent?: string; done?: string; undelivered?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; summary?: boolean; parent?: string; done?: string; undelivered?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   if (input.line) {
     const params = new URLSearchParams()
     if (input.parent) params.set('parent', input.parent)
@@ -567,13 +584,14 @@ export async function getLedger(input: { line?: string; archived?: boolean; open
     const q = params.size ? `?${params.toString()}` : ''
     const page = await d.get(`${BASE}/ledger/lines/${encodeURIComponent(input.line)}${q}`)
     if (page && typeof page === 'object' && !Array.isArray(page)) {
+      if (input.summary) return note(ledgerSummary(page as Record<string, unknown>))
       if (input.brief) return note(ledgerBrief(page as Record<string, unknown>, !!input.open_only))
       if (input.open_only) return note(ledgerOpenOnly(page as Record<string, unknown>))
     }
     return note(page)
   }
   if (input.undelivered) throw new Error('undelivered needs line (a seat id such as 3-4-verify-release-ci)')
-  if (input.open_only || input.brief) throw new Error('open_only and brief need line (a seat id such as 3-4-verify-release-ci); without line every line is already a summary')
+  if (input.open_only || input.brief || input.summary) throw new Error('open_only and brief need line (a seat id such as 3-4-verify-release-ci); without line every line is already a summary')
   return note(await d.get(`${BASE}/ledger/lines`))
 }
 /** GET /ledger/entry?id=: one ledger entry's versions, oldest first. */

@@ -390,6 +390,23 @@ describe('ledger reads', () => {
     const whole = (await getLedger({ line: '6-compute' }, d)) as Record<string, unknown>
     assert.ok(Array.isArray(whole.standards))
   })
+  // 2026-12-07 (11-station/I77): get_ledger with line averaged 67 KB a call; reporting progress needs only the numbers.
+  it('summary keeps the rollup, the rounds\' numbers and liveness, and no entries', async () => {
+    const withRounds = { ...page, rollup: { items_delivered: 3, items_total: 4, percent_delivered: 75, left_ids: ['6-compute/I1'] },
+      liveness: { lamp: 'ok', reason: 'active', thread: 't' }, candidates: [{ id: '6-compute/I9' }],
+      rounds: [{ id: '6-compute/R1', title: 'r', state: 'current', outcomes: {}, rollup: { items_delivered: 1, items_total: 2, percent_delivered: 50, left_ids: ['6-compute/I1'] } }] }
+    const d: RuntimeDeps = { ...deps().d, get: async () => withRounds }
+    const out = (await getLedger({ line: '6-compute', summary: true }, d)) as Record<string, unknown>
+    assert.deepEqual(out.rollup, withRounds.rollup)
+    assert.equal(out.candidates, 1)
+    assert.deepEqual(out.liveness, { lamp: 'ok', reason: 'active' })
+    const r = (out.rounds as Record<string, unknown>[])[0]
+    assert.deepEqual([r.id, r.items_delivered, r.items_total, r.left_ids], ['6-compute/R1', 1, 2, ['6-compute/I1']])
+    for (const k of ['items', 'standards', 'done', 'decided', 'handed_in']) assert.equal(out[k], undefined, k)
+    assert.ok(JSON.stringify(out).length < JSON.stringify(withRounds).length / 3)
+    // Control: summary needs a line, as brief and open_only do.
+    await assert.rejects(getLedger({ summary: true }, d), /need line/)
+  })
   // 2026-12-05: 10-cockpit wrote R2's includes and open_only showed neither the round's parent nor what it takes in.
   it('open_only keeps a round\'s parent and included', async () => {
     const included = [{ id: '8-2-comm-desk/I39', line: '8-2-comm-desk', title: 't', status: 'pending', reason: 'r' }]
