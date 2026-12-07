@@ -33,6 +33,13 @@ export type TeamIdleRead = {
   unheard?: UnheardThread[]; mail_read?: boolean; unheard_after_minutes?: number
 }
 
+/** Every thread's mail waiting unread past the watch's line (team-idle all=1; the station's doorbell). */
+export const ALL_IDLE_PATH = '/api/v1/agentrt/team-idle?all=1'
+export function allIdleOf(body: unknown): TeamIdleRead {
+  if (body == null || typeof body !== 'object') throw new Error('team idle: unexpected answer')
+  return body as TeamIdleRead
+}
+
 export type IdleRow = { thread: string; name: string | null; mail: { unread: number; waitingMinutes: number } | null; kind: IdleKind | null; label: string; waitsOn: string | null; quietMinutes: number | null; openTasks: number; lastBeat: string | null }
 export type MailRow = { thread: string; name: string | null; unread: number; waitingMinutes: number; busy: boolean; label: string }
 /** Threads with letters waiting unread (the read's unheard): who, how many, how long the oldest has waited. */

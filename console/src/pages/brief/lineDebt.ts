@@ -8,6 +8,8 @@ import type { Read } from './briefCells'
  */
 
 export const debtPath = (line: string) => `/api/v1/agentrt/ledger/debt?line=${encodeURIComponent(line)}`
+/** Every line's debt, counted per domain (the owed page without a line). */
+export const DEBT_ALL_PATH = '/api/v1/agentrt/ledger/debt'
 
 export type DebtEntry = { id: string; priority?: string; title: string; state?: string; domain?: string; evidence?: string; fix?: string; ratchet?: string; /** The commit that added it, from the map's walk of the file's history. */ first_seen?: { commit?: string; at?: string } }
 export type LineDebt = {
