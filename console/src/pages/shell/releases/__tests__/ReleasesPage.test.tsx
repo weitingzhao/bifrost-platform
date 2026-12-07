@@ -324,7 +324,7 @@ describe('ReleasesPage', () => {
     expect(research?.textContent).not.toContain('2026.10.07')
 
     const agent = screen.getAllByText('agent').map(e => e.closest('tr')).find(tr => tr?.cells.length === 3)
-    expect(agent?.textContent).toContain('Unknown')
+    expect(agent?.textContent).toContain('unknown')
 
     expect(screen.getByText('run-live')).toBeTruthy()
     expect(screen.getByText('run-bad')).toBeTruthy()

@@ -5,6 +5,15 @@ import { describeCronSchedule, formatCountdownTo } from './cronSchedule'
 import { levelTag, statusLamp, resultTag } from './presentation'
 import { operatorTime } from '@/lib/shell/operatorClock'
 
+/** The raw cron behind a schedule sentence, on hover or focus only: it runs on UTC (I100 v3). */
+export function CronHint({ expr }: { expr: string }) {
+  const text = `Cron (UTC): ${expr}`
+  return (
+    <span tabIndex={0} title={text} aria-label={text}
+      className="ml-1 inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-[var(--border)] align-middle text-[10px] text-[var(--muted-foreground)]">?</span>
+  )
+}
+
 /**
  * One patrol skill as a card, for a phone: the same things the table row says (SkillObservationCells), stacked, so
  * the eight columns never scroll sideways at 390 (I100, the Owner's three-width review). `actions` and `history` are
@@ -33,7 +42,7 @@ export function SkillCard({ skill, expanded, skillRunning, now, toggleSkill, act
       {skill.description ? <p className="m-0 text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">{skill.description}</p> : null}
       <dl className="m-0 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-[var(--text-dense-caption)]">
         <dt className="text-[var(--muted-foreground)]">Schedule</dt>
-        <dd className="m-0">{describeCronSchedule(skill.schedule)} <code className="font-mono text-[var(--muted-foreground)]">{skill.schedule}</code></dd>
+        <dd className="m-0">{describeCronSchedule(skill.schedule)}<CronHint expr={skill.schedule} /></dd>
         <dt className="text-[var(--muted-foreground)]">Last result</dt>
         <dd className="m-0 inline-flex items-center gap-1">
           {skillRunning && <StatusLamp value="degraded" kind="reach" />}

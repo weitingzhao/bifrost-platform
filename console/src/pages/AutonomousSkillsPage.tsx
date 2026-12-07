@@ -142,14 +142,22 @@ export function AutonomousSkillsPage() {
         }
         overflow="visible"
       >
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-1">
           {/* The lamp says what the skills' last runs say, not a fixed ok (patrolVerdict). */}
           <StatusLamp value={LAMP[verdict.word]} kind="reach" />
           <span className="text-[var(--text-dense-meta)] font-medium">Cursor SDK Patrol</span>
           <DenseTag variant={TAG_VARIANT[verdict.word]}>{verdict.word}</DenseTag>
-          <span className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-            {verdict.sentence} · platform-api
-          </span>
+          {/* A failed read is said once, in the banner below; its long text folds in here (I100 v3). */}
+          {hasError ? (
+            <details className="min-w-0 text-[var(--text-dense-meta)] text-[var(--muted-foreground)] open:basis-full">
+              <summary className="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap [&::-webkit-details-marker]:hidden"><span aria-hidden>▸</span>Why</summary>
+              <span className="[overflow-wrap:anywhere]">{(skillsQuery.error as Error).message}</span>
+            </details>
+          ) : (
+            <span className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
+              {verdict.sentence} · platform-api
+            </span>
+          )}
           <div
             className="ml-auto inline-flex items-center gap-1 rounded-md px-1 py-0.5"
             title="Skill output language"

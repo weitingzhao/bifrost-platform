@@ -1,6 +1,7 @@
 import { DenseTableCell, StatusLamp } from '@bifrost/ui'
 import type { PatrolSkill } from '@/api/patrol'
 import { describeCronSchedule, formatCountdownTo } from './cronSchedule'
+import { CronHint } from './SkillCard'
 import { levelTag, statusLamp, resultTag } from './presentation'
 import { operatorTime } from '@/lib/shell/operatorClock'
 
@@ -23,13 +24,7 @@ export function SkillObservationCells({ skill, expanded, skillRunning, now, togg
                   </DenseTableCell>
                   <DenseTableCell>
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-[var(--text-dense-meta)]">{scheduleLabel}</span>
-                      <code
-                        className="text-[var(--text-dense-caption)] font-mono text-[var(--muted-foreground)]"
-                        title={skill.schedule}
-                      >
-                        {skill.schedule}
-                      </code>
+                      <span className="text-[var(--text-dense-meta)]">{scheduleLabel}<CronHint expr={skill.schedule} /></span>
                     </div>
                   </DenseTableCell>
                   <DenseTableCell>{levelTag(skill.trust_level)}</DenseTableCell>
