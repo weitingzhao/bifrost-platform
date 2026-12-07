@@ -185,7 +185,7 @@ func stallStream(sender, taker string, s Stall) string {
 // FlagStalledTasks writes seat.task.stalled once for each sender whose open
 // tasks wait on a quiet taker, per quiet spell, as the controller; it
 // returns how many it wrote. With no signs read it writes nothing.
-func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, commits SessionCommits, succ Successors, now time.Time) (int, error) {
+func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, commits SessionCommits, succ Successors, mates LineMates, now time.Time) (int, error) {
 	var tasks []Task
 	var waits Waits
 	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
@@ -193,7 +193,7 @@ func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, co
 		if err != nil {
 			return err
 		}
-		tasks = TasksOf(ls, now, succ, nil)
+		tasks = TasksOf(ls, now, succ, mates)
 		waits, err = readWaits(ctx, tx, commits, now)
 		return err
 	}); err != nil {
@@ -242,8 +242,9 @@ func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, co
 // StartStallWatch reads the open tasks every taskStallEvery until ctx ends
 // (the workers: one writer of the ledger's taskstall streams); succ gives
 // the seats' successions as they stand (nil: none; a nil answer: not read
-// yet, the tick waits).
-func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activity, commits SessionCommits, succ func() Successors) {
+// yet, the tick waits); mates the threads of each line (nil: a task's
+// sender alone gives its verdict).
+func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activity, commits SessionCommits, succ func() Successors, mates func() LineMates) {
 	if activity == nil {
 		return
 	}
@@ -264,7 +265,7 @@ func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activi
 			if !ok {
 				continue
 			}
-			if n, err := FlagStalledTasks(ctx, d, activity, commits, s, time.Now()); err != nil {
+			if n, err := FlagStalledTasks(ctx, d, activity, commits, s, matesNow(mates), time.Now()); err != nil {
 				slog.Warn("bus task stall watch: not read", "error", err)
 			} else if n > 0 {
 				slog.Info("bus task stall watch: tasks said stalled", "count", n)
@@ -279,6 +280,14 @@ func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activi
 // the seat moved (2026-12-05 10:23 CT, the first tick after a workers
 // restart said a task of a seat whose present thread was working stalled).
 // A nil succ is no successions, ready.
+// matesNow are the lines' threads as they stand; none without a reader.
+func matesNow(mates func() LineMates) LineMates {
+	if mates == nil {
+		return nil
+	}
+	return mates()
+}
+
 func successorsNow(succ func() Successors) (Successors, bool) {
 	if succ == nil {
 		return nil, true

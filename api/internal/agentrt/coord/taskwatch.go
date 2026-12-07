@@ -53,7 +53,7 @@ func TaskOverdueBody(t OverdueTask) map[string]any {
 // FlagOverdueTasks writes seat.task.overdue once for each task and reason
 // OverdueTasks picks (a stream per task and reason, taskwatch:<id>:<reason>),
 // as the controller; it returns how many it wrote.
-func FlagOverdueTasks(ctx context.Context, db eventlog.DB, now time.Time) (int, error) {
+func FlagOverdueTasks(ctx context.Context, db eventlog.DB, mates LineMates, now time.Time) (int, error) {
 	n := 0
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		n = 0
@@ -61,7 +61,7 @@ func FlagOverdueTasks(ctx context.Context, db eventlog.DB, now time.Time) (int, 
 		if err != nil {
 			return err
 		}
-		for _, t := range OverdueTasks(TasksOf(ls, now, nil, nil)) {
+		for _, t := range OverdueTasks(TasksOf(ls, now, nil, mates)) {
 			stream := "taskwatch:" + t.ID + ":" + t.Reason
 			if err := eventlog.LockStream(ctx, tx, stream); err != nil {
 				return err
@@ -82,8 +82,9 @@ func FlagOverdueTasks(ctx context.Context, db eventlog.DB, now time.Time) (int, 
 }
 
 // StartTaskWatch reads the task letters every taskWatchEvery until ctx ends
-// (the workers: one writer of the ledger's taskwatch streams).
-func StartTaskWatch(ctx context.Context, db func() eventlog.DB) {
+// (the workers: one writer of the ledger's taskwatch streams); mates are
+// the lines' threads, whose cancel or new priority stands for the sender's.
+func StartTaskWatch(ctx context.Context, db func() eventlog.DB, mates func() LineMates) {
 	safego.Go("bus-task-watch", func() {
 		tick := time.NewTicker(taskWatchEvery)
 		defer tick.Stop()
@@ -97,7 +98,7 @@ func StartTaskWatch(ctx context.Context, db func() eventlog.DB) {
 			if d == nil {
 				continue
 			}
-			if n, err := FlagOverdueTasks(ctx, d, time.Now()); err != nil {
+			if n, err := FlagOverdueTasks(ctx, d, matesNow(mates), time.Now()); err != nil {
 				slog.Warn("bus task watch: not read", "error", err)
 			} else if n > 0 {
 				slog.Info("bus task watch: tasks said overdue", "count", n)

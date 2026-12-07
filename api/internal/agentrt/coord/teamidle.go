@@ -253,7 +253,7 @@ func threadName(s string) string {
 // beat Sides gives is the one of the session that named its opener, hours
 // old for a thread that moved on to a later session (2026-12-05: every side
 // of two teams read quiet 9 to 15 hours while they worked).
-func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ Successors, now time.Time) ([]Team, bool, error) {
+func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ Successors, mates LineMates, now time.Time) ([]Team, bool, error) {
 	if sides == nil {
 		return nil, false, nil
 	}
@@ -270,7 +270,7 @@ func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activi
 		if err != nil {
 			return err
 		}
-		tasks = TasksOf(ls, now, succ, nil)
+		tasks = TasksOf(ls, now, succ, mates)
 		if asks, err = openAsks(ctx, tx, now.Add(-askLookBack)); err != nil {
 			return err
 		}
@@ -319,8 +319,8 @@ func TeamIdleBody(t Team) map[string]any {
 // FlagIdleTeams writes seat.team.idle for each team that reads Alert, once per
 // idle spell (the newest beat among its sides) and at most once an hour per
 // opener, as the controller; it returns how many it wrote.
-func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ Successors, now time.Time) (int, error) {
-	teams, read, err := ReadTeams(ctx, db, sides, activity, commits, lines, succ, now)
+func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ Successors, mates LineMates, now time.Time) (int, error) {
+	teams, read, err := ReadTeams(ctx, db, sides, activity, commits, lines, succ, mates, now)
 	if err != nil || !read {
 		return 0, err
 	}
@@ -358,7 +358,7 @@ func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Ac
 // writer of the ledger's teamidle and mailunheard streams); succ gives the
 // seats' successions as they stand (nil: none; a nil answer: not read yet,
 // the tick waits).
-func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ func() Successors) {
+func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ func() Successors, mates func() LineMates) {
 	if sides == nil || lines == nil {
 		return
 	}
@@ -379,7 +379,7 @@ func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, act
 			if !ok {
 				continue
 			}
-			if n, err := FlagIdleTeams(ctx, d, sides, activity, commits, lines, s, time.Now()); err != nil {
+			if n, err := FlagIdleTeams(ctx, d, sides, activity, commits, lines, s, matesNow(mates), time.Now()); err != nil {
 				slog.Warn("bus team idle watch: not read", "error", err)
 			} else if n > 0 {
 				slog.Info("bus team idle watch: teams said idle", "count", n)

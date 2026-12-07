@@ -46,3 +46,24 @@ func TestAVerdictFromTheSendersLineCounts(t *testing.T) {
 		t.Error("a thread the roster does not list shares no line")
 	}
 }
+
+// The watches read the sender's word the same way (task m_01M9769N8Q, its
+// accepting note named the stall, team and overdue watches): a task its
+// line's project manager cancelled before it was read is not overdue.
+func TestTheWatchesTakeACancelFromTheSendersLine(t *testing.T) {
+	t0 := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
+	const owner, pm, desk = "thread:local_cockpit", "thread:local_pm", "thread:local_desk"
+	mates := LineMates{owner: {"10-cockpit"}, pm: {"ui-pm-r6", "10-cockpit"}}
+	spec := &TaskSpec{Task: "t", Repo: "bifrost-platform", Acceptance: "go test ./...", NeedBy: t0.Add(30 * time.Minute).Format(time.RFC3339)}
+	ls := []taskLetter{
+		{id: "m_task", from: owner, to: desk, at: t0, typ: "task", spec: spec},
+		{id: "m_cancel", from: pm, to: desk, at: t0.Add(5 * time.Minute), typ: "note", taskID: "m_task", verdict: "cancelled"},
+	}
+	later := t0.Add(2 * time.Hour)
+	if got := OverdueTasks(TasksOf(ls, later, nil, mates)); len(got) != 0 {
+		t.Errorf("a task its line cancelled reads overdue: %v", got)
+	}
+	if got := OverdueTasks(TasksOf(ls, later, nil, nil)); len(got) != 1 {
+		t.Errorf("without the roster's lines the cancel is not the sender's: overdue %d, want 1", len(got))
+	}
+}

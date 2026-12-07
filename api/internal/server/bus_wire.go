@@ -284,7 +284,15 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	}
 	busalerts.StartRelayWatch(ctx, s.bus.db, s.promPresent)
 	coordassembly.CoordStartAskWatch(ctx, s.bus.db)
-	coordassembly.CoordStartTaskWatch(ctx, s.bus.db)
+	// The threads of each line as the roster stands (Roster.LineMates): a
+	// task's sender's word may come from any of them.
+	mates := func() coordassembly.CoordLineMates {
+		if a := s.agentRuntime; a != nil && a.api != nil && a.api.Roster != nil {
+			return a.api.Roster().LineMates
+		}
+		return nil
+	}
+	coordassembly.CoordStartTaskWatch(ctx, s.bus.db, mates)
 	// The seats' successions as the roster stands now: the ones mail and
 	// tasks follow (coord.SuccessionReader).
 	succ := func() coordassembly.CoordSuccessors {
@@ -293,8 +301,8 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		return s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting})
 	}
 	if a := s.agentRuntime; a != nil && a.api != nil {
-		coordassembly.CoordStartStallWatch(ctx, s.bus.db, a.api.Activity, a.api.Commits, succ)
-		coordassembly.CoordStartTeamWatch(ctx, s.bus.db, a.api.Sides, a.api.Activity, a.api.Commits, a.api.LinesOpen, succ)
+		coordassembly.CoordStartStallWatch(ctx, s.bus.db, a.api.Activity, a.api.Commits, succ, mates)
+		coordassembly.CoordStartTeamWatch(ctx, s.bus.db, a.api.Sides, a.api.Activity, a.api.Commits, a.api.LinesOpen, succ, mates)
 	}
 	var commitMessage coordassembly.EvalCommitMessage
 	if s.delivery != nil {

@@ -65,9 +65,9 @@ func TestAnOverdueTaskIsSaidOncePG(t *testing.T) {
 	_, err = coord.SendMessage(ctx, pool, a, "owner", "note", taskLetter(t, now.Add(48*time.Hour)), "")
 	ok2(t, err)
 	later := now.Add(2 * time.Hour)
-	n1, err := coord.FlagOverdueTasks(ctx, pool, later)
+	n1, err := coord.FlagOverdueTasks(ctx, pool, nil, later)
 	ok2(t, err)
-	n2, err := coord.FlagOverdueTasks(ctx, pool, later.Add(10*time.Minute))
+	n2, err := coord.FlagOverdueTasks(ctx, pool, nil, later.Add(10*time.Minute))
 	ok2(t, err)
 	if n1 != 1 || n2 != 0 {
 		t.Fatalf("said %d then %d for %s, want 1 then 0", n1, n2, unread)
