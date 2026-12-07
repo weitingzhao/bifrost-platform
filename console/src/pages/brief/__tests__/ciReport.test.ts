@@ -41,7 +41,7 @@ const run = (env: string, i: number, n: number) => ({ lane: 'app', env, run: `${
 const PROD = [3, 2, 0, 4, 1, 2, 3]
 const STG = [4, 3, 1, 5, 2, 3, 4]
 const ciLineage: LineageResponse = {
-  generated_at: '2026-12-06T18:00:00Z', since: '2026-11-22T18:00:00Z', days: 14, reachability: 'ok', threads: [], coverage: [], releases: [], errors: [],
+  generated_at: '2026-12-06T18:00:00Z', since: '2026-11-21T18:00:00Z', days: 15, reachability: 'ok', threads: [], coverage: [], releases: [], errors: [],
   graph: [{
     repo: 'bifrost-platform', default: 'main',
     main: [{ sha: 'g1', subject: 'one', at: '2026-12-06T10:00:00Z' }, { sha: 'g0', subject: 'two', at: '2026-12-05T20:00:00Z' }, { sha: 'm0', subject: 'old', at: '2026-11-30T12:00:00Z' }],

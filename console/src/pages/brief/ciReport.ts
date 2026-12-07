@@ -4,7 +4,7 @@ import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
 import type { CardChart, CardException, CardSummary } from './cards/cardTypes'
 import { CI_LINE, type CiGlance, type WorseStep, before, ciGlance, span } from './ciGlance'
-import { type CiReportBlockId, ciMergesModel, ciRhythmModel, spanText } from './ciRhythm'
+import { type CiReportBlockId, ciMergesModel, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
 import { behindOf, waitText } from './reachBlock'
@@ -89,12 +89,7 @@ function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, 
 
 /** The card of ciRhythm.ts's blocks, from the same lineage read: ci-rhythm says releases by day (no main → PROD time:
  *  the conclusion has the report's one), ci-merges the merges of the last 24 hours and the oldest open branch. */
-/** The start of the CT day holding t: the end of a window of whole days, as the page head counts them. */
-export function ctDayStart(t: number): number {
-  const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t))
-  const hour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' })
-  return [5, 6].map(h => Date.parse(`${key}T0${h}:00:00Z`)).find(x => Number(hour.format(new Date(x))) === 0) ?? t
-}
+export { ctDayStart } from './ciRhythm'
 
 /** windowTo: the end of the page's window (the evaluation's), so the rhythm counts the same whole days the head names
  *  (CI line m_01M97EN5: the head said Nov 29 – Dec 5, the bars ran to Dec 6). */

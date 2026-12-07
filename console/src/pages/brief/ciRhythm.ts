@@ -69,6 +69,13 @@ export function median(xs: readonly number[]): number | null {
 /** The reference time: when the platform built the answer (its window ends there), else the caller's now. */
 export const lineageNow = (data: LineageResponse, now: number) => (Number.isFinite(ms(data.generated_at)) ? ms(data.generated_at) : now)
 
+/** The start of the CT day holding t: the end of a window of whole days, as the page head counts them. */
+export function ctDayStart(t: number): number {
+  const key = CT_KEY.format(new Date(t))
+  const hour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' })
+  return [5, 6].map(h => Date.parse(`${key}T0${h}:00:00Z`)).find(x => Number(hour.format(new Date(x))) === 0) ?? t
+}
+
 // ---------- ci-rhythm ----------
 
 /** One window's numbers for a repository (or all of them): distinct release runs that deployed, and main→PROD. */
@@ -137,12 +144,16 @@ function countsOf(graphs: readonly LineageRepoGraph[], s: Span, total = false): 
   return { stg: runs('stg'), prod: runs('prod'), toProd: done.length, medianMs: median(done), notYet: measured.length ? reach.length - done.length : null }
 }
 
+/** The window is whole CT days ending at the start of the read's day, the days the page head names (8-5-ci-brief,
+ *  2026-12-06: the head said Nov 29 – Dec 5 while a rolling window ran into Dec 6). */
 export function ciRhythmModel(data: LineageResponse, days: number, now: number): RhythmModel {
-  const to = lineageNow(data, now)
+  const to = ctDayStart(lineageNow(data, now))
   const w = Math.min(days, LINEAGE_MAX_DAYS)
-  const cur: Span = { from: to - w * DAY, to }
-  const beforeMeasured = days * 2 <= LINEAGE_MAX_DAYS && (data.days == null || data.days >= days * 2)
-  const prev: Span = { from: to - 2 * w * DAY, to: cur.from }
+  // Day starts, not w × 24 h: a window across a clock change is an hour longer or shorter.
+  const cur: Span = { from: ctDayStart(to - w * DAY + 2 * HOUR), to }
+  const prev: Span = { from: ctDayStart(cur.from - w * DAY + 2 * HOUR), to: cur.from }
+  // The window before is measured when the read reaches back to its start (the read takes days × 2 + 1, ciLineageDays).
+  const beforeMeasured = days * 2 <= LINEAGE_MAX_DAYS && (Number.isFinite(ms(data.since)) ? ms(data.since) <= prev.from : data.days == null || data.days >= days * 2 + 1)
   const graphs = data.graph ?? []
   const active = (g: LineageRepoGraph) => g.markers.some(m => inSpan(ms(m.at), cur)) || g.main.some(c => inSpan(ms(c.at), cur))
   const rows = graphs.filter(active).map(g => ({ repo: g.repo, now: countsOf([g], cur), before: beforeMeasured ? countsOf([g], prev) : null }))

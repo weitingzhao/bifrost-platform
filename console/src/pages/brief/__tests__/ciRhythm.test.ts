@@ -16,7 +16,7 @@ const m = (run: string, env: string, at: string, sha: string, deploys = true) =>
 /** platform: c0 (not on PROD), c1 and c2 carried by p2 (c2 by the newer c1's release), c3 and c4 in the window before
  *  carried by p1; p3 built the older c2 after c0 landed and so does not carry c0. infra shares the STG run s3. */
 const LINEAGE: LineageResponse = {
-  generated_at: '2026-12-06T18:00:00Z', since: '2026-11-22T18:00:00Z', days: 14, reachability: 'ok', threads: [], coverage: [], releases: [], errors: [],
+  generated_at: '2026-12-06T18:00:00Z', since: '2026-11-21T18:00:00Z', days: 15, reachability: 'ok', threads: [], coverage: [], releases: [], errors: [],
   graph: [
     {
       repo: 'platform', default: 'main',
@@ -47,10 +47,10 @@ describe('ci-rhythm', () => {
   it('counts releases, main→PROD and not-yet against the window before', () => {
     const model = ciRhythmModel(LINEAGE, 7, NOW)
     const platform = model.rows.find(r => r.repo === 'platform')!
-    expect(platform.now).toEqual({ stg: 2, prod: 2, toProd: 2, medianMs: 18 * H, notYet: 1 })
+    expect(platform.now).toEqual({ stg: 2, prod: 1, toProd: 2, medianMs: 18 * H, notYet: 0 })
     expect(platform.before).toEqual({ stg: 2, prod: 1, toProd: 2, medianMs: 14 * H, notYet: 0 })
     expect(model.rows.find(r => r.repo === 'infra')!.now).toEqual({ stg: 1, prod: 0, toProd: 0, medianMs: null, notYet: null })
-    expect(model.total.now).toEqual({ stg: 2, prod: 2, toProd: 2, medianMs: 18 * H, notYet: 1 })
+    expect(model.total.now).toEqual({ stg: 2, prod: 1, toProd: 2, medianMs: 18 * H, notYet: 0 })
     expect(model.quiet).toEqual(['research'])
   })
 
@@ -64,16 +64,17 @@ describe('ci-rhythm', () => {
     ] }
     const model = ciRhythmModel({ ...LINEAGE, graph: [ui] }, 7, NOW)
     expect(model.rows[0].now.prod).toBe(1)
-    expect(model.total.now.prod).toBe(4)
+    expect(model.total.now.prod).toBe(3)
     // engine and plugins reach PROD by an infra pin: no PROD marker, so not-yet is not measured rather than every commit.
     expect(ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW).rows[1][5]).toMatchObject({ text: '–' })
   })
 
-  // 2026-12-06, 8-5-ci-brief task m_01M97D44 (ci-rhythm/ci-merges): per Chicago day; s3 built two repos and is one release.
+  // 2026-12-06, 8-5-ci-brief task m_01M97D44 (ci-rhythm/ci-merges): per Chicago day, whole days ending at the start of
+  // the read's day (the head's window: Dec 6, the read's day, is not counted); s3 built two repos and is one release.
   it('counts releases per Chicago day', () => {
     const { byDay } = ciRhythmModel(LINEAGE, 7, NOW)
-    expect(byDay.map(d => d.label)).toEqual(['Nov 29', 'Nov 30', 'Dec 1', 'Dec 2', 'Dec 3', 'Dec 4', 'Dec 5', 'Dec 6'])
-    expect(byDay.filter(d => d.stg || d.prod).map(d => [d.label, d.stg, d.prod])).toEqual([['Dec 4', 1, 0], ['Dec 5', 1, 1], ['Dec 6', 0, 1]])
+    expect(byDay.map(d => d.label)).toEqual(['Nov 29', 'Nov 30', 'Dec 1', 'Dec 2', 'Dec 3', 'Dec 4', 'Dec 5'])
+    expect(byDay.filter(d => d.stg || d.prod).map(d => [d.label, d.stg, d.prod])).toEqual([['Dec 4', 1, 0], ['Dec 5', 1, 1]])
   })
 
   // 2026-12-06, 8-5-ci-brief task m_01M97D44 (ci-rhythm/ci-merges): the worse line names the longer median; the window
@@ -81,7 +82,7 @@ describe('ci-rhythm', () => {
   it('draws the rows, the total and what got worse', () => {
     const b = ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW)
     expect(b.rows.map(r => r[0].text)).toEqual(['platform', 'infra', 'Total'])
-    expect(b.rows[0].map(x => x.text)).toEqual(['platform', '2', '2', '2', '18h', '1'])
+    expect(b.rows[0].map(x => x.text)).toEqual(['platform', '2', '1', '2', '18h', '0'])
     expect(b.rows[0][4].sub).toBe('before 14h')
     // 2026-12-06, 8-5-ci-brief: the report's one main→PROD time is evaluation main_to_prod_p50_seconds; the per-commit
     // p50 stays in the repository rows, out of the total and the lead.
@@ -146,9 +147,9 @@ describe('ci report blocks in the brief', () => {
     const spec = parseBriefHash('#brief?b=ci-rhythm,ci-merges&as=text')
     const get = (path: string) => (path === ciLineagePath(15) ? Promise.resolve(LINEAGE) : Promise.reject(new Error('HTTP 404')))
     const text = await briefTextFromPlatform(spec, get, NOW)
-    expect(text).toContain('platform | 2 (before 2) | 2 (before 1) | 2 (before 2) | 18h (before 14h) | 1')
+    expect(text).toContain('platform | 2 (before 2) | 1 (before 1) | 2 (before 2) | 18h (before 14h) | 0')
     expect(text).toContain('Total | 1 | 2 | 4d (Dec 2)')
     const page = buildBlocks(spec, { evaluation: { ok: true, data: { readings: [] } }, ciLineage: { ok: true, data: LINEAGE } })
-    expect(page[0].rows[0].map(x => x.text)).toEqual(['platform', '2', '2', '2', '18h', '1'])
+    expect(page[0].rows[0].map(x => x.text)).toEqual(['platform', '2', '1', '2', '18h', '0'])
   })
 })
