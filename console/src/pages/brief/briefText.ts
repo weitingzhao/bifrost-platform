@@ -8,6 +8,7 @@ import { LINEAGE_PATH, lineageOf } from './liveActivity'
 import { DEBT_ALL_PATH, debtPath, lineDebtOf } from './lineDebt'
 import { guardHintsOf, guardHintsPath, rosterTasksPath, STATION_SEAT, stationAsksOf, stationAsksPath } from './stationBlocks'
 import { AUDIT_SEAT } from './auditBlocks'
+import { ciLineageDays, ciLineageOf, ciLineagePath } from './ciRhythm'
 import { ALL_IDLE_PATH, allIdleOf } from './teamIdle'
 import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
 import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
@@ -72,6 +73,8 @@ export type BriefPlan = {
   lines: boolean
   /** The roster's seats: a session named by its line (services-current, services-reach, needs-owner). */
   seats: boolean
+  /** The days of lineage commit graph to read (ci-rhythm, ci-merges: one read for both), else null. */
+  ciLineage: number | null
   /** The readings to read per day (view=trend), else none. */
   series: string[]
 }
@@ -111,6 +114,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     auditTasks: needs(b, 'audit-desk'),
     allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
     hints: needs(b, 'station-hints'),
+    ciLineage: ciLineageDays(spec),
     series: spec.view === 'trend' ? seriesNames(b) : [],
   }
 }
@@ -242,7 +246,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
   const plan = briefPlan(spec)
   const evalPath = (days: number, names: string[], compare: boolean) =>
     `/api/v1/readings/evaluation?${new URLSearchParams({ days: String(days), name: names.join(','), ...(compare ? { compare: '1' } : {}) })}`
-  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines, lineage, debt, releaseWindow, debtAll, stationTasks, auditTasks, stationAsks, allIdle, guardHints] = await Promise.all([
+  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines, lineage, debt, releaseWindow, debtAll, stationTasks, auditTasks, stationAsks, allIdle, guardHints, ciLineage] = await Promise.all([
     plan.names.length === 0 ? Promise.resolve<Read<Evaluation>>({ ok: true, data: { readings: [] } }) : readOne('evaluation readings', () => get(evalPath(spec.days, plan.names, true)), evaluationOf),
     plan.twoDays == null ? Promise.resolve(undefined) : readOne('evaluation readings', () => get(evalPath(plan.twoDays as number, plan.twoNames, false)), evaluationOf),
     plan.tools
@@ -287,6 +291,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.stationAsks ? readOne('asks', () => get(stationAsksPath()), stationAsksOf) : Promise.resolve(undefined),
     plan.allIdle ? readOne('team idle', () => get(ALL_IDLE_PATH), allIdleOf) : Promise.resolve(undefined),
     plan.hints ? readOne('guard hints', () => get(guardHintsPath(spec.days)), guardHintsOf) : Promise.resolve(undefined),
+    plan.ciLineage != null ? readOne('lineage', () => get(ciLineagePath(plan.ciLineage as number)), ciLineageOf) : Promise.resolve(undefined),
   ])
   const session = seats?.ok ? seats.data.find(s => s.seat === spec.line)?.thread : undefined
   const tasks = plan.tasks && session && spec.line
@@ -321,6 +326,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     ...(stationAsks ? { stationAsks } : {}),
     ...(allIdle ? { allIdle } : {}),
     ...(guardHints ? { guardHints } : {}),
+    ...(ciLineage ? { ciLineage } : {}),
     prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
   }
   return { sources, ...(evaluation.ok ? { evaluation: evaluation.data } : {}) }

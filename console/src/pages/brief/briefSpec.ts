@@ -14,16 +14,19 @@ import { UI_PRESETS } from './blockRegistry'
 import { STATION_BLOCKS, STATION_CARD_BLOCKS, type StationCardId } from './stationBlocks'
 import { OWED_BLOCKS, OWED_DUES, OWED_SOURCES, type OwedBlockId, type OwedDue, type OwedSource } from './owedBlocks'
 import { AUDIT_BLOCKS, AUDIT_STATES, type AuditBlockId, type AuditOrder, type AuditState } from './auditBlocks'
+import { CI_REPORT_BLOCKS } from './ciRhythm'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
 /** The CI page's sections, in its order, when the address names all five CI blocks: part= may keep some of them. */
 export const CI_SECTIONS = ['glance', 'worse', 'pipelines', 'trend', 'flow', 'failures'] as const
 export type CiSectionId = (typeof CI_SECTIONS)[number]
+/* The CI report's release blocks (ci-rhythm, ci-merges) are their own list (ciRhythm.ts CI_REPORT_BLOCKS), only when
+ * named: the CI page is the five above exactly (isCiPage). */
 /** Blocks about the brief itself, only when named. */
 export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...CI_REPORT_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]

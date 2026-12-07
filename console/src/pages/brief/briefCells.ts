@@ -14,6 +14,7 @@ import type { AliveMap } from './aliveBlocks'
 import type { BlockId } from './briefSpec'
 import type { CardSummary } from './cards/cardTypes'
 import type { GuardHints } from './stationBlocks'
+import type { LineageResponse } from '@/api/lineage'
 
 /*
  * What a brief block is made of, and how a reading becomes a cell. Every number is a reading's own value or a count
@@ -121,6 +122,8 @@ export type BriefSources = {
   unanswered?: Read<LettersRead>
   /** The platform's newest cards in summary: the state of a card a ledger item waits on (line-plan). */
   cards?: Read<OwnerRequest[]>
+  /** The lineage commit graph, release markers and branch lanes (ci-rhythm, ci-merges). */
+  ciLineage?: Read<LineageResponse>
 }
 
 /** past_threads: the threads the seat sat before thread, from the roster's history (GET /catalog/seats). */

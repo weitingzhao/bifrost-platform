@@ -11,6 +11,7 @@ import { defineBlocks } from './blockRegistry'
 import { STATION_READINGS, isStationBlock, serviceCard, stationBlock } from './stationBlocks'
 import { OWED_READINGS, isOwedBlock, owedBlock } from './owedBlocks'
 import { AUDIT_READINGS, auditBlock, isAuditBlock } from './auditBlocks'
+import { CI_REPORT_READINGS, ciReportBlock, isCiReportBlock } from './ciRhythm'
 import type { LinePlanView } from './planView'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
@@ -28,6 +29,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...STATION_READINGS,
   ...OWED_READINGS,
   ...AUDIT_READINGS,
+  ...CI_REPORT_READINGS,
   'lines-plan': [],
   'line-plan': [],
   'needs-owner': [],
@@ -245,6 +247,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
   if (isStationBlock(id)) return stationBlock(id, spec, src)
   if (isAuditBlock(id)) return auditBlock(id, spec, src)
+  if (isCiReportBlock(id)) return ciReportBlock(id, spec, src.ciLineage, Date.now())
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)

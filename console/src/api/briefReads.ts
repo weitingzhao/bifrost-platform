@@ -11,6 +11,8 @@ import { type OwnerQuestion, type OwnerRequest, questionsOf, requestsOf } from '
 import { type TeamIdleRead, allIdleOf } from '@/pages/brief/teamIdle'
 import { type GuardHints, STATION_SEAT, guardHintsOf, stationAsksOf } from '@/pages/brief/stationBlocks'
 import { AUDIT_SEAT } from '@/pages/brief/auditBlocks'
+import { ciLineageOf } from '@/pages/brief/ciRhythm'
+import type { LineageResponse } from '@/api/lineage'
 import { type LettersRead, lettersPath } from '@/pages/brief/noReply'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
@@ -206,4 +208,10 @@ export async function fetchAllIdle(signal?: AbortSignal): Promise<TeamIdleRead> 
 /** The hook hints given in the window, by kind (station-hints). */
 export async function fetchGuardHints(days: number, signal?: AbortSignal): Promise<GuardHints> {
   return guardHintsOf(await readThroughEngine<unknown>('bus', 'guard-hints', { days: String(days) }, signal))
+}
+
+/** The lineage commit graph over days (ci-rhythm, ci-merges), through the engine's agents lineage read with graph=true;
+ *  get_brief's text reads ciLineagePath with the same check. */
+export async function fetchCiLineage(days: number, signal?: AbortSignal): Promise<LineageResponse> {
+  return ciLineageOf(await readThroughEngine<unknown>('agents', 'lineage', { days: String(days), graph: 'true' }, signal))
 }

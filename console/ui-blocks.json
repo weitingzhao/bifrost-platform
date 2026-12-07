@@ -103,6 +103,8 @@
         "ci-duration",
         "ci-queue",
         "ci-failures",
+        "ci-rhythm",
+        "ci-merges",
         "lines-plan",
         "line-plan",
         "needs-owner",
@@ -1395,6 +1397,46 @@
       "views": [
         "trend",
         "share"
+      ]
+    },
+    {
+      "id": "ci-rhythm",
+      "product": "brief",
+      "kind": "block",
+      "name": "Release rhythm",
+      "answers": "How often each repository released to STG and PROD, and how long a commit on main takes to reach PROD, beside the window before",
+      "ask": [
+        "这周发了几次 PROD",
+        "合进 main 到上 PROD 要多久",
+        "还有多少没上 PROD"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-rhythm",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
+      "reads": [
+        "/api/v1/lineage"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "ci-merges",
+      "product": "brief",
+      "kind": "block",
+      "name": "Merges in the last 24 hours",
+      "answers": "What was merged into main in the last 24 hours per repository, and what still waits on open branches and how old",
+      "ask": [
+        "今天合了什么",
+        "还有哪些分支没合"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-merges",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
+      "reads": [
+        "/api/v1/lineage"
       ]
     },
     {
