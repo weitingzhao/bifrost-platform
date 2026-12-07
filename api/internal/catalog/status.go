@@ -196,6 +196,8 @@ type Status struct {
 	// trees (ClassCheck): what each registry misses and what it holds that
 	// is not there.
 	Checks []ClassCheck `json:"checks"`
+	// AgentServices counts each domain's MCP tools and skills (agent_services.go).
+	AgentServices *AgentServices `json:"agent_services,omitempty"`
 	// Daily are the kept days, oldest first (DailyPoint): the readings the
 	// plan's completion criteria ask to hold from day to day.
 	Daily []DailyPoint `json:"daily"`
@@ -355,6 +357,7 @@ func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 	st.Checks = append(st.Checks, s.releaseTargetCheck(), s.releaseRuleCheck(ctx, in.Pipelines), s.tradeDomainCheck(ctx, in.TradeRoutes), s.actionCheck(in.Actions), s.domainCheck(domains), s.repositoryCheck(domains))
 	st.Checks = append(st.Checks, s.uiChecks()...)
 	st.Checks = append(st.Checks, s.skillCheck(ctx, in))
+	st.AgentServices = s.agentServices(domains)
 	alive := s.aliveLights(k.Repo, domains, in)
 	ifaces := interfaceLights(ctx, domains, in)
 	bound := boundaryLights(ctx, k.Repo, domains, in)
