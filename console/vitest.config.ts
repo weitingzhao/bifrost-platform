@@ -1,6 +1,9 @@
 import path from 'node:path'
 import { createRequire } from 'node:module'
 const resolveDependency = createRequire(import.meta.url).resolve
+// bifrost-ui sits beside this checkout; a temp worktree elsewhere (ready/ landings) names it in BIFROST_UI_DIR
+// (scripts/test-changed.sh sets it).
+const uiDir = process.env.BIFROST_UI_DIR ?? path.resolve(__dirname, '../../bifrost-ui')
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
@@ -8,7 +11,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     dedupe: ['react', 'react-dom'],
-    alias: [{ find: 'phaser', replacement: resolveDependency('phaser') }, { find: /^@bifrost\/ui\/city\/(.*)$/, replacement: path.resolve(__dirname, '../../bifrost-ui/dist/city') + '/$1' }, { find: 'lucide-react', replacement: resolveDependency('lucide-react') }, { find: /^radix-ui$/, replacement: resolveDependency('radix-ui') }, { find: '@', replacement: path.resolve(__dirname, './src') }, { find: '@bifrost/ui/communication', replacement: path.resolve(__dirname, '../../bifrost-ui/dist/communication/index.js') }, { find: /^@bifrost\/ui\/frame$/, replacement: path.resolve(__dirname, '../../bifrost-ui/dist/frame/index.js') }],
+    alias: [{ find: 'phaser', replacement: resolveDependency('phaser') }, { find: /^@bifrost\/ui\/city\/(.*)$/, replacement: path.resolve(uiDir, 'dist/city') + '/$1' }, { find: 'lucide-react', replacement: resolveDependency('lucide-react') }, { find: /^radix-ui$/, replacement: resolveDependency('radix-ui') }, { find: '@', replacement: path.resolve(__dirname, './src') }, { find: '@bifrost/ui/communication', replacement: path.resolve(uiDir, 'dist/communication/index.js') }, { find: /^@bifrost\/ui\/frame$/, replacement: path.resolve(uiDir, 'dist/frame/index.js') }],
   },
   test: {
     // Bound jsdom concurrency so loaded CI workers do not time out healthy tests.
