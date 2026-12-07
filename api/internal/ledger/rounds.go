@@ -128,6 +128,11 @@ type RoundView struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Text  string `json:"text,omitempty"`
+	// Goals and Parent are the goals the round was stored as serving; a
+	// write no longer takes them (5-approvals/I41), and nothing computes
+	// from them. Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	Goals  []string `json:"goals"`
+	Parent string   `json:"parent,omitempty"`
 	// Included are the other lines' items the round takes in, each with
 	// its state read from its own line; they count in Rollup.
 	Included     []IncludedItem `json:"included"`
@@ -357,7 +362,7 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 		if v.Line != line || v.Kind != KindRound {
 			continue
 		}
-		out = append(out, RoundView{ID: id, Title: v.Title, Text: v.Text, Archived: v.Archived,
+		out = append(out, RoundView{ID: id, Title: v.Title, Text: v.Text, Goals: nonNil(v.Goals), Parent: v.Parent, Archived: v.Archived,
 			Included: []IncludedItem{}, PlannedStart: v.PlannedStart, Started: v.Started, Ended: v.Ended, DecidedBy: v.DecidedBy, Refs: nonNil(v.Refs),
 			Version: v.Version, ExpectedClose: v.ExpectedClose, ChangedAt: v.At, State: roundState(v.Entry, now), Items: []string{},
 			Outcomes: map[string]int{}, CarriedTo: map[string]int{}, Rollup: newRollup()})

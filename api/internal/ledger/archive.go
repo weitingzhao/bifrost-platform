@@ -15,6 +15,9 @@ import (
 
 // ArchivedView is what a line's page left out, kind by kind.
 type ArchivedView struct {
+	// Goals are the archived goals left out of the page's goals.
+	// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	Goals  IDCount `json:"goals"`
 	Rounds IDCount `json:"rounds"`
 	Items  IDCount `json:"items"`
 	// How says how to read them.
@@ -45,11 +48,20 @@ func boolParam(r *http.Request, k string) bool {
 }
 
 // folded is a line's page without what is archived or past: archived
-// rounds and items, and past rounds. What is left out is counted, with ids,
+// goals (deprecated, 5-approvals/I44), rounds and items, and past rounds. What is left out is counted, with ids,
 // in Archived.
 func folded(d LineDetail, latest map[string]Version) LineDetail {
-	a := &ArchivedView{Rounds: IDCount{IDs: []string{}}, Items: IDCount{IDs: []string{}},
+	a := &ArchivedView{Goals: IDCount{IDs: []string{}}, Rounds: IDCount{IDs: []string{}}, Items: IDCount{IDs: []string{}},
 		How: "read them without fold (get_ledger archived: true)"}
+	goals := []ItemView{}
+	for _, g := range d.Goals {
+		if g.Archived != "" {
+			a.Goals.add(g.ID)
+			continue
+		}
+		goals = append(goals, g)
+	}
+	d.Goals = goals
 	keep := func(in []ItemView) []ItemView {
 		out := []ItemView{}
 		for _, iv := range in {

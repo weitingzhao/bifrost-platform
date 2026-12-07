@@ -231,6 +231,10 @@ func TestTheLinePageConservesItemsAcrossTheGoalMigration(t *testing.T) {
 	}
 	after := page()
 	check("after", after)
+	// The deprecated goals list (5-approvals/I44) drops what MigrateGoals archived.
+	if len(before.Goals) == 0 || len(after.Goals) != 0 {
+		t.Fatalf("goals: %d before, %d after", len(before.Goals), len(after.Goals))
+	}
 	if after.Rollup.ItemsTotal != before.Rollup.ItemsTotal || after.Rollup.ItemsDelivered != before.Rollup.ItemsDelivered {
 		t.Fatalf("rollup moved: %+v -> %+v", before.Rollup, after.Rollup)
 	}

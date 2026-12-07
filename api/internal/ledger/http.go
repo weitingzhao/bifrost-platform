@@ -52,7 +52,10 @@ type Routes struct {
 // state, how many are done, its current round, Backlog and scorecard, and
 // whether the line is alive.
 type LineView struct {
-	ID             string         `json:"id"`
+	ID string `json:"id"`
+	// Goal is the title of the line's first goal, "" when it has none.
+	// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	Goal           string         `json:"goal"`
 	Counts         map[string]int `json:"counts"`
 	Unmeasured     int            `json:"unmeasured"`
 	Items          int            `json:"items"`
@@ -243,11 +246,14 @@ func headline(d LineDetail) *Headline {
 // StandardView is a standard of a line, with its version and, when it names
 // a reading, the number the platform gives for it now.
 type StandardView struct {
-	ID        string       `json:"id"`
-	Version   int          `json:"version"`
-	Title     string       `json:"title"`
-	Text      string       `json:"text"`
-	Measure   string       `json:"measure"`
+	ID      string `json:"id"`
+	Version int    `json:"version"`
+	Title   string `json:"title"`
+	Text    string `json:"text"`
+	Measure string `json:"measure"`
+	// Parent is the goal the standard was stored under, if any.
+	// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	Parent    string       `json:"parent,omitempty"`
 	ChangedAt time.Time    `json:"changed_at"`
 	Reading   *ReadingView `json:"reading,omitempty"`
 }
@@ -263,10 +269,13 @@ type ReadingView struct {
 
 // ItemView is an item of a line with its computed state.
 type ItemView struct {
-	ID         string   `json:"id"`
-	Kind       string   `json:"kind"`
-	Title      string   `json:"title"`
-	Text       string   `json:"text,omitempty"`
+	ID    string `json:"id"`
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+	Text  string `json:"text,omitempty"`
+	// Parent is the goal (or item) the entry was stored under, if any.
+	// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	Parent     string   `json:"parent,omitempty"`
 	Standards  []string `json:"standards"`
 	Work       []string `json:"work"`
 	Commits    []string `json:"commits"`
@@ -318,6 +327,9 @@ type ItemView struct {
 	// Implicit marks a verification read from an item's own standards and
 	// the audit's conclusion on it (id <item>/V), not written.
 	Implicit bool `json:"implicit,omitempty"`
+	// Rollup sums the items under a goal (through their stored parents);
+	// goals only. Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	Rollup *Rollup `json:"rollup,omitempty"`
 	State
 }
 
@@ -358,6 +370,13 @@ type Rollup struct {
 	ByState          map[string]int `json:"by_state"`
 	CommitsDone      int            `json:"commits_done"`
 	CommitsTotal     int            `json:"commits_total"`
+	// InRounds and Backlog split a goal's items (goals only) by whether the
+	// item names a round of its line now: the two ItemsDelivered and
+	// ItemsTotal add up to the goal's. Backlog.IDs are its open items (not
+	// ok) naming no round (10-cockpit/I40).
+	// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	InRounds *Split       `json:"in_rounds,omitempty"`
+	Backlog  *GoalBacklog `json:"backlog,omitempty"`
 	// PercentDone is ItemsDone over done, open and not started items in
 	// percent, one decimal, by RollupRule; nil when there are none. Items
 	// that nothing measures (measured_by none or self) are left out.
@@ -486,7 +505,14 @@ type RefView struct {
 
 // LineDetail is one line's page.
 type LineDetail struct {
-	ID        string         `json:"id"`
+	ID string `json:"id"`
+	// Goals are the line's goals as stored, each with its Rollup (with
+	// in_rounds and backlog) summed from its items' stored parents; Goal is
+	// the first one's title. A goal archived by MigrateGoals drops out of
+	// Goals; that is expected.
+	// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	Goals     []ItemView     `json:"goals"`
+	Goal      string         `json:"goal"`
 	Standards []StandardView `json:"standards"`
 	// Items are the open items (and notes); done ones are folded into Done.
 	Items []ItemView `json:"items"`
@@ -741,8 +767,72 @@ func (rt Routes) liveness(ctx context.Context, line string, latest map[string]Ve
 	return l
 }
 
+// Split counts part of a goal's items.
+// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+type Split struct {
+	ItemsDelivered int `json:"items_delivered"`
+	ItemsTotal     int `json:"items_total"`
+}
+
+// GoalBacklog is a goal's items naming no round: all of them counted as a
+// Split, and Count open ones (not ok; dropped, handed out and decided items
+// are summed nowhere) with their IDs, in id order.
+// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+type GoalBacklog struct {
+	Split
+	Count int      `json:"count"`
+	IDs   []string `json:"ids"`
+}
+
+// split counts a goal's item in InRounds or Backlog, by the round the item
+// names now.
+func (r *Rollup) split(iv ItemView, round string) {
+	if r.InRounds == nil {
+		r.InRounds, r.Backlog = &Split{}, &GoalBacklog{IDs: []string{}}
+	}
+	s := r.InRounds
+	if round == "" {
+		s = &r.Backlog.Split
+		if iv.Status != StateOK {
+			r.Backlog.Count++
+			r.Backlog.IDs = append(r.Backlog.IDs, iv.ID)
+		}
+	}
+	s.ItemsTotal++
+	if iv.Delivery != nil && iv.Delivery.Delivered {
+		s.ItemsDelivered++
+	}
+}
+
+// goalOf is the goal of the line an entry sits under, following stored
+// parents (bounded, so a cycle ends), or "" when none.
+// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+func goalOf(id, line string, latest map[string]Version) string {
+	for range 32 {
+		v, ok := latest[id]
+		if !ok || v.Parent == "" {
+			return ""
+		}
+		p, ok := latest[v.Parent]
+		if !ok || p.Line != line {
+			return ""
+		}
+		if p.Kind == KindGoal {
+			return p.ID
+		}
+		id = p.ID
+	}
+	return ""
+}
+
+// migratedGoal says a goal was archived by MigrateGoals: it is left out of
+// the line page's goals.
+func migratedGoal(v Version) bool {
+	return v.Kind == KindGoal && strings.HasPrefix(v.Archived, goalArchivedPrefix)
+}
+
 func (rt Routes) detail(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) LineDetail {
-	d := LineDetail{ID: line, WindowDays: rt.Evidence.WindowDays, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
+	d := LineDetail{ID: line, WindowDays: rt.Evidence.WindowDays, Goals: []ItemView{}, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
 		Decided: []ItemView{}, HandedOut: []ItemView{}, HandedIn: []ItemView{}, Refs: []RefView{}, Verifications: []ItemView{}, ComputedAt: time.Now().UTC()}
 	ids := make([]string, 0)
 	for id, v := range latest {
@@ -755,20 +845,26 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	deliveries := map[string]*Delivery{}
 	ends := roundEnds(line, latest)
 	readings := map[string]*ReadingView{}
-	total := newRollup()
+	total, byGoal := newRollup(), map[string]*Rollup{}
 	tally := func(iv ItemView) {
-		if iv.Kind == KindItem {
-			total.add(iv)
+		if iv.Kind != KindItem {
+			return
+		}
+		total.add(iv)
+		if g := goalOf(iv.ID, line, latest); g != "" {
+			if byGoal[g] == nil {
+				byGoal[g] = newRollup()
+			}
+			byGoal[g].add(iv)
+			byGoal[g].split(iv, latest[iv.ID].Round)
 		}
 	}
 	for _, id := range ids {
 		v := latest[id]
-		// Goals are gone from reads (5-approvals/I41); their stored
-		// versions stay in the history.
-		if v.Kind == KindGoal {
+		if migratedGoal(v) {
 			continue
 		}
-		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Superseded: v.Superseded, Dropped: v.Dropped,
+		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Superseded: v.Superseded, Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
 			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy, More: v.More, Archived: v.Archived}
 		if v.Archived != "" {
@@ -783,13 +879,20 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		switch v.Kind {
 		case KindStandard:
 			d.Standards = append(d.Standards, StandardView{ID: v.ID, Version: v.Version, Title: v.Title, Text: v.Text, Measure: v.Measure,
-				ChangedAt: v.At, Reading: rt.reading(ctx, v.Reading)})
+				Parent: v.Parent, ChangedAt: v.At, Reading: rt.reading(ctx, v.Reading)})
 			continue
 		case KindRound:
 			continue
 		case KindVerification:
 			iv.Verifies, iv.How, iv.After, iv.Owner, iv.FixedBy = v.Verifies, v.How, v.After, v.Owner, v.FixedBy
 			checks = append(checks, iv) // after the items, whose deliveries it reads
+			continue
+		case KindGoal:
+			iv.State = State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
+			d.Goals = append(d.Goals, iv)
+			if d.Goal == "" {
+				d.Goal = v.Title
+			}
 			continue
 		}
 		iv.State = rt.state(ctx, v.Entry, commits)
@@ -862,6 +965,17 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	d.Done.Recent = append(d.Done.Recent, done...)
 	total.finish()
 	d.Rollup = *total
+	for i, g := range d.Goals {
+		r := byGoal[g.ID]
+		if r == nil {
+			r = newRollup()
+		}
+		if r.InRounds == nil {
+			r.InRounds, r.Backlog = &Split{}, &GoalBacklog{IDs: []string{}}
+		}
+		r.finish()
+		d.Goals[i].Rollup = r
+	}
 	d.Rounds, d.Candidates = rounds(line, latest, every, d.ComputedAt)
 	d.Verifying = verifyingOf(every, latest)
 	rt.include(ctx, d.Rounds, latest, commits, readings)
@@ -997,7 +1111,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	acc := Acceptance{}
 	for i, line := range names {
 		d := details[i]
-		lv := LineView{ID: line, CurrentRound: d.CurrentRound, Backlog: d.Backlog, Scorecard: d.Scorecard, Notices: d.Notices, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup, Debt: debt.count(line),
+		lv := LineView{ID: line, Goal: d.Goal, CurrentRound: d.CurrentRound, Backlog: d.Backlog, Scorecard: d.Scorecard, Notices: d.Notices, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup, Debt: debt.count(line),
 			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}, Acceptance: newAcceptance()}
 		for _, it := range d.Done.every {
 			lv.Acceptance.add(it)
@@ -1044,7 +1158,7 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := rt.detail(r.Context(), line, latest, all, commits)
-	if len(d.Standards)+len(d.Items)+d.Done.Count+len(d.Decided)+len(d.HandedOut)+len(d.HandedIn) == 0 {
+	if len(d.Goals)+len(d.Standards)+len(d.Items)+d.Done.Count+len(d.Decided)+len(d.HandedOut)+len(d.HandedIn) == 0 {
 		rt.Host.JSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "no entries for line " + line})
 		return
 	}

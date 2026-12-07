@@ -154,4 +154,11 @@ func TestNoImplicitRoundForAGoal(t *testing.T) {
 	if rs, cand := rounds("l", latest, items, now); len(rs) != 1 || rs[0].ID != "l/R1" || len(cand) != 1 {
 		t.Fatalf("written round: %+v %+v", rs, cand)
 	}
+	// Its stored parent and goals are still read, deprecated (5-approvals/I44).
+	r := latest["l/R1"]
+	r.Goals = []string{"l/G1"}
+	latest["l/R1"] = r
+	if rs, _ := rounds("l", latest, items, now); rs[0].Parent != "l/G1" || len(rs[0].Goals) != 1 || rs[0].Goals[0] != "l/G1" {
+		t.Fatalf("stored parent and goals: %+v", rs[0])
+	}
 }
