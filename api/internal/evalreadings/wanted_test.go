@@ -31,6 +31,11 @@ func TestRunsStep(t *testing.T) {
 	if !runsStep(withWanted(bg, map[string]bool{"line_unknown_share": true}), "line_ci") {
 		t.Fatal("line_unknown_share needs line_ci")
 	}
+	// line_wall_blocks is summed from this step's wall_blocks (STG 12-07
+	// read it by name and got no row).
+	if !runsStep(withWanted(bg, map[string]bool{"line_wall_blocks": true}), "wall_blocks") {
+		t.Fatal("line_wall_blocks needs wall_blocks")
+	}
 	if !runsStep(withWanted(bg, map[string]bool{"lane_commits": true}), "lane") {
 		t.Fatal("lane_commits needs lane")
 	}
