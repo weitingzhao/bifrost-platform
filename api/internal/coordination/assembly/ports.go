@@ -30,6 +30,7 @@ var CoordReadRecipientMail = coord.ReadRecipientMail
 type CoordRoster = coord.Roster
 type CoordRosterAt = coord.RosterAt
 type CoordRosterRef = coord.RosterRef
+type CoordLineMates = coord.LineMates
 type CoordSuccessionReader = coord.SuccessionReader
 
 type CoordActivity = coord.Activity

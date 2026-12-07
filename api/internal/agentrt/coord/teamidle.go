@@ -270,7 +270,7 @@ func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activi
 		if err != nil {
 			return err
 		}
-		tasks = TasksOf(ls, now, succ)
+		tasks = TasksOf(ls, now, succ, nil)
 		if asks, err = openAsks(ctx, tx, now.Add(-askLookBack)); err != nil {
 			return err
 		}

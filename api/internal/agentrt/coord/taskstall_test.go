@@ -107,7 +107,7 @@ func TestATakersStatusKeepsItsTaskWaitingNotStalled(t *testing.T) {
 		{id: "m_o", from: "thread:local_s", to: "thread:local_t", at: ago(100), typ: "status", taskID: "m_t"},
 		{id: "m_w", from: "thread:local_t", to: "thread:local_s", at: ago(90), typ: "status", taskID: "m_t"},
 	}
-	tasks := TasksOf(ls, now, nil)
+	tasks := TasksOf(ls, now, nil, nil)
 	if len(tasks) != 1 || tasks[0].StatusAt == nil || !tasks[0].StatusAt.Equal(ago(90)) {
 		t.Fatalf("the taker's status: %+v", tasks)
 	}
@@ -125,7 +125,7 @@ func TestATakersStatusKeepsItsTaskWaitingNotStalled(t *testing.T) {
 		t.Fatalf("a status older than TaskWaitFor: %+v, want stalled", s)
 	}
 	ls[2].from = "thread:local_x"
-	if got := TasksOf(ls, now, nil); got[0].StatusAt != nil {
+	if got := TasksOf(ls, now, nil, nil); got[0].StatusAt != nil {
 		t.Fatalf("another thread's status counted: %+v", got[0])
 	}
 }

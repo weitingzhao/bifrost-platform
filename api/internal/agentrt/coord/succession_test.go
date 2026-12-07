@@ -57,10 +57,10 @@ func TestASeatsPresentThreadAnswersForItsTasks(t *testing.T) {
 		{id: "m_3", from: newSender, to: newTaker, at: t0.Add(2 * time.Minute), typ: "note", taskID: "m_1", verdict: "accepted"},
 	}
 	succ := Successors{oldSender: newSender, oldTaker: newTaker}
-	if got := TasksOf(ls, t0.Add(time.Hour), succ)[0]; got.State != "accepted" || got.Delivery != "m_2" {
+	if got := TasksOf(ls, t0.Add(time.Hour), succ, nil)[0]; got.State != "accepted" || got.Delivery != "m_2" {
 		t.Fatalf("with the successions: %+v", got)
 	}
-	if got := TasksOf(ls, t0.Add(time.Hour), nil)[0]; got.State != "queued" {
+	if got := TasksOf(ls, t0.Add(time.Hour), nil, nil)[0]; got.State != "queued" {
 		t.Fatalf("without: %+v", got)
 	}
 }

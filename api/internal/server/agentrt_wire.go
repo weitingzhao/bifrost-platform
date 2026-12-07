@@ -157,8 +157,16 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		// read from the roster's history on Gitea (coord.SuccessionReader).
 		seatNow, sitting := doc.SittingNow()
 		ro.Successors = s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: seatNow, Sitting: sitting})
-		ro.DeskOwners = map[string]string{}
+		ro.DeskOwners, ro.LineMates = map[string]string{}, coordassembly.CoordLineMates{}
 		for _, st := range doc.Seats {
+			// A line's threads, as the ledger's writers (ledger.WritableLines):
+			// who sits a seat, and a temporary visit for the seat it works for.
+			if st.Thread != "" && st.Ended == "" && st.Via != "liaison" {
+				ro.LineMates[st.Thread] = append(ro.LineMates[st.Thread], st.Seat)
+				if st.Kind == "temporary" && st.WorksFor != "" {
+					ro.LineMates[st.Thread] = append(ro.LineMates[st.Thread], st.WorksFor)
+				}
+			}
 			if st.Harness == "script" && st.Ended == "" && st.Thread != "" && ro.Addresses[st.WorksFor] != "" {
 				ro.DeskOwners[st.Thread] = ro.Addresses[st.WorksFor]
 			}

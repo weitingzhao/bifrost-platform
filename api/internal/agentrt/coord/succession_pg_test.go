@@ -64,12 +64,12 @@ func TestASeatsPresentThreadReadsAndAnswersForTheOldPG(t *testing.T) {
 	ok(t, err)
 	_, err = coord.SendMessage(ctx, db, cur, sender.Actor, "note", verdict, "")
 	ok(t, err)
-	tasks, err := coord.ReadTasks(ctx, db, cur.Actor, false, time.Now(), succ)
+	tasks, err := coord.ReadTasks(ctx, db, cur.Actor, false, time.Now(), succ, nil)
 	ok(t, err)
 	if len(tasks) != 1 || tasks[0].ID != taskID || tasks[0].State != "accepted" {
 		t.Fatalf("B's tasks: %+v", tasks)
 	}
-	tasks, err = coord.ReadTasks(ctx, db, old.Actor, false, time.Now(), nil)
+	tasks, err = coord.ReadTasks(ctx, db, old.Actor, false, time.Now(), nil, nil)
 	ok(t, err)
 	if len(tasks) != 1 || tasks[0].State != "delivered" {
 		t.Fatalf("A's tasks with no succession: %+v", tasks)

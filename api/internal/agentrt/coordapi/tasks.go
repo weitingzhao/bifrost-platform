@@ -41,7 +41,7 @@ func (rt Routes) HandleTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	actor = ro.Successors.Of(actor)
-	tasks, err := coord.ReadTasks(r.Context(), rt.Host.DB(), actor, state != "all", now, ro.Successors)
+	tasks, err := coord.ReadTasks(r.Context(), rt.Host.DB(), actor, state != "all", now, ro.Successors, ro.LineMates)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
@@ -84,5 +84,5 @@ func (rt Routes) HandleTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"for": actor, "tasks": tasks, "read_at": now.UTC().Format(time.RFC3339), "signs_read": signs,
 		"stall_after_minutes": int(coord.TaskStallAfter / time.Minute),
-		"note":                "a task's state is read from the letters about it: queued (not read), claimed (read), delivered (a letter of its receiver names it in task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery, closing a task read but not to be delivered), expired (past need_by, not read). An open task's stall says whether its taker (the thread that sits its seat now) is working, a sign of life (a heartbeat, a letter read or sent, a commit) within stall_after_minutes, or stalled, quiet that long; state=stalled keeps the tasks for sent whose taker is stalled. position is the place in the receiver's queue: priority, then age. Texts are masked for secrets"})
+		"note":                "a task's state is read from the letters about it: queued (not read), claimed (read), delivered (a letter of its receiver names it in task_id), accepted or returned (its sender's verdict, from any thread of the sender's line: a seat it sits or a temporary visit working for it), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery, closing a task read but not to be delivered), expired (past need_by, not read). An open task's stall says whether its taker (the thread that sits its seat now) is working, a sign of life (a heartbeat, a letter read or sent, a commit) within stall_after_minutes, or stalled, quiet that long; state=stalled keeps the tasks for sent whose taker is stalled. position is the place in the receiver's queue: priority, then age. Texts are masked for secrets"})
 }

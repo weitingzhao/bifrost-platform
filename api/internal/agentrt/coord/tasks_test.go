@@ -36,7 +36,7 @@ func TestTaskStatesAreReadFromTheLettersAboutThem(t *testing.T) {
 		{id: id(13), from: desk, to: line, at: at(15), typ: "note", taskID: id(4), verdict: "accepted"}, // the receiver cannot accept
 	}
 	got := map[string]Task{}
-	for _, tk := range TasksOf(ls, t0.Add(time.Hour), nil) {
+	for _, tk := range TasksOf(ls, t0.Add(time.Hour), nil, nil) {
 		got[tk.ID] = tk
 	}
 	want := []struct {
@@ -74,7 +74,7 @@ func TestAClaimedTaskPastItsNeedByIsOverdue(t *testing.T) {
 		{id: "m_01M8WZ3TEC5HPQCHK0RC0MXCXB", from: "thread:local_a", to: "thread:local_b", at: t0, readAt: &r, typ: "task",
 			spec: &TaskSpec{Task: "t", Repo: "r", Acceptance: "a"}},
 	}
-	ts := TasksOf(ls, t0.Add(time.Hour), nil)
+	ts := TasksOf(ls, t0.Add(time.Hour), nil, nil)
 	if !ts[0].Overdue || ts[1].Overdue {
 		t.Errorf("overdue %v %v, want true false", ts[0].Overdue, ts[1].Overdue)
 	}
@@ -99,7 +99,7 @@ func TestASenderWithdrawsAReadTaskBeforeADelivery(t *testing.T) {
 		{id: id(5), from: b, to: a, at: t0.Add(6 * time.Minute), typ: "deliver", taskID: id(2)},
 		{id: id(6), from: a, to: b, at: t0.Add(7 * time.Minute), typ: "note", taskID: id(2), verdict: "withdrawn"},
 	}
-	ts := TasksOf(ls, t0.Add(time.Hour), nil)
+	ts := TasksOf(ls, t0.Add(time.Hour), nil, nil)
 	if ts[0].State != "withdrawn" || ts[0].Overdue || ts[0].WaitedSeconds != 300 {
 		t.Errorf("withdrawn by its sender: state %q overdue %v waited %d, want withdrawn false 300", ts[0].State, ts[0].Overdue, ts[0].WaitedSeconds)
 	}
@@ -135,7 +135,7 @@ func TestTaskCostIsItsDeliverLettersCost(t *testing.T) {
 		{id: c, from: line, to: desk, at: at(6), typ: "task", spec: spec},
 	}
 	got := map[string]Task{}
-	for _, tk := range TasksOf(ls, at(10), nil) {
+	for _, tk := range TasksOf(ls, at(10), nil, nil) {
 		got[tk.ID] = tk
 	}
 	if got[a].Cost != "45 min, Owner 0" {
@@ -163,7 +163,7 @@ func TestAReceiversStatusLetterDoesNotDeliver(t *testing.T) {
 		{id: id, from: line, to: desk, at: t0, readAt: &t0, typ: "task", spec: &TaskSpec{Task: "t", Repo: "r", Acceptance: "a"}},
 		{id: "m_01M8WZ3TEC5HPQCHK0RC0MXCXB", from: desk, to: line, at: t0.Add(time.Minute), typ: "status", taskID: id},
 	}
-	tk := TasksOf(ls, t0.Add(time.Hour), nil)[0]
+	tk := TasksOf(ls, t0.Add(time.Hour), nil, nil)[0]
 	if tk.State != "claimed" || tk.Delivery != "" {
 		t.Fatalf("a status letter delivered the task: state %q delivery %q", tk.State, tk.Delivery)
 	}
@@ -189,7 +189,7 @@ func TestTheReceiverNamesTheTasksExecutor(t *testing.T) {
 		{id: "m_01M92Y7E3NE4G3D1AQG0PRMK03", from: desk, to: line, at: t0.Add(3 * time.Minute), typ: "deliver", taskID: b},
 		{id: "m_01M92Y7E3NE4G3D1AQG0PRMK04", from: desk, to: line, at: t0.Add(4 * time.Minute), typ: "status", taskID: b, executor: codex},
 	}
-	tasks := TasksOf(ls, t0.Add(time.Hour), nil)
+	tasks := TasksOf(ls, t0.Add(time.Hour), nil, nil)
 	if tasks[0].Executor != codex || tasks[0].State != "claimed" {
 		t.Fatalf("the desk named the executor in reply to the order: %+v", tasks[0])
 	}

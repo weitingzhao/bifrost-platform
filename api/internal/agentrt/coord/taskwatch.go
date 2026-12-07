@@ -61,7 +61,7 @@ func FlagOverdueTasks(ctx context.Context, db eventlog.DB, now time.Time) (int, 
 		if err != nil {
 			return err
 		}
-		for _, t := range OverdueTasks(TasksOf(ls, now, nil)) {
+		for _, t := range OverdueTasks(TasksOf(ls, now, nil, nil)) {
 			stream := "taskwatch:" + t.ID + ":" + t.Reason
 			if err := eventlog.LockStream(ctx, tx, stream); err != nil {
 				return err

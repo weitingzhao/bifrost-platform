@@ -14,8 +14,10 @@ package coord
 //	           sender closes a task its receiver read but will not deliver
 //	expired    past need_by and still not read
 //
-// A later letter of its sender naming it in task_id with a priority changes
-// its priority while it is queued. A letter of its receiver naming it (in
+// Its sender's word (verdict, priority) may come from any thread of the
+// sender's line: the seats it sits, a temporary visit for the seat it works
+// for (LineMates, from the roster). A later letter of its sender naming it
+// in task_id with a priority changes its priority while it is queued. A letter of its receiver naming it (in
 // task_id, or in reply_to as the work desk's "taken" note does) with an
 // executor names the thread doing the work (a Codex run the desk started);
 // OpenTasksExecutedBy reads it back for the ledger's seat check (LAW-5). Expiry and overdue are read against the
@@ -164,26 +166,26 @@ func parseTaskLetter(l *taskLetter, body []byte) {
 // succ are the seats' successions (Roster.Successors): the tasks of the
 // threads whose seats actor sits now are its tasks too, and a letter of a
 // seat's present thread acts for the thread that sent or took the task.
-func ReadTasks(ctx context.Context, db eventlog.DB, actor string, open bool, now time.Time, succ Successors) ([]Task, error) {
+// mates (Roster.LineMates) are the threads that share a line: their letters
+// are read too, so a verdict one of them gives on a task actor sent counts
+// (TasksOf), while the tasks listed stay actor's own.
+func ReadTasks(ctx context.Context, db eventlog.DB, actor string, open bool, now time.Time, succ Successors, mates LineMates) ([]Task, error) {
 	if writer.KindOf(actor) == "" {
 		return nil, eventlog.Invalid("%q is not an actor name", actor)
 	}
 	var ls []taskLetter
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		var err error
-		ls, err = readTaskLetters(ctx, tx, append([]string{actor}, succ.Predecessors(actor)...), now.Add(-TaskWindow))
+		ls, err = readTaskLetters(ctx, tx, append(append([]string{actor}, succ.Predecessors(actor)...), mates.Peers(actor)...), now.Add(-TaskWindow))
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	tasks := TasksOf(ls, now, succ)
-	if !open {
-		return tasks, nil
-	}
-	out := tasks[:0]
-	for _, t := range tasks {
-		if t.Open() {
+	var out []Task
+	for _, t := range TasksOf(ls, now, succ, mates) {
+		// A mate's letters were read for its verdicts: its own tasks are not actor's.
+		if (succ.Same(t.From, actor) || succ.Same(t.To, actor)) && (!open || t.Open()) {
 			out = append(out, t)
 		}
 	}
@@ -222,8 +224,13 @@ func readTaskLetters(ctx context.Context, tx pgx.Tx, actors []string, since time
 }
 
 // TasksOf reads the tasks out of letters given oldest first; a letter from
-// a seat's present thread counts as from the thread it succeeded (succ.Same).
-func TasksOf(ls []taskLetter, now time.Time, succ Successors) []Task {
+// a seat's present thread counts as from the thread it succeeded (succ.Same),
+// and the sender's word on a task (verdict, priority) may come from any
+// thread that shares its line (mates; nil: the sender's own thread only).
+func TasksOf(ls []taskLetter, now time.Time, succ Successors, mates LineMates) []Task {
+	bySender := func(from string, t *Task) bool {
+		return succ.Same(from, t.From) || mates.Share(succ.Of(from), succ.Of(t.From))
+	}
 	var tasks []Task
 	at := map[string]int{}
 	for _, l := range ls {
@@ -270,17 +277,17 @@ func TasksOf(ls []taskLetter, now time.Time, succ Successors) []Task {
 		// naming the task (progress, the executor it handed it to) leaves it claimed.
 		case succ.Same(l.from, t.To) && l.typ == "deliver" && t.Delivery == "" && t.VerdictAt == nil:
 			t.Delivery, t.DeliveredAt = l.id, &l.at
-		case succ.Same(l.from, t.From) && l.verdict == "cancelled" && t.Delivery == "" && t.VerdictAt == nil:
+		case bySender(l.from, t) && l.verdict == "cancelled" && t.Delivery == "" && t.VerdictAt == nil:
 			if t.ReadAt != nil && t.ReadAt.Before(l.at) {
 				t.CancelLate = true
 				continue
 			}
 			t.Verdict, t.VerdictAt = "cancelled", &l.at
-		case succ.Same(l.from, t.From) && l.verdict == "withdrawn" && t.Delivery == "" && t.VerdictAt == nil:
+		case bySender(l.from, t) && l.verdict == "withdrawn" && t.Delivery == "" && t.VerdictAt == nil:
 			t.Verdict, t.VerdictAt = "withdrawn", &l.at
-		case succ.Same(l.from, t.From) && (l.verdict == "accepted" || l.verdict == "returned") && t.Delivery != "" && t.VerdictAt == nil:
+		case bySender(l.from, t) && (l.verdict == "accepted" || l.verdict == "returned") && t.Delivery != "" && t.VerdictAt == nil:
 			t.Verdict, t.VerdictAt = l.verdict, &l.at
-		case succ.Same(l.from, t.From) && l.priority != "" && t.Delivery == "" && t.VerdictAt == nil && (t.ReadAt == nil || l.at.Before(*t.ReadAt)):
+		case bySender(l.from, t) && l.priority != "" && t.Delivery == "" && t.VerdictAt == nil && (t.ReadAt == nil || l.at.Before(*t.ReadAt)):
 			if _, ok := priorityRank[l.priority]; ok {
 				t.Priority = l.priority
 			}
@@ -389,7 +396,7 @@ func OpenTasksExecutedBy(ctx context.Context, db eventlog.DB, thread string, now
 	}
 	seen := map[string]bool{}
 	var out []string
-	for _, t := range TasksOf(ls, now, nil) {
+	for _, t := range TasksOf(ls, now, nil, nil) {
 		if t.Open() && t.Executor == thread && !seen[t.From] {
 			seen[t.From] = true
 			out = append(out, t.From)

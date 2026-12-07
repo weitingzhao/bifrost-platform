@@ -124,6 +124,10 @@ type Roster struct {
 	// that sits its seats now (Succession): mail to one goes on, and the
 	// present thread reads its unread mail and answers for its tasks.
 	Successors Successors
+	// LineMates are the lines each thread sits for (its seats, and the seat
+	// a temporary visit works for), by actor id: a task's sender's word may
+	// come from any thread of its line (TasksOf).
+	LineMates LineMates
 	// DeskOwners are the script mailboxes (a roster row with harness script,
 	// such as the work desk) each to the thread of the seat it works for: a
 	// script takes orders and answers no ask, so an ask to it goes there.

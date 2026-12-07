@@ -193,7 +193,7 @@ func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, co
 		if err != nil {
 			return err
 		}
-		tasks = TasksOf(ls, now, succ)
+		tasks = TasksOf(ls, now, succ, nil)
 		waits, err = readWaits(ctx, tx, commits, now)
 		return err
 	}); err != nil {
