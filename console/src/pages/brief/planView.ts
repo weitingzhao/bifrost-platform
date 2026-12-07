@@ -122,7 +122,7 @@ export const daysOf = (d: LedgerDay[] | undefined): PlanDay[] =>
 
 /** The numbers on the first screen: the scope, then in progress (overdue among them), waiting (on the Owner among
  *  them; null when the platform's cards and questions were not read) and not started. Standards sit below. */
-export type PlanTiles = { scope: number; inProgress: number; overdue: number; waiting: number; waitingOnYou: number | null; notStarted: number; standardsMet: number; standards: number }
+export type PlanTiles = { scope: number; inProgress: number; overdue: number; waiting: number; waitingOnYou: number | null; notStarted: number; standards: number }
 
 /** One of the line's goals, with how many items sit under it and the address that shows only those. */
 export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string; /** The ledger reads it closed or archived: it goes under Earlier, never judged by the page. */ closed?: boolean }
@@ -141,7 +141,7 @@ export type PlanMeasure = { id: PlanMeasureId; label: string; value: string; sub
 /** A goal as the plan's next layer (§六): its share of the plan's items, its own bar and landed commits, how many of
  *  its open items are stuck (waiting, overdue, failed) and how many wait on the Owner. The row of items under no goal
  *  has id "no goal" and no address. */
-export type PlanGoalRow = { id: string; title: string; href: string | null; items: number; share: number; bar: PlanBar; stuck: number; onOwner: number; round?: string; closed?: boolean }
+export type PlanGoalRow = { id: string; title: string; href: string | null; items: number; share: number; bar: PlanBar; /** The goal rollup's boundary, warn and fail; null: no rollup served. */ stuck: number | null; onOwner: number; round?: string; closed?: boolean }
 
 /** What the plan depends on and what depends on it (§六 3), from the ledger's own fields. */
 export type PlanDeps = {
@@ -296,11 +296,12 @@ export type MovingFacts = {
    *  ledger serves no stay of it in that round. Absent: not a past round's item. */
   left?: { outcome: string; to: string | null } | null
 }
-/** A round's delivery as the ledger counts it (I37): items_delivered of items_total, the ids not delivered (left_ids,
- *  full ids), ready_to_close, and every item in it now with its delivery; null numbers: the rollup does not serve them. */
 /** An item the rollup leaves undelivered (left_ids), with what the ledger serves of it; null: not served. */
 export type LeftItem = { id: string; title: string | null; delivery: { delivered: boolean; delivered_at?: string; why?: string } | null; until: string | null; waitingOn: string | null }
-export type RoundDelivery = { delivered: number | null; total: number | null; left: string[]; ready: boolean | null; members: MovingFacts[] }
+/** A round's delivery as the ledger counts it (I37): items_delivered of items_total, percent_delivered, the ids not
+ *  delivered (left_ids, full ids), ready_to_close, the items not read yet (items_unread: while any is, the page says
+ *  reading, I41), and every item in it now with its delivery; null numbers: the rollup does not serve them. */
+export type RoundDelivery = { delivered: number | null; total: number | null; pct?: number | null; unread?: number; left: string[]; ready: boolean | null; members: MovingFacts[] }
 export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Each item in movedBy, as served. */ facts?: MovingFacts[]; /** Items whose standards name it, open first. */ movedBy?: string[]; /** Of those, the ones the ledger reads closed. */ closedBy?: string[]; /** The standard's expected date and the round it was put off to (the ledger's, when written). */ expectedBy?: string | null; deferredTo?: string | null }
 export type PlanVerifying = { id: string; title: string; round: string | null; shippedAt: string | null; verifyDue: string | null; reason: string; standards: string[]; /** Past verify_due with its standard unmet: the ledger reads it warn. */ warn: boolean }
 
@@ -367,6 +368,3 @@ export const daysText = (days: PlanDay[]): string =>
   `By day (commits reached PROD / items done / versions written): ${days.map(d => `${d.day.slice(5)} ${d.commits}/${d.done}/${d.written}`).join(' · ')}`
 
 
-/** The share of the commits the items name that have reached PROD, whole percent: the second number beside the done
- *  share, so an item most of whose work is live does not read as nothing (2026-12-05, UI chief of staff). */
-export const landedPercent = (c: { done: number; total: number }): number => (c.total > 0 ? Math.round((c.done / c.total) * 100) : 0)

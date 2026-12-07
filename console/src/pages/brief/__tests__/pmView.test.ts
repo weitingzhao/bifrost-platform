@@ -109,11 +109,27 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     expect(k.main.value).toBe('1 of 3')
     expect(k.table!.rows.find(r => r.id === 'i-I12')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I12 item I12', '2 of 3 commits live · 1 on main'])
   })
-  // The number is the rollup's, not a count of the rows: a rollup that reads otherwise wins.
+  // The number is the rollup's, not a count of the rows: a rollup that reads otherwise wins. I41 (LANE-FE-NO-COUNT):
+  // the share is the rollup's percent_delivered too; a rollup that serves none shows no share, never one divided here.
   it('takes the number from the round\'s rollup, not by counting its rows', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { rollup: { items_delivered: 2, items_total: 4, left_ids: [`${L}/I12`, `${L}/I21`] } })
+    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '2 of 4', unit: 'on PROD' })
+    Object.assign(l.rounds![1], { rollup: { items_delivered: 2, items_total: 4, percent_delivered: 50, left_ids: [`${L}/I12`, `${L}/I21`] } })
     expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '2 of 4', unit: 'on PROD', pct: '50%' })
+  })
+  // I41, PROD 2026-12-06 19:53 CT: a round read 4 of 6 while the ledger had not read two items' commits yet, then 6 of 6.
+  // While the rollup says items_unread > 0 the card says reading, not a number that is about to change.
+  it('says reading while the round\'s rollup has items not read yet', () => {
+    const l = base(served())
+    Object.assign(l.rounds![1], { rollup: { items_delivered: 1, items_total: 3, percent_delivered: 33.3, items_unread: 2, left_ids: [`${L}/I12`, `${L}/I21`] } })
+    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: 'reading', unit: 'on PROD: 2 items not read yet' })
+  })
+  // Negative control: items_unread 0 reads the number.
+  it('reads the number when the rollup has read every item', () => {
+    const l = base(served())
+    Object.assign(l.rounds![1], { rollup: { items_delivered: 1, items_total: 3, percent_delivered: 33.3, items_unread: 0, left_ids: [`${L}/I12`, `${L}/I21`] } })
+    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
   })
   // Control: no rollup served, so no number is made up from the rows.
   it('says not measured when the round serves no rollup', () => {
@@ -128,7 +144,7 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
   it('reads a scheduled round\'s delivery from its rollup', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, planned_start: '2026-12-07T00:00:00Z' })
-    const k = byId(cards(l), 'plan-conclusion')
+    const k = byId(cards(l, 'R2'), 'plan-conclusion')
     expect(k.main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
     expect(k.foot![0]).toBe('3 items in R2')
   })
@@ -136,15 +152,27 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, planned_start: '2026-12-07T00:00:00Z' })
     setItem(l, 'I12', { delivery: { delivered: false, why: 'not delivered yet: 5-approvals/I3' } })
-    const t = byId(cards(l), 'plan-conclusion').table!
+    const t = byId(cards(l, 'R2'), 'plan-conclusion').table!
     expect(t.rows.find(r => r.id === 'i-I12')!.cells.slice(1).map(x => x.text)).toEqual(['I12 item I12', 'waits on 5-approvals/I3', 'Dec 6'])
     expect(t.rows.find(r => r.id === 'i-I21')!.cells[1].text).toBe('I21 item I21')
   })
   // Control: the same round with no rollup served is not measured, not counted from its rows.
+  // I42 (ui-design m_01M973NHT5): goal= with no round= lands on the round going on; with none going on, the goal whole,
+  // never a scheduled round the reader did not pick. 2026-12-06 17:10 CT PROD G1 opened on its scheduled round.
+  it('opens the goal whole, not a scheduled round, when no round is going on and none is named', () => {
+    const l = base(served())
+    Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, planned_start: '2026-12-07T00:00:00Z' })
+    expect(view(l).scope).toEqual({ label: 'Showing G2 · whole goal: no round going on · 4 items', where: 'G2' })
+    expect(view(l, 'R2').scope!.where).toBe('G2 › R2')
+  })
+  // Negative control: a round going on is where the page lands.
+  it('opens the round going on when none is named', () => {
+    expect(view(base(served())).scope!.label).toBe('Showing G2 › R2 · the round going on · 3 items')
+  })
   it('says a scheduled round with no rollup is not measured', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, rollup: null })
-    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: 'not measured', unit: 'on PROD: the round serves no rollup' })
+    expect(byId(cards(l, 'R2'), 'plan-conclusion').main).toEqual({ value: 'not measured', unit: 'on PROD: the round serves no rollup' })
   })
   // Task m_01M96ZKZWB: under "not delivered: I99" the foot row read ALL CLEAR · Push today 0 · Needs you 0.
   it('leads the foot row with what is not delivered, never All clear, while the rollup leaves items', () => {
@@ -165,11 +193,13 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     const zero = { id: 'plan-push-today', name: 'Push today', size: 's', main: { value: '0', unit: '' }, say: 'nothing to push', exceptions: [], chart: null, href: '#', zero: true, state: 'clear', scope: '', at: '2026-12-06T00:00:00Z', every: '60 s', source: 'system' } as never
     expect(renderToStaticMarkup(createElement(CardGrid, { cards: [k, zero] }))).toContain('>All clear<')
   })
-  it('links to the verify page with the share the audit reached of the items on PROD', () => {
+  // I41 (LANE-FE-NO-COUNT): the share the audit reached was divided here from accepted_at; the ledger serves no such
+  // number, so the link carries none, whatever acceptance the rows show.
+  it('links to the verify page with no share counted here', () => {
     const l = base(served())
     setItem(l, 'I13', { accepted_at: '2026-12-05T12:00:00Z' })
     setItem(l, 'I12', { delivery: onProd, accepted_at: null })
-    expect(byId(cards(l), 'plan-conclusion').link).toMatchObject({ text: 'verify 50% ›', href: '#brief?preset=verify&line=10-cockpit' })
+    expect(byId(cards(l), 'plan-conclusion').link).toMatchObject({ text: 'verify ›', href: '#brief?preset=verify&line=10-cockpit' })
   })
   // PROD 5ee865f2f 12:23 CT: once I21 (moving no standard) joined the list, verify lost its number: its acceptance was
   // not carried. An item of the round that moves no standard carries its acceptance too.
@@ -180,7 +210,7 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     l.rounds![1].items!.push(`${L}/I22`)
     const k = byId(cards(l), 'plan-conclusion')
     expect(k.table!.rows.find(r => r.id === 'i-I22')!.cells[0].text).toBe('✓')
-    expect(k.link!.text).toBe('verify 50% ›')
+    expect(k.link!.text).toBe('verify ›')
   })
   // Negative control: acceptance not served for an item on PROD, so no share is made up.
   it('writes verify with no number while the ledger serves no acceptance', () => {

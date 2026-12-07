@@ -65,13 +65,21 @@ describe('goal, then round', () => {
     expect(p.scope?.label).toBe('Showing G2 › R1 · past: counted as of now, not as it closed · 3 items')
     expect(p.rounds?.cards[0].href).toContain('&goal=G2&round=R1')
   })
-  // PROD 2026-12-05 12:36 CT: R1 read Done 100% beside "5 of 11 done when it closed": the past round took the ledger's
-  // rollup. A past round's done share is counted here, over its items as of now.
-  it('a past round counts its done share here, not from the ledger', () => {
+  // I41 (LANE-FE-NO-COUNT), CoS 2026-12-06: the page counts no share of its own; a past round reads its ledger rollup
+  // as every round does. (PROD 2026-12-05 12:36 CT had R1 read 100% beside "5 of 11 done when it closed"; that mismatch
+  // is the ledger's to settle, not the page's to recount.)
+  it('a past round reads its done share from the ledger\'s rollup', () => {
     const past = { ...ledger, rounds: ledger.rounds!.map(r => r.id === R1 ? { ...r, rollup: { percent_done: 100 } } : r) } as LedgerLine
     const b = linePlanBlock(L, { ok: true, data: past }, at, false, undefined, null, {}, null, {}, undefined, null, 'R1')
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
-    expect(b.plan.bar.percent).toBeLessThan(100)
+    expect(b.plan.bar.percent).toBe(100)
+  })
+  // Negative control: a past round with no rollup served shows no share.
+  it('a past round with no rollup served shows no share', () => {
+    const past = { ...ledger, rounds: ledger.rounds!.map(r => r.id === R1 ? { ...r, rollup: undefined } : r) } as LedgerLine
+    const b = linePlanBlock(L, { ok: true, data: past }, at, false, undefined, null, {}, null, {}, undefined, null, 'R1')
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(b.plan.bar.percent).toBeNull()
   })
   // Task m_01M943QJ53, 2026-12-05: G2 had round cards and G1 one sentence; a goal with no round written is one round,
   // the whole goal, drawn with the same card, scope line and two lists, its numbers the sections' below.

@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:fleet": "npx tsx scripts/fleet-snapshot-test.ts",
     "count:zone2": "npx tsx scripts/zone2-direct-reads.ts",
+    "count:ledger": "npx tsx scripts/ledger-counts.ts",
     "check:code-health": "bash ../../scripts/code-health/scan.sh --repo bifrost-platform",
     "prepare": "cd .. && husky"
   },

@@ -77,7 +77,7 @@ const hours = (from: string, to: number) => {
  * Goal, then round (LANE-FACE2-ROUNDS, LANE-PLAN-STRUCTURE): a round belongs to one goal, its parent; an older round
  * with no parent and one goal takes that goal; one with several goals belongs to no goal and is drawn under All.
  * Under a goal with rounds every section counts the picked round's items: round= when it names one of the goal's
- * rounds, else its current round, else its latest; round=next its candidates.
+ * rounds, else its current round, else none (the goal whole) unless only an implicit one; round=next its candidates.
  */
 type Member = { id: string; round?: string; rounds?: LedgerRoundStay[] }
 export type RoundScope =
@@ -95,7 +95,10 @@ export function roundScopeOf(rounds: readonly LedgerRound[] | undefined, candida
     return { kind: 'next', has: e => ids.has(e.id) }
   }
   const current = rs.filter(r => r.state === 'current').sort((a, b) => (b.started ?? '').localeCompare(a.started ?? ''))[0]
-  const r = rs.find(x => short(x.id) === param) ?? current ?? rs[rs.length - 1]
+  // No round asked for and none going on: the goal (or line) whole, not a past or scheduled round (I42 rule,
+  // ui-design m_01M973NHT5: G1 opened on R5, scheduled, 0 of 1). A goal no round is written for keeps its implicit one.
+  const r = rs.find(x => short(x.id) === param) ?? current ?? (param == null && !rs.every(x => x.implicit) ? null : rs[rs.length - 1])
+  if (!r) return null
   const items = new Set(r.items ?? [])
   return {
     kind: 'round', id: short(r.id), full: r.id, state: r.state, title: r.title, implicit: r.implicit === true, standards: r.standards ?? [], conditions: r.standard_states ?? [], rollup: r.rollup ?? null,

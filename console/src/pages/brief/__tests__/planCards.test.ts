@@ -77,10 +77,29 @@ describe('plan cards', () => {
       expect(c.main).toEqual({ value: '38%', unit: 'delivered' })
       expect(c.say).toBe('3 of 8 delivered · 5 not delivered')
       expect(c.chart!.kind === 'segments' && c.chart!.parts.map(p => [p.label, p.value])).toEqual([['delivered', 3], ['not delivered', 5]])
-      expect(c.side).toContain('not delivered: I3, I4, I5, I8 +1')
+      // I42 (ui-design): the side carries the count only; the ids sit behind the link to the expanded list.
+      expect(c.side).toEqual(['3 of 8 items delivered'])
+      expect(c.link?.text).toBe('5 not delivered ›')
       expect(c.legend).toBeUndefined()
       expect(c.second).toBeUndefined()
     } finally { Object.assign(ledger, { rollup: saved }) }
+  })
+  // I41, PROD 2026-12-06 19:53 CT: a count read 4 of 6 while the ledger had not read two items yet, then 6 of 6. While
+  // the line's rollup says items_unread > 0 the card says reading and links no list of the undelivered.
+  it('says reading while the line\'s rollup has items not read yet', () => {
+    const saved = ledger.rollup
+    Object.assign(ledger, { rollup: { ...saved, items_delivered: 3, percent_delivered: 37.5, items_unread: 2, left_ids: ['5-approvals/I3'] } })
+    try {
+      const c = byId('plan-conclusion')
+      expect(c.main.value).toBe('reading')
+      expect(c.link?.text ?? '').not.toMatch(/not delivered/)
+    } finally { Object.assign(ledger, { rollup: saved }) }
+  })
+  // Negative control: items_unread 0 reads the number.
+  it('reads the number when the line\'s rollup has read every item', () => {
+    const saved = ledger.rollup
+    Object.assign(ledger, { rollup: { ...saved, items_delivered: 3, percent_delivered: 37.5, items_unread: 0, left_ids: ['5-approvals/I3'] } })
+    try { expect(byId('plan-conclusion').main).toEqual({ value: '38%', unit: 'delivered' }) } finally { Object.assign(ledger, { rollup: saved }) }
   })
   // 2026-12-06, PROD check of m_01M96N1DDY: the whole line read 31 of 42 delivered and its foot said 38 items, the
   // page's own count, which leaves out what past rounds took in from other lines. The foot takes the rollup's total.

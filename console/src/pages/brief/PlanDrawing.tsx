@@ -4,7 +4,6 @@ import { postOwnerNote } from '@/api/agentMessages'
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
 import { IDLE_KINDS, IDLE_LABEL, threadLead } from './teamIdle'
 import { type HandedOut, HANDOFF_WINDOW, costTotal } from './handedOut'
-import { landedPercent } from './planView'
 import { Fragment, createContext, useContext, useState } from 'react'
 import { Activity, AgentNote, DayBars, DeliveryRhythm, RoundTrack, StageBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
 import { FLOW_WORD, RECENT_HOURS } from './liveActivity'
@@ -202,8 +201,8 @@ function GoalRows({ rows, composition, selected, shortOf }: { rows: PlanGoalRow[
           segments: segmentsOf(g.bar),
           readings: [
             { key: 'done', value: g.bar.percent == null ? '–' : `${g.bar.percent}%`, label: 'done' },
-            { key: 'landed', value: g.bar.commits ? `${landedPercent(g.bar.commits)}%` : '–', label: 'work landed' },
-            { key: 'stuck', value: g.stuck, label: 'stuck', ...(g.stuck ? { tone: 'bad' as const } : {}) },
+            { key: 'landed', value: g.bar.commits ? `${g.bar.commits.done} of ${g.bar.commits.total}` : '–', label: 'commits landed' },
+            { key: 'stuck', value: g.stuck ?? '–', label: 'stuck', ...(g.stuck ? { tone: 'bad' as const } : {}) },
             { key: 'owner', value: g.onOwner, label: 'on you', ...(g.onOwner ? { tone: 'warn' as const } : { tone: 'mute' as const }) },
             ...(g.round ? [{ key: 'round', value: g.round, label: '', tone: 'mute' as const }] : []),
           ],
@@ -277,7 +276,8 @@ function NowPart({ v }: { v: LinePlanView }) {
   const c = n.closing
   const waiting = n.noReply.reduce((k, p) => k + p.rows.length, 0)
   const allQuiet = n.noReply.every(p => !p.rows.length && !p.reason)
-  const met = c.conditions.filter(x => x.status === 'ok').length
+  // Whether the round may close is the ledger's (ready_to_close), not counted here (I41).
+  const ready = c.ledger?.ready ?? null
   const shows = (p: NowPartId) => !only || only.has(p)
   // The line's note alone (plan-note's full form): its own words, byline, when and whether the ledger moved since.
   if (only && !only.has('unanswered') && !only.has('closing'))
@@ -302,8 +302,8 @@ function NowPart({ v }: { v: LinePlanView }) {
       </> : null}
       {c.round && shows('closing') ? <>
         {c.conditions.length ? <>
-          <h4 className="plan-sub">{c.round} closes when <span className="plan-group-n">{met} of {c.conditions.length} met</span> <span className="plan-sys">system</span></h4>
-          <p className="plan-aside plan-now-q">How many of the conditions for closing {c.round} are met · in the ledger's order</p>
+          <h4 className="plan-sub">{c.round} closes when <span className="plan-group-n">{ready == null ? 'ready to close: not served' : ready ? 'ready to close' : 'not ready to close'}</span> <span className="plan-sys">system</span></h4>
+          <p className="plan-aside plan-now-q">Whether {c.round} may close, as the ledger reads it, and each condition's state · in the ledger's order</p>
           <ul className="plan-closing plan-conditions">{c.conditions.map(x => (
             <li key={x.id} data-status={x.status}><b>{x.title ?? x.id}</b> <code>{x.id}</code> <span className="plan-aside">· {x.status}{x.value != null ? ` · ${x.value}${x.target != null ? ` of ${x.target}` : ''}` : ''} · {x.reason}</span>{x.movedBy?.length ? <span className="plan-now-moved"> moved by {x.movedBy.join(', ')}</span> : null}</li>
           ))}</ul>
@@ -697,8 +697,8 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
       </div>
       {v.bar.commits ? (
         <div className="plan-hero plan-hero-second" data-testid="plan-landed" title="Work landed: of every commit the items' Work keys name, how many have reached PROD (or were applied), done items or not">
-          <span className="plan-hero-num">{landedPercent(v.bar.commits)}%</span>
-          <span className="plan-hero-label">work landed <span className="plan-aside">· {v.bar.commits.done} of {v.bar.commits.total} commits on PROD</span></span>
+          <span className="plan-hero-num">{v.bar.commits.done} of {v.bar.commits.total}</span>
+          <span className="plan-hero-label">work landed <span className="plan-aside">· commits on PROD</span></span>
         </div>
       ) : null}
     </div>
@@ -706,7 +706,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
   </>
   const method = <div className="plan-method" data-plan-section="method">
       <details className="plan-more plan-method-more">
-        <summary>How it is measured <span className="plan-aside">· standards met {t.standardsMet} of {t.standards} · measured by the system {v.measured.reading + v.measured.commits + v.measured.items} of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open</span></summary>
+        <summary>How it is measured <span className="plan-aside">· standards {t.standards} · measured by the system {v.measured.reading + v.measured.commits + v.measured.items} of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open</span></summary>
         {v.standards.length ? (
           <ul className="plan-standards">
             {v.standards.map(s => <li key={s.id} data-status={s.status ?? 'unknown'} title={`${s.id} ${s.title} · read by the system`}><b>{s.id}</b> {s.text}</li>)}

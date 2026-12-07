@@ -132,8 +132,10 @@ describe('stuck stage', () => {
     const b = linePlanBlock('10-cockpit', { ok: true, data: ledger }, now)
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     const html = renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
-    expect(html).toMatch(/data-testid="plan-landed"[^>]*>.*74%.*work landed.*28 of 38 commits on PROD/)
+    // I41 (LANE-FE-NO-COUNT): the ledger serves commits_done of commits_total and no percent; the page divides none.
+    expect(html).toMatch(/data-testid="plan-landed"[^>]*>.*28 of 38.*work landed.*commits on PROD/)
+    expect(html).not.toContain('74%')
     expect(html).toContain('items done')
-    expect(b.lead).toContain('40% done (4 of 10 items) · 74% work landed (28 of 38 commits on PROD)')
+    expect(b.lead).toContain('40% done (4 of 10 items) · 28 of 38 commits on PROD')
   })
 })

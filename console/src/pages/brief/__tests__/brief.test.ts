@@ -811,7 +811,8 @@ describe('line-plan', () => {
     ],
     done: { count: 1, recent: [{ id: 'x/I5', kind: 'item', title: 'done one', work: ['LANE-D'], since: '2026-12-02T00:00:00Z', status: 'ok' }] },
     decided: [{ id: 'x/D1', kind: 'decided', title: 'not doing it', since: '2026-12-02T00:00:00Z' }],
-    rollup: { items_done: 1, items_open: 2, items_unknown: 2, percent_done: 33.3 },
+    // The states as the ledger counts them (by_state): the page counts none of its own (10-cockpit/I41).
+    rollup: { items_done: 1, items_open: 2, items_unknown: 2, percent_done: 33.3, by_state: { ok: 1, pending: 1, boundary: 1, warn: 1, unknown: 1, nokey: 1 } },
   }
   // 2026-12-04: the progress-page standard (UI chief of staff, v1) fixed the sections, their order and five state words
   // for every line; the CI-line trial before it read the numbers right but could not see progress.
@@ -825,12 +826,12 @@ describe('line-plan', () => {
     expect(p.done).toMatchObject({ total: 1, items: [{ title: 'done one', state: 'done' }] })
     expect(p.decisions).toEqual([{ title: 'not doing it', when: 'Dec 1' }])
     expect(p.bar.segs.map(s => `${s.label} ${s.count}`)).toEqual(['done 1', 'in progress 1', 'waiting 1', 'overdue 1', 'not started 2'])
-    expect(p.tiles).toEqual({ scope: 6, inProgress: 2, overdue: 1, waiting: 1, waitingOnYou: null, notStarted: 2, standardsMet: 0, standards: 0 })
+    expect(p.tiles).toEqual({ scope: 6, inProgress: 2, overdue: 1, waiting: 1, waitingOnYou: null, notStarted: 2, standards: 0 })
     expect(p.debt).toEqual({ count: null, entries: [], reason: 'not read: the debt was not asked for', source: null, oldest: null })
     expect(p.inProgress[1]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
     expect(p.inProgress[0]).toMatchObject({ due: 'Dec 3', overdue: true, red: true })
     expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— How far it got (no item has a commit)', '— Delivery rhythm (not read: the commits were not asked for)', '— Needs you (none)', '— Says it waits on the Owner, no card (1)', '— In progress (2 in progress · 0 waiting)', '— Recent (not read: the commits were not asked for)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1)', '— Handed out (not read — the line has no session in the roster)', '— Depends on (none)', '— Debt (not read: the debt was not asked for)', '— Decisions (1)'])
-    expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you –) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4, other lines\' items 0), the line\'s own word 0, nothing 1 · standards met 0 of 0')
+    expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you –) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4, other lines\' items 0), the line\'s own word 0, nothing 1 · standards 0')
     // 2026-12-04, face 2 (the plan loop): the page says how many open items the system measures and how many rest on
     // the line's word; an item tied to a standard counts as measured by that standard's reading.
     expect(p.measured).toEqual({ reading: 0, commits: 4, items: 0, self: 0, none: 1 })
@@ -939,7 +940,8 @@ describe('line-plan', () => {
   it('shows one goal alone with goal=, and lists the line\'s goals to pick from', () => {
     const two = {
       ...ledger,
-      goals: [{ id: '3-4-verify-release-ci/G1', title: 'Fast to PROD' }, { id: '3-4-verify-release-ci/G2', title: 'Plans read by the system' }],
+      // G2's rollup as the ledger serves it: the page reads a goal's numbers, never counts them (10-cockpit/I41).
+      goals: [{ id: '3-4-verify-release-ci/G1', title: 'Fast to PROD' }, { id: '3-4-verify-release-ci/G2', title: 'Plans read by the system', rollup: { items_done: 1, items_open: 1, percent_done: 50, by_state: { ok: 1, pending: 1, unknown: 1 } } }],
       items: ledger.items.map(e => ({ ...e, parent: e.id === 'x/I1' || e.id === 'x/I2' ? '3-4-verify-release-ci/G2' : '3-4-verify-release-ci/G1' })),
       done: { count: 1, recent: [{ ...ledger.done.recent[0], parent: '3-4-verify-release-ci/G2' }] },
     }

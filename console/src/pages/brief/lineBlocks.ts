@@ -15,7 +15,7 @@ import { type LineDebt, debtView } from './lineDebt'
 import { type PlanStages, clockText, itemReach, rhythmOf, stagesOf } from './deliveryStages'
 import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, type RoundCondition, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
-import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type PlanCondition, type MovingFacts, type Rollup, type RoundDelivery, type LeftItem, barOf, daysOf, daysText, landedPercent, unreadText } from './planView'
+import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type PlanCondition, type MovingFacts, type Rollup, type RoundDelivery, type LeftItem, barOf, daysOf, daysText } from './planView'
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
@@ -532,6 +532,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       until: null, waitingOn: null, progress: null, ...(i.delivery ? { delivery: i.delivery } : {}) }))
     const ro = r.rollup
     return { delivered: typeof ro?.items_delivered === 'number' ? ro.items_delivered : null, total: typeof ro?.items_total === 'number' ? ro.items_total : null,
+      pct: typeof ro?.percent_delivered === 'number' ? ro.percent_delivered : null, unread: ro?.items_unread ?? 0,
       left: ro?.left_ids ?? [], ready: typeof r.ready_to_close === 'boolean' ? r.ready_to_close : null, members: [...own, ...included] }
   }
   const closing = {
@@ -603,21 +604,13 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       })()
   const stuck = releaseRead ? stuckSummary(started, started.map(stageOfItem), release.window, now) : null
 
-  const count = (st: string) => keyed.filter(e => e.status === st).length
-  const noKey = open.length - keyed.length
-  // Under one goal the line's rollup does not apply: the same rule, over the goal's items (done of done and open with evidence).
-  const evidencedOpen = keyed.filter(e => e.status !== 'unknown').length
-  const scopeName = [scope?.kind === 'round' ? scope.id : scope?.kind === 'next' ? 'the candidates' : null, goalId ? short(goalId) : null].filter(Boolean).join(' · ')
-  const unreadHere = [...done, ...keyed].filter(e => e.unread).length
-  const localRollup = (): Rollup => unreadHere ? { items_unread: unreadHere, rule: `the ledger's rule over ${scopeName}'s items: none while any item is not read yet` } : ({ items_done: done.length, items_open: evidencedOpen, ...(done.length + evidencedOpen ? { percent_done: Math.round((done.length / (done.length + evidencedOpen)) * 1000) / 10 } : {}), rule: `the ledger's rule over ${scopeName}'s items: done of done and open with evidence (not started left out); done counts the ${done.length} done items the ledger serves under it` })
-  // The round going on, or one scheduled, takes its own rollup from the ledger; a past round is counted here, as of now
-  // (its ledger rollup reads as it closed). A goal whose only rounds are past and scheduled opens on the scheduled one.
+  // Every number is the ledger's (10-cockpit/I41, S18): a round, the goal or the line reads its own rollup as served; a
+  // scope the ledger serves none for (the candidates) reads not measured. The page counts no items of its own.
   const r: Rollup = scoped
-    ? scope.kind === 'round' && scope.rollup && (scope.state === 'current' && (scope.rollup.percent_done != null || (scope.rollup.items_unread ?? 0) > 0)
-      || scope.state === 'scheduled' && typeof scope.rollup.items_delivered === 'number') ? scope.rollup : localRollup()
-    : goalId && theGoal?.rollup ? theGoal.rollup : cutByPlatform ? read.data.rollup ?? {} : goalId ? localRollup() : l.rollup ?? {}
-  const doneN = r.items_done ?? l.done?.count ?? done.length
-  const bar = barOf(r, { ok: doneN, pending: count('pending'), fail: count('fail'), boundary: count('boundary'), warn: count('warn'), unknown: count('unknown'), nokey: noKey })
+    ? scope.kind === 'round' ? scope.rollup ?? {} : {}
+    : goalId ? theGoal?.rollup ?? (cutByPlatform ? read.data.rollup ?? {} : {}) : l.rollup ?? {}
+  const bar = barOf(r)
+  const by = (k: string) => r.by_state?.[k] ?? 0
   // The ids the rollup leaves undelivered, each with its title and delivery as served, so the whole line's card can list
   // them (task m_01M96ZKZWB): the line's own items, then what its rounds took in from other lines; else the id alone.
   if (bar.delivered?.left.length) {
@@ -650,12 +643,15 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // The one place the page says what it counts: goal › round, then how and how many.
   const where = [goalId ? short(goalId) : 'Whole line', scope?.kind === 'round' ? (scope.implicit ? 'Whole goal' : scope.id) : scope?.kind === 'next' ? 'Next' : null].filter(Boolean).join(' › ')
   const how = scope?.kind === 'round' ? scope.implicit ? 'one round: no round written in the ledger' : (scope.state === 'current' ? 'the round going on' : scope.state === 'past' ? 'past: counted as of now, not as it closed' : scope.state)
-    : scope?.kind === 'next' ? 'the candidates for the next round' : goalId && allRounds.length ? 'not run in rounds' : null
+    : scope?.kind === 'next' ? 'the candidates for the next round'
+    // I42: a goal with rounds but none going on opens whole, so it says that, not that it runs no rounds.
+    : goalId && allRounds.some(r => goalOfRound(r) === goalId) ? 'whole goal: no round going on'
+    : goalId && allRounds.length ? 'not run in rounds' : null
   const scopeView = { label: `Showing ${where}${how ? ` · ${how}` : ''} · ${nItems} items`, where }
   const tiles = {
-    scope: open.length + doneTotal, inProgress: count('pending') + count('fail') + count('warn'), overdue: keyed.filter(e => pastDue(e, now)).length,
-    waiting: count('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: count('unknown') + noKey,
-    standardsMet: standardList.filter(s => s.status === 'ok').length, standards: standardList.length,
+    scope: r.items_total ?? open.length + doneTotal, inProgress: by('pending') + by('fail') + by('warn'), overdue: keyed.filter(e => pastDue(e, now)).length,
+    waiting: by('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: by('unknown') + by('nokey'),
+    standards: standardList.length,
   }
   // The whole ledger's last write, whatever the view counts: a goal or a round shows the same time as All.
   const all = [...(read.data.items ?? []), ...(read.data.done?.recent ?? []), ...(read.data.decided ?? [])]
@@ -717,7 +713,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'now': !round3 ? [] : [head('No reply yet', noReply.reduce((n, p) => n + p.rows.length, 0) || 'none'),
       ...noReply.flatMap(p => p.reason ? [[{ text: `${p.name}: ${p.reason}`, span: 5, tone: 'muted' as const }] as Cell[]] : p.rows.map(r => [{ text: r.what, sub: `${p.name} · ${r.id}` }, { text: r.read ? 'read' : 'not read' }, muted(r.to), muted('–'), { text: r.waitedMinutes != null ? `${r.waitedMinutes} min` : '–' }] as Cell[])),
       ...(closing.round ? [
-        ...(closing.conditions.length ? [head(`${closing.round} closes when`, `${closing.conditions.filter(c => c.status === 'ok').length} of ${closing.conditions.length} met`), ...closing.conditions.map(c => [{ text: c.title ?? c.id, sub: c.id }, { text: c.status }, { text: c.reason }, muted(c.value != null ? `${c.value}${c.target != null ? ` of ${c.target}` : ''}` : '–'), muted('–')] as Cell[])] : []),
+        ...(closing.conditions.length ? [head(`${closing.round} closes when`, closing.ledger?.ready == null ? 'ready to close: not served' : closing.ledger.ready ? 'ready to close' : 'not ready to close'), ...closing.conditions.map(c => [{ text: c.title ?? c.id, sub: c.id }, { text: c.status }, { text: c.reason }, muted(c.value != null ? `${c.value}${c.target != null ? ` of ${c.target}` : ''}` : '–'), muted('–')] as Cell[])] : []),
         head(`${closing.round} still lacks`, closing.items.length || 'nothing open'), ...closing.items.map(itemRow)] : [])],
     'happening': !round3 ? [] : [head('Happening now', recent.rows.length ? `${Math.min(recent.rows.length, 12)} newest` : recent.reason ?? 'none'),
       ...recent.rows.slice(0, 12).map(r => [{ text: r.text, sub: `${r.kind} · ${r.item}` }, muted(r.who), muted('–'), muted('–'), { text: `${r.ago} ago` }] as Cell[])],
@@ -757,19 +753,12 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const goalRowOf = (id: string | null, title: string, href: string | null): PlanGoalRow => {
     const inG = (e: LedgerEntry) => (id == null ? !e.parent || !goalIds.has(e.parent) : e.parent === id)
     const o = open.filter(inG), d = done.filter(inG)
-    const k = o.filter(hasKey)
-    const st = (x: string) => k.filter(e => e.status === x).length
-    const b = barOf(undefined, { ok: d.length, pending: st('pending'), fail: st('fail'), boundary: st('boundary'), warn: st('warn'), unknown: st('unknown'), nokey: o.length - k.length })
-    // The ledger's rule (items-v2): done of done and open, items nothing measures (measured_by none or self) left out.
-    const counted = o.filter(e => { const m = measureOf(e); return m !== 'self' && m !== 'none' }).length
-    const denom = d.length + counted
-    const commits = [...o, ...d].reduce((a, e) => (e.progress && e.progress.total > 0 ? { done: a.done + e.progress.done, total: a.total + e.progress.total } : a), { done: 0, total: 0 })
+    // The goal's own rollup as the ledger serves it (I41): no rollup, nothing measured; the page counts none itself.
     const served = id ? goals.find(g => g.id === id)?.rollup : undefined
-    // The goal's own rollup when the ledger serves it; else the same rule over the items under it, here.
-    const unreadG = [...o, ...d].filter(e => e.unread).length
-    const gb: PlanBar = served?.by_state ? barOf(served, {}) : unreadG ? { ...b, percent: null, percentOf: unreadText(unreadG), commits: null, unread: unreadG } : { ...b, percent: denom ? Math.round((d.length / denom) * 1000) / 10 : null, percentOf: `${d.length} of ${denom} counted${o.length + d.length > denom ? ` · ${o.length + d.length - denom} not counted` : ''}`, commits: commits.total ? commits : null }
+    const gb: PlanBar = served ? barOf(served) : { segs: [], percent: null, percentOf: 'not served', commits: null, delivered: null }
     const items = served?.items_total ?? o.length + d.length
-    return { id: id ? short(id) : 'no goal', title, href, items, share: 0, bar: gb, stuck: o.filter(e => e.status === 'boundary' || e.status === 'warn' || e.status === 'fail').length, onOwner: o.filter(e => ownerSet.has(e)).length }
+    const st = served?.by_state
+    return { id: id ? short(id) : 'no goal', title, href, items, share: 0, bar: gb, stuck: st ? (st.boundary ?? 0) + (st.warn ?? 0) + (st.fail ?? 0) : null, onOwner: o.filter(e => ownerSet.has(e)).length }
   }
   const goalRows: PlanGoalRow[] = goalId || goals.length === 0 ? [] : [
     ...goalList.map(g => ({ ...goalRowOf(goalIdOf(line, g.id), g.title, g.href), ...(g.round ? { round: g.round } : {}), ...(g.closed ? { closed: true } : {}) })),
@@ -785,7 +774,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const sums = pairs.every(Boolean) ? pairs.reduce<[number, number]>((a, p) => [a[0] + p![0], a[1] + p![1]], [0, 0]) : null
   const adds = !!(whole && sums && whole[0] === sums[0] && whole[1] === sums[1])
   const composition = goalRows.length
-    ? `${bar.percentOf} ${adds ? '=' : '≠'} ${goalRows.map(g => `${g.id} ${g.bar.percentOf}`).join(' + ')}${!adds && sums ? ` (the goals sum to ${sums[0]} of ${sums[1]}; the line's rollup and the goals' rollups count differently)` : ''}${doneCut ? ` (the goals count the ${done.length} most recent done items the ledger serves)` : ''}`
+    // A goal whose rollup is not served has no number to sum: neither "=" nor "≠", the page says which is missing.
+    ? `${bar.percentOf} ${adds ? '=' : sums ? '≠' : '·'} ${goalRows.map(g => `${g.id} ${g.bar.percentOf}`).join(' + ')}${!adds && sums ? ` (the goals sum to ${sums[0]} of ${sums[1]}; the line's rollup and the goals' rollups count differently)` : ''}${!sums ? ' (not every goal\'s rollup is served, so they are not summed)' : ''}${doneCut ? ` (the goals count the ${done.length} most recent done items the ledger serves)` : ''}`
     : null
 
   // What the plan depends on and what depends on it (§六 3), from the ledger's own fields.
@@ -827,7 +817,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const planMeasures: PlanMeasure[] = [
     { id: 'scope', label: 'Scope', value: String(tiles.scope), sub: `items${goalRows.length ? ` in ${goals.length} goal${goals.length === 1 ? '' : 's'}` : ''} · added or moved this week: not measured`,
       note: 'Items in the ledger under this line, open and done. Items added or removed each week: not measured — the ledger keeps no history of its items.' },
-    { id: 'done', label: 'Done', value: bar.unread ? 'reading' : bar.percent == null ? '–' : `${bar.percent}%`, fill: bar.percent == null ? null : bar.percent / 100, sub: bar.unread ? `${bar.percentOf}; no share until they are` : bar.commits ? `${landedPercent(bar.commits)}% work landed · ${bar.commits.done} of ${bar.commits.total} commits` : `${bar.percentOf} · work landed: no commits named`,
+    { id: 'done', label: 'Done', value: bar.unread ? 'reading' : bar.percent == null ? '–' : `${bar.percent}%`, fill: bar.percent == null ? null : bar.percent / 100, sub: bar.unread ? `${bar.percentOf}; no share until they are` : bar.commits ? `work landed · ${bar.commits.done} of ${bar.commits.total} commits` : `${bar.percentOf} · work landed: no commits named`,
       note: `Done: ${bar.percentOf}, by the ledger's rule${r.rule ? ` (${r.rule})` : ''}. Work landed: of the commits the items' Work keys name, those on PROD or applied, done items or not.` },
     { id: 'time', label: 'Overdue', value: String(tiles.overdue), ...(tiles.overdue ? { tone: 'down' as const } : {}), sub: `${withDue} of ${open.length} open have a due date · burndown not measured`,
       note: 'Overdue: open items past their due date (the ledger\'s warn). Expected against actual and a burndown: not measured — the ledger keeps no history of due dates.' },
@@ -840,13 +830,13 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       note: 'Rely on others: the line\'s items whose wait names another line\'s seat, that other lines\' items deliver, or that were handed to another line. Rely on us: other lines\' items handed to this line. Blocked within: items waiting on another item or goal of this line. Handed out open: task letters sent and not yet delivered.' },
     { id: 'owner', label: 'Needs you', value: tiles.waitingOnYou == null ? '–' : String(tiles.waitingOnYou), ...(tiles.waitingOnYou ? { tone: 'down' as const } : {}), sub: tiles.waitingOnYou == null ? 'cards and questions not read' : `${noCard.length} say they wait on you, no card`,
       note: 'Needs you: cards and questions open on the platform that this line\'s items or session name. Items that say they wait on the Owner with no card the platform shows are listed apart, not counted.' },
-    { id: 'trust', label: 'Measured by the system', value: open.length ? `${sys} of ${open.length}` : '–', fill: open.length ? sys / open.length : null, sub: `${open.length ? `${Math.round((sys / open.length) * 100)}% of open · ` : ''}${measured.self} on the line's word · ${measured.none} on nothing · ledger written ${lastWrite ? `${agoText(lastWrite, now)} ago` : '–'}${lineNote && !('missing' in lineNote) && lineNote.stale ? ' · note older than the ledger' : ''}`,
+    { id: 'trust', label: 'Measured by the system', value: open.length ? `${sys} of ${open.length}` : '–', fill: open.length ? sys / open.length : null, sub: `${measured.self} on the line's word · ${measured.none} on nothing · ledger written ${lastWrite ? `${agoText(lastWrite, now)} ago` : '–'}${lineNote && !('missing' in lineNote) && lineNote.stale ? ' · note older than the ledger' : ''}`,
       note: `Of the ${open.length} open items, those whose landing a reading, their commits or other lines' items measure; the rest rest on the line's own word or on nothing.` },
     { id: 'cost', label: 'Costs reported', value: handedOut.count == null ? '–' : String(costed), sub: `${handedOut.count == null ? 'tasks not read · total not measured' : `of ${tasksAll.length} handed out · ${costs.text}`} · debt ${debt.count ?? 'not measured'}`,
       note: `Costs: each delivered task's cost is its receiver's own words; the time is read from them (the first hours and the first minutes each names) and summed here, and a cost that names no time is counted apart, not summed. Debt: the entries of the debt register (agent-config/TECH_DEBT.md) in the line's domains.` },
   ]
 
-  const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.unread ? `done share pending: ${bar.percentOf}` : bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${landedPercent(bar.commits)}% work landed (${bar.commits.done} of ${bar.commits.total} commits on PROD)` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits + measured.items} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}, other lines' items ${measured.items}), the line's own word ${measured.self}, nothing ${measured.none} · standards met ${tiles.standardsMet} of ${tiles.standards}`
+  const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.unread ? `done share pending: ${bar.percentOf}` : bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${bar.commits.done} of ${bar.commits.total} commits on PROD` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits + measured.items} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}, other lines' items ${measured.items}), the line's own word ${measured.self}, nothing ${measured.none} · standards ${tiles.standards}`
   // Items with the same Work key read different states when one has commits listed by hand and the other only the key.
   const byKey = new Map<string, LedgerEntry[]>()
   for (const e of keyed) for (const k of e.work ?? []) byKey.set(k, [...(byKey.get(k) ?? []), e])
@@ -861,14 +851,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(allRounds.length ? [`${scopeView.label}. Goal, then round: a goal run in rounds shows its rounds, and every section counts the picked round's items (round=R<n>, default the round going on); Whole line is every goal together, each with the round it is in now.`] : []),
       `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,
       ...(goalId ? [`Only ${short(goalId)}: the items, done items, decisions and standards whose parent is ${goalId}. All goals: drop goal= from the address.`] : goalList.length > 1 ? [`Goals: ${goalList.map(g => `${g.id} (${g.items} items)`).join(' · ')}; one alone: goal=<G id>.`] : []),
-      ...(goalRows.length ? [`Goals of the plan: ${goalRows.map(g => `${g.id} ${Math.round(g.share * 100)}% of the items (${g.items}) · ${g.bar.percent == null ? 'done –' : `${g.bar.percent}% done (${g.bar.percentOf})`}${g.bar.commits ? ` · ${landedPercent(g.bar.commits)}% work landed` : ''} · ${g.stuck} stuck · ${g.onOwner} on you`).join(' | ')}. The whole: ${composition}.`] : []),
+      ...(goalRows.length ? [`Goals of the plan: ${goalRows.map(g => `${g.id} ${g.items} items · ${g.bar.percent == null ? 'done –' : `${g.bar.percent}% done (${g.bar.percentOf})`}${g.bar.commits ? ` · ${g.bar.commits.done} of ${g.bar.commits.total} commits on PROD` : ''} · ${g.stuck ?? '–'} stuck · ${g.onOwner} on you`).join(' | ')}. The whole: ${composition}.`] : []),
       `Depends on: within the line ${deps.within.length ? deps.within.map(d => `${d.item} ← ${d.on}`).join(', ') : 'none'} · other lines ${deps.outward.length ? deps.outward.map(d => `${d.item} → ${d.on}`).join(', ') : 'none'} · handed in ${deps.inward.length ? deps.inward.map(d => `${d.item} (${d.from})`).join(', ') : 'none'} · above: ${deps.up}.`,
       `Measures: ${planMeasures.map(m => `${m.label} ${m.value} (${m.sub})`).join(' · ')}.`,
     ],
     'tiles': [
       ...(lineNote ? ['missing' in lineNote ? `Line's note: none shown (${lineNote.missing}). A line puts one with put_brief_note line=<seat>.` : `Line's note: the line's newest note (put_brief_note with line); ${NOTE_CAVEAT}${lineNote.stale ? ' Written before the ledger last changed for this line.' : ''}`] : []),
       ...(standardList.length ? [`Standards, read by the system: ${standardList.map(s => `${s.id} ${s.title}: ${s.text}${s.status ? ` (${s.status})` : ''}`).join(' · ')}`] : []),
-      `Five states: done, in progress, waiting, overdue, not started. Not started counts ${count('unknown')} items whose Work key no commit ${inWindow} names (${NO_COMMIT}) and ${noKey} with no Work key; failed reads in progress, red.`,
+      `Five states: done, in progress, waiting, overdue, not started. Not started counts ${by('unknown')} items whose Work key no commit ${inWindow} names (${NO_COMMIT}) and ${by('nokey')} with no Work key (the ledger's by_state); failed reads in progress, red.`,
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
       `Measured by: of the ${open.length} open items, ${measured.reading} cite a standard bound to a reading (it says whether they landed), ${measured.commits} are measured by their Work key's commits reaching PROD, ${measured.items} by the items of other lines that deliver them, ${measured.self} only by the line's own word on how (measure), ${measured.none} by nothing. ${servedBy ? "The ledger's measured_by." : "Read from the items' fields: this ledger serves no measured_by."}`,
       ...(delivered.length ? [`Delivered by other lines (their items' states and progress read as the item's own, one level deep): ${delivered.map(e => `${short(e.id)} ← ${deliveredByOf(e).map(d => `${d.line} ${d.items.join(', ')}`).join('; ')}`).join(' · ')}.`] : []),
@@ -940,7 +930,8 @@ function roundRows(r: PlanRounds): Cell[][] {
 /** The stages as text-face rows: each stage's share and counts, why it falls short, the done share apart, and what the
  *  counts leave out. */
 function stageRows(st: PlanStages, donePercent: number | null, donePair: RegExpExecArray | null): Cell[][] {
-  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '–')
+  // Each stage as its counts only: no share is worked out here (I41).
+  const pct = (a: number, b: number) => (b ? `${a} of ${b}` : '–')
   const row = (name: string, c: PlanStages['main'], what: string): Cell[] => [
     { text: name }, { text: pct(c.items, c.of) }, { text: `${c.items} of ${c.of} items`, sub: what },
     muted(`${c.commits} of ${c.commitsOf} commits`), c.short.length ? { text: `short: ${c.short.join(', ')}`, tone: 'muted' as const } : muted('–'),

@@ -11,7 +11,11 @@ const prod = (n: number, of: number) => ({ progress: { done: n, total: of, unit:
 
 const ledger: LedgerLine = {
   id: '5-approvals',
-  goals: [{ id: '5-approvals/G1', title: 'phone approvals' }, { id: '5-approvals/G2', title: 'honest ledger' }],
+  // Each goal's rollup as the ledger serves it (I41: the page counts none itself); items under no goal get none.
+  goals: [
+    { id: '5-approvals/G1', title: 'phone approvals', rollup: { items_done: 1, items_open: 2, items_not_started: 0, items_total: 3, percent_done: 33.3, by_state: { ok: 1, warn: 1, boundary: 1 } } },
+    { id: '5-approvals/G2', title: 'honest ledger', rollup: { items_done: 1, items_open: 3, items_not_started: 0, items_total: 4, percent_done: 25, commits_done: 2, commits_total: 4, by_state: { ok: 1, pending: 2, unknown: 1 } } },
+  ],
   items: [
     item('I3', { parent: '5-approvals/G2', commits: ['bifrost-platform@7ca5243'], status: 'pending', ...prod(0, 1) }),
     item('I4', { parent: '5-approvals/G2', commits: ['bifrost-platform@b6dad8a', 'bifrost-platform@7ca5243'], status: 'pending', ...prod(1, 2) }),
@@ -50,23 +54,30 @@ describe('plan page', () => {
   it('gives each goal its share, bar and counts, items under no goal apart, and says how the whole is made', () => {
     const { p, b } = plan()
     expect(p.goalRows.map(g => [g.id, g.items, Math.round(g.share * 100), g.bar.percent, g.stuck])).toEqual([
-      ['G1', 3, 38, 33.3, 2], ['G2', 4, 50, 25, 0], ['no goal', 1, 13, 0, 1],
+      ['G1', 3, 38, 33.3, 2], ['G2', 4, 50, 25, 0], ['no goal', 1, 13, null, null],
     ])
     expect(p.goalRows[1].bar.commits).toEqual({ done: 2, total: 4 })
     // The denominator is what the percent counts (2026-12-05: "7 of 20 items" stood beside 38.9%, which is 7 of 18).
-    expect(p.composition).toBe('2 of 8 counted = G1 1 of 3 counted + G2 1 of 4 counted + no goal 0 of 1 counted')
+    // I41: items under no goal have no rollup served, so they read not served and nothing is summed.
+    expect(p.composition).toBe('2 of 8 counted · G1 1 of 3 counted + G2 1 of 4 counted + no goal not served (not every goal\'s rollup is served, so they are not summed)')
     // The text face carries the same overview (as=text).
-    expect(b.notes?.join('\n')).toContain('Goals of the plan: G1 38% of the items (3)')
+    expect(b.notes?.join('\n')).toContain('Goals of the plan: G1 3 items · 33.3% done (1 of 3 counted) · 2 stuck')
   })
 
   // 2026-12-05 preview of the CI line: the line's rollup and the goals' rollups came from different reads and did not add
   // up, yet the page wrote "=" between them. Control: the case above, where they add up.
   it('says the goals do not add up to the whole instead of writing a false equality', () => {
-    const odd = { ...ledger, rollup: { ...ledger.rollup!, items_done: 5, items_total: 12 } }
+    const odd = { ...ledger, rollup: { ...ledger.rollup!, items_done: 5, items_total: 12 }, items: ledger.items!.filter(e => e.parent) }
     const b = linePlanBlock('5-approvals', { ok: true, data: odd }, at)
     const c = b.plan?.kind === 'line' ? b.plan.composition : null
     expect(c).toContain(' ≠ G1 ')
-    expect(c).toContain('the goals sum to 2 of 8')
+    expect(c).toContain('the goals sum to 2 of 7')
+  })
+  // Control: the goals' rollups add up to the line's, so "=" stands.
+  it('writes "=" when the goals\' rollups add up to the line\'s', () => {
+    const even = { ...ledger, rollup: { ...ledger.rollup!, items_open: 5, items_total: 7 }, items: ledger.items!.filter(e => e.parent) }
+    const b = linePlanBlock('5-approvals', { ok: true, data: even }, at)
+    expect(b.plan?.kind === 'line' && b.plan.composition).toBe('2 of 7 counted = G1 1 of 3 counted + G2 1 of 4 counted')
   })
 
   it('has eight measures in the layout order, not measured said where no read serves it', () => {
@@ -75,7 +86,8 @@ describe('plan page', () => {
     const m = Object.fromEntries(p.measures.map(x => [x.id, x]))
     expect([m.scope.value, m.done.value, m.time.value, m.deps.value]).toEqual(['8', '25%', '1', '2'])
     expect(m.time.tone).toBe('down')
-    expect(m.done.sub).toBe('60% work landed · 3 of 5 commits')
+    // I41: the commits' share was divided here; the ledger serves commits_done of commits_total, no percent.
+    expect(m.done.sub).toBe('work landed · 3 of 5 commits')
     expect(m.scope.sub).toContain('added or moved this week: not measured')
     expect(m.flow.value).toBe('–')
     expect(m.flow.sub).toBe('delivery not read')
