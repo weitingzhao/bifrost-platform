@@ -590,6 +590,11 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 			st.Delivery = &Delivery{Why: "commits not read yet (" + *why + ")"}
 		}
 		st.Unread = st.Status != StateOK
+		// The delivery the platform recorded under this version stands in
+		// (deliveryrecord.go): the item is read, its status waits.
+		if d, ok := rt.recordedFor(ctx, e.ID); ok && e.Kind == KindItem && e.Dropped == "" && e.HandedTo == nil {
+			st.Delivery, st.Unread = d, false
+		}
 		return st
 	}
 	commits, unread := rt.markReleaseStep(ctx, e, commits)
@@ -604,6 +609,12 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 		// live, 68 not read, and counted undelivered.
 		if d := st.Delivery; d != nil && !d.Delivered && d.Stages != nil && d.Stages.Unread > 0 && !e.More {
 			st.Unread = true
+			// Recorded delivered under this version: it stays delivered.
+			if rd, ok := rt.recordedFor(ctx, e.ID); ok && rd.Delivered {
+				st.Delivery, st.Unread = rd, false
+			}
+		} else if d != nil && len(unread) == 0 && (d.Stages == nil || d.Stages.Unread == 0) {
+			rt.record(ctx, e, d)
 		}
 	}
 	for i, x := range st.Evidence {

@@ -3103,6 +3103,13 @@
       "status": "assigned",
       "basis": "TD-602: the approval cards as rows, one per version (migration 0056); approvals/store.go writes them"
     },
+    "agentrt/ledger_delivery": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "5-approvals/I34: migration 0064, an item's delivery as the platform last computed it; ledger/deliveryrecord.go reads and writes it (only the platform writes)"
+    },
     "agentrt/audit_record": {
       "domains": [
         "foundation"
