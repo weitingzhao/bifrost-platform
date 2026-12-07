@@ -14,14 +14,13 @@ import (
 func TestDoneAllGivesEveryDoneItem(t *testing.T) {
 	now := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
 	latest := map[string]Version{
-		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "goal"}},
 		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r1", Started: &now}},
 	}
 	var commits []Commit
 	for i := 1; i <= 9; i++ {
 		id := fmt.Sprintf("l/I%d", i)
 		work := fmt.Sprintf("W-%d", i)
-		e := Entry{ID: id, Line: "l", Kind: KindItem, Title: id, Parent: "l/G1", Work: []string{work}}
+		e := Entry{ID: id, Line: "l", Kind: KindItem, Title: id, Work: []string{work}}
 		if i <= 3 {
 			e.Round = "l/R1"
 		}
@@ -40,9 +39,5 @@ func TestDoneAllGivesEveryDoneItem(t *testing.T) {
 	}
 	if got := doneIn(d.Done.every, "l/R2"); len(got) != 0 {
 		t.Fatalf("done=l/R2: %d", len(got))
-	}
-	// Cut to a goal, every done item under it stays.
-	if g := underGoal(d, "l/G1", "l", latest); len(g.Done.every) != 9 {
-		t.Fatalf("under the goal: %d", len(g.Done.every))
 	}
 }

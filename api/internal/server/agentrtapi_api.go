@@ -242,6 +242,12 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			}
 			return a.LedgerEvidence.Reading(ctx, r)
 		},
+		ReadingBefore: func(ctx context.Context, r ownerassembly.LedgerReadingRef) (time.Time, *ownerassembly.LedgerReadingPoint, error) {
+			if a == nil || a.LedgerEvidence.ReadingBefore == nil {
+				return time.Time{}, nil, nil
+			}
+			return a.LedgerEvidence.ReadingBefore(ctx, r)
+		},
 		ReleaseStep: func(ctx context.Context, repo, sha string) (string, error) {
 			if a == nil || a.LedgerEvidence.ReleaseStep == nil {
 				return "", errors.New("the agent runtime is not wired")

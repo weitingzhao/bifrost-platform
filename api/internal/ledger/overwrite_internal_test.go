@@ -2,7 +2,6 @@ package ledger
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,128 +9,108 @@ import (
 
 // 事故 2026-12-05: whole writes to 10-cockpit/S1 and S2 (G1's standards)
 // carried G2's, and a whole write to 5-approvals/D1 carried a new decision;
-// each replaced the entry silently. A whole write that changes the title or
-// the parent of an existing id is refused and names the next free id.
-// Positive controls: a whole write keeping title and parent, merge, and a
-// new id still go through.
+// each replaced the entry silently. A whole write that changes the title of
+// an existing id is refused and names the next free id. Since 5-approvals/I41
+// (task m_01M977A6Q2, 2026-12-06) a whole write without the parent the entry
+// had clears it, and a merge drops it. Positive controls: a whole write
+// keeping the title, merge, and a new id still go through.
 func TestWholeWriteRefusesToReplaceAnotherEntry(t *testing.T) {
 	latest := map[string]Version{
 		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "a", Parent: "l/G1"}},
 		"l/S2": {Entry: Entry{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "b", Parent: "l/G1"}},
 	}
-	_, err := putEntry(json.RawMessage(`{"id":"l/S1","line":"l","kind":"standard","title":"other","parent":"l/G2"}`), latest)
+	_, err := putEntry(json.RawMessage(`{"id":"l/S1","line":"l","kind":"standard","title":"other"}`), latest)
 	if err == nil || !strings.Contains(err.Error(), "l/S3") || !strings.Contains(err.Error(), "merge true") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := putEntry(json.RawMessage(`{"id":"l/S1","line":"l","kind":"standard","title":"a","parent":"l/G2"}`), latest); err == nil {
-		t.Fatal("a parent change went through")
+	e, err := putEntry(json.RawMessage(`{"id":"l/S1","line":"l","kind":"standard","title":"a","measure":"m"}`), latest)
+	if err != nil || e.Parent != "" || e.check() != nil {
+		t.Fatalf("clearing the parent: %+v %v", e, err)
 	}
-	if _, err := putEntry(json.RawMessage(`{"id":"l/S1","line":"l","kind":"standard","title":"a","parent":"l/G1","measure":"m"}`), latest); err != nil {
+	e, err = putEntry(json.RawMessage(`{"id":"l/S1","merge":true,"title":"renamed"}`), latest)
+	if err != nil || e.Parent != "" || e.Title != "renamed" || e.check() != nil {
+		t.Fatalf("merge: %+v %v", e, err)
+	}
+	if _, err := putEntry(json.RawMessage(`{"id":"l/S3","line":"l","kind":"standard","title":"c"}`), latest); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := putEntry(json.RawMessage(`{"id":"l/S1","merge":true,"title":"renamed"}`), latest); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := putEntry(json.RawMessage(`{"id":"l/S3","line":"l","kind":"standard","title":"c","parent":"l/G2"}`), latest); err != nil {
-		t.Fatal(err)
+	// A parent sent is refused on the write.
+	e, err = putEntry(json.RawMessage(`{"id":"l/S1","merge":true,"parent":"l/G1"}`), latest)
+	if err != nil || e.check() == nil {
+		t.Fatalf("a parent went through: %+v %v", e, err)
 	}
 }
 
-// Same incident: nothing said when an item sat in a round of other goals.
-// A round of several goals hints it; a goal's round refuses it (below).
-// Positive control: an item under a goal of its round gets no such hint.
-func TestPutReceiptHintsAnItemOutsideItsRoundsGoals(t *testing.T) {
-	latest := map[string]Version{
-		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r", Goals: []string{"l/G1"}}},
-	}
-	has := func(got []string, s string) bool {
-		return slices.ContainsFunc(got, func(h string) bool { return strings.Contains(h, s) })
-	}
-	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Round: "l/R1", Measure: "m", Parent: "l/G2"}
-	if got := hints(item, latest); !has(got, "not among the goals of its round l/R1") {
-		t.Fatalf("hints = %q", got)
-	}
-	item.Parent = "l/G1"
-	if got := hints(item, latest); has(got, "parent") {
-		t.Fatalf("hints = %q", got)
-	}
-}
-
-// Same incident, and the plan page's structure (10-cockpit, 12-05): ids
-// named as parent, goals, standards or includes that hold nothing of that
-// kind are refused; a round with a parent serves that goal alone and holds
-// only its items; two current rounds of one goal are refused while rounds
-// of two goals of a line may both run; includes name other lines' items.
-// PROD held no dangling reference on 2026-12-05 (all 11 lines read), so the
-// refusal strands nothing. Positive controls run beside each refusal.
+// Origin: 5-approvals/I41 (task m_01M977A6Q2, 2026-12-06): the goal layer is
+// gone. A goal is written only to archive one the ledger holds; a parent is
+// refused on every kind; a round names no goals and no standards; a line has
+// one current round, and a round already current may still be written while
+// another is (legacy data). Includes name other lines' items, and an id
+// named in includes must hold an item. Positive controls beside each.
 func TestLedgerStructureRefusals(t *testing.T) {
 	now := time.Now().Add(-time.Hour)
 	latest := map[string]Version{
 		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g1"}},
-		"l/G2": {Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "g2"}},
-		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "s", Parent: "l/G1"}},
-		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Started: &now}},
+		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "s"}},
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r", Started: &now}},
+		"l/R3": {Entry: Entry{ID: "l/R3", Line: "l", Kind: KindRound, Title: "r3", Started: &now}},
 		"m/I1": {Entry: Entry{ID: "m/I1", Line: "m", Kind: KindItem, Title: "theirs"}},
 	}
-	if err := refsFit(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G9"}, latest); err == nil {
-		t.Fatal("a parent that is no goal went through")
+	for _, bad := range []Entry{
+		{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "new goal"},
+		{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g1", Text: "edited"},
+		{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G1"},
+		{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "s", Parent: "l/G1"},
+		{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1"},
+		{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Goals: []string{"l/G1"}},
+		{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Standards: []string{"l/S1"}},
+	} {
+		if err := bad.check(); err == nil {
+			t.Fatalf("accepted %+v", bad)
+		}
 	}
-	if err := refsFit(Entry{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "s", Parent: "l/S1"}, latest); err == nil {
-		t.Fatal("a standard under a standard went through")
+	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r"}).checkNoGoal(); err != nil {
+		t.Fatal(err)
 	}
-	if err := refsFit(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G9", Dropped: "moot"}, latest); err != nil {
-		t.Fatal("a dropped item was held to its parent:", err)
+	archive := Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g1", Archived: "gone"}
+	if err := archive.check(); err != nil {
+		t.Fatal("archiving a goal:", err)
 	}
-	if err := refsFit(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Goals: []string{"l/G2"}, Standards: []string{"l/S1", "l/S9"}, Includes: []string{"m/I1", "m/I7"}}, latest); err == nil ||
-		!strings.Contains(err.Error(), "l/S9") || !strings.Contains(err.Error(), "m/I7") || strings.Contains(err.Error(), "m/I1 ") {
+	if err := goalFits(archive, latest); err != nil {
+		t.Fatal("archiving a goal:", err)
+	}
+	if err := goalFits(Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "g2", Archived: "gone"}, latest); err == nil || !strings.Contains(err.Error(), "5-approvals/I41") {
+		t.Fatalf("a new goal went through: %v", err)
+	}
+
+	if err := refsFit(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Includes: []string{"m/I1", "m/I7"}}, latest); err == nil ||
+		!strings.Contains(err.Error(), "m/I7") || strings.Contains(err.Error(), "m/I1 ") {
 		t.Fatalf("err = %v", err)
 	}
-	if err := refsFit(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Goals: []string{"l/G2"}, Standards: []string{"l/S1"}, Includes: []string{"m/I1"}}, latest); err != nil {
+	if err := refsFit(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Includes: []string{"m/I1"}}, latest); err != nil {
 		t.Fatal(err)
 	}
-
-	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Goals: []string{"l/G2"}}).checkRound(); err == nil {
-		t.Fatal("a goal's round naming another goal went through")
-	}
-	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Includes: []string{"l/I1"}}).checkRound(); err == nil {
+	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Includes: []string{"l/I1"}}).check(); err == nil {
 		t.Fatal("a round including its own line's item went through")
 	}
-	if err := (Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Includes: []string{"m/I1"}}).checkRound(); err == nil {
-		t.Fatal("includes on an item went through")
-	}
-	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Goals: []string{"l/G1"}, Includes: []string{"m/I1"}}).checkRound(); err != nil {
-		t.Fatal(err)
+	if err := (Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Includes: []string{"m/I1"}}).check(); err == nil || !strings.Contains(err.Error(), "includes does not belong to an item") {
+		t.Fatalf("includes on an item: %v", err)
 	}
 
-	if err := roundFits(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G2", Round: "l/R1"}, latest); err == nil {
-		t.Fatal("an item of G2 in G1's round went through")
+	if err := refsFit(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Round: "l/R9", Dropped: "moot"}, latest); err == nil {
+		t.Fatal("an item in a round the line does not have went through")
 	}
-	if err := roundFits(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G1", Round: "l/R1"}, latest); err != nil {
+	if err := refsFit(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Round: "l/R1"}, latest); err != nil {
 		t.Fatal(err)
 	}
-	if err := roundFits(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Started: &now}, latest); err == nil {
-		t.Fatal("a second current round of G1 went through")
+	if err := roundFits(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Started: &now}, latest); err == nil {
+		t.Fatal("a second current round of the line went through")
 	}
-	if err := roundFits(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G2", Started: &now}, latest); err != nil {
-		t.Fatal("a current round of another goal was refused:", err)
+	if err := roundFits(Entry{ID: "l/R3", Line: "l", Kind: KindRound, Title: "r3 renamed", Started: &now}, latest); err != nil {
+		t.Fatal("a round already current was refused:", err)
 	}
-}
-
-// The plan page draws goal → round → items (10-cockpit, 12-05): a page cut
-// to one goal keeps the rounds that serve it alone or list it among others,
-// and drops the rounds of the line's other goals.
-func TestUnderGoalKeepsItsRounds(t *testing.T) {
-	d := LineDetail{Rounds: []RoundView{
-		{ID: "l/R1", Parent: "l/G1"}, {ID: "l/R2", Parent: "l/G2"},
-		{ID: "l/R3", Goals: []string{"l/G1", "l/G2"}}, {ID: "l/R4", Goals: []string{"l/G2"}},
-	}}
-	got := underGoal(d, "l/G1", "l", map[string]Version{})
-	var ids []string
-	for _, r := range got.Rounds {
-		ids = append(ids, r.ID)
-	}
-	if !slices.Equal(ids, []string{"l/R1", "l/R3"}) {
-		t.Fatalf("rounds = %v", ids)
+	if err := roundFits(Entry{ID: "m/R1", Line: "m", Kind: KindRound, Title: "r", Started: &now}, latest); err != nil {
+		t.Fatal("another line's current round was refused:", err)
 	}
 }
 

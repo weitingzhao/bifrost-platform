@@ -230,8 +230,8 @@ func TestShippedItemsWaitingOnAReadingReadVerifying(t *testing.T) {
 // m_01M94WKZB9B16SF959FK2MYD8T). shipped_at is computed from the commits,
 // verify_after on the standard gives verify_due = shipped_at + verify_after
 // (taking precedence over expected_by), past it the item reads warn; such an
-// item in no round is no candidate and in no implicit round, and the line
-// lists it under verifying by verify_due. Negative control: verify_after on
+// item in no round is no candidate, and the line lists it under verifying by
+// verify_due. Negative control: verify_after on
 // an item, or malformed, is refused.
 func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 	shipped := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
@@ -245,7 +245,7 @@ func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 		return Version{Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "s", ExpectedBy: &far, VerifyAfter: after,
 			Reading: &ReadingRef{Source: "evaluation", Name: "x", Target: 1}}}
 	}
-	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Parent: "l/G1", Work: []string{"W-1"}, Standards: []string{"l/S1"}}
+	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Work: []string{"W-1"}, Standards: []string{"l/S1"}}
 	commits := []Commit{
 		{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true, ProdAt: shipped.Add(-time.Hour)},
 		{Repo: "p", SHA: "2", Work: []string{"W-1"}, Landed: true, ProdAt: shipped},
@@ -275,10 +275,9 @@ func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 	verifying := read("2d")
 	tp := func(s string) *time.Time { x, _ := time.Parse(time.RFC3339, s); return &x }
 	latest := map[string]Version{
-		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g"}},
-		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Parent: "l/G1", Goals: []string{"l/G1"}, Started: tp("2026-12-05T09:00:00Z")}},
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Started: tp("2026-12-05T09:00:00Z")}},
 		"l/I1": {Entry: item},
-		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem, Parent: "l/G1"}},
+		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem}},
 	}
 	items := []ItemView{
 		{ID: "l/I1", Kind: KindItem, Title: "v", State: verifying},
@@ -291,11 +290,6 @@ func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 	vs := verifyingOf(items, latest)
 	if len(vs) != 1 || vs[0].ID != "l/I1" || vs[0].VerifyDue == nil {
 		t.Fatalf("verifying = %+v", vs)
-	}
-	delete(latest, "l/R1")
-	rs, _ := rounds("l", latest, items, now)
-	if len(rs) != 1 || rs[0].Outcomes[OutcomeInRound] != 1 || slices.Contains(rs[0].Items, "l/I1") {
-		t.Fatalf("implicit round counts the verifying item: %+v %v", rs[0].Items, rs[0].Outcomes)
 	}
 
 	for _, e := range []Entry{
@@ -363,24 +357,22 @@ func TestADatedStandardWithNoReadingGatesByTheAudit(t *testing.T) {
 }
 
 // 2026-12-05, 11-station m_01M94Y14: line owners knew how to drive a round
-// and did not; the receipt says it at the moment of writing. An item in a
-// round citing none of its close standards, a standard nothing measures, a
-// goal's or round's first version get a hint; never a refusal. Positive
-// controls: an item citing a close standard, a standard with measure and a
-// round's second version get none.
+// and did not; the receipt says it at the moment of writing. A standard
+// nothing measures and a round's first version with no item get a hint;
+// never a refusal. Since 5-approvals/I41 (task m_01M977A6Q2, 2026-12-06) a
+// round holds items only: no hint about close standards, and a goal's write
+// gets none. Positive controls: a standard with measure, a round with an
+// item and a round's second version get none of those.
 func TestReceiptSaysWhatARoundLacks(t *testing.T) {
 	latest := map[string]Version{
-		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Standards: []string{"l/S1", "l/S2"}}},
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound}},
 		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem, Round: "l/R2", Standards: []string{"l/S9"}}},
 	}
 	has := func(got []string, sub string) bool {
 		return slices.ContainsFunc(got, func(h string) bool { return strings.Contains(h, sub) })
 	}
-	if got := hints(Entry{ID: "l/I1", Kind: KindItem, Round: "l/R1", Work: []string{"W"}, Standards: []string{"l/S9"}}, latest); !has(got, "cites none of its close standards") {
-		t.Fatalf("item off its round's standards: %q", got)
-	}
-	if got := hints(Entry{ID: "l/I1", Kind: KindItem, Round: "l/R1", Work: []string{"W"}, Standards: []string{"l/S2"}}, latest); has(got, "close standards") {
-		t.Fatalf("item citing a close standard: %q", got)
+	if got := hints(Entry{ID: "l/I1", Kind: KindItem, Round: "l/R1", Work: []string{"W"}, Standards: []string{"l/S9"}}, latest); has(got, "close standards") {
+		t.Fatalf("item in a round: %q", got)
 	}
 	if got := hints(Entry{ID: "l/S3", Kind: KindStandard}, latest); !has(got, "how it is measured") {
 		t.Fatalf("standard nothing measures: %q", got)
@@ -388,15 +380,17 @@ func TestReceiptSaysWhatARoundLacks(t *testing.T) {
 	if got := hints(Entry{ID: "l/S3", Kind: KindStandard, Measure: "audit reads it"}, latest); len(got) != 0 {
 		t.Fatalf("standard with measure: %q", got)
 	}
-	got := hints(Entry{ID: "l/R2", Kind: KindRound, Standards: []string{"l/S1"}}, latest)
-	if !has(got, "1 close standards") || !has(got, "1 of its 1 items") || !has(got, "line-owner-loop") {
-		t.Fatalf("a round's first version: %q", got)
+	if got := hints(Entry{ID: "l/R2", Kind: KindRound}, latest); has(got, "no item names") || !has(got, "line-owner-loop") {
+		t.Fatalf("a round's first version with an item: %q", got)
 	}
-	if got := hints(Entry{ID: "l/R1", Kind: KindRound, Standards: []string{"l/S1"}}, latest); len(got) != 0 {
+	if got := hints(Entry{ID: "l/R3", Kind: KindRound}, latest); !has(got, "no item names this round yet") {
+		t.Fatalf("a round's first version with no item: %q", got)
+	}
+	if got := hints(Entry{ID: "l/R1", Kind: KindRound}, latest); len(got) != 0 {
 		t.Fatalf("a round's later version: %q", got)
 	}
-	if got := hints(Entry{ID: "l/G3", Kind: KindGoal}, latest); !has(got, "first round") {
-		t.Fatalf("a goal's first version: %q", got)
+	if got := hints(Entry{ID: "l/G3", Kind: KindGoal, Archived: "x"}, latest); len(got) != 0 {
+		t.Fatalf("a goal's write: %q", got)
 	}
 }
 

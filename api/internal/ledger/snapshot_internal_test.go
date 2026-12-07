@@ -26,7 +26,8 @@ import (
 // was served (no change); a build whose reach reads a list differently is
 // told which item changes and how; a cold replay reads the recorded
 // delivery. Negative control: without the recorded row the cold item reads
-// not read.
+// not read. The ledger holds a goal and parents as written before
+// 5-approvals/I41, and replays the same.
 func TestASnapshotReplaysToWhatWasServed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -35,17 +36,14 @@ func TestASnapshotReplaysToWhatWasServed(t *testing.T) {
 		return err
 	})
 	pool := db.Pool(t, db.Runtime)
-	seats := func(string) []string { return []string{"l"} }
 	w := actor.Writer{Actor: "thread:local_a", Token: "test"}
 	for _, e := range []Entry{
-		{ID: "l/G1", Kind: KindGoal, Title: "goal"},
-		{ID: "l/I1", Kind: KindItem, Title: "released", Parent: "l/G1", Work: []string{"W-1"}},
-		{ID: "l/I2", Kind: KindItem, Title: "a manifest", Parent: "l/G1", Work: []string{"W-2"}},
-		{ID: "l/I3", Kind: KindItem, Title: "on main", Parent: "l/G1", Work: []string{"W-3"}},
+		{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "goal"},
+		{ID: "l/I1", Line: "l", Kind: KindItem, Title: "released", Parent: "l/G1", Work: []string{"W-1"}},
+		{ID: "l/I2", Line: "l", Kind: KindItem, Title: "a manifest", Parent: "l/G1", Work: []string{"W-2"}},
+		{ID: "l/I3", Line: "l", Kind: KindItem, Title: "on main", Parent: "l/G1", Work: []string{"W-3"}},
 	} {
-		if _, err := Write(ctx, pool, seats, w, e); err != nil {
-			t.Fatalf("write %s: %v", e.ID, err)
-		}
+		storeOld(t, ctx, pool, w, e)
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	raw := []Commit{

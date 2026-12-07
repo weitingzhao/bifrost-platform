@@ -15,6 +15,8 @@ import (
 // Origin: 2026-12-05, 5-approvals/I12. A round and an item's round survive
 // the event body (times to the second), so a round read back and written
 // again is no new version; a second current round of a line is refused.
+// Since 5-approvals/I41 (task m_01M977A6Q2, 2026-12-06) a round naming goals
+// or standards, and a new goal, are refused.
 func TestRoundsWriteAndReadBack(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -27,20 +29,24 @@ func TestRoundsWriteAndReadBack(t *testing.T) {
 	seats := func(string) []string { return []string{"10-cockpit"} }
 	start := time.Date(2026, 12, 4, 23, 26, 0, 987, time.UTC)
 	r1 := ledger.Entry{ID: "10-cockpit/R1", Kind: ledger.KindRound, Title: "G2 first pass", Goals: []string{"10-cockpit/G2"}, Started: &start, DecidedBy: "m_1"}
-	// A round naming a goal not written is refused (事故 2026-12-05, refsFit);
-	// once the goal is written it goes through.
 	if _, err := ledger.Write(ctx, rt, seats, a, r1); err == nil {
-		t.Fatal("a round naming an unwritten goal was written")
+		t.Fatal("a round naming a goal was written")
 	}
-	if _, err := ledger.Write(ctx, rt, seats, a, ledger.Entry{ID: "10-cockpit/G2", Kind: ledger.KindGoal, Title: "engine"}); err != nil {
-		t.Fatalf("G2: %v", err)
+	if _, err := ledger.Write(ctx, rt, seats, a, ledger.Entry{ID: "10-cockpit/G2", Kind: ledger.KindGoal, Title: "engine"}); err == nil {
+		t.Fatal("a goal was written")
 	}
+	r1.Goals = nil
+	r1.Standards = []string{"10-cockpit/S1"}
+	if _, err := ledger.Write(ctx, rt, seats, a, r1); err == nil {
+		t.Fatal("a round naming standards was written")
+	}
+	r1.Standards = nil
 	if v, err := ledger.Write(ctx, rt, seats, a, r1); err != nil || v.Version != 1 {
 		t.Fatalf("R1: %+v %v", v, err)
 	}
 	all, _ := ledger.Read(ctx, rt)
 	got := all["10-cockpit/R1"]
-	if got.Started == nil || !got.Started.Equal(start.Truncate(time.Second)) || got.DecidedBy != "m_1" || len(got.Goals) != 1 {
+	if got.Started == nil || !got.Started.Equal(start.Truncate(time.Second)) || got.DecidedBy != "m_1" || len(got.Goals) != 0 {
 		t.Fatalf("R1 read back: %+v", got.Entry)
 	}
 	if v, err := ledger.Write(ctx, rt, seats, a, got.Entry); err != nil || v.Version != 1 {
@@ -89,9 +95,8 @@ func TestPlanDatesWriteAndReadBack(t *testing.T) {
 	seats := func(string) []string { return []string{"10-cockpit"} }
 	closeAt := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
 	for _, e := range []ledger.Entry{
-		{ID: "10-cockpit/G2", Kind: ledger.KindGoal, Title: "engine"},
-		{ID: "10-cockpit/R3", Kind: ledger.KindRound, Title: "next", Parent: "10-cockpit/G2", ExpectedClose: &closeAt},
-		{ID: "10-cockpit/S5", Kind: ledger.KindStandard, Title: "s", Parent: "10-cockpit/G2", ExpectedBy: &closeAt, DeferredTo: "10-cockpit/R3"},
+		{ID: "10-cockpit/R3", Kind: ledger.KindRound, Title: "next", ExpectedClose: &closeAt},
+		{ID: "10-cockpit/S5", Kind: ledger.KindStandard, Title: "s", ExpectedBy: &closeAt, DeferredTo: "10-cockpit/R3"},
 	} {
 		if _, err := ledger.Write(ctx, rt, seats, a, e); err != nil {
 			t.Fatalf("%s: %v", e.ID, err)

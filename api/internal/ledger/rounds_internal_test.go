@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"context"
 	"testing"
 	"time"
 )
@@ -31,7 +30,7 @@ func TestRoundFieldsBelongToTheirKinds(t *testing.T) {
 	}
 	good := []Entry{
 		{ID: "l/I1", Line: "l", Kind: KindItem, Title: "t", Round: "l/R2"},
-		{ID: "l/R2", Line: "l", Kind: KindRound, Title: "t", Goals: []string{"l/G2"}, Started: tp("2026-12-05T09:28:00Z"), DecidedBy: "m_1"},
+		{ID: "l/R2", Line: "l", Kind: KindRound, Title: "t", Started: tp("2026-12-05T09:28:00Z"), DecidedBy: "m_1"},
 	}
 	for i, e := range good {
 		if err := e.check(); err != nil {
@@ -48,7 +47,7 @@ func TestRoundFitsOneCurrentRoundAndAKnownRound(t *testing.T) {
 	if roundFits(r2, latest) == nil {
 		t.Fatal("a second current round passed")
 	}
-	if roundFits(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "t", Round: "l/R3"}, latest) == nil {
+	if refsFit(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "t", Round: "l/R3"}, latest) == nil {
 		t.Fatal("an item naming a round that is not written passed")
 	}
 	latest["l/R1"] = Version{Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r1", Started: tp("2026-12-04T23:26:00Z"), Ended: tp("2026-12-05T09:28:00Z")}}
@@ -119,108 +118,40 @@ func TestRoundsCountOutcomesAndCandidates(t *testing.T) {
 	if len(cand) != 1 || cand[0].ID != "l/I3" {
 		t.Fatalf("candidates (open, no round; done I4 is not one): %+v", cand)
 	}
-	// A round that lists goals keeps candidates to the items under them
-	// (2026-12-05: 10-cockpit's G1 is standing work, not the next round's).
+	// Goals stored on old versions change nothing (5-approvals/I41): every
+	// open item in no round is a candidate, whatever goal it named.
 	latest["l/G1"] = Version{Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal}}
 	latest["l/G2"] = Version{Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal}}
 	r2 := latest["l/R2"]
-	r2.Goals = []string{"l/G2"}
+	r2.Goals, r2.Parent = []string{"l/G2"}, "l/G2"
 	latest["l/R2"] = r2
 	latest["l/I3"] = Version{Entry: Entry{ID: "l/I3", Line: "l", Kind: KindItem, Parent: "l/G1"}}
 	latest["l/I5"] = Version{Entry: Entry{ID: "l/I5", Line: "l", Kind: KindItem, Parent: "l/G2"}}
 	items = append(items, ItemView{ID: "l/I5", Kind: KindItem, State: State{Status: StatePending}})
-	if _, cand = rounds("l", latest, items, now); len(cand) != 1 || cand[0].ID != "l/I5" {
-		t.Fatalf("candidates under the covered goal only: %+v", cand)
+	if rs, cand = rounds("l", latest, items, now); len(rs) != 3 || len(cand) != 2 || cand[0].ID != "l/I3" || cand[1].ID != "l/I5" {
+		t.Fatalf("candidates ignore goals: %+v %+v", rs, cand)
 	}
 	if rs, cand := rounds("m", latest, nil, now); rs != nil || cand != nil {
 		t.Fatal("a line with no round answers nothing")
 	}
 }
 
-// Origin: 10-cockpit/I24 (2026-12-05), the plan page could not say which of
-// a round's closing standards were met: rounds carried only their ids. Each
-// named standard now carries its state; one with no reading and one that is
-// not a standard read unknown with why (controls), never ok.
-func TestRoundStandardStates(t *testing.T) {
-	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
-	rt := Routes{Evidence: Evidence{Reading: func(_ context.Context, r ReadingRef) (float64, bool, error) {
-		if r.Name == "met" {
-			return 0, true, nil
-		}
-		return 3, true, nil
-	}}}
-	latest := map[string]Version{
-		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r", Started: &now,
-			Standards: []string{"l/S1", "l/S2", "m/S1", "l/S3", "l/G9"}}},
-		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "met", Reading: &ReadingRef{Source: "evaluation", Name: "met", Target: 0}}},
-		"l/S2": {Entry: Entry{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "short", Reading: &ReadingRef{Source: "evaluation", Name: "short", Target: 0}}},
-		"m/S1": {Entry: Entry{ID: "m/S1", Line: "m", Kind: KindStandard, Title: "other line", Reading: &ReadingRef{Source: "evaluation", Name: "met", Target: 0}}},
-		"l/S3": {Entry: Entry{ID: "l/S3", Line: "l", Kind: KindStandard, Title: "words only"}},
-	}
-	d := rt.detail(context.Background(), "l", latest, nil, nil)
-	if len(d.Rounds) != 1 {
-		t.Fatalf("rounds: %+v", d.Rounds)
-	}
-	got := map[string]string{}
-	for _, s := range d.Rounds[0].StandardStates {
-		got[s.ID] = s.Status
-	}
-	want := map[string]string{"l/S1": StateOK, "l/S2": StateWarn, "m/S1": StateOK, "l/S3": StateUnknown, "l/G9": StateUnknown}
-	for id, st := range want {
-		if got[id] != st {
-			t.Fatalf("%s: %q, want %q (%+v)", id, got[id], st, d.Rounds[0].StandardStates)
-		}
-	}
-	if s := d.Rounds[0].StandardStates[1]; s.Value == nil || *s.Value != 3 || s.Target == nil || *s.Target != 0 {
-		t.Fatalf("l/S2 value and target: %+v", s)
-	}
-}
-
-// Origin: 10-cockpit/I25 (2026-12-05), the plan page showed rounds under G2
-// and none under G1. A goal no round serves reads as one implicit round
-// holding the items under it that name no round, with the goal's standards;
-// G2, which a round serves, gets none and its loose item stays a candidate
-// (the control), and an item with no goal goes in no round.
-func TestRoundsImplicitForAGoalNoRoundServes(t *testing.T) {
+// Origin: 5-approvals/I41 (task m_01M977A6Q2, 2026-12-06): a goal no round
+// served read as an implicit round <goal>/R0 (10-cockpit/I25); the goal layer
+// is gone and so is it. A line with goals and no written round has no round;
+// its items in no round are its Backlog. Control: a written round still reads.
+func TestNoImplicitRoundForAGoal(t *testing.T) {
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 	latest := map[string]Version{
 		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "standing"}},
-		"l/G2": {Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "rounds"}},
-		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Parent: "l/G1"}},
-		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Parent: "l/G2", Goals: []string{"l/G2"}, Started: tp("2026-12-05T09:00:00Z")}},
 		"l/I1": {Entry: Entry{ID: "l/I1", Line: "l", Kind: KindItem, Parent: "l/G1"}},
-		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem, Parent: "l/I1"}},
-		"l/I3": {Entry: Entry{ID: "l/I3", Line: "l", Kind: KindItem, Parent: "l/G2"}},
-		"l/I4": {Entry: Entry{ID: "l/I4", Line: "l", Kind: KindItem}},
-		"l/I5": {Entry: Entry{ID: "l/I5", Line: "l", Kind: KindItem, Parent: "l/G1", Dropped: "not needed"}},
 	}
-	items := []ItemView{
-		{ID: "l/I1", Kind: KindItem, State: State{Status: StateOK}},
-		{ID: "l/I2", Kind: KindItem, State: State{Status: StatePending}},
-		{ID: "l/I3", Kind: KindItem, State: State{Status: StatePending}},
-		{ID: "l/I4", Kind: KindItem, State: State{Status: StatePending}},
-		{ID: "l/I5", Kind: KindItem, State: State{Status: StatePending}},
+	items := []ItemView{{ID: "l/I1", Kind: KindItem, State: State{Status: StatePending}}}
+	if rs, cand := rounds("l", latest, items, now); rs != nil || cand != nil {
+		t.Fatalf("rounds for a goal: %+v %+v", rs, cand)
 	}
-	rs, cand := rounds("l", latest, items, now)
-	if len(rs) != 2 || rs[0].ID != "l/R1" || rs[0].Implicit {
-		t.Fatalf("rounds: %+v", rs)
-	}
-	r0 := rs[1]
-	if r0.ID != "l/G1/R0" || !r0.Implicit || r0.Parent != "l/G1" || r0.State != RoundCurrent || r0.Title != "standing" {
-		t.Fatalf("implicit: %+v", r0)
-	}
-	if len(r0.Items) != 2 || r0.Items[0] != "l/I1" || r0.Items[1] != "l/I2" || r0.Outcomes[OutcomeDone] != 1 || r0.Outcomes[OutcomeInRound] != 1 {
-		t.Fatalf("implicit items: %+v %v", r0.Items, r0.Outcomes)
-	}
-	if len(r0.Standards) != 1 || r0.Standards[0] != "l/S1" || r0.Rollup.ItemsTotal != 2 || r0.Rollup.ItemsDone != 1 {
-		t.Fatalf("implicit standards and rollup: %v %+v", r0.Standards, r0.Rollup)
-	}
-	if len(cand) != 1 || cand[0].ID != "l/I3" {
-		t.Fatalf("candidates: %+v", cand)
-	}
-	// A line with goals and no round at all: each goal reads as one round, no candidates.
-	delete(latest, "l/R1")
-	if rs, cand := rounds("l", latest, items, now); len(rs) != 2 || !rs[0].Implicit || !rs[1].Implicit || len(cand) != 0 {
-		t.Fatalf("no real round: %+v %+v", rs, cand)
+	latest["l/R1"] = Version{Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Started: tp("2026-12-05T09:00:00Z")}}
+	if rs, cand := rounds("l", latest, items, now); len(rs) != 1 || rs[0].ID != "l/R1" || len(cand) != 1 {
+		t.Fatalf("written round: %+v %+v", rs, cand)
 	}
 }

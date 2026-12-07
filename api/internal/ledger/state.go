@@ -78,6 +78,11 @@ type Evidence struct {
 	// Reading is the number a standard's reading names, ok false when the
 	// platform cannot give it now.
 	Reading func(ctx context.Context, r ReadingRef) (float64, bool, error)
+	// ReadingBefore says, for a reading, when the day ended whose value
+	// Reading gives (at) and the value over the day before it (prev, nil
+	// when the platform cannot give it): a scorecard row's at and previous
+	// (5-approvals/I41). Nil: neither is given.
+	ReadingBefore func(ctx context.Context, r ReadingRef) (at time.Time, prev *ReadingPoint, err error)
 	// Live is what the platform's own records say of a line's thread.
 	Live func(ctx context.Context, line string) (Liveness, error)
 	// Request is the state of the approval card or question an item names

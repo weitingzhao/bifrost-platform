@@ -53,9 +53,6 @@ const (
 // checkVerification holds the verification fields to their kind.
 func (e Entry) checkVerification() error {
 	if e.Kind != KindVerification {
-		if len(e.Verifies) > 0 || e.How != "" || e.After != "" || e.Owner != "" || len(e.FixedBy) > 0 {
-			return eventlog.Invalid("verifies, how, after, owner and fixed_by belong to a verification")
-		}
 		return nil
 	}
 	if len(e.Verifies) == 0 || len(e.Verifies) > maxVerifies {
@@ -90,9 +87,6 @@ func (e Entry) checkVerification() error {
 		if !itemRE.MatchString(id) {
 			return eventlog.Invalid("fixed_by names items, <line>/I<n>; %q is not one", id)
 		}
-	}
-	if len(e.Work) > 0 || len(e.Commits) > 0 || e.Request != "" || len(e.DeliveredBy) > 0 || e.Wait != nil || e.HandedTo != nil {
-		return eventlog.Invalid("a verification makes no commit: work, commits, request, delivered_by, wait and handed_to belong to an item")
 	}
 	return nil
 }

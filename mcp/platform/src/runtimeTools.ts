@@ -433,7 +433,7 @@ export async function getMemories(
 type LedgerItem = {
   id?: string; kind?: string; title?: string; status?: string; status_reason?: string; work?: string[]
   waiting_on?: string; wait?: { what?: string; escalate_to?: string }; handed_to?: { line?: string }; line?: string; changed_at?: string
-  round?: string; stage?: string; verify_due?: string; accepted_at?: string; archived?: string; closed?: boolean
+  round?: string; stage?: string; verify_due?: string; accepted_at?: string; archived?: string
   delivery?: { delivered?: boolean; delivered_at?: string; why?: string }; verification?: { state?: string; verify_due?: string; short_of?: string[] }
 }
 
@@ -450,7 +450,6 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
   if (i.verify_due) out.verify_due = i.verify_due
   if (i.accepted_at) out.accepted_at = i.accepted_at
   if (i.archived) out.archived = i.archived
-  if (i.closed) out.closed = true
   // m_01M96HPAW6WDC5NQF9M3ZWVPHP: delivery from commits alone, verification apart; neither moves the other.
   if (i.delivery) out.delivery = i.delivery
   if (i.verification && i.verification.state !== 'none') out.verification = i.verification
@@ -459,16 +458,14 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
 }
 
 /**
- * A round in a few fields: its state and times, the goal it serves, the other lines' items it takes in (they count
+ * A round in a few fields: its state and times, the other lines' items it takes in (they count
  * in its percent), how its items left it, and the percent of those in it now.
  */
 function roundBrief(r: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { id: r.id, title: r.title, state: r.state }
-  for (const k of ['planned_start', 'started', 'ended', 'expected_close', 'parent']) if (r[k]) out[k] = r[k]
+  for (const k of ['planned_start', 'started', 'ended', 'expected_close']) if (r[k]) out[k] = r[k]
   // 2026-12-05: 10-cockpit wrote R2's includes and could not see them here; the percent counted them unseen.
   if (Array.isArray(r.included) && r.included.length) out.included = r.included
-  // 10-cockpit/I25: a goal no round serves reads as one implicit round; the brief says which.
-  if (r.implicit) out.implicit = true
   out.outcomes = r.outcomes
   out.percent_done = (r.rollup as { percent_done?: number | null } | undefined)?.percent_done ?? null
   const ru = r.rollup as { items_delivered?: number; items_total?: number; percent_delivered?: number | null; left_ids?: string[] } | undefined
@@ -483,7 +480,17 @@ function roundBrief(r: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * A line's page cut to its open work: a whole line runs past 100,000 characters (goals, standards, every item's
+ * A line's current round, notices, Backlog and scorecard as the page gives them (5-approvals/I41): every cut of the
+ * page keeps them, they are small.
+ */
+function lineHead(page: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const k of ['current_round', 'notices', 'backlog', 'scorecard']) if (k in page) out[k] = page[k]
+  return out
+}
+
+/**
+ * A line's page cut to its open work: a whole line runs past 100,000 characters (standards, every item's
  * text and evidence), more than a tool result holds, so an agent reading its own open items had to save it and
  * script it (2026-12-04, the CI line writing its ledger). Done items stay a count; standards and evidence are left out.
  */
@@ -493,30 +500,30 @@ export function ledgerOpenOnly(page: Record<string, unknown>): Record<string, un
   const rounds = Array.isArray(page.rounds) ? (page.rounds as Record<string, unknown>[]).map(roundBrief) : undefined
   const candidates = Array.isArray(page.candidates) ? page.candidates.length : undefined
   return {
-    id: page.id, goal: page.goal, rollup: page.rollup, ...(rounds ? { rounds, candidates } : {}),
+    id: page.id, rollup: page.rollup, ...lineHead(page), ...(rounds ? { rounds, candidates } : {}),
     // Item 8 of m_01M94SPH: the shipped items verifying by time are listed whole (a few fields each) under open_only too.
     ...(Array.isArray(page.verifying) ? { verifying: page.verifying } : {}),
     ...(page.archived ? { archived: page.archived } : {}),
     items: list('items').map(itemBrief), handed_in: list('handed_in').map(itemBrief), handed_out: list('handed_out').map(itemBrief),
     done: done?.count ?? 0, refs: list('refs').length, liveness: page.liveness,
-    left_out: 'goals, standards, decided, item text and evidence: get_ledger without open_only, or get_ledger_entry id=<line>/<entry>',
+    left_out: 'standards, decided, item text and evidence: get_ledger without open_only, or get_ledger_entry id=<line>/<entry>',
   }
 }
 
 /**
- * The numbers alone: the rollup (items_delivered of items_total, percent_delivered, left_ids), each round's, how many
- * items wait in the backlog and the line's liveness. 12-07 (10-cockpit task m_01M973VJTK, 11-station/I77): get_ledger
+ * The numbers alone: the rollup (items_delivered of items_total, percent_delivered, left_ids), each round's, the
+ * current round, the Backlog, the scorecard and the line's liveness. 12-07 (10-cockpit task m_01M973VJTK, 11-station/I77): get_ledger
  * with line averaged 67 KB a call over 7 days (330 calls); to report progress a line needs only these numbers.
  */
 export function ledgerSummary(page: Record<string, unknown>): Record<string, unknown> {
   const rounds = Array.isArray(page.rounds) ? (page.rounds as Record<string, unknown>[]).map(roundBrief) : undefined
   const live = page.liveness as { lamp?: unknown; reason?: unknown } | undefined
   return {
-    id: page.id, goal: page.goal, rollup: page.rollup, ...(rounds ? { rounds } : {}),
+    id: page.id, rollup: page.rollup, ...lineHead(page), ...(rounds ? { rounds } : {}),
     ...(Array.isArray(page.candidates) ? { candidates: page.candidates.length } : {}),
     ...(page.archived ? { archived: page.archived } : {}),
     ...(live ? { liveness: { lamp: live.lamp, reason: live.reason } } : {}),
-    left_out: 'goals, standards, items and their text: get_ledger with brief or open_only, or get_ledger_entry id=<line>/<entry>',
+    left_out: 'standards, items and their text: get_ledger with brief or open_only, or get_ledger_entry id=<line>/<entry>',
   }
 }
 
@@ -528,9 +535,8 @@ function head(t: unknown, n = 200): string | undefined {
 }
 
 /** An entry in brief: its few fields, the standards it cites and the head of its text. */
-function entryBrief(i: LedgerItem & { standards?: string[]; text?: string; parent?: string }): Record<string, unknown> {
+function entryBrief(i: LedgerItem & { standards?: string[]; text?: string }): Record<string, unknown> {
   const out = itemBrief(i)
-  if (i.parent) out.parent = i.parent
   if (i.standards?.length) out.standards = i.standards
   const t = head(i.text)
   if (t) out.text = t
@@ -540,7 +546,6 @@ function entryBrief(i: LedgerItem & { standards?: string[]; text?: string; paren
 /** A standard in brief: what it says, how it is measured and its reading's state now. */
 function standardBrief(s: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { id: s.id, title: s.title }
-  if (s.parent) out.parent = s.parent
   const t = head(s.text)
   if (t) out.text = t
   const m = head(s.measure)
@@ -552,7 +557,7 @@ function standardBrief(s: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * A line's page with every entry thinned to its id, title, state, work, the standards it cites and the first 200
- * characters of its text: open_only has no text to choose by, and a goal read whole with parent ran to 92,000
+ * characters of its text: open_only has no text to choose by, and one goal's part read whole ran to 92,000
  * characters (2026-12-06, 6-compute writing its first round, m_01M95QJFHZ2QVEQATCHV1CTMTR). Evidence and versions
  * are left out; get_ledger_entry gives one entry whole.
  */
@@ -560,11 +565,11 @@ export function ledgerBrief(page: Record<string, unknown>, openOnly: boolean): R
   const list = (o: unknown, k: string) => (o && typeof o === 'object' && Array.isArray((o as Record<string, unknown>)[k]) ? ((o as Record<string, unknown>)[k] as Record<string, unknown>[]) : [])
   const done = page.done as Record<string, unknown> | undefined
   const out: Record<string, unknown> = {
-    id: page.id, goal: page.goal, rollup: page.rollup,
+    id: page.id, rollup: page.rollup, ...lineHead(page),
     ...(Array.isArray(page.rounds) ? { rounds: (page.rounds as Record<string, unknown>[]).map(roundBrief) } : {}),
     ...(Array.isArray(page.verifying) ? { verifying: page.verifying } : {}),
     ...(page.archived ? { archived: page.archived } : {}),
-    goals: list(page, 'goals').map(entryBrief), standards: list(page, 'standards').map(standardBrief),
+    standards: list(page, 'standards').map(standardBrief),
     items: list(page, 'items').map(entryBrief), handed_in: list(page, 'handed_in').map(entryBrief), handed_out: list(page, 'handed_out').map(entryBrief),
     liveness: page.liveness,
   }
@@ -579,12 +584,11 @@ export function ledgerBrief(page: Record<string, unknown>, openOnly: boolean): R
 }
 
 /** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
-export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; summary?: boolean; parent?: string; done?: string; undelivered?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; summary?: boolean; done?: string; undelivered?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   if (input.line) {
     const params = new URLSearchParams()
-    if (input.parent) params.set('parent', input.parent)
-    // Task m_01M966KBDBQS6PRDH5QX56KYSC: what is archived, closed or past is left out unless asked for.
-    else if (!input.archived) params.set('fold', 'true')
+    // Task m_01M966KBDBQS6PRDH5QX56KYSC: what is archived or past is left out unless asked for.
+    if (!input.archived) params.set('fold', 'true')
     if (input.done) params.set('done', input.done)
     if (input.undelivered) params.set('undelivered', 'true')
     const q = params.size ? `?${params.toString()}` : ''

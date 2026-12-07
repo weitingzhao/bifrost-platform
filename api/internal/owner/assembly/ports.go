@@ -45,6 +45,17 @@ var LedgerNewGitopsReach = lineledger.NewGitopsReach
 // LedgerApprovalsReading answers a standard's reading from the approval records.
 var LedgerApprovalsReading = lineledger.ApprovalsReading
 
+// LedgerApprovalsReadingBefore answers an approvals reading's previous day,
+// and LedgerDayEnds the ends of the last ended day and the one before
+// (a scorecard row's at and previous, 5-approvals/I41).
+var (
+	LedgerApprovalsReadingBefore = lineledger.ApprovalsReadingBefore
+	LedgerDayEnds                = lineledger.DayEnds
+)
+
+// LedgerReadingPoint is a reading's value over one day and when it ended.
+type LedgerReadingPoint = lineledger.ReadingPoint
+
 // LedgerReleaseStepOf is a commit's release step from the paths it changes.
 var LedgerReleaseStepOf = lineledger.ReleaseStepOf
 

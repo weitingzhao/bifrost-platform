@@ -48,11 +48,11 @@ type Routes struct {
 	rows     []eventlog.Row
 }
 
-// LineView is one line on the all-lines page: its goal, its open items
-// counted by state, how many are done, and whether the line is alive.
+// LineView is one line on the all-lines page: its open items counted by
+// state, how many are done, its current round, Backlog and scorecard, and
+// whether the line is alive.
 type LineView struct {
 	ID             string         `json:"id"`
-	Goal           string         `json:"goal"`
 	Counts         map[string]int `json:"counts"`
 	Unmeasured     int            `json:"unmeasured"`
 	Items          int            `json:"items"`
@@ -78,6 +78,11 @@ type LineView struct {
 	// Acceptance counts the line's items by where their acceptance stands,
 	// open and done alike, with their ids.
 	Acceptance Acceptance `json:"acceptance"`
+	// CurrentRound, Backlog, Scorecard and Notices are the line page's.
+	CurrentRound *CurrentRound `json:"current_round"`
+	Backlog      Backlog       `json:"backlog"`
+	Scorecard    []ScoreRow    `json:"scorecard"`
+	Notices      []string      `json:"notices"`
 }
 
 // Acceptance is where a line's items stand on being accepted, done and open
@@ -111,7 +116,7 @@ func newAcceptance() Acceptance {
 		DeliveredAt: map[string]time.Time{}}
 }
 
-// add counts one item. A note or goal is not counted.
+// add counts one item. A note is not counted.
 func (a *Acceptance) add(iv ItemView) {
 	if iv.Kind != KindItem {
 		return
@@ -243,7 +248,6 @@ type StandardView struct {
 	Title     string       `json:"title"`
 	Text      string       `json:"text"`
 	Measure   string       `json:"measure"`
-	Parent    string       `json:"parent,omitempty"`
 	ChangedAt time.Time    `json:"changed_at"`
 	Reading   *ReadingView `json:"reading,omitempty"`
 }
@@ -263,7 +267,6 @@ type ItemView struct {
 	Kind       string   `json:"kind"`
 	Title      string   `json:"title"`
 	Text       string   `json:"text,omitempty"`
-	Parent     string   `json:"parent,omitempty"`
 	Standards  []string `json:"standards"`
 	Work       []string `json:"work"`
 	Commits    []string `json:"commits"`
@@ -283,13 +286,9 @@ type ItemView struct {
 	// is read from.
 	DeliveredBy []string `json:"delivered_by,omitempty"`
 	// Archived is why the line put the entry away, ArchivedSaid who did and
-	// when; a line's page leaves it out by default. Closed on a goal says
-	// the system reads it done: it has rounds, all of them past, and no open
-	// item under it (ClosedReason says which); computed, never written.
+	// when; a line's page leaves it out by default.
 	Archived     string `json:"archived,omitempty"`
 	ArchivedSaid *Said  `json:"archived_said,omitempty"`
-	Closed       bool   `json:"closed,omitempty"`
-	ClosedReason string `json:"closed_reason,omitempty"`
 	// More is the line's word that the item has work to come beyond its
 	// commits.
 	More    bool      `json:"more,omitempty"`
@@ -306,9 +305,6 @@ type ItemView struct {
 	Revisit  string  `json:"revisit,omitempty"`
 	// Line is the line an item handed in comes from.
 	Line string `json:"line,omitempty"`
-	// Rollup sums the items under a goal (through their parents); goals
-	// only.
-	Rollup *Rollup `json:"rollup,omitempty"`
 	// Round is the round the item is in now; Rounds every stay of it in a
 	// round, with how it left, read from its versions (rounds.go).
 	Round  string      `json:"round,omitempty"`
@@ -355,7 +351,7 @@ type Rollup struct {
 	// commits alone, apart from readings, audit and waits; PercentDelivered
 	// is them over ItemsTotal in percent, one decimal (nil when there are no
 	// items or any is not read yet); LeftIDs are the items not delivered, on
-	// a line, goal or round (the overview's sum keeps only the counts).
+	// a line or round (the overview's sum keeps only the counts).
 	ItemsDelivered   int            `json:"items_delivered"`
 	PercentDelivered *float64       `json:"percent_delivered"`
 	LeftIDs          []string       `json:"left_ids,omitempty"`
@@ -370,47 +366,6 @@ type Rollup struct {
 	// MeasuredBy counts the items by what measures their landing (reading,
 	// commits, self, none).
 	MeasuredBy map[string]int `json:"measured_by"`
-	// InRounds and Backlog split a goal's items (goals only) by whether the
-	// item names a round of its line now: the two ItemsDelivered and
-	// ItemsTotal add up to the goal's. Backlog.IDs are its open items (not
-	// ok) naming no round, the line's backlog under the goal (10-cockpit/I40).
-	InRounds *Split   `json:"in_rounds,omitempty"`
-	Backlog  *Backlog `json:"backlog,omitempty"`
-}
-
-// Split counts part of a goal's items.
-type Split struct {
-	ItemsDelivered int `json:"items_delivered"`
-	ItemsTotal     int `json:"items_total"`
-}
-
-// Backlog is a goal's items naming no round: all of them counted as a
-// Split, and Count open ones (not ok; dropped, handed out and decided items
-// are summed nowhere) with their IDs, in id order.
-type Backlog struct {
-	Split
-	Count int      `json:"count"`
-	IDs   []string `json:"ids"`
-}
-
-// split counts a goal's item in InRounds or Backlog, by round, the round
-// the item names now.
-func (r *Rollup) split(iv ItemView, round string) {
-	if r.InRounds == nil {
-		r.InRounds, r.Backlog = &Split{}, &Backlog{IDs: []string{}}
-	}
-	s := r.InRounds
-	if round == "" {
-		s = &r.Backlog.Split
-		if iv.Status != StateOK {
-			r.Backlog.Count++
-			r.Backlog.IDs = append(r.Backlog.IDs, iv.ID)
-		}
-	}
-	s.ItemsTotal++
-	if iv.Delivery != nil && iv.Delivery.Delivered {
-		s.ItemsDelivered++
-	}
 }
 
 // RollupRule names how PercentDone is computed; a change to the rule
@@ -509,26 +464,6 @@ func (r *Rollup) add(iv ItemView) {
 	}
 }
 
-// goalOf is the goal of the line an entry sits under, following parents
-// (bounded, so a cycle ends), or "" when none.
-func goalOf(id, line string, latest map[string]Version) string {
-	for range 32 {
-		v, ok := latest[id]
-		if !ok || v.Parent == "" {
-			return ""
-		}
-		p, ok := latest[v.Parent]
-		if !ok || p.Line != line {
-			return ""
-		}
-		if p.Kind == KindGoal {
-			return p.ID
-		}
-		id = p.ID
-	}
-	return ""
-}
-
 // DoneView is how many of a line's items are done, and the latest few.
 // All is every done item, newest evidence first, only on request (?done=all,
 // or ?done=<line>/R<n> for the ones that were in that round): a line's page
@@ -552,19 +487,25 @@ type RefView struct {
 // LineDetail is one line's page.
 type LineDetail struct {
 	ID        string         `json:"id"`
-	Goals     []ItemView     `json:"goals"`
-	Goal      string         `json:"goal"`
 	Standards []StandardView `json:"standards"`
 	// Items are the open items (and notes); done ones are folded into Done.
 	Items []ItemView `json:"items"`
 	Done  DoneView   `json:"done"`
 	// Rollup sums all the line's items, done ones included.
-	Rollup    Rollup     `json:"rollup"`
-	Decided   []ItemView `json:"decided"`
-	HandedOut []ItemView `json:"handed_out"`
-	HandedIn  []ItemView `json:"handed_in"`
-	Refs      []RefView  `json:"refs"`
-	Liveness  Liveness   `json:"liveness"`
+	Rollup Rollup `json:"rollup"`
+	// CurrentRound is the line's current round (nil when it has none);
+	// Notices name any other round that also reads current. Backlog is its
+	// items in no round not delivered; Scorecard a row per standard
+	// (5-approvals/I41).
+	CurrentRound *CurrentRound `json:"current_round"`
+	Notices      []string      `json:"notices"`
+	Backlog      Backlog       `json:"backlog"`
+	Scorecard    []ScoreRow    `json:"scorecard"`
+	Decided      []ItemView    `json:"decided"`
+	HandedOut    []ItemView    `json:"handed_out"`
+	HandedIn     []ItemView    `json:"handed_in"`
+	Refs         []RefView     `json:"refs"`
+	Liveness     Liveness      `json:"liveness"`
 	// Daily is the last ?days= Chicago days, oldest first (absent without
 	// ?days=).
 	Daily []DayView `json:"daily,omitempty"`
@@ -585,9 +526,8 @@ type LineDetail struct {
 	// Verifications are the line's verifications (kind verification), by
 	// id, each with its check; they count in no rollup and no round.
 	Verifications []ItemView `json:"verifications"`
-	// Archived counts what the page leaves out by default (archived entries,
-	// closed goals and what sits under them, past rounds), with ids; only
-	// with ?fold=true (and no ?parent=).
+	// Archived counts what the page leaves out by default (archived items
+	// and rounds, past rounds), with ids; only with ?fold=true.
 	Archived *ArchivedView `json:"archived,omitempty"`
 }
 
@@ -802,7 +742,7 @@ func (rt Routes) liveness(ctx context.Context, line string, latest map[string]Ve
 }
 
 func (rt Routes) detail(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) LineDetail {
-	d := LineDetail{ID: line, WindowDays: rt.Evidence.WindowDays, Goals: []ItemView{}, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
+	d := LineDetail{ID: line, WindowDays: rt.Evidence.WindowDays, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
 		Decided: []ItemView{}, HandedOut: []ItemView{}, HandedIn: []ItemView{}, Refs: []RefView{}, Verifications: []ItemView{}, ComputedAt: time.Now().UTC()}
 	ids := make([]string, 0)
 	for id, v := range latest {
@@ -815,23 +755,20 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	deliveries := map[string]*Delivery{}
 	ends := roundEnds(line, latest)
 	readings := map[string]*ReadingView{}
-	total, byGoal := newRollup(), map[string]*Rollup{}
+	total := newRollup()
 	tally := func(iv ItemView) {
-		if iv.Kind != KindItem {
-			return
-		}
-		total.add(iv)
-		if g := goalOf(iv.ID, line, latest); g != "" {
-			if byGoal[g] == nil {
-				byGoal[g] = newRollup()
-			}
-			byGoal[g].add(iv)
-			byGoal[g].split(iv, latest[iv.ID].Round)
+		if iv.Kind == KindItem {
+			total.add(iv)
 		}
 	}
 	for _, id := range ids {
 		v := latest[id]
-		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Superseded: v.Superseded, Dropped: v.Dropped,
+		// Goals are gone from reads (5-approvals/I41); their stored
+		// versions stay in the history.
+		if v.Kind == KindGoal {
+			continue
+		}
+		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Superseded: v.Superseded, Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
 			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy, More: v.More, Archived: v.Archived}
 		if v.Archived != "" {
@@ -846,20 +783,13 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		switch v.Kind {
 		case KindStandard:
 			d.Standards = append(d.Standards, StandardView{ID: v.ID, Version: v.Version, Title: v.Title, Text: v.Text, Measure: v.Measure,
-				Parent: v.Parent, ChangedAt: v.At, Reading: rt.reading(ctx, v.Reading)})
+				ChangedAt: v.At, Reading: rt.reading(ctx, v.Reading)})
 			continue
 		case KindRound:
 			continue
 		case KindVerification:
 			iv.Verifies, iv.How, iv.After, iv.Owner, iv.FixedBy = v.Verifies, v.How, v.After, v.Owner, v.FixedBy
 			checks = append(checks, iv) // after the items, whose deliveries it reads
-			continue
-		case KindGoal:
-			iv.State = State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
-			d.Goals = append(d.Goals, iv)
-			if d.Goal == "" {
-				d.Goal = v.Title
-			}
 			continue
 		}
 		iv.State = rt.state(ctx, v.Entry, commits)
@@ -884,8 +814,6 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			if len(ends) > 0 {
 				iv.Round, iv.Rounds = v.Round, stays(all[id], iv.State, ends)
 			}
-			// Every item goes to rounds, also in a line with no written
-			// round: the implicit round of a goal holds its items.
 			every = append(every, iv)
 		}
 		switch {
@@ -934,25 +862,12 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	d.Done.Recent = append(d.Done.Recent, done...)
 	total.finish()
 	d.Rollup = *total
-	for i, g := range d.Goals {
-		r := byGoal[g.ID]
-		if r == nil {
-			r = newRollup()
-		}
-		if r.InRounds == nil {
-			r.InRounds, r.Backlog = &Split{}, &Backlog{IDs: []string{}}
-		}
-		r.finish()
-		d.Goals[i].Rollup = r
-	}
 	d.Rounds, d.Candidates = rounds(line, latest, every, d.ComputedAt)
 	d.Verifying = verifyingOf(every, latest)
 	rt.include(ctx, d.Rounds, latest, commits, readings)
-	status := map[string]string{}
-	for _, iv := range every {
-		status[iv.ID] = iv.Status
-	}
-	closeGoals(&d, line, latest)
+	d.CurrentRound, d.Notices = currentRound(d.Rounds)
+	d.Backlog = backlogOf(every, latest)
+	d.Scorecard = rt.scorecard(ctx, line, d.Standards, latest)
 	for i, r := range d.Rounds {
 		if r.Archived != "" {
 			d.Rounds[i].ArchivedSaid = saidOf(all[r.ID], archivedKey)
@@ -961,20 +876,6 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			d.Rounds[i].ExpectedCloseSaid = saidOf(all[r.ID], func(e Entry) string { return timeKey(e.ExpectedClose) })
 		}
 	}
-	roundStandards(d.Rounds, latest, all, status, func(id string, ref *ReadingRef) *ReadingView {
-		rv, seen := readings[id]
-		if !seen {
-			rv = rt.reading(ctx, ref)
-			readings[id] = rv
-		}
-		return rv
-	}, func(id string) (Verdict, bool) {
-		if rt.Evidence.Audit == nil {
-			return Verdict{}, false
-		}
-		v, ok, err := rt.Evidence.Audit(ctx, id)
-		return v, ok && err == nil
-	})
 	d.Liveness = rt.liveness(ctx, line, latest)
 	return d
 }
@@ -1096,7 +997,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	acc := Acceptance{}
 	for i, line := range names {
 		d := details[i]
-		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup, Debt: debt.count(line),
+		lv := LineView{ID: line, CurrentRound: d.CurrentRound, Backlog: d.Backlog, Scorecard: d.Scorecard, Notices: d.Notices, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup, Debt: debt.count(line),
 			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}, Acceptance: newAcceptance()}
 		for _, it := range d.Done.every {
 			lv.Acceptance.add(it)
@@ -1143,28 +1044,22 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := rt.detail(r.Context(), line, latest, all, commits)
-	if len(d.Goals)+len(d.Standards)+len(d.Items)+d.Done.Count+len(d.Decided)+len(d.HandedOut)+len(d.HandedIn) == 0 {
+	if len(d.Standards)+len(d.Items)+d.Done.Count+len(d.Decided)+len(d.HandedOut)+len(d.HandedIn) == 0 {
 		rt.Host.JSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "no entries for line " + line})
 		return
 	}
 	d.Daily = daily(line, daysParam(r), rt.now(), latest, all, commits)
 	d.Debt = rt.readDebt(r.Context()).count(line)
-	if p := strings.TrimSpace(r.URL.Query().Get("parent")); p != "" {
-		g, ok := latest[p]
-		if !ok || g.Kind != KindGoal || g.Line != line {
-			rt.Host.JSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "no goal " + p + " of line " + line})
-			return
-		}
-		d = underGoal(d, p, line, latest)
-	}
+	// ?parent= named a goal; goals are gone (5-approvals/I41) and it is
+	// ignored: the page is the whole line.
 	if q := strings.TrimSpace(r.URL.Query().Get("done")); q != "" {
 		d.Done.All = doneIn(d.Done.every, q)
 	}
-	// ?fold=true leaves out what is archived, closed or past (get_ledger asks
-	// for it by default); the page stays whole without it (the Console's plan
-	// page reads past rounds), and a goal asked for by parent= is read whole.
-	if boolParam(r, "fold") && r.URL.Query().Get("parent") == "" {
-		d = folded(d, line, latest)
+	// ?fold=true leaves out what is archived or past (get_ledger asks for it
+	// by default); the page stays whole without it (the Console's plan page
+	// reads past rounds).
+	if boolParam(r, "fold") {
+		d = folded(d, latest)
 	}
 	// ?undelivered=true keeps in items only what is not delivered, done
 	// items included (one the audit accepted with no commit live is done and
@@ -1202,70 +1097,6 @@ func doneIn(every []ItemView, q string) []ItemView {
 		}
 	}
 	return out
-}
-
-// underGoal is a line's page cut to one goal (?parent=): that goal, and the
-// standards and items under it, through their parents; the rollup is the
-// goal's. Handed-in items and the days stay whole.
-func underGoal(d LineDetail, goal, line string, latest map[string]Version) LineDetail {
-	under := func(id string) bool { return goalOf(id, line, latest) == goal }
-	keep := func(in []ItemView) []ItemView {
-		out := []ItemView{}
-		for _, iv := range in {
-			if under(iv.ID) {
-				out = append(out, iv)
-			}
-		}
-		return out
-	}
-	goals := []ItemView{}
-	for _, g := range d.Goals {
-		if g.ID == goal {
-			goals = append(goals, g)
-			d.Goal = g.Title
-			if g.Rollup != nil {
-				d.Rollup = *g.Rollup
-			}
-		}
-	}
-	d.Goals = goals
-	std := []StandardView{}
-	for _, s := range d.Standards {
-		if under(s.ID) {
-			std = append(std, s)
-		}
-	}
-	d.Standards = std
-	d.Items, d.Decided, d.HandedOut = keep(d.Items), keep(d.Decided), keep(d.HandedOut)
-	vs := []VerifyingView{}
-	for _, v := range d.Verifying {
-		if under(v.ID) {
-			vs = append(vs, v)
-		}
-	}
-	d.Verifying = vs
-	d.Done.Recent = keep(d.Done.Recent)
-	d.Done.every = keep(d.Done.every)
-	d.Done.Count = d.Rollup.ItemsDone
-	refs := []RefView{}
-	for _, r := range d.Refs {
-		if under(r.Item) {
-			refs = append(refs, r)
-		}
-	}
-	d.Refs = refs
-	// The goal's rounds: those that serve it alone, and those of several
-	// goals that list it.
-	if d.Rounds != nil {
-		rs := []RoundView{}
-		for _, r := range d.Rounds {
-			if r.Parent == goal || r.Parent == "" && slices.Contains(r.Goals, goal) {
-				rs = append(rs, r)
-			}
-		}
-		d.Rounds = rs
-	}
-	return d
 }
 
 // HandleEntry is GET /ledger/entry?id=: an entry's versions, newest last.
@@ -1343,11 +1174,13 @@ func putEntry(raw json.RawMessage, latest map[string]Version) (Entry, error) {
 		// A whole write to an id that already holds another entry replaced
 		// it silently (2026-12-05: 10-cockpit/S1 and S2 of G1 rewritten as
 		// G2's, and 5-approvals/D1 as a new decision): a whole write that
-		// changes the title or the parent of an existing id is refused, with
-		// the next free id; edits of an entry go with merge.
-		if prev, ok := latest[body.ID]; ok && (prev.Title != body.Title || prev.Parent != body.Parent) {
-			return Entry{}, fmt.Errorf("%s already holds %q (parent %s): a whole write would replace it. To change that entry send merge true with the fields to change; for a new entry the next free id is %s",
-				body.ID, prev.Title, orNone(prev.Parent), nextFree(body.ID, latest))
+		// changes the title of an existing id is refused, with the next free
+		// id; edits of an entry go with merge. A write without the parent
+		// the entry had clears it (5-approvals/I41); one with a parent is
+		// refused by check.
+		if prev, ok := latest[body.ID]; ok && prev.Title != body.Title {
+			return Entry{}, fmt.Errorf("%s already holds %q: a whole write would replace it. To change that entry send merge true with the fields to change; for a new entry the next free id is %s",
+				body.ID, prev.Title, nextFree(body.ID, latest))
 		}
 		return body.Entry, nil
 	}
@@ -1367,6 +1200,19 @@ func putEntry(raw json.RawMessage, latest map[string]Version) (Entry, error) {
 	var merged map[string]json.RawMessage
 	if err := json.Unmarshal(base, &merged); err != nil {
 		return Entry{}, err
+	}
+	// A merge carries the newest version's fields but those its kind no
+	// longer takes (fields.go), such as an old parent or a round's goals
+	// and standards (5-approvals/I41): reads ignore them, so they are left
+	// behind unless the writer sends them, and then the write refuses them.
+	kind := prev.Kind
+	if k, ok := sent["kind"]; ok {
+		_ = json.Unmarshal(k, &kind)
+	}
+	for k := range merged {
+		if _, isSent := sent[k]; !isSent && !takes(kind, k) {
+			delete(merged, k)
+		}
 	}
 	for k, v := range sent {
 		if string(v) == "null" {
@@ -1440,13 +1286,6 @@ func nextFree(id string, latest map[string]Version) string {
 	return fmt.Sprintf("%s%d", prefix, top+1)
 }
 
-func orNone(s string) string {
-	if s == "" {
-		return "none"
-	}
-	return s
-}
-
 // cardMention is a waiting_on that names an approval card (#865) or a
 // question (q_…).
 var cardMention = regexp.MustCompile(`#[0-9]+|\bq_[0-9a-f]{6,}`)
@@ -1464,7 +1303,7 @@ func hints(e Entry, latest map[string]Version) []string {
 			return []string{"nothing says how it is measured: bind a reading, or say in measure how; for an effect, say how long it is watched (verify_after)"}
 		}
 		return nil
-	case KindGoal, KindRound:
+	case KindRound:
 		if _, seen := latest[e.ID]; seen {
 			return nil
 		}
@@ -1474,14 +1313,6 @@ func hints(e Entry, latest map[string]Version) []string {
 		return nil
 	}
 	var out []string
-	if r, ok := latest[e.Round]; ok && r.Kind == KindRound && len(r.Standards) > 0 && !slices.ContainsFunc(e.Standards, func(id string) bool { return slices.Contains(r.Standards, id) }) {
-		out = append(out, "an item in round "+e.Round+" cites none of its close standards ("+strings.Join(r.Standards, ", ")+"): cite the one it moves")
-	}
-	// A round with a parent refuses an item of another goal (roundFits); a
-	// round of several goals only says so here.
-	if r, ok := latest[e.Round]; ok && e.Parent != "" && e.Round != "" && r.Parent == "" && len(r.Goals) > 0 && !slices.Contains(r.Goals, e.Parent) {
-		out = append(out, "parent "+e.Parent+" is not among the goals of its round "+e.Round)
-	}
 	if by := measuredBy(e, latest); by == MeasuredByNone {
 		out = append(out, "nothing measures its landing: name the Work trailer id its commits carry, cite a standard bound to a reading, or say in measure how it is measured (reads measured_by self)")
 	}
@@ -1516,32 +1347,18 @@ func verifiedBy(id string, latest map[string]Version) bool {
 	return false
 }
 
-// startHints say, on a goal's or a round's first version, what the round
-// still lacks to be driven: three close standards, items, items citing them.
+// startHints say, on a round's first version, what it still lacks to be
+// driven: items in it.
 func startHints(e Entry, latest map[string]Version) []string {
 	var out []string
-	if e.Kind == KindGoal {
-		out = append(out, "next: write its first round (kind round, parent "+e.ID+") with the standards that close it, and put items in it")
-	} else {
-		if n := len(e.Standards); n < 3 {
-			out = append(out, fmt.Sprintf("the round names %d close standards; a round is closed by standards (three or more)", n))
-		}
-		items, citing := 0, 0
-		for _, v := range latest {
-			if v.Kind != KindItem || v.Round != e.ID || v.Dropped != "" {
-				continue
-			}
+	items := 0
+	for _, v := range latest {
+		if v.Kind == KindItem && v.Round == e.ID && v.Dropped == "" {
 			items++
-			if slices.ContainsFunc(v.Standards, func(id string) bool { return slices.Contains(e.Standards, id) }) {
-				citing++
-			}
 		}
-		switch {
-		case items == 0:
-			out = append(out, "no item names this round yet: put its items in with round "+e.ID)
-		case citing < items:
-			out = append(out, fmt.Sprintf("%d of its %d items cite none of its close standards", items-citing, items))
-		}
+	}
+	if items == 0 {
+		out = append(out, "no item names this round yet: put its items in with round "+e.ID)
 	}
 	return append(out, "how: Skill line-owner-loop")
 }

@@ -376,7 +376,7 @@ describe('memory store tools', () => {
 // its own open items; get_ledger_entry with a line id answered a bare 404.
 describe('ledger reads', () => {
   const page = {
-    id: '6-compute', goal: 'g', rollup: { items_open: 1 }, liveness: { lamp: 'green' }, standards: [{ id: '6-compute/S1', text: 'x'.repeat(5000) }],
+    id: '6-compute', rollup: { items_open: 1 }, liveness: { lamp: 'green' }, standards: [{ id: '6-compute/S1', text: 'x'.repeat(5000) }],
     items: [{ id: '6-compute/I1', kind: 'item', title: 't', text: 'long', status: 'boundary', status_reason: 'r', work: ['W1'], wait: { what: 'Owner yes' }, evidence: [{ ref: 'c' }], changed_at: '2026-12-04T00:00:00Z' }],
     done: { count: 7, recent: [{ id: '6-compute/I0' }] }, handed_in: [], handed_out: [], refs: [{}], decided: [{ id: 'd' }],
   }
@@ -396,9 +396,13 @@ describe('ledger reads', () => {
     const withRounds = { ...page, rollup: { items_delivered: 3, items_total: 4, percent_delivered: 75, left_ids: ['6-compute/I1'] },
       liveness: { lamp: 'ok', reason: 'active', thread: 't' }, candidates: [{ id: '6-compute/I9' }],
       rounds: [{ id: '6-compute/R1', title: 'r', state: 'current', outcomes: {}, rollup: { items_delivered: 1, items_total: 2, percent_delivered: 50, left_ids: ['6-compute/I1'] } }] }
-    const d: RuntimeDeps = { ...deps().d, get: async () => withRounds }
+    const head = { current_round: { id: '6-compute/R1', title: 'r', items_delivered: 1, items_total: 2, left_ids: ['6-compute/I1'] }, notices: [],
+      backlog: { count: 1, ids: ['6-compute/I9'] }, scorecard: [{ id: '6-compute/S1', title: 's', score: null, previous: null, source: 'self' }] }
+    const d: RuntimeDeps = { ...deps().d, get: async () => ({ ...withRounds, ...head }) }
     const out = (await getLedger({ line: '6-compute', summary: true }, d)) as Record<string, unknown>
     assert.deepEqual(out.rollup, withRounds.rollup)
+    // 5-approvals/I41: the current round, Backlog and scorecard are the numbers too.
+    for (const [k, v] of Object.entries(head)) assert.deepEqual(out[k], v, k)
     assert.equal(out.candidates, 1)
     assert.deepEqual(out.liveness, { lamp: 'ok', reason: 'active' })
     const r = (out.rounds as Record<string, unknown>[])[0]
@@ -408,24 +412,20 @@ describe('ledger reads', () => {
     // Control: summary needs a line, as brief and open_only do.
     await assert.rejects(getLedger({ summary: true }, d), /need line/)
   })
-  // 2026-12-05: 10-cockpit wrote R2's includes and open_only showed neither the round's parent nor what it takes in.
-  it('open_only keeps a round\'s parent and included', async () => {
+  // 2026-12-05: 10-cockpit wrote R2's includes and open_only did not show what it takes in. 5-approvals/I41: a
+  // round has no parent any more; one an older server still sends is not passed on.
+  it('open_only keeps a round\'s included', async () => {
     const included = [{ id: '8-2-comm-desk/I39', line: '8-2-comm-desk', title: 't', status: 'pending', reason: 'r' }]
     const withRounds = { ...page, rounds: [
       { id: '10-cockpit/R2', title: 'r2', state: 'current', parent: '10-cockpit/G2', included, outcomes: { in_round: 1 }, rollup: { percent_done: 50 } },
       { id: '10-cockpit/R1', title: 'r1', state: 'past', included: [], outcomes: { done: 1 }, rollup: { percent_done: 100 } },
-      { id: '10-cockpit/G1/R0', title: 'g1', state: 'current', parent: '10-cockpit/G1', implicit: true, included: [], outcomes: {}, rollup: {} },
     ], candidates: [] }
     const d: RuntimeDeps = { ...deps().d, get: async () => withRounds }
     const out = (await getLedger({ line: '10-cockpit', open_only: true }, d)) as { rounds: Record<string, unknown>[] }
-    assert.equal(out.rounds[0].parent, '10-cockpit/G2')
     assert.deepEqual(out.rounds[0].included, included)
-    // Control: a round with no parent and nothing included carries neither key.
-    assert.equal('parent' in out.rounds[1], false)
+    assert.equal('parent' in out.rounds[0], false)
+    // Control: a round with nothing included carries no key.
     assert.equal('included' in out.rounds[1], false)
-    // 10-cockpit/I25: the implicit round of a goal no round serves says so; a written round does not.
-    assert.equal(out.rounds[2].implicit, true)
-    assert.equal('implicit' in out.rounds[0], false)
   })
   // 2026-12-05: the UI chief of staff read 10-cockpit with open_only and found no verifying list (m_01M94XJDZMXVD7YG69WJF54CN1).
   it('open_only keeps verifying and an item\'s stage', async () => {
@@ -442,15 +442,13 @@ describe('ledger reads', () => {
   // 2026-12-06: 6-compute chose items for its first round by title from open_only and read parent=G2 at 92,000
   // characters (m_01M95QJFHZ2QVEQATCHV1CTMTR); brief gives each entry's head of text and the standards it cites.
   it('brief thins every entry to a few fields and the head of its text', async () => {
-    const goals = [{ id: '6-compute/G2', kind: 'goal', title: 'g2', text: 'y'.repeat(300), standards: ['6-compute/S1'], work: [], status: 'pending', evidence: [{ ref: 'c' }] }]
     const standards = [{ id: '6-compute/S1', version: 2, title: 's1', text: 'x'.repeat(5000), measure: 'scripts/gone.sh', reading: { status: 'unknown', reason: 'no reading' } }]
-    const items = [{ ...page.items[0], parent: '6-compute/G2', standards: ['6-compute/S1'] }]
-    const d: RuntimeDeps = { ...deps().d, get: async () => ({ ...page, goals, standards, items }) }
+    const items = [{ ...page.items[0], standards: ['6-compute/S1'] }]
+    const d: RuntimeDeps = { ...deps().d, get: async () => ({ ...page, standards, items }) }
     const out = (await getLedger({ line: '6-compute', brief: true }, d)) as Record<string, Record<string, unknown>[]> & { done: Record<string, unknown> }
     assert.deepEqual(out.items[0], { id: '6-compute/I1', kind: 'item', title: 't', status: 'boundary', status_reason: 'r', work: ['W1'], waiting_on: 'Owner yes',
-      changed_at: '2026-12-04T00:00:00Z', parent: '6-compute/G2', standards: ['6-compute/S1'], text: 'long' })
-    assert.equal(out.goals[0].text, `${'y'.repeat(200)}…`)
-    assert.equal('evidence' in out.goals[0], false)
+      changed_at: '2026-12-04T00:00:00Z', standards: ['6-compute/S1'], text: 'long' })
+    assert.equal('goals' in out, false)
     assert.deepEqual(out.standards[0], { id: '6-compute/S1', title: 's1', text: `${'x'.repeat(200)}…`, measure: 'scripts/gone.sh', status: 'unknown', status_reason: 'no reading' })
     assert.equal(out.done.count, 7)
     assert.equal(out.decided.length, 1)
@@ -465,14 +463,14 @@ describe('ledger reads', () => {
     await assert.rejects(getLedger({ brief: true }, d), /need line/)
   })
   // 2026-12-05: the plan page counted 5 of 10-cockpit's 9 done items from done.recent; done asks for all of them.
-  it('done and parent go to the page read', async () => {
+  it('done goes to the page read', async () => {
     const { d, calls } = deps()
-    await getLedger({ line: '10-cockpit', parent: '10-cockpit/G1', done: '10-cockpit/R1' }, d)
+    await getLedger({ line: '10-cockpit', done: '10-cockpit/R1' }, d)
     await getLedger({ line: '10-cockpit' }, d)
     await getLedger({ line: '10-cockpit', archived: true }, d)
     await getLedger({ line: '10-cockpit', undelivered: true }, d)
-    // m_01M966KBDBQS6PRDH5QX56KYSC: fold by default; parent reads its goal whole, archived reads the page whole.
-    assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/lines/10-cockpit?parent=10-cockpit%2FG1&done=10-cockpit%2FR1',
+    // m_01M966KBDBQS6PRDH5QX56KYSC: fold by default; archived reads the page whole.
+    assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/lines/10-cockpit?fold=true&done=10-cockpit%2FR1',
       '/api/v1/agentrt/ledger/lines/10-cockpit?fold=true', '/api/v1/agentrt/ledger/lines/10-cockpit',
       // m_01M96HPAW6WDC5NQF9M3ZWVPHP: undelivered goes to the page read; without line it is refused.
       '/api/v1/agentrt/ledger/lines/10-cockpit?fold=true&undelivered=true'])

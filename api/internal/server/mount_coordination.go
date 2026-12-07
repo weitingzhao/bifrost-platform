@@ -147,6 +147,17 @@ func (s *Server) mountCoordination(r chi.Router) {
 	// The places behind law_scan_<scan>, each with the map's owner of its path.
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/law-scan/places", coordassembly.EvalLawScanPlacesHandler(s.recordDB, pathOwner, nil))
 	s.evalLatest = coordassembly.EvalLatest(s.recordDB, s.evalProm, lookups, nil)
+	// The same lookup on a clock a day back reads the day before the last
+	// ended one (the readout's days are Chicago's, as the brief's zone): a
+	// closed window, computed and kept like the other.
+	if loc, err := time.LoadLocation(ownerassembly.PlanBriefZone); err == nil {
+		s.evalBefore = coordassembly.EvalLatest(s.recordDB, s.evalProm, lookups, func() time.Time {
+			_, before := ownerassembly.LedgerDayEnds(time.Now(), loc)
+			// ClosedWindow(t, 1) is the day before t's: t is midday of the
+			// last ended day, so the window is the day before it.
+			return before.Add(12 * time.Hour)
+		})
+	}
 	// A checker's raw record of what one audit check read of a repository
 	// (evalreadings/checkup); the same writers as /bus/guard-blocks.
 	writers := s.auth.RequireAny(actuation.RoleReporter, actuation.RoleOperator, actuation.RoleAdmin)

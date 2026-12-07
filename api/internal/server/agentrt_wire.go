@@ -619,6 +619,27 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			return ownerassembly.LedgerApprovalsReading(s.approvals.Observations, ownerassembly.PlanBriefZone)(ctx, r)
 		},
+		ReadingBefore: func(ctx context.Context, r ownerassembly.LedgerReadingRef) (time.Time, *ownerassembly.LedgerReadingPoint, error) {
+			if r.Source == "evaluation" {
+				loc, err := time.LoadLocation(ownerassembly.PlanBriefZone)
+				if err != nil {
+					return time.Time{}, nil, err
+				}
+				at, before := ownerassembly.LedgerDayEnds(time.Now(), loc)
+				if s.evalBefore == nil {
+					return at, nil, nil
+				}
+				v, ok, err := s.evalBefore(ctx, r.Name, r.Labels)
+				if err != nil || !ok {
+					return at, nil, err
+				}
+				return at, &ownerassembly.LedgerReadingPoint{Value: v, At: before}, nil
+			}
+			if s.approvals == nil {
+				return time.Time{}, nil, nil
+			}
+			return ownerassembly.LedgerApprovalsReadingBefore(s.approvals.Observations, ownerassembly.PlanBriefZone)(ctx, r)
+		},
 		Audit: func(ctx context.Context, item string) (ownerassembly.LedgerVerdict, bool, error) {
 			db := rt.api.DB
 			if db == nil {

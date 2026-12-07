@@ -175,9 +175,8 @@ func (rt Routes) byAudit(ctx context.Context, id string) *ReadingView {
 	if rt.Evidence.Audit != nil {
 		v, audited, _ = rt.Evidence.Audit(ctx, id)
 	}
-	var st RoundStandard
-	standardByAudit(&st, v, audited)
-	return &ReadingView{Status: st.Status, Reason: st.Reason}
+	status, reason := standardByAudit(v, audited)
+	return &ReadingView{Status: status, Reason: reason}
 }
 
 // sharedWork are the item's Work ids that another open item of the same line

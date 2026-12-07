@@ -155,7 +155,7 @@ func TestSupersededInvalidPutIsRefused(t *testing.T) {
 		{"extra equals", []string{"r@abcdef1=r@abcdef2="}, "", KindItem, "repo@sha="},
 		{"no abandonment reason", []string{"r@abcdef1="}, "  ", KindItem, "text must explain why"},
 		{"too many", strings.Split(strings.Repeat("r@abcdef1=r@abcdef2,", 20)+"r@abcdef1=r@abcdef2", ","), "", KindItem, "at most 20"},
-		{"goal", []string{"r@abcdef1=r@abcdef2"}, "", KindGoal, "belong to an item"},
+		{"goal", []string{"r@abcdef1=r@abcdef2"}, "", KindGoal, "superseded does not belong to a goal"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			id := "l/I1"

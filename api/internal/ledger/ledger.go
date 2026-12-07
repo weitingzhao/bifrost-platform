@@ -1,7 +1,11 @@
-// Package ledger keeps each line's ledger in the system: its goals, the
-// standards it is measured by and the items it works on, each under a fixed
-// id, so the Owner reads every line on one page, any agent reads and writes
-// through the same door, and another line cites a standard by its id.
+// Package ledger keeps each line's ledger in the system: the standards it is
+// measured by (its scorecard), its rounds and the items it works on, each
+// under a fixed id, so the Owner reads every line on one page, any agent
+// reads and writes through the same door, and another line cites a standard
+// by its id. An item is in a round, in the line's Backlog, or dropped; a
+// round is its line's. The goal layer is gone (5-approvals/I41): goal
+// entries and the parent and goals fields stay in the stored history and
+// every read ignores them.
 //
 // An entry is one ledger_entry_written event per version on the stream
 // ledger:<line>; the newest version of an id is the entry. Only a thread that
@@ -38,6 +42,8 @@ const maxWaitOn = 20
 
 // The kinds of entry, and the letter of each in an id.
 const (
+	// KindGoal is kept for the stored history: a goal is written only to
+	// archive one that exists (5-approvals/I41), and reads leave goals out.
 	KindGoal     = "goal"
 	KindStandard = "standard"
 	KindItem     = "item"
@@ -45,8 +51,8 @@ const (
 	// KindDecided is an item weighed and not done: Text says why, Revisit
 	// when to weigh it again. It is not owed and is not counted.
 	KindDecided = "decided"
-	// KindRound is a round of the line's work: what it covers (Text, Goals,
-	// Standards), when it was planned to start, started and ended, and what
+	// KindRound is a round of the line's work: what it covers (Text, the
+	// items in it), when it was planned to start, started and ended, and what
 	// decided it. Its state (past, current, scheduled) is computed, never
 	// written; a line has at most one current round (rounds.go).
 	KindRound = "round"
@@ -74,9 +80,13 @@ type Entry struct {
 	Text string `json:"text,omitempty"`
 	// Measure is how a standard is measured.
 	Measure string `json:"measure,omitempty"`
-	// Parent is the goal an item or a standard serves.
+	// Parent was the goal an entry served. It is decoded from the stored
+	// history only: a new write refuses it (5-approvals/I41) and reads ignore
+	// it.
 	Parent string `json:"parent,omitempty"`
-	// Standards are the ids of the standards an item answers to (any line's).
+	// Standards are the ids of the standards an item answers to (any line's),
+	// a label that feeds no rollup; a verification's standards are the ones
+	// it reads. A round names none.
 	Standards []string `json:"standards,omitempty"`
 	// Work names the Work trailer ids whose commits are the item's evidence.
 	Work []string `json:"work,omitempty"`
@@ -119,9 +129,9 @@ type Entry struct {
 	// Round is the round of the line an item is in now (<line>/R<n>). Where
 	// it was before, and how it left each round, is read from its versions.
 	Round string `json:"round,omitempty"`
-	// Goals are the goals a round is measured against (any line's ids).
-	// A round with a Parent serves that one goal: its Goals are empty or
-	// that goal alone.
+	// Goals were the goals a round was measured against: decoded from the
+	// stored history only, refused on a new write and ignored on reads
+	// (5-approvals/I41).
 	Goals []string `json:"goals,omitempty"`
 	// Includes names other lines' items a round takes in (a project led by
 	// one line, done by others): each stays in its own line's ledger and is
@@ -148,7 +158,7 @@ type Entry struct {
 	// the reading is judged (<n>h or <n>d, the line's own word): the item's
 	// verify_due is its shipped_at plus this.
 	VerifyAfter string `json:"verify_after,omitempty"`
-	// Archived on a goal, a round or an item is why the line put it away:
+	// Archived on a round or an item (or an old goal) is why it was put away:
 	// a line's page then leaves it out by default and counts it under
 	// archived; nothing is deleted and every count and percent reads it as
 	// before. Empty takes it back (m_01M966KBDBQS6PRDH5QX56KYSC).
@@ -269,13 +279,16 @@ func (e Entry) check() error {
 	}
 	letter, ok := kindLetter[e.Kind]
 	if !ok {
-		return eventlog.Invalid("kind is goal, standard, item, note, decided, round or verification")
+		return eventlog.Invalid("kind is standard, item, note, decided, round or verification (a goal is written only to archive one: %s)", goalGone)
 	}
 	if !regexp.MustCompile(`^` + regexp.QuoteMeta(e.Line) + `/` + letter + `[1-9][0-9]{0,4}$`).MatchString(e.ID) {
 		return eventlog.Invalid("id of a %s of %s is %s/%s<n>", e.Kind, e.Line, e.Line, letter)
 	}
 	if strings.TrimSpace(e.Title) == "" || len(e.Title) > 300 || len(e.Text) > 4000 || len(e.Measure) > 1000 || len(e.WaitingOn) > 300 || len(e.Dropped) > 300 {
 		return eventlog.Invalid("title is 1 to 300 bytes; text up to 4000, measure 1000, waiting_on and dropped 300")
+	}
+	if err := e.checkFields(); err != nil {
+		return err
 	}
 	for _, c := range e.Commits {
 		if !commitRE.MatchString(c) {
@@ -291,21 +304,18 @@ func (e Entry) check() error {
 			return eventlog.Invalid("superseded %q abandons a commit: text must explain why", ref)
 		}
 	}
-	if (len(e.Superseded) > 0 || len(e.Commits) > 0 || e.Dropped != "" || e.More) && e.Kind != KindItem {
-		return eventlog.Invalid("superseded, commits, dropped and more belong to an item")
-	}
 	for _, w := range e.Work {
 		if !workRE.MatchString(w) || strings.EqualFold(w, "unassigned") {
 			return eventlog.Invalid("work %q is not one Work id as a Work trailer names it (TD-n, W-n, LANE-name or a branch-like token; not unassigned)", w)
 		}
 	}
 	for _, d := range e.DeliveredBy {
-		if !itemRE.MatchString(d) || d == e.ID || e.Kind != KindItem {
-			return eventlog.Invalid("delivered_by belongs to an item and names other items, <line>/I<n>")
+		if !itemRE.MatchString(d) || d == e.ID {
+			return eventlog.Invalid("delivered_by names other items, <line>/I<n>")
 		}
 	}
-	if e.Request != "" && (!requestRE.MatchString(e.Request) || e.Kind != KindItem) {
-		return eventlog.Invalid("request belongs to an item and is approval:<number or id> or question:<number or id>")
+	if e.Request != "" && !requestRE.MatchString(e.Request) {
+		return eventlog.Invalid("request is approval:<number or id> or question:<number or id>")
 	}
 	if w := e.Wait; w != nil && (strings.TrimSpace(w.What) == "" || w.Since.IsZero() || w.MaxMinutes < 1 || w.MaxMinutes > 43200 || strings.TrimSpace(w.EscalateTo) == "") {
 		return eventlog.Invalid("wait is {what, since, max_minutes 1..43200, escalate_to}")
@@ -327,8 +337,11 @@ func (e Entry) check() error {
 		math.IsNaN(r.Target) || math.IsInf(r.Target, 0) || r.Better != "" && r.Better != "higher" && r.Better != "lower" || !labelsOK(r.Labels)) {
 		return eventlog.Invalid("reading is {source: approvals or evaluation, name, target: a finite number, better: higher or lower, labels: at most 8 non-empty name/value pairs}")
 	}
-	if e.Archived != "" && (len(e.Archived) > 300 || e.Kind != KindGoal && e.Kind != KindRound && e.Kind != KindItem) {
-		return eventlog.Invalid("archived belongs to a goal, a round or an item and says why in up to 300 bytes")
+	if len(e.Archived) > 300 {
+		return eventlog.Invalid("archived says why in up to 300 bytes")
+	}
+	if err := e.checkNoGoal(); err != nil {
+		return err
 	}
 	if err := e.checkRound(); err != nil {
 		return err
@@ -497,38 +510,48 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 		if err := actor.Ensure(ctx, tx, who, true); err != nil {
 			return err
 		}
-		if err := eventlog.LockStream(ctx, tx, Stream(e.Line)); err != nil {
-			return err
-		}
-		all, err := read(ctx, tx)
-		if err != nil {
-			return err
-		}
-		if err := roundFits(e, all); err != nil {
-			return err
-		}
-		if err := refsFit(e, all); err != nil {
-			return err
-		}
-		prev, had := all[e.ID]
-		if had && sameEntry(prev.Entry, e) {
-			out = prev
-			return nil
-		}
-		v := 1
-		if had {
-			v = prev.Version + 1
-		}
-		b := e.body()
-		b["version"] = v
-		a, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: Stream(e.Line), Type: EventType, Actor: who.Actor, Body: b})
-		if err != nil {
-			return err
-		}
-		out = Version{Entry: e, Version: v, By: who.Actor, At: a.At}
-		return nil
+		var err error
+		out, err = put(ctx, tx, who, e)
+		return err
 	})
 	return out, err
+}
+
+// put stores a checked e as the next version of its id inside tx, under the
+// line's stream lock, unless it is the same as the newest version; the
+// writer is already ensured.
+func put(ctx context.Context, tx pgx.Tx, who actor.Writer, e Entry) (Version, error) {
+	if err := eventlog.LockStream(ctx, tx, Stream(e.Line)); err != nil {
+		return Version{}, err
+	}
+	all, err := read(ctx, tx)
+	if err != nil {
+		return Version{}, err
+	}
+	if err := goalFits(e, all); err != nil {
+		return Version{}, err
+	}
+	if err := roundFits(e, all); err != nil {
+		return Version{}, err
+	}
+	if err := refsFit(e, all); err != nil {
+		return Version{}, err
+	}
+	prev, had := all[e.ID]
+	if had && sameEntry(prev.Entry, e) {
+		return prev, nil
+	}
+	v := 1
+	if had {
+		v = prev.Version + 1
+	}
+	b := e.body()
+	b["version"] = v
+	a, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: Stream(e.Line), Type: EventType, Actor: who.Actor, Body: b})
+	if err != nil {
+		return Version{}, err
+	}
+	return Version{Entry: e, Version: v, By: who.Actor, At: a.At}, nil
 }
 
 func sameEntry(a, b Entry) bool {
