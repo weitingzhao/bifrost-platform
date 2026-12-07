@@ -198,7 +198,8 @@ function rhythmCells(r: RhythmRow): Cell[] {
  * this block's per-commit p50 stays in the repository rows under its own name, never in the total or the lead
  * (8-5-ci-brief, 2026-12-06: two numbers for one question on one page).
  */
-const TOTAL_P50 = "the report's main→PROD time is evaluation main_to_prod_p50_seconds (per change), in the head card; this column is per commit and kept per repository only"
+// At most 140 characters: a longer cell title reads as a raw error (plainReason) and the text face says "could not be read".
+const TOTAL_P50 = "per repository only; the report's main→PROD time is main_to_prod_p50_seconds (per change), in the head card"
 
 /** What got worse than the window before, as "name change": fewer STG or PROD releases. */
 export function rhythmWorse(m: RhythmModel): string[] {

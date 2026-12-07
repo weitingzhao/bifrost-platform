@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LineageResponse } from '@/api/lineage'
 import { parseBriefHash } from '../briefSpec'
+import { plainReason } from '../briefCells'
 import { isCiPage } from '../ciPage'
 import { briefPlan, briefTextFromPlatform } from '../briefText'
 import { buildBlocks } from '../briefModel'
@@ -88,6 +89,8 @@ describe('ci-rhythm', () => {
     // p50 stays in the repository rows, out of the total and the lead.
     expect(b.columns[4]).toBe('Commit main→PROD p50')
     expect(b.rows[2][4].text).toBe('–')
+    // 2026-12-06: on PROD the Total's reason was over 140 characters and get_brief said "the source could not be read".
+    expect(plainReason(b.rows[2][4].title!).raw).toBeUndefined()
     expect(b.lead).toBeUndefined()
     const fewer = ciRhythmBlock({ ok: true, data: { ...LINEAGE, graph: LINEAGE.graph!.map(g => ({ ...g, markers: g.markers.filter(x => x.run !== 'p2' && x.run !== 'p3') })) } }, { days: 7 }, NOW)
     expect(fewer.lead).toBe('Worse than before: all repos PROD releases 1→0, platform PROD releases 1→0')
