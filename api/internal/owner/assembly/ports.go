@@ -34,9 +34,10 @@ var LedgerWritableLines = lineledger.TaskWritableLines
 // The ledger's PROD reach for engine commits and infra manifests Argo
 // syncs, which no release record carries (ledger.GitopsReach).
 type (
-	LedgerGitopsReach = lineledger.GitopsReach
-	LedgerSyncedApp   = lineledger.SyncedApp
-	LedgerProdRunning = lineledger.ProdRunning
+	LedgerGitopsReach   = lineledger.GitopsReach
+	LedgerSyncedApp     = lineledger.SyncedApp
+	LedgerProdRunning   = lineledger.ProdRunning
+	LedgerManifestApply = lineledger.ManifestApply
 )
 
 var LedgerNewGitopsReach = lineledger.NewGitopsReach

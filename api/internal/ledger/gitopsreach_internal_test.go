@@ -336,3 +336,71 @@ func TestMainReadInPartReadsUnknown(t *testing.T) {
 		t.Fatalf("not on main, main read whole: %s %q", st.Status, st.Reason)
 	}
 }
+
+// 2026-12-06, 10-cockpit/I23: infra 54179c9d (ci-platform Pipeline) was
+// applied by plan 2948f6fb and 632ac6ff (laws-checkup) by plan a67379d7, both
+// main's head when planned, and read "on STG, not on PROD" for ever: an apply
+// counted only for the commit its plan names (m_01M971ZK6HSXW5BEJPY3CZ15PP).
+func TestGitopsReachAppliedManifestsByPath(t *testing.T) {
+	t0 := time.Date(2026, 12, 5, 18, 0, 0, 0, time.UTC)
+	pipe := "k8s/cicd/tekton/pipeline-ci-platform.yaml"
+	commits := []Commit{
+		{Repo: "bifrost-trade-infra", SHA: "c1", At: t0, Landed: true},                    // the pipeline, before the plan: applied
+		{Repo: "bifrost-trade-infra", SHA: "c2", At: t0, Landed: true},                    // the pipeline and a skill: applied
+		{Repo: "bifrost-trade-infra", SHA: "c3", At: t0, Landed: true},                    // the pipeline and an unapplied manifest
+		{Repo: "bifrost-trade-infra", SHA: "c4", At: t0.Add(3 * time.Hour), Landed: true}, // after the newest plan: not in its list
+		{Repo: "bifrost-trade-infra", SHA: "c5", At: t0, Landed: true},                    // a file under an applied directory
+	}
+	first := ManifestApply{Path: pipe, Rev: "p1", PlanAt: t0.Add(30 * time.Minute), At: t0.Add(31 * time.Minute), Run: "apply-plan-p1-a"}
+	later := ManifestApply{Path: pipe, Rev: "p2", PlanAt: t0.Add(2 * time.Hour), At: t0.Add(2*time.Hour + time.Minute), Run: "apply-plan-p2-b"}
+	dir := ManifestApply{Path: "k8s/monitoring/laws-checkup", Rev: "p3", PlanAt: t0.Add(time.Hour), At: t0.Add(61 * time.Minute), Run: "apply-plan-p3-c"}
+	lists := map[string]map[string][]string{
+		pipe + "@p2": {
+			"c1": {pipe},
+			"c2": {pipe, "agent-config/skills/x/SKILL.md"},
+			"c3": {pipe, "k8s/base/other.yaml"},
+		},
+		"k8s/monitoring/laws-checkup@p3": {"c5": {"k8s/monitoring/laws-checkup/cronjob.yaml"}},
+	}
+	f := reachFake{}.facts(nil)
+	f.applies = []ManifestApply{later, dir, first}
+	f.appliedUnder = func(p, rev string) (map[string][]string, bool) {
+		l, ok := lists[p+"@"+rev]
+		return l, ok
+	}
+	if want := applyGitopsReach(commits, f); len(want) != 0 {
+		t.Fatalf("every list is read: %+v", want)
+	}
+	for _, i := range []int{0, 1} {
+		if !commits[i].AppliedAt.Equal(first.At) || commits[i].ApplyRun != first.Run {
+			t.Fatalf("%s: applied by the first apply planned after it, got %v %q", commits[i].SHA, commits[i].AppliedAt, commits[i].ApplyRun)
+		}
+	}
+	if !commits[2].AppliedAt.IsZero() || !commits[3].AppliedAt.IsZero() {
+		t.Fatalf("c3 (a file no apply covers) and c4 (not in the plan) stay not live: %v %v", commits[2].AppliedAt, commits[3].AppliedAt)
+	}
+	if !commits[4].AppliedAt.Equal(dir.At) {
+		t.Fatalf("c5 under an applied directory: %v", commits[4].AppliedAt)
+	}
+
+	// A rollback planned from a commit without c1: the newest apply's list
+	// lacks it, so it is not live (negative control of the list).
+	back := ManifestApply{Path: pipe, Rev: "p0", PlanAt: t0.Add(4 * time.Hour), At: t0.Add(4 * time.Hour), Run: "apply-plan-p0-d"}
+	lists[pipe+"@p0"] = map[string][]string{}
+	rolled := []Commit{{Repo: "bifrost-trade-infra", SHA: "c1", At: t0, Landed: true}}
+	f.applies = []ManifestApply{first, later, back}
+	applyGitopsReach(rolled, f)
+	if !rolled[0].AppliedAt.IsZero() {
+		t.Fatalf("rolled back: not live, got %v", rolled[0].AppliedAt)
+	}
+
+	// Before the list is read: one read asked for, the commit reads unknown
+	// (not "not on PROD").
+	fresh := []Commit{{Repo: "bifrost-trade-infra", SHA: "c1", At: t0, Landed: true}}
+	f.applies = []ManifestApply{first}
+	f.appliedUnder = func(string, string) (map[string][]string, bool) { return nil, false }
+	want := applyGitopsReach(fresh, f)
+	if len(want) != 1 || want[0].kind != "applypath" || want[0].sha != pipe || want[0].newer != "p1" || !fresh[0].ReachUnknown || !fresh[0].AppliedAt.IsZero() {
+		t.Fatalf("one applied-path list asked for, the commit unread: %+v %+v", want, fresh[0])
+	}
+}

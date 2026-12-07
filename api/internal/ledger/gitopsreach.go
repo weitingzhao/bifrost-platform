@@ -183,6 +183,22 @@ type reachFacts struct {
 	// prodRuns is what PROD runs of a pinned repository; ok is false until
 	// read (or when rule 3 is off: then the commits are left as they are).
 	prodRuns func(repo string) (run ProdRunning, ok bool)
+	// applies are the apply_manifest runs that succeeded (rule 4);
+	// appliedUnder is the commits rev has under an applied path, with their
+	// files, ok false until that list is read.
+	applies      []ManifestApply
+	appliedUnder func(path, rev string) (commits map[string][]string, ok bool)
+}
+
+// ManifestApply is an apply_manifest run that succeeded: the path it applied
+// (a file or a directory of k8s manifests), the main commit its plan was made
+// at (as the run names it, a short sha), when the plan was made and when the
+// apply ran.
+type ManifestApply struct {
+	Path, Rev string
+	PlanAt    time.Time
+	At        time.Time
+	Run       string
 }
 
 // applyGitopsReach sets ProdAt on the commits the two rules settle, only
@@ -191,6 +207,7 @@ type reachFacts struct {
 // reads, newest first. The input slice is changed in place.
 func applyGitopsReach(commits []Commit, f reachFacts) []reachRead {
 	all := append(applyGitopsRules(commits, f), applyPinRunning(commits, f)...)
+	all = append(all, applyManifestApplies(commits, f)...)
 	seen := map[reachRead]bool{}
 	var want []reachRead
 	for _, r := range all {
@@ -399,6 +416,113 @@ func applyPinRunning(commits []Commit, f reachFacts) (want []reachRead) {
 	return want
 }
 
+// applyManifestApplies is rule 4: a landed infra commit took effect by
+// apply_manifest when every file it changes is under a path an apply
+// applied, from a plan whose commit has it: the newest successful apply of
+// that path is read by the list of commits its plan commit has under the
+// path, so a later rollback plan (which lacks the commit) undoes it. Its
+// AppliedAt is, for each file, the first apply of a covering path planned
+// after the commit's time (the newest apply when none is), and the latest
+// of those over its files. Governance files and paths Argo syncs to STG on
+// its own need no apply. A plan names main's head, not the commit, so the
+// exact-sha match alone left every earlier commit of an applied file "on
+// STG, not on PROD" for ever (2026-12-06, 10-cockpit/I23: infra 54179c9d
+// applied by plan 2948f6fb, 632ac6ff by plan a67379d7; task
+// m_01M971ZK6HSXW5BEJPY3CZ15PP). While a list is not read the commits it
+// could settle read unknown, not "not on PROD".
+func applyManifestApplies(commits []Commit, f reachFacts) (want []reachRead) {
+	if len(f.applies) == 0 || f.appliedUnder == nil {
+		return nil
+	}
+	byPath := map[string][]ManifestApply{}
+	for _, a := range f.applies {
+		if a.Path == "" || a.Rev == "" {
+			continue
+		}
+		byPath[a.Path] = append(byPath[a.Path], a)
+	}
+	paths := make([]string, 0, len(byPath))
+	for p, as := range byPath {
+		sort.SliceStable(as, func(i, j int) bool { return as[i].At.Before(as[j].At) })
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	lists := map[string]map[string][]string{}
+	unread := false
+	for _, p := range paths {
+		newest := byPath[p][len(byPath[p])-1]
+		l, ok := f.appliedUnder(p, newest.Rev)
+		if !ok {
+			want = append(want, reachRead{kind: "applypath", repo: reachInfraRepo, sha: p, newer: newest.Rev})
+			unread = true
+			continue
+		}
+		lists[p] = l
+	}
+	within := func(file, p string) bool {
+		p = strings.TrimSuffix(p, "/")
+		return file == p || strings.HasPrefix(file, p+"/")
+	}
+	for i := range commits {
+		c := &commits[i]
+		if c.Repo != reachInfraRepo || !c.Landed || !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() || c.NoRelease {
+			continue
+		}
+		sha := mainSHA(*c)
+		var files []string
+		covered := map[string]ManifestApply{}
+		for _, p := range paths {
+			fs, in := lists[p][sha]
+			if !in {
+				continue
+			}
+			files = fs
+			at := byPath[p][len(byPath[p])-1]
+			for _, a := range byPath[p] {
+				if !a.PlanAt.Before(c.At) {
+					at = a
+					break
+				}
+			}
+			for _, file := range fs {
+				if !within(file, p) {
+					continue
+				}
+				if prev, ok := covered[file]; !ok || at.At.Before(prev.At) {
+					covered[file] = at
+				}
+			}
+		}
+		if len(files) == 0 {
+			if unread {
+				c.ReachUnknown = true
+			}
+			continue
+		}
+		var last ManifestApply
+		all := true
+		for _, file := range files {
+			a, ok := covered[file]
+			switch {
+			case ok:
+				if a.At.After(last.At) {
+					last = a
+				}
+			case governanceFile(file) || underAny(file, stgAutoSynced):
+			default:
+				all = false
+			}
+		}
+		switch {
+		case all && !last.At.IsZero():
+			c.AppliedAt, c.ApplyRun = last.At, last.Run
+		case unread:
+			c.ReachUnknown = true
+		}
+	}
+	return want
+}
+
 // prodRuns answers rule 3 from the cache (callers hold g.mu); nil when the
 // reach has no running reader.
 func (g *GitopsReach) prodRuns() func(repo string) (ProdRunning, bool) {
@@ -420,6 +544,10 @@ func mainSHA(c Commit) string {
 	return c.SHA
 }
 
+// applyListKey keeps an applied path's list apart from an application's
+// list of the same path: they are read at different revisions.
+const applyListKey = "apply:"
+
 // reachRead is one Gitea read a rule was missing: a path list or an
 // application's kustomization (sha holds the path, newer the revision) or an
 // engine ancestry.
@@ -437,6 +565,11 @@ func repoOfURL(u string) string {
 // Apply reads the applications now, applies the rules from the caches and
 // starts a background pass for the reads still missing.
 func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
+	g.ApplyWith(ctx, commits, nil)
+}
+
+// ApplyWith is Apply with the apply_manifest runs that succeeded (rule 4).
+func (g *GitopsReach) ApplyWith(ctx context.Context, commits []Commit, applies []ManifestApply) {
 	if g == nil || g.apps == nil {
 		return
 	}
@@ -462,6 +595,11 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 			return yes, ok
 		},
 		prodRuns: g.prodRuns(),
+		applies:  applies,
+		appliedUnder: func(p, rev string) (map[string][]string, bool) {
+			l, ok := g.lists[reachInfraRepo+"@"+applyListKey+p]
+			return l.commits, ok && l.rev == rev
+		},
 	})
 	g.mu.Unlock()
 	g.mu.Lock()
@@ -487,13 +625,17 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 				return
 			}
 			switch r.kind {
-			case "path":
+			case "path", "applypath":
 				list, _, err := g.paths(bctx, r.repo, r.newer, r.sha, time.Now().Add(-reachSince))
 				if err != nil {
 					continue
 				}
+				key := r.repo + "@" + r.sha
+				if r.kind == "applypath" {
+					key = r.repo + "@" + applyListKey + r.sha
+				}
 				g.mu.Lock()
-				g.lists[r.repo+"@"+r.sha] = pathList{rev: r.newer, commits: list}
+				g.lists[key] = pathList{rev: r.newer, commits: list}
 				g.mu.Unlock()
 			case "kustomize":
 				body, found, err := g.file(bctx, r.repo, r.newer, strings.TrimSuffix(r.sha, "/")+"/kustomization.yaml")

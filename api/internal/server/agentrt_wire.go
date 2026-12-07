@@ -17,6 +17,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -360,19 +361,34 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				return nil, nil
 			}
 			applied := map[string]actionrecord.Record{}
+			var applies []ownerassembly.LedgerManifestApply
 			if db := s.recordDB(); db != nil {
 				recs, _, err := actionrecord.List(ctx, db, actionrecord.Filter{Action: "apply_manifest", Since: time.Now().AddDate(0, 0, -90), Limit: 1000})
 				if err != nil {
-					slog.Warn("ledger: apply records not read", "error", err)
+					// Without the applies every applied manifest would read
+					// "not on PROD": the page reads them not read instead.
+					return nil, fmt.Errorf("the apply records were not read: %w", err)
 				}
 				for _, r := range recs {
 					run, ok := strings.CutPrefix(r.CheckResult, "apply run apply-plan-")
 					run, okEnd := strings.CutSuffix(run, " succeeded")
-					sha, _, _ := strings.Cut(run, "-")
+					parts := strings.Split(run, "-")
+					sha := parts[0]
 					if ok && okEnd && r.Outcome == actionrecord.OutcomeDone && len(sha) >= 7 {
 						if prev, seen := applied[sha]; !seen || r.At.Before(prev.At) {
 							applied[sha] = r
 						}
+						// apply-plan-<sha8>-<plan unix>-<apply unix>; the target
+						// is "<path> · <n> objects".
+						a := ownerassembly.LedgerManifestApply{Rev: sha, At: r.At, Run: "apply-plan-" + run}
+						a.Path, _, _ = strings.Cut(r.Target, " · ")
+						a.PlanAt = r.At
+						if len(parts) >= 2 {
+							if sec, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+								a.PlanAt = time.Unix(sec, 0).UTC()
+							}
+						}
+						applies = append(applies, a)
 					}
 				}
 			}
@@ -417,7 +433,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			// Engine commits and infra manifests reach PROD without a
 			// release record (ledger.GitopsReach).
-			reach.Apply(ctx, out)
+			reach.ApplyWith(ctx, out, applies)
 			return out, nil
 		},
 		// Whether a commit takes effect by a release, from the paths it
