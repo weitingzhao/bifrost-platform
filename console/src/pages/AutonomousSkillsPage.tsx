@@ -150,11 +150,12 @@ export function AutonomousSkillsPage() {
         </div>
       </OpsSection>
 
-      {/* Layout rules v0: a read that failed is one StateRow and the table is not drawn, so it never says the
-          skills are empty; signed out is not a failure (I99 batch 1). */}
+      {/* Layout rules v0: a read that failed is one StateRow, never "no skills"; signed out is not a failure. The
+          error's text is said once, in the verdict line above; the last answer, when there is one, stays drawn under
+          it, as Services › Versions does (I100). */}
       {hasError && (isSignedOutError(skillsQuery.error)
-        ? <StateRow kind="signedout" title="Sign in to read the patrol skills" detail="The skills are unknown until then." />
-        : <StateRow kind="failed" title="Patrol skills could not be read" detail={`${(skillsQuery.error as Error).message}. The skills are unknown.`} />)}
+        ? <StateRow kind="signedout" title="Sign in to read the patrol skills" detail={skills.length ? 'The table is the last answer.' : 'The skills are unknown until then.'} />
+        : <StateRow kind="failed" title="Patrol skills could not be read" detail={skills.length ? 'The table is the last answer.' : 'The skills are unknown.'} />)}
       {!hasError && !isLoading && skills.length === 0 && (
         <StateRow kind="empty" title="No patrol skills loaded" detail="Check config/patrol-skills on platform-api." />
       )}
@@ -164,7 +165,7 @@ export function AutonomousSkillsPage() {
         </p>
       )}
 
-      {hasError || (!isLoading && skills.length === 0) ? null : <DenseDataTable>
+      {!isLoading && skills.length === 0 ? null : <DenseDataTable>
         <DenseTableHeader>
           <DenseTableHeadRow>
             <DenseTableHead>Skill</DenseTableHead>
