@@ -1242,7 +1242,7 @@ channels:
         # the platform commit the release deployed; "" when its record names none
         - {name: sha, kind: str}
         - {name: taken_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
-        # {<line>: {commits_done, items_done}}
+        # {<line>: {commits_done, items_done, items_delivered}}
         - {name: lines, kind: any}
   ci.uistable.moved:
     address: ev.rocket.{env}.ci.uistable.moved

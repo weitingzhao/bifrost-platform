@@ -2,7 +2,7 @@
 // release: once the release has settled it keeps every line's ledger done
 // counts (event release.drift.snapshot), compares them with the snapshot of
 // the release before, and writes the CI seat one letter when a line's
-// commits_done or items_done fell with no rollback in between.
+// commits_done, items_done or items_delivered fell with no rollback in between.
 //
 // Why: incident 2026-12-05. During a Gitea overload the ledger counted
 // commits that had reached PROD as not reached, and nobody noticed: a done
@@ -62,6 +62,9 @@ type Release struct {
 type LineDone struct {
 	CommitsDone int
 	ItemsDone   int
+	// ItemsDelivered is the rollup's items_delivered (from commits alone).
+	// Snapshots kept before it was recorded read 0 and never count as a fall.
+	ItemsDelivered int
 }
 
 // Snapshot is one kept release.drift.snapshot.
@@ -222,13 +225,13 @@ func rolledBack(rels []Release, prev Snapshot, newest Release) bool {
 	return false
 }
 
-// drops are the lines of before whose commits_done or items_done is smaller
+// drops are the lines of before whose commits_done, items_done or items_delivered is smaller
 // now, by line. A line the rollup no longer has is not compared.
 func drops(before, now map[string]LineDone) []Drop {
 	var out []Drop
 	for line, b := range before {
 		a, ok := now[line]
-		if ok && (a.CommitsDone < b.CommitsDone || a.ItemsDone < b.ItemsDone) {
+		if ok && (a.CommitsDone < b.CommitsDone || a.ItemsDone < b.ItemsDone || a.ItemsDelivered < b.ItemsDelivered) {
 			out = append(out, Drop{Line: line, Before: b, After: a})
 		}
 	}
@@ -244,7 +247,7 @@ func letter(prev, snap Snapshot, ds []Drop) string {
 		snap.Run, orNone(snap.SHA), prev.Run, orNone(prev.SHA))
 	fmt.Fprintf(&b, "Snapshots taken at %s (before) and %s (after).\n", prev.TakenAt.UTC().Format(time.RFC3339), snap.TakenAt.UTC().Format(time.RFC3339))
 	for _, d := range ds {
-		fmt.Fprintf(&b, "- %s: commits_done %d→%d, items_done %d→%d\n", d.Line, d.Before.CommitsDone, d.After.CommitsDone, d.Before.ItemsDone, d.After.ItemsDone)
+		fmt.Fprintf(&b, "- %s: commits_done %d→%d, items_done %d→%d, items_delivered %d→%d\n", d.Line, d.Before.CommitsDone, d.After.CommitsDone, d.Before.ItemsDone, d.After.ItemsDone, d.Before.ItemsDelivered, d.After.ItemsDelivered)
 	}
 	b.WriteString("A done count only falls on a rollback; check whether the ledger misread commits (Gitea reads) before trusting these numbers. Snapshots: /api/v1/bus/events?type=" + SnapshotType)
 	return b.String()
@@ -289,7 +292,7 @@ func (l ledgerStore) last(ctx context.Context) (Snapshot, bool, error) {
 func (l ledgerStore) keep(ctx context.Context, s Snapshot) (bool, error) {
 	lines := map[string]any{}
 	for line, c := range s.Lines {
-		lines[line] = map[string]any{"commits_done": c.CommitsDone, "items_done": c.ItemsDone}
+		lines[line] = map[string]any{"commits_done": c.CommitsDone, "items_done": c.ItemsDone, "items_delivered": c.ItemsDelivered}
 	}
 	body := map[string]any{"subject": s.Run, "ref": "/api/v1/bus/events?type=" + SnapshotType, "change": "recorded",
 		"run": s.Run, "sha": s.SHA, "taken_at": s.TakenAt.UTC().Format(time.RFC3339), "lines": lines}
@@ -323,7 +326,7 @@ func snapshotOf(b map[string]any) Snapshot {
 	lines, _ := b["lines"].(map[string]any)
 	for line, v := range lines {
 		c, _ := v.(map[string]any)
-		s.Lines[line] = LineDone{CommitsDone: intOf(c["commits_done"]), ItemsDone: intOf(c["items_done"])}
+		s.Lines[line] = LineDone{CommitsDone: intOf(c["commits_done"]), ItemsDone: intOf(c["items_done"]), ItemsDelivered: intOf(c["items_delivered"])}
 	}
 	return s
 }

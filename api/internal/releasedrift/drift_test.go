@@ -204,3 +204,20 @@ func TestLedgerStoreKeepsOnePerRun(t *testing.T) {
 		t.Fatalf("last: %+v %v %v", got, found, err)
 	}
 }
+
+// 10-cockpit, 2026-12-06 17:33 CT: after a platform release its
+// items_delivered fell by 3 while its done counts held. A fall of
+// items_delivered alone is a drop; a snapshot kept before items_delivered was
+// recorded reads 0 there and is no fall.
+func TestDropsItemsDelivered(t *testing.T) {
+	before := map[string]LineDone{"a": {CommitsDone: 10, ItemsDone: 3, ItemsDelivered: 9}, "old": {CommitsDone: 4, ItemsDone: 1}}
+	now := map[string]LineDone{"a": {CommitsDone: 10, ItemsDone: 3, ItemsDelivered: 6}, "old": {CommitsDone: 4, ItemsDone: 1, ItemsDelivered: 5}}
+	ds := drops(before, now)
+	if len(ds) != 1 || ds[0].Line != "a" || ds[0].After.ItemsDelivered != 6 {
+		t.Fatalf("drops = %+v, want only a (items_delivered 9 -> 6)", ds)
+	}
+	back := snapshotOf(map[string]any{"run": "r", "lines": map[string]any{"a": map[string]any{"commits_done": 1.0, "items_done": 1.0, "items_delivered": 2.0}}})
+	if back.Lines["a"].ItemsDelivered != 2 {
+		t.Fatalf("items_delivered read back: %+v", back.Lines["a"])
+	}
+}
