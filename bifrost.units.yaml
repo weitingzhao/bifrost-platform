@@ -211,7 +211,8 @@ modules:
       # Reads the landing pipeline's LANDING_REPOS table for the repositories it scores.
       api/internal/ciscore: ["api/internal/ciscore", "bifrost-trade-infra:k8s/cicd/tekton/pipeline-land.yaml"]
       api/internal/config: ["api/internal/config", "config/environments.yaml"]
-      api/internal/delivery: ["api/internal/delivery", "bifrost-trade-infra:k8s/cicd"]
+      # window_contract_test reads infra's release-window table (R6:6.6-5).
+      api/internal/delivery: ["api/internal/delivery", "bifrost-trade-infra:k8s/cicd", "bifrost-trade-infra:scripts/release/window_decision.py"]
       api/internal/devsession: ["api/internal/devsession", "config/sessions-catalog.yaml"]
       # Reads the ruler, the ownership table and the wall tests the ruler names,
       # and runs "go list" inside api/ to score the tree it is in.
