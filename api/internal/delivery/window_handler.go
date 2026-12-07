@@ -106,6 +106,7 @@ func (h *Handler) HandleDeleteReleaseWindow(w http.ResponseWriter, r *http.Reque
 	}
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			// not-a-wall: a body that is not JSON; it holds no one's release
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
 			return
 		}
@@ -121,6 +122,10 @@ func (h *Handler) HandleDeleteReleaseWindow(w http.ResponseWriter, r *http.Reque
 	err = deleteReleaseWindow(windowContext(r.Context(), h.svc.windowRecorder), cs, h.svc.PipelinesNamespace(), body.Who, time.Now().UTC())
 	if err != nil {
 		if _, ok := err.(*WindowChanged); ok {
+			// The window changed hands between the read and the delete: the
+			// same wall as a release by one who is not the holder (1-plan read
+			// this refusal under law=unknown, 2026-12-06).
+			wallrefusal.Mark(r.Context(), "delivery.release-window.release")
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
