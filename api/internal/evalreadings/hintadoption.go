@@ -8,12 +8,18 @@ import (
 )
 
 // HintAdoptionDefinitionVersion is the version of guard_hint_adoption_ratio.
-const HintAdoptionDefinitionVersion = "1"
+// 2 (12-07): adds kind ledger-round-stranded and splits every kind by line,
+// the domain of the seat the hinted session sits (no_seat when the roster has
+// none), so the station page says which line acts on its hints (11-station,
+// task m_01M992MNCPXQVJC121Y5EEBPQG).
+const HintAdoptionDefinitionVersion = "2"
 
 // adoptHintKinds are the ledger hints of infra agent-config/claude/hooks
 // (ledger-stop-hint.py and its work-trailer sibling) whose adoption is read:
 // each asks the session to touch its own line's ledger.
-var adoptHintKinds = []string{"ledger-unchanged", "ledger-wait-overdue", "ledger-work-unmatched"}
+// ledger-round-stranded (from 12-07) names undelivered items left on a round
+// already ended.
+var adoptHintKinds = []string{"ledger-unchanged", "ledger-wait-overdue", "ledger-work-unmatched", "ledger-round-stranded"}
 
 // hintAdoptWithin is how long after a hint an act still counts as its adoption.
 const hintAdoptWithin = 60 * time.Minute
@@ -22,7 +28,8 @@ const hintAdoptWithin = 60 * time.Minute
 const ledgerWriteType = "ledger_entry_written"
 
 // hintAdoptionReadings: guard_hint_adoption_ratio, one row per ledger hint
-// kind (labels.hint): of the hints of that kind in the window, the share the
+// kind (labels.hint) and line (labels.line, the hinted session's seat domain,
+// as capability_misses reads it; no_seat): of the hints of that kind in the window, the share the
 // same session adopted within 60 minutes, by writing a ledger entry (the
 // ledger takes a write only from the thread sitting the line, so any write
 // is its own line's) or by a commit whose Claude-Session is the session and
@@ -31,7 +38,7 @@ const ledgerWriteType = "ledger_entry_written"
 // as guard_hints.
 func (s ledgerSource) hintAdoptionReadings(w Window) ([]Reading, error) {
 	const src = "event ledger guard.hint.recorded, ledger_entry_written and the lineage's agent commits (Claude-Session, Work trailers)"
-	d := def(src, fmt.Sprintf("hints of the kind in the window, counted as guard_hints counts them; adopted when within %d minutes after the hint the same session (thread:<session>) wrote a ledger entry, or made a commit (commit time; push time is not recorded) whose Claude-Session is the session and whose Work trailer names a work id any version of an item of a line the session has ever written names; ratio adopted / hints, too_few under %d hints. A session that never wrote a ledger has no line, so only a ledger write adopts its hint", int(hintAdoptWithin/time.Minute), RatioMinSamples))
+	d := def(src, fmt.Sprintf("hints of the kind in the window, counted as guard_hints counts them; adopted when within %d minutes after the hint the same session (thread:<session>) wrote a ledger entry, or made a commit (commit time; push time is not recorded) whose Claude-Session is the session and whose Work trailer names a work id any version of an item of a line the session has ever written names; ratio adopted / hints, by kind and line (the seat roster's domain for the hinted session, no_seat when the roster seats it nowhere), too_few under %d hints. A session that never wrote a ledger has no line, so only a ledger write adopts its hint", int(hintAdoptWithin/time.Minute), RatioMinSamples))
 	d.Version, d.Code = HintAdoptionDefinitionVersion, "api/internal/evalreadings/hintadoption.go"
 	unmeasured := func(note string) []Reading {
 		return []Reading{finish(Reading{Name: "guard_hint_adoption_ratio", Unit: "ratio", Window: w, Definition: d, Note: note}, false)}
@@ -112,27 +119,50 @@ func (s ledgerSource) hintAdoptionReadings(w Window) ([]Reading, error) {
 		return false
 	}
 	type pair struct{ yes, all int }
-	by := map[string]pair{}
+	type key struct{ kind, line string }
+	by := map[key]pair{}
 	for _, h := range in {
 		if !slices.Contains(kinds, h.kind) {
 			continue
 		}
-		p := by[h.kind]
+		l := s.domain(h.session)
+		if l == lineUnknown {
+			l = capMissNoSeat
+		}
+		k := key{h.kind, l}
+		p := by[k]
 		p.all++
 		if adopted(h) {
 			p.yes++
 		}
-		by[h.kind] = p
+		by[k] = p
 	}
-	out := make([]Reading, 0, len(kinds))
-	for _, k := range kinds {
-		p := by[k]
-		n := fmt.Sprintf("%d of %d hints adopted within %d minutes", p.yes, p.all, int(hintAdoptWithin/time.Minute))
-		if note != "" {
-			n += "; " + note
+	out := make([]Reading, 0, len(by)+len(kinds))
+	for _, kind := range kinds {
+		var lines []string
+		for k := range by {
+			if k.kind == kind {
+				lines = append(lines, k.line)
+			}
 		}
-		out = append(out, finish(Reading{Name: "guard_hint_adoption_ratio", Labels: map[string]string{"hint": k}, Value: ratio(p.yes, p.all), Unit: "ratio",
-			Samples: p.all, MinSamples: RatioMinSamples, Window: w, Definition: d, Note: n}, false))
+		if len(lines) == 0 {
+			// A kind recorded before the window but not in it: one row, 0 of 0.
+			lines = []string{""}
+		}
+		slices.Sort(lines)
+		for _, l := range lines {
+			p := by[key{kind, l}]
+			n := fmt.Sprintf("%d of %d hints adopted within %d minutes", p.yes, p.all, int(hintAdoptWithin/time.Minute))
+			if note != "" {
+				n += "; " + note
+			}
+			labels := map[string]string{"hint": kind}
+			if l != "" {
+				labels["line"] = l
+			}
+			out = append(out, finish(Reading{Name: "guard_hint_adoption_ratio", Labels: labels, Value: ratio(p.yes, p.all), Unit: "ratio",
+				Samples: p.all, MinSamples: RatioMinSamples, Window: w, Definition: d, Note: n}, false))
+		}
 	}
 	return out, nil
 }

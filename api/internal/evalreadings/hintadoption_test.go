@@ -84,3 +84,57 @@ func TestHintAdoptionUnmeasured(t *testing.T) {
 		t.Fatalf("%+v %v", rs, err)
 	}
 }
+
+// Origin: 2026-12-07, 11-station's task m_01M992MNCPXQVJC121Y5EEBPQG: the
+// station page reads adoption by line, and ledger-round-stranded (sent from
+// 12-07) is read like the other ledger hints. Two seated sessions of one
+// line share a row, an unseated one reads no_seat, and per kind the rows'
+// samples add up to the kind's hints.
+func TestHintAdoptionByLine(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), 1)
+	t0 := day.From.Add(time.Hour)
+	hint := func(kind, session string) eventlog.Row {
+		return row("guard.hint.recorded", t0, map[string]any{"hint": kind, "session": session, "hinted_at": ts(t0)})
+	}
+	hints := []eventlog.Row{
+		hint("ledger-round-stranded", "a"),
+		hint("ledger-round-stranded", "b"),
+		hint("ledger-round-stranded", "z"),
+		hint("ledger-unchanged", "a"),
+	}
+	writes := []eventlog.Row{{Type: ledgerWriteType, Stream: "ledger:1-x", Actor: "thread:a", At: t0.Add(5 * time.Minute), Body: map[string]any{"line": "1-x", "id": "1-x/R1"}}}
+	src := ledgerSource{
+		ofType: func(typ string, _, _ time.Time) ([]eventlog.Row, error) {
+			if typ == ledgerWriteType {
+				return writes, nil
+			}
+			return hints, nil
+		},
+		domainOf:     func(s string) string { return map[string]string{"a": "metrics", "b": "metrics"}[s] },
+		agentCommits: func(int) []AgentCommit { return nil },
+	}
+	rs, err := src.hintAdoptionReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Reading{}
+	sum := 0
+	for _, r := range rs {
+		got[r.Labels["hint"]+"/"+r.Labels["line"]] = r
+		if r.Labels["hint"] == "ledger-round-stranded" {
+			sum += r.Samples
+		}
+	}
+	if len(rs) != 3 || sum != 3 {
+		t.Fatalf("rows: %+v", rs)
+	}
+	if r := got["ledger-round-stranded/metrics"]; r.Samples != 2 || r.Note != "1 of 2 hints adopted within 60 minutes" || r.Definition.Version != "2" {
+		t.Fatalf("metrics: %+v", r)
+	}
+	if r := got["ledger-round-stranded/no_seat"]; r.Samples != 1 {
+		t.Fatalf("no_seat: %+v", r)
+	}
+	if r := got["ledger-unchanged/metrics"]; r.Samples != 1 || r.Note != "1 of 1 hints adopted within 60 minutes" {
+		t.Fatalf("unchanged: %+v", r)
+	}
+}
