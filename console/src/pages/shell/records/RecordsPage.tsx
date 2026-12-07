@@ -57,7 +57,13 @@ function Audit() {
     retry: false,
   })
   const message = audit.isPaused ? 'Offline' : audit.error instanceof Error ? audit.error.message : null
-  if (message != null) return <p role="alert" className="m-0 text-sm text-destructive">Audit could not be read: {message}. Records are unknown.</p>
+  // Layout rules v0: a read that failed is one StateRow; signed out is not a failure. Either way the records are
+  // unknown, never an empty history.
+  if (message != null) {
+    return isSignedOutError(audit.error)
+      ? <StateRow kind="signedout" title="Sign in to read the audit log" detail="Records are unknown until then." />
+      : <StateRow kind="failed" title="Audit could not be read" detail={`${message}. Records are unknown.`} />
+  }
   return (
     <div className="flex w-full min-w-0 flex-col gap-3">
       <AuditPage records={audit.data?.records ?? []} isLoading={audit.isLoading} />
