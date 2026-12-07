@@ -77,6 +77,11 @@ type LineDone struct {
 	// rollup's items_unread): its counts then read 0 and mean nothing, so
 	// the line is neither compared nor kept.
 	Unread bool
+	// WrittenAt is when the line's ledger was last written. A line written
+	// after the previous snapshot is not compared: its counts may have moved
+	// with the edit (an item given more:true, a new commit), not with a
+	// misread. Kept snapshots do not need it.
+	WrittenAt time.Time
 }
 
 // Snapshot is one kept release.drift.snapshot.
@@ -123,6 +128,9 @@ type Outcome struct {
 	// Unread are the lines left out because their items were not all read;
 	// with every line unread nothing is kept and the next pass reads again.
 	Unread []string
+	// Edited are the lines not compared because their ledger was written
+	// after the previous snapshot; they are kept.
+	Edited []string
 }
 
 var writer = actor.Writer{Actor: "controller"}
@@ -208,7 +216,7 @@ func (r Recorder) tick(ctx context.Context, st store, now time.Time) (Outcome, e
 	snap := Snapshot{Run: newest.Run, SHA: newest.SHA, TakenAt: now.UTC(), Lines: lines}
 	if hasPrev && prev.Run != snap.Run {
 		if out.Rollback = rolledBack(rels, prev, newest); !out.Rollback {
-			out.Drops = drops(prev.Lines, lines)
+			out.Drops, out.Edited = drops(prev.Lines, lines, prev.TakenAt)
 		}
 	}
 	if len(out.Drops) > 0 && now.Sub(newest.CompletedAt) < confirm {
@@ -266,17 +274,28 @@ func rolledBack(rels []Release, prev Snapshot, newest Release) bool {
 }
 
 // drops are the lines of before whose commits_done, items_done or items_delivered is smaller
-// now, by line. A line the rollup no longer has is not compared.
-func drops(before, now map[string]LineDone) []Drop {
-	var out []Drop
+// now, by line. A line the rollup no longer has is not compared, nor one whose
+// ledger was written after since (edited, by line). Why: 2026-12-07 03:48 UTC,
+// 10-cockpit fell 27→25 items_done because I38 and I49 were given more:true
+// between the two snapshots, and 8-2-comm-desk 37→36 because I101 took a new
+// commit: edits, not misreads.
+func drops(before, now map[string]LineDone, since time.Time) (out []Drop, edited []string) {
 	for line, b := range before {
 		a, ok := now[line]
-		if ok && (a.CommitsDone < b.CommitsDone || a.ItemsDone < b.ItemsDone || a.ItemsDelivered < b.ItemsDelivered) {
+		if !ok {
+			continue
+		}
+		if a.WrittenAt.After(since) {
+			edited = append(edited, line)
+			continue
+		}
+		if a.CommitsDone < b.CommitsDone || a.ItemsDone < b.ItemsDone || a.ItemsDelivered < b.ItemsDelivered {
 			out = append(out, Drop{Line: line, Before: b, After: a})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Line < out[j].Line })
-	return out
+	sort.Strings(edited)
+	return out, edited
 }
 
 // letter is the drop letter's text. The session that released is not in the

@@ -296,12 +296,40 @@ func TestLedgerStoreKeepsOnePerRun(t *testing.T) {
 func TestDropsItemsDelivered(t *testing.T) {
 	before := map[string]LineDone{"a": {CommitsDone: 10, ItemsDone: 3, ItemsDelivered: 9}, "old": {CommitsDone: 4, ItemsDone: 1}}
 	now := map[string]LineDone{"a": {CommitsDone: 10, ItemsDone: 3, ItemsDelivered: 6}, "old": {CommitsDone: 4, ItemsDone: 1, ItemsDelivered: 5}}
-	ds := drops(before, now)
+	ds, _ := drops(before, now, t0)
 	if len(ds) != 1 || ds[0].Line != "a" || ds[0].After.ItemsDelivered != 6 {
 		t.Fatalf("drops = %+v, want only a (items_delivered 9 -> 6)", ds)
 	}
 	back := snapshotOf(map[string]any{"run": "r", "lines": map[string]any{"a": map[string]any{"commits_done": 1.0, "items_done": 1.0, "items_delivered": 2.0}}})
 	if back.Lines["a"].ItemsDelivered != 2 {
 		t.Fatalf("items_delivered read back: %+v", back.Lines["a"])
+	}
+}
+
+// Origin: 2026-12-07 03:48 UTC, 10-cockpit fell 27→25 items_done because I38
+// and I49 were given more:true between the two snapshots: an edit, not a
+// misread. A line written after the previous snapshot is not compared (but is
+// kept); positive control: the same fall on a line not written is lettered.
+func TestRecorderLeavesOutLinesEditedSinceTheSnapshot(t *testing.T) {
+	ctx := context.Background()
+	before := map[string]LineDone{"edited": {CommitsDone: 514, ItemsDone: 27, ItemsDelivered: 43}, "quiet": {CommitsDone: 10, ItemsDone: 2, ItemsDelivered: 2}}
+	st := &memStore{snaps: []Snapshot{{Run: "prod-1", SHA: "aaa", TakenAt: t0, Lines: before}}}
+	g := &rig{lines: map[string]LineDone{
+		"edited": {CommitsDone: 514, ItemsDone: 25, ItemsDelivered: 43, WrittenAt: t0.Add(5 * time.Minute)},
+		"quiet":  {CommitsDone: 10, ItemsDone: 2, ItemsDelivered: 2, WrittenAt: t0.Add(-time.Hour)},
+	}}
+	g.rels = []Release{{Run: "prod-1", SHA: "aaa", CompletedAt: t0.Add(-10 * time.Minute)}, {Run: "prod-2", SHA: "bbb", CompletedAt: t0.Add(time.Hour)}}
+	r := g.recorder()
+	out, err := r.tick(ctx, st, t0.Add(80*time.Minute))
+	if err != nil || !out.Kept || len(out.Drops) != 0 || len(g.letters) != 0 || len(out.Edited) != 1 || out.Edited[0] != "edited" {
+		t.Fatalf("edited: %+v %v letters %d", out, err, len(g.letters))
+	}
+	if got := st.snaps[1].Lines["edited"]; got.ItemsDone != 25 {
+		t.Fatalf("the edited line was not kept as read: %+v", got)
+	}
+	st.snaps = st.snaps[:1]
+	g.lines["edited"] = LineDone{CommitsDone: 514, ItemsDone: 25, ItemsDelivered: 43, WrittenAt: t0.Add(-time.Hour)}
+	if out, err = r.tick(ctx, st, t0.Add(80*time.Minute)); err != nil || !out.Lettered || len(out.Drops) != 1 {
+		t.Fatalf("control: %+v %v", out, err)
 	}
 }
