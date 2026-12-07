@@ -88,7 +88,7 @@ export type AgentThread = {
   model?: string
   /** The harness's version as the session last reported it (absent when never reported). */
   harness_version?: string
-  /** The session's effort (low, medium, high…) once heartbeats report it; no heartbeat sends it yet (asked of lineage, m_01M97EQD2R). */
+  /** The session's reasoning effort as it last reported it: low, medium, high, xhigh or max (absent when never reported). */
   effort?: string
   /** The billing account the seat roster names for the session. */
   account?: string

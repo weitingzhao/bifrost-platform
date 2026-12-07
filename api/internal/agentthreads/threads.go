@@ -217,7 +217,7 @@ type Beat struct {
 	versionsDropped  bool
 	Checkouts        map[string]string `json:"checkouts,omitempty"`
 	checkoutsDropped bool
-	Reason        string `json:"reason,omitempty"`
+	Reason           string `json:"reason,omitempty"`
 	// Sidebar is the desktop thread id, when the client sends one. Empty for
 	// an old client. It is not listed.
 	Sidebar        string `json:"sidebar,omitempty"`
@@ -232,6 +232,10 @@ type Beat struct {
 	// beat.
 	Model          string `json:"model,omitempty"`
 	HarnessVersion string `json:"harness_version,omitempty"`
+	// Effort is the reasoning effort the session runs at (low, medium, high,
+	// xhigh, max), when the client sends it (session_start, turn_start). Any
+	// other value is dropped, never a refused beat.
+	Effort string `json:"effort,omitempty"`
 	// Usage is the session's used tokens when the client sends them
 	// (turn_end). One that does not decode or fit is dropped, never a
 	// refused beat.
@@ -323,6 +327,8 @@ type Thread struct {
 	// as last sent; listed.
 	Model          string `json:"model,omitempty"`
 	HarnessVersion string `json:"harness_version,omitempty"`
+	// Effort is the session's reasoning effort as last sent; listed.
+	Effort string `json:"effort,omitempty"`
 	// Usage is the session's used tokens as last sent; listed, with
 	// "unmeasured" for a session that never sent them.
 	Usage *Usage `json:"usage,omitempty"`
@@ -623,6 +629,9 @@ func (st *State) apply(b Beat, at time.Time) bool {
 	}
 	if b.HarnessVersion != "" {
 		t.HarnessVersion = b.HarnessVersion
+	}
+	if b.Effort != "" {
+		t.Effort = b.Effort
 	}
 	if b.Usage != nil {
 		t.Usage = b.Usage

@@ -45,6 +45,9 @@ func (b *Beat) Validate() error {
 	if b.HarnessVersion = strings.TrimSpace(b.HarnessVersion); !versionRe.MatchString(b.HarnessVersion) {
 		b.HarnessVersion = ""
 	}
+	if b.Effort = strings.TrimSpace(b.Effort); !efforts[b.Effort] {
+		b.Effort = ""
+	}
 	if !b.Usage.valid() {
 		b.Usage = nil
 	}
@@ -259,3 +262,7 @@ func (b *Beat) normalizeSkills() {
 	sort.Strings(out)
 	b.Skills = out
 }
+
+// efforts are the reasoning efforts a harness reports (Claude Code's
+// low/medium/high/xhigh/max).
+var efforts = map[string]bool{"low": true, "medium": true, "high": true, "xhigh": true, "max": true}

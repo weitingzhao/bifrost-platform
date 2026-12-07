@@ -238,3 +238,39 @@ func TestModelAndHarnessVersionAreKeptAndListed(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
 }
+
+// Origin: 2026-12-07, 8-4-cadence's letter m_01M97EQD2RJYKTB9PZG9H6KVYZ: the
+// board header shows the seat's thread's maker, model and effort, and no
+// thread reported effort. effort is kept across beats that leave it out and
+// listed as last sent; a value outside low/medium/high/xhigh/max is dropped,
+// never a refused beat. Control: "high" is kept.
+func TestEffortIsKeptAndListed(t *testing.T) {
+	for _, c := range []struct{ in, want string }{{"high", "high"}, {" xhigh ", "xhigh"}, {"turbo", ""}, {"", ""}} {
+		b := Beat{Thread: "t1", Vendor: "claude", Host: "macpro", Event: TurnStart, TurnID: "u1", Seq: 1, Effort: c.in}
+		if err := b.Validate(); err != nil {
+			t.Fatalf("%q: %v", c.in, err)
+		}
+		if b.Effort != c.want {
+			t.Fatalf("%q: got %q", c.in, b.Effort)
+		}
+	}
+	rec := NewRecorder(NewStore(""), DefaultConfig())
+	h := NewHandler(rec, DefaultConfig(), nil, nil)
+	for _, b := range []Beat{
+		{Thread: "s1", Vendor: "claude", Host: "mbp", Event: TurnStart, TurnID: "t1", Seq: 1, Effort: "medium"},
+		{Thread: "s1", Vendor: "claude", Host: "mbp", Event: BeforeTool, Tool: "Bash", TurnID: "t1", Seq: 2},
+	} {
+		if err := b.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		rec.Record(b)
+	}
+	if err := rec.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.HandleList(w, httptest.NewRequest("GET", "/api/v1/agent/threads", nil))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"effort":"medium"`) {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+}

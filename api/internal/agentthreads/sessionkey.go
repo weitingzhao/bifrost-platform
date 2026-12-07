@@ -73,6 +73,9 @@ func (st *State) applySide(k string, t Thread, seen bool, b Beat, at time.Time, 
 	if b.HarnessVersion != "" {
 		t.HarnessVersion = b.HarnessVersion
 	}
+	if b.Effort != "" {
+		t.Effort = b.Effort
+	}
 	if b.Usage != nil {
 		t.Usage = b.Usage
 	}

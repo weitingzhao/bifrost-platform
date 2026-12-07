@@ -121,6 +121,7 @@ func (v View) MarshalJSON() ([]byte, error) {
 		TokenKind        string      `json:"token_kind,omitempty"`
 		Model            string      `json:"model,omitempty"`
 		HarnessVersion   string      `json:"harness_version,omitempty"`
+		Effort           string      `json:"effort,omitempty"`
 		Usage            any         `json:"usage"`
 		Account          string      `json:"account"`
 		Limits           any         `json:"limits"`
@@ -132,7 +133,7 @@ func (v View) MarshalJSON() ([]byte, error) {
 		Status: v.Status, QuietSeconds: v.QuietSeconds, InTurnSeconds: v.InTurnSeconds, ThresholdSeconds: v.ThresholdSeconds,
 		Binding: v.Binding, ClientBind: t.ClientBind, ServerNote: v.ServerNote, FirstSeenAt: firstSeen, Compactions: t.Compactions,
 		Session: session, Epoch: epoch, HostIDSource: t.HostIDSource, TokenKind: t.TokenKind,
-		Model: t.Model, HarnessVersion: t.HarnessVersion,
+		Model: t.Model, HarnessVersion: t.HarnessVersion, Effort: t.Effort,
 		Usage: usageView(t.Usage), Account: v.Account, Limits: limitsView(t.Usage),
 		Manifest: t.Manifest,
 	}
