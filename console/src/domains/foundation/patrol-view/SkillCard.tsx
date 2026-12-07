@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { StatusLamp } from '@bifrost/ui'
 import type { PatrolSkill } from '@/api/patrol'
-import { describeCronSchedule, formatCountdownTo, formatNextRunAt } from './cronSchedule'
+import { describeCronSchedule, formatCountdownTo } from './cronSchedule'
 import { levelTag, statusLamp, resultTag } from './presentation'
 import { operatorTime } from '@/lib/shell/operatorClock'
 
@@ -19,7 +19,7 @@ export function SkillCard({ skill, expanded, skillRunning, now, toggleSkill, act
   actions: ReactNode
   history: ReactNode
 }) {
-  const next = skill.enabled && skill.next_run_at ? `${formatNextRunAt(skill.next_run_at)} · ${formatCountdownTo(skill.next_run_at, now)}` : '—'
+  const next = skill.enabled && skill.next_run_at ? `${operatorTime(skill.next_run_at)} · ${formatCountdownTo(skill.next_run_at, now)}` : '—'
   return (
     <li className="flex min-w-0 flex-col gap-1.5 rounded-[var(--control-radius)] bg-[var(--control-fill)] px-3 py-2.5">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -40,7 +40,7 @@ export function SkillCard({ skill, expanded, skillRunning, now, toggleSkill, act
           {resultTag(skill.last_result === 'running' || skillRunning ? 'running' : skill.last_result)}
         </dd>
         <dt className="text-[var(--muted-foreground)]">Last run</dt>
-        <dd className="m-0">{skill.last_run_at ? operatorTime(skill.last_run_at, { seconds: true }) : '—'}</dd>
+        <dd className="m-0">{skill.last_run_at ? operatorTime(skill.last_run_at) : '—'}</dd>
         <dt className="text-[var(--muted-foreground)]">Next run</dt>
         <dd className="m-0 font-mono-tabular">{next}</dd>
       </dl>

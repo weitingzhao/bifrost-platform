@@ -1,6 +1,6 @@
 import { DenseTableCell, StatusLamp } from '@bifrost/ui'
 import type { PatrolSkill } from '@/api/patrol'
-import { describeCronSchedule, formatCountdownTo, formatNextRunAt } from './cronSchedule'
+import { describeCronSchedule, formatCountdownTo } from './cronSchedule'
 import { levelTag, statusLamp, resultTag } from './presentation'
 import { operatorTime } from '@/lib/shell/operatorClock'
 
@@ -48,14 +48,14 @@ export function SkillObservationCells({ skill, expanded, skillRunning, now, togg
                     </span>
                   </DenseTableCell>
                   <DenseTableCell>
-                    <span className="text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
-                      {skill.last_run_at ? operatorTime(skill.last_run_at, { seconds: true }) : '—'}
+                    <span className="whitespace-nowrap text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
+                      {skill.last_run_at ? operatorTime(skill.last_run_at) : '—'}
                     </span>
                   </DenseTableCell>
                   <DenseTableCell>
                     {skill.enabled && skill.next_run_at ? (
                       <div className="flex flex-col gap-0.5">
-                        <span className="text-[var(--text-dense-meta)]">{formatNextRunAt(skill.next_run_at)}</span>
+                        <span className="whitespace-nowrap text-[var(--text-dense-meta)]">{operatorTime(skill.next_run_at)}</span>
                         <span className="font-mono-tabular text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
                           {formatCountdownTo(skill.next_run_at, now)}
                         </span>

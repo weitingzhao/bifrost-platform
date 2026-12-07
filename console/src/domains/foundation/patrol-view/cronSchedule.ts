@@ -1,4 +1,4 @@
-import { operatorTime } from '@/lib/shell/operatorClock'
+import { OPERATOR_ZONE, operatorTime } from '@/lib/shell/operatorClock'
 
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
 
@@ -48,8 +48,30 @@ function describeDow(raw: string): string | null {
   return null
 }
 
-/** Human-readable 5-field cron (min hour dom month dow). Unknown shapes keep the raw expr. */
-export function describeCronSchedule(expr: string): string {
+/** The next instant after `now` at hour:min UTC, on UTC weekday `dow` when one is given. */
+function nextUtc(hour: number, min: number, dow: number | null, now: number): Date {
+  const d = new Date(now)
+  d.setUTCHours(hour, min, 0, 0)
+  while (d.getTime() <= now || (dow != null && d.getUTCDay() !== dow)) d.setUTCDate(d.getUTCDate() + 1)
+  return d
+}
+
+/** Weekday, `HH:MM` and zone abbreviation of `at` on the operator's clock (America/Chicago). */
+function operatorParts(at: Date): { weekday: string; hm: string; zone: string } {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: OPERATOR_ZONE, weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
+  }).formatToParts(at)
+  const get = (t: string) => parts.find(p => p.type === t)?.value ?? ''
+  return { weekday: get('weekday'), hm: `${get('hour')}:${get('minute')}`, zone: get('timeZoneName') }
+}
+
+/**
+ * Human-readable 5-field cron (min hour dom month dow). The crons run on UTC; a fixed time reads on the operator's
+ * clock (`Weekly on Monday at 00:00 CST` for `0 6 * * 1` in winter), as at the next run after `now`, so daylight saving reads
+ * itself (I100: the Owner reads Chicago time). A weekday range or list whose Chicago day differs from its UTC day keeps
+ * UTC rather than shift every day of it. Unknown shapes keep the raw expr.
+ */
+export function describeCronSchedule(expr: string, now: number = Date.now()): string {
   const fields = expr.trim().split(/\s+/)
   if (fields.length !== 5) return expr
   const [min, hour, dom, month, dow] = fields
@@ -69,14 +91,28 @@ export function describeCronSchedule(expr: string): string {
     return `Hourly at :${pad2(Number(min))}`
   }
   if (isNum(min) && isNum(hour) && dom === '*' && month === '*') {
-    const time = fmtHm(Number(hour), Number(min))
+    const h = Number(hour), m = Number(min)
     const dowLabel = describeDow(dow)
-    if (dow === '*') return `Daily at ${time} UTC`
-    if (isNum(dow) && dowLabel != null) return `Weekly on ${dowLabel} at ${time} UTC`
-    if (dowLabel != null) return `${dowLabel} at ${time} UTC`
+    if (dow === '*') {
+      const t = operatorParts(nextUtc(h, m, null, now))
+      return `Daily at ${t.hm} ${t.zone}`
+    }
+    if (isNum(dow) && dowLabel != null) {
+      const t = operatorParts(nextUtc(h, m, Number(dow) % 7, now))
+      return `Weekly on ${t.weekday} at ${t.hm} ${t.zone}`
+    }
+    if (dowLabel != null) {
+      const at = nextUtc(h, m, null, now)
+      const t = operatorParts(at)
+      return t.weekday === DOW[at.getUTCDay()] ? `${dowLabel} at ${t.hm} ${t.zone}` : `${dowLabel} at ${fmtHm(h, m)} UTC`
+    }
   }
   if (isNum(min) && isNum(hour) && isNum(dom) && month === '*' && dow === '*') {
-    return `Monthly on day ${dom} at ${fmtHm(Number(hour), Number(min))} UTC`
+    const at = nextUtc(Number(hour), Number(min), null, now)
+    const t = operatorParts(at)
+    return t.weekday === DOW[at.getUTCDay()]
+      ? `Monthly on day ${dom} at ${t.hm} ${t.zone}`
+      : `Monthly on day ${dom} at ${fmtHm(Number(hour), Number(min))} UTC`
   }
   return expr
 }

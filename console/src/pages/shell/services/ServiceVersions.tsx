@@ -62,8 +62,8 @@ export function ServiceVersions() {
                 {rows.map(r => (
                   <DenseTableRow key={r.lane}>
                     <DenseTableCell className="font-medium">{r.lane}</DenseTableCell>
-                    <DenseTableCell className="max-w-[280px] truncate font-mono-tabular" title={r.stg.title}>{r.stg.text}</DenseTableCell>
-                    <DenseTableCell className="max-w-[280px] truncate font-mono-tabular" title={r.prod.title}>{r.prod.text}</DenseTableCell>
+                    <DenseTableCell className="whitespace-normal font-mono-tabular [overflow-wrap:anywhere]" title={r.stg.title}>{r.stg.text}</DenseTableCell>
+                    <DenseTableCell className="whitespace-normal font-mono-tabular [overflow-wrap:anywhere]" title={r.prod.title}>{r.prod.text}</DenseTableCell>
                   </DenseTableRow>
                 ))}
               </DenseTableBody>
@@ -76,7 +76,7 @@ export function ServiceVersions() {
                 {([['STG', r.stg], ['PROD', r.prod]] as const).map(([env, c]) => (
                   <span key={env} className="flex min-w-0 gap-2 text-xs">
                     <span className="w-10 shrink-0 text-muted-foreground">{env}</span>
-                    <span className="min-w-0 truncate font-mono-tabular" title={c.title}>{c.text}</span>
+                    <span className="min-w-0 font-mono-tabular [overflow-wrap:anywhere]" title={c.title}>{c.text}</span>
                   </span>
                 ))}
               </li>

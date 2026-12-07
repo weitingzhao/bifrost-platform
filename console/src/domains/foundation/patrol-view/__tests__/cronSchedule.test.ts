@@ -8,17 +8,28 @@ import {
 } from '@/domains/foundation/patrol-view/cronSchedule'
 
 describe('describeCronSchedule', () => {
-  it('describes the three stock patrol crons', () => {
-    expect(describeCronSchedule('0 3 * * *')).toBe('Daily at 03:00 UTC')
-    expect(describeCronSchedule('0 4 * * *')).toBe('Daily at 04:00 UTC')
-    expect(describeCronSchedule('0 6 * * 1')).toBe('Weekly on Monday at 06:00 UTC')
+  // I100 (2026-12-06 screenshot review): the Owner reads Chicago time, so a fixed UTC cron time reads on that clock.
+  const winter = Date.parse('2026-12-07T02:47:00.000Z')
+  const summer = Date.parse('2026-08-10T12:00:00.000Z')
+
+  it('describes the three stock patrol crons on the operator clock', () => {
+    expect(describeCronSchedule('0 3 * * *', winter)).toBe('Daily at 21:00 CST')
+    expect(describeCronSchedule('0 4 * * *', winter)).toBe('Daily at 22:00 CST')
+    expect(describeCronSchedule('0 6 * * 1', winter)).toBe('Weekly on Monday at 00:00 CST')
+    expect(describeCronSchedule('0 6 * * 1', summer)).toBe('Weekly on Monday at 01:00 CDT')
+    expect(describeCronSchedule('0 3 * * 2', winter)).toBe('Weekly on Monday at 21:00 CST')
   })
 
   it('covers common step / hourly shapes', () => {
     expect(describeCronSchedule('*/15 * * * *')).toBe('Every 15 minutes')
     expect(describeCronSchedule('0 */2 * * *')).toBe('Every 2 hours')
     expect(describeCronSchedule('30 * * * *')).toBe('Hourly at :30')
-    expect(describeCronSchedule('0 0 1 * *')).toBe('Monthly on day 1 at 00:00 UTC')
+    expect(describeCronSchedule('0 14 * * 1-5', winter)).toBe('Mon–Fri at 08:00 CST')
+  })
+
+  it('keeps UTC where the Chicago day would differ for a range or a day of the month', () => {
+    expect(describeCronSchedule('0 0 1 * *', winter)).toBe('Monthly on day 1 at 00:00 UTC')
+    expect(describeCronSchedule('0 2 * * 1-5', winter)).toBe('Mon–Fri at 02:00 UTC')
   })
 
   it('falls back to raw expr when shape is unknown', () => {
