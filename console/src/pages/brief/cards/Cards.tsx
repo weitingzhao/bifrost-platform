@@ -309,9 +309,11 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
             </th>
           </tr>
         ) : (
-          <tr key={r.id}>
+          <tr key={r.id} data-under={r.under}>
             {r.cells.map((x, i) => {
-              const inner = x.box ? <span className="card-box" role="img" aria-label={x.title ?? 'open'} /> : x.chip && x.text.startsWith(x.chip.word) ? <><span className={`card-chip ${CHIP_CLASS[x.chip.role]}`}>{x.chip.word}</span><span className="text-muted-foreground">{x.text.slice(x.chip.word.length)}</span></> : x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
+              const whole = x.box ? <span className="card-box" role="img" aria-label={x.title ?? 'open'} /> : x.chip && x.text.startsWith(x.chip.word) ? <><span className={`card-chip ${CHIP_CLASS[x.chip.role]}`}>{x.chip.word}</span><span className="text-muted-foreground">{x.text.slice(x.chip.word.length)}</span></> : x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
+              // A row under a folding group says at most two lines; the cell's title keeps the whole (I42 #6).
+              const inner = r.under && x.wrap ? <span className="card-clamp">{whole}</span> : whole
               return (
                 <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-tick={x.tick ? '' : undefined} data-box={x.box ? '' : undefined} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined} data-wrap={x.wrap ? '' : undefined}>
                   {x.href ? <a href={x.href}>{inner}</a> : inner}
@@ -350,7 +352,7 @@ function Hero({ c }: { c: CardSummary }) {
   // 19 and 72 px past the card);
   // a bar under it 44, its legend 46, a second bar 60 (PROD 12-06 13:55 CT, Whole line: goal table and both bars ran 90 px
   // past a two-row card).
-  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + 20 * shownRows(c.table, opened).reduce((n, r) => n + Math.max(0, ...r.cells.filter(x => x.wrap).map(x => Math.ceil(x.text.length / 30) - 1)), 0) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
+  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + 20 * shownRows(c.table, opened).reduce((n, r) => n + Math.min(r.under ? 1 : Infinity, Math.max(0, ...r.cells.filter(x => x.wrap).map(x => Math.ceil(x.text.length / 30) - 1))), 0) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
   // What the estimate misses (wrapped CJK text runs three lines a row: PROD 12-06 14:58 CT, the audit's Verified ran
   // 88 px past four rows) is measured once drawn: while the card overflows, it takes another grid row. Only where the
   // grid gives a table hero its rows (min-width 1101 px), and at most eight more.

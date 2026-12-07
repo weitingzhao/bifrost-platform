@@ -3,7 +3,7 @@ import { linePlanBlock, type LedgerLine } from '../lineBlocks'
 import { parseBriefHash } from '../briefSpec'
 import { briefCards } from '../briefCards'
 import { clearSpan, sevenRow } from '../cards/cardLayout'
-import type { CardSummary } from '../cards/cardTypes'
+import { type CardSummary, sizeOf } from '../cards/cardTypes'
 import { headAsks, headParts } from '../headParts'
 import { UI_BLOCKS } from '../blockRegistry'
 
@@ -43,9 +43,18 @@ describe('Ask row', () => {
     const s = parseBriefHash('#brief?preset=plan&line=5-approvals')
     const cards = briefCards(s, [plan()], at)!
     const h = headParts(s, [], cards)
-    expect(h.asks.map(a => a.id)).toEqual([...new Set(cards.cards.map(c => c.id))].filter(id => UI_BLOCKS.find(b => b.id === id)?.ask.length))
+    const drawnFirst = [...cards.cards.filter(c => sizeOf(c) !== 'clear'), ...cards.cards.filter(c => sizeOf(c) === 'clear')]
+    expect(h.asks.map(a => a.id)).toEqual([...new Set(drawnFirst.map(c => c.id))].filter(id => UI_BLOCKS.find(b => b.id === id)?.ask.length))
     for (const a of h.asks) expect(a.ask).toEqual(UI_BLOCKS.find(b => b.id === a.id)!.ask)
     expect(h.asks.length).toBeGreaterThan(0)
+  })
+
+  // I42 #5: on PROD Needs you was 0 and folded into the All clear row under Line's note, while the row said it first.
+  it('says a card folded into the All clear row after the cards drawn above it', () => {
+    const card = (id: string, over: Partial<CardSummary> = {}): CardSummary => ({ id, name: id, scope: '', at: null, every: '', main: { value: '1', unit: '' }, say: '', state: 'clear', exceptions: [], chart: null, href: '', source: 'system', size: 'm', ...over })
+    const s = parseBriefHash('#brief?preset=plan&line=10-cockpit')
+    const cards = { cards: [card('plan-needs-you', { size: 's', zero: true }), card('plan-note', { source: 'line' })], view: null }
+    expect(headParts(s, [], cards).asks.map(a => a.id).filter(id => id === 'plan-needs-you' || id === 'plan-note')).toEqual(['plan-note', 'plan-needs-you'])
   })
 
   it('follows the registry and leaves out what it does not know', () => {

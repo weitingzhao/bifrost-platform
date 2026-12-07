@@ -5,6 +5,7 @@
 
 import { UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import type { BriefCards } from './briefCards'
+import { sizeOf } from './cards/cardTypes'
 import type { BriefSpec } from './briefSpec'
 import { type PageItem, itemTitle } from './briefText'
 import type { HeadJump, HeadTag } from './BriefHead'
@@ -61,6 +62,8 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
     usesDays: blocks.some(b => DAY_BLOCKS.has(b.id)) || (cards?.cards.some(c => DAY_BLOCKS.has(c.id)) ?? false),
     written: lastWrite ? new Date(lastWrite).getTime() : null,
     // The cards first, then the full forms, then the blocks drawn as themselves: the order the page shows them.
-    asks: headAsks([...(cards?.cards.map(c => c.id) ?? []), ...spec.full, ...drawn.map(b => b.id)]),
+    // The cards in the order the page draws them: a zero folds into the All clear row at the foot, so its ask comes
+    // after the drawn cards' (I42 #5: Needs you came before Line's note while the page drew it after).
+    asks: headAsks([...(cards?.cards.filter(c => sizeOf(c) !== 'clear') ?? []), ...(cards?.cards.filter(c => sizeOf(c) === 'clear') ?? [])].map(c => c.id).concat(spec.full, drawn.map(b => b.id))),
   }
 }

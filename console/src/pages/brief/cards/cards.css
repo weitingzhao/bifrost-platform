@@ -103,6 +103,8 @@
 .card-seg[data-tall] { height: 28px; margin-top: 10px; }
 .card-seg > * { display: flex; align-items: center; min-width: 4px; border-radius: 4px; background: var(--c); padding-left: 7px; font: 650 12px/1 inherit; color: #0b0b0b; white-space: nowrap; overflow: hidden; }
 .card-seg > [data-s=todo] { color: #fff; }
+/* The dim parts (the faint grey and the hatched not-delivered) carry their number in the text ink, not near-black (I42 #2). */
+.card-seg > [data-s=grey-3], .card-seg > [data-s=none] { color: var(--foreground); }
 .card-seg-staged { display: flex; gap: 6px; align-items: end; }
 .card-seg-staged[data-tall] { margin-top: 4px; }
 .card-seg-stage { display: grid; gap: 3px; min-width: 28px; }
@@ -267,6 +269,7 @@
 .cards .card-table td:first-child { font-weight: 650; }
 /* Delivered's state, and where a past round's item went: wrapped, not cut, read in full at every width. */
 .cards .card-table td[data-wrap] { white-space: normal; overflow-wrap: anywhere; }
+.cards .card-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .cards .card-table td[data-muted] { color: var(--muted-foreground); }
 .cards .card-table td:last-child { text-align: right; padding-right: 0; }
 .cards .card-table td .card-dot { margin-right: 6px; }
@@ -324,7 +327,8 @@
 /* Tables in their own widths, after the tick list's (by data-cols) so they win at the same weight: the goal table
  * (Whole line), the goal's name first and Done, Items, Round short; the list table (the audit's Verified), the item in
  * full, what it waits for, its date (PROD 12-06 14:22 CT: the data-cols="4" widths still won, Goal 22 px). */
-.cards .card-table[data-layout=goals] th:nth-child(1) { width: auto; } .cards .card-table[data-layout=goals] th:nth-child(2) { width: 56px; }
+.cards .card-table[data-layout=goals] th:nth-child(1) { width: auto; } /* Delivered is 9 capitals at 10.5px with tracking (~63px): 84px keeps it clear of Items (I42 #1). */
+.cards .card-table[data-layout=goals] th:nth-child(2) { width: 84px; }
 .cards .card-table[data-layout=goals] th:nth-child(3) { width: 30%; } .cards .card-table[data-layout=goals] th:nth-child(4) { width: 72px; text-align: right; }
 .cards .card-table[data-layout=goals] td:first-child { font-weight: 400; text-align: left; padding-right: 8px; }
 .cards .card-table[data-layout=list] th:nth-child(1) { width: 46%; } .cards .card-table[data-layout=list] th:nth-child(2) { width: auto; }
@@ -332,7 +336,9 @@
 /* Narrow, the goal table keeps Done and lets Items go (the bar below says the counts); the list keeps all three. */
 @media (max-width: 760px) {
   .cards .card-table[data-layout=goals] th:nth-child(2), .cards .card-table[data-layout=goals] td:nth-child(2) { display: table-cell; }
-  .cards .card-table[data-layout=goals] th:nth-child(3), .cards .card-table[data-layout=goals] td:nth-child(3) { display: none; }
+  /* Items stays a zero-width cell, not display: none: the group rows span four columns, and a column left out of the
+     grid became an empty fourth slot that took ~90px from Goal at 390 (I42). */
+  .cards .card-table[data-layout=goals] th:nth-child(3), .cards .card-table[data-layout=goals] td:nth-child(3) { width: 0; padding: 0; overflow: hidden; visibility: hidden; font-size: 0; }
   .cards .card-table[data-layout=list] th:nth-child(2), .cards .card-table[data-layout=list] td:nth-child(2) { display: table-cell; }
   .cards .card-table[data-layout=list] th:nth-child(1) { width: 52%; }
 }
