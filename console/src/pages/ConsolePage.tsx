@@ -1,3 +1,4 @@
+import { isBriefHash } from '@/pages/brief/briefSpec'
 import { WorldJourney } from '@/components/shell/world-journey/WorldJourney'
 import { worldLocation } from '@/components/shell/world-journey/location'
 import { usePublishFrameWaiting } from '@/lib/shell/frameWaiting'
@@ -155,6 +156,10 @@ function ConsolePageInner() {
   const [loopOnly, setLoopOnly] = useState<LoopOnlyRoute | null>(() => loop ? loopOnlyRoute(window.location.hash) : null)
 
   const applyHash = useCallback(() => {
+    // A #brief address is App's to open (BriefPage, without this shell): never resolved here into a Console route.
+    // This listener runs before App's, so rewriting it would send a link to a brief (Ledgers → a line's delivery
+    // page, 10-cockpit/I38) to #command instead (PROD 2026-12-06 21:05 CT).
+    if (isBriefHash(window.location.hash)) return
     const raw = window.location.hash.replace(/^#/, '')
     if (loop) {
       // Home is Overview (#command); the old #loop address opens it too.
