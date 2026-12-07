@@ -366,6 +366,47 @@ type Rollup struct {
 	// MeasuredBy counts the items by what measures their landing (reading,
 	// commits, self, none).
 	MeasuredBy map[string]int `json:"measured_by"`
+	// InRounds and Backlog split a goal's items (goals only) by whether the
+	// item names a round of its line now: the two ItemsDelivered and
+	// ItemsTotal add up to the goal's. Backlog.IDs are its open items (not
+	// ok) naming no round, the line's backlog under the goal (10-cockpit/I40).
+	InRounds *Split   `json:"in_rounds,omitempty"`
+	Backlog  *Backlog `json:"backlog,omitempty"`
+}
+
+// Split counts part of a goal's items.
+type Split struct {
+	ItemsDelivered int `json:"items_delivered"`
+	ItemsTotal     int `json:"items_total"`
+}
+
+// Backlog is a goal's items naming no round: all of them counted as a
+// Split, and Count open ones (not ok; dropped, handed out and decided items
+// are summed nowhere) with their IDs, in id order.
+type Backlog struct {
+	Split
+	Count int      `json:"count"`
+	IDs   []string `json:"ids"`
+}
+
+// split counts a goal's item in InRounds or Backlog, by round, the round
+// the item names now.
+func (r *Rollup) split(iv ItemView, round string) {
+	if r.InRounds == nil {
+		r.InRounds, r.Backlog = &Split{}, &Backlog{IDs: []string{}}
+	}
+	s := r.InRounds
+	if round == "" {
+		s = &r.Backlog.Split
+		if iv.Status != StateOK {
+			r.Backlog.Count++
+			r.Backlog.IDs = append(r.Backlog.IDs, iv.ID)
+		}
+	}
+	s.ItemsTotal++
+	if iv.Delivery != nil && iv.Delivery.Delivered {
+		s.ItemsDelivered++
+	}
 }
 
 // RollupRule names how PercentDone is computed; a change to the rule
@@ -772,6 +813,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 				byGoal[g] = newRollup()
 			}
 			byGoal[g].add(iv)
+			byGoal[g].split(iv, latest[iv.ID].Round)
 		}
 	}
 	for _, id := range ids {
@@ -880,6 +922,9 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		r := byGoal[g.ID]
 		if r == nil {
 			r = newRollup()
+		}
+		if r.InRounds == nil {
+			r.InRounds, r.Backlog = &Split{}, &Backlog{IDs: []string{}}
 		}
 		r.finish()
 		d.Goals[i].Rollup = r
