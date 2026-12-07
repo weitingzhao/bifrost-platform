@@ -73,6 +73,10 @@ type LineDone struct {
 	// ItemsDelivered is the rollup's items_delivered (from commits alone).
 	// Snapshots kept before it was recorded read 0 and never count as a fall.
 	ItemsDelivered int
+	// Unread says some of the line's items were not read this time (the
+	// rollup's items_unread): its counts then read 0 and mean nothing, so
+	// the line is neither compared nor kept.
+	Unread bool
 }
 
 // Snapshot is one kept release.drift.snapshot.
@@ -116,6 +120,9 @@ type Outcome struct {
 	// Deferred says a fall was seen before confirm: nothing was lettered or
 	// kept, and the next pass reads the counts again.
 	Deferred bool
+	// Unread are the lines left out because their items were not all read;
+	// with every line unread nothing is kept and the next pass reads again.
+	Unread []string
 }
 
 var writer = actor.Writer{Actor: "controller"}
@@ -180,6 +187,19 @@ func (r Recorder) tick(ctx context.Context, st store, now time.Time) (Outcome, e
 	lines, err := r.Lines(ctx)
 	if err != nil {
 		return out, fmt.Errorf("ledger rollups: %w", err)
+	}
+	// Why: 2026-12-07 02:09 UTC, after release 0db68bd29, every line read 0:
+	// the ledger had not read the commits yet, its rollups said items_unread
+	// and their counts were zeros, and the probe lettered eleven falls to 0.
+	for line, c := range lines {
+		if c.Unread {
+			out.Unread = append(out.Unread, line)
+			delete(lines, line)
+		}
+	}
+	sort.Strings(out.Unread)
+	if len(lines) == 0 {
+		return out, nil
 	}
 	snap := Snapshot{Run: newest.Run, SHA: newest.SHA, TakenAt: now.UTC(), Lines: lines}
 	if hasPrev && prev.Run != snap.Run {

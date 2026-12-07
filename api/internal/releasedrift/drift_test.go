@@ -184,6 +184,38 @@ func TestRecorderDefersAFallThatPasses(t *testing.T) {
 	}
 }
 
+// Origin: 2026-12-07 02:09 UTC, after release 0db68bd29 every line read 0
+// because the ledger had not read the commits (items_unread). An unread line
+// is neither compared nor kept; with every line unread the pass keeps
+// nothing, and a read in full later compares against the true counts.
+func TestRecorderLeavesOutUnreadLines(t *testing.T) {
+	ctx := context.Background()
+	before := map[string]LineDone{"a": {CommitsDone: 486, ItemsDone: 26}, "b": {CommitsDone: 10, ItemsDone: 2}}
+	st := &memStore{snaps: []Snapshot{{Run: "prod-1", SHA: "aaa", TakenAt: t0, Lines: before}}}
+	g := &rig{lines: map[string]LineDone{"a": {Unread: true}, "b": {Unread: true}}}
+	g.rels = []Release{{Run: "prod-1", SHA: "aaa", CompletedAt: t0.Add(-10 * time.Minute)}, {Run: "prod-2", SHA: "bbb", CompletedAt: t0.Add(time.Hour)}}
+	r := g.recorder()
+	out, err := r.tick(ctx, st, t0.Add(80*time.Minute))
+	if err != nil || out.Kept || len(out.Drops) != 0 || len(out.Unread) != 2 || len(g.letters) != 0 || len(st.snaps) != 1 {
+		t.Fatalf("all unread: %+v %v letters %d", out, err, len(g.letters))
+	}
+	// One line read, one not: the read one is compared and kept alone.
+	g.lines = map[string]LineDone{"a": {CommitsDone: 486, ItemsDone: 26}, "b": {Unread: true}}
+	out, err = r.tick(ctx, st, t0.Add(90*time.Minute))
+	if err != nil || !out.Kept || len(out.Drops) != 0 || len(g.letters) != 0 || len(out.Unread) != 1 {
+		t.Fatalf("b unread: %+v %v letters %d", out, err, len(g.letters))
+	}
+	if _, kept := st.snaps[1].Lines["b"]; kept {
+		t.Fatalf("an unread line was kept: %+v", st.snaps[1].Lines)
+	}
+	// Positive control: the same read with a's count lower letters.
+	st.snaps = st.snaps[:1]
+	g.lines = map[string]LineDone{"a": {CommitsDone: 400, ItemsDone: 26}, "b": {Unread: true}}
+	if out, err = r.tick(ctx, st, t0.Add(90*time.Minute)); err != nil || !out.Lettered || len(out.Drops) != 1 {
+		t.Fatalf("control: %+v %v", out, err)
+	}
+}
+
 // Origin: I28, reads drop for a minute or two while a release rolls out: a
 // release that finished under five minutes ago is left alone, then kept.
 func TestRecorderWaitsForTheReleaseToSettle(t *testing.T) {
