@@ -7,17 +7,19 @@ rules below. Each rule has three parts:
 - **Source**: the `owner_said` ids it rests on. Read them with `get_owner_said`.
 - **Check**: what to look for on a screenshot.
 
-A design or a visible change goes through this list before its screenshots go to the Owner (I45). The process:
+When a round is set, every item in it that has a screen is drawn first as a mockup at 1280, 768 and 390, with the
+real ledger numbers, and the mockups go to the Owner as one pack (10-cockpit/I45, A). He says which one is wrong; it is
+fixed locally and shown again until it is final. The final mockups are what each line builds its screen from, and the
+screen is not taken back to him in that round. Before it goes to PROD, each line compares its real page with the final
+mockup and sends screenshots at the three widths with its delivery.
 
-1. Make the change locally.
-2. Take screenshots at 1280, 768 and 390 wide.
-3. Send them to the project manager.
-4. The Owner says OK.
-5. Only then does it go to main.
+Fixing a display error so the page matches the final mockup does not go to the Owner (I45, C). Check every mockup and
+every page against the rules below before anyone sees it, so the same remark never reaches him twice.
 
-Use mockups when the page cannot read real data. Invisible changes (read paths, algorithms, backend) do not wait for
-the Owner. This page adds to `README.md` and does not repeat it: dark only, colour is severity, three acts and the
-data rules are there.
+Invisible changes (read paths, algorithms, backend, tests) do not wait for the mockups or the Owner (I45, B).
+
+This page adds to `README.md` and does not repeat it: dark only, colour is severity, three acts and the data rules are
+there.
 
 ## Numbers
 

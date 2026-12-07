@@ -16,7 +16,7 @@ colour means one thing only: **severity**. Never borrow a trading convention.
 
 House style: **the verdict first, quiet chrome, loud exceptions.**
 
-> **Before screenshots go to the Owner**, check them against [`guidelines/owner-review.md`](guidelines/owner-review.md):
+> **Before a mockup or a screenshot goes to the Owner**, check it against [`guidelines/owner-review.md`](guidelines/owner-review.md):
 > 24 rules drawn from what the Owner said about Console pages (2026-11-21 to 12-06), each with its `owner_said` ids and
 > what to look for on the screenshot (I45).
 
