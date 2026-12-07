@@ -95,8 +95,12 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
   }
   if (id === 'ci-rhythm') {
     const m = ciRhythmModel(read.data, spec.days, now)
-    const gaps = m.byDay.filter(d => d.prod === 0)
-    const chart = (env: 'stg' | 'prod'): CardChart => ({ kind: 'days', parts: m.byDay.map(d => ({ label: d.label, value: d[env], title: `${d.label}: ${d[env]} ${env.toUpperCase()} release${d[env] === 1 ? '' : 's'}` })) })
+    // The window starts at this hour some days back, so its first day is a sliver (from 23:09 CT on PROD 12-06) and a
+    // day with no PROD release is counted from the second day on.
+    const gaps = m.byDay.slice(1).filter(d => d.prod === 0)
+    // A label a bar: the day of the month, the month only where it changes (eight "Nov 29" labels ran together at 390 px).
+    const short = (d: { label: string }, i: number) => (i > 0 && d.label.split(' ')[0] === m.byDay[i - 1].label.split(' ')[0] ? d.label.split(' ')[1] ?? d.label : d.label)
+    const chart = (env: 'stg' | 'prod'): CardChart => ({ kind: 'days', parts: m.byDay.map((d, i) => ({ label: short(d, i), value: d[env], title: `${d.label}: ${d[env]} ${env.toUpperCase()} release${d[env] === 1 ? '' : 's'}` })) })
     const before = m.total.before
     return card(id, spec, now, {
       main: { value: count(m.total.now.prod), unit: 'PROD releases', aside: `${count(m.total.now.stg)} STG` },

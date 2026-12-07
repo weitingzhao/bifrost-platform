@@ -106,7 +106,9 @@ describe('CI report (preset=ci)', () => {
     const c = cards(src())['ci-rhythm']
     expect(c.main).toMatchObject({ value: '15', unit: 'PROD releases', aside: '22 STG' })
     expect(c.say).toBe('the window before: PROD 7, STG 7')
-    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Dec 2: no PROD release | STG 1', 'Nov 29: no PROD release | STG 0'])
+    // Nov 29 is the window's first sliver (from 12:00 CT), not a day with no release.
+    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Dec 2: no PROD release | STG 1'])
+    expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.label)).toEqual(['Nov 29', '30', 'Dec 1', '2', '3', '4', '5', '6'])
   })
 
   // Round 2 point 4: the rise first, so a narrow card cuts the name and not the number.

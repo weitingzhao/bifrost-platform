@@ -8,6 +8,9 @@
   --cs-line-2: color-mix(in srgb, var(--foreground) 20%, transparent);
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 158px; gap: 8px; grid-auto-flow: row dense;
 }
+/* The CI report's cards say more under the number than a 158 px row holds (CI line m_01M97E4F, 12-06: the sentence ran over
+   the first exception), so their rows grow to fit and never cut or overlap. */
+.cards:has(> .card[data-card^="ci-"]) { grid-auto-rows: minmax(158px, auto); }
 .cards [data-s=you] { --c: var(--cs-you); } .cards [data-s=idle] { --c: var(--cs-idle); } .cards [data-s=waiting] { --c: var(--cs-waiting); }
 .cards [data-s=doing] { --c: var(--cs-doing); } .cards [data-s=todo] { --c: var(--cs-todo); } .cards [data-s=done] { --c: var(--cs-done); }
 .cards [data-s=grey-1] { --c: color-mix(in srgb, var(--foreground) 92%, transparent); }
