@@ -384,11 +384,11 @@
 .cards[data-one] > .card { grid-column: 1 / -1 !important; }
 
 /* The CI report (CI line m_01M97MRVKZ): the conclusion a whole row; issues and stuck, the two grouped tables, side by
-   side, half each; rhythm, merges and needs-you a third each at their own height, never stretched. Rows take their
-   content's height. !important: the hero's placement rules (span 3, the measured --hero-rows) are more specific. */
+   side, half each, at the board's list size (two rows, growing with their rows: board rule, Owner 12-07); rhythm,
+   merges and needs-you a third each. !important: the hero's placement rules (span 3 at its place) are more specific. */
 @media (min-width: 1101px) {
-  .cards:has(> .card[data-card^="ci-"]) { grid-auto-rows: auto; grid-auto-flow: row; align-items: start; }
+  .cards:has(> .card[data-card^="ci-"]) { grid-auto-flow: row; }
   .cards > .card[data-card="ci-conclusion"] { grid-column: 1 / -1 !important; grid-row: auto !important; }
-  .cards > .card[data-card="ci-issues"], .cards > .card[data-card="ci-stuck"] { grid-column: span 3 !important; grid-row: auto !important; align-self: stretch; }
+  .cards > .card[data-card="ci-issues"], .cards > .card[data-card="ci-stuck"] { grid-column: span 3 !important; }
   .cards > .card[data-card="ci-rhythm"], .cards > .card[data-card="ci-merges"], .cards > .card[data-card="ci-needs-owner"] { grid-column: span 2 !important; grid-row: auto !important; }
 }

@@ -2,13 +2,18 @@ import { defineBlocks, UI_BLOCKS } from './blockRegistry'
 import { type Block, type BriefSources, type Evaluation, type Read, NOT_MEASURED, plainReason } from './briefCells'
 import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
-import type { CardChart, CardException, CardSummary } from './cards/cardTypes'
+import { CARD_STATES, type CardChart, type CardException, type CardState, type CardSummary } from './cards/cardTypes'
 import { CI_LINE, type CiGlance, type WorseStep, before, ciGlance, span } from './ciGlance'
 import { type CiReportBlockId, ciMergesModel, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
 import { behindOf, waitText } from './reachBlock'
 import { type BoardGroup, boardChart, boardRows } from './planCards'
+
+/** Board rules 2 and 5 (planCards BOARD_RULES): groups ordered worst state first, and the big number in the colour of
+ *  the worst group that has rows, done when none has. */
+const byState = (gs: BoardGroup[]) => [...gs].sort((a, b) => CARD_STATES.indexOf(a.mark) - CARD_STATES.indexOf(b.mark))
+const worstOf = (gs: BoardGroup[]): CardState => byState(gs).find(g => g.rows.length)?.mark ?? 'done'
 
 /*
  * The CI line's report (preset=ci; task m_01M979QGHS, its new shape from the CI line m_01M97D3T4H after the Owner asked
@@ -165,7 +170,7 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
   const top = g.worse.slice(0, 3)
   const noteLine = !note ? 'the CI line\'s note: not read yet' : 'missing' in note ? `the CI line's note: ${note.missing}` : anySaid ? `the CI line's note, ${DAY.format(new Date(note.at))}` : 'The CI line has not said why yet'
   const c = card('ci-issues', spec, now, {
-    main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step worse' : 'steps worse', aside: `than ${before(spec.days)}`, tone: g.worse.length ? 'doing' : 'done' },
+    main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step worse' : 'steps worse', aside: `than ${before(spec.days)}`, tone: worstOf(groups) },
     say: top.length ? `most added: ${top[0].where} ${top[0].name} +${count(top[0].added)}` : `no step failed more than ${before(spec.days)}`,
     state: top.length ? 'watch' : 'clear', href: page('worse'), lines: [noteLine],
     ...(top.length ? { size: 'hero' as const, ...boardChart(groups), table: { columns: anySaid ? ['Step', 'Why', 'Added'] : ['Step', 'Added'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
@@ -221,14 +226,15 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   ] })
   // A segment past the threshold (a place waiting a day or more) is idle, under it doing (8-4-cadence, m_01M97MH7K7).
   const segment = (id: string, label: string, xs: typeof places): BoardGroup => ({ id, label, mark: xs.some(over) ? 'idle' : 'doing', rows: xs.map(rowOf) })
-  const groups: BoardGroup[] = [
+  const groups: BoardGroup[] = byState([
     segment('stg', 'main → STG', stuckOnes.filter(p => p.env !== 'prod')),
     segment('prod', 'STG → PROD', stuckOnes.filter(p => p.env === 'prod')),
     { id: 'owner', label: "Waiting on the Owner's Trade release", mark: 'waiting', rows: [...owner].sort((x, y) => y.wait - x.wait).map(rowOf) },
-  ]
+  ])
+  // The number counts the stuck places only, so its colour is theirs: Trade's waiting on the Owner is not stuck.
   const any = places.length > 0
   const c = card('ci-stuck', spec, now, {
-    main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck', tone: stuckOnes.some(over) ? 'idle' : stuckOnes.length ? 'doing' : 'done' },
+    main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck', tone: worstOf(groups.filter(x => x.id !== 'owner')) },
     say: `${stuckOnes.length ? `the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : 'every place but Trade\'s runs main'}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
     state: stuckOnes.length ? 'watch' : 'clear', href: '#brief?b=services-reach',
     ...(any ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Repository', 'Place', 'Behind'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),

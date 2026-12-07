@@ -138,7 +138,9 @@ describe('CI report (preset=ci)', () => {
   })
 
   // Round 2 point 2, round 3 and task m_01M97MF04N: a Trade place (trade-stg behind with it) waits on the Owner's
-  // release, its own group (waiting), never stuck; the stuck ones by segment, doing under a day, idle past it.
+  // release, its own group (waiting), never stuck; the stuck ones by segment, doing under a day, idle past it. Groups
+  // in the board's state order (rule 2, CI line m_01M97Q8Y15): waiting before doing; the number's colour is the stuck
+  // groups' only, since it counts them.
   it('groups the stuck places by segment and Trade apart as waiting on the Owner', () => {
     const trade = src().reach as Extract<BriefSources['reach'], { ok: true }>
     const withStg = { ...trade.data, released: { running: [...trade.data.released.running, { deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-api': 'a0' } }] } }
@@ -146,11 +148,11 @@ describe('CI report (preset=ci)', () => {
     expect(c.main).toMatchObject({ value: '1', unit: 'place stuck', tone: 'doing' })
     expect(c.say).toBe('the longest 2h · 2 wait on the Owner\'s Trade release, not stuck')
     expect(rowsOf(c)).toEqual([
-      '[doing main → STG · 1]',
-      'platform | platform-stg | 1 behind · 2h',
       '[waiting Waiting on the Owner\'s Trade release · 2]',
       'trade-api | trade-prod | 2 behind · 2h 30m',
       'trade-api | trade-stg | 2 behind · 2h 30m',
+      '[doing main → STG · 1]',
+      'platform | platform-stg | 1 behind · 2h',
     ])
   })
 
