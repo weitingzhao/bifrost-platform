@@ -5,7 +5,7 @@ import { buildBlocks } from '../briefModel'
 import { parseBriefHash } from '../briefSpec'
 import { briefText } from '../briefText'
 import { ciGlance } from '../ciGlance'
-import { ctDayStart, noteOn } from '../ciReport'
+import { ctDayStart, noteOn, shipsRepo } from '../ciReport'
 
 // The CI report (preset=ci), task m_01M979QGHS in the shape the CI line sent on 12-06 (m_01M97D3T4H): the Owner asked
 // CI "how are you" and wants a department manager's report, one card a question. The numbers are PROD's evaluation
@@ -148,6 +148,18 @@ describe('CI report (preset=ci)', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(text).toContain('263 changes main → PROD')
     expect(text).toContain('median 15m 6s main → PROD · target 20m')
+  })
+})
+
+describe('what a deliverable ships', () => {
+  // m_01M97EN5 (PROD 12-06): research-prod recorded the infra checkout it was built with and read 200+ behind on it.
+  it('counts its own repositories, not the infra checkout or the pinned UI a release records', () => {
+    expect(shipsRepo('research-prod', 'bifrost-research')).toBe(true)
+    expect(shipsRepo('research-prod', 'bifrost-trade-infra')).toBe(false)
+    expect(shipsRepo('platform-stg', 'bifrost-platform')).toBe(true)
+    expect(shipsRepo('platform-stg', 'bifrost-ui')).toBe(false)
+    expect(shipsRepo('market-data-prod', 'bifrost-platform-plugin-market-data')).toBe(true)
+    expect(shipsRepo('trade-stg', 'bifrost-trade-api')).toBe(true)
   })
 })
 
