@@ -9,7 +9,9 @@ import type { StatusWord } from '@/lib/shell/stateWords'
  * Not read, or no row for the domain: unknown and why, never a verdict made up from the page's own cards.
  */
 export function domainVerdict(title: string, domain: string, rows: readonly DomainStatusRow[] | undefined, error: string | null): { word: StatusWord; sentence: string } {
-  if (error != null) return { word: 'unknown', sentence: `${title} unknown · domain status not read: ${error}` }
+  // The engine's error already names its read ("domain status (engine): sign in to read …"); the sentence names it
+  // once (I100: the Services strip said "domain status" twice).
+  if (error != null) return { word: 'unknown', sentence: `${title} unknown · domain status not read: ${error.replace(/^domain status(?: \([^)]*\))?:\s*/i, '')}` }
   if (rows == null) return { word: 'pending', sentence: `${title} … · reading the ${domain} domain's lights` }
   const row = rows.find(r => r.id === domain)
   if (!row) return { word: 'unknown', sentence: `${title} unknown · the map keeps no lights for the ${domain} domain` }

@@ -19,6 +19,8 @@ describe('domainVerdict', () => {
 
   it('not read, or no row for the domain, is unknown and says why', () => {
     expect(domainVerdict('Crew', 'crew', undefined, 'viewer token required')).toEqual({ word: 'unknown', sentence: 'Crew unknown · domain status not read: viewer token required' })
+    expect(domainVerdict('Services', 'payload', undefined, 'domain status (engine): sign in to read (HTTP 401)').sentence)
+      .toBe('Services unknown · domain status not read: sign in to read (HTTP 401)')
     expect(domainVerdict('Crew', 'crew', [row('payload', 'good')], null).sentence).toBe('Crew unknown · the map keeps no lights for the crew domain')
   })
 })
