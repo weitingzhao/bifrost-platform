@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApprovalListResponse, buildPlatformApproval } from '@/api/approvalsApiFixture'
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
 import { RecordsPage } from '@/pages/shell/records/RecordsPage'
+import { DECIDED_SHOWN, decidedSummary } from '@/pages/shell/records/recordsView'
 import { recordsTabFromHash } from '@/pages/shell/records/recordsTabs'
 // GET /agentrt/progress on STG and GET /agentrt/events across streams on a test database.
 import runtimeFixture from '@/api/__fixtures__/agentrt-progress.stg.json'
@@ -134,6 +135,21 @@ describe('RecordsPage', () => {
     const links = list.querySelectorAll('a')
     expect([...links].map(link => link.getAttribute('href'))).toEqual(['#approvals?id=ap-done'])
     expect(screen.queryByRole('button', { name: /Approve|Reject/ })).toBeNull()
+  })
+
+  // I99 batch 1 (2026-12-07): Decided follows layout rules v0: a head with the count and how the requests ended, and a
+  // long list folded after DECIDED_SHOWN.
+  it('heads Decided with its count and how the requests ended', async () => {
+    window.location.hash = '#records'
+    render(wrapper(<RecordsPage />))
+    await screen.findByRole('list', { name: 'Closed requests' })
+    expect(screen.getByText('Decided · 1')).toBeTruthy()
+    expect(screen.getByText('1 executed, newest first')).toBeTruthy()
+  })
+
+  it('counts how the requests ended, most first', () => {
+    expect(decidedSummary(['approved', 'rejected', 'approved', undefined])).toBe('2 approved · 1 rejected · 1 unknown')
+    expect(DECIDED_SHOWN).toBeGreaterThan(0)
   })
 
   it('does not describe failed audit reads as an empty history', async () => {

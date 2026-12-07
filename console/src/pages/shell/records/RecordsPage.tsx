@@ -1,7 +1,9 @@
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { SegmentControl } from '@bifrost/ui'
+import { SegmentControl, ViewState } from '@bifrost/ui'
+import { GroupHead, Panel, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
+import { LAYOUT_V0, isSignedOutError, useShowMore } from '@/components/layout/consoleLayoutV0Model'
 import { fetchApprovalList, recentClosed } from '@/api/approvals'
 import { fetchAudit } from '@/api/cluster'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
@@ -10,31 +12,41 @@ import { AutonomousSkillsPage } from '@/pages/AutonomousSkillsPage'
 import { ApprovalRow } from '@/pages/shell/needs-you/ApprovalRow'
 import { ProgressHistory } from '@/pages/shell/progress/ProgressHistory'
 import { RECORDS_TABS, recordsTabFromHash, type RecordsTab } from '@/pages/shell/records/recordsTabs'
+import { DECIDED_SHOWN, decidedSummary } from '@/pages/shell/records/recordsView'
 
 
+/** Loop › Decided: the requests that are no longer waiting, newest first, each linking to its page. */
 function ClosedRequests() {
   const q = useQuery({
     queryKey: ['approvals', 'all'],
     queryFn: () => fetchApprovalList('all'),
     retry: false,
   })
-  if (q.isPaused) return <p role="alert">Closed requests could not be read (offline).</p>
-  if (q.isLoading) return <p className="m-0 text-sm text-muted-foreground">Loading…</p>
-  if (q.error != null) {
-    return (
-      <p className="m-0 text-sm text-destructive">
-        {q.error instanceof Error ? q.error.message : 'Could not load approvals'}
-      </p>
-    )
-  }
   const closed = recentClosed(q.data ?? [])
-  if (closed.length === 0) return <p className="m-0 text-sm text-muted-foreground">No closed requests.</p>
+  const more = useShowMore(closed, DECIDED_SHOWN)
+  let body
+  if (q.isPaused) body = <StateRow kind="failed" title="Closed requests could not be read" detail="Offline." />
+  else if (q.isLoading) body = <ViewState kind="loading" title="Reading the closed requests" rows={4} cols={2} />
+  else if (q.error != null) {
+    body = isSignedOutError(q.error)
+      ? <StateRow kind="signedout" title="Sign in to read the closed requests" detail="The approvals list is read as the signed-in viewer." />
+      : <StateRow kind="failed" title="Closed requests could not be read" detail={q.error instanceof Error ? q.error.message : String(q.error)} />
+  } else if (closed.length === 0) body = <StateRow kind="empty" title="No closed requests" />
+  else {
+    body = <>
+      <ul aria-label="Closed requests" className="m-0 flex w-full min-w-0 flex-col gap-2 p-0">
+        {more.shown.map(item => <ApprovalRow key={item.id} item={item} />)}
+      </ul>
+      <ShowMore hidden={more.hidden} all={more.all} onToggle={more.toggle} noun="older" />
+    </>
+  }
+  const ready = !q.isLoading && q.error == null && !q.isPaused
   return (
-    <ul aria-label="Closed requests" className="m-0 flex w-full min-w-0 max-w-3xl flex-col gap-2 p-0">
-      {closed.map(item => (
-        <ApprovalRow key={item.id} item={item} />
-      ))}
-    </ul>
+    <Panel as="section" aria-label="Decided" className="w-full min-w-0 max-w-3xl">
+      <GroupHead title={ready ? `Decided · ${closed.length}` : 'Decided'} />
+      {ready && closed.length > 0 ? <p className="m-0 text-xs text-muted-foreground">{decidedSummary(closed.map(c => c.status))}, newest first</p> : null}
+      {body}
+    </Panel>
   )
 }
 
@@ -66,7 +78,7 @@ export function RecordsPage() {
   const context = tab === 'closed' ? 'Command · Closed requests' : tab === 'work' ? 'Work · History' : tab === 'audit' ? 'System · Audit' : 'System · Patrol'
   const loop = loopFrameOn()
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4">
+    <div {...LAYOUT_V0} className="flex w-full min-w-0 flex-col gap-4">
       {!loop && <p className="m-0 text-sm font-semibold">{context}</p>}
       {!loop && <SegmentControl
         ariaLabel="Records sections"
