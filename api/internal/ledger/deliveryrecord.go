@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,8 +20,10 @@ import (
 // changed, and a page that cannot read the lineage (a fresh process takes a
 // minute and more; PROD 2026-12-06 19:34 CT, 10-cockpit read 25, 31, 33 of
 // 44 with items unread) reads an item's row instead, while the item's
-// newest version is the one the row was computed under. A newer version
-// makes the row stale: the item reads as before until a page computes it.
+// delivery inputs are the ones the row was computed under (deliveryAt). A
+// version that changes them makes the row stale: the item reads as before
+// until a page computes it; one that changes only the title, text or round
+// does not.
 // A database without the table reads every page as before.
 
 // recordedRow is a row of agentrt.ledger_delivery.
@@ -98,15 +101,43 @@ func newestAt(ctx context.Context, id string) time.Time {
 	return vs[len(vs)-1].At
 }
 
-// recordedFor is an item's row when it was computed under the item's newest
-// version.
-func (rt Routes) recordedFor(ctx context.Context, id string) (*Delivery, bool) {
-	at := newestAt(ctx, id)
-	if at.IsZero() {
-		return nil, false
+// deliveryAt is when the item's newest version that changed what its
+// delivery is computed from (kind, work, commits, delivered_by, more,
+// dropped, handed_to, superseded) was written; zero outside a page. A
+// version that changes only the title, text or round leaves it: PROD
+// 2026-12-06 21:30 CT, 10-cockpit/I44 rewritten with only its text changed
+// read not delivered while its commit's release step was not read.
+func deliveryAt(ctx context.Context, id string) time.Time {
+	vs := versionsOf(ctx, id)
+	for i := len(vs) - 1; i > 0; i-- {
+		if !sameDeliveryInputs(vs[i].Entry, vs[i-1].Entry) {
+			return vs[i].At
+		}
 	}
+	if len(vs) == 0 {
+		return time.Time{}
+	}
+	return vs[0].At
+}
+
+func sameDeliveryInputs(a, b Entry) bool {
+	return a.Kind == b.Kind && a.More == b.More && a.Dropped == b.Dropped &&
+		slices.Equal(a.Work, b.Work) && slices.Equal(a.Commits, b.Commits) && slices.Equal(a.DeliveredBy, b.DeliveredBy) &&
+		reflect.DeepEqual(a.HandedTo, b.HandedTo) && slices.Equal(a.Superseded, b.Superseded)
+}
+
+// current says whether a row was computed under the item's delivery as its
+// versions now stand: at or after deliveryAt.
+func (r recordedRow) current(ctx context.Context, id string) bool {
+	at := deliveryAt(ctx, id)
+	return !at.IsZero() && !r.VersionAt.Before(at)
+}
+
+// recordedFor is an item's row when it was computed under the item's
+// delivery inputs as they now stand (deliveryAt).
+func (rt Routes) recordedFor(ctx context.Context, id string) (*Delivery, bool) {
 	r, ok := rt.recordedDeliveries(ctx)[id]
-	if !ok || !r.VersionAt.Equal(at) {
+	if !ok || !r.current(ctx, id) {
 		return nil, false
 	}
 	d := r.Delivery
@@ -124,7 +155,8 @@ func (rt Routes) record(ctx context.Context, e Entry, d *Delivery) {
 		return
 	}
 	r, had := rows[e.ID]
-	if had && r.VersionAt.Equal(at) && sameDelivery(r.Delivery, *d) {
+	had = had && r.current(ctx, e.ID)
+	if had && sameDelivery(r.Delivery, *d) {
 		return
 	}
 	// A delivered row is taken back only by a newer version of the item,
@@ -133,7 +165,7 @@ func (rt Routes) record(ctx context.Context, e Entry, d *Delivery) {
 	// is undelivered. PROD 2026-12-06 21:00 CT: 18 rows read not delivered
 	// for items every warm page served delivered (13 of them "no commit
 	// names"), so a fresh process read them undelivered.
-	if !d.Delivered && (had && r.Delivery.Delivered && r.VersionAt.Equal(at) || len(e.Work)+len(e.Commits) > 0 && d.Stages == nil && strings.HasPrefix(d.Why, "no commit names ")) {
+	if !d.Delivered && (had && r.Delivery.Delivered || len(e.Work)+len(e.Commits) > 0 && d.Stages == nil && strings.HasPrefix(d.Why, "no commit names ")) {
 		return
 	}
 	var stages []byte

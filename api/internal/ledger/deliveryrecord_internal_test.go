@@ -58,9 +58,9 @@ func TestRecordedDeliveryStandsInWhileCommitsAreNotRead(t *testing.T) {
 	if st = rt.state(page("", v1), item, []Commit{unread, onMain}); st.Unread || !st.Delivery.Delivered {
 		t.Fatalf("partly read with a record: %+v unread %v", st.Delivery, st.Unread)
 	}
-	// Negative control: a newer version of the item makes the row stale.
+	// Negative control: a version that changes the item's work makes the row stale.
 	v2 := Version{Entry: item, At: now.Add(-time.Minute)}
-	v2.Title = "rewritten"
+	v2.Work = []string{"W", "W2"}
 	st = rt.state(page("lineage building", v1, v2), item, nil)
 	if !st.Unread || st.Delivery.Delivered {
 		t.Fatalf("stale row read: %+v unread %v", st.Delivery, st.Unread)
@@ -99,9 +99,9 @@ func TestADeliveredRowIsNotTakenBackUnderTheSameVersion(t *testing.T) {
 	if st := rt.state(page("lineage building", v1), item, nil); st.Unread || !st.Delivery.Delivered {
 		t.Fatalf("the row was taken back: %+v unread %v", st.Delivery, st.Unread)
 	}
-	// A newer version records what it computes.
+	// A version that changes its commits records what it computes.
 	v2 := Version{Entry: item, At: now.Add(-time.Minute)}
-	v2.Title = "rewritten"
+	v2.Commits = []string{"p@c"}
 	rt.record(page("", v1, v2), item, &Delivery{Why: "1 of 2 commits live: 1 on main, not on PROD", Stages: &Stages{OnMain: 1}})
 	if st := rt.state(page("lineage building", v1, v2), item, nil); st.Delivery.Delivered || st.Unread {
 		t.Fatalf("a newer version's row: %+v unread %v", st.Delivery, st.Unread)
@@ -133,5 +133,35 @@ func TestADeliveryWithLaterCommitsNotReadIsRecorded(t *testing.T) {
 	}
 	if st = rt.state(page("lineage building", v1), item, nil); st.Unread || !st.Delivery.Delivered {
 		t.Fatalf("the delivery was not recorded: %+v unread %v", st.Delivery, st.Unread)
+	}
+}
+
+// Origin: PROD 2026-12-06 21:30 CT (10-cockpit/I44): an item rewritten with
+// only its text changed read "0 of 1 commits live: 1 on STG, not on PROD"
+// while its infra commit's release step was not read; its row, written
+// under the version before, no longer stood in. A version that changes only
+// the title or text keeps the row. Negative control: one that changes the
+// work does not (TestRecordedDeliveryStandsInWhileCommitsAreNotRead).
+func TestATextOnlyRewriteKeepsTheRecordedDelivery(t *testing.T) {
+	t.Parallel()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	rt := Routes{Host: recHost{db: pool}, Evidence: Evidence{Now: func() time.Time { return now }}}
+	item := Entry{ID: "l/I5", Line: "l", Kind: KindItem, Work: []string{"W"}}
+	v1 := Version{Entry: item, At: now.Add(-5 * time.Hour)}
+	live := Commit{Repo: "p", SHA: "a", At: now.Add(-4 * time.Hour), Work: []string{"W"}, Landed: true, ProdAt: now.Add(-3 * time.Hour)}
+	page := func(why string, vs ...Version) context.Context {
+		ctx := withPageMemo(context.WithValue(context.Background(), commitsUnreadKey{}, &why))
+		pageVersions(ctx, map[string][]Version{item.ID: vs})
+		return ctx
+	}
+	if st := rt.state(page("", v1), item, []Commit{live}); !st.Delivery.Delivered {
+		t.Fatalf("all read: %+v", st.Delivery)
+	}
+	v2 := Version{Entry: item, At: now.Add(-time.Minute)}
+	v2.Title, v2.Text = "rewritten", "only the text"
+	if st := rt.state(page("lineage building", v1, v2), v2.Entry, nil); st.Unread || !st.Delivery.Delivered {
+		t.Fatalf("a text-only rewrite dropped the row: %+v unread %v", st.Delivery, st.Unread)
 	}
 }
