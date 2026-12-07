@@ -176,12 +176,19 @@ function rhythmCells(r: RhythmRow): Cell[] {
     { text: String(r.now.stg), ...beforeSub(b ? String(b.stg) : null) },
     { text: String(r.now.prod), ...beforeSub(b ? String(b.prod) : null) },
     { text: String(r.now.toProd), ...beforeSub(b ? String(b.toProd) : null) },
-    r.now.medianMs == null ? { ...muted('–', 'no commit of the window reached PROD'), ...beforeSub(b ? spanOrDash(b.medianMs) ?? '–' : null) } : { text: spanText(r.now.medianMs), ...beforeSub(b ? spanOrDash(b.medianMs) ?? '–' : null) },
+    r.repo === 'Total' ? muted('–', TOTAL_P50) : r.now.medianMs == null ? { ...muted('–', 'no commit of the window reached PROD'), ...beforeSub(b ? spanOrDash(b.medianMs) ?? '–' : null) } : { text: spanText(r.now.medianMs), ...beforeSub(b ? spanOrDash(b.medianMs) ?? '–' : null) },
     r.now.notYet == null ? muted('–', 'no PROD release of this repository is recorded: it reaches PROD another way (an infra pin, Argo)') : r.now.notYet ? { text: String(r.now.notYet) } : muted('0'),
   ]
 }
 
-/** What got worse than the window before, as "name change": fewer STG or PROD releases, a longer median main→PROD. */
+/*
+ * The report says one main→PROD time, evaluation main_to_prod_p50_seconds (per change, the CI report's head card), so
+ * this block's per-commit p50 stays in the repository rows under its own name, never in the total or the lead
+ * (8-5-ci-brief, 2026-12-06: two numbers for one question on one page).
+ */
+const TOTAL_P50 = "the report's main→PROD time is evaluation main_to_prod_p50_seconds (per change), in the head card; this column is per commit and kept per repository only"
+
+/** What got worse than the window before, as "name change": fewer STG or PROD releases. */
 export function rhythmWorse(m: RhythmModel): string[] {
   const out: string[] = []
   for (const r of [m.total, ...m.rows]) {
@@ -190,12 +197,11 @@ export function rhythmWorse(m: RhythmModel): string[] {
     const name = r.repo === 'Total' ? 'all repos' : r.repo
     if (r.now.prod < b.prod) out.push(`${name} PROD releases ${b.prod}→${r.now.prod}`)
     if (r.now.stg < b.stg) out.push(`${name} STG releases ${b.stg}→${r.now.stg}`)
-    if (r.now.medianMs != null && b.medianMs != null && r.now.medianMs > b.medianMs) out.push(`${name} median main→PROD ${spanText(b.medianMs)}→${spanText(r.now.medianMs)}`)
   }
   return out
 }
 
-const BASE_RHYTHM = { id: 'ci-rhythm' as const, title: 'Release rhythm', columns: ['Repo', 'STG releases', 'PROD releases', 'To PROD (n)', 'Median main→PROD', 'Not on PROD yet'] }
+const BASE_RHYTHM = { id: 'ci-rhythm' as const, title: 'Release rhythm', columns: ['Repo', 'STG releases', 'PROD releases', 'To PROD (n)', 'Commit main→PROD p50', 'Not on PROD yet'] }
 
 /** Why a block has no lineage to count: never read, or the read's reason in plain words. */
 function unread(read: Read<LineageResponse> | undefined): { empty: string; details?: string[] } | null {
@@ -216,7 +222,7 @@ export function ciRhythmBlock(read: Read<LineageResponse> | undefined, spec: Pic
   const notes = [
     `By day (CT, STG/PROD): ${m.byDay.map(d => `${d.label} ${d.stg}/${d.prod}`).join(', ')}.`,
     'Releases: per repository, the release runs that deployed (deploys true) a main commit of it the run before had not; the total counts every distinct release run once.',
-    'Main→PROD: from a commit\'s time on main to the first PROD release built from it or a newer main commit. A commit\'s time is its commit time on main; bifrost-land rebases, so it is about when it landed.',
+    'Commit main→PROD p50: per repository, per commit, from a commit\'s time on main to the first PROD release built from it or a newer main commit. A commit\'s time is its commit time on main; bifrost-land rebases, so it is about when it landed.',
     'Not on PROD yet: commits of the window no PROD release carried by the time of the read; – for a repository with no PROD release recorded (it reaches PROD by an infra pin or Argo), left out of the total.',
     ...(m.beforeMeasured ? ['Before: the window before, the same length, beside each count.'] : [`Window before: not measured; ${spec.days} days × 2 is past the lineage read's ${LINEAGE_MAX_DAYS} days.`]),
     ...(spec.days > LINEAGE_MAX_DAYS ? [`The window is cut to the lineage read's ${LINEAGE_MAX_DAYS} days.`] : []),

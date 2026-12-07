@@ -83,7 +83,13 @@ describe('ci-rhythm', () => {
     expect(b.rows.map(r => r[0].text)).toEqual(['platform', 'infra', 'Total'])
     expect(b.rows[0].map(x => x.text)).toEqual(['platform', '2', '2', '2', '18h', '1'])
     expect(b.rows[0][4].sub).toBe('before 14h')
-    expect(b.lead).toBe('Worse than before: all repos median main→PROD 14h→18h, platform median main→PROD 14h→18h')
+    // 2026-12-06, 8-5-ci-brief: the report's one main→PROD time is evaluation main_to_prod_p50_seconds; the per-commit
+    // p50 stays in the repository rows, out of the total and the lead.
+    expect(b.columns[4]).toBe('Commit main→PROD p50')
+    expect(b.rows[2][4].text).toBe('–')
+    expect(b.lead).toBeUndefined()
+    const fewer = ciRhythmBlock({ ok: true, data: { ...LINEAGE, graph: LINEAGE.graph!.map(g => ({ ...g, markers: g.markers.filter(x => x.run !== 'p2' && x.run !== 'p3') })) } }, { days: 7 }, NOW)
+    expect(fewer.lead).toBe('Worse than before: all repos PROD releases 1→0, platform PROD releases 1→0')
     expect(b.notes?.join(' ')).toMatch(/bifrost-land rebases/)
   })
 
