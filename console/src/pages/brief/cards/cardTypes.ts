@@ -87,13 +87,16 @@ export type CardSummary = {
   source: 'system' | 'line'
   /** A medium card that takes half the row, its exceptions beside the number (a card whose rows are its answer). */
   wide?: boolean
+  /** The card's words wrap rather than cut (its name, its exceptions' titles and asides) and its grid row grows to
+   *  hold them: for cards that name a repository, a step or a whole question (the CI report, CI line m_01M97EN5). */
+  fit?: boolean
   /** The size the block asks for when it has no exceptions; exceptions make a small card medium. */
   size: CardSize
   /** A number that is 0 with nothing else to say folds into the All clear row. */
   zero?: boolean
   /** What keeps the foot row from reading All clear (task m_01M96ZKZWB: items not delivered); it leads that row instead. */
   notClear?: { text: string; title?: string; href?: string }
-  /** The hero's and the list's extras. */
+  /** Lines under the number: beside it on a hero or a list, under its sentence on a medium card. */
   side?: string[]
   legend?: ChartPart[]
   /** The bar and its legend sit beside the number, over the table, so the colours are read before the rows (board card rules). */

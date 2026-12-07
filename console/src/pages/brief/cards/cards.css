@@ -8,16 +8,15 @@
   --cs-line-2: color-mix(in srgb, var(--foreground) 20%, transparent);
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 158px; gap: 8px; grid-auto-flow: row dense;
 }
-/* The CI report's cards say more under the number than a 158 px row holds (CI line m_01M97E4F, 12-06: the sentence ran over
-   the first exception), so their rows grow to fit and never cut or overlap. */
-.cards:has(> .card[data-card^="ci-"]) { grid-auto-rows: minmax(158px, auto); }
-/* Their exceptions name a repository or a step: wrapped, never cut, the aside on its own line under it (m_01M97EN5). */
-.card[data-card^="ci-"] .card-ex li { grid-template-columns: 8px minmax(0, 1fr); row-gap: 1px; }
-.card[data-card^="ci-"] .card-ex li a { white-space: normal; overflow-wrap: anywhere; }
-.card[data-card^="ci-"] .card-ex li em { grid-column: 2; white-space: normal; overflow-wrap: anywhere; }
-/* Their names say the question ("Merges in the last 24 hours"): the head wraps before it cuts one (768 px, m_01M97EN5). */
-.card[data-card^="ci-"] .card-h { flex-wrap: wrap; row-gap: 0; }
-.card[data-card^="ci-"] .card-nm, .card[data-card^="ci-"] .card-scope { overflow: visible; }
+/* A card that fits (CardSummary.fit: it names a repository, a step or a whole question) says more under its number than a
+   158 px row holds (CI line m_01M97E4F, 12-06): its row grows to fit and never cuts or overlaps; its exceptions wrap,
+   the aside on its own line under the title (m_01M97EN5); its head wraps before it cuts the name (768 px, m_01M97EN5). */
+.cards:has(> .card[data-fit]) { grid-auto-rows: minmax(158px, auto); }
+.card[data-fit] .card-ex li { grid-template-columns: 8px minmax(0, 1fr); row-gap: 1px; }
+.card[data-fit] .card-ex li a { white-space: normal; overflow-wrap: anywhere; }
+.card[data-fit] .card-ex li em { grid-column: 2; white-space: normal; overflow-wrap: anywhere; }
+.card[data-fit] .card-h { flex-wrap: wrap; row-gap: 0; }
+.card[data-fit] .card-nm, .card[data-fit] .card-scope { overflow: visible; }
 .cards [data-s=you] { --c: var(--cs-you); } .cards [data-s=idle] { --c: var(--cs-idle); } .cards [data-s=waiting] { --c: var(--cs-waiting); }
 .cards [data-s=doing] { --c: var(--cs-doing); } .cards [data-s=todo] { --c: var(--cs-todo); } .cards [data-s=done] { --c: var(--cs-done); }
 .cards [data-s=grey-1] { --c: color-mix(in srgb, var(--foreground) 92%, transparent); }
@@ -99,6 +98,7 @@
 
 /* Hero */
 .card-hero-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: end; margin-top: 8px; }
+.card-m-side { display: grid; gap: 2px; margin-top: 4px; font-size: 12px; color: var(--muted-foreground); }
 .card-hero-side { display: grid; gap: 3px; padding-bottom: 8px; font-size: 13px; color: var(--foreground); }
 .card-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; color: var(--foreground); }
 .card-legend a { display: inline-flex; gap: 6px; align-items: center; } .card-legend a:hover { text-decoration: underline; }
@@ -383,16 +383,6 @@
 /* One widget picked in the summary strip: it takes the whole row at every width. */
 .cards[data-one] > .card { grid-column: 1 / -1 !important; }
 
-/* The CI report (CI line m_01M97MRVKZ): the conclusion a whole row; issues and stuck, the two grouped tables, side by
-   side, half each, at the board's list size (two rows, growing with their rows: board rule, Owner 12-07); rhythm,
-   merges and needs-you a third each. !important: the hero's placement rules (span 3 at its place) are more specific. */
-@media (min-width: 1101px) {
-  .cards:has(> .card[data-card^="ci-"]) { grid-auto-flow: row; }
-  .cards > .card[data-card="ci-conclusion"] { grid-column: 1 / -1 !important; grid-row: auto !important; }
-  .cards > .card[data-card="ci-issues"], .cards > .card[data-card="ci-stuck"] { grid-column: span 3 !important; }
-  .cards > .card[data-card="ci-rhythm"], .cards > .card[data-card="ci-merges"], .cards > .card[data-card="ci-needs-owner"] { grid-column: span 2 !important; grid-row: auto !important; }
-}
-
 /* The merges graph (MergeGraph): the lanes beside one line a commit, its words cut to the card, whole on hover. */
 .card-graph { margin-top: 8px; justify-self: stretch; min-width: 0; }
 .card-graph-body { display: grid; column-gap: 8px; align-items: start; }
@@ -402,10 +392,10 @@
 .card-graph-repo { font-weight: inherit; }
 .card-graph-rows li em { flex: none; font-style: normal; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .card-graph-more { display: inline-block; margin-top: 4px; font-size: 11.5px; color: var(--muted-foreground); }
-/* A narrow merges card (CI line m_01M97R10NJ: titles cut to a few letters at a third and half width): the number over
-   the graph as at 390, the graph from the left, and each row's repository left to the lane colour and the hover. */
-.card[data-card="ci-merges"] { container: merges / inline-size; }
-@container merges (max-width: 560px) {
+/* A narrow card that draws a graph (CI line m_01M97R10NJ: titles cut to a few letters at a third and half width): the
+   number over the graph as at 390, the graph from the left, each row's repository left to the lane colour and the hover. */
+.card:has(.card-graph) { container: card-graph / inline-size; }
+@container card-graph (max-width: 560px) {
   .card-m-body { grid-template-columns: 1fr; gap: 8px; align-items: start; }
   .card-graph-rows li .card-graph-repo { display: none; }
 }

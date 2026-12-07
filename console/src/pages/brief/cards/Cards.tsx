@@ -411,7 +411,7 @@ function Hero({ c, tools }: { c: CardSummary; tools?: ReactNode }) {
     </>
   )
   return (
-    <article ref={ref} className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined} data-tall={rowsNow > 2 || (tall && !c.keyFirst) ? '' : undefined} data-table={c.table ? '' : undefined} {...(rowsNow > 3 || (c.keyFirst && rowsNow > 2) ? { 'data-rows': '', style: { '--hero-rows': `span ${rowsNow}` } as CSSProperties } : {})}>
+    <article ref={ref} className="card" data-size="hero" data-card={c.id} data-fit={c.fit ? '' : undefined} data-flat={flat ? '' : undefined} data-tall={rowsNow > 2 || (tall && !c.keyFirst) ? '' : undefined} data-table={c.table ? '' : undefined} {...(rowsNow > 3 || (c.keyFirst && rowsNow > 2) ? { 'data-rows': '', style: { '--hero-rows': `span ${rowsNow}` } as CSSProperties } : {})}>
       <Head c={c} />
       {tools ? <div className="card-tools" data-testid="card-tools">{tools}</div> : null}
       <div className="card-hero-top">
@@ -441,7 +441,7 @@ function Hero({ c, tools }: { c: CardSummary; tools?: ReactNode }) {
 
 function List({ c }: { c: CardSummary }) {
   return (
-    <article className="card" data-size="list" data-card={c.id}>
+    <article className="card" data-size="list" data-card={c.id} data-fit={c.fit ? '' : undefined}>
       <Head c={c} />
       <div className="card-list-top">
         <div><Big c={c} /><p className="card-say">{c.say}</p></div>
@@ -475,10 +475,10 @@ function Medium({ c }: { c: CardSummary }) {
   // Verifying).
   const beside = c.wide && !c.chart
   return (
-    <article className="card" data-size="m" data-card={c.id} data-source={c.source} data-wide={c.wide ? '' : undefined}>
+    <article className="card" data-size="m" data-card={c.id} data-fit={c.fit ? '' : undefined} data-source={c.source} data-wide={c.wide ? '' : undefined}>
       <Head c={c} />
       <div className="card-m-body">
-        <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p><Owed fields={c.owed} /></div>
+        <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p>{c.side?.length ? <div className="card-m-side">{c.side.map(x => <span key={x}>{x}</span>)}</div> : null}<Owed fields={c.owed} /></div>
         <div className="card-m-chart">{beside ? <Exceptions c={c} /> : <Chart chart={c.chart} />}</div>
       </div>
       {beside ? null : <Exceptions c={c} />}
@@ -489,7 +489,7 @@ function Medium({ c }: { c: CardSummary }) {
 
 function Small({ c }: { c: CardSummary }) {
   return (
-    <article className="card" data-size="s" data-card={c.id} data-source={c.source}>
+    <article className="card" data-size="s" data-card={c.id} data-fit={c.fit ? '' : undefined} data-source={c.source}>
       <Head c={c} small />
       <Big c={c} />
       <div className="card-s-chart"><Chart chart={c.chart} /></div>

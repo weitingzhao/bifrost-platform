@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { LineageResponse } from '@/api/lineage'
 import type { BriefSources, Evaluation, Reading } from '../briefCells'
@@ -90,6 +91,17 @@ describe('CI report (preset=ci)', () => {
   it('opens six cards in the report\'s order', () => {
     // m_01M97MRVKZ: the conclusion's row, the two tables, then the three small cards.
     expect(spec.cards).toEqual(['ci-conclusion', 'ci-issues', 'ci-stuck', 'ci-rhythm', 'ci-merges', 'ci-needs-owner'])
+  })
+
+  // 2026-12-07, CI line m_01M98NAWJX: the conclusion took the whole row as a hero and used its left half, and cards.css
+  // placed and wrapped the CI cards by id. Now the conclusion is a wide medium card (half the row) and every CI card
+  // asks for the shared fit; the stylesheet names no CI card.
+  it('sizes the conclusion by its content and leaves placement to the shared size rules', () => {
+    const cs = cards(src())
+    expect(cs['ci-conclusion']).toMatchObject({ size: 'm', wide: true })
+    expect(Object.values(cs).every(c => c.fit)).toBe(true)
+    const css = readFileSync(new URL('../cards/cards.css', import.meta.url), 'utf8')
+    expect(css).not.toMatch(/data-card[\^]?=["']?ci-/)
   })
 
   // CI line m_01M97E4F (12-06 23:02 CT, round 2): the report's one main → PROD time sits beside the number.

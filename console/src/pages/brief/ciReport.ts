@@ -47,7 +47,7 @@ const page = (part: string) => `${CI_PAGE}&part=${part}`
 function card(id: CiCardBlockId | CiReportBlockId, spec: BriefSpec, now: number, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'state' | 'href'>): CardSummary {
   return {
     id, name: NAME.get(id) ?? id, scope: `CI · ${spec.days === 1 ? '1 day' : `${spec.days} days`}`, at: new Date(now).toISOString(), every: 'on open',
-    exceptions: [], chart: null, source: 'system', size: 'm', ...rest,
+    exceptions: [], chart: null, source: 'system', size: 'm', fit: true, ...rest,
   }
 }
 
@@ -90,7 +90,9 @@ function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, 
   const c = card('ci-conclusion', spec, now, {
     main: commits == null ? { value: NOT_MEASURED, unit: '' } : { value: count(commits), unit: 'changes main → PROD', aside: span(spec.days), tone: missed.length ? 'doing' : 'done' },
     say: missed.length ? `${missed.length} target${missed.length === 1 ? '' : 's'} missed` : g.measures.some(m => m.target) ? 'every target met' : (g.targetsWhy ?? 'no target set'),
-    side, state: missed.length ? 'watch' : prod.text == null ? 'unmeasured' : 'clear', exceptions, href: page('glance'), size: 'hero',
+    // A number and a few lines: a medium card half the row wide, so issues or stuck takes the other half and 1280's
+    // first screen shows all three numbers (CI line m_01M98NAWJX: as a hero it took the row and used its left half).
+    side, state: missed.length ? 'watch' : prod.text == null ? 'unmeasured' : 'clear', exceptions, href: page('glance'), size: 'm', wide: true,
   })
   return blockOf('ci-conclusion', c, src, g.measures.map(m => [{ text: m.label }, { text: m.text ?? NOT_MEASURED }]))
 }
