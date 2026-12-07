@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { HeadAsk } from './headParts'
 
 /*
@@ -37,6 +37,7 @@ export function BriefHead({ title, scope, jumps, window, read, written, tags, no
   /** The blocks on the page with their registered ask: the Ask row. */
   asks?: HeadAsk[]
 }) {
+  const [asksOpen, setAsksOpen] = useState(false)
   return (
     <header className="brief-head" data-testid="brief-head">
       <div className="brief-head-left">
@@ -57,8 +58,10 @@ export function BriefHead({ title, scope, jumps, window, read, written, tags, no
         {tags?.map(t => <span key={t.label} className="brief-tag" {...(t.line ? { 'data-line': '' } : {})} title={t.title}>{t.label}</span>)}
       </div>
       {asks?.length ? (
-        <p className="brief-asks" data-testid="brief-asks" title="How to ask an agent for each block on this page (block registry)">
+        <p className="brief-asks" data-testid="brief-asks" data-open={asksOpen ? '' : undefined} title="How to ask an agent for each block on this page (block registry)">
           <span className="brief-asks-h">Ask</span>
+          {/* Narrow, the rows fold to this one line (CI line m_01M97EN5: six rows filled a phone's first screen). */}
+          <button type="button" className="brief-asks-more" aria-expanded={asksOpen} onClick={() => setAsksOpen(o => !o)}>{asksOpen ? 'less' : `${asks.length} block${asks.length === 1 ? '' : 's'} ›`}</button>
           {asks.map(a => <span key={a.id} className="brief-ask" data-ask={a.id}><b>{a.name}</b> {a.ask.join(' · ')}</span>)}
         </p>
       ) : null}

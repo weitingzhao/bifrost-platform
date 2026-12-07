@@ -26,7 +26,8 @@ const MERGES_READ_DAYS = 14
 /** The days of lineage the recipe reads, or null when it asks for neither block: ci-rhythm wants its window and the
  *  one before (days × 2), ci-merges 14 days; at most 30. */
 export function ciLineageDays(spec: Pick<BriefSpec, 'blocks' | 'days'>): number | null {
-  if (spec.blocks.includes('ci-rhythm')) return Math.min(Math.max(spec.days * 2, spec.blocks.includes('ci-merges') ? MERGES_READ_DAYS : 0), LINEAGE_MAX_DAYS)
+  // + 1: the report's rhythm card ends its window at the start of today (CT), up to a day before the read's end.
+  if (spec.blocks.includes('ci-rhythm')) return Math.min(Math.max(spec.days * 2 + 1, spec.blocks.includes('ci-merges') ? MERGES_READ_DAYS : 0), LINEAGE_MAX_DAYS)
   if (spec.blocks.includes('ci-merges')) return MERGES_READ_DAYS
   return null
 }

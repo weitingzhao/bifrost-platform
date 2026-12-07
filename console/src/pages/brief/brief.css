@@ -20,6 +20,11 @@
 .brief-asks-h { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
 .brief-ask { min-width: 0; overflow-wrap: anywhere; }
 .brief-ask b { font-weight: 600; color: var(--foreground); margin-right: 4px; }
+.brief-asks-more { display: none; padding: 0; border: 0; background: none; font: inherit; color: var(--primary); cursor: pointer; }
+@media (max-width: 900px) {
+  .brief-asks-more { display: inline; }
+  .brief-asks:not([data-open]) .brief-ask { display: none; }
+}
 .brief-tag { padding: 0 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); font-size: 11px; line-height: 18px; }
 .brief-tag[data-line] { border-style: dashed; }
 .brief-block { margin: 0 0 20px; }

@@ -11,6 +11,13 @@
 /* The CI report's cards say more under the number than a 158 px row holds (CI line m_01M97E4F, 12-06: the sentence ran over
    the first exception), so their rows grow to fit and never cut or overlap. */
 .cards:has(> .card[data-card^="ci-"]) { grid-auto-rows: minmax(158px, auto); }
+/* Their exceptions name a repository or a step: wrapped, never cut, the aside on its own line under it (m_01M97EN5). */
+.card[data-card^="ci-"] .card-ex li { grid-template-columns: 8px minmax(0, 1fr); row-gap: 1px; }
+.card[data-card^="ci-"] .card-ex li a { white-space: normal; overflow-wrap: anywhere; }
+.card[data-card^="ci-"] .card-ex li em { grid-column: 2; white-space: normal; overflow-wrap: anywhere; }
+/* Their names say the question ("Merges in the last 24 hours"): the head wraps before it cuts one (768 px, m_01M97EN5). */
+.card[data-card^="ci-"] .card-h { flex-wrap: wrap; row-gap: 0; }
+.card[data-card^="ci-"] .card-nm, .card[data-card^="ci-"] .card-scope { overflow: visible; }
 .cards [data-s=you] { --c: var(--cs-you); } .cards [data-s=idle] { --c: var(--cs-idle); } .cards [data-s=waiting] { --c: var(--cs-waiting); }
 .cards [data-s=doing] { --c: var(--cs-doing); } .cards [data-s=todo] { --c: var(--cs-todo); } .cards [data-s=done] { --c: var(--cs-done); }
 .cards [data-s=grey-1] { --c: color-mix(in srgb, var(--foreground) 92%, transparent); }

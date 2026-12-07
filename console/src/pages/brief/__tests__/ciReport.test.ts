@@ -5,7 +5,7 @@ import { buildBlocks } from '../briefModel'
 import { parseBriefHash } from '../briefSpec'
 import { briefText } from '../briefText'
 import { ciGlance } from '../ciGlance'
-import { noteOn } from '../ciReport'
+import { ctDayStart, noteOn } from '../ciReport'
 
 // The CI report (preset=ci), task m_01M979QGHS in the shape the CI line sent on 12-06 (m_01M97D3T4H): the Owner asked
 // CI "how are you" and wants a department manager's report, one card a question. The numbers are PROD's evaluation
@@ -36,7 +36,7 @@ const ev: Evaluation = {
 }
 
 // Lineage as GET /api/v1/lineage gives it, read 12-06 12:00 CT: one PROD and one STG release a run, a day at 9:00 CT;
-// Dec 2 had none on PROD; the window before had one of each a day. Two merges in the last day, one branch open since Dec 4.
+// Dec 2 had none on PROD; Nov 23–29 had one of each a day. Two merges in the last day, one branch open since Dec 4.
 const run = (env: string, i: number, n: number) => ({ lane: 'app', env, run: `${env}-${i}-${n}`, at: new Date(Date.parse('2026-11-30T15:00:00Z') + i * 86_400_000 + n * 60_000).toISOString(), deploys: true, sha: `m${i}` })
 const PROD = [3, 2, 0, 4, 1, 2, 3]
 const STG = [4, 3, 1, 5, 2, 3, 4]
@@ -102,13 +102,13 @@ describe('CI report (preset=ci)', () => {
   })
 
   // Round 2 point 3: against the window before in the sentence; a day with no PROD release only as an exception.
-  it('counts releases from the lineage against the window before and marks a day with no PROD release', () => {
+  // Round 3 (m_01M97EN5): the same whole days the head names, Nov 29 – Dec 5; Dec 6's releases are not counted yet.
+  it('counts releases over the head\'s whole days against the window before and marks a day with no PROD release', () => {
     const c = cards(src())['ci-rhythm']
-    expect(c.main).toMatchObject({ value: '15', unit: 'PROD releases', aside: '22 STG' })
-    expect(c.say).toBe('the window before: PROD 7, STG 7')
-    // Nov 29 is the window's first sliver (from 12:00 CT), not a day with no release.
+    expect(c.main).toMatchObject({ value: '13', unit: 'PROD releases', aside: '19 STG' })
+    expect(c.say).toBe('the window before: PROD 6, STG 6')
     expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Dec 2: no PROD release | STG 1'])
-    expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.label)).toEqual(['Nov 29', '30', 'Dec 1', '2', '3', '4', '5', '6'])
+    expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.label)).toEqual(['Nov 29', '30', 'Dec 1', '2', '3', '4', '5'])
   })
 
   // Round 2 point 4: the rise first, so a narrow card cuts the name and not the number.
@@ -148,6 +148,14 @@ describe('CI report (preset=ci)', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(text).toContain('263 changes main → PROD')
     expect(text).toContain('median 15m 6s main → PROD · target 20m')
+  })
+})
+
+describe('the head\'s whole days', () => {
+  // m_01M97EN5: with the evaluation unread the rhythm still ends at the start of today, CT, in CST and in CDT.
+  it('finds the start of the CT day', () => {
+    expect(new Date(ctDayStart(Date.parse('2026-12-07T05:16:00Z'))).toISOString()).toBe('2026-12-06T06:00:00.000Z')
+    expect(new Date(ctDayStart(Date.parse('2026-07-04T12:00:00Z'))).toISOString()).toBe('2026-07-04T05:00:00.000Z')
   })
 })
 

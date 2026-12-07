@@ -129,10 +129,11 @@ describe('ci-merges', () => {
 describe('ci report blocks in the brief', () => {
   // 2026-12-06, 8-5-ci-brief task m_01M97D44 (ci-rhythm/ci-merges): one lineage read for both blocks, its days from the
   // window; the CI page stays the five CI blocks.
+  // 12-06, m_01M97EN5: rhythm's window ends at the start of today (CT), up to a day before the read's end: one day more.
   it('plans one lineage read and leaves the CI page alone', () => {
-    expect(briefPlan(parseBriefHash('#brief?b=ci-rhythm,ci-merges')).ciLineage).toBe(14)
+    expect(briefPlan(parseBriefHash('#brief?b=ci-rhythm,ci-merges')).ciLineage).toBe(15)
     expect(briefPlan(parseBriefHash('#brief?b=ci-merges')).ciLineage).toBe(14)
-    expect(briefPlan(parseBriefHash('#brief?b=ci-rhythm&days=3')).ciLineage).toBe(6)
+    expect(briefPlan(parseBriefHash('#brief?b=ci-rhythm&days=3')).ciLineage).toBe(7)
     expect(briefPlan(parseBriefHash('#brief?b=ci-rhythm&days=20')).ciLineage).toBe(30)
     expect(briefPlan(parseBriefHash('#brief')).ciLineage).toBeNull()
     expect(isCiPage(parseBriefHash('#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures'))).toBe(true)
@@ -143,7 +144,7 @@ describe('ci report blocks in the brief', () => {
   // same numbers as the page's blocks.
   it('gives the text face the same numbers as the page', async () => {
     const spec = parseBriefHash('#brief?b=ci-rhythm,ci-merges&as=text')
-    const get = (path: string) => (path === ciLineagePath(14) ? Promise.resolve(LINEAGE) : Promise.reject(new Error('HTTP 404')))
+    const get = (path: string) => (path === ciLineagePath(15) ? Promise.resolve(LINEAGE) : Promise.reject(new Error('HTTP 404')))
     const text = await briefTextFromPlatform(spec, get, NOW)
     expect(text).toContain('platform | 2 (before 2) | 2 (before 1) | 2 (before 2) | 18h (before 14h) | 1')
     expect(text).toContain('Total | 1 | 2 | 4d (Dec 2)')

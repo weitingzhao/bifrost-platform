@@ -89,15 +89,23 @@ function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, 
 
 /** The card of ciRhythm.ts's blocks, from the same lineage read: ci-rhythm says releases by day (no main → PROD time:
  *  the conclusion has the report's one), ci-merges the merges of the last 24 hours and the oldest open branch. */
-export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read: Read<LineageResponse> | undefined, now: number): CardSummary {
+/** The start of the CT day holding t: the end of a window of whole days, as the page head counts them. */
+export function ctDayStart(t: number): number {
+  const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t))
+  const hour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' })
+  return [5, 6].map(h => Date.parse(`${key}T0${h}:00:00Z`)).find(x => Number(hour.format(new Date(x))) === 0) ?? t
+}
+
+/** windowTo: the end of the page's window (the evaluation's), so the rhythm counts the same whole days the head names
+ *  (CI line m_01M97EN5: the head said Nov 29 – Dec 5, the bars ran to Dec 6). */
+export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read: Read<LineageResponse> | undefined, now: number, windowTo?: string): CardSummary {
   if (!read || !read.ok) {
     return card(id, spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: b.empty ?? 'lineage not read', state: 'unmeasured', href: `#brief?b=${id}` })
   }
   if (id === 'ci-rhythm') {
-    const m = ciRhythmModel(read.data, spec.days, now)
-    // The window starts at this hour some days back, so its first day is a sliver (from 23:09 CT on PROD 12-06) and a
-    // day with no PROD release is counted from the second day on.
-    const gaps = m.byDay.slice(1).filter(d => d.prod === 0)
+    const end = windowTo && Number.isFinite(Date.parse(windowTo)) ? Date.parse(windowTo) : ctDayStart(Date.parse(read.data.generated_at) || now)
+    const m = ciRhythmModel({ ...read.data, generated_at: new Date(end).toISOString() }, spec.days, now)
+    const gaps = m.byDay.filter(d => d.prod === 0)
     // A label a bar: the day of the month, the month only where it changes (eight "Nov 29" labels ran together at 390 px).
     const short = (d: { label: string }, i: number) => (i > 0 && d.label.split(' ')[0] === m.byDay[i - 1].label.split(' ')[0] ? d.label.split(' ')[1] ?? d.label : d.label)
     const chart = (env: 'stg' | 'prod'): CardChart => ({ kind: 'days', parts: m.byDay.map((d, i) => ({ label: short(d, i), value: d[env], title: `${d.label}: ${d[env]} ${env.toUpperCase()} release${d[env] === 1 ? '' : 's'}` })) })
@@ -116,7 +124,7 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
   return card(id, spec, now, {
     main: { value: count(m.total.merged), unit: m.total.merged === 1 ? 'commit merged to main' : 'commits merged to main', aside: 'last 24 h' },
     say: `${count(m.total.open)} on open branches${m.total.oldestOpenAt ? `, the oldest ${spanText(m.to - Date.parse(m.total.oldestOpenAt))} old` : ''}`,
-    state: oldest ? 'watch' : 'clear', size: 's',
+    state: oldest ? 'watch' : 'clear', scope: 'CI · 24 h',
     exceptions: oldest ? [{ key: 'waiting', text: `${oldest.repo.replace(/^bifrost-/, '')} · ${oldest.on}`, aside: `${spanText(m.to - Date.parse(oldest.at))} old · ${clip(oldest.subject, 60)}`, href: '#work?tab=lineage' }] : [],
     href: '#work?tab=lineage', ...(m.total.merged === 0 && !oldest ? { zero: true } : {}),
   })
@@ -145,7 +153,7 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
   })
   const noteLine = !note ? 'the CI line\'s note: not read yet' : 'missing' in note ? `the CI line's note: ${note.missing}` : `the CI line's note, ${DAY.format(new Date(note.at))}: ${clip(note.text.replace(/\s+/g, ' '), 200)}`
   const c = card('ci-issues', spec, now, {
-    main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step failed more' : 'steps failed more', aside: `than ${before(spec.days)}` },
+    main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step worse' : 'steps worse', aside: `than ${before(spec.days)}` },
     say: top.length ? `most added: ${top[0].where} ${top[0].name} +${count(top[0].added)}` : `no step failed more than ${before(spec.days)}`,
     state: top.length ? 'watch' : 'clear', exceptions, href: page('worse'), lines: [noteLine],
     ...(top.length ? {} : { zero: true }),
@@ -156,6 +164,16 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
 /** Places behind main that are stuck, longest first. Trade's releases wait on the Owner (CORE-1: its PROD release is
  *  his, and STG waits with it while Trade releases are held), so a Trade place is said apart, never stuck (CI line
  *  m_01M97E4F: trade-stg 11–13 days behind read as stuck). */
+/** Whether a deliverable ships the repository, so the repository being behind main there is something stuck: its own
+ *  repositories by name (research-prod → bifrost-research, market-data-prod → bifrost-platform-plugin-market-data,
+ *  trade-* → bifrost-trade-*). A release also records the commits it was built with (the infra checkout, the pinned
+ *  bifrost-ui), which reach their own environments another way (infra by Argo, the UI by a pin): PROD 12-06 had
+ *  research-prod "behind" on bifrost-trade-infra by 200+ (CI line m_01M97EN5). */
+export function shipsRepo(deliverable: string, repo: string): boolean {
+  const stem = deliverable.replace(/-(dev|stg|prod)$/, '')
+  return stem === 'trade' ? repo.startsWith('bifrost-trade-') && repo !== 'bifrost-trade-infra' : repo.replace(/^bifrost-/, '').endsWith(stem)
+}
+
 function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   const sourceText = 'what each environment runs against main (GET /api/v1/delivery/released, /unreleased)'
   const reach = src.reach
@@ -168,6 +186,7 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   for (const r of reach.data.released.running) {
     if (r.environment === '' || r.reason || !r.commits) continue
     for (const [repo, commit] of Object.entries(r.commits)) {
+      if (!shipsRepo(r.deliverable, repo)) continue
       const u = reach.data.unreleased[repo]
       if (!u?.ok || u.data.reason) continue
       const b = behindOf(commit, u.data)

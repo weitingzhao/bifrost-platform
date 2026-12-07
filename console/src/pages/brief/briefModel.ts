@@ -216,7 +216,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isAuditBlock(id)) return auditBlock(id, spec, src)
   if (isCiReportBlock(id)) {
     const b = ciReportBlock(id, spec, src.ciLineage, Date.now())
-    return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now()) }
+    return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now(), src.evaluation.ok ? src.evaluation.data.window?.to : undefined) }
   }
   if (isCiCardBlock(id)) return ciCardBlock(id, spec, src)
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
