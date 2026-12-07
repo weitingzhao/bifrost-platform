@@ -2060,7 +2060,7 @@
       ],
       "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
       "url": "#brief?preset=ci",
-      "owner": "ui",
+      "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation",
@@ -2092,7 +2092,7 @@
       ],
       "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
       "url": "#brief?preset=ci",
-      "owner": "ui",
+      "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation",
@@ -2116,14 +2116,14 @@
       "product": "brief",
       "kind": "block",
       "name": "Stuck in delivery",
-      "answers": "Places behind main that are stuck, longest first, and where; Trade PROD waits on the Owner and is said apart",
+      "answers": "Places behind main that are stuck, longest first, and where; Trade's releases wait on the Owner and are said apart, not stuck",
       "ask": [
         "卡在哪",
         "哪里没上去"
       ],
       "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
       "url": "#brief?preset=ci",
-      "owner": "ui",
+      "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/delivery/released",
@@ -2154,7 +2154,7 @@
       ],
       "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
       "url": "#brief?preset=ci",
-      "owner": "ui",
+      "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/approvals/requests",
