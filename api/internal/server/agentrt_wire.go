@@ -71,9 +71,18 @@ type stepRead struct {
 // every ledger read restarted every failed read, about 5000 Gitea
 // single-commit reads a minute from STG and PROD, Gitea timed out and the
 // lineage lost its release records.
+// A read waits for its slot up to releaseStepQueue and then has
+// releaseStepRead for Gitea: the wait does not eat the read's time. PROD
+// 2026-12-06 21:29 CT: after a release about 700 governance commits queued
+// behind 4 slots under one 30 s bound, 309 failed "context deadline
+// exceeded" while waiting, were kept failed 3 minutes, and each page read a
+// different few: line counts moved by one and items_unread between 10 and
+// 12 (10-cockpit/S21), and 10-cockpit/I44 read "on STG, not on PROD".
 const (
 	releaseStepRetry    = 3 * time.Minute
 	releaseStepInFlight = 4
+	releaseStepQueue    = 10 * time.Minute
+	releaseStepRead     = 30 * time.Second
 )
 
 // errLineageBuilding is what the ledger reads while the commit lineage has
@@ -490,15 +499,17 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 							releaseStepFailed.Store(key, f)
 						}
 					}()
-					rctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-					defer cancel()
+					qctx, qcancel := context.WithTimeout(context.Background(), releaseStepQueue)
+					defer qcancel()
 					select {
 					case releaseStepSlots <- struct{}{}:
 						defer func() { <-releaseStepSlots }()
-					case <-rctx.Done():
-						f.err = rctx.Err()
+					case <-qctx.Done():
+						f.err = qctx.Err()
 						return
 					}
+					rctx, cancel := context.WithTimeout(context.Background(), releaseStepRead)
+					defer cancel()
 					files, truncated, found, err := s.delivery.PolicyFacts().CommitFiles(rctx, repo, sha)
 					switch {
 					case err != nil:
