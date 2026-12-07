@@ -109,8 +109,11 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
     const end = windowTo && Number.isFinite(Date.parse(windowTo)) ? Date.parse(windowTo) : ctDayStart(Date.parse(read.data.generated_at) || now)
     const m = ciRhythmModel({ ...read.data, generated_at: new Date(end).toISOString() }, spec.days, now)
     const gaps = m.byDay.filter(d => d.prod === 0)
-    // A label a bar: the day of the month, the month only where it changes (eight "Nov 29" labels ran together at 390 px).
-    const short = (d: { label: string }, i: number) => (i > 0 && d.label.split(' ')[0] === m.byDay[i - 1].label.split(' ')[0] ? d.label.split(' ')[1] ?? d.label : d.label)
+    // A label a bar: the day of the month; the month once, on the bar where it changes, else on the first (eight
+    // "Nov 29" labels ran together at 390 px; "Nov 30" beside "Dec 1" still did, CI line m_01M97R10NJ).
+    const month = (i: number) => m.byDay[i].label.split(' ')[0]
+    const turn = m.byDay.findIndex((_, i) => i > 0 && month(i) !== month(i - 1))
+    const short = (d: { label: string }, i: number) => (i === (turn > 0 ? turn : 0) ? d.label : d.label.split(' ')[1] ?? d.label)
     const chart = (env: 'stg' | 'prod'): CardChart => ({ kind: 'days', parts: m.byDay.map((d, i) => ({ label: short(d, i), value: d[env], title: `${d.label}: ${d[env]} ${env.toUpperCase()} release${d[env] === 1 ? '' : 's'}` })) })
     const before = m.total.before
     return card(id, spec, now, {
@@ -134,8 +137,9 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
   })
 }
 
-/** The merges' git graph rows at most (CI line m_01M97QKVJ4); the rest are said as +N, the whole in Work → Lineage. */
-export const MERGE_GRAPH_ROWS = 30
+/** The merges' git graph rows at most (CI line m_01M97QKVJ4; 12, m_01M97R10NJ: 30 stretched the row's rhythm card at a
+ *  third width); the rest are said as +N, the whole in Work → Lineage. */
+export const MERGE_GRAPH_ROWS = 12
 
 /** The merges model's commits as a git graph: a lane a repository in the model's order, a sub-lane a branch after it in
  *  the order its newest commit comes; newest first, MERGE_GRAPH_ROWS at most. Null when there is no commit. */
@@ -156,7 +160,8 @@ export function mergeGraph(m: ReturnType<typeof ciMergesModel>): Extract<CardCha
   const rows = shown.map(c => ({
     lane: laneOf.get(`${c.repo} ${c.on}`)!,
     text: c.subject,
-    aside: `${c.repo.replace(/^bifrost-/, '')} · ${spanText(m.to - Date.parse(c.at))}`,
+    repo: c.repo.replace(/^bifrost-/, ''),
+    aside: spanText(m.to - Date.parse(c.at)),
     title: `${c.repo} · ${c.on === 'main' ? 'merged to main' : `on ${c.on}, not on main`} · ${c.short} · ${c.subject} (${spanText(m.to - Date.parse(c.at))} ago)`,
   }))
   return { kind: 'graph', lanes, rows, more: m.commits.length - shown.length, href: '#work?tab=lineage' }

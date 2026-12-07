@@ -39,7 +39,7 @@ export type CardChart =
   | { kind: 'line'; key: Mark; text: string; /** The sentence whole, on hover. */ title?: string }
   /** A git graph (the CI report's merges, CI line m_01M97QKVJ4): a lane a repository and one a branch under it, a row a
    *  commit newest first, a branch's commits hollow; `more` rows past the drawn ones, said under it as +N. */
-  | { kind: 'graph'; lanes: { key: string; group: number; branch: boolean; title: string }[]; rows: { lane: number; text: string; aside: string; title: string }[]; more: number; href: string }
+  | { kind: 'graph'; lanes: { key: string; group: number; branch: boolean; title: string }[]; rows: { lane: number; text: string; repo: string; aside: string; title: string }[]; more: number; href: string }
 
 export type CardException = { key: Mark; text: string; aside: string; href: string }
 

@@ -394,10 +394,18 @@
 }
 
 /* The merges graph (MergeGraph): the lanes beside one line a commit, its words cut to the card, whole on hover. */
-.card-graph { margin-top: 8px; }
+.card-graph { margin-top: 8px; justify-self: stretch; min-width: 0; }
 .card-graph-body { display: grid; column-gap: 8px; align-items: start; }
 .card-graph-rows { list-style: none; margin: 0; padding: 0; min-width: 0; font-size: 11.5px; }
 .card-graph-rows li { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .card-graph-rows li span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-graph-repo { font-weight: inherit; }
 .card-graph-rows li em { flex: none; font-style: normal; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .card-graph-more { display: inline-block; margin-top: 4px; font-size: 11.5px; color: var(--muted-foreground); }
+/* A narrow merges card (CI line m_01M97R10NJ: titles cut to a few letters at a third and half width): the number over
+   the graph as at 390, the graph from the left, and each row's repository left to the lane colour and the hover. */
+.card[data-card="ci-merges"] { container: merges / inline-size; }
+@container merges (max-width: 560px) {
+  .card-m-body { grid-template-columns: 1fr; gap: 8px; align-items: start; }
+  .card-graph-rows li .card-graph-repo { display: none; }
+}

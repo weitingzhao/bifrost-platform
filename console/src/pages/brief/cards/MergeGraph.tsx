@@ -3,13 +3,13 @@ import type { CardChart } from './cardTypes'
 
 /**
  * The CI report's merges as a small git graph (CI line m_01M97QKVJ4): a lane a repository with a sub-lane a branch
- * beside it, as Work → Lineage draws them (its palette, rails and bands), and a row a commit, newest at the top. A
+ * beside it, as Work → Lineage draws them (its palette, rails and bands), and a row a commit, newest at the top; a narrow card leaves out the row's repository (its lane's colour and the hover say it). A
  * repository's commits on main are filled, a branch's hollow; a branch's rail bends into its repository's lane under its
  * oldest commit, where it forked. Reads only the card's own rows (ZONE-2: no /api/v1/lineage here).
  */
 const ROW = 18
-const LANE = 12
-const PAD = 7
+const LANE = 9
+const PAD = 6
 
 type Graph = Extract<CardChart, { kind: 'graph' }>
 
@@ -56,7 +56,7 @@ export function MergeGraph({ chart }: { chart: Graph }) {
           })}
         </svg>
         <ol className="card-graph-rows">
-          {rows.map((r, k) => <li key={k} title={r.title} style={{ height: ROW }}><span>{r.text}</span><em>{r.aside}</em></li>)}
+          {rows.map((r, k) => <li key={k} title={r.title} style={{ height: ROW }}><span>{r.text}</span><em><b className="card-graph-repo">{r.repo} · </b>{r.aside}</em></li>)}
         </ol>
       </div>
       {chart.more ? <a className="card-graph-more" href={chart.href}>+{chart.more} more in Work → Lineage</a> : null}

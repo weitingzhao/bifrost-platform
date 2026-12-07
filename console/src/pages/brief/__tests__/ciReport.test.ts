@@ -109,7 +109,8 @@ describe('CI report (preset=ci)', () => {
     expect(c.main).toMatchObject({ value: '13', unit: 'PROD releases', aside: '19 STG' })
     expect(c.say).toBe('the window before: PROD 6, STG 6')
     expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Dec 2: no PROD release | STG 1'])
-    expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.label)).toEqual(['Nov 29', '30', 'Dec 1', '2', '3', '4', '5'])
+    // The month once, where it turns (CI line m_01M97R10NJ: "Nov 30" beside "Dec 1" ran together).
+    expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.label)).toEqual(['29', '30', 'Dec 1', '2', '3', '4', '5'])
   })
 
   // Task m_01M97MF04N (8-4-cadence's board rules; tones m_01M97MH7K7): the steps in groups, worse (doing) and new

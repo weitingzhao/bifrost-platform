@@ -9,7 +9,7 @@ describe('MergeGraph', () => {
     const { container } = render(<MergeGraph chart={{
       kind: 'graph', href: '#work?tab=lineage', more: 4,
       lanes: [{ key: 'p main', group: 0, branch: false, title: 'p · main' }, { key: 'p b', group: 0, branch: true, title: 'p · b (open)' }],
-      rows: [{ lane: 0, text: 'merged one', aside: 'platform · 2h', title: 't1' }, { lane: 1, text: 'open one', aside: 'platform · 1d', title: 't2' }],
+      rows: [{ lane: 0, text: 'merged one', repo: 'platform', aside: '2h', title: 't1' }, { lane: 1, text: 'open one', repo: 'platform', aside: '1d', title: 't2' }],
     }} />)
     const nodes = container.querySelectorAll('circle')
     expect(nodes).toHaveLength(2)
