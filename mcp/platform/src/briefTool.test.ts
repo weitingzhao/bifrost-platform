@@ -29,6 +29,13 @@ test('get_brief writes the address the page reads', () => {
   assert.equal(briefAddress({ b: 'line-plan', line: '3-4-verify-release-ci', words: true }), '#brief?b=line-plan&line=3-4-verify-release-ci&words=1')
 })
 
+// Task m_01M979QGHS (CI line m_01M97D3T4H, 12-06): asked "CI 你怎么样了", get_brief answers with the CI report's six cards,
+// which only a preset opens; b could not name it.
+test('get_brief opens a preset', () => {
+  assert.equal(briefAddress({ preset: 'ci' }), '#brief?preset=ci')
+  assert.equal(briefAddress({ preset: 'plan', line: '10-cockpit' }), '#brief?preset=plan&line=10-cockpit')
+})
+
 // 2026-12-04, task m_01M91Y1ZVS56K5VS5BQSP76T27: section selection and a note beside a section
 // must pass through get_brief to the same Console recipe.
 test('get_brief passes part and an anchored note through to the Console text', async () => {

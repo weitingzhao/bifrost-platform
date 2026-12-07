@@ -918,6 +918,7 @@ reg(
   'get_brief',
   GET_BRIEF_DESCRIPTION,
   {
+    preset: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('A run of blocks as cards: ci (the CI report), plan (with line), owed, verify, station'),
     b: z.string().regex(/^(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})(?:,(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})){0,19}$/).optional().describe('Blocks, comma-separated; default all'),
     pipeline: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One CI pipeline by short name'),
     domain: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One domain id'),
@@ -928,7 +929,7 @@ reg(
     part: z.string().regex(/^[a-z-]{1,40}(,[a-z-]{1,40}){0,19}$/).optional().describe('line-plan sections to keep, comma-separated: tiles, needs-you, in-progress, recent, not-started, done, handed-out, debt, decisions, changed; default all, standard order'),
     words: z.boolean().optional().describe('line-plan: add the line\'s own text per item'),
   },
-  async ({ b, pipeline, domain, days, view, line, round, part, words }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}) }, platformGet, undefined, platformGetText, platformGetViewed) }] }),
+  async ({ preset, b, pipeline, domain, days, view, line, round, part, words }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}) }, platformGet, undefined, platformGetText, platformGetViewed) }] }),
   { level: 'read', role: 'viewer', phase: 'Agent' },
 )
 

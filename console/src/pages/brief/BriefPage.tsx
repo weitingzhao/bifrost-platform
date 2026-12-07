@@ -26,6 +26,7 @@ import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Read, buildBlocks } from './briefModel'
 import { type BlockId, type BriefSpec, briefHash, briefViewHeader, parseBriefHash } from './briefSpec'
 import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
+import { CI_LINE, type CiTarget, ciTargetsOf } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
 import { briefPlan, briefText, headLine, pageItems } from './briefText'
 import './brief.css'
@@ -219,6 +220,11 @@ export function BriefPage() {
   const ledger = useQuery({ queryKey: ['brief', 'ledger', plan.ledger], queryFn: ({ signal }) => fetchLedger(plan.ledger as string, signal), enabled: plan.ledger != null, staleTime: 60_000, retry: false, ...live })
   const ownerRequests = useQuery({ queryKey: ['brief', 'owner-requests'], queryFn: ({ signal }) => fetchOwnerRequests(signal), enabled: plan.owner, staleTime: 30_000, retry: false })
   const ownerQuestions = useQuery({ queryKey: ['brief', 'owner-questions'], queryFn: ({ signal }) => fetchOwnerQuestions(signal), enabled: plan.owner, staleTime: 30_000, retry: false })
+  // The CI report and the CI page's targets: the CI line's ledger (the same cached read as its plan page), its newest
+  // brief note.
+  const ciLedger = useQuery({ queryKey: ['brief', 'ledger', CI_LINE], queryFn: ({ signal }) => fetchLedger(CI_LINE, signal), enabled: plan.ciTargets || isCiPage(spec), staleTime: 60_000, retry: false })
+  const ciNote = useQuery({ queryKey: ['brief', 'line-note', CI_LINE], queryFn: ({ signal }) => latestLineNote(CI_LINE, p => fetchArtifactList(p, signal), p => fetchArtifactText(p, signal)), enabled: plan.ciNote, staleTime: 60_000, retry: false })
+  const ciTargets: Read<CiTarget[]> | undefined = ciLedger.data ? { ok: true, data: ciTargetsOf(ciLedger.data) } : ciLedger.error ? { ok: false, reason: String(ciLedger.error) } : undefined
   const workforce = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: plan.workforce, staleTime: 30_000, retry: false, ...live })
   const ledgerLines = useQuery({ queryKey: ['brief', 'ledger-lines'], queryFn: ({ signal }) => fetchLedgerLines(signal), enabled: plan.lines, staleTime: 60_000, retry: false })
   // The station's page (task m_01M942Z29H): its desk, every thread's mail, the hook hints.
@@ -258,7 +264,7 @@ export function BriefPage() {
   const handedOutOnly = plan.tasks && Boolean(taskSession) && spec.part != null && spec.part.includes('handed-out')
   const stillReading = (what: string) => ({ ok: false as const, reason: `still reading ${what}; the page fills it in when it comes` })
   const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks) || pending(wantsOverview, overview) || pending(wantsOverview, mainLists) || pending(plan.sessions, sessionLists)
-    || pending(plan.reach && reachHolds, reach) || pending(lineNoteFor != null, lineNote) || pending(plan.releaseWindow, releaseWindow) || pending(wantsSeats, seats) || pending(plan.ledger != null, ledger) || pending(plan.owner, ownerRequests) || pending(plan.owner, ownerQuestions) || pending(plan.workforce && !plan.tasks, workforce) || pending(plan.debt, debt) || pending(plan.debtAll, debtAll) || pending(handedOutOnly, tasks) || pending(plan.lines, ledgerLines) || pending(plan.stationTasks, stationTasks) || pending(plan.auditTasks, auditTasks) || pending(plan.stationAsks, stationAsks) || pending(plan.allIdle, allIdle) || pending(plan.hints, guardHints) || pending(plan.ciLineage != null, ciLineage) || pending(plan.ledger != null, cards) || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
+    || pending(plan.reach && reachHolds, reach) || pending(lineNoteFor != null, lineNote) || pending(plan.releaseWindow, releaseWindow) || pending(wantsSeats, seats) || pending(plan.ledger != null, ledger) || pending(plan.owner, ownerRequests) || pending(plan.owner, ownerQuestions) || pending(plan.workforce && !plan.tasks, workforce) || pending(plan.debt, debt) || pending(plan.debtAll, debtAll) || pending(handedOutOnly, tasks) || pending(plan.lines, ledgerLines) || pending(plan.stationTasks, stationTasks) || pending(plan.auditTasks, auditTasks) || pending(plan.stationAsks, stationAsks) || pending(plan.allIdle, allIdle) || pending(plan.hints, guardHints) || pending(plan.ciLineage != null, ciLineage) || pending(plan.ledger != null, cards) || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || pending(plan.ciNote, ciNote) || pending(plan.ciTargets, ciLedger) || identity.isPending
   const allNotes: BriefNote[] = notes.data?.map(n => withSeat(n, signers)) ?? (notes.isError ? noteIds.map(id => ({ id, missing: `notes not read: ${String(notes.error)}` })) : [])
   // A note the address names for the plan's own line is drawn in the plan's note place (slottedNote), not twice.
   const slot = slottedNote(spec, allNotes)
@@ -268,6 +274,7 @@ export function BriefPage() {
     ? {
         evaluation, servicesTwoWindows: readOf(two),
         ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview), servicesManifest: readOf(mainLists) } : {}), ...(plan.sessions ? { sessionManifests: readOf(sessionLists) } : {}), ...(plan.seats ? { seats: readOf(seats) } : {}), ...(plan.owner ? { ownerRequests: readOf(ownerRequests), ownerQuestions: readOf(ownerQuestions) } : {}), ...(plan.workforce ? { workforce: readOf(workforce) ?? (plan.tasks ? stillReading('the map') : undefined) } : {}), ...(plan.lineage ? { lineage: readOf(lineage) ?? stillReading('the commits') } : {}), ...(plan.debt ? { debt: readOf(debt) } : {}), ...(plan.debtAll ? { debtAll: readOf(debtAll) } : {}), ...(plan.tasks && taskSession ? { teamIdle: readOf(teamIdle) ?? stillReading('the team'), unanswered: readOf(unanswered) ?? stillReading('the letters') } : {}), ...(plan.lines ? { ledgerLines: readOf(ledgerLines) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}), ...(plan.reach ? { reach: readOf(reach) ?? (reachHolds ? undefined : stillReading('which environment runs each commit')) } : {}), ...(slot >= 0 ? { lineNote: allNotes[slot] } : lineNoteFor != null && lineNote.data ? { lineNote: withSeat(lineNote.data, signers) } : lineNoteFor != null && lineNote.error ? { lineNote: { missing: `notes not read: ${String(lineNote.error)}` } } : {}), ...(plan.releaseWindow ? { releaseWindow: readOf(releaseWindow) } : {}), ...(plan.ledger != null ? { ledger: readOf(ledger), cards: readOf(cards), tasks: readOf({ ...tasks, data: tasks.isError ? undefined : tasks.data }) } : {}),
+        ...(plan.ciTargets && ciTargets ? { ciTargets } : {}), ...(plan.ciNote ? { ciNote: ciNote.data ? withSeat(ciNote.data, signers) : ciNote.error ? { missing: `notes not read: ${String(ciNote.error)}` } : { missing: 'not read yet' } } : {}),
         ...(plan.stationTasks ? { stationTasks: readOf(stationTasks) } : {}), ...(plan.auditTasks ? { auditTasks: readOf(auditTasks) } : {}), ...(plan.stationAsks ? { stationAsks: readOf(stationAsks) } : {}), ...(plan.allIdle ? { allIdle: readOf(allIdle) } : {}), ...(plan.hints ? { guardHints: readOf(guardHints) } : {}), ...(plan.ciLineage != null ? { ciLineage: readOf(ciLineage) } : {}),
         prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
       }
@@ -300,14 +307,14 @@ export function BriefPage() {
     )
 
   if (ci) {
-    const page = evaluation ? ciPage(spec, evaluation, readOf(ciSeries), readOf(reach)) : null
+    const page = evaluation ? ciPage(spec, evaluation, readOf(ciSeries), readOf(reach), ciTargets) : null
     const read = ev.dataUpdatedAt ? `${READ_AT.format(new Date(ev.dataUpdatedAt))} CT` : 'now'
     const single = page != null && (spec.ciPart?.length ?? 0) === 1
     return (
       <main className="brief" data-testid="brief" data-ci="">
         {single ? null : (
           <BriefHead title="CI" window={sub.replace(/^Read [^·]+ · /, '')} read={ev.dataUpdatedAt || null} tags={[{ label: 'system', title: "The system's numbers" }]}
-            scope={<span className="ci-days"><SegmentControl value={String(spec.days)} onChange={v => { window.location.hash = briefHash({ ...spec, days: Number(v) }) }} options={DAY_CHOICES.map(d => ({ value: String(d), label: `${d} days` }))} ariaLabel="Days in the window" /></span>}
+            scope={<span className="ci-days"><SegmentControl value={String(spec.days)} onChange={v => { window.location.hash = briefHash({ ...spec, days: Number(v) }) }} options={DAY_CHOICES.map(d => ({ value: String(d), label: d === 1 ? '1 day' : `${d} days` }))} ariaLabel="Days in the window" /></span>}
             notes={headNotes} />
         )}
         {page ? <CiDrawing page={page} spec={spec} read={read} /> : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
@@ -363,7 +370,7 @@ export function BriefPage() {
 
 const READ_AT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 /** The windows the CI page's head offers; an address may name any other from 1 to 31. */
-const DAY_CHOICES = [7, 14, 31] as const
+const DAY_CHOICES = [1, 7, 14, 31] as const
 
 /** A source's raw errors, behind the i: the page says what failed in plain words, the text as read is one tap away. */
 function RawErrors({ details }: { details: string[] }) {

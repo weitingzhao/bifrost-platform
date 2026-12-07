@@ -1,5 +1,5 @@
 import { linesPlanBlock } from './linesBlocks'
-import { type Block, type BriefSources, type Evaluation, type Reading, NOT_MEASURED, NOT_READ_HERE, deltaText, plainReason, muted, prevText, rowsOf, valueText } from './briefCells'
+import { type Block, type BriefSources, type Evaluation, NOT_MEASURED, NOT_READ_HERE, deltaText, plainReason, prevText, rowsOf, valueText } from './briefCells'
 import type { BlockId, BriefSpec, CiBlockId } from './briefSpec'
 import { SERVICE_READINGS, TWO_WINDOW_READINGS, isServiceBlock, serviceBlock } from './servicesBlocks'
 import { drawn } from './briefViews'
@@ -13,6 +13,8 @@ import { OWED_READINGS, isOwedBlock, owedBlock } from './owedBlocks'
 import { AUDIT_READINGS, auditBlock, isAuditBlock } from './auditBlocks'
 import { CI_REPORT_READINGS, ciReportBlock, isCiReportBlock } from './ciRhythm'
 import type { LinePlanView } from './planView'
+import { CI_LINE, WORSE_ROWS, ciGlance, shortPipeline, stepName } from './ciGlance'
+import { CI_CARD_READINGS, ciCardBlock, isCiCardBlock, lineageCard } from './ciReport'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures')
@@ -30,6 +32,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...OWED_READINGS,
   ...AUDIT_READINGS,
   ...CI_REPORT_READINGS,
+  ...CI_CARD_READINGS,
   'lines-plan': [],
   'line-plan': [],
   'needs-owner': [],
@@ -39,7 +42,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   'ci-duration': ['ci_run_p50_seconds'],
   'ci-queue': ['ci_queue_p50_seconds'],
   'ci-failures': ['ci_failures'],
-  'ci-highlights': ['ci_success_ratio', 'ci_run_p50_seconds', 'ci_queue_p50_seconds', 'ci_failures'],
+  'ci-highlights': ['ci_success_ratio', 'ci_run_p50_seconds', 'main_to_prod_p50_seconds', 'ci_queue_p50_seconds', 'ci_failures'],
 }
 
 /** The reading names a recipe needs, in one read. */
@@ -54,10 +57,7 @@ export function twoWindowNames(blocks: readonly BlockId[]): string[] {
   return readingNames(blocks).filter(n => TWO_WINDOW_READINGS.includes(n))
 }
 
-/** A CI pipeline's or run's short name: bifrost-ci-platform and ci-platform are platform. */
-export function shortPipeline(label: string | undefined): string {
-  return (label ?? '').replace(/^bifrost-/, '').replace(/^ci-/, '') || '?'
-}
+export { shortPipeline, stepName } from './ciGlance'
 
 function inScope(label: string | undefined, spec: BriefSpec): boolean {
   return spec.pipeline == null || shortPipeline(label) === spec.pipeline
@@ -69,16 +69,10 @@ function worseLead(rows: Block['rows']): string | undefined {
   return worse.length ? `Worse than before: ${worse.join(', ')}` : undefined
 }
 
-/** A failed step as people say it: the run's reason without its "reason:" prefix, a timeout as "timed out". */
-export function stepName(label: string | undefined): string {
-  const s = (label ?? '?').replace(/^reason:/, '')
-  return s === 'PipelineRunTimeout' ? 'timed out' : s
-}
-
-function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec): Block {
+function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec, sources?: BriefSources): Block {
   const src = 'evaluation readings, the window before beside each'
   const none = (what: string) => (spec.pipeline ? 'no reading for this pipeline in the window' : what)
-  if (id === 'ci-highlights') return highlightsBlock(ev, spec)
+  if (id === 'ci-highlights') return highlightsBlock(ev, spec, sources)
   if (id === 'ci-runs') {
     const rs = rowsOf(ev, 'ci_success_ratio').filter(r => inScope(r.labels?.pipeline, spec))
     return {
@@ -111,65 +105,38 @@ function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec): Block {
   }
 }
 
-export const HIGHLIGHT_ROWS = 6
-
-/**
- * "Is anything wrong with CI": the rows of the other CI blocks that got worse than the window before, the most first.
- * How much worse is relative to the window before, so a success ratio, a time and a count line up: success lost over
- * success before, time added over time before, failures added over failures before (at least FAILURE_FLOOR, so a
- * step that failed once does not top the list; one that did not fail before says "new"). A failure row shows the count
- * added with the percentage under it. Rows too few to judge are left out; the blocks below keep them.
- */
-/** Failures added are weighed against at least this many before, so a step that failed once does not top the list. */
-export const FAILURE_FLOOR = 10
-
 /** The longest second line of a cell the text face keeps beside its value. */
 const SUB_IN_TEXT = 24
 
-function highlightsBlock(ev: Evaluation, spec: BriefSpec): Block {
-  const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Worse'], source: 'evaluation readings (the four CI blocks below), each against the window before' }
-  type Pick = { what: string; where: string; r: Reading; score: number; fresh: boolean; added?: number }
-  const picks: Pick[] = []
-  let compared = 0
-  const take = (what: string, name: string, label: 'pipeline' | 'run_prefix', worse: (r: Reading) => number | null) => {
-    for (const r of rowsOf(ev, name)) {
-      if (!inScope(r.labels?.[label], spec) || r.value == null || r.prev == null) continue
-      compared++
-      const w = worse(r)
-      if (w != null && w > 0) picks.push({ what, where: shortPipeline(r.labels?.[label]), r, score: w / Math.max(Math.abs(r.prev), Number.EPSILON), fresh: false })
-    }
-  }
-  take('Success', 'ci_success_ratio', 'pipeline', r => r.prev! - r.value!)
-  take('Run time', 'ci_run_p50_seconds', 'pipeline', r => r.value! - r.prev!)
-  take('Queue wait', 'ci_queue_p50_seconds', 'run_prefix', r => r.value! - r.prev!)
-  for (const r of rowsOf(ev, 'ci_failures')) {
-    if (!inScope(r.labels?.pipeline, spec) || r.value == null) continue
-    const fresh = r.prev_status === 'absent'
-    if (!fresh && r.prev == null) continue
-    compared++
-    const before = fresh ? 0 : r.prev!
-    // Ranked by failures added over a floor of FAILURE_FLOOR, so 1→12 does not rank over 15→79 (STG walk 2026-12-04); the
-    // percentage stays under the count.
-    if (r.value > before) picks.push({ what: 'Failures', where: `${shortPipeline(r.labels?.pipeline)} · ${stepName(r.labels?.failed_task)}`, r, score: (r.value - before) / Math.max(before, FAILURE_FLOOR), fresh, added: r.value - before })
-  }
-  const top = picks.sort((a, b) => b.score - a.score).slice(0, HIGHLIGHT_ROWS)
-  const rows = top.map(p => [
-    { text: p.where, sub: p.what }, valueText(p.r),
-    p.fresh ? muted('0', 'no failure of this step in the window before') : valueText({ ...p.r, value: p.r.prev ?? null, status: 'ok' }),
-    p.added != null
-      ? { text: `+${Math.round(p.added)}`, tone: 'down' as const, sub: p.fresh || !p.r.prev ? 'new' : `+${Math.round((p.added / p.r.prev) * 100)}%` }
-      : { text: `+${Math.round(p.score * 100)}%`, tone: 'down' as const },
+/**
+ * "Is anything wrong with CI": the CI page's At a glance and Got worse as rows (ciGlance, the page's own algorithm),
+ * so this text face and the page say the same numbers in the same order: Success, Run time, Main → PROD, Failed runs
+ * (and Queue when it has a value), each with the window before, the change and the CI line's target; then the steps
+ * whose failed runs rose, the most added first, their tests that rose under them as a note.
+ */
+function highlightsBlock(ev: Evaluation, spec: BriefSpec, src?: BriefSources): Block {
+  const g = ciGlance(ev, spec, src?.ciTargets)
+  const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Change', 'Target'], source: `evaluation readings, each against the window before; targets: the CI line's standards (GET /api/v1/agentrt/ledger/lines/${CI_LINE})` }
+  const rows: Block['rows'] = g.measures.map(m => [
+    { text: m.label, sub: m.where },
+    m.text == null ? { text: NOT_MEASURED, tone: 'muted' as const, ...(m.why ? { title: m.why } : {}) } : { text: m.text },
+    { text: m.before },
+    m.change ? { text: m.change.text, ...(m.change.worse ? { tone: 'down' as const } : {}) } : { text: '–', title: 'no window before to compare' },
+    m.target ? { text: `${m.target.text} ${m.value == null ? '' : m.target.missed ? 'missed' : 'met'}`.trim(), ...(m.target.missed ? { tone: 'down' as const } : {}) } : { text: '–', title: 'no target set' },
   ])
+  const shown = g.worse.slice(0, WORSE_ROWS)
+  for (const w of shown)
+    rows.push([{ text: `${w.where} · ${w.name}`, sub: 'Failed runs' }, { text: w.now.toLocaleString('en-US') }, { text: w.before == null ? '–' : w.before.toLocaleString('en-US') }, { text: `+${w.added.toLocaleString('en-US')}`, tone: 'down' as const, sub: w.before ? `+${Math.round((w.added / w.before) * 100)}%` : 'new' }, { text: '–', title: 'no target set' }])
+  const tests = shown.filter(w => w.tests.length).map(w => `${w.where} · ${w.name}: ${w.tests.map(t => `${t.name} +${t.added}`).join(', ')}`)
   const notes = [
-    ...(picks.length > top.length ? [`${picks.length - top.length} more got worse; the blocks below list every row.`] : []),
-    'Worse: against the window before (success lost or time added, over what it was; failures added, with the percentage under it); under each place, what got worse.',
-    `Order: success and time by how much worse over what it was; failures by failures added over what it was, counted as at least ${FAILURE_FLOOR}, so a step that failed once before does not top the list.`,
-    `Thresholds: ${NOT_MEASURED} — the evaluation readout carries no threshold for the CI readings, so a row is picked only for getting worse.`,
+    ...(g.headline.detail ? [g.headline.detail] : []),
+    ...(g.worse.length > shown.length ? [`${g.worse.length - shown.length} more steps failed more; Where CI fails lists every row.`] : []),
+    ...tests.map(t => `tests that rose under ${t}`),
+    'Got worse: steps whose failed runs rose, by failed runs added, a step\'s tests counted under it.',
+    'Targets: the CI line\'s standards on these readings, judged on this window\'s value; no threshold on a change is set, so only a missed target makes the headline yellow.',
+    ...(g.targetsWhy ? [g.targetsWhy] : []),
   ]
-  const empty = compared === 0
-    ? (spec.pipeline ? 'no reading for this pipeline has the window before' : `${NOT_MEASURED}: no CI reading has the window before to compare with`)
-    : 'nothing got worse than the window before'
-  return { ...base, rows, notes, ...(rows.length ? {} : { empty }) }
+  return { ...base, lead: `${g.headline.strong}${g.headline.rest}`, rows, notes }
 }
 
 /** The short name of the chosen pipeline as the readings name it, or null when no reading has it (never the address's text). */
@@ -247,7 +214,11 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
   if (isStationBlock(id)) return stationBlock(id, spec, src)
   if (isAuditBlock(id)) return auditBlock(id, spec, src)
-  if (isCiReportBlock(id)) return ciReportBlock(id, spec, src.ciLineage, Date.now())
+  if (isCiReportBlock(id)) {
+    const b = ciReportBlock(id, spec, src.ciLineage, Date.now())
+    return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now()) }
+  }
+  if (isCiCardBlock(id)) return ciCardBlock(id, spec, src)
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
@@ -259,7 +230,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
     const { text, raw } = plainReason(src.evaluation.reason)
     return { ...b, rows: [], empty: `readings not read: ${text}`, ...(raw ? { details: [raw] } : {}) }
   }
-  const b = ciBlock(id, src.evaluation.data, spec)
+  const b = ciBlock(id, src.evaluation.data, spec, src)
   const lead = id === 'ci-failures' || id === 'ci-highlights' ? undefined : worseLead(b.rows)
   return lead ? { ...b, lead } : b
 }

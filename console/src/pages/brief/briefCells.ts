@@ -15,6 +15,7 @@ import type { BlockId } from './briefSpec'
 import type { CardSummary } from './cards/cardTypes'
 import type { GuardHints } from './stationBlocks'
 import type { LineageResponse } from '@/api/lineage'
+import type { CiTarget } from './ciGlance'
 
 /*
  * What a brief block is made of, and how a reading becomes a cell. Every number is a reading's own value or a count
@@ -99,6 +100,10 @@ export type BriefSources = {
   lineNote?: BriefNote | { missing: string }
   /** The roster's seats with the thread that sits each (GET /api/v1/catalog/seats): a session named by its line. */
   seats?: Read<SeatEntry[]>
+  /** The CI line's targets: its standards bound to a reading (ci-highlights and the CI page). */
+  ciTargets?: Read<CiTarget[]>
+  /** The CI line's newest brief note, or why there is none (ci-issues). */
+  ciNote?: BriefNote | { missing: string }
   /** One line's ledger (line-plan; line= in the address). */
   ledger?: Read<LedgerLine>
   tasks?: Read<TaskList>

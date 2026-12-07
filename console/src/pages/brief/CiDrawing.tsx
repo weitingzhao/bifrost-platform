@@ -46,11 +46,11 @@ function Glance({ page, spec, only }: { page: CiPage; spec: BriefSpec; only: boo
 }
 
 function Worse({ page, spec, only }: { page: CiPage; spec: BriefSpec; only: boolean }) {
-  const { items, more, empty } = page.worse
+  const { items, more, empty, nowLabel, beforeLabel } = page.worse
   return (
-    <Section id="worse" title={CI_SECTION_TITLES.worse} meta="failed runs of a step or test, now against the window before" info={page.method[2]} {...(only ? {} : { aloneHref: alone(spec, 'worse') })}>
+    <Section id="worse" title={CI_SECTION_TITLES.worse} meta={`failed runs of a step, its tests under it, ${nowLabel} against ${beforeLabel}`} info={page.method[2]} {...(only ? {} : { aloneHref: alone(spec, 'worse') })}>
       {items.length === 0 ? <p className="ci-empty">{empty}</p> : (
-        <CompareBars items={items.map(i => ({ ...i, name: breakable(i.name) }))} {...(more > 0 ? { more: { count: more, href: only ? alone(spec, 'failures') : '#sec-failures' } } : {})} />
+        <CompareBars nowLabel={nowLabel} beforeLabel={beforeLabel} items={items.map(i => ({ key: i.key, where: i.where, name: breakable(i.name), now: i.now, before: i.before }))} {...(more > 0 ? { more: { count: more, href: only ? alone(spec, 'failures') : '#sec-failures' } } : {})} />
       )}
     </Section>
   )
@@ -104,8 +104,8 @@ function Trend({ page, spec, only }: { page: CiPage; spec: BriefSpec; only: bool
   return (
     <Section
       id="trend" title={CI_SECTION_TITLES.trend}
-      meta={`this window solid, the one before dashed · a ring: too few runs · a gap: no record`}
-      info="One reading per day from the event ledger, each pipeline on its own scale; on the right, the whole window's reading."
+      meta={`this window solid, the one before dashed · a ring: too few runs · a gap: no record · top left: the top of the scale`}
+      info={page.method[6]}
       {...(only ? {} : { aloneHref: alone(spec, 'trend') })}
       tools={<SegmentControl value={metric} onChange={v => setMetric(v as Metric)} options={[{ value: 'success', label: 'Success' }, { value: 'time', label: 'Run time' }, { value: 'fail', label: 'Failures' }]} ariaLabel="What the small charts show" />}
     >

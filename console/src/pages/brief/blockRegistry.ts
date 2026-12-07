@@ -42,7 +42,7 @@ export type RegisteredProduct = { id: string; name: string; answers: string; ask
 
 /** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
  *  agent may put its own run together the same way with b=<block>@s,…. */
-export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[] }
+export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string }
 
 /** Each scheme's layers, every layer's parent (null at the top): ledger is line > goal > round > item > task, standard under goal. */
 export type LayerScheme = { source: string; parents: Record<string, string | null> }

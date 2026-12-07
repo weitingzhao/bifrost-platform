@@ -20,6 +20,8 @@ import { itemsFull, itemsFullText } from './itemsFull'
 import { cardText } from './cards/cardTypes'
 import { seriesNames } from './briefViews'
 import { type Reach, readReach } from './reachBlock'
+import { CI_LINE, ciTargetsOf } from './ciGlance'
+import { CI_FLOW_READINGS, isCiPage } from './ciPage'
 import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
 
 /*
@@ -77,6 +79,10 @@ export type BriefPlan = {
   ciLineage: number | null
   /** The readings to read per day (view=trend), else none. */
   series: string[]
+  /** The CI line's standards, for the CI targets (ci-highlights, the CI report). */
+  ciTargets: boolean
+  /** The CI line's newest brief note (ci-issues). */
+  ciNote: boolean
 }
 
 export function briefPlan(spec: BriefSpec): BriefPlan {
@@ -87,7 +93,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
   // The audit page: the acceptance over every line, one line's page for its dates and conclusions, the audit's desk.
   const audit = needs(b, 'audit-conclusion', 'audit-verdicts', 'audit-unasked')
   return {
-    names: readingNames(b),
+    // The CI page's Merge flow reads the landing and deploy readings besides the blocks' own (I39).
+    names: [...readingNames(b), ...(isCiPage(spec) ? CI_FLOW_READINGS : [])],
     twoNames,
     twoDays: twoNames.length > 0 && twoDays <= MAX_DAYS ? twoDays : null,
     tools: needs(b, 'services', 'services-tools'),
@@ -95,7 +102,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     hooks: needs(b, 'services', 'services-skills', 'services-hooks'),
     overview: needs(b, 'services', 'services-current', 'services-reach'),
     sessions: needs(b, 'services', 'services-current', 'services-reach', 'line-plan'),
-    reach: needs(b, 'services-reach', 'line-plan'),
+    reach: needs(b, 'services-reach', 'line-plan', 'ci-stuck'),
     releaseWindow: needs(b, 'line-plan'),
     ledger: needs(b, 'line-plan') || ((owed || audit) && spec.line != null) ? spec.line : null,
     tasks: needs(b, 'line-plan') && spec.line != null,
@@ -104,11 +111,11 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     lineage: needs(b, 'line-plan') && spec.line != null && shows(spec, 'in-progress', 'recent', 'stages', 'rhythm'),
     debt: (needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt')) || (owed && spec.line != null),
     debtAll: owed && spec.line == null,
-    owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
+    owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan', 'ci-needs-owner'),
     workforce: needs(b, 'line-alive', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
     lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
-    seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell'),
+    seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk'),
     auditTasks: needs(b, 'audit-desk'),
@@ -116,6 +123,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     hints: needs(b, 'station-hints'),
     ciLineage: ciLineageDays(spec),
     series: spec.view === 'trend' ? seriesNames(b) : [],
+    ciTargets: needs(b, 'ci-highlights', 'ci-conclusion', 'ci-issues'),
+    ciNote: needs(b, 'ci-issues'),
   }
 }
 
@@ -185,7 +194,7 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const read = /^Read [^·]+/.exec(head)?.[0].trim().replace(/^Read/, 'read')
   const windowPart = h.usesDays ? head.replace(/^Read [^·]+ · /, '') : null
   const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
-  const cardPart = cards ? `\n\n## ${cards.view?.line ?? spec.line ?? ''} · ${cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`} · ${spec.preset ? `preset ${spec.preset}, ` : ''}summary form\n${cards.cards.map(cardText).join('\n')}` : ''
+  const cardPart = cards ? `\n\n## ${[cards.view?.line ?? spec.line, cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`, `${spec.preset ? `preset ${spec.preset}, ` : ''}summary form`].filter(Boolean).join(' · ')}\n${cards.cards.map(cardText).join('\n')}` : ''
   const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group, spec.order), view.scope?.where ?? 'Whole line')}` : ''
   // The head's Ask row (10-cockpit/I39): each block and how to ask for it, from the block registry.
   const askLine = h.asks.length ? `\nask: ${h.asks.map(a => `${a.name} — ${a.ask.join(' · ')}`).join('; ')}` : ''
@@ -246,7 +255,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
   const plan = briefPlan(spec)
   const evalPath = (days: number, names: string[], compare: boolean) =>
     `/api/v1/readings/evaluation?${new URLSearchParams({ days: String(days), name: names.join(','), ...(compare ? { compare: '1' } : {}) })}`
-  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines, lineage, debt, releaseWindow, debtAll, stationTasks, auditTasks, stationAsks, allIdle, guardHints, ciLineage] = await Promise.all([
+  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines, lineage, debt, releaseWindow, debtAll, stationTasks, auditTasks, stationAsks, allIdle, guardHints, ciLineage, ciTargets] = await Promise.all([
     plan.names.length === 0 ? Promise.resolve<Read<Evaluation>>({ ok: true, data: { readings: [] } }) : readOne('evaluation readings', () => get(evalPath(spec.days, plan.names, true)), evaluationOf),
     plan.twoDays == null ? Promise.resolve(undefined) : readOne('evaluation readings', () => get(evalPath(plan.twoDays as number, plan.twoNames, false)), evaluationOf),
     plan.tools
@@ -292,6 +301,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.allIdle ? readOne('team idle', () => get(ALL_IDLE_PATH), allIdleOf) : Promise.resolve(undefined),
     plan.hints ? readOne('guard hints', () => get(guardHintsPath(spec.days)), guardHintsOf) : Promise.resolve(undefined),
     plan.ciLineage != null ? readOne('lineage', () => get(ciLineagePath(plan.ciLineage as number)), ciLineageOf) : Promise.resolve(undefined),
+    plan.ciTargets ? readOne('CI targets', () => get(`/api/v1/agentrt/ledger/lines/${CI_LINE}`), b => ciTargetsOf(ledgerOf(b))) : Promise.resolve(undefined),
   ])
   const session = seats?.ok ? seats.data.find(s => s.seat === spec.line)?.thread : undefined
   const tasks = plan.tasks && session && spec.line
@@ -327,6 +337,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     ...(allIdle ? { allIdle } : {}),
     ...(guardHints ? { guardHints } : {}),
     ...(ciLineage ? { ciLineage } : {}),
+    ...(ciTargets ? { ciTargets } : {}),
     prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
   }
   return { sources, ...(evaluation.ok ? { evaluation: evaluation.data } : {}) }
@@ -335,11 +346,14 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 /** get_brief's whole answer: the recipe's blocks as the text face, read now from the platform. */
 export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
   const lineNoteFor = spec.blocks.includes('line-plan') ? spec.line : null
-  const [{ sources, evaluation }, notes, lineNote] = await Promise.all([
+  const ciNoteFor = briefPlan(spec).ciNote
+  const [{ sources: read, evaluation }, notes, lineNote, ciNote] = await Promise.all([
     readBriefSources(spec, get),
     getText ? readNotes(spec.notes.map(n => n.id), get, getText, now) : Promise.resolve(spec.notes.map(n => ({ id: n.id, missing: 'notes are not read here' }))),
     lineNoteFor && getText ? latestLineNote(lineNoteFor, get, getText, now) : Promise.resolve(lineNoteFor ? { missing: 'notes are not read here' } : undefined),
+    ciNoteFor && getText ? latestLineNote(CI_LINE, get, getText, now) : Promise.resolve(ciNoteFor ? { missing: 'notes are not read here' } : undefined),
   ])
+  const sources = ciNote ? { ...read, ciNote } : read
   // The address's own note for the plan's line takes the plan's note place, as on the page (slottedNote).
   const slot = slottedNote(spec, notes)
   const placed = slot >= 0 ? notes[slot] : lineNote

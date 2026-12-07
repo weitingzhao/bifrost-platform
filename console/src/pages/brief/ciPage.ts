@@ -1,5 +1,5 @@
 import { type Evaluation, type Read, type Reading, NOT_MEASURED, pct, plainReason, rowsOf, secondsText } from './briefCells'
-import { FAILURE_FLOOR, shortPipeline, stepName } from './briefModel'
+import { type CiTarget, type GlanceMeasure, WORSE_ROWS, before, changeLine, ciGlance, pts, shortPipeline, signedSeconds as signed, span, stepName } from './ciGlance'
 import { CI_BLOCKS, CI_SECTIONS, type BriefSpec, type CiSectionId } from './briefSpec'
 import { type Reach, behindOf, waitText } from './reachBlock'
 
@@ -13,7 +13,7 @@ export type DayValue = number | 'few' | null
 export type Tone = 'worse' | 'bad'
 
 export type CiTile = {
-  key: 'success' | 'time' | 'queue' | 'failed'
+  key: GlanceMeasure['key']
   label: string
   /** null: not measured, with why. */
   value: string | null
@@ -24,9 +24,11 @@ export type CiTile = {
   tone?: 'bad'
   spark?: { now: DayValue[]; before: DayValue[]; floor?: number; label: string; caption: string }
   info: string
+  /** The CI line's target on this reading, and whether this window missed it. */
+  target?: { text: string; missed: boolean; value: number; better: 'higher' | 'lower' }
 }
 
-export type CiCompare = { key: string; where: string; name: string; now: number; before: number | null }
+export type CiCompare = { key: string; where: string; name: string; now: number; before: number | null; added: number; tests: { name: string; now: number; before: number | null; added: number }[] }
 export type CiPipeline = {
   name: string
   runs: number | null
@@ -50,7 +52,7 @@ export type CiPage = {
   verdict: { tone: 'worse' | 'quiet'; strong: string; rest: string; detail?: string }
   tiles: CiTile[]
   tilesMeta: string
-  worse: { items: CiCompare[]; more: number; empty?: string }
+  worse: { items: CiCompare[]; more: number; empty?: string; nowLabel: string; beforeLabel: string }
   pipelines: { rows: CiPipeline[]; empty?: string }
   trend: { days: number; ticks: string[]; success: CiSeries[]; time: CiSeries[]; fail: CiSeries[]; why?: string }
   flow: { stops: CiStop[]; lines: CiStopLine[]; more: number; meta: string; why?: string }
@@ -67,9 +69,12 @@ export const CI_SECTION_TITLES: Record<CiSectionId, string> = {
   glance: 'At a glance', worse: 'Got worse', pipelines: 'Pipelines', trend: 'By day', flow: 'Merge flow', failures: 'Where it fails',
 }
 
-/** Rows a section shows before "more" (Got worse; Merge flow's lines). */
-export const WORSE_ROWS = 6
+/** Rows Merge flow shows before "more"; Got worse's is ciGlance's WORSE_ROWS, the text face's too. */
+export { WORSE_ROWS }
 export const FLOW_LINES = 6
+
+/** The landing and deploy readings Merge flow reads besides the CI blocks' own (I39). */
+export const CI_FLOW_READINGS = ['ready_queue_length', 'ready_queue_oldest_seconds', 'ready_to_main_p50_seconds', 'main_to_stg_p50_seconds', 'stg_deploys']
 
 /** An address that names the five CI blocks and nothing else is drawn as the CI page (not its text face, not another
  *  view); one with fewer keeps the blocks' tables. */
@@ -94,11 +99,7 @@ const range = (from?: string, to?: string) => {
   return a === b ? a : `${a} – ${b}`
 }
 
-const span = (days: number) => (days === 7 ? 'this week' : days === 1 ? 'the last day' : `the last ${days} days`)
-const before = (days: number) => (days === 7 ? 'the week before' : days === 1 ? 'the day before' : `the ${days} days before`)
 const count = (n: number) => n.toLocaleString('en-US')
-const pts = (d: number) => `${d > 0 ? '+' : '−'}${(Math.round(Math.abs(d) * 1000) / 10).toFixed(1)} pts`
-const signed = (d: number) => `${d > 0 ? '+' : '−'}${secondsText(d)}`
 
 /** The day starts of a per-day read, oldest first; a reading's day is the one whose start is within two hours of its
  *  window's start (a day across a clock change is 23 or 25 hours long). */
@@ -164,62 +165,14 @@ function failureGroups(ev: Evaluation, spec: BriefSpec): { name: string; steps: 
   }).sort((a, b) => b.total - a.total)
 }
 
-/** Failure rows that rose, ranked as What stands out ranks them: failures added over what it was, at least FAILURE_FLOOR. */
-function worseItems(ev: Evaluation, spec: BriefSpec): CiCompare[] {
-  const picks: (CiCompare & { score: number })[] = []
-  for (const r of rowsOf(ev, 'ci_failures')) {
-    const p = shortPipeline(r.labels?.pipeline)
-    if ((spec.pipeline && p !== spec.pipeline) || r.value == null) continue
-    const fresh = r.prev_status === 'absent'
-    if (!fresh && r.prev == null) continue
-    const was = fresh ? 0 : (r.prev as number)
-    if (r.value <= was) continue
-    const label = r.labels?.failed_task ?? '?'
-    const slash = label.startsWith('reason:') ? -1 : label.indexOf('/')
-    picks.push({
-      key: `${r.labels?.pipeline}/${label}`,
-      where: slash > 0 ? `${p} · ${label.slice(0, slash)}` : p,
-      name: slash > 0 ? label.slice(slash + 1) : stepName(label),
-      now: r.value,
-      before: fresh ? null : was,
-      score: (r.value - was) / Math.max(was, FAILURE_FLOOR),
-    })
-  }
-  return picks.sort((a, b) => b.score - a.score || b.now - a.now).map(({ score: _s, ...c }) => c)
-}
-
-function tile(key: CiTile['key'], label: string, r: Reading | undefined, scope: Scope, days: number, details: string[], info: string, spark: CiTile['spark'], runs?: boolean): CiTile {
-  const sub = runs && r?.samples != null ? `${scope.label}, ${count(r.samples)} runs` : key === 'time' ? `${scope.label}, median` : key === 'queue' ? `${scope.label}, median wait` : scope.label
-  const base = { key, label, sub, shortSub: scope.label, info, ...(spark ? { spark } : {}) }
-  if (!r || r.value == null) {
-    const why = !r ? `no ${scope.name === 'all' ? 'all-pipelines' : scope.label} row in the readout` : r.status === 'too_few' ? `too few runs (${r.samples ?? 0})` : plainReason(r.note ?? 'no value in the window').text
-    if (r?.note) { const raw = plainReason(r.note).raw; if (raw && !details.includes(raw)) details.push(raw) }
-    return { ...base, value: null, why }
-  }
-  const unitText = (v: number) => (r.unit === 'ratio' ? pct(v) : secondsText(v))
-  const value = unitText(r.value)
-  let delta: CiTile['delta']
-  if (r.prev_status === 'absent' || r.prev_status === undefined) delta = { text: `no ${before(days).replace(/^the /, '')} to compare`, short: `none ${days === 7 ? 'the week' : 'the window'} before` }
-  else if (r.prev == null) delta = { text: `${before(days)}: ${r.prev_status === 'too_few' ? 'too few' : NOT_MEASURED}`, short: r.prev_status === 'too_few' ? 'too few before' : 'before not measured' }
-  else {
-    const d = r.value - r.prev
-    if (Math.abs(d) < (r.unit === 'ratio' ? 0.0005 : 0.5)) delta = { text: `same as ${unitText(r.prev)}`, short: 'same' }
-    else {
-      const worse = r.unit === 'ratio' ? d < 0 : d > 0
-      const text = r.unit === 'ratio' ? pts(d) : signed(d)
-      delta = { text: `${text} from ${unitText(r.prev)}`, short: text, ...(worse ? { tone: 'worse' as const } : {}) }
-    }
-  }
-  return { ...base, value, delta }
-}
-
-export function ciPage(spec: BriefSpec, evaluation: Read<Evaluation>, series: Read<Evaluation> | undefined, reach: Read<Reach> | undefined): CiPage {
-  const sections = spec.ciPart ?? [...CI_SECTIONS]
+export function ciPage(spec: BriefSpec, evaluation: Read<Evaluation>, series: Read<Evaluation> | undefined, reach: Read<Reach> | undefined, targets?: Read<CiTarget[]>): CiPage {
   const days = spec.days
+  // One day has no days to draw: By day leaves the page and the tiles keep no small line (task m_01M979QGHS point 6).
+  const sections = (spec.ciPart ?? [...CI_SECTIONS]).filter(id => days > 1 || id !== 'trend' || spec.ciPart?.length === 1)
   const details: string[] = []
   const scope = scopeOf(spec)
   const empty: CiPage = {
-    sections, verdict: { tone: 'quiet', strong: '', rest: '' }, tiles: [], tilesMeta: '', worse: { items: [], more: 0 }, pipelines: { rows: [] },
+    sections, verdict: { tone: 'quiet', strong: '', rest: '' }, tiles: [], tilesMeta: '', worse: { items: [], more: 0, ...windowLabels(days) }, pipelines: { rows: [] },
     trend: { days, ticks: [], success: [], time: [], fail: [] }, flow: { stops: [], lines: [], more: 0, meta: '' }, failures: { groups: [], scale: 1 }, method: [], details,
   }
   if (!evaluation.ok) {
@@ -235,34 +188,38 @@ export function ciPage(spec: BriefSpec, evaluation: Read<Evaluation>, series: Re
   if (series && !series.ok) { const raw = plainReason(series.reason).raw; if (raw) details.push(raw) }
   const nowTicks = starts.slice(-days).map(s => (days <= 7 ? CT_WEEKDAY : CT_MD).format(new Date(s + 12 * 3_600_000)))
 
-  const pick = (name: string, label: 'pipeline' | 'run_prefix') => rowsOf(ev, name).find(r => scope.match(label === 'pipeline' ? r.labels?.pipeline : r.labels?.run_prefix))
   const spark = (values: DayValue[], label: string, floor?: number): CiTile['spark'] => {
-    if (!se) return undefined
+    if (!se || days === 1) return undefined
     const w = weeks(values, days)
     return { ...w, ...(floor != null ? { floor } : {}), label, caption: `by day, ${before(days)} dashed` }
   }
-  const sMatch = (r: Reading) => scope.match(r.labels?.pipeline)
-  const success = perDay(se, starts, 'ci_success_ratio', sMatch, 100)
-  const lowest = Math.min(100, ...success.filter((v): v is number => typeof v === 'number'))
-  const tiles: CiTile[] = [
-    tile('success', 'Success', pick('ci_success_ratio', 'pipeline'), scope, days, details, 'Runs that succeeded over runs that finished in the window, every CI pipeline together (pipeline=all). Against the same reading of the window before.', spark(success, 'Success by day', Math.max(0, Math.floor(lowest / 10) * 10 - 10)), true),
-    tile('time', 'Run time', pick('ci_run_p50_seconds', 'pipeline'), scope, days, details, 'The median time from a run\'s start to its end, every CI pipeline together. Against the same reading of the window before.', spark(perDay(se, starts, 'ci_run_p50_seconds', sMatch), 'Median run time by day')),
-    tile('queue', 'Queue', pick('ci_queue_p50_seconds', 'run_prefix'), scope, days, details, 'The median wait from a run\'s pods being created to their start, ci-* and land-* runs together (run_prefix=all). A ring on a day: too few runs to judge.', spark(perDay(se, starts, 'ci_queue_p50_seconds', r => scope.match(r.labels?.run_prefix)), 'Queue wait by day')),
-  ]
+  const glance = ciGlance(ev, spec, targets)
+  const pipeOf = (m: GlanceMeasure) => (m.where === 'all pipelines' || m.where === 'every pipeline' ? 'all' : m.where)
+  const matchPipe = (p: string) => (r: Reading) => (p === 'all' ? isAll(r.labels?.pipeline) : shortPipeline(r.labels?.pipeline) === p)
   const groups = failureGroups(ev, spec)
-  const most = groups[0]
-  if (!most) tiles.push({ key: 'failed', label: 'Failed steps', value: '0', sub: `${scope.label}, no failed run`, shortSub: scope.label, info: 'Failed runs by the step that failed; no CI run failed in the window.' })
-  else {
-    const others = groups.slice(1).reduce((s, g) => s + g.total, 0)
-    const d = most.before == null ? null : most.total - most.before
-    tiles.push({
-      key: 'failed', label: 'Failed steps', value: count(most.total), tone: 'bad',
-      sub: `${most.name}, the most of any pipeline${others ? ` (the others ${count(others)})` : ''}`, shortSub: most.name,
-      ...(most.before == null ? { delta: { text: `no failures ${before(days)}`, short: 'none before' } } : d === 0 ? { delta: { text: `same as ${count(most.before)}`, short: 'same' } } : { delta: { text: `${d! > 0 ? '+' : '−'}${count(Math.abs(d!))} from ${count(most.before)}`, short: `${d! > 0 ? '+' : '−'}${count(Math.abs(d!))}`, ...(d! > 0 ? { tone: 'bad' as const } : {}) } }),
-      info: 'The readout counts failed runs by pipeline and step, and has no row for every pipeline together: this is the pipeline with the most, its steps\' rows added up. A run that failed at two steps counts at each.',
-      ...(se ? { spark: spark(perDay(se, starts, 'ci_failures', r => shortPipeline(r.labels?.pipeline) === most.name), `Failed steps by day, ${most.name}`) } : {}),
-    })
+  const sparkOf = (m: GlanceMeasure): CiTile['spark'] => {
+    if (m.key === 'success') {
+      const success = perDay(se, starts, 'ci_success_ratio', matchPipe(pipeOf(m)), 100)
+      const lowest = Math.min(100, ...success.filter((v): v is number => typeof v === 'number'))
+      return spark(success, `${m.label} by day`, Math.max(0, Math.floor(lowest / 10) * 10 - 10))
+    }
+    if (m.key === 'time') return spark(perDay(se, starts, 'ci_run_p50_seconds', matchPipe(pipeOf(m))), 'Median run time by day')
+    if (m.key === 'queue') return spark(perDay(se, starts, 'ci_queue_p50_seconds', r => scope.match(r.labels?.run_prefix)), 'Queue wait by day')
+    if (m.key === 'failed') return spark(perDay(se, starts, 'ci_failures', r => !spec.pipeline || shortPipeline(r.labels?.pipeline) === spec.pipeline), 'Failed runs by day')
+    return undefined
   }
+  const tiles: CiTile[] = glance.measures.map(m => {
+    const sp = sparkOf(m)
+    const base = { key: m.key, label: m.label, sub: m.also ?? m.where, shortSub: m.where, info: m.info, ...(sp ? { spark: sp } : {}), ...(m.target ? { target: { text: m.target.text, missed: m.target.missed, value: m.target.value, better: m.target.better } } : {}) }
+    if (m.text == null) return { ...base, value: null, ...(m.why ? { why: m.why } : {}) }
+    const short = m.change ? m.change.text : m.before
+    const tone = m.key === 'failed' ? ('bad' as const) : ('worse' as const)
+    return {
+      ...base, value: m.text,
+      delta: { text: changeLine(m), short: m.target ? `${short} · target ${m.target.text}` : short, ...(m.change?.worse ? { tone } : {}) },
+      ...(m.target?.missed ? { tone: 'bad' as const } : m.key === 'failed' && (m.value ?? 0) > 0 ? { tone: 'bad' as const } : {}),
+    }
+  })
 
   // Pipelines: one row each, busiest first.
   const pipeNames = [...new Set([...rowsOf(ev, 'ci_success_ratio'), ...rowsOf(ev, 'ci_run_p50_seconds')].map(r => r.labels?.pipeline).filter(l => l && !isAll(l)).map(l => shortPipeline(l)))]
@@ -288,18 +245,9 @@ export function ciPage(spec: BriefSpec, evaluation: Read<Evaluation>, series: Re
     }
   }).sort((a, b) => (b.runs ?? -1) - (a.runs ?? -1))
 
-  // The verdict: success first (the question is "is CI good"), then time, then the step that rose most.
-  const fell = rows.filter(r => r.successDelta?.worse).length
-  const slower = rows.filter(r => r.medianDelta?.worse).length
-  const items = worseItems(ev, spec)
-  const top = items.slice(0, 2).map(i => `${i.where} ${i.name}: ${count(i.now)} failed runs, ${i.before == null ? 'none before' : `was ${count(i.before)}`}`).join(' · ')
-  const verdict: CiPage['verdict'] = fell > 0
-    ? { tone: 'worse', strong: `Success fell on ${fell === rows.length && rows.length > 1 ? 'every one' : fell} of ${rows.length} pipeline${rows.length === 1 ? '' : 's'}`, rest: ` ${span(days)}.`, ...(top ? { detail: top } : {}) }
-    : slower > 0
-      ? { tone: 'worse', strong: `Runs got slower on ${slower} of ${rows.length} pipeline${rows.length === 1 ? '' : 's'}`, rest: ` ${span(days)}.`, ...(top ? { detail: top } : {}) }
-      : items.length > 0
-        ? { tone: 'worse', strong: `${items[0].where} ${items[0].name} failed more`, rest: ` ${span(days)}.`, ...(items.length > 1 ? { detail: top } : {}) }
-        : { tone: 'quiet', strong: 'Nothing got worse', rest: ` than ${before(days)}.` }
+  // The headline: only a missed target is yellow; a measure with no target stays out of it (point 2).
+  const verdict: CiPage['verdict'] = glance.headline
+  const items: CiCompare[] = glance.worse.map(w => ({ ...w, where: w.tests.length ? `${w.where} · most: ${w.tests[0].name} +${count(w.tests[0].added)}` : w.where }))
 
   // By day: one small chart per pipeline, busiest first.
   const ser = (name: string, label: 'pipeline' | 'run_prefix', fmt: (v: number) => string, scale = 1, only?: string[]) =>
@@ -322,43 +270,69 @@ export function ciPage(spec: BriefSpec, evaluation: Read<Evaluation>, series: Re
   const method = [
     `Success, run time: the event ledger's CI runs (pipeline_seen kind=ci) finished in the window; queue: Prometheus, pods of ci-* and land-* runs; failures: failed runs by pipeline and step, a failed Go test a wall claims counted as its own row (${definitions(ev)}).`,
     `Window: ${span(days)}${range(ev.window?.from, ev.window?.to) ? ` (${range(ev.window?.from, ev.window?.to)})` : ''} against ${before(days)}${range(ev.previous_window?.from, ev.previous_window?.to) ? ` (${range(ev.previous_window?.from, ev.previous_window?.to)})` : ''}, days in America/Chicago.`,
-    'Got worse: failure rows that rose, ranked by failures added over what it was, counted as at least ' + FAILURE_FLOOR + ', so a step that failed once before does not top the list.',
+    `Got worse: steps whose failed runs rose against ${before(days)}, the most failed runs added first; a step's tests are counted under it, and the test that rose most is named beside it.`,
     'Where it fails: a step\'s count adds its own row and its tests\' rows; a run that failed two tests counts at each.',
-    'Thresholds: not measured. The readout carries none for CI, so colour says only that something got worse (yellow) or failed (red).',
-    'Merge flow: what each environment runs against main\'s commits that PROD lacks (GET /api/v1/delivery/released, /unreleased).',
+    `Targets: the CI line's standards on these readings (${CI_TARGET_IDS(glance)}), judged on this window's value, not on the ledger's one-day score. No threshold on a change is set, so the headline is yellow only for a missed target; a change for the worse is yellow on its own tile.${glance.targetsWhy ? ` ${glance.targetsWhy}.` : ''}`,
+    'Merge flow: ready is the landing queue (ready_queue_length, ready_queue_oldest_seconds, ready_to_main_p50_seconds); STG and PROD, what each environment runs against main (GET /api/v1/delivery/released, /unreleased) with the main → STG and main → PROD medians. Trade PROD is released by the Owner, so a place waiting on it is not counted as stuck.',
+    'By day: the number at a small chart\'s top left is the top of its scale, the highest day of either window; on the right, the whole window\'s reading.',
   ]
 
-  const worseAll = items
   const failuresEmpty = groups.length === 0 ? (spec.pipeline ? 'no failed run of this pipeline in the window' : 'no failed CI run in the window') : undefined
   return {
     sections, verdict, tiles,
     tilesMeta: `${scope.label} · ${range(ev.window?.from, ev.window?.to) ?? span(days)} against ${range(ev.previous_window?.from, ev.previous_window?.to) ?? before(days)}`,
-    worse: { items: worseAll.slice(0, WORSE_ROWS), more: Math.max(0, worseAll.length - WORSE_ROWS), ...(worseAll.length ? {} : { empty: 'no step failed more than the window before' }) },
+    worse: { items: items.slice(0, WORSE_ROWS), more: Math.max(0, items.length - WORSE_ROWS), ...windowLabels(days), ...(items.length ? {} : { empty: `no step failed more than ${before(days)}` }) },
     pipelines: { rows, ...(rows.length ? {} : { empty: spec.pipeline ? 'no reading for this pipeline in the window' : 'no CI run finished in the window' }) },
     trend,
-    flow: flowOf(reach, details),
+    flow: flowOf(reach, details, ev),
     failures: { groups: groups.map(g => ({ name: g.name, steps: g.steps })), scale: failScale, ...(failuresEmpty ? { empty: failuresEmpty } : {}) },
     method, details,
   }
 }
 
+const CI_TARGET_IDS = (g: ReturnType<typeof ciGlance>) => {
+  const ids = g.measures.filter(m => m.target).map(m => `${m.target!.id.replace(/^.*\//, '')} ${m.label} ${m.target!.text}`)
+  return ids.length ? ids.join(', ') : 'none read'
+}
+
+/** Got worse's legend follows the window (point 6). */
+function windowLabels(days: number): { nowLabel: string; beforeLabel: string } {
+  return days === 7 ? { nowLabel: 'this week', beforeLabel: 'week before' } : days === 1 ? { nowLabel: 'last day', beforeLabel: 'day before' } : { nowLabel: `last ${days} days`, beforeLabel: `${days} days before` }
+}
+
 function definitions(ev: Evaluation): string {
   const seen = new Map<string, string>()
-  for (const r of ev.readings ?? []) if (r.name.startsWith('ci_') && r.definition?.version && !seen.has(r.name)) seen.set(r.name, r.definition.version)
+  for (const r of ev.readings ?? []) if ((r.name.startsWith('ci_') || r.name === 'main_to_prod_p50_seconds') && r.definition?.version && !seen.has(r.name)) seen.set(r.name, r.definition.version)
   return seen.size ? `definitions: ${[...seen].map(([n, v]) => `${n} v${v}`).join(', ')}` : 'definitions not served'
 }
 
-/** ready → main → STG → PROD from what each environment runs; the stretch each repository is stuck on, longest first. */
-function flowOf(reach: Read<Reach> | undefined, details: string[]): CiPage['flow'] {
-  const ready: CiStop = { key: 'ready', name: 'ready', value: null, note: 'no readout counts the ready branches yet' }
+/** Trade PROD is released by the Owner (CORE-1): a place waiting on it waits for him, it is not stuck. */
+const ownerReleases = (deliverable: string, environment: string) => environment === 'prod' && deliverable.startsWith('trade-')
+
+/** ready → main → STG → PROD: the landing queue from its readings (I39), each environment from what it runs, with the
+ *  medians between; the places behind main, stuck ones first (longest wait first), those waiting on the Owner after. */
+function flowOf(reach: Read<Reach> | undefined, details: string[], ev: Evaluation): CiPage['flow'] {
+  const all = (name: string) => rowsOf(ev, name).find(r => !r.labels?.repo || r.labels.repo === 'all')
+  const median = (name: string) => { const r = all(name); return r?.value != null ? secondsText(r.value) : null }
+  const queue = all('ready_queue_length')
+  const oldest = all('ready_queue_oldest_seconds')
+  const landing = median('ready_to_main_p50_seconds')
+  const ready: CiStop = queue?.value != null
+    ? { key: 'ready', name: 'ready', value: count(queue.value), note: ` waiting to land${queue.value > 0 && oldest?.value ? ` · oldest ${secondsText(oldest.value)}` : ''}${landing ? ` · ready → main ${landing} median` : ''}`, ...(queue.value > 0 ? { tone: 'warn' as const } : {}) }
+    : { key: 'ready', name: 'ready', value: null, note: queue ? plainReason(queue.note ?? 'no value in the window').text : 'the landing readings are not read' }
+  const toStg = median('main_to_stg_p50_seconds')
+  const toProd = median('main_to_prod_p50_seconds')
+  const deploys = rowsOf(ev, 'stg_deploys')[0]?.value
+  const stgNote = `${toStg ? ` · main → STG ${toStg} median` : ''}${deploys != null ? `, ${count(deploys)} deploys` : ''}`
+  const prodNote = toProd ? ` · main → PROD ${toProd} median` : ''
   if (!reach || !reach.ok) {
     const why = !reach ? 'not read yet' : plainReason(reach.reason).text
     if (reach && !reach.ok) { const raw = plainReason(reach.reason).raw; if (raw) details.push(raw) }
-    return { stops: [ready, { key: 'main', name: 'main', value: null, note: why }, { key: 'stg', name: 'STG', value: null, note: why }, { key: 'prod', name: 'PROD', value: null, note: why }], lines: [], more: 0, meta: `what each environment runs: ${why}`, why }
+    return { stops: [ready, { key: 'main', name: 'main', value: null, note: why }, { key: 'stg', name: 'STG', value: null, note: `${why}${stgNote}` }, { key: 'prod', name: 'PROD', value: null, note: `${why}${prodNote}` }], lines: [], more: 0, meta: `what each environment runs: ${why}`, why }
   }
   const { released, unreleased } = reach.data
   const env = { stg: { places: 0, main: 0 }, prod: { places: 0, main: 0 } }
-  const lines: (CiStopLine & { wait: number })[] = []
+  const lines: (CiStopLine & { wait: number; owner: boolean })[] = []
   for (const r of released.running) {
     if (r.environment === '' || r.reason || !r.commits) continue
     const e = r.environment === 'stg' ? env.stg : r.environment === 'prod' ? env.prod : null
@@ -370,21 +344,27 @@ function flowOf(reach: Read<Reach> | undefined, details: string[]): CiPage['flow
       if (e) { e.places++; if (b.behind === 0) e.main++ }
       if (b.behind === 0) continue
       const wait = b.oldest?.entered_main_at ? b.oldest.waiting_seconds : -1
-      lines.push({ key: `${repo}@${r.deliverable}`, name: repo, at: `main → ${r.deliverable}`, reading: `${b.behind}${b.atLeast ? '+' : ''} behind${wait >= 0 ? ` · ${waitText(wait)}` : ''}`, wait })
+      const owner = ownerReleases(r.deliverable, r.environment)
+      lines.push({ key: `${repo}@${r.deliverable}`, name: repo, at: `main → ${r.deliverable}`, reading: `${b.behind}${b.atLeast ? '+' : ''} behind${wait >= 0 ? ` · ${waitText(wait)}` : ''}${owner ? ' · waits on the Owner\'s release' : ''}`, wait, owner })
     }
   }
-  lines.sort((a, b) => b.wait - a.wait)
+  lines.sort((a, b) => Number(a.owner) - Number(b.owner) || b.wait - a.wait)
   const lacking = Object.values(unreleased).reduce((s, u) => s + (u.ok && !u.data.reason ? u.data.count ?? u.data.commits?.length ?? 0 : 0), 0)
   const atLeast = Object.values(unreleased).some(u => u.ok && u.data.complete === false)
   const stops: CiStop[] = [
     ready,
-    { key: 'main', name: 'main', value: `${lacking}${atLeast ? '+' : ''}`, note: ' commits PROD does not run yet', ...(lacking > 0 ? { tone: 'warn' as const } : {}) },
-    { key: 'stg', name: 'STG', value: `${env.stg.main} of ${env.stg.places}`, note: ' places run main' },
-    { key: 'prod', name: 'PROD', value: `${env.prod.main} of ${env.prod.places}`, note: ' places run main' },
+    { key: 'main', name: 'main', value: `${lacking}${atLeast ? '+' : ''}`, note: ' commits PROD does not run yet' },
+    { key: 'stg', name: 'STG', value: `${env.stg.main} of ${env.stg.places}`, note: ` places run main${stgNote}` },
+    { key: 'prod', name: 'PROD', value: `${env.prod.main} of ${env.prod.places}`, note: ` places run main${prodNote}` },
   ]
-  const longest = lines.find(l => l.wait >= 0)
-  const meta = lines.length === 0 ? 'every place read runs main' : `${lines.length} place${lines.length === 1 ? '' : 's'} behind main${longest ? ` · waiting longest: ${longest.name} on ${longest.at.replace('main → ', '')}, ${waitText(longest.wait)}` : ''}`
-  return { stops, lines: lines.slice(0, FLOW_LINES).map(({ wait: _w, ...l }) => l), more: Math.max(0, lines.length - FLOW_LINES), meta }
+  const stuck = lines.filter(l => !l.owner)
+  const owner = lines.length - stuck.length
+  const longest = stuck.find(l => l.wait >= 0)
+  const meta = lines.length === 0
+    ? 'every place read runs main'
+    : [stuck.length ? `${stuck.length} place${stuck.length === 1 ? '' : 's'} behind main${longest ? ` · waiting longest: ${longest.name} on ${longest.at.replace('main → ', '')}, ${waitText(longest.wait)}` : ''}` : 'nothing stuck',
+       owner ? `${owner} wait${owner === 1 ? 's' : ''} on the Owner's Trade PROD release` : ''].filter(Boolean).join(' · ')
+  return { stops, lines: lines.slice(0, FLOW_LINES).map(({ wait: _w, owner: _o, ...l }) => l), more: Math.max(0, lines.length - FLOW_LINES), meta }
 }
 
 /** A test name has no spaces: a zero-width break after each word inside it (a lower-case letter or digit before a

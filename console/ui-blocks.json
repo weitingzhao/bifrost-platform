@@ -121,7 +121,11 @@
         "audit-verdicts",
         "audit-unasked",
         "audit-desk",
-        "audit-refused"
+        "audit-refused",
+        "ci-conclusion",
+        "ci-issues",
+        "ci-stuck",
+        "ci-needs-owner"
       ]
     },
     {
@@ -2042,6 +2046,134 @@
         "chart": "none",
         "size": "s"
       }
+    },
+    {
+      "id": "ci-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "name": "CI conclusion",
+      "answers": "How many changes went main → PROD in the window, how long main → PROD took against the window before, and which CI target is missed",
+      "ask": [
+        "CI 你怎么样了",
+        "这周上了多少",
+        "main 到 PROD 多久"
+      ],
+      "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
+      "url": "#brief?preset=ci",
+      "owner": "ui",
+      "line": "8-5-ci-brief",
+      "reads": [
+        "/api/v1/readings/evaluation",
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+      ],
+      "summary": {
+        "main": "commits a PROD deploy named in the window (main_to_prod_p50_seconds samples)",
+        "say": "median main → PROD against the window before, with its target",
+        "state": "watch with a missed target",
+        "exceptions": "each missed target: success, main → PROD",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "none",
+        "size": "hero"
+      }
+    },
+    {
+      "id": "ci-issues",
+      "product": "brief",
+      "kind": "block",
+      "name": "CI issues",
+      "answers": "The steps whose failed runs rose most against the window before, each with what the CI line's brief note says of it",
+      "ask": [
+        "出了什么问题",
+        "哪里变差了",
+        "在修什么"
+      ],
+      "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
+      "url": "#brief?preset=ci",
+      "owner": "ui",
+      "line": "8-5-ci-brief",
+      "reads": [
+        "/api/v1/readings/evaluation",
+        "/api/v1/artifacts?kind=brief"
+      ],
+      "summary": {
+        "main": "steps whose failed runs rose",
+        "say": "the one added most",
+        "state": "watch with any",
+        "exceptions": "the top three, each with the CI line's note on it or that it has not said why",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/artifacts?kind=brief"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "ci-stuck",
+      "product": "brief",
+      "kind": "block",
+      "name": "Stuck in delivery",
+      "answers": "Places behind main that are stuck, longest first, and where; Trade PROD waits on the Owner and is said apart",
+      "ask": [
+        "卡在哪",
+        "哪里没上去"
+      ],
+      "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
+      "url": "#brief?preset=ci",
+      "owner": "ui",
+      "line": "8-5-ci-brief",
+      "reads": [
+        "/api/v1/delivery/released",
+        "/api/v1/delivery/unreleased"
+      ],
+      "summary": {
+        "main": "places behind main, Trade PROD left out",
+        "say": "the one waiting longest",
+        "state": "watch with any",
+        "exceptions": "the three waiting longest, with the stretch they are stuck on",
+        "reads": [
+          "/api/v1/delivery/released",
+          "/api/v1/delivery/unreleased"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "ci-needs-owner",
+      "product": "brief",
+      "kind": "block",
+      "name": "CI needs you",
+      "answers": "What the CI line waits on the Owner for: its requests and questions",
+      "ask": [
+        "要我做什么",
+        "CI 等我什么"
+      ],
+      "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
+      "url": "#brief?preset=ci",
+      "owner": "ui",
+      "line": "8-5-ci-brief",
+      "reads": [
+        "/api/v1/approvals/requests",
+        "/api/v1/questions",
+        "/api/v1/catalog/seats"
+      ],
+      "summary": {
+        "main": "requests and questions from the CI line awaiting the Owner, none said as none",
+        "say": "the oldest",
+        "state": "watch with any",
+        "exceptions": "the three oldest",
+        "reads": [
+          "/api/v1/approvals/requests",
+          "/api/v1/questions",
+          "/api/v1/catalog/seats"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     }
   ],
   "presets": [
@@ -2103,6 +2235,23 @@
         "audit-desk",
         "audit-refused"
       ]
+    },
+    {
+      "id": "ci",
+      "name": "CI",
+      "answers": "How CI is doing, as a department manager reports: what reached PROD and how fast, the rhythm of deploys, what got worse and why, what is stuck, what waits on you, what merged",
+      "url": "#brief?preset=ci",
+      "owner": "ui",
+      "line": "8-5-ci-brief",
+      "blocks": [
+        "ci-conclusion",
+        "ci-rhythm",
+        "ci-issues",
+        "ci-stuck",
+        "ci-needs-owner",
+        "ci-merges"
+      ],
+      "about_line": "3-4-verify-release-ci"
     }
   ]
 }

@@ -122,10 +122,12 @@ export function sizeOf(c: CardSummary): CardSize {
 /** The card in one line of text (as=text, get_brief): the same four things the card draws. */
 export function cardText(c: CardSummary): string {
   const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
+  // The lines the page draws beside the number carry numbers too (the CI conclusion's median main → PROD).
+  const side = c.side?.length ? `\n  ${c.side.join(' · ')}` : ''
   const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
   const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
   const table = c.table ? c.table.rows.map(r => `\n  ${r.cells.map(x => (x.owed ? `not measured · ${x.text}` : x.text)).join(' | ')}`).join('') : ''
   const lines = (c.lines ?? []).map(l => `\n  ${l}`).join('')
   const owed = c.owed?.length ? `\n  not measured: ${c.owed.join('; ')}` : ''
-  return head + ex + table + lines + nm + owed
+  return head + side + ex + table + lines + nm + owed
 }

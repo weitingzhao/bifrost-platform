@@ -499,35 +499,37 @@ describe('what stands out in CI', () => {
     { name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: 'test-console' }, value: 12, prev: 8, prev_status: 'ok', unit: 'count' },
     { name: 'ci_failures', labels: { pipeline: 'bifrost-ci-infra', failed_task: 'check' }, value: 3, prev_status: 'absent', unit: 'count' },
   ] }
-  it('lists what got worse, the most first, with new failures said as new', () => {
+  // Task m_01M979QGHS (12-06): the text face carries the CI page's At a glance and Got worse from the one algorithm
+  // (ciGlance): the four measures first, then the steps whose failed runs rose, by failed runs added.
+  it('lists the glance measures, then the steps that rose, the most added first, new failures said as new', () => {
     const [b] = buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: ev } })
+    expect(b.columns).toEqual(['Where', 'Now', 'Before', 'Change', 'Target'])
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([
-      ['platform', '10m', '5m', '+100%'],
-      ['platform · test-console', '12', '8', '+4'],
-      ['infra · check', '3', '0', '+3'],
-      ['platform', '80.0%', '90.0%', '+11%'],
+      ['Success', 'not measured', 'not measured', '–', '–'],
+      ['Run time', 'not measured', 'not measured', '–', '–'],
+      ['Main → PROD', 'not measured', 'not measured', '–', '–'],
+      ['Failed runs', '15', '8 on the same steps', '+7', '–'],
+      ['platform · test-console', '12', '8', '+4', '–'],
+      ['infra · check', '3', '0', '+3', '–'],
     ])
-    expect(b.rows.map(r => r[0].sub)).toEqual(['Run time', 'Failures', 'Failures', 'Success'])
-    expect(b.rows.map(r => r[3].sub)).toEqual([undefined, '+50%', 'new', undefined])
-    expect(b.notes?.join(' ')).toContain('Thresholds: not measured')
-    expect(b.lead).toBeUndefined()
+    expect(b.rows.slice(4).map(r => r[3].sub)).toEqual(['+50%', 'new'])
+    expect(b.lead).toBe('No CI target to judge by (the CI line\'s targets are not read yet).')
   })
-  // 2026-12-04, STG walk: ranked by percentage, a step going 1→12 (+1100%) sat over one going 15→79; failures added
-  // are weighed against at least ten before.
+  // 2026-12-04, STG walk: ranked by percentage, a step going 1→12 (+1100%) sat over one going 15→79; Got worse now ranks
+  // by failed runs added alone (task m_01M979QGHS point 4).
   it('ranks many more failures over a jump from one', () => {
     const f = (step: string, prev: number, value: number) => ({ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: step }, value, prev, unit: 'count' })
     const [b] = buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: { readings: [f('lint', 1, 12), f('check', 15, 79)] } } })
-    expect(b.rows.map(r => [r[0].text, r[3].text, r[3].sub])).toEqual([['platform · check', '+64', '+427%'], ['platform · lint', '+11', '+1100%']])
-    // The page says how it ranks (Design re-walk 2026-12-04: +55% sat between +11 and +5 with no word why).
-    expect(b.notes?.join(' ')).toContain('Order: success and time by how much worse')
+    expect(b.rows.slice(4).map(r => [r[0].text, r[3].text, r[3].sub])).toEqual([['platform · check', '+64', '+427%'], ['platform · lint', '+11', '+1100%']])
+    expect(b.notes?.join(' ')).toContain('by failed runs added')
     // The text face keeps the short second lines (STG 2026-12-04: the digest showed +64 without its percentage).
-    expect(briefText(parseBriefHash('#brief?b=ci-highlights'), [b], 'head')).toContain('platform · check (Failures) | 79 | 15 | +64 (+427%)')
+    expect(briefText(parseBriefHash('#brief?b=ci-highlights'), [b], 'head')).toContain('platform · check (Failed runs) | 79 | 15 | +64 (+427%) | –')
   })
-  it('says nothing got worse, or not measured when nothing has the window before', () => {
+  it('keeps the measures when no step rose', () => {
     const better: Evaluation = { readings: [ev.readings![1]] }
-    expect(buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: better } })[0].empty).toBe('nothing got worse than the window before')
-    const fresh: Evaluation = { readings: [{ name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: 0.8, prev_status: 'absent', unit: 'ratio' }] }
-    expect(buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: fresh } })[0].empty).toBe('not measured: no CI reading has the window before to compare with')
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: better } })
+    expect(b.rows.map(r => r[0].text)).toEqual(['Success', 'Run time', 'Main → PROD', 'Failed runs'])
+    expect(b.rows[3].map(c => c.text)).toEqual(['Failed runs', '0', 'none the week before', '–', '–'])
   })
 })
 

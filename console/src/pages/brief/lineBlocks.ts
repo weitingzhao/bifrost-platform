@@ -113,7 +113,7 @@ export type LedgerEntry = {
 export type LedgerDelivery = { delivered: boolean; delivered_at?: string; why?: string }
 export type LedgerVerification = { state: 'none' | 'waiting_delivery' | 'verifying' | 'overdue' | 'met' | 'accepted' | 'short' | string; verify_due?: string; short_of?: string[] }
 
-export type LedgerStandard = { id: string; title: string; parent?: string; expected_by?: string; deferred_to?: string; verify_after?: string; reading?: { name?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
+export type LedgerStandard = { id: string; title: string; parent?: string; expected_by?: string; deferred_to?: string; verify_after?: string; reading?: { source?: string; name?: string; labels?: Record<string, string>; better?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
 
 /** GET /api/v1/agentrt/ledger/lines/{line}: one line's goal, standards, items, done items and decisions. */
 export type LedgerLine = {

@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest'
+import type { LineageResponse } from '@/api/lineage'
+import type { BriefSources, Evaluation, Reading } from '../briefCells'
+import { buildBlocks } from '../briefModel'
+import { parseBriefHash } from '../briefSpec'
+import { briefText } from '../briefText'
+import { ciGlance } from '../ciGlance'
+import { noteOn } from '../ciReport'
+
+// The CI report (preset=ci), task m_01M979QGHS in the shape the CI line sent on 12-06 (m_01M97D3T4H): the Owner asked
+// CI "how are you" and wants a department manager's report, one card a question. The numbers are PROD's evaluation
+// readout for Nov 29 – Dec 5 (read 12-06 22:40 CT), trimmed to the rows each card reads.
+
+const W = { from: '2026-11-29T06:00:00Z', to: '2026-12-06T06:00:00Z', days: 7 }
+const r = (name: string, labels: Record<string, string>, value: number | null, prev: number | null, unit: string, samples = 100, prevStatus = prev == null ? 'absent' : 'ok'): Reading =>
+  ({ name, labels, value, unit, status: value == null ? 'too_few' : 'ok', samples, prev, prev_status: prevStatus, window: W })
+
+const ev: Evaluation = {
+  window: W,
+  previous_window: { from: '2026-11-22T06:00:00Z', to: '2026-11-29T06:00:00Z', days: 7 },
+  readings: [
+    r('ci_success_ratio', { pipeline: 'all' }, 0.944, 0.968, 'ratio', 5633),
+    r('ci_success_ratio', { pipeline: 'bifrost-ci-platform' }, 0.938, 0.957, 'ratio', 3623),
+    r('ci_success_ratio', { pipeline: 'bifrost-ci-infra' }, 0.946, 0.988, 'ratio', 1654),
+    r('ci_run_p50_seconds', { pipeline: 'all' }, 245, 195, 'seconds'),
+    r('ci_queue_p50_seconds', { run_prefix: 'all' }, null, null, 'seconds', 0),
+    r('main_to_prod_p50_seconds', {}, 906.491, 924.881, 'seconds', 263),
+    r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-console' }, 92, 25, 'count'),
+    r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-api' }, 63, 11, 'count'),
+    r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-api/TestAssemblyOnlyShrinks' }, 32, 1, 'count'),
+    r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-api/TestNoNewNameIsExportedForAnotherPackagesTests' }, 24, 1, 'count'),
+    r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'reason:PipelineRunTimeout' }, 8, 10, 'count'),
+    r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'unrecorded' }, 1, null, 'count'),
+    r('ci_failures', { pipeline: 'bifrost-ci-infra', failed_task: 'check' }, 85, 7, 'count'),
+  ],
+}
+
+// Lineage as GET /api/v1/lineage gives it, read 12-06 12:00 CT: one PROD and one STG release a run, a day at 9:00 CT;
+// Dec 2 had none on PROD; the window before had one of each a day. Two merges in the last day, one branch open since Dec 4.
+const run = (env: string, i: number, n: number) => ({ lane: 'app', env, run: `${env}-${i}-${n}`, at: new Date(Date.parse('2026-11-30T15:00:00Z') + i * 86_400_000 + n * 60_000).toISOString(), deploys: true, sha: `m${i}` })
+const PROD = [3, 2, 0, 4, 1, 2, 3]
+const STG = [4, 3, 1, 5, 2, 3, 4]
+const ciLineage: LineageResponse = {
+  generated_at: '2026-12-06T18:00:00Z', since: '2026-11-22T18:00:00Z', days: 14, reachability: 'ok', threads: [], coverage: [], releases: [], errors: [],
+  graph: [{
+    repo: 'bifrost-platform', default: 'main',
+    main: [{ sha: 'g1', subject: 'one', at: '2026-12-06T10:00:00Z' }, { sha: 'g0', subject: 'two', at: '2026-12-05T20:00:00Z' }, { sha: 'm0', subject: 'old', at: '2026-11-30T12:00:00Z' }],
+    branches: [{ name: 'feat-report', status: 'open', commits: [{ sha: 'b1', subject: 'the CI report', at: '2026-12-04T18:00:00Z' }] }],
+    markers: [
+      ...PROD.flatMap((n, i) => Array.from({ length: n }, (_, k) => run('prod', i, k))),
+      ...STG.flatMap((n, i) => Array.from({ length: n }, (_, k) => run('stg', i, k))),
+      ...Array.from({ length: 7 }, (_, i) => run('prod', i - 7, 0)), ...Array.from({ length: 7 }, (_, i) => run('stg', i - 7, 0)),
+    ],
+  }],
+}
+
+const targets = [
+  { id: '3-4-verify-release-ci/S1', title: 'Main to PROD median stays low', name: 'main_to_prod_p50_seconds', labels: {}, target: 1200, better: 'lower' as const },
+  { id: '3-4-verify-release-ci/S2', title: 'Platform CI is green', name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, target: 0.95, better: 'higher' as const },
+]
+
+const src = (over: Partial<BriefSources> = {}): BriefSources => ({
+  evaluation: { ok: true, data: ev },
+  ciTargets: { ok: true, data: targets },
+  ciLineage: { ok: true, data: ciLineage },
+  ciNote: { id: 'n1', text: 'test-console fails on a flaky snapshot; fix in review. The infra check was a broken lint rule.', by: 'thread:x', at: '2026-12-06T20:00:00Z' },
+  reach: {
+    ok: true,
+    data: {
+      released: { running: [
+        { deliverable: 'trade-prod', environment: 'prod', commits: { 'bifrost-trade-api': 'a0' } },
+        { deliverable: 'platform-stg', environment: 'stg', commits: { 'bifrost-platform': 'p1' } },
+      ] },
+      unreleased: {
+        'bifrost-trade-api': { ok: true, data: { repo: 'bifrost-trade-api', main: 'a2', prod: { deliverable: 'trade-prod', commit: 'a0' }, count: 2, oldest: { commit: 'a1', waiting_seconds: 9000, entered_main_at: '2026-12-03T00:00:00Z' }, commits: [{ commit: 'a2', waiting_seconds: 60, entered_main_at: '2026-12-04T00:00:00Z' }, { commit: 'a1', waiting_seconds: 9000, entered_main_at: '2026-12-03T00:00:00Z' }] } },
+        'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', main: 'p2', count: 2, commits: [{ commit: 'p2', waiting_seconds: 7200, entered_main_at: '2026-12-06T00:00:00Z' }, { commit: 'p1', waiting_seconds: 9000, entered_main_at: '2026-12-05T22:00:00Z' }] } },
+      },
+    },
+  },
+  ownerRequests: { ok: true, data: [] },
+  ownerQuestions: { ok: true, data: [] },
+  seats: { ok: true, data: [] },
+  ...over,
+})
+
+const spec = parseBriefHash('#brief?preset=ci')
+const cards = (s: BriefSources) => Object.fromEntries(buildBlocks(spec, s).filter(b => b.card).map(b => [b.id, b.card!]))
+
+describe('CI report (preset=ci)', () => {
+  it('opens six cards in the report\'s order', () => {
+    expect(spec.cards).toEqual(['ci-conclusion', 'ci-rhythm', 'ci-issues', 'ci-stuck', 'ci-needs-owner', 'ci-merges'])
+  })
+
+  // CI line m_01M97E4F (12-06 23:02 CT, round 2): the report's one main → PROD time sits beside the number.
+  it('concludes with the changes that reached PROD, the median beside it against the week before, and a missed target', () => {
+    const c = cards(src())['ci-conclusion']
+    expect(c.main).toMatchObject({ value: '263', unit: 'changes main → PROD' })
+    expect(c.side).toEqual(['median 15m 6s main → PROD', 'target 20m', '−18s against the week before'])
+    expect(c.say).toBe('1 target missed')
+    expect(c.state).toBe('watch')
+    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Success · platform 93.8% | target 95.0% · −1.9 pts'])
+  })
+
+  // Round 2 point 3: against the window before in the sentence; a day with no PROD release only as an exception.
+  it('counts releases from the lineage against the window before and marks a day with no PROD release', () => {
+    const c = cards(src())['ci-rhythm']
+    expect(c.main).toMatchObject({ value: '15', unit: 'PROD releases', aside: '22 STG' })
+    expect(c.say).toBe('the window before: PROD 7, STG 7')
+    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Dec 2: no PROD release | STG 1', 'Nov 29: no PROD release | STG 0'])
+  })
+
+  // Round 2 point 4: the rise first, so a narrow card cuts the name and not the number.
+  it('names the steps that rose most, the rise first, each with the CI line\'s note on it or that it has said nothing', () => {
+    const c = cards(src())['ci-issues']
+    expect(c.wide).toBeUndefined()
+    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual([
+      '+106 platform · test-api (was 13), most TestAssemblyOnlyShrinks +31 | the CI line has not said why yet',
+      '+78 infra · check (was 7) | The infra check was a broken lint rule.',
+      '+67 platform · test-console (was 25) | test-console fails on a flaky snapshot; fix in review.',
+    ])
+  })
+
+  // Round 2 point 2: a Trade place (trade-stg behind 11–13 days with it) waits on the Owner's release and is not stuck.
+  it('says Trade apart as waiting on the Owner and lists only the stuck places', () => {
+    const trade = src().reach as Extract<BriefSources['reach'], { ok: true }>
+    const withStg = { ...trade.data, released: { running: [...trade.data.released.running, { deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-api': 'a0' } }] } }
+    const c = cards(src({ reach: { ok: true, data: withStg } }))['ci-stuck']
+    expect(c.main).toMatchObject({ value: '1', unit: 'place stuck' })
+    expect(c.say).toBe('the longest 2h')
+    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['bifrost-platform on platform-stg | stuck at main → STG · 1 behind · 2h'])
+    expect(c.lines).toEqual(['waiting on the Owner\'s Trade release, not stuck: trade-api'])
+  })
+
+  it('says none when nothing waits on the Owner, and counts the last day\'s merges with the oldest open branch', () => {
+    const all = cards(src())
+    expect(all['ci-needs-owner'].main.value).toBe('none')
+    expect(all['ci-merges'].main).toMatchObject({ value: '2', unit: 'commits merged to main' })
+    expect(all['ci-merges'].exceptions.map(e => e.text)).toEqual(['platform · feat-report'])
+  })
+
+  it('gives the text face the same six cards in the same order, the median with them', () => {
+    const text = briefText(spec, buildBlocks(spec, src()), 'Read now · this week')
+    const names = ['CI conclusion', 'Release rhythm', 'CI issues', 'Stuck in delivery', 'CI needs you', 'Merges in the last 24 hours']
+    const at = names.map(n => text.indexOf(`\n${n} [`))
+    expect(at.every(i => i > 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(text).toContain('263 changes main → PROD')
+    expect(text).toContain('median 15m 6s main → PROD · target 20m')
+  })
+})
+
+describe('the glance both faces share', () => {
+  it('judges a target on this window\'s value and leaves Queue out when it has none', () => {
+    const g = ciGlance(ev, spec, { ok: true, data: targets })
+    expect(g.measures.map(m => m.key)).toEqual(['success', 'time', 'prod', 'failed'])
+    expect(g.headline).toMatchObject({ tone: 'worse', strong: 'Platform success 93.8%, below its 95.0% target' })
+    expect(g.measures.find(m => m.key === 'failed')).toMatchObject({ text: '305', also: 'platform 220, was 48 · the others 85' })
+  })
+
+  it('names a run with no failed step in plain words', () => {
+    const g = ciGlance(ev, spec, undefined)
+    expect(g.worse.some(w => w.name === 'step not recorded')).toBe(true)
+    expect(g.targetsWhy).toBe('the CI line\'s targets are not read yet')
+  })
+
+  it('finds the note\'s sentence on a step or its test', () => {
+    const w = { key: 'k', where: 'platform', name: 'test-api', now: 1, before: 0, added: 1, tests: [{ name: 'TestX', now: 1, before: 0, added: 1 }] }
+    expect(noteOn({ id: 'n', text: 'First thing. TestX is flaky, fixing.', by: 'b', at: '2026-12-06T00:00:00Z' }, w)).toBe('TestX is flaky, fixing.')
+    expect(noteOn({ missing: 'no note' }, w)).toBeNull()
+  })
+})

@@ -48,22 +48,40 @@ describe('CI page', () => {
     expect(parseBriefHash('#brief?b=line-plan&line=x&part=tiles').ciPart).toBeNull()
   })
 
-  it('takes the tiles from the all-pipelines rows, Failed steps from the pipeline with the most', () => {
-    const p = ciPage(parseBriefHash(ALL), { ok: true, data: ev }, undefined, undefined)
-    const [s, t, q, f] = p.tiles
-    expect(s).toMatchObject({ value: '93.9%', sub: 'all pipelines, 4,590 runs', delta: { text: '−3.1 pts from 97.0%', tone: 'worse' } })
-    expect(t).toMatchObject({ value: '4m 10s', delta: { text: '+59s from 3m 11s', tone: 'worse' } })
-    expect(q).toMatchObject({ value: '3s', delta: { text: 'no week before to compare' } })
-    expect(f).toMatchObject({ value: '123', sub: 'platform, the most of any pipeline (the others 81)', delta: { text: '+83 from 40', tone: 'bad' } })
+  // Task m_01M979QGHS points 1–4 (12-06): Success is the pipeline the CI line set its target on with all pipelines
+  // under it, Main → PROD joins with its target, Failed runs is every pipeline's total, Queue only with a value; Got
+  // worse ranks steps by failed runs added with their tests under them.
+  const targets = { ok: true as const, data: [
+    { id: '3-4-verify-release-ci/S1', title: 's1', name: 'main_to_prod_p50_seconds', labels: {}, target: 1200, better: 'lower' as const },
+    { id: '3-4-verify-release-ci/S2', title: 's2', name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, target: 0.95, better: 'higher' as const },
+  ] }
+  it('draws the four measures with their targets, and Queue only when it has a value', () => {
+    const p = ciPage(parseBriefHash(ALL), { ok: true, data: ev }, undefined, undefined, targets)
+    expect(p.tiles.map(t => t.key)).toEqual(['success', 'time', 'prod', 'failed', 'queue'])
+    const [s, t, , f] = p.tiles
+    expect(s).toMatchObject({ label: 'Success · platform', value: '93.4%', sub: 'all pipelines 93.9% (−3.1)', delta: { text: '−2.5 pts from 95.9% · target 95.0%', tone: 'worse' }, tone: 'bad', target: { missed: true } })
+    expect(t).toMatchObject({ value: '4m 10s', delta: { text: '+59s from 3m 11s', tone: 'worse' }, sub: 'all pipelines, median · no target set' })
+    expect(f).toMatchObject({ label: 'Failed runs', value: '204', sub: 'platform 123, was 40 · the others 81' })
+    expect(p.verdict).toMatchObject({ tone: 'worse', strong: 'Platform success 93.4%, below its 95.0% target' })
+    const quiet = ciPage(parseBriefHash(ALL), { ok: true, data: { ...ev, readings: ev.readings!.filter(x => x.name !== 'ci_queue_p50_seconds' || x.labels?.run_prefix !== 'all') } }, undefined, undefined, targets)
+    expect(quiet.tiles.map(t => t.key)).toEqual(['success', 'time', 'prod', 'failed'])
   })
 
-  it('puts a test under its step and ranks what rose by failures added over at least ten', () => {
+  it('puts a test under its step and ranks what rose by failed runs added', () => {
     const p = ciPage(parseBriefHash(ALL), { ok: true, data: ev }, undefined, undefined)
     const api = p.failures.groups[0].steps.find(s => s.name === 'test-api')
     expect(api).toMatchObject({ now: 28, before: 2, tests: [{ name: 'TestAssemblyOnlyShrinks', now: 26, before: 1 }] })
     expect(p.failures.groups[0].steps.map(s => s.name)).toContain('timed out')
-    expect(p.worse.items.map(i => `${i.where}/${i.name}`)).toEqual(['infra/check', 'platform · test-api/TestAssemblyOnlyShrinks', 'platform/test-console', 'platform/test-api'])
-    expect(p.verdict.strong).toBe('Success fell on 1 of 2 pipelines')
+    expect(p.worse.items.map(i => `${i.where}/${i.name}`)).toEqual(['infra/check', 'platform/test-console', 'platform · most: TestAssemblyOnlyShrinks +25/test-api'])
+    expect(p.worse).toMatchObject({ nowLabel: 'this week', beforeLabel: 'week before' })
+  })
+
+  // Point 6: one day has no days to draw.
+  it('leaves By day and the small lines out of a one-day window', () => {
+    const p = ciPage(parseBriefHash(`${ALL}&days=1`), { ok: true, data: ev }, { ok: true, data: { window: ev.window, readings: [] } }, undefined)
+    expect(p.sections).not.toContain('trend')
+    expect(p.tiles.every(t => t.spark == null)).toBe(true)
+    expect(p.worse).toMatchObject({ nowLabel: 'last day', beforeLabel: 'day before' })
   })
 
   it('says why when the readings are not read, the raw error behind the i', () => {
@@ -86,7 +104,17 @@ describe('CI page', () => {
     }
     const f = ciPage(parseBriefHash(ALL), { ok: true, data: ev }, undefined, { ok: true, data: reach }).flow
     expect(f.stops.map(s => s.value)).toEqual([null, '2', '2 of 2', '0 of 1'])
-    expect(f.lines).toEqual([{ key: 'api@trade-prod', name: 'api', at: 'main → trade-prod', reading: '2 behind · 2h' }])
+    // Point 5: Trade PROD is the Owner's release; waiting on it is not stuck.
+    expect(f.lines).toEqual([{ key: 'api@trade-prod', name: 'api', at: 'main → trade-prod', reading: '2 behind · 2h · waits on the Owner\'s release' }])
+    expect(f.meta).toBe('nothing stuck · 1 waits on the Owner\'s Trade PROD release')
+  })
+
+  // Point 5: the ready stop reads the landing readings (I39), and the medians sit by STG and PROD.
+  it('reads the ready queue and the medians between the stops', () => {
+    const extra = [r('ready_queue_length', { repo: 'all' }, 2, 0, 'count'), r('ready_queue_oldest_seconds', { repo: 'all' }, 300, 0, 'seconds'), r('ready_to_main_p50_seconds', { repo: 'all' }, 241, 196, 'seconds'), r('main_to_stg_p50_seconds', {}, 348, 323, 'seconds'), r('main_to_prod_p50_seconds', {}, 906, 925, 'seconds'), r('stg_deploys', {}, 352, 179, 'count')]
+    const f = ciPage(parseBriefHash(ALL), { ok: true, data: { ...ev, readings: [...ev.readings!, ...extra] } }, undefined, undefined).flow
+    expect(f.stops[0]).toMatchObject({ value: '2', note: ' waiting to land · oldest 5m · ready → main 4m 1s median', tone: 'warn' })
+    expect(f.stops.map(s => s.note).slice(2)).toEqual(['not read yet · main → STG 5m 48s median, 352 deploys', 'not read yet · main → PROD 15m 6s median'])
   })
 })
 
