@@ -128,7 +128,8 @@ export function cardText(c: CardSummary): string {
   const side = c.side?.length ? `\n  ${c.side.join(' · ')}` : ''
   const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
   const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
-  const table = c.table ? c.table.rows.map(r => `\n  ${r.cells.map(x => (x.owed ? `not measured · ${x.text}` : x.text)).join(' | ')}`).join('') : ''
+  // A board's groups as the page draws them: each heading, its rows shown, its "+N more"; rows under a fold stay folded.
+  const table = c.table ? c.table.rows.filter(r => !r.under).map(r => (r.group ? `\n  [${r.group.mark ? `${r.group.mark}: ` : ''}${r.group.text}]` : `\n  ${r.cells.map(x => (x.owed ? `not measured · ${x.text}` : x.text)).join(' | ')}`)).join('') : ''
   const lines = (c.lines ?? []).map(l => `\n  ${l}`).join('')
   const owed = c.owed?.length ? `\n  not measured: ${c.owed.join('; ')}` : ''
   return head + side + ex + table + lines + nm + owed

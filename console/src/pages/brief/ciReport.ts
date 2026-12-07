@@ -8,6 +8,7 @@ import { type CiReportBlockId, ciMergesModel, ciRhythmModel, ctDayStart, spanTex
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
 import { behindOf, waitText } from './reachBlock'
+import { type BoardGroup, boardChart, boardRows } from './planCards'
 
 /*
  * The CI line's report (preset=ci; task m_01M979QGHS, its new shape from the CI line m_01M97D3T4H after the Owner asked
@@ -80,7 +81,7 @@ function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, 
     ...(prod.change ? [prod.change.text === 'same' ? `same as ${before(spec.days)}` : `${prod.change.text} against ${before(spec.days)}`] : []),
   ]
   const c = card('ci-conclusion', spec, now, {
-    main: commits == null ? { value: NOT_MEASURED, unit: '' } : { value: count(commits), unit: 'changes main → PROD', aside: span(spec.days) },
+    main: commits == null ? { value: NOT_MEASURED, unit: '' } : { value: count(commits), unit: 'changes main → PROD', aside: span(spec.days), tone: missed.length ? 'idle' : 'done' },
     say: missed.length ? `${missed.length} target${missed.length === 1 ? '' : 's'} missed` : g.measures.some(m => m.target) ? 'every target met' : (g.targetsWhy ?? 'no target set'),
     side, state: missed.length ? 'watch' : prod.text == null ? 'unmeasured' : 'clear', exceptions, href: page('glance'), size: 'hero',
   })
@@ -140,18 +141,30 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
     const c = card('ci-issues', spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: `readings not read: ${why ?? 'no answer'}`, state: 'unmeasured', href: page('worse') })
     return blockOf('ci-issues', c, src)
   }
-  const top = g.worse.slice(0, 3)
-  const exceptions: CardException[] = top.map(w => {
+  // The board's rules (8-4-cadence's Board, task m_01M97MF04N): the steps in groups by state, three rows a group, the
+  // rest under +N more, the bar and its key the groups' counts. A step that failed before and more now is worse; one that
+  // did not fail at all before is new (tones from 8-4-cadence, m_01M97MH7K7: worse doing, new todo). Flaky has no
+  // reading yet, so no group.
+  const rowOf = (w: WorseStep) => {
     const said = noteOn(note, w)
     const test = w.tests[0] ? `, most ${w.tests[0].name} +${count(w.tests[0].added)}` : ''
-    return { key: said ? 'doing' : 'idle', text: `+${count(w.added)} ${w.where} · ${w.name} (was ${count(w.before ?? 0)})${test}`, aside: said ? clip(said, 140) : 'the CI line has not said why yet', href: page('worse') }
-  })
+    return { id: `issue-${w.key}`, cells: [
+      { text: `+${count(w.added)}`, title: `${count(w.now)} failed runs, ${count(w.before ?? 0)} ${before(spec.days)}` },
+      { text: `${w.where} · ${w.name}${test}`, href: page('worse'), wrap: true },
+      { text: said ? clip(said, 140) : 'the CI line has not said why yet', wrap: true, muted: !said },
+    ] }
+  }
+  const groups: BoardGroup[] = [
+    { id: 'worse', label: 'Worse: failed more than before', mark: 'doing', rows: g.worse.filter(w => (w.before ?? 0) > 0).map(rowOf) },
+    { id: 'new', label: 'New: did not fail before', mark: 'todo', rows: g.worse.filter(w => !(w.before ?? 0)).map(rowOf) },
+  ]
+  const top = g.worse.slice(0, 3)
   const noteLine = !note ? 'the CI line\'s note: not read yet' : 'missing' in note ? `the CI line's note: ${note.missing}` : `the CI line's note, ${DAY.format(new Date(note.at))}: ${clip(note.text.replace(/\s+/g, ' '), 200)}`
   const c = card('ci-issues', spec, now, {
-    main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step worse' : 'steps worse', aside: `than ${before(spec.days)}` },
+    main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step worse' : 'steps worse', aside: `than ${before(spec.days)}`, tone: g.worse.length ? 'doing' : 'done' },
     say: top.length ? `most added: ${top[0].where} ${top[0].name} +${count(top[0].added)}` : `no step failed more than ${before(spec.days)}`,
-    state: top.length ? 'watch' : 'clear', exceptions, href: page('worse'), lines: [noteLine],
-    ...(top.length ? {} : { zero: true }),
+    state: top.length ? 'watch' : 'clear', href: page('worse'), lines: [noteLine],
+    ...(top.length ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Added', 'Step', 'Why'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
   })
   return blockOf('ci-issues', c, src, top.map(w => [{ text: `${w.where} · ${w.name}` }, { text: `+${w.added}` }]))
 }
@@ -168,6 +181,9 @@ export function shipsRepo(deliverable: string, repo: string): boolean {
   const stem = deliverable.replace(/-(dev|stg|prod)$/, '')
   return stem === 'trade' ? repo.startsWith('bifrost-trade-') && repo !== 'bifrost-trade-infra' : repo.replace(/^bifrost-/, '').endsWith(stem)
 }
+
+/** A place waiting this long on its next step is past the stuck threshold. */
+const STUCK_SECONDS = 86_400
 
 function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   const sourceText = 'what each environment runs against main (GET /api/v1/delivery/released, /unreleased)'
@@ -191,15 +207,27 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   }
   const stuckOnes = places.filter(p => !p.owner).sort((a, b) => b.wait - a.wait)
   const owner = places.filter(p => p.owner)
-  const exceptions: CardException[] = stuckOnes.slice(0, 3).map(p => ({
-    key: p.wait >= 86_400 ? 'idle' : 'waiting', text: `${p.repo} on ${p.deliverable}`, aside: `stuck at main → ${p.env.toUpperCase()} · ${p.behind} behind${p.wait >= 0 ? ` · ${waitText(p.wait)}` : ''}`, href: '#brief?b=services-reach',
-  }))
+  // The board's rules (task m_01M97MF04N): grouped by the segment a place is stuck at, Trade's waiting on the Owner as
+  // its own group; three rows a group, the rest under +N more.
+  const over = (p: (typeof places)[number]) => p.wait >= STUCK_SECONDS
+  const rowOf = (p: (typeof places)[number]) => ({ id: `stuck-${p.deliverable}-${p.repo}`, cells: [
+    { text: p.repo.replace(/^bifrost-/, ''), title: p.repo, wrap: true },
+    { text: p.deliverable },
+    { text: `${p.behind} behind${p.wait >= 0 ? ` · ${waitText(p.wait)}` : ''}` },
+  ] })
+  // A segment past the threshold (a place waiting a day or more) is idle, under it doing (8-4-cadence, m_01M97MH7K7).
+  const segment = (id: string, label: string, xs: typeof places): BoardGroup => ({ id, label, mark: xs.some(over) ? 'idle' : 'doing', rows: xs.map(rowOf) })
+  const groups: BoardGroup[] = [
+    segment('stg', 'main → STG', stuckOnes.filter(p => p.env !== 'prod')),
+    segment('prod', 'STG → PROD', stuckOnes.filter(p => p.env === 'prod')),
+    { id: 'owner', label: "Waiting on the Owner's Trade release", mark: 'waiting', rows: [...owner].sort((x, y) => y.wait - x.wait).map(rowOf) },
+  ]
+  const any = places.length > 0
   const c = card('ci-stuck', spec, now, {
-    main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck' },
-    say: stuckOnes.length ? `the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : 'every place but Trade\'s runs main',
-    state: stuckOnes.length ? 'watch' : 'clear', exceptions, href: '#brief?b=services-reach',
-    ...(owner.length ? { lines: [`waiting on the Owner's Trade release, not stuck: ${[...new Set(owner.map(p => p.repo.replace(/^bifrost-/, '')))].join(', ')}`] } : {}),
-    ...(stuckOnes.length ? {} : { zero: true }),
+    main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck', tone: stuckOnes.some(over) ? 'idle' : stuckOnes.length ? 'doing' : 'done' },
+    say: `${stuckOnes.length ? `the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : 'every place but Trade\'s runs main'}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
+    state: stuckOnes.length ? 'watch' : 'clear', href: '#brief?b=services-reach',
+    ...(any ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Repository', 'Place', 'Behind'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
   })
   return blockOf('ci-stuck', c, sourceText, stuckOnes.map(p => [{ text: `${p.repo} on ${p.deliverable}` }, { text: `${p.behind} behind` }]))
 }
@@ -210,7 +238,7 @@ function needsOwner(spec: BriefSpec, src: BriefSources, now: number): Block {
   const unread = !src.ownerRequests?.ok || !src.ownerQuestions?.ok || !src.seats?.ok
   const n = b.rows.length
   const c = card('ci-needs-owner', spec, now, {
-    main: { value: unread && n === 0 ? NOT_MEASURED : n === 0 ? 'none' : count(n), unit: n === 0 ? '' : n === 1 ? 'waits on you' : 'wait on you' },
+    main: { value: unread && n === 0 ? NOT_MEASURED : n === 0 ? 'none' : count(n), unit: n === 0 ? '' : n === 1 ? 'waits on you' : 'wait on you', ...(unread && n === 0 ? {} : { tone: n ? 'you' as const : 'done' as const }) },
     say: unread && n === 0 ? (b.empty ?? 'requests or questions not read') : n === 0 ? `nothing from ${CI_LINE} waits on you` : `oldest: ${b.rows[0][0].text}`,
     state: unread && n === 0 ? 'unmeasured' : n ? 'watch' : 'clear',
     exceptions: b.rows.slice(0, 3).map(r => ({ key: 'you', text: r[0].text, aside: r[2]?.text ?? '', href: `#brief?b=needs-owner&line=${CI_LINE}` })),

@@ -111,26 +111,45 @@ describe('CI report (preset=ci)', () => {
     expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.label)).toEqual(['Nov 29', '30', 'Dec 1', '2', '3', '4', '5'])
   })
 
-  // Round 2 point 4: the rise first, so a narrow card cuts the name and not the number.
-  it('names the steps that rose most, the rise first, each with the CI line\'s note on it or that it has said nothing', () => {
+  // Task m_01M97MF04N (8-4-cadence's board rules; tones m_01M97MH7K7): the steps in groups, worse (doing) and new
+  // (todo), three rows a group, the rise first, each with the CI line's note on it or that it has said nothing.
+  const rowsOf = (c: { table?: { rows: { cells: { text: string }[]; under?: string; group?: { text: string; mark?: string } }[] } }) =>
+    c.table!.rows.filter(r => !r.under).map(r => (r.group ? `[${r.group.mark ?? ''} ${r.group.text}]` : r.cells.map(x => x.text).join(' | ')))
+  it('groups the steps that rose into worse and new, each with the CI line\'s note on it or that it has said nothing', () => {
     const c = cards(src())['ci-issues']
+    expect(c.main).toMatchObject({ value: '4', tone: 'doing' })
     expect(c.wide).toBeUndefined()
-    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual([
-      '+106 platform · test-api (was 13), most TestAssemblyOnlyShrinks +31 | the CI line has not said why yet',
-      '+78 infra · check (was 7) | The infra check was a broken lint rule.',
-      '+67 platform · test-console (was 25) | test-console fails on a flaky snapshot; fix in review.',
+    expect(rowsOf(c)).toEqual([
+      '[doing Worse: failed more than before · 3]',
+      '+106 | platform · test-api, most TestAssemblyOnlyShrinks +31 | the CI line has not said why yet',
+      '+78 | infra · check | The infra check was a broken lint rule.',
+      '+67 | platform · test-console | test-console fails on a flaky snapshot; fix in review.',
+      '[todo New: did not fail before · 1]',
+      '+1 | platform · step not recorded | the CI line has not said why yet',
     ])
+    expect(c.legend?.map(p => `${p.key} ${p.label} ${p.value}`)).toEqual(['doing Worse 3', 'todo New 1'])
   })
 
-  // Round 2 point 2: a Trade place (trade-stg behind 11–13 days with it) waits on the Owner's release and is not stuck.
-  it('says Trade apart as waiting on the Owner and lists only the stuck places', () => {
+  // Round 2 point 2, round 3 and task m_01M97MF04N: a Trade place (trade-stg behind with it) waits on the Owner's
+  // release, its own group (waiting), never stuck; the stuck ones by segment, doing under a day, idle past it.
+  it('groups the stuck places by segment and Trade apart as waiting on the Owner', () => {
     const trade = src().reach as Extract<BriefSources['reach'], { ok: true }>
     const withStg = { ...trade.data, released: { running: [...trade.data.released.running, { deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-api': 'a0' } }] } }
     const c = cards(src({ reach: { ok: true, data: withStg } }))['ci-stuck']
-    expect(c.main).toMatchObject({ value: '1', unit: 'place stuck' })
-    expect(c.say).toBe('the longest 2h')
-    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['bifrost-platform on platform-stg | stuck at main → STG · 1 behind · 2h'])
-    expect(c.lines).toEqual(['waiting on the Owner\'s Trade release, not stuck: trade-api'])
+    expect(c.main).toMatchObject({ value: '1', unit: 'place stuck', tone: 'doing' })
+    expect(c.say).toBe('the longest 2h · 2 wait on the Owner\'s Trade release, not stuck')
+    expect(rowsOf(c)).toEqual([
+      '[doing main → STG · 1]',
+      'platform | platform-stg | 1 behind · 2h',
+      '[waiting Waiting on the Owner\'s Trade release · 2]',
+      'trade-api | trade-prod | 2 behind · 2h 30m',
+      'trade-api | trade-stg | 2 behind · 2h 30m',
+    ])
+  })
+
+  it('tones the Owner\'s card you when something waits on him, done when nothing does', () => {
+    expect(cards(src())['ci-needs-owner'].main.tone).toBe('done')
+    expect(cards(src())['ci-conclusion'].main.tone).toBe('idle')
   })
 
   it('says none when nothing waits on the Owner, and counts the last day\'s merges with the oldest open branch', () => {
@@ -148,6 +167,8 @@ describe('CI report (preset=ci)', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(text).toContain('263 changes main → PROD')
     expect(text).toContain('median 15m 6s main → PROD · target 20m')
+    // The text face groups as the page does (task m_01M97MF04N).
+    expect(text).toContain('  [doing: Worse: failed more than before · 3]\n  +106 | platform · test-api')
   })
 })
 
