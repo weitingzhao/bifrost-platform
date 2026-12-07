@@ -26,8 +26,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "blocks": [
         "ci-glance",
         "ci-worse",
@@ -154,8 +154,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=glance",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_success_ratio",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -179,8 +179,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=worse",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_success_ratio",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -207,8 +207,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=pipelines",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_success_ratio",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -233,8 +233,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_success_ratio",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -261,8 +261,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=flow",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/delivery/released",
         "/api/v1/delivery/unreleased"
@@ -288,8 +288,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=failures",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_failures"
       ],
@@ -1289,8 +1289,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_success_ratio",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -1314,8 +1314,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-runs",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_success_ratio"
       ],
@@ -1338,8 +1338,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-duration",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds"
       ],
@@ -1362,8 +1362,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-queue",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds"
       ],
@@ -1383,8 +1383,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-failures",
-      "owner": "verification",
-      "line": "3-4-verify-release-ci",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation?name=ci_failures"
       ],
