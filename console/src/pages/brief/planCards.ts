@@ -12,12 +12,13 @@ import { IDLE_LABEL } from './teamIdle'
 import { agoMinutes } from './lineBlocks'
 import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, RoundDelivery } from './planView'
 import type { PlanOrder } from './briefSpec'
+import type { Mark } from './cards/cardTypes'
 import { owedObservations } from './owedBlocks'
 import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, toneOf, waitHead } from './closeWords'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
-  'plan-depends', 'plan-debt', 'plan-note', 'plan-needs-you', 'plan-unanswered', 'plan-decisions',
+  'plan-depends', 'plan-debt', 'plan-note', 'plan-needs-you', 'plan-unanswered', 'plan-decisions', 'plan-goals', 'plan-verify',
 )
 export type PlanCardId = (typeof PLAN_CARD_BLOCKS)[number]
 
@@ -39,6 +40,8 @@ export const FULL_FORM: Record<PlanCardId, PlanSectionId[]> = {
   'plan-needs-you': ['needs-you'],
   'plan-unanswered': ['now'],
   'plan-decisions': ['decisions'],
+  'plan-goals': ['goal'],
+  'plan-verify': ['verifying'],
 }
 
 const SHORT_WORD: Record<CardState, string> = { you: 'you', idle: 'still', waiting: 'others', doing: 'doing', todo: 'new', done: 'done' }
@@ -420,11 +423,23 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         ...s.rows.map(r => ({ id: `${s.id}-${r.id}`, cells: cellsOf(r) })),
       ])
     })() : [...going].sort(cmp[order]).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) }))
-    const tableRows: NonNullable<CardSummary['table']>['rows'] = [
+    // By urgency (the default), the board's groups (BOARD_RULES): in progress, waiting on others, not started (the queue),
+    // and on PROD folded; each in its state colour, three rows shown, the rest under +N more.
+    const stageOf = (r: Row): 'doing' | 'waiting' | 'todo' => (r.d.text.startsWith('waits on') ? 'waiting' : r.d.rank >= 2 ? 'doing' : 'todo')
+    const boardGroups: BoardGroup[] = [
+      { id: 'doing', label: 'In progress', mark: 'doing', rows: going.filter(r => stageOf(r) === 'doing').sort(cmp.urgency).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) })) },
+      { id: 'waiting', label: 'Waiting on others', mark: 'waiting', rows: going.filter(r => stageOf(r) === 'waiting').sort(cmp.urgency).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) })) },
+      { id: 'todo', label: 'Not started', mark: 'todo', rows: going.filter(r => stageOf(r) === 'todo').sort(cmp.due).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) })) },
+      { id: 'on-prod', label: 'On PROD', mark: 'done', fold: true, rows: onProd.map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) })) },
+    ]
+    const byBoard = order === 'urgency' && !past
+    const tableRows: NonNullable<CardSummary['table']>['rows'] = byBoard ? boardRows(boardGroups) : [
       ...goingRows,
       ...(onProd.length ? [{ id: 'g-on-prod', cells: [], group: { text: `On PROD · ${onProd.length}`, fold: true, title: 'every commit of these items is on PROD; counted in the number above' } }] : []),
       ...onProd.map(r => ({ id: `i-${r.id}`, cells: cellsOf(r), under: 'g-on-prod' })),
     ]
+    const lateN = going.filter(r => r.until && Date.parse(r.until) < ctx.now).length
+    const deliveredTone: Mark = counted && nd === n ? 'done' : lateN ? 'you' : 'doing'
     const start = past?.started ?? cl.started ?? null
     const end = past?.ended ?? cl.expectedClose ?? null
     return card('plan-conclusion', {
@@ -433,17 +448,18 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       // The rollup's numbers only (I41): while it reads items not read yet, the page says reading and draws no number
       // lower than the settled one (PROD 12-06 19:53 CT: 4 of 6, then 5, then 6 of 6 within two minutes of a release).
       main: L?.unread ? { value: 'reading', unit: `on PROD: ${L.unread} item${L.unread === 1 ? '' : 's'} not read yet` }
-        : counted ? { value: `${nd} of ${n}`, unit: 'on PROD', ...(L?.pct != null ? { pct: `${Math.round(L.pct)}%` } : {}), ...(past && L?.left.length ? { aside: `${L.left.length} left undelivered` } : {}) }
+        : counted ? { value: `${nd} of ${n}`, unit: 'on PROD', tone: deliveredTone, ...(L?.pct != null ? { pct: `${Math.round(L.pct)}%` } : {}), ...(past && L?.left.length ? { aside: `${L.left.length} left undelivered` } : {}) }
         : { value: 'not measured', unit: 'on PROD: the round serves no rollup' },
       say: `${round}${past ? ` ended${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${counted ? `${nd} of ${n} items on PROD` : 'delivery not measured'}`,
-      link: { text: 'verify ›', href: `#brief?preset=verify&line=${encodeURIComponent(ctx.line)}`, title: 'of the items on PROD, how many hold once live: the verify page' },
       side: [
         ...(past ? [past.ended ? `${round} ended ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it ended is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
         ...conditions.filter(c => c.deferredTo).map(c => `${c.id} goes to ${c.deferredTo!.slice(c.deferredTo!.lastIndexOf('/') + 1)}`),
       ],
       owed: cl.expectedClose || past ? [] : ['round.expected_close'],
       chart: null,
-      ...(start && end ? { beside: { kind: 'span' as const, start, end, now: ctx.now, marks: items.filter(r => r.until && !r.d.delivered).map(r => ({ at: r.until!, key: 'todo' as CardState, title: `${r.id} ${r.d.text} · until ${TIME_CT.format(new Date(r.until!))} CT` })) } } : {}),
+      // The colour key of its groups beside the number (BOARD_RULES), on PROD counted from the rollup's rows as listed.
+      ...(byBoard ? { legend: boardChart(boardGroups).legend, keyFirst: true } : {}),
+      ...(start && end ? { beside: { kind: 'span' as const, start, end, now: ctx.now, marks: items.filter(r => r.until && !r.d.delivered).map(r => ({ at: r.until!, key: stageOf(r) as CardState, title: `${r.id} ${r.d.text} · until ${TIME_CT.format(new Date(r.until!))} CT` })) } } : {}),
       table: {
         columns: ['', 'Item', 'State', 'Until'], rows: tableRows,
         legend: { note: DELIVERY_RULE, groups: [{ head: 'Delivered', words: DELIVERY_WORDS }], fold: true },
@@ -453,28 +469,9 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     })
   }
 
-  const goalTable = (): NonNullable<CardSummary['table']> => {
-    const cellsOf = (g: (typeof v.goalRows)[number]): CardTableCell[] => [
-      { text: `${g.id} ${clip(shortTitle(g.title), 40)}`, title: `${g.id} ${g.title}`, wrap: true, ...(g.href ? { href: g.href } : {}) },
-      // Each goal by delivery, as its rollup counts it (I37).
-      ...((dl => [
-        { text: dl?.pct != null ? `${Math.round(dl.pct)}%` : '–', title: dl ? `${dl.n} of ${dl.of} delivered` : 'the ledger serves no delivery for this goal' },
-        { text: dl ? `${dl.n} of ${dl.of} delivered` : 'not measured', wrap: true, ...(dl?.left.length ? { title: `not delivered: ${dl.left.map(shortId).join(', ')}` } : {}) },
-      ])(g.bar.delivered ?? null) as CardTableCell[]),
-      { text: g.round ?? '–', ...(g.round ? {} : { muted: true }) },
-    ]
-    const closed = v.goalRows.filter(g => g.closed)
-    return {
-      columns: ['Goal', 'Delivered', 'Items', 'Round'],
-      layout: 'goals',
-      rows: [
-        ...v.goalRows.filter(g => !g.closed).map(g => ({ id: `goal-${g.id}`, cells: cellsOf(g) })),
-        ...(closed.length ? [{ id: 'g-goals-closed', cells: [], group: { text: `${closed.length} goal${closed.length === 1 ? '' : 's'} closed`, fold: true, title: 'every round serving it is past and nothing under it is open (the ledger computes it), or its line put it away' } }] : []),
-        ...closed.map(g => ({ id: `goal-${g.id}`, cells: cellsOf(g), under: 'g-goals-closed' })),
-        ...leftRows(),
-      ],
-    }
-  }
+  // Whole line: the items not delivered, folded, each with its title and where it stopped (task m_01M96ZKZWB). Goals
+  // are not drawn here: they and rounds are kept apart and have their own block, Goals (Owner 12-06).
+  const leftTable = (): NonNullable<CardSummary['table']> => ({ columns: ['Item', '', 'State', 'Until'], layout: 'goals', rows: leftRows() })
 
   /** The rollup's left_ids as folded rows: the item and its title, where it stopped (delivery.why), its until; the
    *  ledger's words only (task m_01M96ZKZWB). An id the ledger serves no entry for says so. */
@@ -515,9 +512,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         { key: 'done', label: 'delivered', value: lineDl.n, title: `${lineDl.n} items delivered` },
         { key: 'none', label: 'not delivered', value: lineDl.left.length, title: lineDl.left.map(shortId).join(', ') || 'none' },
       ] } : null,
-      // Whole line: each open goal a row; the closed ones fold into one row (LANE-PLAN-ARCHIVE-FOLD), as the ledger reads
-      // them; the items not delivered fold into one more, each with its title and where it stopped (task m_01M96ZKZWB).
-      ...(v.goalRows.length || lineDl?.left.length ? { table: goalTable() } : {}),
+      ...(lineDl?.left.length ? { table: leftTable() } : {}),
       ...notClearOf(lineDl?.left ?? []),
       // The count is the rollup's when it serves one: the page's own list leaves out what past rounds took in from other lines.
       foot: [lineDl ? `${lineDl.of} items in the ledger's rollup` : `${total} items = ${total - others} this line + ${others} other lines`, `measured by the system ${measuredN} of ${measuredOf} open`],
@@ -542,17 +537,27 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       // The round closes on delivery alone (ready_to_close, I37): how many of its items are delivered and how many left.
       const rl = v.now?.closing.ledger
       const closeLine = rl?.ready ? 'all on PROD · ready to close' : rl && rl.total != null && rl.delivered != null ? `closes when ${rl.total} of ${rl.total} on PROD · ${rl.total - rl.delivered} left` : null
+      // The board's groups (BOARD_RULES), in the order a row is pushed: what nobody can move first, then what is late,
+      // then what comes due, then what sits idle (Owner 12-06: grouped, coloured, a key, three rows a group).
+      const GROUPS: { id: string; cases: PushRow['case'][]; label: string; mark: CardState }[] = [
+        { id: 'waits', cases: ['cycle', 'unowned'], label: 'Wait cycle or unowned', mark: 'waiting' },
+        { id: 'late', cases: ['past', 'stuck'], label: 'Late: past its until or stuck', mark: 'you' },
+        { id: 'due', cases: ['due'], label: 'Due within a day', mark: 'doing' },
+        { id: 'idle', cases: ['idle'], label: 'Nobody moving', mark: 'idle' },
+      ]
+      const rowOf = (p: PushRow): BoardRow => ({ id: `push-${p.id}`, cells: [
+        { text: `${p.id} ${shortTitle(p.title)}`, title: p.title, href: p.href, wrap: true },
+        { text: p.why, wrap: true, muted: true },
+        { text: p.who, title: `ask ${p.who}` },
+      ] })
+      const groups = GROUPS.map(g => ({ ...g, rows: push.filter(p => g.cases.includes(p.case)).map(rowOf) }))
+      const late = groups[1]!.rows.length
       return card('plan-push-today', {
-        size: 'm', wide: true, scope: `${v.goalShown?.id ?? 'Whole line'} · now · always by urgency`,
-        main: { value: String(push.length), unit: 'to push' },
+        size: push.length ? 'hero' : 's', scope: `${v.goalShown?.id ?? 'Whole line'} · now · always by urgency`,
+        main: { value: String(push.length), unit: 'to push', tone: !push.length ? 'done' : late ? 'you' : groups[0]!.rows.length ? 'waiting' : groups[3]!.rows.length && !groups[2]!.rows.length ? 'idle' : 'doing' },
         say: `${closeLine ? `${closeLine} · ` : ''}${push.length ? cases.map(c => `${PUSH_CASE_WORD[c]} ${by(c)}`).join(' · ') : 'nothing to push'}`,
-        chart: null,
-        // The card holds three rows; the rest are counted on a fourth that opens the full list (PROD 12-06 03:13 CT,
-        // whole line: sixteen rows ran 355 px into a 156 px card).
-        exceptions: [
-          ...push.slice(0, push.length > 4 ? 3 : 4).map(p => ({ key: p.key, text: `${p.id} ${clip(shortTitle(p.title), 18)} · ${p.why}`, aside: `ask ${p.who} ›`, href: p.href })),
-          ...(push.length > 4 ? [{ key: push[3].key, text: `${push.length - 3} more to push`, aside: 'all ›', href: href('plan-push-today') }] : []),
-        ],
+        ...boardChart(groups),
+        ...(push.length ? { table: { columns: ['Item', 'Why', 'Ask'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
         // Without the wait graph the cycle and unowned cases are not measured, never 0.
         ...(v.waits ? {} : { owed: ['wait graph'] }),
         zero: push.length === 0 && v.waits != null,
@@ -728,13 +733,71 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         chart: { kind: 'line', key: n.stale ? 'idle' : 'done', text: n.stale ? 'ledger changed after it' : 'ledger unchanged since', title: n.stale ? 'The ledger changed after the note was written: it may be out of date' : 'The ledger has not changed since the note: it still holds' },
       })
     },
+    // The line's goals, one row each, apart from its rounds (Owner 12-06): abstract targets set while planning, which grow
+    // round by round beside the items and are read later to audit where the rounds got to. Nothing is counted from them
+    // and no item hangs under one. The round a goal was set in is not served yet (asked of approvals, m_01M97FCJZJ).
+    'plan-goals': () => {
+      const open = v.goals.filter(g => !g.closed), closed = v.goals.filter(g => g.closed)
+      // A goal is not a state of work, so its number stays ink; open and closed are the board's groups, closed folded.
+      const rowOf = (g: (typeof v.goals)[number]): BoardRow => ({ id: `goal-${g.id}`, cells: [
+        { text: `${g.id} ${g.title}`, title: g.title, wrap: true },
+        { text: '–', muted: true, title: 'The round the goal was set in: not served by the ledger yet' },
+        { text: '–', muted: true, title: 'Whether it was met: the audit, 8-4-cadence/I8' },
+      ] })
+      const groups: BoardGroup[] = [
+        { id: 'open', label: 'Open', mark: 'doing', rows: open.map(rowOf) },
+        { id: 'closed', label: 'Closed', mark: 'done', fold: true, rows: closed.map(rowOf) },
+      ]
+      return card('plan-goals', {
+        size: v.goals.length ? 'hero' : 's', scope: 'whole line',
+        main: { value: String(open.length), unit: open.length === 1 ? 'goal open' : 'goals open', tone: 'todo', ...(closed.length ? { aside: `${closed.length} closed` } : {}) },
+        say: v.goals.length ? 'what the line aims at, set while planning; read later to audit the rounds against' : 'the ledger keeps no goals for this line',
+        ...boardChart(groups),
+        state: v.goals.length ? 'clear' : 'unmeasured',
+        ...(v.goals.length ? { table: { columns: ['Goal', 'Set in', 'Met'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
+        owed: ['round set in', 'met (audit I8)'],
+      })
+    },
+    // The line's verifications, a block of their own beside Delivered (Owner 12-06): written while planning, concrete
+    // checks run some time after an item is live on PROD; what each checks, how and when, and the state the ledger
+    // computes. Whether a goal is met is the audit's (8-4-cadence/I8), not a verification's.
+    'plan-verify': () => {
+      const xs = v.verifications
+      if (!xs) return card('plan-verify', { size: 's', scope: 'whole line', main: { value: '–', unit: '' }, say: 'verifications not served', chart: null, state: 'unmeasured' })
+      const HOW: Record<string, string> = { reading: 'by reading', audit: 'by audit', self: 'by the line' }
+      // The ledger's states in the board's groups, the ones that want someone first; passed folds (BOARD_RULES).
+      const GROUPS: { id: string; states: string[]; label: string; mark: CardState; fold?: boolean }[] = [
+        { id: 'bad', states: ['short', 'overdue'], label: 'Short or overdue', mark: 'you' },
+        { id: 'due', states: ['verifying'], label: 'Due: waiting on the verifier', mark: 'doing' },
+        { id: 'notdue', states: ['not_due'], label: 'On PROD, not due yet', mark: 'todo' },
+        { id: 'notlive', states: ['waiting_delivery'], label: 'Not live yet', mark: 'waiting' },
+        { id: 'passed', states: ['passed'], label: 'Passed', mark: 'done', fold: true },
+      ]
+      const rowOf = (x: (typeof xs)[number]): BoardRow => ({ id: `verify-${x.id}`, cells: [
+        { text: `${x.id} ${x.title}`, title: x.title, wrap: true },
+        { text: `${x.verifies.join(', ')} · ${x.how ? HOW[x.how] ?? x.how : 'how not said'}${x.after ? ` · ${x.after} after live` : ''}`, wrap: true, muted: true, title: x.verifier ? `checked by ${x.verifier}` : undefined },
+        { text: x.due ? dayCT(x.due) : '–', title: `${x.state ?? 'not read'}${x.shortOf.length ? ` · short of ${x.shortOf.join(', ')}` : ''}${x.waitingOn.length ? ` · waits on ${x.waitingOn.join(', ')} reaching PROD` : ''}` },
+      ] })
+      const groups = GROUPS.map(g => ({ ...g, rows: xs.filter(x => g.states.includes(x.state ?? '')).map(rowOf) }))
+      const bad = groups[0]!.rows.length, passed = groups[4]!.rows.length
+      return card('plan-verify', {
+        size: xs.length ? 'hero' : 's', scope: 'whole line',
+        main: { value: String(passed), unit: `of ${xs.length} passed`, tone: bad ? 'you' : groups[1]!.rows.length ? 'doing' : 'done' },
+        say: xs.length ? `${bad} short or overdue · ${groups[1]!.rows.length} due · ${groups[2]!.rows.length} not due · ${groups[3]!.rows.length} not live` : 'the line has written no verifications',
+        ...boardChart(groups),
+        state: bad ? 'watch' : xs.length ? 'clear' : 'unmeasured',
+        ...(xs.length ? { table: { columns: ['Verification', 'Checks', 'Due'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
+        link: { text: 'audit ›', href: `#brief?preset=verify&line=${encodeURIComponent(ctx.line)}`, title: 'the audit page: every verification and its conclusion' },
+      })
+    },
     'plan-needs-you': () => card('plan-needs-you', {
       size: 's',
-      main: { value: v.tiles.waitingOnYou == null ? '–' : String(v.tiles.waitingOnYou), unit: '' },
+      main: { value: v.tiles.waitingOnYou == null ? '–' : String(v.tiles.waitingOnYou), unit: v.tiles.waitingOnYou === 1 ? 'waits on you' : v.tiles.waitingOnYou == null ? '' : 'wait on you', ...(v.tiles.waitingOnYou != null ? { tone: v.tiles.waitingOnYou ? 'you' as const : 'done' as const } : {}) },
       say: v.tiles.waitingOnYou == null ? 'cards and questions not read' : v.needsYou.length ? `${v.needsYou.length} card${v.needsYou.length === 1 ? '' : 's'} or question${v.needsYou.length === 1 ? '' : 's'} wait on you` : 'no card or question waits on you',
       chart: null,
       exceptions: v.needsYou.slice(0, 3).map(a => ({ key: 'you' as const, text: clip(a.what, 50), aside: a.waited ?? '', href: href('plan-needs-you') })),
-      zero: v.tiles.waitingOnYou === 0,
+      // Not folded into All clear at 0: every block the board's summary names stands as a widget under it, a 0 too
+      // (Owner 12-06: Needs you had a summary number and no widget).
       ...(v.tiles.waitingOnYou == null ? { state: 'unmeasured' as const } : {}),
     }),
     'plan-unanswered': () => {
@@ -776,4 +839,35 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
 /** An item's short name for a chip: the words before its first colon or dash. */
 function shortTitle(t: string): string {
   return t.split(/[:：—–(（]/)[0].trim() || t
+}
+
+/*
+ * The board's card rules (Owner 12-06), for every card that lists rows:
+ * 1. One palette of six states (card standard 4): red wants someone, yellow nobody moving, pink waiting on others,
+ *    blue being done, grey not started, green done. A card says which of its groups is which by these colours alone.
+ * 2. Rows sit in groups by state, the group that wants someone first and done last, each group headed by its dot,
+ *    name and count; never one flat list.
+ * 3. A group shows at most BOARD_GROUP_ROWS rows; the rest fold under "+N more". Done groups fold whole.
+ * 4. The bar over the table and its legend are the groups' counts in the same colours, so the legend is the key.
+ * 5. The big number takes the colour of the worst group that has rows: red, else blue, else green.
+ */
+export const BOARD_GROUP_ROWS = 3
+export type BoardRow = { id: string; cells: CardTableCell[] }
+export type BoardGroup = { id: string; label: string; mark: CardState; fold?: boolean; rows: BoardRow[] }
+
+/** The groups as table rows: a heading each, its first rows, the rest under a "+N more" fold. Empty groups are left out. */
+export function boardRows(groups: BoardGroup[]): NonNullable<CardSummary['table']>['rows'] {
+  return groups.filter(g => g.rows.length).flatMap(g => {
+    const head = { id: `g-${g.id}`, cells: [], group: { text: `${g.label} · ${g.rows.length}`, mark: g.mark, ...(g.fold ? { fold: true } : {}) } }
+    const shown = g.fold ? [] : g.rows.slice(0, BOARD_GROUP_ROWS)
+    const rest = g.fold ? g.rows : g.rows.slice(BOARD_GROUP_ROWS)
+    const under = g.fold ? head.id : `g-${g.id}-more`
+    return [head, ...shown, ...(rest.length && !g.fold ? [{ id: under, cells: [], group: { text: `+${rest.length} more`, fold: true } }] : []), ...rest.map(r => ({ ...r, under }))]
+  })
+}
+
+/** The groups' counts as one bar and its legend, in the state colours. */
+export function boardChart(groups: BoardGroup[]): Pick<CardSummary, 'chart' | 'legend' | 'keyFirst'> {
+  const parts: ChartPart[] = groups.map(g => ({ key: g.mark, label: g.label.split(':')[0]!, value: g.rows.length, title: `${g.label}: ${g.rows.length}` }))
+  return parts.some(p => p.value) ? { chart: { kind: 'segments', parts: parts.filter(p => p.value) }, legend: parts, keyFirst: true } : { chart: null }
 }

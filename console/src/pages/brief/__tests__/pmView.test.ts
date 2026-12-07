@@ -76,6 +76,8 @@ const scope = { days: 7, line: L, goal: 'G2', round: null }
 const cards = (ledger: LedgerLine, round: string | null = null, structure: unknown = noWaits) =>
   planCards(view(ledger, round, structure), ['plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying'], { line: L, now: at, full: (id, group, row) => fullAddress(scope, id, group, row) })
 const byId = (cs: ReturnType<typeof cards>, id: string) => cs.find(c => c.id === id)!
+// Push today's rows (the board's groups, BOARD_RULES), in order, folded ones included: their item ids.
+const pushIds = (c: ReturnType<typeof byId>) => (c.table?.rows ?? []).filter(r => !r.group).map(r => r.id.replace(/^push-/, ''))
 
 // Task m_01M963PTXW (2026-12-06, the plan page's Delivered card): the round's items and how far each got to PROD, one
 // row per item however many standards it moves, delivery words only, a ✓ or an empty box. The main number counts items
@@ -85,12 +87,12 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
   const c = () => byId(cards(base(served())), 'plan-conclusion')
   it('lists every item of the round once, not on PROD first: I12, I21 (moves no standard), then I13 folded on PROD', () => {
     expect(c().name).toBe('Delivered')
-    expect(c().table!.rows.map(r => r.id)).toEqual(['i-I12', 'i-I21', 'g-on-prod', 'i-I13'])
+    expect(c().table!.rows.map(r => r.id)).toEqual(['g-todo', 'i-I12', 'i-I21', 'g-on-prod', 'i-I13'])
     expect(c().table!.rows.find(r => r.id === 'i-I13')!.cells.map(x => x.text)).toEqual(['✓', 'I13 item I13', 'on PROD', '–'])
     expect(c().table!.rows.find(r => r.id === 'i-I12')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I12 item I12', 'not started'])
   })
   it('counts items on PROD of all, with the share beside', () => {
-    expect(c().main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
+    expect(c().main).toMatchObject({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
   })
   // CoS m_01M96N1DDY acceptance, control one: every commit live and the reading short reads delivered; whether it holds
   // once live is the audit page's.
@@ -98,7 +100,7 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     const l = base(served())
     setItem(l, 'I12', { delivery: onProd, verification: { state: 'short', short_of: ['S5 0.3 of 0.5'] }, status: 'warn', accepted_at: null })
     const k = byId(cards(l), 'plan-conclusion')
-    expect(k.main).toEqual({ value: '2 of 3', unit: 'on PROD', pct: '67%' })
+    expect(k.main).toMatchObject({ value: '2 of 3', unit: 'on PROD', pct: '67%' })
     expect(k.table!.rows.find(r => r.id === 'i-I12')!.cells[0].text).toBe('✓')
   })
   // Control two: the audit judged it reached, its commits not all live: not delivered.
@@ -114,22 +116,23 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
   it('takes the number from the round\'s rollup, not by counting its rows', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { rollup: { items_delivered: 2, items_total: 4, left_ids: [`${L}/I12`, `${L}/I21`] } })
-    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '2 of 4', unit: 'on PROD' })
+    expect(byId(cards(l), 'plan-conclusion').main).toMatchObject({ value: '2 of 4', unit: 'on PROD' })
+    expect(byId(cards(l), 'plan-conclusion').main.pct).toBeUndefined()
     Object.assign(l.rounds![1], { rollup: { items_delivered: 2, items_total: 4, percent_delivered: 50, left_ids: [`${L}/I12`, `${L}/I21`] } })
-    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '2 of 4', unit: 'on PROD', pct: '50%' })
+    expect(byId(cards(l), 'plan-conclusion').main).toMatchObject({ value: '2 of 4', unit: 'on PROD', pct: '50%' })
   })
   // I41, PROD 2026-12-06 19:53 CT: a round read 4 of 6 while the ledger had not read two items' commits yet, then 6 of 6.
   // While the rollup says items_unread > 0 the card says reading, not a number that is about to change.
   it('says reading while the round\'s rollup has items not read yet', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { rollup: { items_delivered: 1, items_total: 3, percent_delivered: 33.3, items_unread: 2, left_ids: [`${L}/I12`, `${L}/I21`] } })
-    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: 'reading', unit: 'on PROD: 2 items not read yet' })
+    expect(byId(cards(l), 'plan-conclusion').main).toMatchObject({ value: 'reading', unit: 'on PROD: 2 items not read yet' })
   })
   // Negative control: items_unread 0 reads the number.
   it('reads the number when the rollup has read every item', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { rollup: { items_delivered: 1, items_total: 3, percent_delivered: 33.3, items_unread: 0, left_ids: [`${L}/I12`, `${L}/I21`] } })
-    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
+    expect(byId(cards(l), 'plan-conclusion').main).toMatchObject({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
   })
   // Control: no rollup served, so no number is made up from the rows.
   it('says not measured when the round serves no rollup', () => {
@@ -145,7 +148,7 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, planned_start: '2026-12-07T00:00:00Z' })
     const k = byId(cards(l, 'R2'), 'plan-conclusion')
-    expect(k.main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
+    expect(k.main).toMatchObject({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
     expect(k.foot![0]).toBe('3 items in R2')
   })
   it('lists a scheduled round\'s undelivered items with where each stopped and its until', () => {
@@ -195,11 +198,12 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
   })
   // I41 (LANE-FE-NO-COUNT): the share the audit reached was divided here from accepted_at; the ledger serves no such
   // number, so the link carries none, whatever acceptance the rows show.
-  it('links to the verify page with no share counted here', () => {
+  // Board (LANE-CADENCE-BOARD): Verify is its own block, so Delivered carries no verify link.
+  it('carries no verify link and no share counted here', () => {
     const l = base(served())
     setItem(l, 'I13', { accepted_at: '2026-12-05T12:00:00Z' })
     setItem(l, 'I12', { delivery: onProd, accepted_at: null })
-    expect(byId(cards(l), 'plan-conclusion').link).toMatchObject({ text: 'verify ›', href: '#brief?preset=verify&line=10-cockpit' })
+    expect(byId(cards(l), 'plan-conclusion').link).toBeUndefined()
   })
   // PROD 5ee865f2f 12:23 CT: once I21 (moving no standard) joined the list, verify lost its number: its acceptance was
   // not carried. An item of the round that moves no standard carries its acceptance too.
@@ -210,11 +214,10 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     l.rounds![1].items!.push(`${L}/I22`)
     const k = byId(cards(l), 'plan-conclusion')
     expect(k.table!.rows.find(r => r.id === 'i-I22')!.cells[0].text).toBe('✓')
-    expect(k.link!.text).toBe('verify ›')
   })
   // Negative control: acceptance not served for an item on PROD, so no share is made up.
   it('writes verify with no number while the ledger serves no acceptance', () => {
-    expect(c().link!.text).toBe('verify ›')
+    expect(c().link).toBeUndefined()
   })
   it('counts an item moving two standards once', () => {
     const l = base(served())
@@ -230,7 +233,7 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
   // An item of the round that moves no standard is a row like any other; only what is on PROD folds (LANE-PLAN-ARCHIVE-FOLD).
   it('folds only the items on PROD: the item moving no standard is a row, counted', () => {
     const t = c().table!
-    expect(t.rows.filter(r => r.group).map(r => r.id)).toEqual(['g-on-prod'])
+    expect(t.rows.filter(r => r.group).map(r => r.id)).toEqual(['g-todo', 'g-on-prod'])
     expect(t.rows.find(r => r.id === 'i-I21')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I21 item I21', 'not started'])
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [c()] }))
     expect(html).toContain('aria-expanded="false">▸ On PROD · 1</button>')
@@ -246,7 +249,7 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     for (const e of l.items!) if (e.id.endsWith('/I13')) Object.assign(e, { accepted_at: null, status: 'warn', status_reason: 'the audit concluded 部分', evidence: [{ kind: 'audit', ref: 'sha256:aa' }] })
     const k = byId(cards(l), 'plan-conclusion')
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [k] }))
-    expect(html).not.toMatch(/audit|accepted|Observations|Owed|◐|○|card-dot/)
+    expect(html).not.toMatch(/audit|accepted|Observations|Owed|◐|○/)
     const ticks = new Set(k.table!.rows.filter(r => !r.group).map(r => r.cells[0].text))
     expect([...ticks].every(t => t === '✓' || t === '☐')).toBe(true)
   })
@@ -257,8 +260,7 @@ describe('pm-view: Push today', () => {
   // overdue, is the audit page's.
   it('lists each item not delivered once: I12 due within the day, I21 nothing to push, I13 delivered left out', () => {
     const c = byId(cards(base(served())), 'plan-push-today')
-    const ids = c.exceptions.map(e => e.text.split(' ')[0])
-    expect(ids).toEqual(['I12'])
+    expect(pushIds(c)).toEqual(['I12'])
     expect(c.say).toMatch(/^closes when 3 of 3 on PROD · 2 left · /)
   })
   it('says the round is ready to close when the ledger reads every item delivered', () => {
@@ -267,33 +269,35 @@ describe('pm-view: Push today', () => {
     setItem(l, 'I21', { delivery: onProd })
     expect(byId(cards(l), 'plan-push-today').say).toMatch(/^all on PROD · ready to close/)
   })
-  // PROD 2026-12-06 03:13 CT, whole line: sixteen rows ran 355 px into a 156 px card. Three rows and a count of the rest.
-  it('keeps three rows and counts the rest on a fourth that opens the full list', () => {
+  // PROD 2026-12-06 03:13 CT, whole line: sixteen rows ran 355 px into a 156 px card. Board rule 3: three rows a
+  // group, the rest folded under "+N more", still counted.
+  it('keeps three rows a group and folds the rest under +N more', () => {
     const l = base(served())
     for (const n of [50, 51, 52, 53]) l.items!.push(item(`I${n}`, { until: '2026-12-06T12:00:00Z' }))
     const c = byId(cards(l), 'plan-push-today')
     expect(c.main.value).toBe('5')
-    expect(c.exceptions).toHaveLength(4)
-    expect(c.exceptions[3]).toMatchObject({ text: '2 more to push', aside: 'all ›' })
-    expect(c.exceptions[3].href).toContain('b=plan-push-today')
+    expect(pushIds(c)).toHaveLength(5)
+    const more = c.table!.rows.find(r => /^\+\d+ more$/.test(r.group?.text ?? ''))!
+    expect(more.group!.fold).toBe(true)
+    expect(c.table!.rows.filter(r => r.under === more.id)).toHaveLength(Number(more.group!.text.match(/\d+/)![0]))
   })
   // Negative control of the case above: shipped, not yet past its verify date, so nobody is pushed for it.
   it('does not push a shipped item before its verify date', () => {
     const ledger = base(served(false))
     for (const e of ledger.items!) if (e.id.endsWith('/I13')) e.status = 'pending'
     const c = byId(cards(ledger), 'plan-push-today')
-    expect(c.exceptions.map(e => e.text.split(' ')[0])).toEqual(['I12'])
+    expect(pushIds(c)).toEqual(['I12'])
   })
   it('folds into the strip when nothing is to push', () => {
     const ledger = base([])
     ledger.items = ledger.items!.filter(e => e.id.endsWith('/I21'))
     const empty = byId(cards(ledger), 'plan-push-today')
-    expect(empty.exceptions).toEqual([])
+    expect(pushIds(empty)).toEqual([])
     expect(sizeOf(empty)).toBe('clear')
   })
   // Negative control: a delivered item past its verify date is not pushed, whatever its reading.
   it('does not push a delivered item past its verify date', () => {
-    expect(byId(cards(base(served())), 'plan-push-today').exceptions.some(e => e.text.startsWith('I13'))).toBe(false)
+    expect(pushIds(byId(cards(base(served())), 'plan-push-today'))).not.toContain('I13')
   })
 })
 
@@ -362,8 +366,10 @@ describe('pm-view: another line\'s item in the round', () => {
 // third. The punch list of the fixture has five rows; the control is the past round R1, which has none.
 describe('pm-view: Closes when keeps every line on the card', () => {
   const html = (x: ReturnType<typeof byId>) => renderToStaticMarkup(createElement(CardGrid, { cards: [x] }))
-  it('takes a third row when the punch list has more than three rows', () => {
-    expect(html(byId(cards(base(served())), 'plan-conclusion'))).toContain('data-tall')
+  // Board: the card leads with its key and starts at two rows; it grows to fit by measuring itself in the page (Cards.tsx),
+  // so the static markup carries no fixed height.
+  it('leads with its key and sizes itself by measure', () => {
+    expect(byId(cards(base(served())), 'plan-conclusion').keyFirst).toBe(true)
   })
   // PROD 2026-12-06 02:34 CT, 10-cockpit R3: twelve rows and the legend ran 662 px into a 488 px card. A long list takes
   // more grid rows; the words fold into one line, the rule of closing stays.
@@ -371,8 +377,6 @@ describe('pm-view: Closes when keeps every line on the card', () => {
     const l = base(served())
     for (const n of [40, 41, 42, 43, 44, 45]) l.items!.push(item(`I${n}`, { standards: [`${L}/S5`] }))
     const h = html(byId(cards(l), 'plan-conclusion'))
-    expect(h).toContain('data-rows')
-    expect(h).toContain('--hero-rows:span 4')
     expect(h).toContain('data-fold')
     expect(h).toContain('class="card-tlegend-note card-tlegend-fold"')
   })
@@ -386,8 +390,8 @@ describe('pm-view: Closes when keeps every line on the card', () => {
 describe('pm-view: the wait graph', () => {
   it('pushes an item in a wait cycle and one waiting on nobody first, each once', () => {
     const c = byId(cards(base(served()), null, { wait_cycles: [[`${L}/I21`, '11-station/I52']], seat_wait_pairs: [], waits_unowned: { count: 1, ids: [`${L}/I12`] } }), 'plan-push-today')
-    expect(c.exceptions.map(e => e.text.split(' ')[0])).toEqual(['I21', 'I12'])
-    expect(c.exceptions[0].text).toContain('wait cycle I21 → I52')
+    expect(pushIds(c)).toEqual(['I21', 'I12'])
+    expect(c.table!.rows[0].group!.text).toBe('Wait cycle or unowned · 2')
     expect(c.say).toContain('wait cycles 1 · unowned waits 1')
   })
   it('says the wait graph is not measured when the all-lines ledger was not read, and does not fold', () => {
@@ -482,7 +486,7 @@ describe('pm-view: Delivered for a past round', () => {
     expect(c.name).toBe('Delivered')
     expect(c.table!.rows.map(r => r.id)).toEqual(['g-on-prod', 'i-I9'])
     expect(c.side!.join(' ')).toContain('R1 ended')
-    expect(c.main).toEqual({ value: '1 of 1', unit: 'on PROD', pct: '100%' })
+    expect(c.main).toMatchObject({ value: '1 of 1', unit: 'on PROD', pct: '100%' })
     expect(c.say).not.toContain('ticked')
   })
 })
@@ -513,7 +517,7 @@ describe('pm-view: a past round ended, and where its undelivered items went', ()
     expect(k.side!.join(' ')).toContain('R1 ended Dec 5, 3:28 AM CT')
   })
   it('counts the items the round kept, and says how many left undelivered', () => {
-    expect(c().main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%', aside: '2 left undelivered' })
+    expect(c().main).toMatchObject({ value: '1 of 3', unit: 'on PROD', pct: '33%', aside: '2 left undelivered' })
   })
   it('writes where each undelivered item went, as its stay reads', () => {
     expect(state('I33').text).toBe('not started · left open')
@@ -808,9 +812,9 @@ describe('pm-view: Delivered under due and who', () => {
   it('groups by whom each waits on under who, the line\'s own last', () => {
     expect(groupsOf('who')).toEqual(['8-3-metrics', `${L} · not waiting`])
   })
-  // Control (task m_01M963PTXW): urgency lists the items with no heads.
-  it('draws no group heads under urgency', () => {
-    expect(groupsOf('urgency')).toEqual([])
+  // Board (BOARD_RULES 2): urgency groups by state too, never one flat list.
+  it('groups by state under urgency', () => {
+    expect(groupsOf('urgency')[0]).toBe('Not started · 4')
   })
 })
 
@@ -851,7 +855,8 @@ describe('pm-view: done apart from going on', () => {
   it('puts the past round under Earlier (1) and keeps the round going on and Next as pills', () => {
     const html = scopeHtml(base(served()), '#brief?preset=plan&line=10-cockpit&goal=G2')
     expect(html).toContain('Earlier (1) ▾</summary>')
-    expect(html).toContain('href="#brief?preset=plan&amp;line=10-cockpit&amp;goal=G2&amp;round=R1"')
+    // Board: rounds are picked without a goal (goals have their own block), so the pill names no goal.
+    expect(html).toContain('href="#brief?preset=plan&amp;line=10-cockpit&amp;round=R1"')
     expect(html).toMatch(/aria-label="Round">.*<\/summary>.*R2 now/)
   })
   it('marks Earlier when the picked round is inside it', () => {
@@ -862,40 +867,32 @@ describe('pm-view: done apart from going on', () => {
     const html = scopeHtml(base(served()), '#brief?preset=plan&line=10-cockpit&goal=G2')
     expect(html).not.toMatch(/aria-label="Earlier goals/)
   })
-  it('puts a goal the ledger reads closed under Earlier, not as a pill', () => {
+  // Board: goals left the scope bar for their own block, closed ones folded there; the bar draws no goal pill at all.
+  it('draws no goal pill, closed or open, on the scope bar', () => {
     const l = base(served())
     l.goals!.push({ id: `${L}/G1`, title: 'one', closed: true } as never)
     const html = scopeHtml(l, '#brief?preset=plan&line=10-cockpit&goal=G2')
-    expect(html).toContain('aria-label="Earlier goals: 1"')
-    expect(html).not.toMatch(/<a href="[^"]*goal=G1[^"]*" title="one">G1<\/a>/)
+    expect(html).not.toContain('Earlier goals')
+    expect(html).not.toMatch(/>G1<\/a>/)
   })
   const whole = (l: LedgerLine) => {
     const b = linePlanBlock(L, { ok: true, data: rolled(l) }, at, false, undefined, null, {}, undefined, { unanswered: { ok: true, data: { letters: [] } }, lines: { ok: true, data: { structure: noWaits } } } as never)
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     return byId(planCards(b.plan, ['plan-conclusion'], { line: L, now: at, full: (id, group, row) => fullAddress({ ...scope, goal: null }, id, group, row) }), 'plan-conclusion')
   }
-  it('folds the whole line\'s closed goals into one row and keeps the open ones', () => {
+  // Board: the whole line's Delivered reads the round going on (its rows, no goal rows); goals have their own block.
+  it('draws no goal rows in the whole line\'s Delivered', () => {
     const l = base(served())
     l.goals!.push({ id: `${L}/G1`, title: 'one', closed: true } as never)
-    const t = whole(l).table!
-    expect(t.rows.filter(r => !r.under).map(r => r.id)).toEqual(['goal-G2', 'g-goals-closed', 'g-left'])
-    expect(t.rows.find(r => r.id === 'g-goals-closed')!.group!.text).toBe('1 goal closed')
-    expect(t.rows.find(r => r.id === 'goal-G1')!.under).toBe('g-goals-closed')
-  })
-  // PROD 12-06 13:55 CT: the goal table took the tick list's widths (Goal 22 px, its name cut to "G…").
-  it('draws the goal table in its own widths', () => expect(whole(base(served())).table!.layout).toBe('goals'))
-  // PROD 12-06 15:00 CT, 390 px: the goal's name was cut; it wraps.
-  it('wraps the goal\'s name', () => expect(whole(base(served())).table!.rows[0].cells[0].wrap).toBe(true))
-  // PROD 12-06 15:20 CT, 1280 px: "9 items being read after a release" was cut in the Items column; it wraps.
-  it('wraps what the goal\'s items are doing', () => expect(whole(base(served())).table!.rows[0].cells[2].wrap).toBe(true))
-  // Negative control: with no goal closed, the whole line draws no closed row.
-  it('draws no closed row when no goal is closed', () => {
-    expect(whole(base(served())).table!.rows.filter(r => !r.id.includes('left')).map(r => r.id)).toEqual(['goal-G2'])
+    expect(whole(l).table!.rows.some(r => r.id.startsWith('goal-') || r.id === 'g-goals-closed')).toBe(false)
   })
   // Task m_01M96ZKZWB: the whole line said "not delivered: I12, I21" with no titles; they fold under the goals, each
   // with its title and where it stopped, as the ledger serves them.
-  it('folds the whole line\'s undelivered items under the goals with titles and where each stopped', () => {
+  // Board: with a round going on the whole line reads that round; the line's own rollup and its undelivered rows are
+  // drawn when no round is going on (the fixture's rounds taken away).
+  it('folds the whole line\'s undelivered items with titles and where each stopped', () => {
     const l = base(served())
+    l.rounds = []
     setItem(l, 'I12', { delivery: { delivered: false, why: '1 of 2 commits live: 1 on main' } })
     const t = whole(l).table!
     expect(t.rows.find(r => r.id === 'g-left')!.group!.text).toBe('Not delivered · 2')
@@ -907,12 +904,13 @@ describe('pm-view: done apart from going on', () => {
   // Negative control: nothing left undelivered, no such row.
   it('draws no undelivered row when the rollup leaves none', () => {
     const l = base(served())
+    l.rounds = []
     l.rollup = { items_delivered: 3, items_total: 3, percent_delivered: 100, left_ids: [] } as never
-    expect(whole(l).table!.rows.some(r => r.id === 'g-left')).toBe(false)
+    expect(whole(l).table?.rows.some(r => r.id === 'g-left') ?? false).toBe(false)
   })
   it('folds the items on PROD without changing the number or the share', () => {
     const r = byId(cards(base(served())), 'plan-conclusion')
-    expect(r.main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
+    expect(r.main).toMatchObject({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
     expect(r.table!.rows.filter(x => x.under === 'g-on-prod').map(x => x.id)).toEqual(['i-I13'])
   })
 })

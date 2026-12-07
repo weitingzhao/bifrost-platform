@@ -2,7 +2,7 @@
    ΔE ≥ 15 every pair, the worst colour-blind pair amber↔green 6.7, so every colour sits beside its word and segments keep
    a 2 px gap. Numbers and words stay in text ink; colour lives only in the marks. */
 .cards {
-  --cs-you: #f0685f; --cs-idle: #e5b13a; --cs-waiting: #e26fd0; --cs-doing: #4da3ff; --cs-todo: #6b7280; --cs-done: #3dd07a;
+  --cs-you: var(--state-you, #f0685f); --cs-idle: var(--state-idle, #e5b13a); --cs-waiting: var(--state-waiting, #e26fd0); --cs-doing: var(--state-doing, #4da3ff); --cs-todo: var(--state-todo, #6b7280); --cs-done: var(--state-done, #3dd07a);
   --cs-track: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
   --cs-line: color-mix(in srgb, var(--foreground) 9%, transparent);
   --cs-line-2: color-mix(in srgb, var(--foreground) 20%, transparent);
@@ -227,6 +227,10 @@
 .plan-cards { display: grid; gap: 10px; }
 .plan-cards-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .plan-cards-goal { flex: 1 1 100%; order: 9; font-size: 11.5px; color: var(--muted-foreground); line-height: 1.35; }
+/* The line's goals beside its rounds, read-only: abstract targets, not a scope. */
+.plan-cards-goals { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11.5px; }
+.plan-cards-goal-chip { padding: 1px 7px; border-radius: 10px; border: 1px dashed var(--border); color: var(--muted-foreground); cursor: default; white-space: nowrap; }
+.plan-cards-goal-chip[data-closed] { opacity: .55; text-decoration: line-through; }
 /* Phone: the goal and the round pills each take a line, so Next stays on screen (design review 12-06 B9). */
 @media (max-width: 760px) {
   .plan-cards-scope { flex: 1 1 100%; } .plan-cards-scope > nav { max-width: 100%; flex-wrap: wrap; }
@@ -352,3 +356,29 @@
   .cards .card-table[data-layout=list] th:nth-child(2), .cards .card-table[data-layout=list] td:nth-child(2) { display: table-cell; }
   .cards .card-table[data-layout=list] th:nth-child(1) { width: 52%; }
 }
+/* A card's own controls under its head (Delivered: its rounds and its order). */
+.card-tools { margin: 2px 0 10px; }
+.card-tools .plan-cards-scope { gap: 6px 10px; }
+
+/* The big number in its state colour (board card rules, Owner 12-06): green all well, yellow stalled, red wants someone. */
+.card-big[data-tone] { color: var(--foreground); }
+.card-big[data-tone=done] { color: var(--cs-done); } .card-big[data-tone=you] { color: var(--cs-you); } .card-big[data-tone=idle] { color: var(--cs-idle); }
+.card-big[data-tone=waiting] { color: var(--cs-waiting); }
+/* doing and todo keep the ink colour: blue text reads as a link (ui-design m_01M97GNTKG); their dot and key carry the colour. */
+.card-big[data-tone=doing], .card-big[data-tone=todo] { color: var(--foreground); }
+.card-table-g .card-dot { margin-right: 6px; }
+
+/* A card's ask (the registry's words): a small ? after its name, the words in a popover under the head on a tap. */
+.card-h { position: relative; }
+.card-ask { display: inline-block; }
+.card-ask > summary { list-style: none; cursor: pointer; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--table-rule); color: var(--muted-foreground); font-size: 10px; line-height: 1; }
+.card-ask > summary::-webkit-details-marker { display: none; }
+.card-ask[open] > summary { color: var(--foreground); border-color: var(--foreground); }
+.card-ask-body { position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; max-width: min(360px, 100%); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--table-rule); background: var(--background); color: var(--foreground); font-size: 12px; font-weight: 400; white-space: normal; box-shadow: var(--brief-lift-lg); }
+.card-ask-body b { color: var(--muted-foreground); font-weight: 500; text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; margin-right: 6px; }
+
+/* The card's live time (seconds ago, countdown) in tabular figures, so it does not jitter as it ticks. */
+.card-tn { font-variant-numeric: tabular-nums; }
+
+/* One widget picked in the summary strip: it takes the whole row at every width. */
+.cards[data-one] > .card { grid-column: 1 / -1 !important; }

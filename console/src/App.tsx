@@ -4,6 +4,7 @@ import { useLoadPlatformIdentity } from '@/api/platformIdentity'
 import { useEffect, useState } from 'react'
 import { ConsolePage } from '@/pages/ConsolePage'
 import { BriefPage } from '@/pages/brief/BriefPage'
+import { BriefLobby } from '@/pages/brief/BriefLobby'
 import { isBriefHash } from '@/pages/brief/briefSpec'
 
 export function App() {
@@ -14,14 +15,19 @@ export function App() {
   // Which reads the UI engine serves here (none where no engine runs), read once; grouped reads go through it.
   useLoadEngineLive()
   // #brief opens a line's answer as blocks, without the Console's shell (pages/brief).
+  // #brief with nothing after it is the lobby: every summary page (Owner 12-07).
   const brief = useBriefHash()
-  return brief ? <BriefPage /> : <ConsolePage />
+  return brief === 'lobby' ? <BriefLobby /> : brief ? <BriefPage /> : <ConsolePage />
 }
 
-function useBriefHash(): boolean {
-  const [on, setOn] = useState(() => isBriefHash(window.location.hash))
+type BriefRoute = 'lobby' | 'page' | false
+// The lobby is #brief alone or with only the line it was opened from (#brief?line=10-cockpit).
+const briefRoute = (hash: string): BriefRoute => (/^#?brief(\?(line=[^&]*)?)?$/.test(hash) ? 'lobby' : isBriefHash(hash) ? 'page' : false)
+
+function useBriefHash(): BriefRoute {
+  const [on, setOn] = useState(() => briefRoute(window.location.hash))
   useEffect(() => {
-    const check = () => setOn(isBriefHash(window.location.hash))
+    const check = () => setOn(briefRoute(window.location.hash))
     window.addEventListener('hashchange', check)
     return () => window.removeEventListener('hashchange', check)
   }, [])

@@ -28,7 +28,7 @@ describe('brief head', () => {
     const b = plan()
     const s = parseBriefHash('#brief?preset=plan&line=5-approvals')
     const h = headParts(s, [], briefCards(s, [b], at))
-    expect(h.title).toBe('5-approvals · plan')
+    expect(h.title).toBe('5-approvals · board')
     expect(h.tags[0]!.label).toMatch(/system$/)
     expect(h.tags.some(t => t.line)).toBe(true)
     const ci = { ...b, id: 'ci-trend' as const, plan: undefined, title: 'CI by day' }
@@ -39,14 +39,14 @@ describe('brief head', () => {
 // 10-cockpit/I39 (2026-12-06): the registry carried each block's ask and no page drew it. The head's Ask row lists the
 // page's blocks with the registry's words, so a change to the registry changes the page.
 describe('Ask row', () => {
-  it('lists every card of the plan preset with its registered ask, in the cards\' order', () => {
+  // Owner 12-06: a drawn card carries its own ask in its head; the row keeps only what draws no card head.
+  it('leaves out the cards drawn with a head and keeps the ones folded into All clear, with the registry\'s words', () => {
     const s = parseBriefHash('#brief?preset=plan&line=5-approvals')
     const cards = briefCards(s, [plan()], at)!
     const h = headParts(s, [], cards)
-    const drawnFirst = [...cards.cards.filter(c => sizeOf(c) !== 'clear'), ...cards.cards.filter(c => sizeOf(c) === 'clear')]
-    expect(h.asks.map(a => a.id)).toEqual([...new Set(drawnFirst.map(c => c.id))].filter(id => UI_BLOCKS.find(b => b.id === id)?.ask.length))
+    const folded = cards.cards.filter(c => sizeOf(c) === 'clear')
+    expect(h.asks.map(a => a.id)).toEqual([...new Set(folded.map(c => c.id))].filter(id => UI_BLOCKS.find(b => b.id === id)?.ask.length))
     for (const a of h.asks) expect(a.ask).toEqual(UI_BLOCKS.find(b => b.id === a.id)!.ask)
-    expect(h.asks.length).toBeGreaterThan(0)
   })
 
   // I42 #5: on PROD Needs you was 0 and folded into the All clear row under Line's note, while the row said it first.
@@ -54,7 +54,7 @@ describe('Ask row', () => {
     const card = (id: string, over: Partial<CardSummary> = {}): CardSummary => ({ id, name: id, scope: '', at: null, every: '', main: { value: '1', unit: '' }, say: '', state: 'clear', exceptions: [], chart: null, href: '', source: 'system', size: 'm', ...over })
     const s = parseBriefHash('#brief?preset=plan&line=10-cockpit')
     const cards = { cards: [card('plan-needs-you', { size: 's', zero: true }), card('plan-note', { source: 'line' })], view: null }
-    expect(headParts(s, [], cards).asks.map(a => a.id).filter(id => id === 'plan-needs-you' || id === 'plan-note')).toEqual(['plan-note', 'plan-needs-you'])
+    expect(headParts(s, [], cards).asks.map(a => a.id).filter(id => id === 'plan-needs-you' || id === 'plan-note')).toEqual(['plan-needs-you'])
   })
 
   it('follows the registry and leaves out what it does not know', () => {

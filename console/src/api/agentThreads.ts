@@ -86,6 +86,10 @@ export type AgentThread = {
   usage?: AgentThreadUsage | Unmeasured
   /** The model the session last reported (GET /agent/threads model; absent when never reported). */
   model?: string
+  /** The harness's version as the session last reported it (absent when never reported). */
+  harness_version?: string
+  /** The session's effort (low, medium, high…) once heartbeats report it; no heartbeat sends it yet (asked of lineage, m_01M97EQD2R). */
+  effort?: string
   /** The billing account the seat roster names for the session. */
   account?: string
   /** The account's limit readings; Codex reports a used percent, Claude none. */

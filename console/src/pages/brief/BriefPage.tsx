@@ -9,7 +9,12 @@ import { fetchActionCatalog } from '@/api/actions'
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
-import { BriefHead } from './BriefHead'
+import { BriefHead, type HeadKind } from './BriefHead'
+import { UserMenu } from '@/components/UserMenu'
+import { headAgentOf, headSeatOf } from './aliveBlocks'
+import { fetchSeatCard } from '@/api/seatCard'
+import { fetchAgentThreads } from '@/api/agentThreads'
+import { UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { headParts } from './headParts'
 import { blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
 import { FullHead, ItemsFull } from './FullForm'
@@ -226,6 +231,14 @@ export function BriefPage() {
   const ciNote = useQuery({ queryKey: ['brief', 'line-note', CI_LINE], queryFn: ({ signal }) => latestLineNote(CI_LINE, p => fetchArtifactList(p, signal), p => fetchArtifactText(p, signal)), enabled: plan.ciNote, staleTime: 60_000, retry: false })
   const ciTargets: Read<CiTarget[]> | undefined = ciLedger.data ? { ok: true, data: ciTargetsOf(ciLedger.data) } : ciLedger.error ? { ok: false, reason: String(ciLedger.error) } : undefined
   const workforce = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: plan.workforce, staleTime: 30_000, retry: false, ...live })
+  // A line's page names the line from the roster (the same cached read): who owns this plan, and whether it is awake.
+  const seatMap = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: spec.line != null, staleTime: 30_000, retry: false })
+  // The board's head: the seat's duty card and the agent sitting it (Owner 12-06: a board names who works it, with what).
+  const onBoard = spec.line != null && spec.preset === 'plan'
+  // Any page of one line carries the seat and the agent working it: the same head at every level (Owner 12-07).
+  const ofLine = spec.line != null
+  const seatCard = useQuery({ queryKey: ['brief', 'seat-card', spec.line], queryFn: ({ signal }) => fetchSeatCard(spec.line!, signal), enabled: ofLine, staleTime: 60_000, retry: false })
+  const threads = useQuery({ queryKey: ['brief', 'agent-threads'], queryFn: () => fetchAgentThreads(), enabled: ofLine, staleTime: 30_000, retry: false })
   const ledgerLines = useQuery({ queryKey: ['brief', 'ledger-lines'], queryFn: ({ signal }) => fetchLedgerLines(signal), enabled: plan.lines, staleTime: 60_000, retry: false })
   // The station's page (task m_01M942Z29H): its desk, every thread's mail, the hook hints.
   const stationAsks = useQuery({ queryKey: ['brief', 'station-asks'], queryFn: ({ signal }) => fetchStationAsks(signal), enabled: plan.stationAsks, staleTime: 30_000, retry: false, ...(plan.stationAsks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
@@ -284,7 +297,13 @@ export function BriefPage() {
   const sub = headLine(spec, ev.data, ev.dataUpdatedAt || undefined)
   const built = waiting || !sources ? null : buildBlocks(spec, sources)
   // Cards (preset=plan, b=<block>@s): worked out from the line-plan block; its drawing stays only when the address shows it.
-  const planCardsValue = built ? briefCards(spec, built) : null
+  // The cards are worked out as of the page's last read, so each card's time and countdown agree with the head's
+  // (Owner 12-07: the card said 58 s to go while the head said 28 s).
+  // The widget the board's summary strip shows alone; another address starts again from All.
+  const [picked, setPicked] = useState<string | null>(null)
+  useEffect(() => { setPicked(null) }, [spec.line, spec.preset])
+  const readAt = Math.max(ev.dataUpdatedAt, ledger.dataUpdatedAt) || null
+  const planCardsValue = built ? briefCards(spec, built, readAt ?? undefined) : null
   const blocks = built ? blocksBesideCards(spec, built) : null
   // Full forms: plan-items draws its own rows; the others head the plan drawing's sections.
   const planView = built ? builtPlan(built) : null
@@ -340,20 +359,32 @@ export function BriefPage() {
   const alone = planCardsValue == null && spec.full.length > 0 && (items?.length ?? 0) <= (drawnFull.length ? 1 : 0)
   return (
     <main className="brief" data-testid="brief" {...(wide ? { 'data-wide': '' } : {})}>
-      {alone ? (spec.ignored > 0 || denied ? <header className="brief-head">{headNotes}</header> : null) : (
+      {/* Every level draws the same head (Owner 12-07): a widget alone too, its own name and faces under it. */}
+      {(
         <BriefHead
           title={head?.title ?? 'Brief'}
-          scope={planView && (planCardsValue || spec.full.length) ? <PlanScope spec={spec} view={planView} /> : spec.preset === 'verify' ? <AuditScope spec={spec} lines={(ledgerLines.data?.lines ?? []).map(l => l.id)} /> : null}
+          kind={alone ? { level: 'widget', name: UI_BLOCKS.find(b => b.id === spec.full[0])?.name ?? spec.full[0]! } : kindOf(spec)}
+          seat={ofLine ? headSeatOf(seatMap.data, spec.line) : null}
+          card={ofLine ? (seatCard.isPending ? undefined : seatCard.data ?? null) : undefined}
+          agent={ofLine ? (threads.isPending ? undefined : headAgentOf(headSeatOf(seatMap.data, spec.line), threads.data?.threads)) : undefined}
+          // A widget alone keeps its scope, ask and source under its own head (FullHead): not twice.
+          scope={alone ? null : planView && (planCardsValue || spec.full.length) ? (planCardsValue?.cards.some(c => c.id === 'plan-conclusion') ? null : <PlanScope spec={spec} view={planView} />) : spec.preset === 'verify' ? <AuditScope spec={spec} lines={(ledgerLines.data?.lines ?? []).map(l => l.id)} /> : null}
           jumps={head?.jumps}
           window={head?.usesDays ? sub.replace(/^Read [^·]+ · /, '') : null}
-          read={ev.dataUpdatedAt || ledger.dataUpdatedAt || null}
+          read={readAt}
           written={head?.written ?? null}
-          tags={head?.tags}
+          tags={alone ? undefined : head?.tags}
           notes={headNotes}
-          asks={head?.asks}
+          summary={onBoard && planCardsValue ? planCardsValue.cards : null}
+          asks={alone ? undefined : head?.asks}
+          every={plan.tasks ? LIVE_REFRESH_MS : null}
+          picked={picked}
+          onPick={setPicked}
+          onRefresh={() => { void client.invalidateQueries({ queryKey: ['brief'] }) }}
+          account={<UserMenu opsApiHealthy={undefined} onRefresh={() => { void client.invalidateQueries() }} signIn className="brief-account" />}
         />
       )}
-      {planCardsValue ? <PlanCardsView value={planCardsValue} /> : null}
+      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={onBoard ? picked : null} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />
@@ -379,4 +410,14 @@ function RawErrors({ details }: { details: string[] }) {
       The error as read <InfoDot label="The error as read">{details.map(d => <span key={d} className="brief-raw-text">{d}</span>)}</InfoDot>
     </p>
   )
+}
+
+/** The page's level and name: a registered preset is a summary; one block alone (a card or its full form) a widget;
+ *  anything else a page. */
+function kindOf(spec: BriefSpec): HeadKind | null {
+  const preset = spec.preset ? UI_PRESETS.find(p => p.id === spec.preset) : null
+  if (preset) return { level: 'summary', name: preset.name }
+  const ids = [...new Set<string>([...(spec.cards ?? []), ...spec.full, ...spec.blocks])]
+  if (ids.length === 1) return { level: 'widget', name: UI_BLOCKS.find(b => b.id === ids[0])?.name ?? ids[0]! }
+  return null
 }

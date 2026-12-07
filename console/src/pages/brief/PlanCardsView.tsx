@@ -6,34 +6,26 @@ import type { LinePlanView } from './planView'
 import { AUDIT_ORDERS, auditHref } from './auditBlocks'
 
 /*
- * A plan's cards, and the range they count: the line's goals and the rounds of the goal shown, each a pill that keeps
- * the address (its preset or cards) and changes only the scope (plan-page-story step 2: the goal and round are the
- * whole page's range, not blocks). The pills sit in the page head; every card says its own scope, and a block that
+ * A plan's cards, and the range they count: the line's rounds, each a pill that keeps the address (its preset or
+ * cards) and changes only the scope (plan-page-story step 2: the round is the whole page's range, not a block). The pills sit in the page head; every card says its own scope, and a block that
  * reads no narrower one says whole line.
  */
 
 export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanView }) {
   const to = (goal: string | null, round: string | null) => briefHash({ ...spec, goal, round })
-  const goalNow = v.goalShown?.id ?? null
   const rounds = v.rounds?.cards ?? []
-  // What is done sits apart from what is going on (LANE-PLAN-ARCHIVE-FOLD): closed goals and past rounds go under
-  // Earlier, as the ledger reads them (closed, archived, past); the page judges none itself.
-  const goalsOpen = v.goals.filter(g => !g.closed), goalsDone = v.goals.filter(g => g.closed)
+  // What is done sits apart from what is going on (LANE-PLAN-ARCHIVE-FOLD): past rounds go under Earlier, as the ledger
+  // reads them; the page judges none itself.
   const roundOf = (c: (typeof rounds)[number]) => ({ id: c.when === 'next' ? 'next' : c.id, current: v.rounds?.picked === c.id || (c.when === 'next' && v.rounds?.picked === 'next') })
   const roundsDone = rounds.filter(c => c.when === 'past')
   return (
     <span className="plan-cards-scope">
-      <nav className="plan-cards-pills" aria-label="Goal">
-        <a href={to(null, null)} {...(goalNow == null ? { 'aria-current': 'page' as const } : {})}>Whole line</a>
-        <Earlier label="Earlier goals" items={goalsDone.map(g => ({ key: g.id, text: g.id, title: g.title, href: to(g.id, null), current: goalNow === g.id }))} />
-        {goalsOpen.map(g => <a key={g.id} href={to(g.id, null)} title={g.title} {...(goalNow === g.id ? { 'aria-current': 'page' as const } : {})}>{g.id}</a>)}
-      </nav>
       {rounds.length ? (
         <nav className="plan-cards-pills" aria-label="Round">
-          <Earlier label="Earlier rounds" items={roundsDone.map(c => ({ key: c.id, text: c.id, title: c.title, href: to(goalNow, c.id), current: roundOf(c).current }))} />
+          <Earlier label="Earlier rounds" items={roundsDone.map(c => ({ key: c.id, text: c.id, title: c.title, href: to(null, c.id), current: roundOf(c).current }))} />
           {rounds.filter(c => c.when !== 'past').map(c => {
             const { id, current } = roundOf(c)
-            return <a key={c.id} href={to(goalNow, id)} title={c.title} {...(current ? { 'aria-current': 'page' as const } : {})}>{c.when === 'next' ? 'Next' : c.when === 'now' ? `${c.id} now` : c.id}</a>
+            return <a key={c.id} href={to(null, id)} title={c.title} {...(current ? { 'aria-current': 'page' as const } : {})}>{c.when === 'next' ? 'Next' : c.when === 'now' ? `${c.id} now` : c.id}</a>
           })}
         </nav>
       ) : null}
@@ -42,8 +34,7 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
         <span className="plan-cards-pills-l">Order</span>
         {PLAN_ORDERS.map(o => <a key={o} href={briefHash({ ...spec, order: o })} {...(spec.order === o ? { 'aria-current': 'page' as const } : {})}>{o}</a>)}
       </nav>
-      {/* The goal's own sentence under the bar once one is picked (design review 12-06 A5: the scope layer's one line). */}
-      {goalNow ? <span className="plan-cards-goal" data-testid="plan-goal-line">{v.goals.find(g => g.id === goalNow)?.title ?? ''}</span> : null}
+      {/* The line's goals are a block of their own (plan-goals), a card on the page; they are not a range to pick. */}
     </span>
   )
 }
@@ -92,10 +83,15 @@ export function AuditScope({ spec, lines }: { spec: BriefSpec; lines: string[] }
   )
 }
 
-export function PlanCardsView({ value }: { value: BriefCards }) {
+/** The cards; the rounds and the order are Delivered's own controls (Owner 12-06: they choose what it counts and how it
+ *  lists), so a page with Delivered draws them inside it, and a page without it keeps them in the head. */
+/** only: one widget's id when the summary strip picked it; the grid then draws that card alone, across the row. */
+export function PlanCardsView({ value, spec, only = null }: { value: BriefCards; spec?: BriefSpec; only?: string | null }) {
+  const cards = only ? value.cards.filter(c => c.id === only) : value.cards
+  const tools = spec && value.view && value.cards.some(c => c.id === 'plan-conclusion') ? { 'plan-conclusion': <PlanScope spec={spec} view={value.view} /> } : undefined
   return (
     <section className="plan-cards" aria-label={`${value.view?.line ?? 'page'}: one card per block`} data-testid="plan-cards">
-      <CardGrid cards={value.cards} />
+      <CardGrid cards={cards.length ? cards : value.cards} tools={tools} one={!!only && cards.length === 1} />
     </section>
   )
 }

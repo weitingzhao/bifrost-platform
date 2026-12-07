@@ -16,10 +16,14 @@ defineBlocks('line-alive')
 export type AliveMember = {
   seat: string
   title?: string
+  /** The title the seat's thread last reported in its heartbeats: the desktop sidebar's title, as the Owner named it. */
+  thread_title?: string
   display_name?: string
   kind?: string
   /** The member's thread (thread:local_…); a side session's seat is its thread id. */
   thread?: string
+  /** The harness sessions its thread beat from, newest first, named as GET /agent/threads names them. */
+  sessions?: { vendor: string; thread: string; last_beat?: string }[]
   /** Who started a side session: the seat id, or the opener's thread id when it is itself a side session. */
   invited_by?: string
   awake?: {
@@ -122,4 +126,45 @@ export function lineAliveBlock(read: Read<AliveMap> | undefined, line: string | 
       ...(m.read_at ? [`The map answered from memory as of ${agoText(m.read_at, now)} ago.`] : []),
     ],
   }
+}
+
+/** A line's seat as the plan page's head names it (Owner 12-06 ~23:10 CT: a page opened for a line says whose line it
+ *  is; ~23:30 CT: the page is English, and under the name the session's own name as the user gave it in the sidebar,
+ *  word for word; the system's ids only on hover). name: the line's English name, its seat id without the number
+ *  (10-cockpit → Cockpit); session: the sidebar title its thread last reported, null when none was reported. */
+export type HeadSeat = { name: string; session: string | null; seat: string; domain: string; awake: string | null; awakeAgo: string | null; /** The newest harness session its thread beat from (vendor, thread), to find its model in GET /agent/threads. */ harness: { vendor: string; thread: string } | null }
+
+const UPPER = new Set(['ci', 'ui', 'mcp', 'ib', 'api', 'prod', 'stg'])
+/** A seat id as an English name: the leading number dropped, each word capitalised (3-4-verify-release-ci → Verify Release CI). */
+export function seatName(seat: string): string {
+  const words = seat.replace(/^[\d-]+/, '').split('-').filter(Boolean)
+  return words.length ? words.map(w => (UPPER.has(w) ? w.toUpperCase() : w[0]!.toUpperCase() + w.slice(1))).join(' ') : seat
+}
+
+export function headSeatOf(map: AliveMap | undefined, line: string | null, now = Date.now()): HeadSeat | null {
+  if (!map || !line) return null
+  for (const d of map.domains) {
+    const m = d.members?.find(x => x.seat === line)
+    if (!m) continue
+    const signs = [m.awake?.last_beat, m.awake?.last_read, m.awake?.last_commit].filter((x): x is string => !!x).map(Date.parse).filter(Number.isFinite)
+    const newest = signs.length ? Math.max(...signs) : null
+    return { name: seatName(m.seat), session: m.thread_title || null, seat: m.seat, domain: d.domain, awake: m.awake?.value ?? null, awakeAgo: newest != null ? agoText(new Date(newest).toISOString(), now) : null, harness: m.sessions?.[0] ? { vendor: m.sessions[0].vendor, thread: m.sessions[0].thread } : null }
+  }
+  return null
+}
+
+/** The agent sitting a seat as its harness reported it: maker, model, client version and effort (absent: not reported). */
+export type HeadAgent = { vendor: string; model: string | null; version: string | null; effort: string | null }
+
+/** A model id as a name: claude-sonnet-5 → Sonnet 5, claude-opus-5-5 → Opus 5.5; any other id as served. */
+export function modelName(id: string): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?(?:-\d{8})?$/.exec(id)
+  return m ? `${m[1]![0]!.toUpperCase()}${m[1]!.slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : id
+}
+
+/** The seat's newest session in the threads read, as its heartbeats last reported it; null when the read has no row for it. */
+export function headAgentOf(seat: HeadSeat | null, threads: { thread: string; vendor: string; model?: string; harness_version?: string; effort?: string }[] | undefined): HeadAgent | null {
+  if (!seat?.harness || !threads) return null
+  const t = threads.find(x => x.thread === seat.harness!.thread && x.vendor === seat.harness!.vendor)
+  return t ? { vendor: t.vendor, model: t.model ?? null, version: t.harness_version ?? null, effort: t.effort ?? null } : { vendor: seat.harness.vendor, model: null, version: null, effort: null }
 }

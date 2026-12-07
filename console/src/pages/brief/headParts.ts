@@ -61,9 +61,9 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
     tags,
     usesDays: blocks.some(b => DAY_BLOCKS.has(b.id)) || (cards?.cards.some(c => DAY_BLOCKS.has(c.id)) ?? false),
     written: lastWrite ? new Date(lastWrite).getTime() : null,
-    // The cards first, then the full forms, then the blocks drawn as themselves: the order the page shows them.
-    // The cards in the order the page draws them: a zero folds into the All clear row at the foot, so its ask comes
-    // after the drawn cards' (I42 #5: Needs you came before Line's note while the page drew it after).
-    asks: headAsks([...(cards?.cards.filter(c => sizeOf(c) !== 'clear') ?? []), ...(cards?.cards.filter(c => sizeOf(c) === 'clear') ?? [])].map(c => c.id).concat(spec.full, drawn.map(b => b.id))),
+    // A card carries its own ask in its head (Owner 12-06: each widget brings its words, the head does not list them
+    // all). The head keeps the asks of what draws no card head: a zero folded into the All clear row, the full forms
+    // and the blocks drawn as themselves, in the order the page shows them.
+    asks: headAsks((cards?.cards.filter(c => sizeOf(c) === 'clear') ?? []).map(c => c.id).concat(spec.full, drawn.map(b => b.id))),
   }
 }

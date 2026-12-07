@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react'
 import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
 import { clearSpan, sevenRow } from './cardLayout'
+import { UI_BLOCKS } from '../blockRegistry'
+import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
 
 /*
@@ -18,13 +21,38 @@ function Head({ c, small }: { c: CardSummary; small?: boolean }) {
   return (
     <div className="card-h">
       <span className="card-nm">{c.name}</span>
+      <CardAsk id={c.id} />
       {c.source === 'line' ? <span className="card-src" title="The line's own words, not computed by the system">line</span> : null}
       {small ? null : <span className="card-scope">{c.scope}</span>}
       {c.link && !small ? <a className="card-hlink" href={c.link.href} title={c.link.title}>{c.link.text}</a> : null}
       <a className="card-t" href={c.href} title={`Open the full form · worked out ${timeOf(c.at)} CT, again every ${c.every}`}>
-        {small ? null : <span className="card-tn">{timeOf(c.at)} ↻ {c.every}</span>}
+        {small ? null : <CardTime c={c} />}
       </a>
     </div>
+  )
+}
+
+/** When the card was worked out, as seconds ago, and the seconds to its next read when it reads by itself (Owner
+ *  12-07: live times, a countdown); the exact time stays on the link's hover. */
+function CardTime({ c }: { c: CardSummary }) {
+  const now = useNow()
+  const at = c.at ? Date.parse(c.at) : NaN
+  const every = everyMs(c.every)
+  if (!Number.isFinite(at)) return <span className="card-tn">–{c.every ? ` ↻ ${c.every}` : ''}</span>
+  return <span className="card-tn" title={`worked out ${agoText(at, now)} ago${every ? `, next in ${leftText(at + every, now)}` : `, again ${c.every}`}`}>{agoText(at, now)}{every || c.every ? <span className="card-ev"> ↻{every ? leftText(at + every, now) : ` ${c.every}`}</span> : null}</span>
+}
+
+/** How to ask an agent for this block alone, from the registry: the widget carries its own words (Owner 12-06), shown
+ *  on a tap so the head stays one line. */
+const ASK = new Map(UI_BLOCKS.filter(b => b.ask.length).map(b => [b.id, b.ask]))
+function CardAsk({ id }: { id: string }) {
+  const ask = ASK.get(id)
+  if (!ask) return null
+  return (
+    <details className="card-ask">
+      <summary title={`Ask an agent: ${ask.join(' · ')}`} aria-label="How to ask for this block">?</summary>
+      <span className="card-ask-body"><b>Ask</b> {ask.join(' · ')}</span>
+    </details>
   )
 }
 
@@ -35,7 +63,7 @@ const CHIP_CLASS: Record<'success' | 'danger' | 'warning' | 'neutral', string> =
 
 function Big({ c }: { c: CardSummary }) {
   return (
-    <a className="card-big" href={c.href} data-state={c.state}>
+    <a className="card-big" href={c.href} data-state={c.state} {...(c.main.tone ? { 'data-tone': c.main.tone } : {})}>
       {c.main.value}{c.main.unit ? <small>{c.main.unit}{c.main.pct ? <> · <b className="card-pct">{c.main.pct}</b></> : null}</small> : null}{c.main.aside ? <small className="card-big-aside">{c.main.aside}</small> : null}
     </a>
   )
@@ -301,6 +329,7 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
         {shownRows(t, opened).map(r => r.group ? (
           <tr key={r.id} className="card-table-g">
             <th colSpan={t.columns.length} scope="rowgroup" title={r.group.title}>
+              {r.group.mark ? <i className="card-dot" data-s={r.group.mark} aria-hidden="true" /> : null}
               {r.group.fold ? (
                 <button type="button" className="card-table-gt" aria-expanded={!folded.has(r.id)} onClick={() => toggle(r.id)}>{folded.has(r.id) ? '▸' : '▾'} {r.group.text}</button>
               ) : <span className="card-table-gt">{r.group.text}</span>}
@@ -337,7 +366,8 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
   )
 }
 
-function Hero({ c }: { c: CardSummary }) {
+/** tools: the card's own controls (Delivered's round and order pills), drawn under its head; the page passes them. */
+function Hero({ c, tools }: { c: CardSummary; tools?: ReactNode }) {
   // A hero with no second chart takes one row: its bar, legend and exceptions sit beside the number, so no half of the
   // card stands empty (design review 12-06, the station's conclusion card). With a second chart or a table it keeps two
   // rows; a table that with the side lines does not fit two rows takes a third, so no row of it is cut (pm-view v6:
@@ -352,7 +382,10 @@ function Hero({ c }: { c: CardSummary }) {
   // 19 and 72 px past the card);
   // a bar under it 44, its legend 46, a second bar 60 (PROD 12-06 13:55 CT, Whole line: goal table and both bars ran 90 px
   // past a two-row card).
-  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + 20 * shownRows(c.table, opened).reduce((n, r) => n + Math.min(r.under ? 1 : Infinity, Math.max(0, ...r.cells.filter(x => x.wrap).map(x => Math.ceil(x.text.length / 30) - 1))), 0) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
+  // A board card (keyFirst: grouped rows, three a group, the key beside the number) starts at two rows and takes more
+  // only as it overflows: the estimate below counts group headings and CJK titles as full rows and left Push today
+  // half empty (local 12-06, two rows in a three-row card).
+  const span = c.table && c.keyFirst ? 2 : c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + 20 * shownRows(c.table, opened).reduce((n, r) => n + Math.min(r.under ? 1 : Infinity, Math.max(0, ...r.cells.filter(x => x.wrap).map(x => Math.ceil(x.text.length / 30) - 1))), 0) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
   // What the estimate misses (wrapped CJK text runs three lines a row: PROD 12-06 14:58 CT, the audit's Verified ran
   // 88 px past four rows) is measured once drawn: while the card overflows, it takes another grid row. Only where the
   // grid gives a table hero its rows (min-width 1101 px), and at most eight more.
@@ -376,8 +409,9 @@ function Hero({ c }: { c: CardSummary }) {
     </>
   )
   return (
-    <article ref={ref} className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined} data-tall={rowsNow > 2 || tall ? '' : undefined} data-table={c.table ? '' : undefined} {...(rowsNow > 3 ? { 'data-rows': '', style: { '--hero-rows': `span ${rowsNow}` } as CSSProperties } : {})}>
+    <article ref={ref} className="card" data-size="hero" data-card={c.id} data-flat={flat ? '' : undefined} data-tall={rowsNow > 2 || (tall && !c.keyFirst) ? '' : undefined} data-table={c.table ? '' : undefined} {...(rowsNow > 3 || (c.keyFirst && rowsNow > 2) ? { 'data-rows': '', style: { '--hero-rows': `span ${rowsNow}` } as CSSProperties } : {})}>
       <Head c={c} />
+      {tools ? <div className="card-tools" data-testid="card-tools">{tools}</div> : null}
       <div className="card-hero-top">
         <Big c={c} />
         <div className="card-hero-side">
@@ -385,12 +419,12 @@ function Hero({ c }: { c: CardSummary }) {
           {c.filters?.length ? <nav className="card-filters" aria-label="Filters">{c.filters.map(f => <a key={f.label} href={f.href} {...(f.on ? { 'aria-current': 'true' as const } : {})}>{f.label}</a>)}</nav> : null}
           {c.beside ? <Chart chart={c.beside} /> : null}
           <Owed fields={c.owed} />
-          {flat ? <>{body}<Exceptions c={c} /><NotMeasured c={c} /></> : null}
+          {flat ? <>{body}<Exceptions c={c} /><NotMeasured c={c} /></> : c.keyFirst ? body : null}
         </div>
       </div>
       {c.table ? <Table t={c.table} opened={opened} toggle={toggle} /> : null}
       {c.lines?.length ? <div className="card-lines">{c.lines.map(l => <span key={l}>{l}</span>)}</div> : null}
-      {flat ? null : body}
+      {flat || c.keyFirst ? null : body}
       {c.second ? (
         <div className="card-second">
           <div className="card-h"><span className="card-nm">{c.second.name}</span><span className="card-scope">{c.second.aside}</span></div>
@@ -459,7 +493,7 @@ function Small({ c }: { c: CardSummary }) {
       <div className="card-s-chart"><Chart chart={c.chart} /></div>
       <p className="card-say" title={c.say}>{c.say}</p>
       <NotMeasured c={c} />
-      <div className="card-h card-s-foot"><span className="card-scope">{c.scope}</span><span className="card-tn">{timeOf(c.at)}<span className="card-ev"> ↻ {c.every}</span></span></div>
+      <div className="card-h card-s-foot"><span className="card-scope">{c.scope}</span><CardTime c={c} /></div>
     </article>
   )
 }
@@ -479,25 +513,26 @@ function AllClear({ cards, lead }: { cards: CardSummary[]; lead: CardSummary['no
   )
 }
 
-function cardOf(c: CardSummary, size: ReturnType<typeof sizeOf>, seven: Set<string>, sevenCards: CardSummary[]) {
+function cardOf(c: CardSummary, size: ReturnType<typeof sizeOf>, seven: Set<string>, sevenCards: CardSummary[], tools?: ReactNode) {
   if (seven.has(c.id)) return c.id === sevenCards[0].id ? <div key="row7" className="cards-row7" data-testid="cards-row7">{sevenCards.map(s => <Small key={s.id} c={s} />)}</div> : null
-  if (size === 'hero') return <Hero key={c.id} c={c} />
+  if (size === 'hero') return <Hero key={c.id} c={c} tools={tools} />
   if (size === 'list') return <List key={c.id} c={c} />
   if (size === 'm') return <Medium key={c.id} c={c} />
   return <Small key={c.id} c={c} />
 }
 
 /** The cards in their order, sized by what each has to say; the zeros fold into one All clear row at the foot. */
-export function CardGrid({ cards }: { cards: CardSummary[] }) {
+/** tools: controls a card owns, by card id (a hero draws them under its head). */
+export function CardGrid({ cards, tools, one }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean }) {
   const clear = cards.filter(c => sizeOf(c) === 'clear')
   const seven = new Set(sevenRow(cards))
   const sevenCards = cards.filter(c => seven.has(c.id))
   return (
-    <div className="cards" data-testid="cards" style={{ '--clear-span': clearSpan(cards) } as CSSProperties}>
+    <div className="cards" data-testid="cards" {...(one ? { 'data-one': '' } : {})} style={{ '--clear-span': clearSpan(cards) } as CSSProperties}>
       {cards.map(c => {
         const size = sizeOf(c)
         if (size === 'clear') return null
-        return cardOf(c, size, seven, sevenCards)
+        return cardOf(c, size, seven, sevenCards, tools?.[c.id])
       })}
       <AllClear cards={clear} lead={cards.find(c => c.notClear)?.notClear} />
     </div>

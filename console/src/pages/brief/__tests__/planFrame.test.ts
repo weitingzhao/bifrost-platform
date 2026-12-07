@@ -55,7 +55,8 @@ describe('the plan page frame', () => {
     // The goal rows under Whole line name each goal by its short name too, not its whole words.
     expect(whole).toContain('计划这一圈落地')
     expect(whole.replace(/ title="[^"]*"/g, '')).not.toContain('问任何一条线计划做了多少')
-    expect(whole).toContain('pick a goal to see its rounds')
+    // Rounds are the line's sprints, apart from goals (Owner 12-06): Whole line shows its rounds, no goal to pick first.
+    expect(whole).not.toContain('pick a goal to see its rounds')
     expect(whole).toContain('Showing Whole line')
     expect(page('G1', null)).toContain('G1 is not run in rounds')
     // The ledger's implicit round for a goal no round serves (6f17fab4) draws the same card as a written one.

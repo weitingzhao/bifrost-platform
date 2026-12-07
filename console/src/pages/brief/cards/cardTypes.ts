@@ -53,7 +53,7 @@ export type CardTable = {
    *  list, an item, what it waits for, a date. */
   layout?: 'goals' | 'list'
   /** A row with group is a heading over the rows after it (a standard over its items), spanning every column. */
-  rows: { id: string; cells: CardTableCell[]; href?: string; /** The group row this row sits under, when that group folds. */ under?: string; group?: { text: string; aside?: string; title?: string; href?: string; link?: string; /** Folded at first: its rows show on a click. */ fold?: boolean } }[]
+  rows: { id: string; cells: CardTableCell[]; href?: string; /** The group row this row sits under, when that group folds. */ under?: string; group?: { text: string; aside?: string; title?: string; href?: string; link?: string; /** Folded at first: its rows show on a click. */ fold?: boolean; /** The group's state colour, drawn as a dot before its name. */ mark?: Mark } }[]
   /** Under the table: every word its columns use, each with what it means, and one line on how to read them. */
   legend?: { note: string; groups: { head: string; words: { word: string; means: string }[] }[]; /** The words fold into one line at every width; the note stays. */ fold?: boolean }
 }
@@ -70,7 +70,7 @@ export type CardSummary = {
   at: string | null
   every: string
   /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
-  main: { value: string; unit: string; pct?: string; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }
+  main: { value: string; unit: string; pct?: string; /** The number's colour, one of the state colours: green all well, yellow something stalled or waiting, red something wants someone. Grey or none: plain. */ tone?: Mark; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }
   say: string
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
   link?: { text: string; href: string; title?: string }
@@ -93,6 +93,8 @@ export type CardSummary = {
   /** The hero's and the list's extras. */
   side?: string[]
   legend?: ChartPart[]
+  /** The bar and its legend sit beside the number, over the table, so the colours are read before the rows (board card rules). */
+  keyFirst?: boolean
   second?: { name: string; aside: string; chart: CardChart; legend: string[] }
   foot?: string[]
   groups?: CardGroup[]

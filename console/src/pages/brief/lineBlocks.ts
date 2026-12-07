@@ -141,6 +141,8 @@ export type LedgerLine = {
   candidates?: LedgerCandidate[]
   /** The line's shipped items waiting on a reading, by verify_due (no due last); absent: the ledger does not serve it yet. */
   verifying?: { id: string; title: string; round?: string; shipped_at?: string | null; verify_due?: string | null; reason: string }[]
+  /** The line's verifications (kind verification), written while planning, each with its check as the ledger computes it. */
+  verifications?: { id: string; title: string; text?: string; verifies?: string[]; how?: string; after?: string; owner?: string; implicit?: boolean; check?: { state: string; verifier: string; delivered_at?: string; due?: string; short_of?: string[]; waiting_on_delivery?: string[] } }[]
   computed_at?: string
 }
 
@@ -331,9 +333,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     for (let p = e.parent, n = 0; p && n < 20; p = parentIdOf.get(p), n++) if (p === goalId) return true
     return false
   }
-  // The rounds on this view: the goal's own; under All only rounds over several goals (no goal of their own). A goal
-  // no round serves comes as one implicit round from the ledger (<goal>/R0, implicit), drawn as the whole goal.
-  const hereRounds = allRounds.filter(r => goalOfRound(r) === goalId)
+  // Rounds are the line's sprints and goals its abstract targets, kept apart (Owner 12-06): with no goal= every round
+  // of the line is on offer, whichever goal it names; the ledger's implicit whole-goal rounds (<goal>/R0) are not
+  // sprints and stay off. An old goal= address still cuts to that goal's rounds.
+  const hereRounds = goalId ? allRounds.filter(r => goalOfRound(r) === goalId) : allRounds.filter(r => !r.implicit)
   // With rounds here, every section counts the picked round's items; its standards are the round's own when it names them.
   const scope = roundScopeOf(hereRounds, read.data.candidates, round)
   const scoped = scope != null
@@ -908,7 +911,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, verifying, observations, waits, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
+    plan: { kind: 'line', part, line, lastWrite, verifications: Array.isArray(read.data.verifications) ? read.data.verifications.map(x => ({ id: x.id.startsWith(`${line}/`) ? x.id.slice(line.length + 1) : x.id, title: x.title, verifies: (x.verifies ?? []).map(short), how: x.how ?? null, after: x.after ?? null, verifier: x.check?.verifier ?? x.owner ?? null, state: x.check?.state ?? null, due: x.check?.due ?? null, shortOf: (x.check?.short_of ?? []).map(short), waitingOn: (x.check?.waiting_on_delivery ?? []).map(short), implicit: !!x.implicit })) : null, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, verifying, observations, waits, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
     notes: sections.flatMap(s => s.notes),
   }
 }

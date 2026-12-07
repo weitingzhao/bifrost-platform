@@ -42,13 +42,13 @@ describe('goal, then round', () => {
     expect(roundScopeOf(ledger.rounds, [], 'R1')).toMatchObject({ kind: 'round', id: 'R1', state: 'past' })
     expect(roundScopeOf(undefined, [], 'R1')).toBeNull()
   })
-  it('All is the whole line, no round timeline, each goal with the round it is in now', () => {
+  // Owner 12-06: rounds are the line's sprints, kept apart from goals, so the whole line shows its round going on.
+  it('the whole line shows the line\'s round going on, each goal with the round it is in now', () => {
     const p = plan(null)
-    expect(p.tiles.scope).toBe(6)
-    expect(p.rounds).toBeNull()
+    expect(p.tiles.scope).toBe(2)
+    expect(p.rounds?.picked).toBe('R2')
     expect(p.goals.map(g => [g.id, g.items, g.round])).toEqual([['G1', 2, 'not run in rounds'], ['G2', 4, 'R2 now']])
     expect(p.goalRows.map(g => [g.id, g.round])).toEqual([['G1', 'not run in rounds'], ['G2', 'R2 now']])
-    expect(p.scope?.label).toBe('Showing Whole line · 6 items')
   })
   it('a goal run in rounds counts its round going on by default; G1 is not in it', () => {
     const p = plan(null, 'G2')

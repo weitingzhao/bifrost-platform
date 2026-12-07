@@ -910,6 +910,73 @@
       }
     },
     {
+      "id": "plan-goals",
+      "product": "plan",
+      "kind": "block",
+      "name": "Goals",
+      "answers": "The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; read later to audit the rounds against",
+      "ask": [
+        "目标是什么",
+        "有哪些目标"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-goals@s&line=<line>",
+      "owner": "ui",
+      "line": "8-4-cadence",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "summary": {
+        "main": "how many goals are open",
+        "say": "what goals are for",
+        "state": "clear; unmeasured when the line keeps none",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "none: a table, one goal a row (goal, the round it was set in, state); closed ones fold under Earlier",
+        "size": "list"
+      }
+    },
+    {
+      "id": "plan-verify",
+      "product": "plan",
+      "kind": "block",
+      "name": "Verify",
+      "answers": "The line's verifications, one row each: written while planning, each checks items some time after they are live on PROD, by a reading, the audit or the line itself; what it checks, how and when, and its state as the ledger computes it",
+      "ask": [
+        "验证得怎么样",
+        "验了没有",
+        "上线后验证"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-verify@s&line=<line>",
+      "owner": "ui",
+      "line": "8-4-cadence",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "summary": {
+        "main": "how many verifications passed, of all",
+        "say": "how many are being checked, not due, waiting on delivery, short or overdue",
+        "state": "watch when one is short or overdue",
+        "exceptions": "the short and overdue ones",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "none: a table, one verification a row (what, checks, state)",
+        "size": "hero"
+      }
+    },
+    {
       "id": "plan-depends",
       "product": "plan",
       "kind": "block",
@@ -2179,7 +2246,7 @@
   "presets": [
     {
       "id": "plan",
-      "name": "Plan",
+      "name": "Board",
       "answers": "What to push today to deliver the round: what of it is on PROD with its timeline, who to push, what waits on you; what is owed opens from the verify link; the other plan blocks stay registered and open on their own",
       "url": "#brief?preset=plan&line=<line>",
       "owner": "ui",
@@ -2187,6 +2254,8 @@
       "blocks": [
         "plan-conclusion",
         "plan-push-today",
+        "plan-verify",
+        "plan-goals",
         "plan-needs-you",
         "plan-note"
       ]

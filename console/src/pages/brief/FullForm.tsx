@@ -44,7 +44,7 @@ export function FullHead({ id, name, scope, at, every, order, back, summary, tex
   return (
     <header className="full-head" data-testid="full-head">
       <div className="full-head-top">
-        <a className="full-back" href={back} title="Back to the plan, the same scope">← plan</a>
+        <a className="full-back" href={back} title="Back to the Board, the same scope">← Board</a>
         <h2>{title}</h2>
         <span className="full-scope">{scope}</span>
         {pills}
