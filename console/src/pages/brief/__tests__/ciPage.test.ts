@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { briefHash, parseBriefHash } from '../briefSpec'
-import { breakable, ciPage, isCiPage } from '../ciPage'
+import { breakable, ciPage, isCiPage, reporterOf } from '../ciPage'
+import { CI_LINE } from '../ciGlance'
 import type { Evaluation, Reading } from '../briefCells'
 import type { Reach } from '../reachBlock'
 
@@ -126,5 +127,20 @@ describe('breakable', () => {
     expect(breakable('test-api/TestX_y')).toBe('test-\u200bapi/\u200bTest\u200bX_\u200by')
     expect(breakable('check')).toBe('check')
     expect(breakable('ABC')).toBe('ABC')
+  })
+})
+
+// Provenance: Owner 12-07 via the CI line (m_01M98KC597): the CI/CD page's head lacked the seat and agent rows, because
+// the head only read line= and preset=ci addresses carry none.
+describe('reporterOf', () => {
+  it('names the CI line on the CI page, by preset or by blocks, whole or one section', () => {
+    expect(CI_LINE).not.toBe('')
+    expect(reporterOf(parseBriefHash('#brief?preset=ci'))).toBe(CI_LINE)
+    expect(reporterOf(parseBriefHash('#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures'))).toBe(CI_LINE)
+    expect(reporterOf(parseBriefHash('#brief?preset=ci&part=failures'))).toBe(CI_LINE)
+  })
+  it('keeps the address line first, and none for a page of no line', () => {
+    expect(reporterOf(parseBriefHash('#brief?preset=plan&line=8-5-ci-brief'))).toBe('8-5-ci-brief')
+    expect(reporterOf(parseBriefHash('#brief?b=ci-runs'))).toBeNull()
   })
 })
