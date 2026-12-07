@@ -154,12 +154,21 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
   // else one line under the table (CI line m_01M97MRVKZ: four lines of "has not said why" a row outweighed the steps).
   const saidOf = new Map(g.worse.map(w => [w.key, noteOn(note, w)]))
   const anySaid = [...saidOf.values()].some(Boolean)
+  // One line a row (CI line m_01M97QGR4V): the sentence clipped, whole on hover; a sentence a row above already said is
+  // "Same as above".
+  const shown = new Set<string>()
+  const whyCell = (said: string | null | undefined) => {
+    if (!said) return { text: '' }
+    if (shown.has(said)) return { text: 'Same as above', title: said }
+    shown.add(said)
+    return { text: clip(said, 80), title: said }
+  }
   const rowOf = (w: WorseStep) => {
     const said = saidOf.get(w.key)
     const test = w.tests[0] ? `, most ${w.tests[0].name} +${count(w.tests[0].added)}` : ''
     return { id: `issue-${w.key}`, cells: [
       { text: `${w.where} · ${w.name}${test}`, href: page('worse'), wrap: true },
-      ...(anySaid ? [{ text: said ? clip(said, 140) : '', wrap: true }] : []),
+      ...(anySaid ? [whyCell(said)] : []),
       { text: `+${count(w.added)}`, title: `${count(w.now)} failed runs, ${count(w.before ?? 0)} ${before(spec.days)}` },
     ] }
   }

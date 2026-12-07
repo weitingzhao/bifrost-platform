@@ -616,7 +616,6 @@
 .brief-tile-bar i[data-s=you] { background: var(--cs-you); } .brief-tile-bar i[data-s=idle] { background: var(--cs-idle); }
 .brief-tile-bar i[data-s=waiting] { background: var(--cs-waiting); } .brief-tile-bar i[data-s=doing] { background: var(--cs-doing); }
 .brief-tile-bar i[data-s=done] { background: var(--cs-done); }
-.brief-tile-say { font-size: 10.5px; line-height: 1.3; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 /* All: a small switch beside the tiles, on while every widget shows. */
 .brief-all { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted-foreground); cursor: pointer; user-select: none; }
 .brief-all input { position: absolute; opacity: 0; width: 1px; height: 1px; }

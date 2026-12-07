@@ -135,6 +135,13 @@ describe('CI report (preset=ci)', () => {
     const quiet = cards(src({ ciNote: { id: 'n0', text: 'Rotated the runners.', by: 'thread:x', at: '2026-12-05T20:00:00Z' } }))['ci-issues']
     expect(quiet.table?.columns).toEqual(['Step', 'Added'])
     expect(quiet.lines).toEqual(['The CI line has not said why yet'])
+    // CI line m_01M97QGR4V: one line a row, whole on hover; one sentence naming two steps is said once, then Same as above.
+    const long = 'test-api and test-console both fail on the shared fixture that the runner image dropped when it moved to the new base, fixed in review.'
+    const twice = cards(src({ ciNote: { id: 'n2', text: long, by: 'thread:x', at: '2026-12-06T20:00:00Z' } }))['ci-issues']
+    const why = twice.table!.rows.filter(r => !r.group && !r.under).map(r => r.cells[1] as { text: string; title?: string })
+    expect(why[0]).toEqual({ text: `${long.slice(0, 79)}…`, title: long })
+    expect(why[1]).toEqual({ text: '', })
+    expect(why[2]).toEqual({ text: 'Same as above', title: long })
   })
 
   // Round 2 point 2, round 3 and task m_01M97MF04N: a Trade place (trade-stg behind with it) waits on the Owner's

@@ -196,7 +196,8 @@ const tileParts = (c: CardSummary) => (c.legend ?? (c.chart && (c.chart.kind ===
 
 function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; picked: string | null; onPick?: (id: string | null) => void }) {
   // Owner 12-07: each widget a small tile of its own (name, number, a small bar of its parts), not words in a frame; a
-  // tile picks its widget alone, a second click or the All switch beside shows them all again.
+  // tile picks its widget alone, a second click or the All switch beside shows them all again. Its second line is the
+  // small bar or nothing: the words stay on the card and in the tile's hover (CI line m_01M97QGR4V: cut sentences).
   const nav = useRef<HTMLDivElement>(null)
   // On a phone the tiles scroll sideways: the picked one is brought into view.
   useEffect(() => { nav.current?.querySelector('[aria-selected=true]')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }) }, [picked])
@@ -215,7 +216,7 @@ function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; picked:
               <span className="brief-tile-main"><b data-tone={tone}>{c.main.value}</b>{c.main.unit ? <span className="brief-tile-u">{c.main.unit.replace(/^of /, '/ ')}</span> : null}</span>
               {total ? (
                 <span className="brief-tile-bar" aria-hidden="true">{parts.map(p => <i key={p.label} data-s={p.key} style={{ flexGrow: p.value }} />)}</span>
-              ) : <span className="brief-tile-say">{c.say}</span>}
+              ) : null}
             </button>
           )
         })}
