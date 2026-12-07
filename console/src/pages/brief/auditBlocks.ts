@@ -5,7 +5,8 @@
  *
  * Every number is a count the platform served (LAW-8):
  *   acceptance  GET /api/v1/agentrt/ledger/lines: per line accepted, shipped_verifying, verify_overdue and
- *               shipped_unrequested, each with its ids (platform e2245e53, counted by stage since 63cf5707);
+ *               shipped_unrequested, each with its ids (platform e2245e53; counted by each item's verification
+ *               state since 5-approvals/I31);
  *   one line    GET /api/v1/agentrt/ledger/lines/<line>: its verifying list with verify_due, and per item the audit's
  *               newest conclusion (evidence kind audit: verdict, when, its artifact);
  *   the desk    the tasks to roster:<audit seat> (the verify preset's own line), every state;

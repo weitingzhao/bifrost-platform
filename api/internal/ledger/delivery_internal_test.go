@@ -109,8 +109,9 @@ func TestVerificationReadsApartFromDelivery(t *testing.T) {
 
 // Same origin (m_01M96HY30MMF6F4C7SN055KXQ9): an item delivered by another
 // line's item takes that item's delivery, not its status: the part that
-// waits only on a reading is delivered. A round whose items are all delivered
-// is ready to close though a reading is short; one left undelivered holds it.
+// waits only on a reading is delivered, and since 5-approvals/I31 the parent
+// reads ok on it. A round whose items are all delivered is ready to close
+// though a reading is short; one left undelivered holds it.
 func TestDeliveredByAndRoundsCountDelivery(t *testing.T) {
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	rt := Routes{Evidence: Evidence{
@@ -127,20 +128,20 @@ func TestDeliveredByAndRoundsCountDelivery(t *testing.T) {
 	ctx := context.Background()
 	parent := Entry{ID: "l/I13", Line: "l", Kind: KindItem, DeliveredBy: []string{"o/I52"}}
 	ps := rt.state(ctx, parent, live)
-	rt.follow(ctx, &ps, parent, latest, live, map[string]*ReadingView{})
-	if ps.Status != StatePending || ps.Delivery == nil || !ps.Delivery.Delivered {
+	rt.follow(ctx, &ps, parent, latest, live)
+	if ps.Status != StateOK || ps.Delivery == nil || !ps.Delivery.Delivered {
 		t.Fatalf("delivered by a verifying part: %s %+v", ps.Status, ps.Delivery)
 	}
 	// Control: the part's commit not live leaves the parent undelivered, naming the part.
 	ns := rt.state(ctx, parent, nil)
-	rt.follow(ctx, &ns, parent, latest, nil, map[string]*ReadingView{})
+	rt.follow(ctx, &ns, parent, latest, nil)
 	if ns.Delivery == nil || ns.Delivery.Delivered || !strings.Contains(ns.Delivery.Why, "o/I52") {
 		t.Fatalf("part not delivered: %+v", ns.Delivery)
 	}
 
 	r := newRollup()
 	r.add(ItemView{ID: "l/I13", Kind: KindItem, State: ps})
-	r.add(ItemView{ID: "l/I14", Kind: KindItem, State: State{Status: StatePending, Stage: StageShippedVerifying, Delivery: &Delivery{Delivered: true}}})
+	r.add(ItemView{ID: "l/I14", Kind: KindItem, State: State{Status: StateOK, Delivery: &Delivery{Delivered: true}, Verification: &Verification{State: VerifyVerifying}}})
 	r.finish()
 	if !r.readyToClose() || r.ItemsDelivered != 2 || r.PercentDelivered == nil || *r.PercentDelivered != 100 || len(r.LeftIDs) != 0 {
 		t.Fatalf("all delivered: %+v", r)
@@ -160,7 +161,7 @@ func TestDeliveredByAndRoundsCountDelivery(t *testing.T) {
 // item that is only verifying is left to the verifying side.
 func TestUndeliveredKeepsWhatIsNotDelivered(t *testing.T) {
 	got := undelivered([]ItemView{
-		{ID: "l/I1", Kind: KindItem, State: State{Status: StatePending, Stage: StageShippedVerifying, Delivery: &Delivery{Delivered: true}}},
+		{ID: "l/I1", Kind: KindItem, State: State{Status: StateOK, Delivery: &Delivery{Delivered: true}, Verification: &Verification{State: VerifyVerifying}}},
 		{ID: "l/I2", Kind: KindItem, State: State{Status: StatePending, Delivery: &Delivery{Why: "1 of 2 commits live"}}},
 		{ID: "l/I3", Kind: KindItem, State: State{Status: StateOK, Delivery: &Delivery{Why: "no commit names [W]"}}},
 		{ID: "l/N1", Kind: KindNote, State: State{Status: StateInfo}},

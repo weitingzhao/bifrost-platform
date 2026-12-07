@@ -14,7 +14,8 @@ import (
 )
 
 // Origin: 2026-12-06, 10-cockpit/S15 binds the ledger's verify counts and
-// they cannot be replayed (a stage depends on when commits reached PROD):
+// they cannot be replayed (a verification state depends on when the item
+// was delivered and on readings then):
 // the day's record is read for the window's last day, in all and by line.
 func TestLedgerVerifyReadings(t *testing.T) {
 	w := ClosedWindow(time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC), 7)

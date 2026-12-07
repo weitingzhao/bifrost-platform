@@ -428,13 +428,15 @@ describe('ledger reads', () => {
     assert.equal('included' in out.rounds[1], false)
   })
   // 2026-12-05: the UI chief of staff read 10-cockpit with open_only and found no verifying list (m_01M94XJDZMXVD7YG69WJF54CN1).
-  it('open_only keeps verifying and an item\'s stage', async () => {
+  // 5-approvals/I31: the item's verifying is its verification, no longer a stage.
+  it('open_only keeps verifying and an item\'s verification', async () => {
     const verifying = [{ id: '10-cockpit/I14', title: 't', shipped_at: '2026-12-05T12:00:00Z', verify_due: '2026-12-06T12:00:00Z', reason: 'r' }]
-    const items = [{ ...page.items[0], status: 'pending', stage: 'shipped_verifying', verify_due: '2026-12-06T12:00:00Z' }]
+    const verification = { state: 'verifying', verify_due: '2026-12-06T12:00:00Z' }
+    const items = [{ ...page.items[0], status: 'pending', verification }]
     const d: RuntimeDeps = { ...deps().d, get: async () => ({ ...page, items, verifying }) }
     const out = (await getLedger({ line: '10-cockpit', open_only: true }, d)) as { verifying: unknown; items: Record<string, unknown>[] }
     assert.deepEqual(out.verifying, verifying)
-    assert.equal(out.items[0].stage, 'shipped_verifying')
+    assert.deepEqual(out.items[0].verification, verification)
     // Control: a page with no verifying key (an older server) adds none.
     const old = (await getLedger({ line: '6-compute', open_only: true }, { ...deps().d, get: async () => page })) as Record<string, unknown>
     assert.equal('verifying' in old, false)

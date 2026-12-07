@@ -71,10 +71,10 @@ export type PlanItem = {
   waitingOn?: string | null
   /** Whom the wait names as ids (the ledger's wait.on: seat ids, or <line>/I<n>); absent: the line wrote none. */
   waitOn?: string[]
-  /** At stage shipped_verifying: every commit shipped, only a reading short; not one of the round's items to push. */
+  /** Verification verifying: delivered, a reading short before its verify_due; not one of the round's items to push. */
   shipped?: boolean
   verifyDue?: string | null
-  /** Shipped, and its reading still short past verify_due (stage verify_overdue): it needs a push again. */
+  /** Delivered, and its reading still short past verify_due (verification overdue): it needs a push again. */
   verifyOverdue?: boolean
   /** When the audit accepted it (the ledger's accepted_at); null: not accepted yet; absent: not served. */
   acceptedAt?: string | null
@@ -273,7 +273,7 @@ export type PlanView = LinePlanView | LinesPlanView
  *  what the punch list and the observations read, whatever round the page shows. */
 export type MovingFacts = {
   id: string; line: string | null; title: string; status: string
-  /** On PROD: done, or at stage shipped_verifying or verify_overdue. */
+  /** On PROD: done, or its verification verifying or overdue. */
   shipped: boolean; verifyDue: string | null; overdue: boolean
   /** When the audit accepted it (accepted_at); null: not yet; absent: the ledger does not serve it. */
   acceptedAt?: string | null
@@ -309,7 +309,7 @@ export type PlanCondition = { id: string; title: string | null; status: string; 
  *  as the ledger computes it (waiting_delivery, not_due, verifying, passed, short, overdue). */
 export type PlanVerification = { id: string; title: string; verifies: string[]; how: string | null; after: string | null; verifier: string | null; state: string | null; due: string | null; shortOf: string[]; waitingOn: string[]; implicit: boolean }
 
-export type PlanVerifying = { id: string; title: string; round: string | null; shippedAt: string | null; verifyDue: string | null; reason: string; standards: string[]; /** Past verify_due with its standard unmet: the ledger reads it warn. */ warn: boolean }
+export type PlanVerifying = { id: string; title: string; round: string | null; shippedAt: string | null; verifyDue: string | null; reason: string; standards: string[]; /** Past verify_due with its standard unmet: the ledger's verification reads overdue. */ warn: boolean }
 
 export type Rollup = {
   items_done?: number

@@ -94,10 +94,9 @@ type LineView struct {
 // ok, no accepted_at, no audit conclusion and no standard with a reading, so
 // nobody asked for the check and the audit does not see it either
 // (m_01M964HREFDVGKF7XA0J5QDS9N, the audit progress page). shipped_verifying
-// and verify_overdue count the items by stage, as the rollup's
-// items_shipped_verifying and items_verify_overdue do; an item accepted by the
-// audit whose standard's reading is still verifying is counted in accepted too
-// (m_01M968WN0FCHASA452FEW5BPAM: 10-cockpit read 1 against the rollup's 3).
+// and verify_overdue count the items whose Verification.State is verifying
+// and overdue, as the rollup's items_shipped_verifying and
+// items_verify_overdue do (5-approvals/I31).
 type Acceptance struct {
 	Accepted              int        `json:"accepted"`
 	AcceptedIDs           []string   `json:"accepted_ids"`
@@ -137,17 +136,17 @@ func (a *Acceptance) add(iv ItemView) {
 		a.AcceptedIDs = append(a.AcceptedIDs, iv.ID)
 		mark()
 	}
-	switch iv.Stage {
-	case StageShippedVerifying:
+	switch iv.verifyState() {
+	case VerifyVerifying:
 		a.ShippedVerifying++
 		a.ShippedVerifyingIDs = append(a.ShippedVerifyingIDs, iv.ID)
 		mark()
-		if d := iv.VerifyDue; d != nil && (a.NextVerifyDue == nil || d.Before(*a.NextVerifyDue)) {
+		if d := iv.verifyDue(); d != nil && (a.NextVerifyDue == nil || d.Before(*a.NextVerifyDue)) {
 			at := *d
 			a.NextVerifyDue = &at
 		}
 		return
-	case StageVerifyOverdue:
+	case VerifyOverdue:
 		a.VerifyOverdue++
 		a.VerifyOverdueIDs = append(a.VerifyOverdueIDs, iv.ID)
 		mark()
@@ -359,13 +358,15 @@ type Rollup struct {
 	// (State.Unread): counted in neither done nor open, and while any is,
 	// PercentDone is nil.
 	ItemsUnread int `json:"items_unread"`
-	// ItemsShippedVerifying are the open items whose Stage is
-	// shipped_verifying: counted in ItemsOpen too, so a page can show the
-	// open ones that still have work apart from those waiting on a reading.
+	// ItemsShippedVerifying are the delivered items whose Verification.State
+	// is verifying: a reading of a standard they cite is short, before its
+	// verify_due. ItemsVerifyOverdue are those whose Verification.State is
+	// overdue: the reading still short past verify_due. Either kind reads by
+	// its delivery (done when delivered), not by the reading, so both are
+	// counted in ItemsDone or ItemsOpen as their status says
+	// (5-approvals/I31).
 	ItemsShippedVerifying int `json:"items_shipped_verifying"`
-	// ItemsVerifyOverdue are the open items whose Stage is verify_overdue:
-	// shipped, and the reading still short past verify_due (they read warn).
-	ItemsVerifyOverdue int `json:"items_verify_overdue"`
+	ItemsVerifyOverdue    int `json:"items_verify_overdue"`
 	// ItemsDelivered are the items whose Delivery says delivered: from
 	// commits alone, apart from readings, audit and waits; PercentDelivered
 	// is them over ItemsTotal in percent, one decimal (nil when there are no
@@ -457,6 +458,12 @@ func (r *Rollup) add(iv ItemView) {
 	if iv.MeasuredBy != "" {
 		r.MeasuredBy[iv.MeasuredBy]++
 	}
+	switch iv.verifyState() {
+	case VerifyVerifying:
+		r.ItemsShippedVerifying++
+	case VerifyOverdue:
+		r.ItemsVerifyOverdue++
+	}
 	switch {
 	case iv.Unread:
 		r.ItemsUnread++
@@ -477,12 +484,6 @@ func (r *Rollup) add(iv ItemView) {
 		}
 	default:
 		r.ItemsOpen++
-		switch iv.Stage {
-		case StageShippedVerifying:
-			r.ItemsShippedVerifying++
-		case StageVerifyOverdue:
-			r.ItemsVerifyOverdue++
-		}
 	}
 	if p := iv.Progress; p != nil {
 		r.CommitsDone += p.Done
@@ -552,9 +553,9 @@ type LineDetail struct {
 	// items no round holds; both absent for a line with no round.
 	Rounds     []RoundView     `json:"rounds,omitempty"`
 	Candidates []CandidateView `json:"candidates,omitempty"`
-	// Verifying are the line's shipped items waiting on a reading
-	// (stage shipped_verifying), by verify_due; those in no round are in no
-	// round's counts and are not candidates.
+	// Verifying are the line's delivered items a short reading is being
+	// verified on (Verification.State verifying), by verify_due. They read
+	// by their delivery like any item (5-approvals/I31).
 	Verifying []VerifyingView `json:"verifying"`
 	// Verifications are the line's verifications (kind verification), by
 	// id, each with its check; they count in no rollup and no round.
@@ -930,11 +931,8 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		}
 		if v.Kind == KindItem {
 			iv.MeasuredBy = measuredBy(v.Entry, latest)
-			if iv.Status == StateOK && v.Dropped == "" && !v.away() {
-				rt.gate(ctx, &iv.State, v.Standards, latest, readings)
-			}
 			if len(v.DeliveredBy) > 0 && v.Dropped == "" && !v.away() {
-				rt.follow(ctx, &iv.State, v.Entry, latest, commits, readings)
+				rt.follow(ctx, &iv.State, v.Entry, latest, commits)
 				iv.Delivery = rt.carry(ctx, v.Entry, iv.Delivery)
 			}
 			// After follow: it puts a new Delivery in place (12-audit/V3 read
@@ -1449,14 +1447,11 @@ func (rt Routes) include(ctx context.Context, rs []RoundView, latest map[string]
 				continue
 			}
 			st := rt.state(ctx, it.Entry, commits)
-			if st.Status == StateOK && !it.away() {
-				rt.gate(ctx, &st, it.Standards, latest, readings)
-			}
 			if len(it.DeliveredBy) > 0 && !it.away() {
-				rt.follow(ctx, &st, it.Entry, latest, commits, readings)
+				rt.follow(ctx, &st, it.Entry, latest, commits)
 			}
 			rt.verify(ctx, &st, it.Standards, latest, readings)
-			rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Line: it.Line, Title: it.Title, Status: st.Status, Reason: st.Reason, Stage: st.Stage,
+			rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Line: it.Line, Title: it.Title, Status: st.Status, Reason: st.Reason,
 				Delivery: st.Delivery, Verification: st.Verification})
 			rs[i].Rollup.add(ItemView{ID: id, Kind: KindItem, State: st, MeasuredBy: measuredBy(it.Entry, latest)})
 		}

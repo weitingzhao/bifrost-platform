@@ -14,16 +14,18 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// The ledger's verify counts: an item's stage (shipped_verifying,
-// verify_overdue) depends on when its commits reached PROD and on readings
-// at the time asked, so a past day cannot be recomputed. The platform keeps
+// The ledger's verify counts: an item's Verification.State (verifying,
+// overdue) depends on when it was delivered and on readings at the time
+// asked, so a past day cannot be recomputed. The platform keeps
 // one record per Chicago day instead (ledger.verify.daily), taken after the
 // day ends, and the readings ledger_shipped_verifying and
 // ledger_verify_overdue read the record of the window's last day.
 
 // LedgerVerifyDefinitionVersion is the version of ledger_shipped_verifying
-// and ledger_verify_overdue.
-const LedgerVerifyDefinitionVersion = "1"
+// and ledger_verify_overdue. 2: the delivered items by Verification.State,
+// done ones included; 1 counted open items by stage, which a short reading
+// held open (5-approvals/I31).
+const LedgerVerifyDefinitionVersion = "2"
 
 // LedgerVerifyType and LedgerVerifyStream are the daily record's event type
 // and stream (bus registry ledger.verify.daily).
@@ -120,7 +122,7 @@ func RunLedgerVerifyDaily(ctx context.Context, db eventlog.DB, read LineVerifies
 // both unmeasured.
 func (s ledgerSource) ledgerVerifyReadings(w Window) ([]Reading, error) {
 	d := def("event ledger "+LedgerVerifyType+" (one per Chicago day, the ledger rollup per line as the recorder read it after the day ended; api/internal/ledger LineRollups)",
-		"state at the window's last day, not a count over it: the open items whose stage is shipped_verifying (ledger_shipped_verifying) or verify_overdue (ledger_verify_overdue), one row in all and one per line (labels.line); the note says when the record was taken")
+		"state at the window's last day, not a count over it: the delivered items whose verification state is verifying (ledger_shipped_verifying) or overdue (ledger_verify_overdue), done ones included, one row in all and one per line (labels.line); the note says when the record was taken")
 	d.Version, d.Code = LedgerVerifyDefinitionVersion, "api/internal/evalreadings/ledgerverify.go"
 	names := [2]string{"ledger_shipped_verifying", "ledger_verify_overdue"}
 	keys := [2]string{"shipped_verifying", "verify_overdue"}

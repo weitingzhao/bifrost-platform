@@ -50,9 +50,9 @@ const base = (verifying: unknown) => ({
   items: [
     // Due within the day: until 12 h out.
     item('I12', { standards: [`${L}/S5`], until: '2026-12-06T16:00:00Z' }),
-    // Shipped, its verify date past and the standard unmet: the ledger reads it warn.
-    item('I13', { standards: [`${L}/S5`], status: 'warn', stage: 'shipped_verifying', shipped_at: '2026-12-05T10:00:00Z', verify_due: '2026-12-05T20:00:00Z', delivery: onProd,
-      verification: { state: 'overdue', verify_due: '2026-12-05T20:00:00Z', short_of: ['S5 has no reading'] } } as Partial<LedgerEntry>),
+    // Shipped, the standard unmet: the ledger's verification reads verifying (5-approvals/I31: no longer the item's stage).
+    item('I13', { standards: [`${L}/S5`], status: 'warn', shipped_at: '2026-12-05T10:00:00Z', delivery: onProd,
+      verification: { state: 'verifying', verify_due: '2026-12-05T20:00:00Z', short_of: ['S5 has no reading'] } } as Partial<LedgerEntry>),
     item('I21'),
   ],
   done: { recent: [item('I9', { status: 'ok', standards: [`${L}/S6`], round: R1, rounds: [stay(R1, 'done')], delivery: onProd, verification: { state: 'accepted' } } as Partial<LedgerEntry>)], count: 1 },
@@ -321,12 +321,12 @@ describe('pm-view: Owed', () => {
   // Negative control: a standard with no date (S6, met; and no verify_due) is not counted.
   it('leaves out a standard with no observation date', () => {
     const l = base(served())
-    for (const e of l.items!) if (e.id.endsWith('/I13')) delete (e as Partial<LedgerEntry>).verify_due
+    for (const e of l.items!) if (e.id.endsWith('/I13')) delete (e as Partial<LedgerEntry>).verification!.verify_due
     expect(byId(cards(l), 'plan-verifying').main.value).toBe('0')
   })
   it('counts an open observation once its delivery is in: S5 delivered, past due and unmet', () => {
     const l = base(served())
-    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { stage: 'verify_overdue', status: 'warn', shipped_at: '2026-12-05T11:00:00Z', verify_due: '2026-12-05T20:00:00Z' })
+    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { status: 'warn', shipped_at: '2026-12-05T11:00:00Z', verification: { state: 'overdue', verify_due: '2026-12-05T20:00:00Z' } })
     const c = byId(cards(l), 'plan-verifying')
     expect(c.main.value).toBe('1')
     expect(c.say).toContain('overdue 1')
@@ -604,13 +604,13 @@ describe('pm-view: an item no commit measures', () => {
   it('commits measure it: not started', () => expect(rowOf('I12', { status: 'unknown', measured_by: 'commits' }).cell[2].text).toBe('not started'))
 })
 
-// 2026-12-06, platform 4f098031 (stage verify_overdue); CoS m_01M96N1DDY (I37): an item delivered and past its
+// 2026-12-06, platform 4f098031 (then stage verify_overdue, verification overdue since 5-approvals/I31); CoS m_01M96N1DDY (I37): an item delivered and past its
 // verify_due is the audit page's, not Push today's; Delivered ticks it.
 describe('pm-view: a reading past verify_due', () => {
   const ledger = () => {
     const l = base(served(false))
     setItem(l, 'I13', { status: 'pending' })
-    l.items!.push(item('I40', { standards: [`${L}/S5`], status: 'warn', stage: 'verify_overdue', shipped_at: '2026-12-04T10:00:00Z', verify_due: '2026-12-05T06:00:00Z', status_reason: 'past its date',
+    l.items!.push(item('I40', { standards: [`${L}/S5`], status: 'warn', shipped_at: '2026-12-04T10:00:00Z', status_reason: 'past its date',
       delivery: onProd, verification: { state: 'overdue', verify_due: '2026-12-05T06:00:00Z', short_of: ['S5 has no reading'] } } as Partial<LedgerEntry>))
     return l
   }

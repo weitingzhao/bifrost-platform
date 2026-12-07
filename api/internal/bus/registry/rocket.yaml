@@ -1200,7 +1200,7 @@ channels:
       # One Chicago day's ledger verify counts per line (evalreadings
       # RunLedgerVerifyDaily, from ledger LineRollups), read by the
       # evaluation readings ledger_shipped_verifying and ledger_verify_overdue:
-      # an item's stage cannot be recomputed for a past day.
+      # an item's verification state cannot be recomputed for a past day.
       consumers: [console]
       exports: []
       replaces: []

@@ -178,7 +178,6 @@ type IncludedItem struct {
 	Title  string `json:"title,omitempty"`
 	Status string `json:"status"`
 	Reason string `json:"reason"`
-	Stage  string `json:"stage,omitempty"`
 	// Delivery and Verification as the item's own line reads them.
 	Delivery     *Delivery     `json:"delivery,omitempty"`
 	Verification *Verification `json:"verification,omitempty"`
@@ -253,8 +252,9 @@ type RoundStay struct {
 	By      string `json:"by,omitempty"`
 }
 
-// VerifyingView is a shipped item of the line whose landing waits on a
-// reading, listed by when it is due.
+// VerifyingView is a delivered item of the line a short reading is being
+// verified on (Verification.State verifying), listed by when it is due.
+// VerifyDue is its Verification.VerifyDue.
 type VerifyingView struct {
 	ID        string     `json:"id"`
 	Title     string     `json:"title"`
@@ -264,15 +264,15 @@ type VerifyingView struct {
 	Reason    string     `json:"reason"`
 }
 
-// verifyingOf lists a line's shipped_verifying items by verify_due, those
-// with none last, then by id.
+// verifyingOf lists a line's items whose Verification.State is verifying by
+// verify_due, those with none last, then by id.
 func verifyingOf(items []ItemView, latest map[string]Version) []VerifyingView {
 	out := []VerifyingView{}
 	for _, iv := range items {
-		if iv.Kind != KindItem || iv.Line != "" || iv.Stage != StageShippedVerifying {
+		if iv.Kind != KindItem || iv.Line != "" || iv.verifyState() != VerifyVerifying {
 			continue
 		}
-		out = append(out, VerifyingView{ID: iv.ID, Title: iv.Title, Round: latest[iv.ID].Round, ShippedAt: iv.ShippedAt, VerifyDue: iv.VerifyDue, Reason: iv.Reason})
+		out = append(out, VerifyingView{ID: iv.ID, Title: iv.Title, Round: latest[iv.ID].Round, ShippedAt: iv.ShippedAt, VerifyDue: iv.verifyDue(), Reason: iv.Reason})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i].VerifyDue, out[j].VerifyDue
@@ -393,12 +393,6 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 			}
 		}
 		v := latest[iv.ID]
-		// A shipped item verifying its reading in no round goes by time, not
-		// by round: it is not a candidate, and the page lists it under
-		// verifying.
-		if v.Round == "" && iv.Stage == StageShippedVerifying {
-			continue
-		}
 		if v.Round != "" && v.Dropped == "" && !v.away() {
 			if i, ok := at[v.Round]; ok {
 				out[i].Rollup.add(iv)

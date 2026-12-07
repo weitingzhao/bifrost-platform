@@ -9,8 +9,9 @@ describe('the ledger counts probe', () => {
     const found = linesOf('pages/brief/x.ts', `${reads}const n = rows.filter(r => r.d.delivered).length\nconst p = Math.round((a / b) * 100)\n`)!
     expect(found.map(f => [f.line, f.kind])).toEqual([[2, 'count'], [3, 'percent']])
   })
-  it('counts the ledger\'s stage words, not an order group\'s stage', () => {
-    expect(linesOf('pages/brief/x.ts', `${reads}const v = es.filter(e => e.stage === 'shipped_verifying').length\n`)!).toHaveLength(1)
+  // 5-approvals/I31: the ledger's word for a shipped item on a short reading is its verification state, no longer a stage.
+  it('counts the ledger\'s verification words, not an order group\'s stage', () => {
+    expect(linesOf('pages/brief/x.ts', `${reads}const v = es.filter(e => e.verification?.state === 'verifying').length\n`)!).toHaveLength(1)
     expect(linesOf('pages/brief/x.ts', `${reads}const n = groups.filter(g => g.stage === st).reduce((a, g) => a + g.rows.filter(r => r.key === k).length, 0)\n`)!).toHaveLength(0)
   })
   // Negative controls: comments, files that do not read the ledger, tests and the CI-only files are not counted.

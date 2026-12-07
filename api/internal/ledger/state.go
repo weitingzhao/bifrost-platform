@@ -189,20 +189,10 @@ type State struct {
 	// platform release a line read 0 done for a minute and a past round
 	// read "0 of 11 done when it closed").
 	Unread bool `json:"unread,omitempty"`
-	// Stage tells a pending item apart by why it is pending: shipped_verifying
-	// when its commits are all live and it waits only on the reading of a
-	// standard it cites, before that standard's expected_by (or with none).
-	// Empty for every other state (m_01M94SPH2GZ4H1P7CQDA0NJP6G, item 6).
-	Stage string `json:"stage,omitempty"`
 	// ShippedAt is when the item's last commit went live (on PROD, applied,
 	// or on main with no release step), computed once all of them are; nil
 	// until then.
 	ShippedAt *time.Time `json:"shipped_at,omitempty"`
-	// VerifyDue is when a shipped_verifying item's reading is judged: the
-	// earliest, among the short standards it cites, of shipped_at plus the
-	// standard's verify_after, or the standard's expected_by when it has no
-	// verify_after. Past it the item reads warn.
-	VerifyDue *time.Time `json:"verify_due,omitempty"`
 	// AcceptedAt is when the audit concluded 达到 on the item itself: its
 	// delivery was judged against its measure. Absent while no such
 	// conclusion is newest; shipped with no AcceptedAt is shipped, not yet
@@ -241,7 +231,10 @@ type Delivery struct {
 // Verification is what is checked once an item is delivered: the readings
 // of the standards it cites that are bound to a reading or dated, and the
 // audit's conclusion on the item. State is one of the Verify* words;
-// VerifyDue is when a short reading is judged; ShortOf says what falls short.
+// VerifyDue is when a short reading is judged: the earliest, among the short
+// standards it cites, of the delivery plus the standard's verify_after, or
+// the standard's expected_by when it has no verify_after. ShortOf says what
+// falls short. It never moves the item's status (5-approvals/I31).
 type Verification struct {
 	State     string     `json:"state"`
 	VerifyDue *time.Time `json:"verify_due,omitempty"`
@@ -306,13 +299,21 @@ func verifyAfter(s string) (time.Duration, bool) {
 	return 0, false
 }
 
-// StageShippedVerifying is State.Stage of an item that has shipped and waits
-// only on a reading.
-const StageShippedVerifying = "shipped_verifying"
+// verifyState is the item's Verification.State, "" when it has none.
+func (st State) verifyState() string {
+	if st.Verification == nil {
+		return ""
+	}
+	return st.Verification.State
+}
 
-// StageVerifyOverdue is State.Stage of a shipped item whose reading is still
-// short past its verify_due: it reads warn.
-const StageVerifyOverdue = "verify_overdue"
+// verifyDue is the item's Verification.VerifyDue, nil when it has none.
+func (st State) verifyDue() *time.Time {
+	if st.Verification == nil {
+		return nil
+	}
+	return st.Verification.VerifyDue
+}
 
 // Progress counts an item's commits: Done of Total are on PROD or applied
 // by apply_manifest (unit commits_on_prod covers both).

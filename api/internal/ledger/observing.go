@@ -7,11 +7,13 @@ import (
 	"time"
 )
 
-// Observing is one shipped item of any line whose landing still waits on a
-// reading (stage shipped_verifying or verify_overdue), as the overview lists
-// them all at once so a page does not read the lines one by one (task
+// Observing is one delivered item of any line a short reading is being
+// verified on (Verification.State verifying or overdue), as the overview
+// lists them all at once so a page does not read the lines one by one (task
 // m_01M96GSQ33KDC490ENYTWQ40RG, 10-cockpit/I34). The set is the one the
-// lines' acceptance counts as shipped_verifying and verify_overdue.
+// lines' acceptance counts as shipped_verifying and verify_overdue. Stage is
+// the Verification.State (verifying or overdue) and VerifyDue its verify_due
+// (5-approvals/I31).
 type Observing struct {
 	Line      string     `json:"line"`
 	ID        string     `json:"id"`
@@ -59,11 +61,11 @@ func observingOf(details []LineDetail, latest map[string]Version) []Observing {
 	for _, d := range details {
 		for _, set := range [][]ItemView{d.Done.every, d.Items} {
 			for _, iv := range set {
-				if iv.Kind != KindItem || iv.Line != "" || (iv.Stage != StageShippedVerifying && iv.Stage != StageVerifyOverdue) {
+				if iv.Kind != KindItem || iv.Line != "" || (iv.verifyState() != VerifyVerifying && iv.verifyState() != VerifyOverdue) {
 					continue
 				}
-				o := Observing{Line: latest[iv.ID].Line, ID: iv.ID, Title: iv.Title, Stage: iv.Stage, Round: latest[iv.ID].Round,
-					ShippedAt: iv.ShippedAt, VerifyDue: iv.VerifyDue, Standards: []ObservedStandard{}}
+				o := Observing{Line: latest[iv.ID].Line, ID: iv.ID, Title: iv.Title, Stage: iv.verifyState(), Round: latest[iv.ID].Round,
+					ShippedAt: iv.ShippedAt, VerifyDue: iv.verifyDue(), Standards: []ObservedStandard{}}
 				for _, ev := range iv.Evidence {
 					if ev.Kind != "reading" && ev.Kind != "audit" || !standardRE.MatchString(ev.Ref) {
 						continue

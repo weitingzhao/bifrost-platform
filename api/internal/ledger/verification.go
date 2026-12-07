@@ -220,7 +220,7 @@ func (rt Routes) checkState(ctx context.Context, e Entry, latest map[string]Vers
 		}
 		st := rt.state(ctx, v.Entry, commits)
 		if len(v.DeliveredBy) > 0 && v.Dropped == "" && !v.away() {
-			rt.follow(ctx, &st, v.Entry, latest, commits, cache)
+			rt.follow(ctx, &st, v.Entry, latest, commits)
 		}
 		states[id] = st.Delivery
 	}

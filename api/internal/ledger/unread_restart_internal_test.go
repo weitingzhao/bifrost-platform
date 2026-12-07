@@ -39,12 +39,12 @@ func TestUnreadCommitsLeaveAnItemNotRead(t *testing.T) {
 	latest := map[string]Version{"l/I2": {Entry: item}}
 	parent := Entry{ID: "l/I24", Line: "l", Kind: KindItem, DeliveredBy: []string{"l/I2"}}
 	ps := rt.state(ctx, parent, []Commit{live, unread, onMain})
-	rt.follow(ctx, &ps, parent, latest, []Commit{live, unread, onMain}, map[string]*ReadingView{})
+	rt.follow(ctx, &ps, parent, latest, []Commit{live, unread, onMain})
 	if ps.Delivery == nil || ps.Delivery.Delivered || !ps.Unread {
 		t.Fatalf("delivered by an item not read: unread %v, %+v", ps.Unread, ps.Delivery)
 	}
 	ps = rt.state(ctx, parent, []Commit{live})
-	rt.follow(ctx, &ps, parent, latest, []Commit{live}, map[string]*ReadingView{})
+	rt.follow(ctx, &ps, parent, latest, []Commit{live})
 	if ps.Unread || ps.Delivery == nil || !ps.Delivery.Delivered {
 		t.Fatalf("delivered by a delivered item: unread %v, %+v", ps.Unread, ps.Delivery)
 	}

@@ -433,7 +433,7 @@ export async function getMemories(
 type LedgerItem = {
   id?: string; kind?: string; title?: string; status?: string; status_reason?: string; work?: string[]
   waiting_on?: string; wait?: { what?: string; escalate_to?: string }; handed_to?: { line?: string }; line?: string; changed_at?: string
-  round?: string; stage?: string; verify_due?: string; accepted_at?: string; archived?: string
+  round?: string; accepted_at?: string; archived?: string
   delivery?: { delivered?: boolean; delivered_at?: string; why?: string }; verification?: { state?: string; verify_due?: string; short_of?: string[] }
 }
 
@@ -446,11 +446,10 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
   if (i.handed_to?.line) out.handed_to = i.handed_to.line
   if (i.line) out.from_line = i.line
   if (i.round) out.round = i.round
-  if (i.stage) out.stage = i.stage
-  if (i.verify_due) out.verify_due = i.verify_due
   if (i.accepted_at) out.accepted_at = i.accepted_at
   if (i.archived) out.archived = i.archived
-  // m_01M96HPAW6WDC5NQF9M3ZWVPHP: delivery from commits alone, verification apart; neither moves the other.
+  // m_01M96HPAW6WDC5NQF9M3ZWVPHP: delivery from commits alone, verification apart; neither moves the other. A short
+  // reading is the verification's verifying or overdue, with its verify_due (5-approvals/I31: no stage on the item).
   if (i.delivery) out.delivery = i.delivery
   if (i.verification && i.verification.state !== 'none') out.verification = i.verification
   if (i.changed_at) out.changed_at = i.changed_at

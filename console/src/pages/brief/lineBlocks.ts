@@ -94,19 +94,16 @@ export type LedgerEntry = {
   /** The round of the line it is in now (<line>/R<n>), and every stay of it in a round, oldest first. */
   round?: string
   rounds?: LedgerRoundStay[]
-  /** shipped_verifying: every commit shipped, only a bound reading short; served with shipped_at and verify_due (when its
-   *  standard's verify_after or expected_by gives one). Absent on a ledger that does not serve the stage yet. */
-  stage?: string
   /** When the audit accepted the item (its delivery verdict, evidence kind audit); null: not yet; absent: not served. */
   accepted_at?: string | null
   shipped_at?: string
-  verify_due?: string
   /** Who wrote the wait as it stands and when (the oldest version that keeps it); absent on an older ledger. */
   wait_said?: { by?: string; at?: string }
   /** Delivered from its commits alone (all live, the items delivering it delivered, no more to come); why: what is
    *  missing when not. The plan page counts and ticks by this, never by status, stage or readings (I37). */
   delivery?: LedgerDelivery
-  /** What is checked once it is delivered, apart from delivery: the audit page reads this. */
+  /** What is checked once it is delivered, apart from delivery: the audit page reads this, and every "verifying" or
+   *  "overdue" on the plan page (5-approvals/I31: a short reading no longer holds the item's status). */
   verification?: LedgerVerification
 }
 
@@ -184,11 +181,13 @@ export function untilOf(e: Pick<LedgerEntry, 'until' | 'wait'>): string | null {
 }
 const waitWhat = (e: LedgerEntry) => e.waiting_on ?? e.wait?.what
 /** Past its date by a date the ledger reads: its wait ran out ("waited on … past …"), its until passed, or its
- *  verify_due passed with the reading short (stage verify_overdue). The ledger's warn says more than that (the audit
- *  concluded 部分, an item it is delivered by): those have no date to be past (CoS task m_01M95J0PNG, PROD 12-06). */
+ *  verify_due passed with the reading short (verification overdue, on a delivered item too). The ledger's warn says
+ *  more than that (the audit concluded 部分, an item it is delivered by): those have no date to be past (CoS task
+ *  m_01M95J0PNG, PROD 12-06). */
 export function pastDue(e: LedgerEntry, now: number): boolean {
+  if (e.verification?.state === 'overdue') return true
   if (e.status === 'ok') return false
-  if (e.stage === 'verify_overdue' || /^waited on .+ past /.test(e.status_reason ?? '')) return true
+  if (/^waited on .+ past /.test(e.status_reason ?? '')) return true
   const u = untilOf(e)
   return u != null && Date.parse(u) < now
 }
@@ -417,9 +416,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       due: e.until ? day(e.until) : null, overdue,
       until: untilOf(e), waitingOn: waitWhat(e) ?? null,
       ...(e.wait?.on?.length ? { waitOn: e.wait.on } : {}),
-      ...(e.stage === 'shipped_verifying' ? { shipped: true, verifyDue: e.verify_due ?? null } : {}),
-      // Shipped, its reading still short past verify_due: back to someone (the ledger reads it warn, stage verify_overdue).
-      ...(e.stage === 'verify_overdue' ? { verifyOverdue: true, verifyDue: e.verify_due ?? null } : {}),
+      ...(e.verification?.state === 'verifying' ? { shipped: true, verifyDue: e.verification.verify_due ?? null } : {}),
+      // Shipped, its reading still short past verify_due: back to someone (the ledger's verification reads overdue).
+      ...(e.verification?.state === 'overdue' ? { verifyOverdue: true, verifyDue: e.verification.verify_due ?? null } : {}),
       ...(e.wait_said?.at ? { waitSaid: { at: e.wait_said.at, by: e.wait_said.by ?? null } } : {}),
       ...acceptedOf(e), ledgerStatus: e.status,
       changed: c?.text ?? null, changedTitle: c?.title || null,
@@ -466,14 +465,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const entryById = new Map(allItems.map(e => [e.id, e]))
   const verifying = Array.isArray(read.data.verifying) ? read.data.verifying.filter(x => !goalId || entryById.get(x.id)?.parent === goalId).map(x => {
     const e = entryById.get(x.id)
-    return { id: short(x.id), title: x.title, round: x.round ? short(x.round) : null, shippedAt: x.shipped_at ?? null, verifyDue: x.verify_due ?? null, reason: x.reason, standards: (e?.standards ?? []).map(short), warn: e?.status === 'warn' }
+    return { id: short(x.id), title: x.title, round: x.round ? short(x.round) : null, shippedAt: x.shipped_at ?? null, verifyDue: x.verify_due ?? null, reason: x.reason, standards: (e?.standards ?? []).map(short), warn: e?.verification?.state === 'overdue' }
   }) : null
-  // The ledger leaves an item out of its verifying list once it is past verify_due (stage verify_overdue); the block
+  // The ledger leaves an item out of its verifying list once it is past verify_due (verification overdue); the block
   // keeps it, first and warn, so a late reading is not lost from where it was being watched (impl-brief §8).
   if (verifying) {
-    const overdue = allItems.filter(e => e.stage === 'verify_overdue' && (!goalId || e.parent === goalId) && !verifying.some(v => v.id === short(e.id)))
-      .sort((a, b) => Date.parse(a.verify_due ?? '') - Date.parse(b.verify_due ?? ''))
-      .map(e => ({ id: short(e.id), title: e.title, round: e.round ? short(e.round) : null, shippedAt: e.shipped_at ?? null, verifyDue: e.verify_due ?? null, reason: e.status_reason ?? '', standards: (e.standards ?? []).map(short), warn: true }))
+    const overdue = allItems.filter(e => e.verification?.state === 'overdue' && (!goalId || e.parent === goalId) && !verifying.some(v => v.id === short(e.id)))
+      .sort((a, b) => Date.parse(a.verification?.verify_due ?? '') - Date.parse(b.verification?.verify_due ?? ''))
+      .map(e => ({ id: short(e.id), title: e.title, round: e.round ? short(e.round) : null, shippedAt: e.shipped_at ?? null, verifyDue: e.verification?.verify_due ?? null, reason: e.status_reason ?? '', standards: (e.standards ?? []).map(short), warn: true }))
     verifying.unshift(...overdue)
   }
   // A condition as the page reads it: the ledger's items on it (other lines' too) before the line's own movers, closed
@@ -483,8 +482,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const factsOf = (id: string, c: RoundCondition): MovingFacts => {
     const e = entryByShort.get(id)
     if (e) {
-      const stage = e.stage ?? ''
-      return { id, line: null, title: e.title, status: e.status ?? 'unknown', shipped: e.status === 'ok' || stage === 'shipped_verifying' || stage === 'verify_overdue', verifyDue: e.verify_due ?? null, overdue: stage === 'verify_overdue',
+      const verify = e.verification?.state ?? ''
+      return { id, line: null, title: e.title, status: e.status ?? 'unknown', shipped: e.status === 'ok' || verify === 'verifying' || verify === 'overdue', verifyDue: e.verification?.verify_due ?? null, overdue: verify === 'overdue',
         ...acceptedOf(e), ...(e.measured_by ? { measuredBy: e.measured_by } : {}), ...(e.delivery ? { delivery: e.delivery } : {}), until: untilOf(e), waitingOn: e.status === 'boundary' ? waitWhat(e) ?? e.request ?? null : null,
         ...(e.wait?.on?.length ? { waitOn: e.wait.on } : {}),
         ...(e.status !== 'ok' && e.delivered_by?.some(d => entryById.get(d)?.status !== 'ok') ? { by: e.delivered_by.filter(d => entryById.get(d)?.status !== 'ok') } : {}),
@@ -556,7 +555,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     started: goingOn ? allRounds.find(r => r.id === goingOn.full)?.started ?? null : null,
     round: goingOn ? (goingOn.implicit && goalId ? short(goalId) : goingOn.id) : null, items: lacking, groups: nowGroups,
     expectedClose: goingOn ? allRounds.find(r => r.id === goingOn.full)?.expected_close ?? null : null,
-    // The ledger serves an item's stage (shipped_verifying) with its verifying list: without it "shipped" is not measured.
+    // The ledger serves an item's verification with its verifying list: without it "shipped" is not measured.
     stageServed: Array.isArray(read.data.verifying),
     conditions: (goingOn?.conditions ?? []).map(c => conditionOf(c)),
     at: new Date(now).toISOString(), everySeconds: liveAsked ? LIVE_REFRESH_MS / 1000 : null,
@@ -848,7 +847,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const said = (entries: LedgerEntry[]) => words ? entries.filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
   const sectionNotes: Record<PlanSectionId, string[]> = {
     'rounds': rounds ? [`Rounds of ${goalId ? short(goalId) : 'the goals together'}, from the ledger's rounds (GET /api/v1/agentrt/ledger/lines/${line}: each round's state from its start and end, the items that stayed in it and how they left: done, carried with where to, dropped, still open, taken out, in the round). A round's main number is how many of all its items are fully on PROD (every commit there), with the rest by part: partly on PROD, release nothing (on main is their end), no commit yet; the done share is the ledger's rule, said beside it. A past round: done of the items that stayed in it, and where the rest went. One round alone: round=R<n>; the candidates: round=next.`] : [],
-    'verifying': [`Verifying: the ledger's shipped items waiting only on a bound reading (stage shipped_verifying), by verify_due (shipped_at plus the standard's verify_after, else its expected_by; none last), the goal's whatever round is picked. Past verify_due with the standard unmet the ledger reads the item warn and it goes to Push today. ${verifying == null ? 'Not served by this ledger yet: not measured.' : ''}`],
+    'verifying': [`Verifying: the ledger's delivered items with a bound reading short (verification verifying), by verify_due (delivered plus the standard's verify_after, else its expected_by; none last), the goal's whatever round is picked. Past verify_due with the standard unmet the ledger reads the verification overdue; the item stays done on its delivery. ${verifying == null ? 'Not served by this ledger yet: not measured.' : ''}`],
     'candidates': rounds ? [`Candidates: the ledger's open items in no round, under a goal some round lists (work under another goal is the line's standing work and stays where it is). Not counted in any round's numbers.`] : [],
     'goal': [
       ...(allRounds.length ? [`${scopeView.label}. Goal, then round: a goal run in rounds shows its rounds, and every section counts the picked round's items (round=R<n>, default the round going on); Whole line is every goal together, each with the round it is in now.`] : []),

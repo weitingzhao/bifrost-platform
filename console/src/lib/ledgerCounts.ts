@@ -6,7 +6,7 @@
  *
  * Counted: the files that read the ledger's models (they import lineBlocks or planView), tests left out, and the two
  * that hold CI readings only (briefCells, briefModel). In them, a line that is not a comment and either filters a row
- * by a ledger field and takes the length (delivered, done, status, shipped, accepted, the ledger's stage words) or divides and scales to
+ * by a ledger field and takes the length (delivered, done, status, shipped, accepted, the ledger's verification words) or divides and scales to
  * a percent.
  */
 export type CountLine = { file: string; line: number; text: string; kind: 'count' | 'percent' }
@@ -15,8 +15,9 @@ export type LedgerCounts = { files: number; lines: number; found: CountLine[] }
 const READS_LEDGER = /from '(?:\.\.?\/)+(?:pages\/brief\/)?(?:lineBlocks|planView)'/
 const NOT_LEDGER = new Set(['pages/brief/briefCells.ts', 'pages/brief/briefModel.ts'])
 const COUNT = /\.filter\(\s*\(?(\w+)\)?\s*=>[^;]*?\b\1\.(?:\w+\.)?(?:delivered|done|status|shipped|accepted\w*|acceptedAt)\b[^;]*?\)\.length/
-// stage counts only against the ledger's own stage words: an order group's stage (flow, due, who) is a heading, not the ledger's.
-const STAGE = /\.filter\([^;]*?\.stage\s*===?\s*'(?:shipped_verifying|verify_overdue)'[^;]*?\)\.length/
+// A verification state counts only against the ledger's own words for it (5-approvals/I31): an order group's stage or a
+// card's state (flow, due, who) is a heading, not the ledger's.
+const STAGE = /\.filter\([^;]*?\.verification\??\.state\s*===?\s*'(?:verifying|overdue)'[^;]*?\)\.length/
 const PERCENT = /\/\s*[\w.!?()]+\)\s*\*\s*100\b|\/\s*[\w.!?()]+\)\s*\*\s*1000\)\s*\/\s*10\b/
 
 /** Whether a file under src is counted at all: source, not a test, not the CI-only two. */

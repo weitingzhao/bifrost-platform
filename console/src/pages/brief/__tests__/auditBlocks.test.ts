@@ -30,7 +30,7 @@ const page = () => ({
   data: {
     id: '10-cockpit',
     items: [
-      { id: '10-cockpit/I13', title: 'hints', status: 'pending', status_reason: 'delivered by 1 items', stage: 'shipped_verifying', verify_due: '2026-12-07T06:30:00Z', ...dl, verification: { state: 'verifying', verify_due: '2026-12-07T06:30:00Z' } },
+      { id: '10-cockpit/I13', title: 'hints', status: 'pending', status_reason: 'delivered by 1 items', ...dl, verification: { state: 'verifying', verify_due: '2026-12-07T06:30:00Z' } },
       { id: '10-cockpit/I26', title: 'skill trigger', status: 'pending', ...dl, verification: { state: 'verifying', verify_due: '2026-12-07T06:30:00Z' } },
       { id: '10-cockpit/I17', title: 'ledgers', status: 'warn', status_reason: 'the audit concluded 部分', evidence: audit('2026-12-06T09:24:00Z', '部分'), ...dl,
         verification: { state: 'short', verify_due: '2026-12-06T06:00:00Z', short_of: ['S5 reads 0.3, target 0.5', 'S7 has no number yet'] } },

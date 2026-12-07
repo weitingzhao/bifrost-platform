@@ -17,10 +17,10 @@ import (
 // tell on its page an item measured by its own word from one measured by
 // nothing, and an item whose commits were all on PROD read done though the
 // standard it answered to was still off target (UI chief of staff relaying
-// the CI line, m_01M91V4NS8KVKR6RXV8YM9Z6GS). measured_by says which, and a
-// cited standard bound to a reading keeps the item pending until it meets
-// the target. Positive control: the same item once the reading meets it
-// reads ok.
+// the CI line, m_01M91V4NS8KVKR6RXV8YM9Z6GS). measured_by says which. Since
+// 5-approvals/I31 the reading no longer holds the item: it reads ok on its
+// commits, and the reading is its verification (verifying while off target,
+// met on it), with the reading in its evidence.
 func TestLandingIsMeasuredByTheReadingItCites(t *testing.T) {
 	value := 3.0
 	rt := Routes{Evidence: Evidence{Reading: func(context.Context, ReadingRef) (float64, bool, error) { return value, true, nil }}}
@@ -36,15 +36,17 @@ func TestLandingIsMeasuredByTheReadingItCites(t *testing.T) {
 		t.Fatalf("measured_by = %s, want reading", by)
 	}
 	st := rt.state(ctx, item, commits)
-	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
-	if st.Status != StatePending || !strings.Contains(st.Reason, "l/S1 warn") {
-		t.Fatalf("off target: %s %q, want pending on l/S1", st.Status, st.Reason)
+	rt.verify(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+	if st.Status != StateOK || st.verifyState() != VerifyVerifying || !slices.ContainsFunc(st.Evidence, func(ev EvidenceRef) bool {
+		return ev.Kind == "reading" && ev.Ref == "l/S1" && strings.HasPrefix(ev.Note, StateWarn)
+	}) {
+		t.Fatalf("off target: %s %+v %+v, want ok, verifying, l/S1 in the evidence", st.Status, st.Verification, st.Evidence)
 	}
 	value = 1
 	st = rt.state(ctx, item, commits)
-	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
-	if st.Status != StateOK {
-		t.Fatalf("on target: %s %q, want ok", st.Status, st.Reason)
+	rt.verify(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+	if st.Status != StateOK || st.verifyState() != VerifyMet {
+		t.Fatalf("on target: %s %+v, want ok and met", st.Status, st.Verification)
 	}
 
 	for _, c := range []struct {
@@ -159,16 +161,16 @@ func TestItemsReadPendingWhileCommitsAreNotRead(t *testing.T) {
 	}
 }
 
-// Origin 2026-12-05: an item whose commits had all reached PROD and that
-// waited only on a standard's reading read pending, the same as an item
-// with work left, so a round could not close on "shipped" and a page could
-// not show the two apart (UI chief of staff, item 6 of
-// m_01M94VXRFQ5QJH67K8B4DXTSTR). Such an item carries stage
-// shipped_verifying and the rollup counts it; past the standard's
-// expected_by it reads warn. Positive controls: an item with a commit not
-// yet on PROD stays plain pending; a delivered-by parent whose only open
-// part is verifying is verifying too.
-func TestShippedItemsWaitingOnAReadingReadVerifying(t *testing.T) {
+// Origin 5-approvals/I31 (12-07): an item whose commits were all live read
+// pending (stage shipped_verifying) while a standard it cites read short, and
+// warn (verify_overdue) past the standard's date, so a line's done and open
+// counts moved with readings nobody on the line could ship. An item's status
+// now goes by its delivery alone; the short reading is its verification:
+// verifying, overdue past the date, and the rollup and acceptance count it
+// there, delivered and done. Positive controls: an item with a commit not yet
+// on PROD stays pending and waits on delivery; a delivered-by parent of the
+// verifying item reads ok.
+func TestAStandardShortOfTargetDoesNotHoldBackADeliveredItem(t *testing.T) {
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	rt := Routes{Evidence: Evidence{
 		Reading: func(context.Context, ReadingRef) (float64, bool, error) { return 3, true, nil },
@@ -181,58 +183,68 @@ func TestShippedItemsWaitingOnAReadingReadVerifying(t *testing.T) {
 	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Work: []string{"W-1"}, Standards: []string{"l/S1"}}
 	shipped := []Commit{{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true, ProdAt: now}}
 	ctx := context.Background()
-
-	st := rt.state(ctx, item, shipped)
-	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
-	if st.Status != StatePending || st.Stage != StageShippedVerifying {
-		t.Fatalf("shipped, before expected_by: %s/%s %q, want pending/shipped_verifying", st.Status, st.Stage, st.Reason)
+	read := func(cs []Commit) State {
+		st := rt.state(ctx, item, cs)
+		rt.verify(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+		return st
 	}
-	r := newRollup()
-	r.add(ItemView{ID: item.ID, State: st, MeasuredBy: MeasuredByReading})
-	if r.ItemsOpen != 1 || r.ItemsShippedVerifying != 1 {
-		t.Fatalf("rollup open %d verifying %d, want 1 and 1", r.ItemsOpen, r.ItemsShippedVerifying)
+	counts := func(st State) (*Rollup, Acceptance) {
+		r, a := newRollup(), newAcceptance()
+		iv := ItemView{ID: item.ID, Kind: KindItem, State: st, MeasuredBy: MeasuredByReading}
+		r.add(iv)
+		a.add(iv)
+		r.finish()
+		return r, a
 	}
 
-	unshipped := []Commit{{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true}}
-	st = rt.state(ctx, item, unshipped)
-	if st.Status != StatePending || st.Stage != "" {
-		t.Fatalf("not on PROD: %s/%s, want pending with no stage", st.Status, st.Stage)
+	st := read(shipped)
+	if st.Status != StateOK || st.Delivery == nil || !st.Delivery.Delivered || st.verifyState() != VerifyVerifying || st.verifyDue() == nil || !st.verifyDue().Equal(later) {
+		t.Fatalf("shipped, before expected_by: %s %q %+v %+v, want ok, delivered, verifying due %v", st.Status, st.Reason, st.Delivery, st.Verification, later)
+	}
+	r, a := counts(st)
+	if r.ItemsDone != 1 || r.ItemsOpen != 0 || r.ItemsDelivered != 1 || r.ItemsShippedVerifying != 1 || r.ItemsVerifyOverdue != 0 {
+		t.Fatalf("rollup %+v, want 1 done, 0 open, 1 delivered, 1 verifying", r)
+	}
+	if a.ShippedVerifying != 1 || a.NextVerifyDue == nil || !a.NextVerifyDue.Equal(later) || a.ShippedUnrequested != 0 {
+		t.Fatalf("acceptance %+v, want 1 verifying due %v", a, later)
+	}
+
+	st = read([]Commit{{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true}})
+	if st.Status != StatePending || st.verifyState() != VerifyWaitingDelivery {
+		t.Fatalf("not on PROD: %s %+v, want pending, waiting_delivery", st.Status, st.Verification)
 	}
 
 	parent := Entry{ID: "l/I2", Line: "l", Kind: KindItem, DeliveredBy: []string{"l/I1"}}
 	latest["l/I1"] = Version{Entry: item}
 	ps := rt.state(ctx, parent, shipped)
-	rt.follow(ctx, &ps, parent, latest, shipped, map[string]*ReadingView{})
-	if ps.Status != StatePending || ps.Stage != StageShippedVerifying {
-		t.Fatalf("parent: %s/%s %q, want pending/shipped_verifying", ps.Status, ps.Stage, ps.Reason)
+	rt.follow(ctx, &ps, parent, latest, shipped)
+	if ps.Status != StateOK || ps.Delivery == nil || !ps.Delivery.Delivered {
+		t.Fatalf("parent: %s %q %+v, want ok and delivered", ps.Status, ps.Reason, ps.Delivery)
 	}
 
 	s1 := latest["l/S1"]
 	s1.ExpectedBy = &earlier
 	latest["l/S1"] = s1
-	st = rt.state(ctx, item, shipped)
-	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
-	if st.Status != StateWarn || st.Stage != StageVerifyOverdue || !strings.Contains(st.Reason, "past its date") {
-		t.Fatalf("past expected_by: %s/%s %q, want warn/verify_overdue", st.Status, st.Stage, st.Reason)
+	st = read(shipped)
+	if st.Status != StateOK || st.verifyState() != VerifyOverdue {
+		t.Fatalf("past expected_by: %s %q %+v, want ok and overdue", st.Status, st.Reason, st.Verification)
 	}
 	// 2026-12-06, 8-3 m_01M950ZS: the daily archive stores how many items
 	// are past verify_due; the rollup counts them apart from verifying.
-	ru := newRollup()
-	ru.add(ItemView{ID: "l/I1", State: st})
-	if ru.ItemsVerifyOverdue != 1 || ru.ItemsShippedVerifying != 0 {
-		t.Fatalf("rollup: overdue %d verifying %d, want 1 and 0", ru.ItemsVerifyOverdue, ru.ItemsShippedVerifying)
+	r, a = counts(st)
+	if r.ItemsDone != 1 || r.ItemsVerifyOverdue != 1 || r.ItemsShippedVerifying != 0 || a.VerifyOverdue != 1 {
+		t.Fatalf("rollup %+v acceptance %+v, want done, overdue 1, verifying 0", r, a)
 	}
 }
 
 // Origin 2026-12-05: a shipped item verifying its reading could only sit in
 // a round or read as a candidate, and its due date was hand-written,
 // unrelated to when it shipped (UI chief of staff, item 8 of
-// m_01M94WKZB9B16SF959FK2MYD8T). shipped_at is computed from the commits,
-// verify_after on the standard gives verify_due = shipped_at + verify_after
-// (taking precedence over expected_by), past it the item reads warn; such an
-// item in no round is no candidate, and the line lists it under verifying by
-// verify_due. Negative control: verify_after on
-// an item, or malformed, is refused.
+// m_01M94WKZB9B16SF959FK2MYD8T). verify_after on the standard gives
+// verify_due = delivered_at + verify_after (taking precedence over
+// expected_by), past it the item's verification reads overdue; such an item
+// is no candidate, and the line lists it under verifying by verify_due.
+// Negative control: verify_after on an item, or malformed, is refused.
 func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 	shipped := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 	now := shipped.Add(30 * time.Hour)
@@ -254,7 +266,7 @@ func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 	read := func(after string) State {
 		latest := map[string]Version{"l/S1": std(after)}
 		st := rt.state(ctx, item, commits)
-		rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+		rt.verify(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
 		return st
 	}
 
@@ -262,14 +274,14 @@ func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 	if st.ShippedAt == nil || !st.ShippedAt.Equal(shipped) {
 		t.Fatalf("shipped_at = %v, want %v", st.ShippedAt, shipped)
 	}
-	if st.Stage != StageShippedVerifying || st.VerifyDue == nil || !st.VerifyDue.Equal(shipped.Add(48*time.Hour)) {
-		t.Fatalf("2d: %s/%s due %v, want verifying due shipped+48h", st.Status, st.Stage, st.VerifyDue)
+	if st.Status != StateOK || st.verifyState() != VerifyVerifying || st.verifyDue() == nil || !st.verifyDue().Equal(shipped.Add(48*time.Hour)) {
+		t.Fatalf("2d: %s %+v, want ok, verifying due shipped+48h", st.Status, st.Verification)
 	}
-	if st = read("1d"); st.Status != StateWarn || !strings.Contains(st.Reason, "due 1d after shipping") {
-		t.Fatalf("1d, 30h after shipping: %s %q, want warn", st.Status, st.Reason)
+	if st = read("1d"); st.Status != StateOK || st.verifyState() != VerifyOverdue {
+		t.Fatalf("1d, 30h after shipping: %s %+v, want ok and overdue", st.Status, st.Verification)
 	}
-	if st = read(""); st.Stage != StageShippedVerifying || st.VerifyDue == nil || !st.VerifyDue.Equal(far) {
-		t.Fatalf("no verify_after: due %v, want expected_by %v", st.VerifyDue, far)
+	if st = read(""); st.verifyState() != VerifyVerifying || st.verifyDue() == nil || !st.verifyDue().Equal(far) {
+		t.Fatalf("no verify_after: %+v, want verifying due expected_by %v", st.Verification, far)
 	}
 
 	verifying := read("2d")
@@ -311,10 +323,11 @@ func TestVerifyingGoesByTimeFromShipping(t *testing.T) {
 // that the audit judges on 12-11; with every commit live it read ok and
 // folded into done (UI chief of staff, gap 1 of
 // m_01M94XJDZMXVD7YG69WJF54CN1). A standard the line dated (expected_by or
-// verify_after) gates its items by the audit's conclusion: none yet or
-// short reads shipped_verifying, past the date warn, 达到 ok. Negative
-// control: an undated standard with no reading gates nothing, as before.
-func TestADatedStandardWithNoReadingGatesByTheAudit(t *testing.T) {
+// verify_after) is verified by the audit's conclusion: none yet or short
+// reads verifying, past the date overdue, 达到 met; the item reads ok on its
+// commits throughout (5-approvals/I31). Negative control: an undated
+// standard with no reading is not checked, as before.
+func TestADatedStandardWithNoReadingIsVerifiedByTheAudit(t *testing.T) {
 	shipped := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 	now := shipped.Add(time.Hour)
 	verdicts := map[string]Verdict{}
@@ -335,24 +348,27 @@ func TestADatedStandardWithNoReadingGatesByTheAudit(t *testing.T) {
 	read := func(std string) State {
 		item := Entry{ID: "l/I12", Line: "l", Kind: KindItem, Work: []string{"W-1"}, Standards: []string{std}}
 		st := rt.state(ctx, item, commits)
-		rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+		rt.verify(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+		if st.Status != StateOK {
+			t.Fatalf("%s: status %s %q, want ok on its commits", std, st.Status, st.Reason)
+		}
 		return st
 	}
 
-	if st := read("l/S5"); st.Status != StatePending || st.Stage != StageShippedVerifying || st.VerifyDue == nil || !st.VerifyDue.Equal(due) {
-		t.Fatalf("not audited yet: %s/%s due %v %q, want verifying due %v", st.Status, st.Stage, st.VerifyDue, st.Reason, due)
+	if st := read("l/S5"); st.verifyState() != VerifyVerifying || st.verifyDue() == nil || !st.verifyDue().Equal(due) {
+		t.Fatalf("not audited yet: %+v, want verifying due %v", st.Verification, due)
 	}
-	if st := read("l/S6"); st.Status != StateOK {
-		t.Fatalf("undated, no reading: %s %q, want ok as before", st.Status, st.Reason)
+	if st := read("l/S6"); st.verifyState() != VerifyNone {
+		t.Fatalf("undated, no reading: %+v, want none", st.Verification)
 	}
 	verdicts["l/S5"] = Verdict{Verdict: auditReached, At: now}
-	if st := read("l/S5"); st.Status != StateOK {
-		t.Fatalf("audit 达到: %s %q, want ok", st.Status, st.Reason)
+	if st := read("l/S5"); st.verifyState() != VerifyMet {
+		t.Fatalf("audit 达到: %+v, want met", st.Verification)
 	}
 	verdicts["l/S5"] = Verdict{Verdict: auditPartly, At: now}
 	now = due.Add(time.Hour)
-	if st := read("l/S5"); st.Status != StateWarn {
-		t.Fatalf("audit 部分 past expected_by: %s %q, want warn", st.Status, st.Reason)
+	if st := read("l/S5"); st.verifyState() != VerifyOverdue {
+		t.Fatalf("audit 部分 past expected_by: %+v, want overdue", st.Verification)
 	}
 }
 
@@ -426,11 +442,11 @@ func TestAcceptanceCountsWhereEachShippedItemStands(t *testing.T) {
 	acc := newAcceptance()
 	for _, iv := range []ItemView{
 		item("l/I1", State{Status: StateOK, AcceptedAt: &now}, MeasuredByCommits),
-		// Accepted and still verifying: counted in both, as the rollup counts its stage (m_01M968WN0FCHASA452FEW5BPAM).
-		item("l/I9", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due1, AcceptedAt: &now}, MeasuredByReading),
-		item("l/I2", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due1}, MeasuredByReading),
-		item("l/I3", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due2}, MeasuredByReading),
-		item("l/I4", State{Status: StateWarn, Stage: StageVerifyOverdue}, MeasuredByReading),
+		// Accepted and still verifying: counted in both, as the rollup counts its verification (m_01M968WN0FCHASA452FEW5BPAM).
+		item("l/I9", State{Status: StateOK, Verification: &Verification{State: VerifyVerifying, VerifyDue: &due1}, AcceptedAt: &now}, MeasuredByReading),
+		item("l/I2", State{Status: StateOK, Verification: &Verification{State: VerifyVerifying, VerifyDue: &due1}}, MeasuredByReading),
+		item("l/I3", State{Status: StateOK, Verification: &Verification{State: VerifyVerifying, VerifyDue: &due2}}, MeasuredByReading),
+		item("l/I4", State{Status: StateOK, Verification: &Verification{State: VerifyOverdue}}, MeasuredByReading),
 		item("l/I5", State{Status: StateOK, Delivery: &Delivery{Delivered: true, DeliveredAt: &due1}}, MeasuredByCommits),
 		// Controls: an audit conclusion short of 达到, a reading-bound item, an open item and a note are not "unrequested".
 		item("l/I6", State{Status: StateOK, Evidence: []EvidenceRef{{Kind: "audit", Note: auditPartly}}}, MeasuredByCommits),

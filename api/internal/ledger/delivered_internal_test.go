@@ -29,7 +29,7 @@ func TestAnItemReadsTheItemsThatDeliverIt(t *testing.T) {
 	ctx := context.Background()
 	follow := func() State {
 		st := rt.state(ctx, plan, commits)
-		rt.follow(ctx, &st, plan, latest, commits, map[string]*ReadingView{})
+		rt.follow(ctx, &st, plan, latest, commits)
 		return st
 	}
 	st := follow()

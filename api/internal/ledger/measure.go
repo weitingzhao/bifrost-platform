@@ -39,29 +39,6 @@ func measuredBy(e Entry, latest map[string]Version) string {
 	return MeasuredByNone
 }
 
-// gate keeps an item whose commits are all live pending while a standard it
-// cites is bound to a reading that does not meet its target now: landing is
-// measured by the reading, not by the commits reaching PROD. Such an item has
-// shipped and is being verified (Stage shipped_verifying), unless a standard
-// whose reading falls short has an expected_by that has passed: then it reads
-// warn, back among the items to act on. Readings are read once a page (cache,
-// by standard id). Each such reading joins the item's evidence.
-func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest map[string]Version, cache map[string]*ReadingView) {
-	sr := rt.readStandards(ctx, standards, st.ShippedAt, latest, cache)
-	st.Evidence = append(st.Evidence, sr.evidence...)
-	if len(sr.short) == 0 {
-		return
-	}
-	st.VerifyDue = sr.due
-	if len(sr.late) > 0 {
-		st.Status, st.Stage = StateWarn, StageVerifyOverdue
-		st.Reason += "; shipped, and the reading is still short past its date: " + strings.Join(sr.short, ", ") + "; " + strings.Join(sr.late, ", ")
-		return
-	}
-	st.Status, st.Stage = StatePending, StageShippedVerifying
-	st.Reason += "; shipped, verifying: landing waits on the reading of " + strings.Join(sr.short, ", ")
-}
-
 // standardsRead is what the standards an item cites read now: checked counts
 // those that are bound to a reading or dated, short says which fall short,
 // late which of those are past their date, due the earliest date of a short
@@ -134,8 +111,12 @@ func (rt Routes) readStandards(ctx context.Context, standards []string, shippedA
 // verify sets an item's Verification from the standards it cites and the
 // audit's conclusion on the item, apart from its delivery: it does not move
 // the item's delivery, and its delivery moves it only from waiting_delivery
-// (m_01M96HPAW6WDC5NQF9M3ZWVPHP). The audit's conclusion is the evidence of
-// kind audit whose ref is not a standard.
+// (m_01M96HPAW6WDC5NQF9M3ZWVPHP). Neither moves the item's status: a short
+// reading reads verifying or overdue here, never pending or warn on the item
+// (5-approvals/I31). The audit's conclusion is the evidence of kind audit
+// whose ref is not a standard. A delivered item's evidence gets one entry per
+// standard read (kind reading, or audit for a dated standard with no
+// reading), as the observing list and the pages show them.
 func (rt Routes) verify(ctx context.Context, st *State, standards []string, latest map[string]Version, cache map[string]*ReadingView) {
 	if st.Delivery == nil {
 		return
@@ -148,6 +129,9 @@ func (rt Routes) verify(ctx context.Context, st *State, standards []string, late
 		}
 	}
 	sr := rt.readStandards(ctx, standards, st.Delivery.DeliveredAt, latest, cache)
+	if st.Delivery.Delivered {
+		st.Evidence = append(st.Evidence, sr.evidence...)
+	}
 	v := &Verification{State: VerifyNone, ShortOf: sr.short}
 	switch {
 	case sr.checked == 0 && verdict == "":
@@ -198,11 +182,12 @@ func sharedWork(e Entry, others map[string]Version) []string {
 }
 
 // follow reads an item that other items deliver (delivered_by): each
-// delivering item's state, its commits and its readings are read as its own,
-// one level deep (a delivering item's own delivered_by is not followed). The
-// item's own commits or wait, when it has any, count as one more part. Any
-// part fail reads fail, any warn warn, all ok ok, else pending.
-func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[string]Version, commits []Commit, cache map[string]*ReadingView) {
+// delivering item's state and its commits are read as its own, one level
+// deep (a delivering item's own delivered_by is not followed). The item's
+// own commits or wait, when it has any, count as one more part. Any part
+// fail reads fail, any warn warn, all ok ok, else pending. The standards a
+// part cites do not move it (5-approvals/I31): verify reads them apart.
+func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[string]Version, commits []Commit) {
 	var parts []string
 	var prog *Progress
 	addProg := func(p *Progress) {
@@ -220,11 +205,8 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		addProg(st.Progress)
 	}
 	counts := map[string]int{}
-	// verifying: every part that is not ok is shipped and verifying.
-	verifying := st.Status == StateOK || st.Status == StateUnknown || st.Stage == StageShippedVerifying
-	// The parent shipped when every part did, at the latest of them; it is
-	// due at the earliest of its parts' dues.
-	allShipped, shippedAt, verifyDue := st.Status == StateUnknown || st.ShippedAt != nil, st.ShippedAt, st.VerifyDue
+	// The parent shipped when every part did, at the latest of them.
+	allShipped, shippedAt := st.Status == StateUnknown || st.ShippedAt != nil, st.ShippedAt
 	// Delivery follows the parts' deliveries, not their states: a part that
 	// waits only on a reading is delivered (m_01M96HY30MMF6F4C7SN055KXQ9). The
 	// item's own commits are a part when it names any.
@@ -259,9 +241,6 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 			continue
 		}
 		s := rt.state(ctx, v.Entry, commits)
-		if s.Status == StateOK && !v.away() {
-			rt.gate(ctx, &s, v.Standards, latest, cache)
-		}
 		parted = true
 		unread = unread || s.Unread
 		switch {
@@ -273,16 +252,10 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		}
 		parts = append(parts, s.Status)
 		counts[s.Status]++
-		if s.Status != StateOK && s.Stage != StageShippedVerifying {
-			verifying = false
-		}
 		if s.ShippedAt == nil {
 			allShipped = false
 		} else if shippedAt == nil || s.ShippedAt.After(*shippedAt) {
 			shippedAt = s.ShippedAt
-		}
-		if s.VerifyDue != nil && (verifyDue == nil || s.VerifyDue.Before(*verifyDue)) {
-			verifyDue = s.VerifyDue
 		}
 		addProg(s.Progress)
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "item", Ref: ref, At: v.At, Note: s.Status + ": " + s.Reason})
@@ -315,12 +288,9 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 	default:
 		st.Status = StatePending
 	}
-	st.Stage, st.ShippedAt, st.VerifyDue = "", nil, nil
+	st.ShippedAt = nil
 	if allShipped {
 		st.ShippedAt = shippedAt
-	}
-	if st.Status == StatePending && verifying {
-		st.Stage, st.VerifyDue = StageShippedVerifying, verifyDue
 	}
 	keys := make([]string, 0, len(counts))
 	for k := range counts {
