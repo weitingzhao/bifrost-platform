@@ -123,6 +123,9 @@ type RepoCoverage struct {
 	// Primary: a delivery repository Gitea holds as its own, not a pull
 	// mirror (CUT-gitea-primary 0d; review 242 B2).
 	Primary bool `json:"primary,omitempty"`
+	// MainUnread: the default branch was not read (its walk failed), so none
+	// of this repository's commits are in the build.
+	MainUnread bool `json:"main_unread,omitempty"`
 }
 
 // Response is GET /api/v1/lineage.

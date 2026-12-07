@@ -380,6 +380,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			if !built {
 				return nil, errLineageBuilding
 			}
+			// A build that missed a repository's main or every release record
+			// would count those items undelivered: the page reads them not
+			// read instead (lineage.Handler.Unread).
+			if why := s.lineage.Unread(90); why != "" {
+				return nil, fmt.Errorf("the commit lineage was not read whole: %s", why)
+			}
 			// A repository with no STG release among the kept commits reaches
 			// STG without a release record (engine, infra manifests): its
 			// commits' STG is not read (ledger.Stages.STGUnread).

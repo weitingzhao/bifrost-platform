@@ -712,3 +712,28 @@ func TestCachedCommitsDoesNotWaitForAColdBuild(t *testing.T) {
 		t.Fatal("a built window answers other commits than Commits")
 	}
 }
+
+// Origin: PROD 2026-12-06 19:16 CT: a build made just after a restart, with a
+// repository's main or the release records not read, was kept and the ledger
+// counted the missing commits undelivered. Unread names what a build missed;
+// the ledger reads the page not read while it says anything.
+func TestUnreadNamesWhatABuildMissed(t *testing.T) {
+	s, _ := newTestService(t)
+	h := NewHandler(s)
+	if got := h.Unread(90); got != "" {
+		t.Fatalf("no build = %q", got)
+	}
+	if cov := collect(repoScan{repo: "p", mainFailed: true}, map[string]*threadAcc{}); !cov.MainUnread {
+		t.Fatal("a failed main walk not marked")
+	}
+	h.cache[90] = cached{resp: Response{Coverage: []RepoCoverage{{Repo: "p", MainUnread: true}, {Repo: "q"}}, ReleasesError: "timeout"}, at: time.Now()}
+	if got := h.Unread(90); got != "main of p not read; release records not read" {
+		t.Fatalf("missed = %q", got)
+	}
+	// Control: a failed release read with records kept from before, and every
+	// main read, misses nothing.
+	h.cache[90] = cached{resp: Response{Coverage: []RepoCoverage{{Repo: "p"}}, ReleasesError: "timeout", Releases: []ReleaseHead{{}}}, at: time.Now()}
+	if got := h.Unread(90); got != "" {
+		t.Fatalf("whole = %q", got)
+	}
+}

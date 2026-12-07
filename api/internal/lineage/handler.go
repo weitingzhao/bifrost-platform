@@ -140,6 +140,36 @@ func (h *Handler) CachedCommits(days int) ([]Commit, bool) {
 	return h.Commits(days), true
 }
 
+// Unread says what the cached build of the window did not read whole, empty
+// when it read everything a ledger counts on: the repositories whose default
+// branch was not read (their commits are missing, not undelivered), and the
+// release records when no read of them has succeeded in this process (no
+// commit has a release). PROD 2026-12-06 19:16 CT: a page read a minute
+// after a restart counted 25 of 43 delivered for 35.
+func (h *Handler) Unread(days int) string {
+	days = clampDays(days)
+	h.mu.Lock()
+	c, ok := h.cache[days]
+	h.mu.Unlock()
+	if !ok {
+		return ""
+	}
+	var repos []string
+	for _, cov := range c.resp.Coverage {
+		if cov.MainUnread {
+			repos = append(repos, cov.Repo)
+		}
+	}
+	var why []string
+	if len(repos) > 0 {
+		why = append(why, "main of "+strings.Join(repos, ", ")+" not read")
+	}
+	if c.resp.ReleasesError != "" && len(c.resp.Releases) == 0 {
+		why = append(why, "release records not read")
+	}
+	return strings.Join(why, "; ")
+}
+
 // filter narrows a cached response without mutating it.
 func filter(resp Response, session, changeID, task string) Response {
 	if session == "" && changeID == "" && task == "" {

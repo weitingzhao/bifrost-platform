@@ -90,9 +90,11 @@ type repoScan struct {
 	// mainCut: the default-branch walk stopped at mainMaxPages before the
 	// window's start, so a branch commit not found there may still be on
 	// main (Commit.MainUnread).
-	mainCut  bool
-	branches map[string][]giteaCommit
-	err      error
+	mainCut bool
+	// mainFailed: the default-branch walk failed (RepoCoverage.MainUnread).
+	mainFailed bool
+	branches   map[string][]giteaCommit
+	err        error
 }
 
 // Build scans every repo's default branch and the branches that moved inside
@@ -191,6 +193,7 @@ func scanRepo(ctx context.Context, g *gitea, walks *walkCache, r giteaRepo, sinc
 	}
 	sc.main, sc.err = walks.main(ctx, g, r.Name, r.Default, since, mainMaxPages, now)
 	if sc.err != nil {
+		sc.mainFailed = true
 		return sc
 	}
 	sc.mainCut = len(sc.main) >= mainMaxPages*pageLimit
@@ -314,7 +317,7 @@ func (a *threadAcc) add(c Commit) {
 // collect adds one repo's lineage commits to threads and returns its coverage.
 func collect(sc repoScan, threads map[string]*threadAcc) RepoCoverage {
 	cov := RepoCoverage{Repo: sc.repo, MainCommits: len(sc.main), Branches: len(sc.branches), MirrorUpdated: sc.mirrored,
-		Primary: sc.primary && !sc.agent}
+		Primary: sc.primary && !sc.agent, MainUnread: sc.mainFailed}
 	if sc.agent {
 		cov.MainCommits = 0 // its main is the delivery repository's, counted there
 	}

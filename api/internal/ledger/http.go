@@ -596,11 +596,13 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 	st := rt.stateOf(ctx, e, commits)
 	if e.Kind == KindItem && e.Dropped == "" && e.HandedTo == nil {
 		st.Delivery = keepDelivered(st.Delivery, versionsOf(ctx, e.ID), st.mine, pageReleases(ctx, commits))
-		// Not delivered only for commits whose PROD is not read yet: the
-		// item is not read, not undelivered (rollups count it in
-		// items_unread and give no percent).
-		if d := st.Delivery; d != nil && !d.Delivered && d.Stages != nil && d.Stages.Unread > 0 &&
-			d.Stages.NotOnMain+d.Stages.OnMain+d.Stages.OnSTG == 0 && !e.More {
+		// Not delivered while some of its commits' PROD or main is not read:
+		// the item is not read, not undelivered (rollups count it in
+		// items_unread and give no percent), whatever its other commits
+		// are, since an unread commit may hold the moment it was delivered.
+		// PROD 2026-12-06 19:17 CT: 10-cockpit/I2 read 21 of 89 commits
+		// live, 68 not read, and counted undelivered.
+		if d := st.Delivery; d != nil && !d.Delivered && d.Stages != nil && d.Stages.Unread > 0 && !e.More {
 			st.Unread = true
 		}
 	}

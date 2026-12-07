@@ -231,6 +231,8 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 	// item's own commits are a part when it names any.
 	own := len(e.Work) > 0 || len(e.Commits) > 0
 	delivered, deliveredAt := true, (*time.Time)(nil)
+	// A part not read leaves the item not read, not undelivered.
+	unread := own && st.Unread
 	var undelivered []string
 	if own && st.Delivery != nil {
 		if !st.Delivery.Delivered {
@@ -260,6 +262,7 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 			rt.gate(ctx, &s, v.Standards, latest, cache)
 		}
 		parted = true
+		unread = unread || s.Unread
 		switch {
 		case s.Delivery == nil || !s.Delivery.Delivered:
 			delivered = false
@@ -292,6 +295,9 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		st.Delivery = &Delivery{Why: "every part delivered; more to come (more)"}
 	default:
 		st.Delivery = &Delivery{Delivered: true, DeliveredAt: deliveredAt}
+	}
+	if st.Delivery != nil && !st.Delivery.Delivered && unread {
+		st.Unread = true
 	}
 	if len(parts) == 0 {
 		st.Status, st.Reason = StateUnknown, "unmeasured: every item that delivers it was dropped"
