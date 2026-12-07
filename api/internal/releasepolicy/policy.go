@@ -202,6 +202,20 @@ func (p *Policy) DDLReversible() bool {
 	return ok && v
 }
 
+// DDLReversibleGrants reports whether the ddl_reversible class also takes a
+// migration's grant block on tables the same file created
+// (ClassOptions.Grants; 5-approvals/I3, the Owner's word of 2026-12-06 that
+// procedure cards go). Off unless the policy says true.
+func (p *Policy) DDLReversibleGrants() bool {
+	v, ok := p.Conditions["ddl_reversible_grants"].(bool)
+	return ok && v
+}
+
+// classOptions is the migration class this policy signs.
+func (p *Policy) classOptions() ClassOptions {
+	return ClassOptions{Grants: p.DDLReversibleGrants()}
+}
+
 // reversiblePaths lists the files of repo that are under ddl_reversible_paths.
 func (p *Policy) reversiblePaths(repo string, files []string) []string {
 	return RuleHits(map[string][]PathRule{"": p.DDLReversiblePaths}, "", repo, files)

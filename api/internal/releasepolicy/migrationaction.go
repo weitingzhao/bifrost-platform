@@ -205,7 +205,7 @@ func (e *Engine) evaluateMigration(ctx context.Context, params map[string]any) D
 		if outside := without(state.Pending, inside); len(outside) > 0 {
 			reasons = append(reasons, "pending migrations outside the policy's ddl_reversible_paths: "+listed(outside))
 		}
-		if why := e.reversibleDDL(ctx, own.Repo, old, commit, inside); why != "" {
+		if why := e.reversibleDDL(ctx, own.Repo, old, commit, inside, pol.classOptions()); why != "" {
 			reasons = append(reasons, fmt.Sprintf("%s %s..%s has a pending migration that is not a new file that cannot destroy rows (ask the Owner): %s",
 				own.Repo, short(old), short(commit), why))
 		}

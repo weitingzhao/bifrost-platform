@@ -797,7 +797,7 @@ func (e *Engine) repoReasons(ctx context.Context, pol *Policy, d *Decision, repo
 				// A migration this environment already ran with the same
 				// bytes runs nothing on release; the rest are judged here.
 				if rest := without(mine, applied); len(rest) > 0 {
-					if why := e.reversibleDDL(ctx, repo, old, next, rest); why != "" {
+					if why := e.reversibleDDL(ctx, repo, old, next, rest, pol.classOptions()); why != "" {
 						reasons = append(reasons, fmt.Sprintf("%s %s..%s carries a migration that is not a new file that cannot destroy rows (ask the Owner): %s",
 							repo, short(old), short(next), why))
 					} else {
@@ -893,7 +893,7 @@ func (e *Engine) additiveDDL(ctx context.Context, repo, old, next string, hits [
 // not exist at old) and in the class ClassifyMigration names; otherwise why
 // not, naming the file and the statement kind. A migration that exists at
 // old is changed or deleted, and an applied migration never changes.
-func (e *Engine) reversibleDDL(ctx context.Context, repo, old, next string, files []string) string {
+func (e *Engine) reversibleDDL(ctx context.Context, repo, old, next string, files []string, o ClassOptions) string {
 	if len(files) > maxDDLFiles {
 		return fmt.Sprintf("%d migration files, more than the %d this check reads", len(files), maxDDLFiles)
 	}
@@ -912,7 +912,7 @@ func (e *Engine) reversibleDDL(ctx context.Context, repo, old, next string, file
 		if !found {
 			return path + " does not exist at " + short(next)
 		}
-		if ok, why := ClassifyMigration(text); !ok {
+		if ok, why := ClassifyMigrationWith(text, o); !ok {
 			return path + ": " + why
 		}
 	}

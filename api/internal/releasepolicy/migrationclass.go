@@ -2,6 +2,7 @@ package releasepolicy
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -39,6 +40,7 @@ const (
 type sqlToken struct {
 	kind sqlTokenKind
 	text string
+	body string // a tokDollar's body, between its markers
 }
 
 func (t sqlToken) is(word string) bool { return t.kind == tokWord && t.text == word }
@@ -109,7 +111,7 @@ func splitSQL(text string) (statements [][]sqlToken, why string) {
 				}
 				j++
 			}
-			cur = append(cur, sqlToken{tokString, text[i : j+1]})
+			cur = append(cur, sqlToken{kind: tokString, text: text[i : j+1]})
 			i = j + 1
 		case c == '"':
 			j := i + 1
@@ -126,7 +128,7 @@ func splitSQL(text string) (statements [][]sqlToken, why string) {
 				}
 				j++
 			}
-			cur = append(cur, sqlToken{tokQIdent, text[i : j+1]})
+			cur = append(cur, sqlToken{kind: tokQIdent, text: text[i : j+1]})
 			i = j + 1
 		case c == '$':
 			// $$ or $tag$ opens a body that runs to the same marker; $1 is
@@ -141,24 +143,24 @@ func splitSQL(text string) (statements [][]sqlToken, why string) {
 				if end < 0 {
 					return nil, "a dollar-quoted body (" + tag + ") is not closed"
 				}
-				cur = append(cur, sqlToken{tokDollar, tag})
+				cur = append(cur, sqlToken{kind: tokDollar, text: tag, body: text[j+1 : j+1+end]})
 				i = j + 1 + end + len(tag)
 				continue
 			}
-			cur = append(cur, sqlToken{tokPunct, "$"})
+			cur = append(cur, sqlToken{kind: tokPunct, text: "$"})
 			i++
 		case wordStart(c):
 			j := i + 1
 			for j < n && wordPart(text[j]) {
 				j++
 			}
-			cur = append(cur, sqlToken{tokWord, strings.ToUpper(text[i:j])})
+			cur = append(cur, sqlToken{kind: tokWord, text: strings.ToUpper(text[i:j])})
 			i, lastWordEnd = j, j
 		case c == ';':
 			flush()
 			i++
 		default:
-			cur = append(cur, sqlToken{tokPunct, string(c)})
+			cur = append(cur, sqlToken{kind: tokPunct, text: string(c)})
 			i++
 		}
 	}
@@ -177,10 +179,27 @@ func splitSQL(text string) (statements [][]sqlToken, why string) {
 //	COMMENT ON;
 //	SELECT agentrt.drop_table_if_empty('<table>') and
 //	SELECT agentrt.assert_no_rows('<table>', '<column>', '<pattern>');
+//	under ClassOptions.Grants only, DO $$ ... $$ that only grants the
+//	runtime role SELECT, INSERT or UPDATE and agent_reader SELECT on agentrt
+//	tables this file created (grantBlockOutOfClass);
 //
 // none with CASCADE. Otherwise why names the first statement that is not,
 // by its number in the file and its kind. An empty file is not in the class.
 func ClassifyMigration(sql string) (ok bool, why string) {
+	return ClassifyMigrationWith(sql, ClassOptions{})
+}
+
+// ClassOptions widens the class by a signed condition.
+type ClassOptions struct {
+	// Grants takes the grant block (grantBlockOutOfClass) into the class:
+	// only under the signed condition ddl_reversible_grants
+	// (Policy.DDLReversibleGrants), so the class widens when the Owner signs
+	// it and not when this code reaches main.
+	Grants bool
+}
+
+// ClassifyMigrationWith is ClassifyMigration with the class widened by o.
+func ClassifyMigrationWith(sql string, o ClassOptions) (ok bool, why string) {
 	statements, bad := splitSQL(sql)
 	if bad != "" {
 		return false, "cannot be split into statements: " + bad
@@ -188,8 +207,16 @@ func ClassifyMigration(sql string) (ok bool, why string) {
 	if len(statements) == 0 {
 		return false, "holds no statement"
 	}
+	created := map[string]bool{}
 	for i, st := range statements {
-		if bad := statementOutOfClass(st); bad != "" {
+		bad := statementOutOfClass(st)
+		if st[0].is("DO") && o.Grants {
+			bad = grantBlockOutOfClass(st, created)
+		}
+		if name, ok := createdTable(st); ok && bad == "" {
+			created[name] = true
+		}
+		if bad != "" {
 			return false, fmt.Sprintf("statement %d: %s", i+1, bad)
 		}
 	}
@@ -415,4 +442,77 @@ func depthZeroPair(st []sqlToken, first, second string) bool {
 		}
 	}
 	return false
+}
+
+// createdTable is the name a CREATE TABLE statement creates, upper-cased
+// and schema-qualified as written (AGENTRT.NOTE), when it names one.
+func createdTable(st []sqlToken) (string, bool) {
+	if len(st) < 3 || !st[0].is("CREATE") || !st[1].is("TABLE") {
+		return "", false
+	}
+	rest := st[2:]
+	if len(rest) >= 3 && rest[0].is("IF") && rest[1].is("NOT") && rest[2].is("EXISTS") {
+		rest = rest[3:]
+	}
+	if len(rest) >= 3 && rest[0].kind == tokWord && rest[1].punct(".") && rest[2].kind == tokWord {
+		return rest[0].text + "." + rest[2].text, true
+	}
+	return "", false
+}
+
+// The grant block of migrations 0056, 0057 and 0064, the one DO the class
+// takes (5-approvals ledger; 0064 waited on card #926 and held every
+// platform PROD release meanwhile): it checks that the runtime role is a
+// platform runtime role, then grants it SELECT, INSERT or UPDATE, and
+// agent_reader SELECT, on tables the same file created. A table the file
+// created has no rows when the grant runs, and no existing table's grants
+// change, so the block cannot destroy a row or widen a hand on one that
+// exists. DELETE, TRUNCATE, ALL, another grantee, another statement, a
+// comment or a table the file did not create puts the block out.
+var (
+	grantHeader = regexp.MustCompile(`^DECLARE rt text := current_setting\('agentrt\.runtime_role'\); BEGIN IF rt !~ '\^platform_agentrt_\(dev\|stg\|prod\)\$' THEN RAISE EXCEPTION '(?:[^']|'')*', rt; END IF; `)
+	grantPrivs  = `((?:SELECT|INSERT|UPDATE)(?:, ?(?:SELECT|INSERT|UPDATE))*)`
+	grantTable  = `ON (?:TABLE )?(agentrt\.[a-z_][a-z0-9_]*)`
+	grantRole   = regexp.MustCompile(`^EXECUTE format\('GRANT ` + grantPrivs + ` ` + grantTable + ` TO %I', rt\)$`)
+	grantReader = regexp.MustCompile(`^GRANT SELECT ` + grantTable + ` TO agent_reader$`)
+	spaces      = regexp.MustCompile(`\s+`)
+)
+
+func grantBlockOutOfClass(st []sqlToken, created map[string]bool) string {
+	const out = "DO is not a statement of the class"
+	if len(st) != 2 || st[1].kind != tokDollar || strings.Contains(st[1].body, "--") || strings.Contains(st[1].body, "/*") {
+		return out
+	}
+	body := strings.TrimSpace(spaces.ReplaceAllString(st[1].body, " "))
+	h := grantHeader.FindString(body)
+	if h == "" {
+		return out + " (only the runtime role's grant block on tables the file created is)"
+	}
+	body = strings.TrimSuffix(strings.TrimSuffix(body[len(h):], ";"), " ")
+	if !strings.HasSuffix(body, "END") {
+		return out + " (only the runtime role's grant block on tables the file created is)"
+	}
+	grants := strings.Split(strings.TrimSpace(strings.TrimSuffix(body, "END")), ";")
+	if len(grants) < 2 || strings.TrimSpace(grants[len(grants)-1]) != "" {
+		return out + " (only the runtime role's grant block on tables the file created is)"
+	}
+	for _, g := range grants[:len(grants)-1] {
+		g = strings.TrimSpace(g)
+		m := grantRole.FindStringSubmatch(g)
+		table := ""
+		switch {
+		case m != nil:
+			table = m[2]
+		default:
+			r := grantReader.FindStringSubmatch(g)
+			if r == nil {
+				return fmt.Sprintf("DO grants more than the class takes in %q", clip(g))
+			}
+			table = r[1]
+		}
+		if !created[strings.ToUpper(table)] {
+			return fmt.Sprintf("DO grants on %s, which this file did not create", table)
+		}
+	}
+	return ""
 }

@@ -41,6 +41,15 @@ pipeline to delivered that commit successfully and every pending file is new
 since the commit the environment runs and of the class. A policy without the
 condition covers neither; both wait for the Owner as before.
 
+Under the signed condition `ddl_reversible_grants` (off unless the policy
+says true), one `DO` block is in the class too: the grant block of migrations 0056, 0057
+and 0064, which checks that `agentrt.runtime_role` is a platform runtime role
+and then grants it `SELECT`, `INSERT` or `UPDATE`, and `agent_reader`
+`SELECT`, on `agentrt` tables the same file created before the block. Those
+tables hold no rows when the grant runs and no existing table's grants
+change. Any other `DO`, any other privilege or grantee, a comment or another
+statement inside the block, or a table the file did not create is out.
+
 A function body is opaque to the class: the statement that carries it defines
 it and does not run it. What a replaced function does when something calls it
 later is vouched for by the commit's CI and by the source environment having
