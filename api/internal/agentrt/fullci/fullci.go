@@ -80,6 +80,11 @@ type FullCI struct {
 
 	FailedTasks func(ctx context.Context, run string) ([]string, error)
 	RunModules  func(ctx context.Context, revision string) (run, modules string, err error)
+	// Passed names a run that already passed revision in full, as a release to
+	// PROD reads it (the evidence ledger's strict verdict: the commit, then its
+	// tree); "" when none did or the ledger cannot say. STG's new commit is not
+	// run again when it names one. nil: every STG commit runs.
+	Passed func(ctx context.Context, revision string) (run string)
 
 	mu      sync.Mutex
 	day     string   // the day whose runs are started, or being started
@@ -297,6 +302,19 @@ func startFullRuns(ctx context.Context, host Host, f *FullCI, now time.Time, run
 			ran := false // today's run of it already exists (a restart)
 			for _, r := range runs {
 				ran = ran || (r.Revision == stg && strings.HasSuffix(r.Name, "-"+local.Format("20060102")))
+			}
+			// A commit a full run already passed (its landing CI ran every
+			// module, or a run started by hand) is not run a third time: the
+			// PROD gate reads that pass (2026-12-07, 8-4-cadence: 41040784 had
+			// two full passes, ci-platform-qdv6p and ci-platform-hml8x, when
+			// its STG change started ci-full-4104078464f4, 306 s on the same
+			// inputs, about 6 minutes of a 20-minute release). Revert: delete
+			// this block.
+			if !ran && f.Passed != nil {
+				if run := f.Passed(ctx, stg); run != "" {
+					host.logf("agentrt-full-ci: STG's commit %s passed in full already (%s); no full run", stg, run)
+					ran = true
+				}
 			}
 			if !ran && !slices.Contains(f.pending, stg) {
 				f.pending = append(f.pending, stg)

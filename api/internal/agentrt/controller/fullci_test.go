@@ -153,6 +153,25 @@ func TestFullCIRunsSTGCommitWhenItDiffers(t *testing.T) {
 	}
 }
 
+// A commit STG runs that a full run already passed (its landing CI, a run
+// started by hand) is not run again; the next STG commit without one is
+// (2026-12-07, 8-4-cadence: ci-full-4104078464f4 tested inputs two full runs
+// had passed).
+func TestFullCISkipsSTGCommitThatPassedInFull(t *testing.T) {
+	pool := setup(t)
+	f := &fullCI{main: fullMain, stg: fullSTG, now: at(t, "2026-11-06", "06:00")}
+	c := f.controller(pool)
+	passed := map[string]string{fullSTG: "ci-platform-qdv6p"}
+	c.FullCI.Passed = func(_ context.Context, revision string) string { return passed[revision] }
+	if n := pass(t, c); n != 0 || len(f.ensured) != 0 {
+		t.Fatal(n, f.ensured)
+	}
+	f.stg = fullMid
+	if n := pass(t, c); n != 1 || len(f.ensured) != 1 || f.ensured[0] != "ci-full-555555555555-20261106" {
+		t.Fatal(n, f.ensured)
+	}
+}
+
 func TestFullCISwitchOffAndParam(t *testing.T) {
 	env := func(vars map[string]string) func(string) string { return func(k string) string { return vars[k] } }
 	on, at, param, err := fullci.FullCISettings(env(nil))

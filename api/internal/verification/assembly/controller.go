@@ -11,6 +11,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
+	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 )
 
 // The platform-workers' controller (agentrt/controller) as the platform runs
@@ -161,5 +162,13 @@ func wireFullCI(c *controller.Controller, lent *CILent, zone string) func(ctx co
 	// runner when that is all the candidate waits on (headrelease fullCIFor).
 	run := fullCIRun(ci, zone)
 	c.FullCI = newFullCI(ci, at)
+	strict := EvidenceLedgerCIStrict(func() eventlog.DB { return c.DB }, c.Sources.CommitTree)
+	c.FullCI.Passed = func(ctx context.Context, revision string) string {
+		status, run, err := strict(ctx, "bifrost-platform", revision)
+		if err != nil || status != evidenceread.CISucceeded {
+			return ""
+		}
+		return run
+	}
 	return run
 }
