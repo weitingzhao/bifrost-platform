@@ -88,13 +88,14 @@ const cards = (s: BriefSources) => Object.fromEntries(buildBlocks(spec, s).filte
 
 describe('CI report (preset=ci)', () => {
   it('opens six cards in the report\'s order', () => {
-    expect(spec.cards).toEqual(['ci-conclusion', 'ci-rhythm', 'ci-issues', 'ci-stuck', 'ci-needs-owner', 'ci-merges'])
+    // m_01M97MRVKZ: the conclusion's row, the two tables, then the three small cards.
+    expect(spec.cards).toEqual(['ci-conclusion', 'ci-issues', 'ci-stuck', 'ci-rhythm', 'ci-merges', 'ci-needs-owner'])
   })
 
   // CI line m_01M97E4F (12-06 23:02 CT, round 2): the report's one main → PROD time sits beside the number.
   it('concludes with the changes that reached PROD, the median beside it against the week before, and a missed target', () => {
     const c = cards(src())['ci-conclusion']
-    expect(c.main).toMatchObject({ value: '263', unit: 'changes main → PROD' })
+    expect(c.main).toMatchObject({ value: '263', unit: 'changes main → PROD', tone: 'doing' })
     expect(c.side).toEqual(['median 15m 6s main → PROD', 'target 20m', '−18s against the week before'])
     expect(c.say).toBe('1 target missed')
     expect(c.state).toBe('watch')
@@ -119,15 +120,21 @@ describe('CI report (preset=ci)', () => {
     const c = cards(src())['ci-issues']
     expect(c.main).toMatchObject({ value: '4', tone: 'doing' })
     expect(c.wide).toBeUndefined()
+    // The note speaks of test-console and the infra check: the Why column carries its sentence there, blank elsewhere.
+    expect(c.table?.columns).toEqual(['Step', 'Why', 'Added'])
     expect(rowsOf(c)).toEqual([
       '[doing Worse: failed more than before · 3]',
-      '+106 | platform · test-api, most TestAssemblyOnlyShrinks +31 | the CI line has not said why yet',
-      '+78 | infra · check | The infra check was a broken lint rule.',
-      '+67 | platform · test-console | test-console fails on a flaky snapshot; fix in review.',
+      'platform · test-api, most TestAssemblyOnlyShrinks +31 |  | +106',
+      'infra · check | The infra check was a broken lint rule. | +78',
+      'platform · test-console | test-console fails on a flaky snapshot; fix in review. | +67',
       '[todo New: did not fail before · 1]',
-      '+1 | platform · step not recorded | the CI line has not said why yet',
+      'platform · step not recorded |  | +1',
     ])
     expect(c.legend?.map(p => `${p.key} ${p.label} ${p.value}`)).toEqual(['doing Worse 3', 'todo New 1'])
+    // A note on none of the steps: no Why column, one line under the table (m_01M97MRVKZ).
+    const quiet = cards(src({ ciNote: { id: 'n0', text: 'Rotated the runners.', by: 'thread:x', at: '2026-12-05T20:00:00Z' } }))['ci-issues']
+    expect(quiet.table?.columns).toEqual(['Step', 'Added'])
+    expect(quiet.lines).toEqual(['The CI line has not said why yet'])
   })
 
   // Round 2 point 2, round 3 and task m_01M97MF04N: a Trade place (trade-stg behind with it) waits on the Owner's
@@ -149,7 +156,6 @@ describe('CI report (preset=ci)', () => {
 
   it('tones the Owner\'s card you when something waits on him, done when nothing does', () => {
     expect(cards(src())['ci-needs-owner'].main.tone).toBe('done')
-    expect(cards(src())['ci-conclusion'].main.tone).toBe('idle')
   })
 
   it('says none when nothing waits on the Owner, and counts the last day\'s merges with the oldest open branch', () => {
@@ -161,14 +167,14 @@ describe('CI report (preset=ci)', () => {
 
   it('gives the text face the same six cards in the same order, the median with them', () => {
     const text = briefText(spec, buildBlocks(spec, src()), 'Read now · this week')
-    const names = ['CI conclusion', 'Release rhythm', 'CI issues', 'Stuck in delivery', 'CI needs you', 'Merges in the last 24 hours']
+    const names = ['CI conclusion', 'CI issues', 'Stuck in delivery', 'Release rhythm', 'Merges in the last 24 hours', 'CI needs you']
     const at = names.map(n => text.indexOf(`\n${n} [`))
     expect(at.every(i => i > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(text).toContain('263 changes main → PROD')
     expect(text).toContain('median 15m 6s main → PROD · target 20m')
     // The text face groups as the page does (task m_01M97MF04N).
-    expect(text).toContain('  [doing: Worse: failed more than before · 3]\n  +106 | platform · test-api')
+    expect(text).toContain('  [doing: Worse: failed more than before · 3]\n  platform · test-api')
   })
 })
 

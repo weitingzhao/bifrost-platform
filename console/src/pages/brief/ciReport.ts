@@ -81,7 +81,7 @@ function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, 
     ...(prod.change ? [prod.change.text === 'same' ? `same as ${before(spec.days)}` : `${prod.change.text} against ${before(spec.days)}`] : []),
   ]
   const c = card('ci-conclusion', spec, now, {
-    main: commits == null ? { value: NOT_MEASURED, unit: '' } : { value: count(commits), unit: 'changes main → PROD', aside: span(spec.days), tone: missed.length ? 'idle' : 'done' },
+    main: commits == null ? { value: NOT_MEASURED, unit: '' } : { value: count(commits), unit: 'changes main → PROD', aside: span(spec.days), tone: missed.length ? 'doing' : 'done' },
     say: missed.length ? `${missed.length} target${missed.length === 1 ? '' : 's'} missed` : g.measures.some(m => m.target) ? 'every target met' : (g.targetsWhy ?? 'no target set'),
     side, state: missed.length ? 'watch' : prod.text == null ? 'unmeasured' : 'clear', exceptions, href: page('glance'), size: 'hero',
   })
@@ -145,13 +145,17 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
   // rest under +N more, the bar and its key the groups' counts. A step that failed before and more now is worse; one that
   // did not fail at all before is new (tones from 8-4-cadence, m_01M97MH7K7: worse doing, new todo). Flaky has no
   // reading yet, so no group.
+  // Why: the sentence of the CI line's note on that step; the column only when the note speaks of a step on the card,
+  // else one line under the table (CI line m_01M97MRVKZ: four lines of "has not said why" a row outweighed the steps).
+  const saidOf = new Map(g.worse.map(w => [w.key, noteOn(note, w)]))
+  const anySaid = [...saidOf.values()].some(Boolean)
   const rowOf = (w: WorseStep) => {
-    const said = noteOn(note, w)
+    const said = saidOf.get(w.key)
     const test = w.tests[0] ? `, most ${w.tests[0].name} +${count(w.tests[0].added)}` : ''
     return { id: `issue-${w.key}`, cells: [
-      { text: `+${count(w.added)}`, title: `${count(w.now)} failed runs, ${count(w.before ?? 0)} ${before(spec.days)}` },
       { text: `${w.where} · ${w.name}${test}`, href: page('worse'), wrap: true },
-      { text: said ? clip(said, 140) : 'the CI line has not said why yet', wrap: true, muted: !said },
+      ...(anySaid ? [{ text: said ? clip(said, 140) : '', wrap: true }] : []),
+      { text: `+${count(w.added)}`, title: `${count(w.now)} failed runs, ${count(w.before ?? 0)} ${before(spec.days)}` },
     ] }
   }
   const groups: BoardGroup[] = [
@@ -159,12 +163,12 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
     { id: 'new', label: 'New: did not fail before', mark: 'todo', rows: g.worse.filter(w => !(w.before ?? 0)).map(rowOf) },
   ]
   const top = g.worse.slice(0, 3)
-  const noteLine = !note ? 'the CI line\'s note: not read yet' : 'missing' in note ? `the CI line's note: ${note.missing}` : `the CI line's note, ${DAY.format(new Date(note.at))}: ${clip(note.text.replace(/\s+/g, ' '), 200)}`
+  const noteLine = !note ? 'the CI line\'s note: not read yet' : 'missing' in note ? `the CI line's note: ${note.missing}` : anySaid ? `the CI line's note, ${DAY.format(new Date(note.at))}` : 'The CI line has not said why yet'
   const c = card('ci-issues', spec, now, {
     main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step worse' : 'steps worse', aside: `than ${before(spec.days)}`, tone: g.worse.length ? 'doing' : 'done' },
     say: top.length ? `most added: ${top[0].where} ${top[0].name} +${count(top[0].added)}` : `no step failed more than ${before(spec.days)}`,
     state: top.length ? 'watch' : 'clear', href: page('worse'), lines: [noteLine],
-    ...(top.length ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Added', 'Step', 'Why'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
+    ...(top.length ? { size: 'hero' as const, ...boardChart(groups), table: { columns: anySaid ? ['Step', 'Why', 'Added'] : ['Step', 'Added'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
   })
   return blockOf('ci-issues', c, src, top.map(w => [{ text: `${w.where} · ${w.name}` }, { text: `+${w.added}` }]))
 }
@@ -213,7 +217,7 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   const rowOf = (p: (typeof places)[number]) => ({ id: `stuck-${p.deliverable}-${p.repo}`, cells: [
     { text: p.repo.replace(/^bifrost-/, ''), title: p.repo, wrap: true },
     { text: p.deliverable },
-    { text: `${p.behind} behind${p.wait >= 0 ? ` · ${waitText(p.wait)}` : ''}` },
+    { text: `${p.behind} behind${p.wait >= 0 ? ` · ${waitText(p.wait)}` : ''}`, wrap: true },
   ] })
   // A segment past the threshold (a place waiting a day or more) is idle, under it doing (8-4-cadence, m_01M97MH7K7).
   const segment = (id: string, label: string, xs: typeof places): BoardGroup => ({ id, label, mark: xs.some(over) ? 'idle' : 'doing', rows: xs.map(rowOf) })

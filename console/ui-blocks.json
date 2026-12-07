@@ -2314,11 +2314,11 @@
       "line": "8-5-ci-brief",
       "blocks": [
         "ci-conclusion",
-        "ci-rhythm",
         "ci-issues",
         "ci-stuck",
-        "ci-needs-owner",
-        "ci-merges"
+        "ci-rhythm",
+        "ci-merges",
+        "ci-needs-owner"
       ],
       "about_line": "3-4-verify-release-ci"
     }
