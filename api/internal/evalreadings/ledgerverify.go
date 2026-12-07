@@ -27,6 +27,11 @@ import (
 // held open (5-approvals/I31).
 const LedgerVerifyDefinitionVersion = "2"
 
+// ledgerVerifyV2At is when version 2 finished on PROD (platform 88142c381,
+// run bifrost-deliver-platform-prod-1796679711, 12-07 15:43:10 CT): a record
+// taken before it holds version 1's counts and reads version 1.
+var ledgerVerifyV2At = time.Date(2026, 12, 7, 21, 43, 10, 0, time.UTC)
+
 // LedgerVerifyType and LedgerVerifyStream are the daily record's event type
 // and stream (bus registry ledger.verify.daily).
 const (
@@ -124,6 +129,9 @@ func (s ledgerSource) ledgerVerifyReadings(w Window) ([]Reading, error) {
 	d := def("event ledger "+LedgerVerifyType+" (one per Chicago day, the ledger rollup per line as the recorder read it after the day ended; api/internal/ledger LineRollups)",
 		"state at the window's last day, not a count over it: the delivered items whose verification state is verifying (ledger_shipped_verifying) or overdue (ledger_verify_overdue), done ones included, one row in all and one per line (labels.line); the note says when the record was taken")
 	d.Version, d.Code = LedgerVerifyDefinitionVersion, "api/internal/evalreadings/ledgerverify.go"
+	d.Rule += "; a record taken before " + ledgerVerifyV2At.Format(time.RFC3339) + " reads version 1"
+	d1 := def(d.Source, "state at the window's last day, not a count over it: the open items whose stage is shipped_verifying (ledger_shipped_verifying) or verify_overdue (ledger_verify_overdue), one row in all and one per line (labels.line); the note says when the record was taken")
+	d1.Version, d1.Code = "1", d.Code
 	names := [2]string{"ledger_shipped_verifying", "ledger_verify_overdue"}
 	keys := [2]string{"shipped_verifying", "verify_overdue"}
 	day := lastClosedDay(w.To)
@@ -148,6 +156,9 @@ func (s ledgerSource) ledgerVerifyReadings(w Window) ([]Reading, error) {
 	}
 	if rec == nil {
 		return unmeasured("no " + LedgerVerifyType + " record of " + day), nil
+	}
+	if at, ok := instant(rec, "taken_at"); ok && at.Before(ledgerVerifyV2At) {
+		d = d1
 	}
 	lines, _ := rec["lines"].(map[string]any)
 	ids := make([]string, 0, len(lines))

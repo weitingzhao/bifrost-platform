@@ -114,3 +114,31 @@ func TestRecordLedgerVerifyDaily(t *testing.T) {
 		t.Fatalf("%v %+v", err, rs)
 	}
 }
+
+// Origin: 2026-12-07, 5-approvals/I31 stage two changed what the ledger
+// counts (platform 88142c381, on PROD 12-07 15:43 CT). The record of 12-06
+// was taken before it and holds version 1's counts; the record of 12-07 is
+// taken after it. Each reads the version it was counted by.
+func TestLedgerVerifyVersionByTakenAt(t *testing.T) {
+	rec := func(day, taken string) eventlog.Row {
+		return eventlog.Row{Type: LedgerVerifyType, Body: map[string]any{"day": day, "taken_at": taken,
+			"lines": map[string]any{"a": map[string]any{"shipped_verifying": 1.0}}}}
+	}
+	rows := []eventlog.Row{rec("2026-12-06", "2026-12-07T06:10:00Z"), rec("2026-12-07", "2026-12-08T06:10:00Z")}
+	src := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return rows, nil }}
+	for _, c := range []struct {
+		to   time.Time
+		want string
+	}{
+		{time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC), "1"},
+		{time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), LedgerVerifyDefinitionVersion},
+	} {
+		rs, err := src.ledgerVerifyReadings(ClosedWindow(c.to, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rs[0].Definition.Version != c.want || rs[0].Status != StatusOK {
+			t.Fatalf("to %v: %+v", c.to, rs[0])
+		}
+	}
+}
