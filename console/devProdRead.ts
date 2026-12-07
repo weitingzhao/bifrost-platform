@@ -8,9 +8,16 @@
  *
  * Env: PROD_READ_TARGET (the PROD origin, e.g. https://ops.bifrost.lan), PROD_READ_TOKEN_FILE (optional),
  * LEDGER_SNAPSHOT_TARGET (optional: the ledger's two reads answered from a PROD snapshot server, no token; see snapshotUrl).
+ *
+ * Snapshot mode, the whole page with no token: PROD_READ_SNAPSHOT names a folder save_engine_reads filled and
+ * PROD_READ_ENGINE a UI engine run locally (bifrost-engine: PLATFORM_API_URL=http://127.0.0.1:<this port> node
+ * src/main.ts). /engine and /health go to that engine; every /api read, the engine's own included, is answered here
+ * from the folder (savedRead), the ledger's lines from LEDGER_SNAPSHOT_TARGET when it is set, and a read the folder
+ * lacks is answered 404 and listed in its missing.txt for save_engine_reads to fill.
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin, ProxyOptions } from 'vite'
 
@@ -61,6 +68,35 @@ export function snapshotUrl(url: string | undefined, target: string): { read: st
   return { read, url: `${target.replace(/\/$/, '')}${path}${qs ? `?${qs}` : ''}` }
 }
 
+/** A read of a save_engine_reads folder (mcp/platform/src/engineReads.ts: index.json maps each path and query to its
+ *  file and the status PROD gave): that status and body, or null when the folder does not hold it. */
+export function savedRead(dir: string, url: string, read: (f: string) => string = f => readFileSync(f, 'utf8')): { status: number; body: string } | null {
+  let index: { reads?: Record<string, { file: string; status: number }> }
+  try { index = JSON.parse(read(path.join(dir, 'index.json'))) } catch { return null }
+  // A read whose query carries a time the page computes on each load (artifacts?since=<now − 90 d>) matches the saved
+  // one with its time-valued parameters left out on both sides.
+  const hit = index.reads?.[url] ?? Object.entries(index.reads ?? {}).find(([k]) => timeless(k) === timeless(url))?.[1]
+  if (!hit || !/^[0-9a-f]{24}\.json$/.test(hit.file)) return null
+  try { return { status: hit.status, body: read(path.join(dir, hit.file)) } } catch { return null }
+}
+
+/** A read's path and query with every time-valued parameter (an ISO date or time) left out. */
+export function timeless(url: string): string {
+  const [p, q = ''] = url.split('?')
+  const kept = new URLSearchParams(q)
+  for (const [k, v] of [...kept.entries()]) if (/^\d{4}-\d{2}-\d{2}(T|$)/.test(v)) kept.delete(k)
+  const qs = kept.toString()
+  return qs ? `${p}?${qs}` : p
+}
+
+/** Lists a read the folder lacked in its missing.txt, once, for save_engine_reads to fill. */
+export function noteMissing(dir: string, url: string, read: (f: string) => string = f => readFileSync(f, 'utf8'), append: (f: string, s: string) => void = appendFileSync): void {
+  const f = path.join(dir, 'missing.txt')
+  let had = ''
+  try { had = read(f) } catch { /* none yet */ }
+  if (!had.split('\n').includes(url)) append(f, `${url}\n`)
+}
+
 /** The engine's envelope around a snapshot answer, as the Console reads any engine answer (api/engine.ts). */
 export function envelopeOf(read: string, source: string, status: number, body: unknown, at = new Date().toISOString()) {
   const ok = status >= 200 && status < 300
@@ -77,7 +113,10 @@ export type ProdRead = { target: string; signed: boolean; /** null: snapshot onl
 export function prodRead(env: Record<string, string | undefined>, read?: (f: string) => string, where?: { units: string; ui: string }): ProdRead | null {
   const target = env.PROD_READ_TARGET?.trim() ?? ''
   const snapshot = env.LEDGER_SNAPSHOT_TARGET?.trim() ?? ''
-  if (!target && !snapshot) return null
+  const saved = env.PROD_READ_SNAPSHOT?.trim() ?? ''
+  const engine = env.PROD_READ_ENGINE?.trim() ?? ''
+  if (saved && !engine) throw new Error('PROD_READ_SNAPSHOT needs PROD_READ_ENGINE: the local UI engine that reads the folder through this server')
+  if (!target && !snapshot && !saved) return null
   const token = tokenFrom(env.PROD_READ_TOKEN_FILE?.trim(), read)
   const entry = (): ProxyOptions => ({
     target, changeOrigin: true, secure: true,
@@ -94,8 +133,25 @@ export function prodRead(env: Record<string, string | undefined>, read?: (f: str
     name: 'bifrost-prod-read',
     configureServer(server) {
       server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+        const url = req.url ?? ''
+        const isApi = url.startsWith('/api/')
+        if (saved && isApi) {
+          if (!READ_METHODS.has((req.method ?? 'GET').toUpperCase())) { res.statusCode = 405; res.end(); return }
+          const hit = savedRead(saved, url)
+          if (hit) { res.statusCode = hit.status; res.setHeader('content-type', 'application/json'); res.end(hit.body); return }
+          if (snapshot && url.startsWith('/api/v1/agentrt/ledger/lines')) {
+            fetch(`${snapshot.replace(/\/$/, '')}${url}`).then(async r => { res.statusCode = r.status; res.setHeader('content-type', 'application/json'); res.end(await r.text()) })
+              .catch(() => { res.statusCode = 502; res.end(JSON.stringify({ error: `ledger snapshot server ${snapshot} not reached` })) })
+            return
+          }
+          noteMissing(saved, url)
+          res.statusCode = 404
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ error: `not in the snapshot: ${url}; listed in ${path.join(saved, 'missing.txt')}, save it with save_engine_reads` }))
+          return
+        }
         // The ledger's two reads from the snapshot server, when one is named: the real ledger with no token.
-        const snap = snapshot && (req.method ?? 'GET').toUpperCase() === 'GET' ? snapshotUrl(req.url, snapshot) : null
+        const snap = snapshot && !saved && (req.method ?? 'GET').toUpperCase() === 'GET' ? snapshotUrl(req.url, snapshot) : null
         if (snap) {
           fetch(snap.url).then(async r => {
             const body = await r.json().catch(() => null)
@@ -107,14 +163,15 @@ export function prodRead(env: Record<string, string | undefined>, read?: (f: str
           })
           return
         }
-        if (!target || allowed(req.method, req.url)) return next()
+        if ((!target && !saved) || allowed(req.method, req.url)) return next()
         res.statusCode = 405
         res.setHeader('content-type', 'application/json')
         res.end(JSON.stringify({ error: `PROD read mode: ${req.method} is not forwarded; only GET and HEAD reach PROD from the local Console` }))
       })
       server.httpServer?.once('listening', () => {
         if (target) server.config.logger.info(`  PROD read mode: ${target} (GET and HEAD only, ${token ? 'signed as the viewer token' : 'no viewer token: the page\'s own sign-in, if any'})`)
-        if (snapshot) server.config.logger.info(`  ledger reads (ledger-line, ledger-lines) from the snapshot at ${snapshot}`)
+        if (saved) server.config.logger.info(`  snapshot mode: /engine to ${engine}; /api from ${saved}${snapshot ? `, the ledger's lines from ${snapshot}` : ''}; reads it lacks go to missing.txt`)
+        else if (snapshot) server.config.logger.info(`  ledger reads (ledger-line, ledger-lines) from the snapshot at ${snapshot}`)
         if (!where) return
         let pin: string | null = null, head: string | null = null
         try { pin = pinOf(readFileSync(where.units, 'utf8')) } catch { /* said below */ }
@@ -123,5 +180,8 @@ export function prodRead(env: Record<string, string | undefined>, read?: (f: str
       })
     },
   }
-  return { target, signed: token !== '', proxy: target ? Object.fromEntries(PROD_READ_PREFIXES.map(p => [p, entry()])) : null, plugin }
+  // Snapshot mode sends only the engine's prefixes on, to the local engine; /api never leaves this server.
+  const proxy = saved ? { '/engine': { target: engine, changeOrigin: true }, '/health': { target: engine, changeOrigin: true } }
+    : target ? Object.fromEntries(PROD_READ_PREFIXES.map(p => [p, entry()])) : null
+  return { target: saved ? engine : target, signed: token !== '', proxy, plugin }
 }

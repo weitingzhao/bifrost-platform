@@ -128,6 +128,7 @@
     "rollout_restart_deployment",
     "run_agentrt_migration",
     "run_probe_pod",
+    "save_engine_reads",
     "save_ledger_snapshot",
     "scale_deployment",
     "search_artifacts",
@@ -1262,6 +1263,14 @@
    "method": "POST",
    "route": "/api/v1/actuation/probes",
    "role": "operator",
+   "phase": "Agent"
+  },
+  {
+   "name": "save_engine_reads",
+   "level": "read",
+   "method": "GET",
+   "route": "/api/v1/*",
+   "role": "viewer",
    "phase": "Agent"
   },
   {

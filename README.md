@@ -58,6 +58,12 @@ npm run dev:prod-read                      # says whether ../bifrost-ui is at th
 - With no sign-in at hand (an Agent): `LEDGER_SNAPSHOT_TARGET=http://127.0.0.1:<port>` answers the ledger's two reads
   (ledger-line, ledger-lines) from 5-approvals' `ledgerdiff -serve` PROD snapshot, no token; the page's delivery
   numbers, item table and undelivered list rest on those two alone, and every other block says not read.
+- The whole page with no sign-in (snapshot mode): run a UI engine locally (`git clone …/bifrost-engine`, then
+  `PLATFORM_API_URL=http://127.0.0.1:5191 PORT=8797 node src/main.ts`) and the Console with
+  `PLATFORM_CONSOLE_PORT=5191 PROD_READ_SNAPSHOT=~/.bifrost/engine-snapshots/<name> PROD_READ_ENGINE=http://127.0.0.1:8797
+  npm run dev:prod-read`. Open the page: every platform read it lacks is listed in the folder's `missing.txt`; the MCP
+  tool `save_engine_reads name=<name>` saves them from PROD (reads about sign-in or secrets are refused); reload. Add
+  `LEDGER_SNAPSHOT_TARGET` to take the ledger's lines from a `ledgerdiff -serve` snapshot instead.
 - In a delivery, write two lines: what was confirmed locally against PROD, and what is left to confirm on PROD.
 
 With the trade dev stack running (`cd ../bifrost-trade-infra && make dev`), the matrix should show green reachability for local nginx + APIs.

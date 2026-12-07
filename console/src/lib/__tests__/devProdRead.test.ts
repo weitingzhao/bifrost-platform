@@ -2,7 +2,7 @@
 // confirmed; the local Console reads PROD in a read-only mode instead. These pin that it never forwards a write and
 // signs only with the viewer token's file.
 import { describe, expect, it } from 'vitest'
-import { allowed, envelopeOf, pinLine, pinOf, prodRead, snapshotUrl, tokenFrom } from '../../../devProdRead'
+import { allowed, envelopeOf, noteMissing, timeless, pinLine, pinOf, prodRead, savedRead, snapshotUrl, tokenFrom } from '../../../devProdRead'
 
 describe('PROD read mode', () => {
   it('lets reads through to PROD and stops every write before it is forwarded', () => {
@@ -67,5 +67,48 @@ describe('the ledger snapshot', () => {
   it('turns on with the snapshot alone, keeping the usual local proxy', () => {
     const p = prodRead({ LEDGER_SNAPSHOT_TARGET: 'http://127.0.0.1:8899' })!
     expect(p.proxy).toBeNull()
+  })
+
+  // 2026-12-06 21:05 CT: with only the ledger from a snapshot, the round's Delivered card fell back to the line's (the
+  // seats read answered 401). Snapshot mode answers every /api read from a save_engine_reads folder to a local engine.
+  it('answers a saved read with its status and body, and nothing for a read the folder lacks', () => {
+    const files: Record<string, string> = {
+      '/s/index.json': JSON.stringify({ reads: { '/api/v1/agentrt/seats': { file: 'aaaaaaaaaaaaaaaaaaaaaaaa.json', status: 200 }, '/api/v1/x': { file: '../../etc/passwd', status: 200 } } }),
+      '/s/aaaaaaaaaaaaaaaaaaaaaaaa.json': '{"seats":[]}',
+    }
+    const read = (f: string) => { if (!(f in files)) throw new Error('ENOENT'); return files[f] }
+    expect(savedRead('/s', '/api/v1/agentrt/seats', read)).toEqual({ status: 200, body: '{"seats":[]}' })
+    expect(savedRead('/s', '/api/v1/agentrt/tasks', read)).toBeNull()
+    // Negative control: an index entry naming a file outside the hashed names is not followed.
+    expect(savedRead('/s', '/api/v1/x', read)).toBeNull()
+    expect(savedRead('/none', '/api/v1/agentrt/seats', read)).toBeNull()
+  })
+  // 2026-12-06 22:37 CT, the first snapshot run: the line note's read asks artifacts?since=<now − 90 d>, a new time each
+  // load, so an exact match never hit.
+  it('matches a read whose query carries a time computed on each load', () => {
+    const files: Record<string, string> = {
+      '/s/index.json': JSON.stringify({ reads: { '/api/v1/agentrt/artifacts?kind=brief&since=2026-09-08T04%3A36%3A55.544Z&limit=100': { file: 'bbbbbbbbbbbbbbbbbbbbbbbb.json', status: 200 } } }),
+      '/s/bbbbbbbbbbbbbbbbbbbbbbbb.json': '[]',
+    }
+    const read = (f: string) => { if (!(f in files)) throw new Error('ENOENT'); return files[f] }
+    expect(savedRead('/s', '/api/v1/agentrt/artifacts?kind=brief&since=2026-09-08T04%3A37%3A09.536Z&limit=100', read)?.body).toBe('[]')
+    // Negative control: a parameter that is not a time still has to match.
+    expect(savedRead('/s', '/api/v1/agentrt/artifacts?kind=note&since=2026-09-08T04%3A37%3A09.536Z&limit=100', read)).toBeNull()
+    expect(timeless('/api/v1/lineage?days=2')).toBe('/api/v1/lineage?days=2')
+  })
+  it('lists a missing read once', () => {
+    let text = ''
+    const read = () => text
+    const append = (_f: string, more: string) => { text += more }
+    noteMissing('/s', '/api/v1/a', read, append)
+    noteMissing('/s', '/api/v1/a', read, append)
+    noteMissing('/s', '/api/v1/b?x=1', read, append)
+    expect(text).toBe('/api/v1/a\n/api/v1/b?x=1\n')
+  })
+  it('sends only the engine\'s prefixes on in snapshot mode, to the local engine, and needs one', () => {
+    const p = prodRead({ PROD_READ_TARGET: 'https://ops.example', PROD_READ_SNAPSHOT: '/s', PROD_READ_ENGINE: 'http://127.0.0.1:8796' })!
+    expect(Object.keys(p.proxy!)).toEqual(['/engine', '/health'])
+    expect(p.proxy!['/engine'].target).toBe('http://127.0.0.1:8796')
+    expect(() => prodRead({ PROD_READ_SNAPSHOT: '/s' })).toThrow(/PROD_READ_ENGINE/)
   })
 })
