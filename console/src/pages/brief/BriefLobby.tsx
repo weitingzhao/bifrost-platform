@@ -15,10 +15,9 @@ import './brief.css'
  * there shows here; the ones still to be built are listed under Next, without a link.
  */
 
-/** Pages the Owner asked for that are not presets yet: shown greyed, with who builds them. */
-const NEXT: { name: string; answers: string; owner: string }[] = [
-  { name: 'CI/CD', answers: 'How CI and delivery are doing: what failed, what got worse, how long runs and queues take, what reached PROD', owner: 'ci' },
-]
+/** Pages the Owner asked for that are not presets yet: shown greyed, with who builds them. CI/CD is the CI preset
+ *  itself (8-5-ci-brief, m_01M97MAZD8): one page for one thing, no second CI tile here. */
+const NEXT: { name: string; answers: string; owner: string }[] = []
 
 /** The preset's address: a page any line has opens at the lobby's line, else at the preset's own. */
 const addressOf = (p: (typeof UI_PRESETS)[number], line: string | null) => p.url.replace('<line>', encodeURIComponent(line ?? p.line))
