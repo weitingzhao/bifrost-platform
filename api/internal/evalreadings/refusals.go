@@ -39,6 +39,15 @@ var notAWall = map[string]string{
 	// CI faults, counted by the CI line's failure readings (ci_failures).
 	"ci_red:reason:PipelineRunTimeout": "the CI run timed out: a CI fault",
 	"ci_red:unrecorded":                "the CI run left no failed task: a CI fault",
+	// Delivery faults (3-4-verify-release-ci, 2026-12-06): a delivery run
+	// that timed out; the console image build, which redoes what the
+	// commit's CI built and proved (the wall against a console that does not
+	// build is CI's tekton.ci-platform.console), and has failed on hung npm
+	// installs; and the Argo sync.
+	"deliver_failed:bifrost-deliver-platform/reason:PipelineRunTimeout":      "the delivery run timed out: a delivery fault",
+	"deliver_failed:bifrost-deliver-platform-prod/reason:PipelineRunTimeout": "the delivery run timed out: a delivery fault",
+	"deliver_failed:bifrost-deliver-platform/build-platform-console":         "the console image build redoes what CI proved: a delivery fault",
+	"deliver_failed:bifrost-deliver-platform/gitops-sync":                    "the Argo sync failed: a delivery fault",
 }
 
 var lawIDRe = regexp.MustCompile(`^(?:LAW|CORE|ZONE|RULE)-[0-9]+`)

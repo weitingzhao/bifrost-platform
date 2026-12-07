@@ -180,6 +180,8 @@ func TestLawBlocksNotAWall(t *testing.T) {
 		{kind: "land_refused", wall: "rebase-conflict"},
 		{kind: "ci_red", wall: "reason:PipelineRunTimeout"},
 		{kind: "ci_red", wall: "unrecorded"},
+		{kind: "deliver_failed", wall: "bifrost-deliver-platform/build-platform-console"},
+		{kind: "deliver_failed", wall: "bifrost-deliver-platform-prod/rollout"},
 	}
 	got := map[string]float64{}
 	var note string
@@ -189,7 +191,8 @@ func TestLawBlocksNotAWall(t *testing.T) {
 			note = r.Note
 		}
 	}
-	want := map[string]float64{lawNotAWall + "|land_refused": 3, "LAW-17|land_refused": 1, lawUnknown + "|land_refused": 1, lawNotAWall + "|ci_red": 2}
+	want := map[string]float64{lawNotAWall + "|land_refused": 3, "LAW-17|land_refused": 1, lawUnknown + "|land_refused": 1, lawNotAWall + "|ci_red": 2,
+		lawNotAWall + "|deliver_failed": 1, lawUnknown + "|deliver_failed": 1}
 	if len(got) != len(want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
