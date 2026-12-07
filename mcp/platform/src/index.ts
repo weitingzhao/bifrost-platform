@@ -7,6 +7,7 @@ import { actionTraceFields } from './actionTraceFields.js'
 import { writeFileSync } from 'node:fs'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { capWaitHandler } from './stdioWaitCap.js'
 import { z } from 'zod'
 import { getRequest, listRequests, requestAction, waitForRequest } from './approvalTools.js'
 import { registerQuestionTools } from './registerQuestions.js'
@@ -111,6 +112,10 @@ const reg = ((...args: unknown[]) => {
   }
   // Consequential tools carry the tier note, effect and undo (consequenceNotes.ts).
   if (typeof args[1] === 'string') args[1] = withConsequence(String(args[0]), args[1])
+  // stdio is cut off at ~300 s with no answer; waits are capped there (stdioWaitCap.ts, 11-station/I88).
+  if (!process.env.MCP_HTTP?.trim() && typeof args[args.length - 1] === 'function') {
+    args[args.length - 1] = capWaitHandler(String(args[0]), args[args.length - 1] as (...a: unknown[]) => unknown)
+  }
   const tool = (server.tool as unknown as (...a: unknown[]) => { annotations?: ToolAnnotations } | undefined)(...args)
   // The protocol's tool annotations, from the level (toolRegistry.ts annotationsFor).
   if (tool) tool.annotations = annotationsFor(String(args[0]), levelOf(String(args[0]), meta))
