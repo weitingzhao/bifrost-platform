@@ -154,7 +154,13 @@ func (s ledgerSource) lineGuardBlockReadings(w Window) ([]Reading, error) {
 	}
 	out := make([]Reading, 0, len(by))
 	for _, dom := range sortedKeys(by) {
-		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": dom}, Value: count(by[dom]), Unit: "count", Samples: by[dom], Window: w, Definition: d, Note: note}, false))
+		// labels.line repeats domain with unknown as no_seat, the station
+		// page's word for every by-line reading (task m_01M97AE83T4ZE3QNDP4NTGZ0QJ).
+		line := dom
+		if line == lineUnknown {
+			line = capMissNoSeat
+		}
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": dom, "line": line}, Value: count(by[dom]), Unit: "count", Samples: by[dom], Window: w, Definition: d, Note: note}, false))
 	}
 	return out, nil
 }

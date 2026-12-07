@@ -524,3 +524,64 @@ func unreadSessions(n int) string {
 	}
 	return fmt.Sprintf("the sessions of %d commits were not read in time and are counted as unknown; they are being read for the next readout", n)
 }
+
+// lineWallKinds are the wall_blocks kinds that stop a line's change on its way
+// to PROD; refusal (a role wall the server put up to a viewer or an anonymous
+// caller) is not a line stuck.
+var lineWallKinds = map[string]bool{"ci_red": true, "land_refused": true, "prod_refused": true, "deliver_failed": true}
+
+// lineWallBlockReadings: line_wall_blocks, the wall_blocks rows of kinds
+// ci_red, land_refused, prod_refused and deliver_failed added up by line, the
+// seat roster's domain for the commit's Claude-Session (no_seat when the
+// roster seats it nowhere or the commit names none; batch for a batch
+// candidate's red CI). labels.top_wall is the line's wall with the most
+// blocks and labels.share its share of all the rows' blocks, so the rows add
+// up to the kinds' total in wall_blocks (8-6-station-brief, task
+// m_01M97AE83T4ZE3QNDP4NTGZ0QJ).
+func (s ledgerSource) lineWallBlockReadings(walls []Reading, w Window) []Reading {
+	const name = "line_wall_blocks"
+	d := lineDef("wall_blocks of this readout (kinds ci_red, land_refused, prod_refused, deliver_failed)",
+		"wall_blocks' counts summed by the line of labels.seat (a Claude-Session); no_seat when the roster seats the session nowhere or the commit names none, batch for seat batch; top_wall = the line's wall with the most blocks (ties: the first by name); share = the line's blocks / all four kinds' blocks")
+	d.Code = "api/internal/evalreadings/wallblocks.go"
+	by := map[string]int{}
+	walls4 := map[string]map[string]int{}
+	total, notes := 0, ""
+	for _, r := range walls {
+		if r.Name != "wall_blocks" || !lineWallKinds[r.Labels["kind"]] || r.Value == nil {
+			continue
+		}
+		n := int(*r.Value)
+		line := r.Labels["seat"]
+		if line != seatBatch {
+			if line = s.domain(line); line == lineUnknown {
+				line = capMissNoSeat
+			}
+		}
+		by[line] += n
+		if walls4[line] == nil {
+			walls4[line] = map[string]int{}
+		}
+		walls4[line][r.Labels["wall"]] += n
+		total += n
+		if notes == "" {
+			notes = r.Note
+		}
+	}
+	if total == 0 {
+		r := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: notes}, false)
+		measuredZero(&r)
+		return []Reading{r}
+	}
+	out := make([]Reading, 0, len(by))
+	for _, line := range sortedKeys(by) {
+		top, most := "", -1
+		for _, wall := range sortedKeys(walls4[line]) {
+			if walls4[line][wall] > most {
+				top, most = wall, walls4[line][wall]
+			}
+		}
+		labels := map[string]string{"line": line, "top_wall": top, "share": fmt.Sprintf("%.3f", float64(by[line])/float64(total))}
+		out = append(out, finish(Reading{Name: name, Labels: labels, Value: count(by[line]), Unit: "count", Samples: by[line], Window: w, Definition: d, Note: notes}, false))
+	}
+	return out
+}

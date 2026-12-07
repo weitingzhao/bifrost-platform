@@ -149,7 +149,9 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		ctx = context.Background()
 	}
 	if runsStep(ctx, "wall_blocks") {
-		out = append(out, wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)...)
+		walls := wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)
+		out = append(out, walls...)
+		out = append(out, s.lineWallBlockReadings(walls, w)...)
 	}
 	t.mark("wallBlockReadings")
 	out = append(out, prodWaitReadings(judged, w)...)

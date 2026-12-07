@@ -358,3 +358,43 @@ func TestCommitReadsShareOneCapInTheProcess(t *testing.T) {
 		t.Fatalf("peak %d reads at once (cap %d), %d of 60 read", peak, cap(commitReadSlots), total)
 	}
 }
+
+// Origin: 2026-12-07, 8-6-station-brief's task m_01M97AE83T4ZE3QNDP4NTGZ0QJ
+// (Owner's question which line is stuck where): wall_blocks' four kinds on
+// the way to PROD by line, the role walls (refusal) left out, an unseated
+// session under no_seat, a batch candidate under batch, and the rows adding
+// up to the four kinds' total.
+func TestLineWallBlocks(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC), 7)
+	wb := func(kind, wall, seat string, n int) Reading {
+		return Reading{Name: "wall_blocks", Labels: map[string]string{"kind": kind, "wall": wall, "seat": seat}, Value: count(n)}
+	}
+	walls := []Reading{
+		wb("ci_red", "unit-test", "local_a", 3),
+		wb("land_refused", "R-12", "local_a", 4),
+		wb("prod_refused", "soak", "local_b", 1),
+		wb("deliver_failed", "deliver/build", "local_z", 2),
+		wb("ci_red", "unit-test", "batch", 5),
+		wb("refusal", "foundation.any-role-required", "", 100),
+	}
+	src := ledgerSource{domainOf: func(s string) string { return map[string]string{"local_a": "metrics", "local_b": "ui"}[s] }}
+	rs := src.lineWallBlockReadings(walls, day)
+	got := map[string]Reading{}
+	total := 0
+	for _, r := range rs {
+		got[r.Labels["line"]] = r
+		total += int(*r.Value)
+	}
+	if len(rs) != 4 || total != 15 {
+		t.Fatalf("rows: %+v", rs)
+	}
+	if r := got["metrics"]; *r.Value != 7 || r.Labels["top_wall"] != "R-12" || r.Labels["share"] != "0.467" {
+		t.Fatalf("metrics: %+v", r.Labels)
+	}
+	if r := got["no_seat"]; *r.Value != 2 || r.Labels["top_wall"] != "deliver/build" {
+		t.Fatalf("no_seat: %+v", r.Labels)
+	}
+	if r := got["batch"]; *r.Value != 5 {
+		t.Fatalf("batch: %+v", r.Labels)
+	}
+}
