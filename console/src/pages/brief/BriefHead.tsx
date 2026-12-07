@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { HeadAsk } from './headParts'
 
 /*
  * Every #brief page's head, one line: on the left what the page answers (one block: its name; several: the preset's
@@ -6,6 +7,8 @@ import type { ReactNode } from 'react'
  * numbers are and whose they are (system or a line's own words, as small tags), and the time window only when a
  * block on the page reads one. Several blocks add their jump links as small tags in the middle. At 390 it folds to two
  * lines: name and range, then the rest. At 1440 it stays under a quarter of a card row (plan-page-story acceptance).
+ * Under it, the Ask row: each block on the page and how it is asked for, from the block registry's ask (ZONE-2 s2,
+ * 10-cockpit/I39), so the questions a page answers are read off the registry and never written into the page.
  */
 
 export type HeadTag = { label: string; line?: boolean; title: string }
@@ -20,7 +23,7 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, scope, jumps, window, read, written, tags, notes }: {
+export function BriefHead({ title, scope, jumps, window, read, written, tags, notes, asks }: {
   title: string
   scope?: ReactNode
   jumps?: HeadJump[]
@@ -31,6 +34,8 @@ export function BriefHead({ title, scope, jumps, window, read, written, tags, no
   written?: number | null
   tags?: HeadTag[]
   notes?: ReactNode
+  /** The blocks on the page with their registered ask: the Ask row. */
+  asks?: HeadAsk[]
 }) {
   return (
     <header className="brief-head" data-testid="brief-head">
@@ -51,6 +56,12 @@ export function BriefHead({ title, scope, jumps, window, read, written, tags, no
         {read != null ? <span title="When this page read the system">read {headTime(read)}</span> : null}
         {tags?.map(t => <span key={t.label} className="brief-tag" {...(t.line ? { 'data-line': '' } : {})} title={t.title}>{t.label}</span>)}
       </div>
+      {asks?.length ? (
+        <p className="brief-asks" data-testid="brief-asks" title="How to ask an agent for each block on this page (block registry)">
+          <span className="brief-asks-h">Ask</span>
+          {asks.map(a => <span key={a.id} className="brief-ask" data-ask={a.id}><b>{a.name}</b> {a.ask.join(' · ')}</span>)}
+        </p>
+      ) : null}
       {notes}
     </header>
   )

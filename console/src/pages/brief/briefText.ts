@@ -180,7 +180,9 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
   const cardPart = cards ? `\n\n## ${cards.view?.line ?? spec.line ?? ''} · ${cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`} · ${spec.preset ? `preset ${spec.preset}, ` : ''}summary form\n${cards.cards.map(cardText).join('\n')}` : ''
   const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group, spec.order), view.scope?.where ?? 'Whole line')}` : ''
-  const top = `${line1}${extra}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${fullPart}`
+  // The head's Ask row (10-cockpit/I39): each block and how to ask for it, from the block registry.
+  const askLine = h.asks.length ? `\nask: ${h.asks.map(a => `${a.name} — ${a.ask.join(' · ')}`).join('; ')}` : ''
+  const top = `${line1}${extra}${askLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]

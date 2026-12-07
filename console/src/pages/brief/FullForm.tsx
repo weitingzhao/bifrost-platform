@@ -55,6 +55,13 @@ export function FullHead({ id, name, scope, at, every, order, back, summary, tex
         </nav>
       </div>
       {reg.length === 1 ? <p className="full-answers">{reg[0]!.answers}</p> : null}
+      {/* The Ask row, as on the brief head (10-cockpit/I39): how each block here is asked for, from the registry. */}
+      {reg.some(b => b.ask.length) ? (
+        <p className="brief-asks" data-testid="full-asks">
+          <span className="brief-asks-h">Ask</span>
+          {reg.filter(b => b.ask.length).map(b => <span key={b.id} className="brief-ask" data-ask={b.id}>{reg.length > 1 ? <b>{b.name}</b> : null}{b.ask.join(' · ')}</span>)}
+        </p>
+      ) : null}
       <p className="full-meta">
         <span>{source} · {reads.join(', ')}</span>
         <span>computed {headTime(at)} · every {every}</span>

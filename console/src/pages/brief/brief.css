@@ -15,6 +15,11 @@
 .brief-head-left:has(> .plan-cards-scope) > h1 { flex: none; }
 .brief-head-right { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; white-space: nowrap; font-size: 11.5px; color: var(--muted-foreground); }
 .brief-head .brief-note { flex-basis: 100%; margin: 0; }
+/* The Ask row (10-cockpit/I39): its own line under the head; each block's name and asks stay together and wrap as a unit. */
+.brief-asks { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 0; min-width: 0; font-size: 11.5px; line-height: 18px; color: var(--muted-foreground); }
+.brief-asks-h { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.brief-ask { min-width: 0; overflow-wrap: anywhere; }
+.brief-ask b { font-weight: 600; color: var(--foreground); margin-right: 4px; }
 .brief-tag { padding: 0 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); font-size: 11px; line-height: 18px; }
 .brief-tag[data-line] { border-style: dashed; }
 .brief-block { margin: 0 0 20px; }

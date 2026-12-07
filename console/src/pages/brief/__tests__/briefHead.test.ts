@@ -4,7 +4,8 @@ import { parseBriefHash } from '../briefSpec'
 import { briefCards } from '../briefCards'
 import { clearSpan, sevenRow } from '../cards/cardLayout'
 import type { CardSummary } from '../cards/cardTypes'
-import { headParts } from '../headParts'
+import { headAsks, headParts } from '../headParts'
+import { UI_BLOCKS } from '../blockRegistry'
 
 // 2026-12-05, task m_01M947C1CQ: on PROD the brief head took five lines (Brief, the window, the contents, the block's
 // name again, the ledger time) and the preset plan ran 226 px past a 1440x900 screen. The head is one line now and
@@ -32,6 +33,24 @@ describe('brief head', () => {
     expect(h.tags.some(t => t.line)).toBe(true)
     const ci = { ...b, id: 'ci-trend' as const, plan: undefined, title: 'CI by day' }
     expect(headParts(parseBriefHash('#brief?b=ci-trend'), [ci], null).usesDays).toBe(true)
+  })
+})
+
+// 10-cockpit/I39 (2026-12-06): the registry carried each block's ask and no page drew it. The head's Ask row lists the
+// page's blocks with the registry's words, so a change to the registry changes the page.
+describe('Ask row', () => {
+  it('lists every card of the plan preset with its registered ask, in the cards\' order', () => {
+    const s = parseBriefHash('#brief?preset=plan&line=5-approvals')
+    const cards = briefCards(s, [plan()], at)!
+    const h = headParts(s, [], cards)
+    expect(h.asks.map(a => a.id)).toEqual([...new Set(cards.cards.map(c => c.id))].filter(id => UI_BLOCKS.find(b => b.id === id)?.ask.length))
+    for (const a of h.asks) expect(a.ask).toEqual(UI_BLOCKS.find(b => b.id === a.id)!.ask)
+    expect(h.asks.length).toBeGreaterThan(0)
+  })
+
+  it('follows the registry and leaves out what it does not know', () => {
+    const b = UI_BLOCKS.find(x => x.ask.length)!
+    expect(headAsks([b.id, b.id, 'no-such-block'])).toEqual([{ id: b.id, name: b.name, ask: b.ask }])
   })
 })
 

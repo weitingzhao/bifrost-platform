@@ -9,9 +9,20 @@ import type { BriefSpec } from './briefSpec'
 import { type PageItem, itemTitle } from './briefText'
 import type { HeadJump, HeadTag } from './BriefHead'
 
-export type HeadParts = { title: string; jumps: HeadJump[]; tags: HeadTag[]; usesDays: boolean; written: number | null }
+/** A block on the page and the questions it answers, as asked (the registry's ask), for the head's Ask row. */
+export type HeadAsk = { id: string; name: string; ask: string[] }
+
+export type HeadParts = { title: string; jumps: HeadJump[]; tags: HeadTag[]; usesDays: boolean; written: number | null; asks: HeadAsk[] }
 
 const DAY_BLOCKS = new Set(UI_BLOCKS.filter(b => b.params != null && 'days' in b.params).map(b => b.id))
+
+/** Each block the page draws, in the page's order, with its registered ask; a block with no ask is left out. */
+export function headAsks(ids: readonly string[]): HeadAsk[] {
+  return [...new Set(ids)].flatMap(id => {
+    const b = UI_BLOCKS.find(x => x.id === id)
+    return b && b.ask.length ? [{ id, name: b.name, ask: b.ask }] : []
+  })
+}
 
 export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: BriefCards | null): HeadParts {
   const blocks = items.flatMap(i => ('note' in i ? [] : [i]))
@@ -49,5 +60,7 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
     tags,
     usesDays: blocks.some(b => DAY_BLOCKS.has(b.id)) || (cards?.cards.some(c => DAY_BLOCKS.has(c.id)) ?? false),
     written: lastWrite ? new Date(lastWrite).getTime() : null,
+    // The cards first, then the full forms, then the blocks drawn as themselves: the order the page shows them.
+    asks: headAsks([...(cards?.cards.map(c => c.id) ?? []), ...spec.full, ...drawn.map(b => b.id)]),
   }
 }

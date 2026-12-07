@@ -342,6 +342,7 @@ export function BriefPage() {
           written={head?.written ?? null}
           tags={head?.tags}
           notes={headNotes}
+          asks={head?.asks}
         />
       )}
       {planCardsValue ? <PlanCardsView value={planCardsValue} /> : null}
