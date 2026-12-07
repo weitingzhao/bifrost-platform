@@ -36,7 +36,7 @@ export type PlanBar = {
   /** Items whose state the ledger could not read yet (right after a release, items-v3): no percent while any is. */
   unread?: number
   /** The rollup's delivery (I37): items_delivered of items_total, percent_delivered, left_ids; null: not served. */
-  delivered?: { n: number; of: number; pct: number | null; left: string[] } | null
+  delivered?: { n: number; of: number; pct: number | null; left: string[]; /** Each left id with its title and delivery as served (null title: not found). */ items?: LeftItem[] } | null
 }
 
 /** What a bar says in place of its percent while items are not read yet. */
@@ -298,6 +298,8 @@ export type MovingFacts = {
 }
 /** A round's delivery as the ledger counts it (I37): items_delivered of items_total, the ids not delivered (left_ids,
  *  full ids), ready_to_close, and every item in it now with its delivery; null numbers: the rollup does not serve them. */
+/** An item the rollup leaves undelivered (left_ids), with what the ledger serves of it; null: not served. */
+export type LeftItem = { id: string; title: string | null; delivery: { delivered: boolean; delivered_at?: string; why?: string } | null; until: string | null; waitingOn: string | null }
 export type RoundDelivery = { delivered: number | null; total: number | null; left: string[]; ready: boolean | null; members: MovingFacts[] }
 export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Each item in movedBy, as served. */ facts?: MovingFacts[]; /** Items whose standards name it, open first. */ movedBy?: string[]; /** Of those, the ones the ledger reads closed. */ closedBy?: string[]; /** The standard's expected date and the round it was put off to (the ledger's, when written). */ expectedBy?: string | null; deferredTo?: string | null }
 export type PlanVerifying = { id: string; title: string; round: string | null; shippedAt: string | null; verifyDue: string | null; reason: string; standards: string[]; /** Past verify_due with its standard unmet: the ledger reads it warn. */ warn: boolean }

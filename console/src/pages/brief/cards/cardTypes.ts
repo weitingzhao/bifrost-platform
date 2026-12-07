@@ -88,6 +88,8 @@ export type CardSummary = {
   size: CardSize
   /** A number that is 0 with nothing else to say folds into the All clear row. */
   zero?: boolean
+  /** What keeps the foot row from reading All clear (task m_01M96ZKZWB: items not delivered); it leads that row instead. */
+  notClear?: { text: string; title?: string; href?: string }
   /** The hero's and the list's extras. */
   side?: string[]
   legend?: ChartPart[]

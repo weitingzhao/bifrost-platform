@@ -123,18 +123,47 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
   })
   // 2026-12-06 17:10 CT, PROD: G1's rounds became one past and one scheduled; the page opened on the scheduled round and
   // read "delivered: not measured" with a foot counted by the page, though the ledger served that round's rollup.
+  // 2026-12-07, task m_01M96ZKZWB (PROD G1 › R5): a scheduled round read "not delivered: I99" with no list of its items;
+  // it now reads as the round going on does, its count from its rollup and each item listed.
   it('reads a scheduled round\'s delivery from its rollup', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, planned_start: '2026-12-07T00:00:00Z' })
     const k = byId(cards(l), 'plan-conclusion')
-    expect(k.main).toEqual({ value: '33%', unit: 'delivered' })
-    expect(k.foot![0]).toBe('3 items in the ledger\'s rollup')
+    expect(k.main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
+    expect(k.foot![0]).toBe('3 items in R2')
+  })
+  it('lists a scheduled round\'s undelivered items with where each stopped and its until', () => {
+    const l = base(served())
+    Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, planned_start: '2026-12-07T00:00:00Z' })
+    setItem(l, 'I12', { delivery: { delivered: false, why: 'not delivered yet: 5-approvals/I3' } })
+    const t = byId(cards(l), 'plan-conclusion').table!
+    expect(t.rows.find(r => r.id === 'i-I12')!.cells.slice(1).map(x => x.text)).toEqual(['I12 item I12', 'waits on 5-approvals/I3', 'Dec 6'])
+    expect(t.rows.find(r => r.id === 'i-I21')!.cells[1].text).toBe('I21 item I21')
   })
   // Control: the same round with no rollup served is not measured, not counted from its rows.
   it('says a scheduled round with no rollup is not measured', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, rollup: null })
-    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '–', unit: 'delivered: not measured' })
+    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: 'not measured', unit: 'on PROD: the round serves no rollup' })
+  })
+  // Task m_01M96ZKZWB: under "not delivered: I99" the foot row read ALL CLEAR · Push today 0 · Needs you 0.
+  it('leads the foot row with what is not delivered, never All clear, while the rollup leaves items', () => {
+    const k = byId(cards(base(served())), 'plan-conclusion')
+    expect(k.notClear!.text).toBe('Not delivered 2')
+    const zero = { id: 'plan-push-today', name: 'Push today', size: 's', main: { value: '0', unit: '' }, say: 'nothing to push', exceptions: [], chart: null, href: '#', zero: true, state: 'clear', scope: '', at: '2026-12-06T00:00:00Z', every: '60 s', source: 'system' } as never
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [k, zero] }))
+    expect(html).toMatch(/data-not-clear=""[^>]*>Not delivered 2</)
+    expect(html).not.toContain('>All clear<')
+    expect(html).toContain('Push today 0')
+  })
+  // Negative control: every item delivered, so the foot row reads All clear.
+  it('reads All clear when the rollup leaves nothing undelivered', () => {
+    const l = base(served())
+    Object.assign(l.rounds![1], { rollup: { items_delivered: 3, items_total: 3, percent_delivered: 100, left_ids: [] } })
+    const k = byId(cards(l), 'plan-conclusion')
+    expect(k.notClear).toBeUndefined()
+    const zero = { id: 'plan-push-today', name: 'Push today', size: 's', main: { value: '0', unit: '' }, say: 'nothing to push', exceptions: [], chart: null, href: '#', zero: true, state: 'clear', scope: '', at: '2026-12-06T00:00:00Z', every: '60 s', source: 'system' } as never
+    expect(renderToStaticMarkup(createElement(CardGrid, { cards: [k, zero] }))).toContain('>All clear<')
   })
   it('links to the verify page with the share the audit reached of the items on PROD', () => {
     const l = base(served())
@@ -819,7 +848,7 @@ describe('pm-view: done apart from going on', () => {
     const l = base(served())
     l.goals!.push({ id: `${L}/G1`, title: 'one', closed: true } as never)
     const t = whole(l).table!
-    expect(t.rows.filter(r => !r.under).map(r => r.id)).toEqual(['goal-G2', 'g-goals-closed'])
+    expect(t.rows.filter(r => !r.under).map(r => r.id)).toEqual(['goal-G2', 'g-goals-closed', 'g-left'])
     expect(t.rows.find(r => r.id === 'g-goals-closed')!.group!.text).toBe('1 goal closed')
     expect(t.rows.find(r => r.id === 'goal-G1')!.under).toBe('g-goals-closed')
   })
@@ -831,7 +860,25 @@ describe('pm-view: done apart from going on', () => {
   it('wraps what the goal\'s items are doing', () => expect(whole(base(served())).table!.rows[0].cells[2].wrap).toBe(true))
   // Negative control: with no goal closed, the whole line draws no closed row.
   it('draws no closed row when no goal is closed', () => {
-    expect(whole(base(served())).table!.rows.map(r => r.id)).toEqual(['goal-G2'])
+    expect(whole(base(served())).table!.rows.filter(r => !r.id.includes('left')).map(r => r.id)).toEqual(['goal-G2'])
+  })
+  // Task m_01M96ZKZWB: the whole line said "not delivered: I12, I21" with no titles; they fold under the goals, each
+  // with its title and where it stopped, as the ledger serves them.
+  it('folds the whole line\'s undelivered items under the goals with titles and where each stopped', () => {
+    const l = base(served())
+    setItem(l, 'I12', { delivery: { delivered: false, why: '1 of 2 commits live: 1 on main' } })
+    const t = whole(l).table!
+    expect(t.rows.find(r => r.id === 'g-left')!.group!.text).toBe('Not delivered · 2')
+    const row = t.rows.find(r => r.id === `left-${L}/I12`)!
+    expect(row.under).toBe('g-left')
+    expect(row.cells.map(x => x.text)).toEqual(['I12 item I12', '', '1 of 2 commits live · 1 on main', 'Dec 6'])
+    expect(whole(l).say).toBe('2 of 4 delivered · 2 not delivered')
+  })
+  // Negative control: nothing left undelivered, no such row.
+  it('draws no undelivered row when the rollup leaves none', () => {
+    const l = base(served())
+    l.rollup = { items_delivered: 3, items_total: 3, percent_delivered: 100, left_ids: [] } as never
+    expect(whole(l).table!.rows.some(r => r.id === 'g-left')).toBe(false)
   })
   it('folds the items on PROD without changing the number or the share', () => {
     const r = byId(cards(base(served())), 'plan-conclusion')

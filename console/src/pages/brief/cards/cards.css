@@ -179,6 +179,7 @@
 .card-ok { color: var(--cs-done); margin-right: 4px; }
 .card-clear .card-nm { color: var(--muted-foreground); font-weight: 700; margin-right: 4px; }
 .card-clear-lead { text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
+.card-clear-lead[data-not-clear] { color: var(--cs-waiting); font-weight: 600; }
 
 /* Tablet: 4 columns, heights by content. */
 @media (max-width: 1100px) {

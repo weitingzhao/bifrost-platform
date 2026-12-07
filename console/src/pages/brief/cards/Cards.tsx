@@ -462,13 +462,14 @@ function Small({ c }: { c: CardSummary }) {
   )
 }
 
-function AllClear({ cards }: { cards: CardSummary[] }) {
+function AllClear({ cards, lead }: { cards: CardSummary[]; lead: CardSummary['notClear'] }) {
   if (!cards.length) return null
   const ok = cards.filter(c => c.state !== 'unmeasured')
   const none = cards.filter(c => c.state === 'unmeasured')
   return (
     <div className="card-clear" data-card="cards-all-clear">
-      {ok.length ? <span className="card-clear-lead">All clear</span> : null}
+      {/* A page with something left says that first, never All clear (task m_01M96ZKZWB); the zeros stay as they are. */}
+      {ok.length && lead ? <a className="card-clear-lead" data-not-clear="" href={lead.href} title={lead.title}>{lead.text}</a> : ok.length ? <span className="card-clear-lead">All clear</span> : null}
       {ok.map(c => <a key={c.id} href={c.href} data-card={c.id}><span className="card-ok" aria-hidden="true">✓</span><b>{c.name} {c.main.value}</b> · {c.say}</a>)}
       {none.length ? <span className="card-clear-lead">Not measured</span> : null}
       {none.map(c => <a key={c.id} href={c.href} data-card={c.id} data-unmeasured=""><span className="card-nm" aria-hidden="true">–</span><b>{c.name}</b> · {c.say}</a>)}
@@ -496,7 +497,7 @@ export function CardGrid({ cards }: { cards: CardSummary[] }) {
         if (size === 'clear') return null
         return cardOf(c, size, seven, sevenCards)
       })}
-      <AllClear cards={clear} />
+      <AllClear cards={clear} lead={cards.find(c => c.notClear)?.notClear} />
     </div>
   )
 }

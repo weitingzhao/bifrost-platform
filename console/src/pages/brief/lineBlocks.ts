@@ -15,7 +15,7 @@ import { type LineDebt, debtView } from './lineDebt'
 import { type PlanStages, clockText, itemReach, rhythmOf, stagesOf } from './deliveryStages'
 import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, type RoundCondition, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
-import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type PlanCondition, type MovingFacts, type Rollup, type RoundDelivery, barOf, daysOf, daysText, landedPercent, unreadText } from './planView'
+import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type PlanCondition, type MovingFacts, type Rollup, type RoundDelivery, type LeftItem, barOf, daysOf, daysText, landedPercent, unreadText } from './planView'
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
@@ -447,7 +447,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // Round 3 (LANE-FACE3-NOW): Now's no-reply and what the round still lacks, who is idle, what is not moving.
   const noReply = noReplyOf(seatSession, tasks, release.unanswered, now)
   // What the round going on still lacks: its close conditions (the standards it names, each with its state now) and its open items.
-  const goingOn = scope?.kind === 'round' && scope.state === 'current' ? scope : null
+  // A scheduled round reads the same way: its items listed with where each stopped (task m_01M96ZKZWB: G1 › R5 said
+  // "not delivered: I99" with no list under it).
+  const goingOn = scope?.kind === 'round' && (scope.state === 'current' || scope.state === 'scheduled') ? scope : null
   // Task m_01M943ZF6F: what the round lacks is grouped by state, in the order that wants someone first (on you, nobody
   // moving, waiting on someone else, being done, not started), the longest stopped first in each; each condition names
   // the items that say they move it (their standards), so a standard and its item do not read as one thing twice.
@@ -616,6 +618,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     : goalId && theGoal?.rollup ? theGoal.rollup : cutByPlatform ? read.data.rollup ?? {} : goalId ? localRollup() : l.rollup ?? {}
   const doneN = r.items_done ?? l.done?.count ?? done.length
   const bar = barOf(r, { ok: doneN, pending: count('pending'), fail: count('fail'), boundary: count('boundary'), warn: count('warn'), unknown: count('unknown'), nokey: noKey })
+  // The ids the rollup leaves undelivered, each with its title and delivery as served, so the whole line's card can list
+  // them (task m_01M96ZKZWB): the line's own items, then what its rounds took in from other lines; else the id alone.
+  if (bar.delivered?.left.length) {
+    const seen = new Map<string, LeftItem>()
+    for (const e of allItems) seen.set(e.id, { id: e.id, title: e.title, delivery: e.delivery ?? null, until: e.until ?? null, waitingOn: e.waiting_on ?? null })
+    for (const rd of allRounds) for (const i of rd.included ?? []) if (!seen.has(i.id)) seen.set(i.id, { id: i.id, title: i.title, delivery: i.delivery ?? null, until: null, waitingOn: null })
+    bar.delivered = { ...bar.delivered, items: bar.delivered.left.map(id => seen.get(id) ?? seen.get(`${line}/${id}`) ?? { id, title: null, delivery: null, until: null, waitingOn: null }) }
+  }
   // How far the work got by release stage, and when each commit passed (LANE-FACE2-STAGES): the open items and the
   // done items the ledger serves, from their commit evidence and the lineage.
   const doneTotalServed = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length

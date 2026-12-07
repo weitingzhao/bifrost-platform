@@ -269,6 +269,9 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
   // The line's (or the goal's) delivery as the ledger's rollup counts it (I37); null: not served.
   const lineDl = v.bar.delivered ?? null
   const shortId = (id: string) => id.slice(id.lastIndexOf('/') + 1)
+  // The foot row reads All clear only when the rollup leaves nothing undelivered (task m_01M96ZKZWB).
+  const notClearOf = (left: string[]): Pick<CardSummary, 'notClear'> => left.length
+    ? { notClear: { text: `Not delivered ${left.length}`, title: left.map(shortId).join(', '), href: href('plan-conclusion') } } : {}
 
   const round = v.now?.closing.round ?? null
   const roundNow = round
@@ -428,7 +431,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     return card('plan-conclusion', {
       // A past round says when it ended, not "closed": its number may be short of all (CoS m_01M96C3P2G).
       name: 'Delivered', size: 'hero', ...(past ? { scope: `${where} · ${past.ended ? `ended ${dayCT(past.ended)}` : 'ended: when not served'}` } : {}),
-      main: counted ? { value: `${nd} of ${n}`, unit: 'on PROD', ...(n ? { pct: `${Math.round((nd / n) * 100)}%` } : {}), ...(past && n - nd > 0 ? { aside: `${n - nd} left undelivered` } : {}) }
+      main: counted ? { value: `${nd} of ${n}`, unit: 'on PROD', ...(n ? { pct: `${Math.round((nd / n) * 100)}%` } : {}), ...(past && L?.left.length ? { aside: `${L.left.length} left undelivered` } : {}) }
         : { value: 'not measured', unit: 'on PROD: the round serves no rollup' },
       say: `${round}${past ? ` ended${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${counted ? `${nd} of ${n} items on PROD` : 'delivery not measured'}`,
       link: { text: verifyPct != null ? `verify ${verifyPct}% ›` : 'verify ›', href: `#brief?preset=verify&line=${encodeURIComponent(ctx.line)}`, title: 'of the items on PROD, how many hold once live: the verify page' },
@@ -444,6 +447,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         legend: { note: DELIVERY_RULE, groups: [{ head: 'Delivered', words: DELIVERY_WORDS }], fold: true },
       },
       foot: [`${counted ? n : items.length} items in ${round}`],
+      ...notClearOf(L?.left ?? []),
     })
   }
 
@@ -465,8 +469,32 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         ...v.goalRows.filter(g => !g.closed).map(g => ({ id: `goal-${g.id}`, cells: cellsOf(g) })),
         ...(closed.length ? [{ id: 'g-goals-closed', cells: [], group: { text: `${closed.length} goal${closed.length === 1 ? '' : 's'} closed`, fold: true, title: 'every round serving it is past and nothing under it is open (the ledger computes it), or its line put it away' } }] : []),
         ...closed.map(g => ({ id: `goal-${g.id}`, cells: cellsOf(g), under: 'g-goals-closed' })),
+        ...leftRows(),
       ],
     }
+  }
+
+  /** The rollup's left_ids as folded rows: the item and its title, where it stopped (delivery.why), its until; the
+   *  ledger's words only (task m_01M96ZKZWB). An id the ledger serves no entry for says so. */
+  const leftRows = (): NonNullable<CardSummary['table']>['rows'] => {
+    const left = lineDl?.items ?? (lineDl?.left ?? []).map(id => ({ id, title: null, delivery: null, until: null, waitingOn: null }))
+    if (!left.length) return []
+    const own = (id: string) => id.startsWith(`${ctx.line}/`) || !id.includes('/')
+    return [
+      { id: 'g-left', cells: [], group: { text: `Not delivered · ${left.length}`, fold: true, title: "the ledger's rollup: the items not delivered (left_ids)" } },
+      ...left.map(it => {
+        const d = deliveryStateOf({ delivery: it.delivery ?? undefined, waitingOn: it.waitingOn })
+        const tone = toneOf(d.text)
+        const name = own(it.id) ? shortId(it.id) : it.id
+        const r = own(it.id) ? rowById.get(shortId(it.id)) : undefined
+        return { id: `left-${it.id}`, under: 'g-left', cells: [
+          { text: `${name} ${it.title ? clip(shortTitle(it.title), 40) : '(title not served)'}`, title: `${it.id} ${it.title ?? ''}`.trim(), wrap: true, ...(r ? { href: ctx.full('plan-items', r.key, r.id) } : {}) },
+          { text: '' },
+          { text: d.text, title: d.title ?? d.text, wrap: true, ...(tone ? { chip: { role: tone.role, word: tone.word } } : {}) },
+          it.until ? { text: `${Date.parse(it.until) < ctx.now ? 'past ' : ''}${dayCT(it.until)}`, title: `until ${TIME_CT.format(new Date(it.until))} CT` } : { text: '–', muted: true },
+        ] as CardTableCell[] }
+      }),
+    ]
   }
 
   const make: Record<PlanCardId, () => CardSummary> = {
@@ -474,14 +502,16 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       size: 'hero',
       // Delivery as the ledger counts it (I37): the rollup's items_delivered of items_total; nothing inferred from status.
       main: lineDl ? { value: lineDl.pct != null ? `${Math.round(lineDl.pct)}%` : `${lineDl.n} of ${lineDl.of}`, unit: 'delivered' } : { value: '–', unit: 'delivered: not measured' },
-      say: lineDl ? `${lineDl.n} of ${lineDl.of} delivered · ${lineDl.of - lineDl.n} not delivered` : 'delivery not served by the ledger',
+      say: lineDl ? `${lineDl.n} of ${lineDl.of} delivered · ${lineDl.left.length} not delivered` : 'delivery not served by the ledger',
       side: lineDl ? [`${lineDl.n} of ${lineDl.of} items delivered`, ...(lineDl.left.length ? [`not delivered: ${lineDl.left.slice(0, 4).map(shortId).join(', ')}${lineDl.left.length > 4 ? ` +${lineDl.left.length - 4}` : ''}`] : [])] : [],
       chart: lineDl ? { kind: 'segments', tall: true, parts: [
         { key: 'done', label: 'delivered', value: lineDl.n, title: `${lineDl.n} items delivered` },
-        { key: 'none', label: 'not delivered', value: lineDl.of - lineDl.n, title: lineDl.left.map(shortId).join(', ') || 'none' },
+        { key: 'none', label: 'not delivered', value: lineDl.left.length, title: lineDl.left.map(shortId).join(', ') || 'none' },
       ] } : null,
-      // Whole line: each open goal a row; the closed ones fold into one row (LANE-PLAN-ARCHIVE-FOLD), as the ledger reads them.
-      ...(v.goalRows.length ? { table: goalTable() } : {}),
+      // Whole line: each open goal a row; the closed ones fold into one row (LANE-PLAN-ARCHIVE-FOLD), as the ledger reads
+      // them; the items not delivered fold into one more, each with its title and where it stopped (task m_01M96ZKZWB).
+      ...(v.goalRows.length || lineDl?.left.length ? { table: goalTable() } : {}),
+      ...notClearOf(lineDl?.left ?? []),
       // The count is the rollup's when it serves one: the page's own list leaves out what past rounds took in from other lines.
       foot: [lineDl ? `${lineDl.of} items in the ledger's rollup` : `${total} items = ${total - others} this line + ${others} other lines`, `measured by the system ${measuredN} of ${measuredOf} open`],
     })),
