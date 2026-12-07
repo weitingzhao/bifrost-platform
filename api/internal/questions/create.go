@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/owner/approvalhome"
 )
 
@@ -32,6 +33,7 @@ func (s *Service) CreateForRule(ctx context.Context, session, principal, role st
 func (s *Service) create(ctx context.Context, session, principal, role string, raw []byte, byRule bool) Result {
 	// Only the internal runtime rule path is non-human; HTTP cannot set byRule.
 	if !byRule && !approvalhome.IsProd() {
+		wallrefusal.Mark(ctx, "questions.create.home")
 		return fail(http.StatusForbidden, approvalhome.Required, nil)
 	}
 	if err := ValidSession(session); err != nil {

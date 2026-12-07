@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // wall: questions.answer.owner law: LAW-6 三 guards: an answer to the Owner's question by anyone but him revoke: never reviewed: 2026-12-02
@@ -17,6 +18,7 @@ func (s *Service) Answer(ctx context.Context, session, principal, role, ref stri
 	// The route requires the same role. Keep the in-process entry equally
 	// strict so a stored Console answer is evidence of Owner authorization.
 	if actuation.Role(role) != actuation.RoleAdmin {
+		wallrefusal.Mark(ctx, "questions.answer.owner")
 		return fail(http.StatusForbidden, "answer requires admin", nil)
 	}
 	if err := ValidSession(session); err != nil {
@@ -138,7 +140,7 @@ func hasOption(q Question, key string) bool {
 	return false
 }
 
-// not-a-wall: a question is withdrawn by the thread that asked it, while open: its own record
+// wall: questions.requester-only law: LAW-5 四 reviewed: 2026-12-06 guards: a thread withdrawing or acknowledging a question another thread asked revoke: never basis: wall_blocks
 func (s *Service) Withdraw(ctx context.Context, session, principal, role, ref string, raw []byte) Result {
 	if err := ValidSession(session); err != nil {
 		return fail(http.StatusBadRequest, err.Error(), nil)
@@ -158,6 +160,7 @@ func (s *Service) Withdraw(ctx context.Context, session, principal, role, ref st
 			return applied{res: fail(http.StatusConflict, "not open", map[string]any{"status": q.Status})}
 		}
 		if session != q.Requester {
+			wallrefusal.Mark(ctx, "questions.requester-only")
 			return applied{res: fail(http.StatusForbidden, "session is not the requester", nil)}
 		}
 		q.Status = StatusWithdrawn
@@ -197,7 +200,7 @@ func parseReason(raw []byte) (string, error) {
 	return reason, nil
 }
 
-// not-a-wall: an answer is acknowledged by the thread that asked, once answered: its own record
+// Ack is behind questions.requester-only (see Withdraw): an answer is acknowledged by the thread that asked, once answered.
 func (s *Service) Ack(ctx context.Context, session, principal, role, ref string, raw []byte) Result {
 	if err := ValidSession(session); err != nil {
 		return fail(http.StatusBadRequest, err.Error(), nil)
@@ -216,6 +219,7 @@ func (s *Service) Ack(ctx context.Context, session, principal, role, ref string,
 			return applied{res: fail(http.StatusConflict, "not answered", map[string]any{"status": q.Status})}
 		}
 		if session != q.Requester {
+			wallrefusal.Mark(ctx, "questions.requester-only")
 			return applied{res: fail(http.StatusForbidden, "session is not the requester", nil)}
 		}
 		if q.Answer.Read != nil {
