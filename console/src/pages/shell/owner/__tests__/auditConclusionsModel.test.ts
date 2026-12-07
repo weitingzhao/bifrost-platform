@@ -1,17 +1,16 @@
 // 2026-11-24 箭10: the audit-conclusions page (ISSUE-20: the audit judges by the laws' standards and oversees the administration), built to the
-// audit line's brief (domains/2-lineage/audit/ui-brief-audit-page-2026-11-24.md). The shapes are PROD's as read that
-// day: LAW-11 (then law 83; R6:6.11, seven standards) and its step R6:6.11-4 graded 没达到 with note 195123.
+// audit line's brief (domains/2-lineage/audit/ui-brief-audit-page-2026-11-24.md).
+// 2026-12-07: GET /laws no longer carries plan_item or plan_node_id (platform 7f638075, 5-approvals/I5); every step is
+// the law's own standard (standard_id), as these fixtures are.
 import { describe, expect, it } from 'vitest'
 import type { RegisterLaw } from '@/api/lawRegister'
-import { CAUSE_NO_STEP, CAUSE_UNREAD, attributionOf, auditDetail, auditTable, auditVerdict, auditWord, approvalsReading, gradedNow, ordered, periodOf, readingOf, startOf, readsApprovals, refsOf, resultOf, splitStandard, standardsOf, unmeasuredList, withEvents, type PlanEvent } from '../auditConclusionsModel'
+import { CAUSE_NONE, auditDetail, auditTable, auditVerdict, auditWord, approvalsReading, gradedNow, ordered, periodOf, startOf, readsApprovals, resultOf, splitStandard, standardsOf, unmeasuredList } from '../auditConclusionsModel'
 
 const law = (n: string, grades: string[], counts = { reached: 0, missed: 0, unmeasured: 0 }): RegisterLaw => ({
-  law: n, version: 2, op: 'amend', text: 'Law ' + n, status: '已批', source: 'card', at: '2026-11-24T00:00:00Z', plan_item: 'R6:6.' + n, counts,
-  steps: grades.map((g, i) => ({ plan_node_id: `R6:6.${n}-${i + 1}`, title: `s${i + 1}：standard ${i + 1}｜量法：how ${i + 1}。现在：lacks reader ${i + 1}`, grade: g, version: 'appr_x' })),
+  law: n, version: 2, op: 'amend', text: 'Law ' + n, status: '已批', source: 'card', at: '2026-11-24T00:00:00Z', counts,
+  steps: grades.map((g, i) => ({ standard_id: `s${i + 1}`, title: `s${i + 1}：standard ${i + 1}｜量法：how ${i + 1}。现在：lacks reader ${i + 1}`, grade: g, version: 'appr_x' })),
 })
-const judged = (id: number, noteId: number): PlanEvent => ({ event_id: id, event_type: 'plan_step_judged', body: { grade: '没达到', note_event_id: noteId } })
-const note = (id: number, text: string): PlanEvent => ({ event_id: id, event_type: 'note', body: { text } })
-// Columns: 0 law · standard, 1 result, 2 numbers, 3 cause, 4 plan step.
+// Columns: 0 law · standard, 1 result, 2 cause, 3 standard.
 const cell = (r: ReturnType<typeof standardsOf>[number], i: number) => auditTable([r]).rows[0].cells[i]
 
 describe('audit conclusions', () => {
@@ -45,18 +44,13 @@ describe('audit conclusions', () => {
     expect(gradedNow(unchecked)).toBeUndefined()
     expect(Object.fromEntries(rows(unchecked))['Where it stands']).toBe('差两张')
   })
-  // STG 2a0df3630 review (2026-12-04): a law's own standard (no plan node) was shown as "Plan step LAW-x.Sn", linked to a
-  // plan node that does not exist, and its Numbers stayed "…" waiting for step events that cannot come.
-  it('says a law standard has no plan step, links nowhere, and does not wait for step events', () => {
-    const l = law('9', ['达到'])
-    l.steps![0] = { standard_id: 'LAW-9/s1', title: l.steps![0].title, grade: '达到', grade_from: 'verify', grade_at: '2026-12-04T15:00:00Z' }
-    const [r] = standardsOf([l])
-    expect(r.planNode).toBe('')
-    expect(cell(r, 2)).toMatchObject({ text: '—' })
-    expect(cell(r, 4)).toMatchObject({ text: 'no plan step' })
+  // STG 2a0df3630 review (2026-12-04): a law's own standard was linked to a plan node that does not exist. Since
+  // platform 7f638075 no standard has one: the row names its standard and links only to the law.
+  it('names the standard and links only to the law', () => {
+    const [r] = standardsOf([law('9', ['达到'])])
+    expect(cell(r, 3)).toBe('s1')
     const ev = auditDetail(r)!.find(b => 'head' in b && b.head?.[0]?.label === 'Evidence') as { rows: { key: string; cells: unknown[]; href?: string }[] }
-    expect(ev.rows.find(x => x.key === 'step')).toEqual({ key: 'step', cells: ['Standard LAW-9/s1: no plan step'] })
-    expect(JSON.stringify(auditDetail(r))).not.toContain('not read yet')
+    expect(ev.rows).toEqual([{ key: 'step', cells: ['Standard s1'] }, expect.objectContaining({ key: 'law', href: expect.stringContaining('law=9') })])
   })
   // Audit re-judge of b57d257c on PROD 479a9b550 (2026-12-04): rows were keyed by the bare standard id, 169 of 183 shared
   // one, so opening LAW-6 s16 showed LAW-17 s16. The law leads the key.
@@ -71,21 +65,17 @@ describe('audit conclusions', () => {
     expect(t.rows.find(r => r.key === '6:s16')?.cells[1]).toMatchObject({ text: 'reached' })
     expect(unmeasuredList(rows).map(u => u.key)).toEqual(['17:s16'])
   })
-  // STG 77dde52b4 review (2026-12-04): a missed law standard (no plan step) said its step's events were not read yet;
-  // there are none to read, so it says there is no plan step. Control: a plan step's row still says not read yet.
-  it('says a missed law standard has no plan step to read a cause from', () => {
-    const l = law('9', ['没达到', '没达到'])
-    l.steps![0] = { standard_id: 's1', title: l.steps![0].title, grade: '没达到' }
-    const [own, stepped] = standardsOf([l])
-    expect(cell(own, 3)).toMatchObject({ text: 'unknown', title: CAUSE_NO_STEP })
-    expect(JSON.stringify(auditDetail(own))).toContain(CAUSE_NO_STEP)
-    expect(JSON.stringify(auditDetail(own))).not.toContain(CAUSE_UNREAD)
-    expect(cell(stepped, 3)).toMatchObject({ title: CAUSE_UNREAD })
+  // STG 77dde52b4 review (2026-12-04): a missed law standard said its step's events were not read yet; there are none.
+  // Without an attribution on GET /laws it says the audit has not attributed it.
+  it('says a missed standard without an attribution on GET /laws is not attributed', () => {
+    const [own] = standardsOf([law('9', ['没达到'])])
+    expect(cell(own, 2)).toMatchObject({ text: 'not attributed', title: CAUSE_NONE })
+    expect(JSON.stringify(auditDetail(own))).toContain(CAUSE_NONE)
   })
   // Audit re-judge on PROD 77dde52b4 (2026-12-04): all 183 law standards have a measure, but the page read it only from
   // the title and showed "not written". The step's measure is read when the platform gives it; the title split stays
-  // the fallback (control: a plan step's measure from its title).
-  it('reads a law standard’s measure from GET /laws and says where it stands without a plan step', () => {
+  // the fallback (control: a measure from the title).
+  it('reads a law standard’s measure from GET /laws and says where it stands when the measure does not', () => {
     const l = law('9', ['没核', '没核'])
     l.steps![0] = { standard_id: 's1', title: 's1：standard one', measure: 'count the cards per week', grade: '没核' }
     const [own, stepped] = standardsOf([l])
@@ -93,11 +83,11 @@ describe('audit conclusions', () => {
     const facts = JSON.stringify(auditDetail(own))
     expect(facts).toContain('count the cards per week')
     expect(facts).not.toContain('"not written"')
-    expect(unmeasuredList([own])[0].lacks).toContain('no plan step')
+    expect(unmeasuredList([own])[0].lacks).toContain('verify grade')
     expect(stepped.method).toBe('how 2。')
   })
   // Legislation bbbe5156 (2026-12-04): the register writes where a law standard stands after 现状： (123) or 现在： (24)
-  // inside its measure; both are split off. Control: a plan step's title split.
+  // inside its measure; both are split off. Control: a title split.
   it('splits where a law standard stands out of its measure, after 现状： or 现在：', () => {
     const l = law('9', ['没核', '没核'])
     l.steps![0] = { standard_id: 's1', title: 's1：standard one', measure: 'count the cards per week。现状：no reader yet', grade: '没核' }
@@ -122,54 +112,37 @@ describe('audit conclusions', () => {
     // GET /laws says 2 / 4 / 1 while only three steps are listed here: the page shows GET /laws' numbers.
     const laws = [law('11', ['达到', '没达到', '没核'], { reached: 2, missed: 4, unmeasured: 1 })]
     const rows = standardsOf(laws)
-    expect(auditVerdict(laws, rows)).toBe('2 reached · 4 missed · 1 unmeasured (1 laws, from GET /laws) · ? missed without a cause')
-    expect(auditVerdict(laws, rows.map(r => withEvents(r, [])))).toContain('1 missed without a cause')
+    expect(auditVerdict(laws, rows)).toBe('2 reached · 4 missed · 1 unmeasured (1 laws, from GET /laws) · 1 missed without a cause')
     expect(auditWord(laws)).toBe('warn')
     expect(auditWord(null)).toBe('unknown')
   })
 
-  it('groups by law, misses first and unmeasured last, and folds an older plan item away', () => {
-    const l = law('11', ['没核', '达到', '没达到'])
-    l.steps!.push({ plan_node_id: 'R6:6.10-1', title: 's1：old', grade: '没达到' })
-    const rows = ordered(standardsOf([law('12', ['达到']), l]))
-    expect(rows.map(r => r.step)).toEqual(['R6:6.11-3', 'R6:6.11-2', 'R6:6.11-1', 'R6:6.12-1'])
+  it('groups by law, misses first and unmeasured last', () => {
+    const rows = ordered(standardsOf([law('12', ['达到']), law('11', ['没核', '达到', '没达到'])]))
+    expect(rows.map(r => r.key)).toEqual(['11:s3', '11:s2', '11:s1', '12:s1'])
   })
 
-  it('reads the latest verdict’s note, marks its numbers kept or read once, and says when the note is outside the last 50 events', () => {
-    const events = [note(100, '结论 s4：部分｜读数：old（临时）'), judged(101, 100), note(195123, '结论 s4：没达到｜读数：只报不拦（系统存档）'), judged(195124, 195123)]
-    expect(readingOf(events)).toEqual(expect.objectContaining({ noteEventId: 195123, judgedEventId: 195124, found: true, source: 'archived' }))
-    expect(readingOf([judged(9, 1)])).toEqual(expect.objectContaining({ found: false }))
-    expect(readingOf([note(1, 'x')])).toBeNull()
-    const [r] = standardsOf([law('11', ['没达到'])])
-    expect(cell(withEvents(r, [note(7, '读数 x（临时）'), judged(8, 7)]), 2)).toEqual(expect.objectContaining({ text: 'read once', tone: 'unknown' }))
-  })
-
-  it('prefers the structured attribution from GET /laws, and reads a note (correction allowed) only without one', () => {
+  it('reads the structured attribution from GET /laws', () => {
     const l = law('11', ['没达到'])
     l.steps![0].attribution = { category: '法', cause: '改成拦人属改裁判规则', destination: '立法线', version: 'appr_x' }
     const [structured] = standardsOf([l])
-    expect(structured.attribution).toEqual(expect.objectContaining({ category: 'law', from: 'event', to: '立法线' }))
-    // The structured one stays when the step's notes say otherwise.
-    expect(withEvents(structured, [note(5, '归因 s1：类别 工具｜原因 x｜去向 y')]).attribution?.category).toBe('law')
-    // 2026-12-04 PROD, audit (d5-lawplans-verify): a law's own standard (no plan step) was labelled as read from plan_step_attributed.
-    const from = (r: typeof structured) => JSON.stringify(auditDetail(r)).match(/"Read from","([^"\\]*(?:\\.[^"\\]*)*)"/)?.[1]
-    expect(from({ ...structured, planNode: 'R1:1.1' })).toBe('plan_step_attributed (GET /laws)')
-    expect(from({ ...structured, planNode: '' })).toBe("the law standard's attribution (GET /laws)")
-    expect(attributionOf([note(6, '归因 s4（更正）：类别 Agent｜原因 没读｜去向 Crew｜标准版本 appr_ab12')], 's4')).toEqual(expect.objectContaining({ category: 'agent', from: 'note', version: 'appr_ab12' }))
-    expect(attributionOf([note(6, '归因 s4：类别 Agent'), note(7, '归因 s4：作废')], 's4')).toBeNull()
+    expect(structured.attribution).toEqual(expect.objectContaining({ category: 'law', to: '立法线', version: 'appr_x' }))
+    expect(cell(structured, 2)).toMatchObject({ text: 'law' })
+    // 2026-12-04 PROD, audit (d5-lawplans-verify): a law's own standard was labelled as read from plan_step_attributed.
+    expect(JSON.stringify(auditDetail(structured))).toContain("the law standard's attribution (GET /laws)")
+    expect(JSON.stringify(auditDetail(structured))).not.toContain('plan_step_attributed')
   })
 
-  it('keeps an unreadable attribution as written, its category unknown, never guessed', () => {
-    const a = attributionOf([note(6, '归因 s1：大概是工具的问题')], 's1')
-    expect(a).toEqual(expect.objectContaining({ category: 'unreadable', raw: '归因 s1：大概是工具的问题' }))
-    const [r] = standardsOf([law('11', ['没达到'])])
-    expect(cell(withEvents(r, [note(6, '归因 s1：大概是工具的问题')]), 3)).toEqual(expect.objectContaining({ text: 'unknown', tone: 'unknown' }))
-    // Controls: not read is unknown with its reason; read and none is "not attributed"; a reached row has no cause.
-    expect(cell(r, 3)).toEqual(expect.objectContaining({ text: 'unknown', title: expect.stringContaining('not read') }))
-    expect(cell(withEvents(r, []), 3)).toEqual(expect.objectContaining({ text: 'not attributed' }))
-    expect(cell(standardsOf([law('11', ['达到'])])[0], 3)).toBe('—')
-    // The row opens by its first cell, keyed by law and step.
-    expect(auditTable([r]).rows[0].open).toBe('11:R6:6.11-1')
+  it('keeps an unreadable category as written, its cause unknown, never guessed', () => {
+    const l = law('11', ['没达到'])
+    l.steps![0].attribution = { category: '大概是工具' }
+    const [r] = standardsOf([l])
+    expect(r.attribution).toEqual(expect.objectContaining({ category: 'unreadable', raw: '大概是工具' }))
+    expect(cell(r, 2)).toEqual(expect.objectContaining({ text: 'unknown', tone: 'unknown' }))
+    // Control: a reached row has no cause.
+    expect(cell(standardsOf([law('11', ['达到'])])[0], 2)).toBe('—')
+    // The row opens by its first cell, keyed by law and standard.
+    expect(auditTable([r]).rows[0].open).toBe('11:s1')
   })
 
   it('lists what each unmeasured standard still lacks, and nothing for the measured ones', () => {
@@ -178,12 +151,8 @@ describe('audit conclusions', () => {
 
   it('opens a row onto the conclusion and the cause apart, then the evidence one click away', () => {
     const [r] = standardsOf([law('11', ['没达到'])])
-    const blocks = auditDetail(withEvents(r, [note(7, '结论 s1：没达到｜读数：见 #723 和 infra 848cdc8e，ci-engine-cbfcs，evidence_id 126335（系统存档）'), judged(8, 7)]))!
-    const titles = blocks.map(b => (b as { head: { label: string }[] }).head[0].label)
+    const titles = auditDetail(r)!.map(b => (b as { head: { label: string }[] }).head[0].label)
     expect(titles).toEqual(['Conclusion', 'Cause', 'Evidence'])
-    const evidence = (blocks[2] as { rows: { key: string; href?: string }[] }).rows
-    expect(evidence[0].href).toContain('node=R6%3A6.11-1')
-    expect(evidence.map(x => x.key)).toEqual(expect.arrayContaining(['judged', 'ref:approval #723', 'ref:commit 848cdc8e', 'ref:run ci-engine-cbfcs', 'ref:evidence_id 126335']))
   })
 
   // 2026-11-25 (ISSUE-17): laws are written LAW-k, never shortened (platform d9985668 sends code on every law in force).
@@ -196,10 +165,6 @@ describe('audit conclusions', () => {
     expect(links.find(x => x.key === 'law')).toEqual(expect.objectContaining({ cells: ['LAW-12 in the register'], href: expect.stringContaining('law=97') }))
     // Control: no code → #n.
     expect(auditTable(standardsOf([law('12', ['没核'])])).rows[0].cells[0]).toEqual(expect.objectContaining({ text: expect.stringMatching(/^#12 s1 · /) }))
-  })
-
-  it('finds the references a reading names and nothing else', () => {
-    expect(refsOf('标准版本 appr_648987184f28813a，无别的')).toEqual([])
   })
 
   // 2026-11-24 the legislation line (#749): law 85 is archived and its standard moves into LAW-6 s1 ("每周为 0"). The

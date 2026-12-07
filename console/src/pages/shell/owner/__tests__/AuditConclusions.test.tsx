@@ -15,7 +15,7 @@ vi.mock('@/api/approvals', () => ({
     direct.push(path)
     if (env.fail) throw new Error('Law register: HTTP 403 viewer token required')
     const body = path === '/api/v1/agentrt/laws'
-      ? { laws: [{ law: '83', version: 2, op: 'amend', text: 't', status: '已批', source: 'c', at: 'x', plan_item: 'R6:6.11', counts: { reached: 0, missed: 1, unmeasured: 0 }, steps: [{ plan_node_id: 'R6:6.11-4', title: 's4：升级｜量法：x。现在：y', grade: '没达到' }] }] }
+      ? { laws: [{ law: '83', version: 2, op: 'amend', text: 't', status: '已批', source: 'c', at: 'x', counts: { reached: 0, missed: 1, unmeasured: 0 }, steps: [{ standard_id: 's4', title: 's4：升级｜量法：x。现在：y', grade: '没达到' }] }] }
       : { events: [] }
     return new Response(JSON.stringify(body))
   },
