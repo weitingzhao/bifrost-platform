@@ -5,7 +5,7 @@ import type { BriefHeadOf } from './useBriefHead'
 import type { SeatCard } from '@/api/seatCard'
 import type { CardSummary } from './cards/cardTypes'
 import { agoText, leftText, useNow } from './ticker'
-import { Eye, FileText, LayoutDashboard, LayoutGrid, NotebookPen, RotateCw, Square } from 'lucide-react'
+import { Eye, FileText, House, LayoutGrid, NotebookPen, RotateCw, Square } from 'lucide-react'
 import { UI_BLOCKS } from './blockRegistry'
 
 /*
@@ -247,13 +247,15 @@ function HeadClock({ written, read, every, onRefresh }: { written: number | null
 function Home({ line }: { line: string | null }) {
   // The lobby keeps the line it was opened from, so it carries the same seat and agent (Owner 12-07).
   const href = line ? `#brief?line=${encodeURIComponent(line)}` : '#brief'
-  return <a className="brief-home" href={href} title="All summaries" aria-label="All summaries"><LayoutGrid aria-hidden="true" /></a>
+  return <a className="brief-home" href={href} title="All summaries" aria-label="All summaries"><House aria-hidden="true" /></a>
 }
 
 /** The levels a brief page sits at, from the outside in: the lobby of every summary, a summary page of widgets (Board,
  *  Station…), one widget alone, or a page of blocks that is none of these. */
 export type HeadKind = { level: 'lobby' | 'summary' | 'widget' | 'page'; name: string }
-const KIND_ICON = { lobby: LayoutGrid, summary: LayoutDashboard, widget: Square, page: FileText } as const
+// One icon a level, each told apart at 16 px: the lobby a house (and the way back to it), a summary a grid of
+// widgets, a widget one box (CI line m_01M98KXGZ2: a summary's dashboard icon and the lobby's grid read alike).
+const KIND_ICON = { lobby: House, summary: LayoutGrid, widget: Square, page: FileText } as const
 const KIND_WORD = { lobby: 'Lobby', summary: 'Summary', widget: 'Widget', page: 'Page' } as const
 
 /** The level as an icon and the page's kind name (Board, Goals…); the level word on hover. */

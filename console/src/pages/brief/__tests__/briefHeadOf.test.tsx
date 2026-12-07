@@ -57,4 +57,17 @@ describe('every brief head names its seat and agent', () => {
     expect(one).toEqual({ kind: { level: 'widget', name: 'Where it fails' }, line: CI_LINE })
     expect(headWhere(parseBriefHash('#brief?b=ci-runs')).line).toBeNull()
   })
+
+  // 2026-12-07, CI line m_01M98KXGZ2: the summary's icon and the lobby's both read as four boxes at 16 px.
+  it('draws each level with its own icon, the way back to the lobby with the lobby\'s', () => {
+    const icons = (['lobby', 'summary', 'widget', 'page'] as const).map(level => {
+      const { container, unmount } = render(<BriefHead title="t" of={{ kind: { level, name: level }, seat: null, card: undefined, agent: undefined, account: null }} />)
+      const svgs = [...container.querySelectorAll('svg')].map(x => x.getAttribute('class') ?? '')
+      unmount()
+      return svgs
+    })
+    const chip = icons.map(xs => xs.at(-1))
+    expect(new Set(chip).size).toBe(4)
+    expect(icons[1]![0]).toBe(icons[0]!.at(-1))
+  })
 })
