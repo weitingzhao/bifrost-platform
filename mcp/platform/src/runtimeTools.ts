@@ -480,12 +480,20 @@ function roundBrief(r: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * A line's current round, notices, Backlog and scorecard as the page gives them (5-approvals/I41): every cut of the
- * page keeps them, they are small.
+ * A line's current round, notices, Backlog and scorecard as the page gives them (5-approvals/I41), and its goals,
+ * standalone (5-approvals/I45), each as id, title, state, noted_in and superseded_by (their deprecated rollups left
+ * out): every cut of the page keeps them, they are small.
  */
 function lineHead(page: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const k of ['current_round', 'notices', 'backlog', 'scorecard']) if (k in page) out[k] = page[k]
+  if (Array.isArray(page.goals)) {
+    out.goals = (page.goals as Record<string, unknown>[]).map(g => {
+      const o: Record<string, unknown> = { id: g.id, title: g.title, state: g.state }
+      for (const k of ['noted_in', 'superseded_by']) if (g[k]) o[k] = g[k]
+      return o
+    })
+  }
   return out
 }
 

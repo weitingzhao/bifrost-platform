@@ -59,13 +59,14 @@ func TestTheLineBacklogIsItsUndeliveredItemsInNoRound(t *testing.T) {
 // delivery page until it reads current_round, backlog and scorecard
 // (5-approvals/I44). Controls: a done item with no round counts in the
 // backlog's totals but not its ids; an item in a round, open or done, is not
-// in the backlog; a dropped item is summed nowhere; a goal archived by
-// MigrateGoals drops out of goals, one archived otherwise stays.
+// in the backlog; a dropped item is summed nowhere. Goals are listed whole
+// with their state, archived and dropped ones too, and fold leaves those out
+// (5-approvals/I45).
 func TestAGoalSplitsItsItemsIntoRoundsAndBacklog(t *testing.T) {
 	now := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
 	latest := map[string]Version{
 		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "goal"}},
-		"l/G2": {Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "migrated", Archived: goalArchivedPrefix + "; its text is in l/N1"}},
+		"l/G2": {Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "given up", Dropped: "moot"}},
 		"l/G3": {Entry: Entry{ID: "l/G3", Line: "l", Kind: KindGoal, Title: "put away", Archived: "done with"}},
 		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r1", Parent: "l/G1", Started: &now}},
 	}
@@ -89,7 +90,7 @@ func TestAGoalSplitsItsItemsIntoRoundsAndBacklog(t *testing.T) {
 	}
 	commits := []Commit{live("1", "W-1"), onMain("2", "W-2"), onMain("3", "W-3"), live("4", "W-4"), onMain("5", "W-5")}
 	d := (Routes{}).detail(context.Background(), "l", latest, nil, commits)
-	if len(d.Goals) != 2 || d.Goals[0].ID != "l/G1" || d.Goals[1].ID != "l/G3" || d.Goal != "goal" {
+	if len(d.Goals) != 3 || d.Goals[0].GoalState != GoalOpen || d.Goals[1].GoalState != GoalDropped || d.Goals[2].GoalState != GoalArchived || d.Goal != "goal" {
 		t.Fatalf("goals: %+v", d.Goals)
 	}
 	g := d.Goals[0].Rollup
@@ -109,9 +110,9 @@ func TestAGoalSplitsItsItemsIntoRoundsAndBacklog(t *testing.T) {
 	if d.Rollup.InRounds != nil || d.Rollup.Backlog != nil {
 		t.Fatalf("line rollup split: %+v", d.Rollup)
 	}
-	// fold leaves the archived goal out and counts it.
+	// fold leaves the dropped and archived goals out and counts them.
 	f := folded(d, latest)
-	if len(f.Goals) != 1 || f.Archived == nil || !slices.Equal(f.Archived.Goals.IDs, []string{"l/G3"}) {
+	if len(f.Goals) != 1 || f.Archived == nil || !slices.Equal(f.Archived.Goals.IDs, []string{"l/G2", "l/G3"}) {
 		t.Fatalf("folded goals: %+v %+v", f.Goals, f.Archived)
 	}
 }

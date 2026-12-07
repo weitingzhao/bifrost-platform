@@ -52,9 +52,9 @@ func TestFoldLeavesOutArchivedAndPast(t *testing.T) {
 	}
 }
 
-// archived names who put an entry away and when, and only rounds and items
-// take it (a goal only to archive one, 5-approvals/I41).
-func TestArchivedSaysWhoAndBelongsToThreeKinds(t *testing.T) {
+// archived names who put an entry away and when, and only goals, standards
+// (5-approvals/I45), rounds and items take it.
+func TestArchivedSaysWhoAndBelongsToFourKinds(t *testing.T) {
 	t0 := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	vs := []Version{
 		{Entry: Entry{ID: "l/I1"}, By: "a", At: t0},
@@ -64,7 +64,7 @@ func TestArchivedSaysWhoAndBelongsToThreeKinds(t *testing.T) {
 	if s := saidOf(vs, archivedKey); s == nil || s.By != "b" || !s.At.Equal(t0.Add(time.Hour)) {
 		t.Fatalf("said %+v", s)
 	}
-	for kind, ok := range map[string]bool{KindItem: true, KindRound: true, KindGoal: true, KindNote: false, KindStandard: false, KindDecided: false} {
+	for kind, ok := range map[string]bool{KindItem: true, KindRound: true, KindGoal: true, KindNote: false, KindStandard: true, KindDecided: false} {
 		e := Entry{ID: "l/" + kindLetter[kind] + "1", Line: "l", Kind: kind, Title: "t", Archived: "why"}
 		if err := e.check(); (err == nil) != ok {
 			t.Fatalf("%s with archived: err %v", kind, err)

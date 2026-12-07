@@ -328,8 +328,15 @@ type ItemView struct {
 	// the audit's conclusion on it (id <item>/V), not written.
 	Implicit bool `json:"implicit,omitempty"`
 	// Rollup sums the items under a goal (through their stored parents);
-	// goals only. Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
+	// goals only. Deprecated: read current_round, backlog and scorecard; the
+	// goals list stays, only this rollup is removed once the Console reads
+	// them (5-approvals/I44).
 	Rollup *Rollup `json:"rollup,omitempty"`
+	// GoalState is a goal's state: open, archived or dropped; NotedIn and
+	// SupersededBy are its own (5-approvals/I45). Goals only.
+	GoalState    string `json:"state,omitempty"`
+	NotedIn      string `json:"noted_in,omitempty"`
+	SupersededBy string `json:"superseded_by,omitempty"`
 	State
 }
 
@@ -506,12 +513,12 @@ type RefView struct {
 // LineDetail is one line's page.
 type LineDetail struct {
 	ID string `json:"id"`
-	// Goals are the line's goals as stored, each with its Rollup (with
-	// in_rounds and backlog) summed from its items' stored parents; Goal is
-	// the first one's title. A goal archived by MigrateGoals drops out of
-	// Goals; that is expected.
-	// Deprecated: read current_round, backlog and scorecard; removed once the Console reads them (5-approvals/I44).
-	Goals     []ItemView     `json:"goals"`
+	// Goals are the line's goals, standalone (5-approvals/I45), in id
+	// order, archived and dropped ones too (state says which; fold leaves
+	// them out), each with noted_in and superseded_by.
+	Goals []ItemView `json:"goals"`
+	// Goal is the first goal's title.
+	// Deprecated: read goals; removed once the Console reads them (5-approvals/I44).
 	Goal      string         `json:"goal"`
 	Standards []StandardView `json:"standards"`
 	// Items are the open items (and notes); done ones are folded into Done.
@@ -825,10 +832,23 @@ func goalOf(id, line string, latest map[string]Version) string {
 	return ""
 }
 
-// migratedGoal says a goal was archived by MigrateGoals: it is left out of
-// the line page's goals.
-func migratedGoal(v Version) bool {
-	return v.Kind == KindGoal && strings.HasPrefix(v.Archived, goalArchivedPrefix)
+// A goal's states (5-approvals/I45).
+const (
+	GoalOpen     = "open"
+	GoalArchived = "archived"
+	GoalDropped  = "dropped"
+)
+
+// goalState is a goal's state: dropped when it says so, archived when put
+// away, else open.
+func goalState(v Version) string {
+	switch {
+	case v.Dropped != "":
+		return GoalDropped
+	case v.Archived != "":
+		return GoalArchived
+	}
+	return GoalOpen
 }
 
 func (rt Routes) detail(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) LineDetail {
@@ -861,9 +881,6 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	}
 	for _, id := range ids {
 		v := latest[id]
-		if migratedGoal(v) {
-			continue
-		}
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Superseded: v.Superseded, Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
 			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy, More: v.More, Archived: v.Archived}
@@ -889,6 +906,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			continue
 		case KindGoal:
 			iv.State = State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
+			iv.GoalState, iv.NotedIn, iv.SupersededBy = goalState(v), v.NotedIn, v.SupersededBy
 			d.Goals = append(d.Goals, iv)
 			if d.Goal == "" {
 				d.Goal = v.Title

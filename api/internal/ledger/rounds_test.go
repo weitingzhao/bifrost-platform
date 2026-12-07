@@ -16,7 +16,8 @@ import (
 // the event body (times to the second), so a round read back and written
 // again is no new version; a second current round of a line is refused.
 // Since 5-approvals/I41 (task m_01M977A6Q2, 2026-12-06) a round naming goals
-// or standards, and a new goal, are refused.
+// or standards is refused; since 5-approvals/I45 a goal is written
+// standalone, noted in a round, and read back with it.
 func TestRoundsWriteAndReadBack(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -31,9 +32,6 @@ func TestRoundsWriteAndReadBack(t *testing.T) {
 	r1 := ledger.Entry{ID: "10-cockpit/R1", Kind: ledger.KindRound, Title: "G2 first pass", Goals: []string{"10-cockpit/G2"}, Started: &start, DecidedBy: "m_1"}
 	if _, err := ledger.Write(ctx, rt, seats, a, r1); err == nil {
 		t.Fatal("a round naming a goal was written")
-	}
-	if _, err := ledger.Write(ctx, rt, seats, a, ledger.Entry{ID: "10-cockpit/G2", Kind: ledger.KindGoal, Title: "engine"}); err == nil {
-		t.Fatal("a goal was written")
 	}
 	r1.Goals = nil
 	r1.Standards = []string{"10-cockpit/S1"}
@@ -51,6 +49,15 @@ func TestRoundsWriteAndReadBack(t *testing.T) {
 	}
 	if v, err := ledger.Write(ctx, rt, seats, a, got.Entry); err != nil || v.Version != 1 {
 		t.Fatalf("R1 read back and written again: %+v %v", v, err)
+	}
+	if _, err := ledger.Write(ctx, rt, seats, a, ledger.Entry{ID: "10-cockpit/G2", Kind: ledger.KindGoal, Title: "engine", NotedIn: "10-cockpit/R9"}); err == nil {
+		t.Fatal("a goal noted in a round the ledger does not hold was written")
+	}
+	if v, err := ledger.Write(ctx, rt, seats, a, ledger.Entry{ID: "10-cockpit/G2", Kind: ledger.KindGoal, Title: "engine", NotedIn: "10-cockpit/R1"}); err != nil || v.Version != 1 {
+		t.Fatalf("G2: %+v %v", v, err)
+	}
+	if all, _ := ledger.Read(ctx, rt); all["10-cockpit/G2"].NotedIn != "10-cockpit/R1" {
+		t.Fatalf("G2 read back: %+v", all["10-cockpit/G2"].Entry)
 	}
 	r2start := start.Add(10 * time.Hour)
 	r2 := ledger.Entry{ID: "10-cockpit/R2", Kind: ledger.KindRound, Title: "timeline", Started: &r2start}

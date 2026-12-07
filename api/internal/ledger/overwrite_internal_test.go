@@ -42,8 +42,8 @@ func TestWholeWriteRefusesToReplaceAnotherEntry(t *testing.T) {
 }
 
 // Origin: 5-approvals/I41 (task m_01M977A6Q2, 2026-12-06): the goal layer is
-// gone. A goal is written only to archive one the ledger holds; a parent is
-// refused on every kind; a round names no goals and no standards; a line has
+// gone. A parent is refused on every kind (a goal stands alone,
+// 5-approvals/I45); a round names no goals and no standards; a line has
 // one current round, and a round already current may still be written while
 // another is (legacy data). Includes name other lines' items, and an id
 // named in includes must hold an item. Positive controls beside each.
@@ -57,8 +57,7 @@ func TestLedgerStructureRefusals(t *testing.T) {
 		"m/I1": {Entry: Entry{ID: "m/I1", Line: "m", Kind: KindItem, Title: "theirs"}},
 	}
 	for _, bad := range []Entry{
-		{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "new goal"},
-		{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g1", Text: "edited"},
+		{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "new goal", Parent: "l/G1"},
 		{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G1"},
 		{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "s", Parent: "l/G1"},
 		{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1"},
@@ -69,18 +68,8 @@ func TestLedgerStructureRefusals(t *testing.T) {
 			t.Fatalf("accepted %+v", bad)
 		}
 	}
-	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r"}).checkNoGoal(); err != nil {
+	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r"}).check(); err != nil {
 		t.Fatal(err)
-	}
-	archive := Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g1", Archived: "gone"}
-	if err := archive.check(); err != nil {
-		t.Fatal("archiving a goal:", err)
-	}
-	if err := goalFits(archive, latest); err != nil {
-		t.Fatal("archiving a goal:", err)
-	}
-	if err := goalFits(Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "g2", Archived: "gone"}, latest); err == nil || !strings.Contains(err.Error(), "5-approvals/I41") {
-		t.Fatalf("a new goal went through: %v", err)
 	}
 
 	if err := refsFit(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Includes: []string{"m/I1", "m/I7"}}, latest); err == nil ||

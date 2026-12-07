@@ -29,7 +29,10 @@ type ReadingPoint struct {
 // At is when the day the value covers ended, or when the audit concluded.
 // Previous is the reading's value over the day before, null when the
 // platform gives none (always for audit and self). Target, Better and Unit
-// are the reading's.
+// are the reading's. Met says whether the score meets the standard: a
+// reading's score at or over its target when better is higher, at or under
+// when lower; the audit's 达到 (and false for 部分 or 没达到); null with no
+// score or nothing to judge it by (5-approvals/I45).
 type ScoreRow struct {
 	ID       string        `json:"id"`
 	Title    string        `json:"title"`
@@ -40,6 +43,7 @@ type ScoreRow struct {
 	Better   string        `json:"better"`
 	Unit     string        `json:"unit"`
 	At       *time.Time    `json:"at"`
+	Met      *bool         `json:"met"`
 }
 
 // scorecard is a row per standard of the line, in id order, from the page's
@@ -61,6 +65,7 @@ func (rt Routes) scorecard(ctx context.Context, line string, standards []Standar
 			row.Target = &t
 			if sv.Reading != nil && sv.Reading.Value != nil {
 				row.Score = *sv.Reading.Value
+				row.Met = metReading(*sv.Reading.Value, t, row.Better)
 			}
 			if rt.Evidence.ReadingBefore != nil {
 				at, prev := rt.readingBefore(ctx, *v.Reading)
@@ -75,6 +80,7 @@ func (rt Routes) scorecard(ctx context.Context, line string, standards []Standar
 		if verdict, ok := rt.auditOfStandard(ctx, sv.ID, latest); ok {
 			at := verdict.At
 			row.Source, row.Score, row.At = ScoreAudit, verdict.Verdict, &at
+			row.Met = metAudit(verdict.Verdict)
 		}
 		out = append(out, row)
 	}
@@ -124,4 +130,33 @@ func (rt Routes) readingBefore(ctx context.Context, r ReadingRef) (time.Time, *R
 		return at, nil
 	}
 	return at, prev
+}
+
+// metReading judges a reading's value against its target by better; null
+// when better is neither higher nor lower.
+func metReading(value, target float64, better string) *bool {
+	var met bool
+	switch better {
+	case "higher":
+		met = value >= target
+	case "lower":
+		met = value <= target
+	default:
+		return nil
+	}
+	return &met
+}
+
+// metAudit is the audit's verdict as met: 达到 true, 部分 and 没达到 false,
+// anything else null.
+func metAudit(verdict string) *bool {
+	var met bool
+	switch verdict {
+	case auditReached:
+		met = true
+	case auditPartly, auditMissed:
+	default:
+		return nil
+	}
+	return &met
 }

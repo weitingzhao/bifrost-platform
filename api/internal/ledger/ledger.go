@@ -3,9 +3,10 @@
 // under a fixed id, so the Owner reads every line on one page, any agent
 // reads and writes through the same door, and another line cites a standard
 // by its id. An item is in a round, in the line's Backlog, or dropped; a
-// round is its line's. The goal layer is gone (5-approvals/I41): goal
-// entries and the parent and goals fields stay in the stored history and
-// every read ignores them.
+// round is its line's. A goal is a standalone entry of its line (5-approvals/I45):
+// open, archived or dropped, nothing hangs under it, and no item, standard
+// or round names one; the parent and goals fields stay in the stored history
+// (5-approvals/I41) and a new write refuses them.
 //
 // An entry is one ledger_entry_written event per version on the stream
 // ledger:<line>; the newest version of an id is the entry. Only a thread that
@@ -42,8 +43,7 @@ const maxWaitOn = 20
 
 // The kinds of entry, and the letter of each in an id.
 const (
-	// KindGoal is kept for the stored history: a goal is written only to
-	// archive one that exists (5-approvals/I41), and reads leave goals out.
+	// KindGoal is a goal of its line, standalone (5-approvals/I45).
 	KindGoal     = "goal"
 	KindStandard = "standard"
 	KindItem     = "item"
@@ -158,7 +158,7 @@ type Entry struct {
 	// the reading is judged (<n>h or <n>d, the line's own word): the item's
 	// verify_due is its shipped_at plus this.
 	VerifyAfter string `json:"verify_after,omitempty"`
-	// Archived on a round or an item (or an old goal) is why it was put away:
+	// Archived on a goal, standard, round or item is why it was put away:
 	// a line's page then leaves it out by default and counts it under
 	// archived; nothing is deleted and every count and percent reads it as
 	// before. Empty takes it back (m_01M966KBDBQS6PRDH5QX56KYSC).
@@ -171,6 +171,11 @@ type Entry struct {
 	After    string   `json:"after,omitempty"`
 	Owner    string   `json:"owner,omitempty"`
 	FixedBy  []string `json:"fixed_by,omitempty"`
+	// NotedIn on a goal is the round of its line it was noted in, a label
+	// of where it came from; SupersededBy another goal of its line that
+	// replaces it (5-approvals/I45).
+	NotedIn      string `json:"noted_in,omitempty"`
+	SupersededBy string `json:"superseded_by,omitempty"`
 }
 
 // Wait is what an item waits on: what, since when, at most how long, and
@@ -279,7 +284,7 @@ func (e Entry) check() error {
 	}
 	letter, ok := kindLetter[e.Kind]
 	if !ok {
-		return eventlog.Invalid("kind is standard, item, note, decided, round or verification (a goal is written only to archive one: %s)", goalGone)
+		return eventlog.Invalid("kind is goal, standard, item, note, decided, round or verification")
 	}
 	if !regexp.MustCompile(`^` + regexp.QuoteMeta(e.Line) + `/` + letter + `[1-9][0-9]{0,4}$`).MatchString(e.ID) {
 		return eventlog.Invalid("id of a %s of %s is %s/%s<n>", e.Kind, e.Line, e.Line, letter)
@@ -340,8 +345,8 @@ func (e Entry) check() error {
 	if len(e.Archived) > 300 {
 		return eventlog.Invalid("archived says why in up to 300 bytes")
 	}
-	if err := e.checkNoGoal(); err != nil {
-		return err
+	if e.SupersededBy != "" && e.SupersededBy == e.ID {
+		return eventlog.Invalid("superseded_by names another goal of %s, not the goal itself", e.Line)
 	}
 	if err := e.checkRound(); err != nil {
 		return err
@@ -409,6 +414,8 @@ func (e Entry) body() map[string]any {
 	put("after", e.After)
 	put("owner", e.Owner)
 	list("fixed_by", e.FixedBy)
+	put("noted_in", e.NotedIn)
+	put("superseded_by", e.SupersededBy)
 	if w := e.Wait; w != nil {
 		wb := map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
 		if len(w.On) > 0 {
@@ -528,9 +535,6 @@ func put(ctx context.Context, tx pgx.Tx, who actor.Writer, e Entry) (Version, er
 	if err != nil {
 		return Version{}, err
 	}
-	if err := goalFits(e, all); err != nil {
-		return Version{}, err
-	}
 	if err := roundFits(e, all); err != nil {
 		return Version{}, err
 	}
@@ -562,7 +566,7 @@ func sameEntry(a, b Entry) bool {
 		sameTime(a.PlannedStart, b.PlannedStart) && sameTime(a.Started, b.Started) && sameTime(a.Ended, b.Ended) &&
 		sameTime(a.ExpectedClose, b.ExpectedClose) && sameTime(a.ExpectedBy, b.ExpectedBy) && a.DeferredTo == b.DeferredTo && a.VerifyAfter == b.VerifyAfter &&
 		a.Archived == b.Archived && slices.Equal(a.Verifies, b.Verifies) && a.How == b.How && a.After == b.After && a.Owner == b.Owner &&
-		slices.Equal(a.FixedBy, b.FixedBy)
+		slices.Equal(a.FixedBy, b.FixedBy) && a.NotedIn == b.NotedIn && a.SupersededBy == b.SupersededBy
 }
 
 func sameTime(a, b *time.Time) bool {
@@ -678,6 +682,7 @@ func fromRow(r eventlog.Row) Version {
 	v.Entry.ExpectedClose, v.Entry.ExpectedBy, v.Entry.DeferredTo = stamp("expected_close"), stamp("expected_by"), str("deferred_to")
 	v.Entry.VerifyAfter = str("verify_after")
 	v.Entry.Archived = str("archived")
+	v.Entry.NotedIn, v.Entry.SupersededBy = str("noted_in"), str("superseded_by")
 	v.Entry.Verifies, v.Entry.How, v.Entry.After, v.Entry.Owner, v.Entry.FixedBy = list("verifies"), str("how"), str("after"), str("owner"), list("fixed_by")
 	v.Entry.More, _ = r.Body["more"].(bool)
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
@@ -780,6 +785,7 @@ func init() {
 			{Name: "verifies", Kind: eventlog.IDs, Optional: true}, {Name: "how", Kind: eventlog.Str, Optional: true},
 			{Name: "after", Kind: eventlog.Str, Optional: true}, {Name: "owner", Kind: eventlog.ID, Optional: true},
 			{Name: "fixed_by", Kind: eventlog.IDs, Optional: true},
+			{Name: "noted_in", Kind: eventlog.ID, Optional: true}, {Name: "superseded_by", Kind: eventlog.ID, Optional: true},
 		}},
 	})
 }

@@ -38,76 +38,14 @@ func storeOld(t *testing.T, ctx context.Context, db eventlog.DB, who actor.Write
 	}
 }
 
-// Origin: 5-approvals/I41 (task m_01M977A6Q2, 2026-12-06): the goal layer is
-// gone; MigrateGoals copies each line's goals verbatim into one note and
-// archives them naming it. Run again it writes nothing (idempotent); a line
-// without goals is not touched (control); the archived goal versions go
-// through the write's own rule (an archive of an existing goal), while a
-// new goal is still refused.
-func TestMigrateGoalsCopiesThemIntoANoteAndArchivesThem(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	db := agentrttest.MigratedWith(t, "seeded", func(ctx context.Context, owner *pgx.Conn) error {
-		_, err := actor.Seed(ctx, owner)
-		return err
-	})
-	pool := db.Pool(t, db.Runtime)
-	w := actor.Writer{Actor: "thread:local_a", Token: "test"}
-	for _, e := range []Entry{
-		{ID: "l/G1", Kind: KindGoal, Title: "ship the engine", Text: "every page on it"},
-		{ID: "l/G2", Kind: KindGoal, Title: "keep it fast"},
-		{ID: "l/N3", Kind: KindNote, Title: "an older note"},
-		{ID: "l/I1", Kind: KindItem, Title: "i", Parent: "l/G1"},
-		{ID: "m/I1", Kind: KindItem, Title: "no goals here"},
-	} {
-		storeOld(t, ctx, pool, w, e)
-	}
-	rep, err := MigrateGoals(ctx, pool, w)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rep.Lines) != 1 || rep.Lines[0].Line != "l" || rep.Lines[0].Note != "l/N4" || !rep.Lines[0].NoteWritten ||
-		!slices.Equal(rep.Lines[0].Archived, []string{"l/G1", "l/G2"}) {
-		t.Fatalf("report: %+v", rep)
-	}
-	all, _ := Read(ctx, pool)
-	note := all["l/N4"]
-	if note.Kind != KindNote || note.Title != "本线目标（原 G1、G2）" || note.Text != "G1 ship the engine\nevery page on it\n\nG2 keep it fast" || note.By != w.Actor {
-		t.Fatalf("note: %+v", note)
-	}
-	for _, g := range []string{"l/G1", "l/G2"} {
-		if v := all[g]; v.Version != 2 || v.Archived != "goal layer removed 2026-12-07 (5-approvals/I41); its text is in l/N4" {
-			t.Fatalf("%s: %+v", g, v)
-		}
-	}
-	if all["l/I1"].Version != 1 || all["l/I1"].Parent != "l/G1" {
-		t.Fatalf("an item was written: %+v", all["l/I1"])
-	}
-	again, err := MigrateGoals(ctx, pool, w)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(again.Lines) != 1 || again.Lines[0].NoteWritten || len(again.Lines[0].Archived) != 0 || len(again.Lines[0].Skipped) != 2 {
-		t.Fatalf("second run: %+v", again)
-	}
-	after, _ := Read(ctx, pool)
-	if len(after) != len(all) || after["l/G1"].Version != 2 {
-		t.Fatalf("second run wrote: %d entries, G1 v%d", len(after), after["l/G1"].Version)
-	}
-	seats := func(string) []string { return []string{"l"} }
-	if _, err := Write(ctx, pool, seats, w, Entry{ID: "l/G3", Kind: KindGoal, Title: "new", Archived: "x"}); err == nil || !strings.Contains(err.Error(), "5-approvals/I41") {
-		t.Fatalf("a new goal: %v", err)
-	}
-}
-
 // Origin: 5-approvals/I41 (task m_01M977A6Q2, 2026-12-06), the acceptance's
 // conservation: a ledger written with goals, parents and two goals' rounds
-// both current reads, before and after MigrateGoals, the same item total and
-// delivered count per line; each item is in exactly one of delivered, the
+// both current reads the same item total and delivered count as the items
+// say; each item is in exactly one of delivered, the
 // current round, another round, the Backlog or dropped; no Backlog item is
 // delivered; the current round is the one started last, and the page names
 // the other current round in a notice.
-func TestTheLinePageConservesItemsAcrossTheGoalMigration(t *testing.T) {
+func TestTheLinePageConservesItemsOfAGoalLedger(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	db := agentrttest.MigratedWith(t, "seeded", func(ctx context.Context, owner *pgx.Conn) error {
@@ -224,28 +162,11 @@ func TestTheLinePageConservesItemsAcrossTheGoalMigration(t *testing.T) {
 			t.Fatalf("%s: scorecard %+v", when, d.Scorecard)
 		}
 	}
-	before := page()
-	check("before", before)
-	if _, err := MigrateGoals(ctx, pool, w); err != nil {
-		t.Fatal(err)
-	}
-	after := page()
-	check("after", after)
-	// The deprecated goals list (5-approvals/I44) drops what MigrateGoals archived.
-	if len(before.Goals) == 0 || len(after.Goals) != 0 {
-		t.Fatalf("goals: %d before, %d after", len(before.Goals), len(after.Goals))
-	}
-	if after.Rollup.ItemsTotal != before.Rollup.ItemsTotal || after.Rollup.ItemsDelivered != before.Rollup.ItemsDelivered {
-		t.Fatalf("rollup moved: %+v -> %+v", before.Rollup, after.Rollup)
-	}
-	notes := 0
-	for _, iv := range after.Items {
-		if iv.Kind == KindNote && strings.HasPrefix(iv.Title, goalNoteTitlePrefix) {
-			notes++
-		}
-	}
-	if notes != 1 {
-		t.Fatalf("notes of the goals: %d", notes)
+	d := page()
+	check("now", d)
+	// Goals are a standalone kind (5-approvals/I45): both are listed, open.
+	if len(d.Goals) != 2 || d.Goals[0].GoalState != GoalOpen || d.Goals[1].GoalState != GoalOpen {
+		t.Fatalf("goals: %+v", d.Goals)
 	}
 }
 
@@ -267,7 +188,7 @@ func TestTheFieldTableRefusesNamingFieldAndKind(t *testing.T) {
 		{Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "s", Parent: "l/G1"}, "parent does not belong to a standard"},
 		{Entry{ID: "l/N1", Line: "l", Kind: KindNote, Title: "n", Started: &start}, "started does not belong to a note"},
 		{Entry{ID: "l/V1", Line: "l", Kind: KindVerification, Title: "v", Verifies: []string{"l/I1"}, How: HowSelf, Work: []string{"W-1"}}, "work does not belong to a verification"},
-		{Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g"}, "goal layer is gone"},
+		{Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g", Measure: "m"}, "measure does not belong to a goal"},
 	} {
 		if err := c.e.check(); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: %v, want %q", c.e, err, c.want)

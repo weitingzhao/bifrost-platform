@@ -44,6 +44,8 @@ var kindFields = map[string][]fieldRule{
 		{Name: "deferred_to", Ref: KindRound, Scope: scopeAny, Exists: true},
 		{Name: "standards", Ref: KindStandard, Scope: scopeAny}, {Name: "work"}, {Name: "refs"},
 		{Name: "waiting_on"}, {Name: "wait"}, {Name: "handed_to"}, {Name: "revisit"},
+		// Put away or given up (5-approvals/I45): the scorecard leaves it out.
+		{Name: "archived"}, {Name: "dropped"},
 	},
 	KindItem: {
 		{Name: "measure"}, {Name: "work"}, {Name: "commits"}, {Name: "superseded"}, {Name: "more"},
@@ -77,18 +79,20 @@ var kindFields = map[string][]fieldRule{
 		{Name: "how"}, {Name: "after"}, {Name: "owner"}, {Name: "measure"}, {Name: "refs"}, {Name: "waiting_on"},
 		{Name: "reading"}, {Name: "revisit"},
 	},
-	// A goal is written only as the version that archives one the ledger
-	// holds (goalFits); it keeps the fields it had, but no parent.
+	// A goal stands alone (5-approvals/I45): where it was noted, whether it
+	// is archived, dropped or superseded by another goal of its line, and
+	// refs; nothing names it and it names no item or standard.
 	KindGoal: {
-		{Name: "archived"}, {Name: "measure"}, {Name: "standards", Ref: KindStandard, Scope: scopeAny}, {Name: "work"},
-		{Name: "refs"}, {Name: "waiting_on"}, {Name: "wait"}, {Name: "handed_to"}, {Name: "reading"}, {Name: "revisit"},
+		{Name: "noted_in", Ref: KindRound, Scope: scopeOwn, Exists: true},
+		{Name: "superseded_by", Ref: KindGoal, Scope: scopeOwn, Exists: true},
+		{Name: "archived"}, {Name: "dropped"}, {Name: "refs"},
 	},
 }
 
 // fieldWhy is said with a refusal of a field the goal layer had.
 var fieldWhy = map[string]string{
-	"parent": "the goal layer is gone (5-approvals/I41): an item is in a round, in Backlog or dropped, a standard is a row of the line's scorecard; send it without parent",
-	"goals":  "the goal layer is gone (5-approvals/I41): a round is its line's",
+	"parent": "the goal layer is gone (5-approvals/I41): an item is in a round, in Backlog or dropped, a standard is a row of the line's scorecard, a goal stands alone (5-approvals/I45); send it without parent",
+	"goals":  "the goal layer is gone (5-approvals/I41): a round is its line's; a goal stands alone (5-approvals/I45)",
 }
 
 // takes says whether kind takes the field name.
@@ -152,6 +156,8 @@ func (e Entry) setFields() []string {
 	add("after", e.After != "")
 	add("owner", e.Owner != "")
 	add("fixed_by", len(e.FixedBy) > 0)
+	add("noted_in", e.NotedIn != "")
+	add("superseded_by", e.SupersededBy != "")
 	return out
 }
 
@@ -176,6 +182,14 @@ func (e Entry) ids(name string) []string {
 		return e.Verifies
 	case "fixed_by":
 		return e.FixedBy
+	case "noted_in":
+		if e.NotedIn != "" {
+			return []string{e.NotedIn}
+		}
+	case "superseded_by":
+		if e.SupersededBy != "" {
+			return []string{e.SupersededBy}
+		}
 	}
 	return nil
 }

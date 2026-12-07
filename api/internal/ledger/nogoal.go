@@ -3,41 +3,13 @@ package ledger
 import (
 	"sort"
 	"time"
-
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
 // The goal layer is gone (5-approvals/I41): a round is its line's, an item
 // is in a round, in the line's Backlog or dropped, and a standard is a row of
-// the line's scorecard. Stored versions keep their goals, parents and a
-// round's goals and standards; a new write refuses them, and every read
-// ignores them.
-
-// goalGone is what a refused goal write says.
-const goalGone = "the goal layer is gone (5-approvals/I41): write the line's intent as a standard (S) or a note (N)"
-
-// checkNoGoal refuses a goal write that does not archive (goalFits checks
-// the goal is one the ledger holds). Parents, a round's goals and standards
-// are refused by the field table (fields.go).
-func (e Entry) checkNoGoal() error {
-	if e.Kind == KindGoal && e.Archived == "" {
-		return eventlog.Invalid("%s", goalGone)
-	}
-	return nil
-}
-
-// goalFits lets a goal through only as a new version of a goal the ledger
-// holds that archives it: what a line does with its old goals, and what
-// MigrateGoals writes.
-func goalFits(e Entry, latest map[string]Version) error {
-	if e.Kind != KindGoal {
-		return nil
-	}
-	if prev, ok := latest[e.ID]; !ok || prev.Kind != KindGoal || e.Archived == "" {
-		return eventlog.Invalid("%s", goalGone)
-	}
-	return nil
-}
+// the line's scorecard. Stored versions keep their parents and a round's
+// goals and standards; a new write refuses them. A goal is a standalone
+// entry of its line (5-approvals/I45), named by no other entry.
 
 // CurrentRound is a line's current round and how far its items are
 // delivered (the round's rollup, other lines' items it includes counted).

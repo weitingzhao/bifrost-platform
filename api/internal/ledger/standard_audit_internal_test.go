@@ -80,3 +80,54 @@ func TestScorecardRowPerStandard(t *testing.T) {
 		t.Fatalf("self: %+v", r)
 	}
 }
+
+// Origin: 5-approvals/I45 (8-4-cadence m_01M97E6G9J, m_01M97AFM0T, task m_01M97CJ6RG; 2026-12-07):
+// a scorecard row says whether its standard is met: a reading against its
+// target by better (higher: at or over; lower: at or under), the audit's
+// 达到 true and 部分 or 没达到 false; null with no score or no direction.
+func TestScoreRowSaysMet(t *testing.T) {
+	is := func(b *bool, want *bool) bool {
+		return b == nil && want == nil || b != nil && want != nil && *b == *want
+	}
+	yes, no := true, false
+	for _, c := range []struct {
+		got, want *bool
+		name      string
+	}{
+		{metReading(5, 4, "higher"), &yes, "higher over"},
+		{metReading(4, 4, "higher"), &yes, "higher at"},
+		{metReading(3, 4, "higher"), &no, "higher under"},
+		{metReading(3, 4, "lower"), &yes, "lower under"},
+		{metReading(5, 4, "lower"), &no, "lower over"},
+		{metReading(5, 4, ""), nil, "no direction"},
+		{metAudit(auditReached), &yes, "reached"},
+		{metAudit(auditPartly), &no, "partly"},
+		{metAudit(auditMissed), &no, "missed"},
+		{metAudit(""), nil, "no verdict"},
+	} {
+		if !is(c.got, c.want) {
+			t.Fatalf("%s: %v", c.name, c.got)
+		}
+	}
+	now := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+	latest := map[string]Version{
+		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "higher", Reading: &ReadingRef{Source: "evaluation", Name: "x", Target: 2, Better: "higher"}}},
+		"l/S2": {Entry: Entry{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "audited"}},
+		"l/S3": {Entry: Entry{ID: "l/S3", Line: "l", Kind: KindStandard, Title: "self"}},
+		"l/S4": {Entry: Entry{ID: "l/S4", Line: "l", Kind: KindStandard, Title: "dropped", Dropped: "moot"}},
+	}
+	rt := Routes{Evidence: Evidence{Now: func() time.Time { return now },
+		Reading: func(context.Context, ReadingRef) (float64, bool, error) { return 3, true, nil },
+		Audit: func(_ context.Context, id string) (Verdict, bool, error) {
+			return Verdict{Verdict: auditPartly, At: now}, id == "l/S2", nil
+		},
+	}}
+	d := rt.detail(context.Background(), "l", latest, nil, nil)
+	got := map[string]ScoreRow{}
+	for _, r := range d.Scorecard {
+		got[r.ID] = r
+	}
+	if len(got) != 3 || !is(got["l/S1"].Met, &yes) || !is(got["l/S2"].Met, &no) || !is(got["l/S3"].Met, nil) {
+		t.Fatalf("scorecard: %+v", d.Scorecard)
+	}
+}
