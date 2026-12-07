@@ -13,15 +13,18 @@ import (
 func TestCapMissReadings(t *testing.T) {
 	w := ClosedWindow(time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC), 2)
 	rows := []eventlog.Row{
-		{Type: capMissType, Body: map[string]any{"query": "借算力", "harness": "claude"}},
-		{Type: capMissType, Body: map[string]any{"query": "x", "harness": "claude"}},
-		{Type: capMissType, Body: map[string]any{"query": "y", "harness": "codex"}},
-		{Type: capMissType, Body: map[string]any{"query": "z"}},
+		{Type: capMissType, Body: map[string]any{"query": "借算力", "harness": "claude", "session": "local_a"}},
+		{Type: capMissType, Body: map[string]any{"query": "x", "harness": "claude", "session": "local_a"}},
+		// No session in the body: the actor thread names the line.
+		{Type: capMissType, Actor: "thread:local_b", Body: map[string]any{"query": "y", "harness": "codex"}},
+		// A session the roster seats nowhere.
+		{Type: capMissType, Body: map[string]any{"query": "z", "session": "local_gone"}},
 		// 2026-12-06: the station's probes are not counted (events 376934, 378580).
 		{Type: capMissType, Body: map[string]any{"query": "station probe 1", "harness": "claude"}},
 		{Type: capMissType, Body: map[string]any{"query": "zzstation-x", "harness": "codex"}},
 	}
-	src := ledgerSource{ofType: func(typ string, from, to time.Time) ([]eventlog.Row, error) {
+	domains := map[string]string{"local_a": "station", "local_b": "compute"}
+	src := ledgerSource{domainOf: func(s string) string { return domains[s] }, ofType: func(typ string, from, to time.Time) ([]eventlog.Row, error) {
 		if typ != capMissType || !from.Equal(w.From) || !to.Equal(w.To) {
 			t.Fatalf("read %s [%v, %v)", typ, from, to)
 		}
@@ -31,12 +34,12 @@ func TestCapMissReadings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]float64{"claude": 2, "codex": 1, "unknown": 1}
+	want := map[string]float64{"claude/station": 2, "codex/compute": 1, "unknown/no_seat": 1}
 	if len(rs) != len(want) {
 		t.Fatalf("%+v", rs)
 	}
 	for _, r := range rs {
-		if r.Status != StatusOK || *r.Value != want[r.Labels["harness"]] || r.Note != "" {
+		if r.Status != StatusOK || *r.Value != want[r.Labels["harness"]+"/"+r.Labels["line"]] || r.Note != "" {
 			t.Errorf("%+v", r)
 		}
 	}

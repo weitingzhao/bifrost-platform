@@ -10,7 +10,13 @@ import (
 // CapMissDefinitionVersion is capability_misses' version.
 // 2: counted from 12-08 (the MCP that posts every miss reached PROD 12-06
 // 14:35 CT); the station's probe queries are left out.
-const CapMissDefinitionVersion = "2"
+// 3 (12-07): by harness and line, the domain of the seat the asking session
+// sits (no_seat when the roster has none), so the station page says which
+// line could not find what (8-6-station-brief, task m_01M97AE8MR).
+const CapMissDefinitionVersion = "3"
+
+// capMissNoSeat is the line of a miss whose session the roster seats nowhere.
+const capMissNoSeat = "no_seat"
 
 // capMissType is the event a find_capability search that found nothing
 // records (agentrt/capmiss.Type).
@@ -37,13 +43,14 @@ func capMissProbe(q string) bool {
 }
 
 // capMissReadings: capability_misses, the find_capability searches in the
-// window that found neither a tool nor a directory row, by harness. The
+// window that found neither a tool nor a directory row, by harness and the
+// line of the asking session (its seat's domain; no_seat). The
 // query text stays on the event ledger, not in the reading. Every miss the
 // MCP posts is kept, so none in the window is a measured 0.
 func (s ledgerSource) capMissReadings(w Window) ([]Reading, error) {
 	const name = "capability_misses"
 	d := def("event ledger "+capMissType+" (POST /api/v1/agentrt/capability-misses, written by the MCP's find_capability when a search returns no tool and no directory row; agentrt/capmiss)",
-		"events in the window, by harness (labels.harness, unknown when the MCP sent none), leaving out the station's probes (query starting with "+strings.Join(capMissProbes, " or ")+"); counted from "+capMissSince.Format(time.RFC3339)+"; the query text is read on the event ledger, not here")
+		"events in the window, by harness (labels.harness, unknown when the MCP sent none) and line (labels.line: the seat roster's domain for the session the MCP sent, else the event's actor thread; no_seat when the roster seats it nowhere), leaving out the station's probes (query starting with "+strings.Join(capMissProbes, " or ")+"); counted from "+capMissSince.Format(time.RFC3339)+"; the query text is read on the event ledger, not here")
 	d.Version, d.Code = CapMissDefinitionVersion, "api/internal/evalreadings/capmisses.go"
 	if w.From.Before(capMissSince) {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
@@ -53,7 +60,8 @@ func (s ledgerSource) capMissReadings(w Window) ([]Reading, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", capMissType, err)
 	}
-	by := map[string]int{}
+	type key struct{ harness, line string }
+	by := map[key]int{}
 	for _, r := range rows {
 		if capMissProbe(str(r.Body, "query")) {
 			continue
@@ -62,22 +70,35 @@ func (s ledgerSource) capMissReadings(w Window) ([]Reading, error) {
 		if h == "" {
 			h = lineUnknown
 		}
-		by[h]++
+		session := strings.TrimSpace(str(r.Body, "session"))
+		if session == "" {
+			session = r.Actor
+		}
+		l := s.domain(session)
+		if l == lineUnknown {
+			l = capMissNoSeat
+		}
+		by[key{h, l}]++
 	}
 	if len(by) == 0 {
 		r := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: "no search found nothing in the window"}, false)
 		measuredZero(&r)
 		return []Reading{r}, nil
 	}
-	hs := make([]string, 0, len(by))
-	for h := range by {
-		hs = append(hs, h)
+	ks := make([]key, 0, len(by))
+	for k := range by {
+		ks = append(ks, k)
 	}
-	sort.Strings(hs)
-	out := make([]Reading, 0, len(hs))
-	for _, h := range hs {
-		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"harness": h}, Value: count(by[h]), Unit: "count",
-			Samples: by[h], Window: w, Definition: d}, false))
+	sort.Slice(ks, func(i, j int) bool {
+		if ks[i].harness != ks[j].harness {
+			return ks[i].harness < ks[j].harness
+		}
+		return ks[i].line < ks[j].line
+	})
+	out := make([]Reading, 0, len(ks))
+	for _, k := range ks {
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"harness": k.harness, "line": k.line}, Value: count(by[k]), Unit: "count",
+			Samples: by[k], Window: w, Definition: d}, false))
 	}
 	return out, nil
 }
