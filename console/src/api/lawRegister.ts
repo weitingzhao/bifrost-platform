@@ -4,11 +4,11 @@ import { notServedText, readThroughEngine } from '@/api/engineGroupRead'
 
 /**
  * GET /api/v1/agentrt/laws — the register of laws by number (lawapi/laws.go, lawstore/lawsview.go): each law as it
- * stands (version, text, status, the card that last changed it) and, for a law an approved card changed, its plan item,
- * how many of its standards are reached, missed and unmeasured, and the steps those are judged on. Read-only.
+ * stands (version, text, status, the card that last changed it) and, for a law with standards of its own, how many
+ * are reached, missed and unmeasured, and each standard with its grade. Read-only.
  */
 export type LawStep = {
-  /** The plan step; absent when the step is one of the law's own standards (standard_id). */
+  /** Legacy: the plan step a law card made; the platform stopped sending it with the plan tree's retirement (2026-12-07). */
   plan_node_id?: string
   /** The standard's id when the step is one of the law's own standards, graded by law_standard conclusions (lawstore lawstandards.go). */
   standard_id?: string
@@ -46,6 +46,7 @@ export type RegisterLaw = {
   source: string
   approval_id?: string
   at: string
+  /** Legacy: the plan item a law card made; no longer sent since 2026-12-07 (see plan_node_id). */
   plan_item?: string
   counts?: LawCounts
   steps?: LawStep[]

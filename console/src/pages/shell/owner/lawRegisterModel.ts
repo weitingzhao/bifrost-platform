@@ -6,7 +6,7 @@ import { formatShellHash } from '@/lib/shell/consoleRoutes'
  * The register of laws on Command: every law by number with its text, status, when it was said, what
  * enforces it, and how many of its standards are reached, missed and unmeasured. The words are the Ops vocabulary:
  * reached is ok, missed (partly or not reached) is warn, unmeasured (not checked, no verdict) is unknown, never 0.
- * A law no approved card has changed has no plan item and no numbers: it says so, it is not counted as reached.
+ * A law that has no standards of its own has no numbers: it says so, it is not counted as reached.
  */
 
 /** A step's grade in the vocabulary: 达到 ok; 部分, 没达到 warn; 没核 or no verdict unknown. */
@@ -21,23 +21,23 @@ const GRADE_WORD: Record<'ok' | 'warn' | 'unknown', string> = { ok: 'reached', w
 
 /**
  * A law's own state, its worst standard deciding (as every rollup here): any standard missed is
- * missed; else any unmeasured is unmeasured; all reached is reached. A law with no counts has no plan item.
+ * missed; else any unmeasured is unmeasured; all reached is reached. A law with no counts has no standards.
  */
-export function lawState(l: Pick<RegisterLaw, 'counts'>): 'reached' | 'missed' | 'unmeasured' | 'no-item' {
+export function lawState(l: Pick<RegisterLaw, 'counts'>): 'reached' | 'missed' | 'unmeasured' | 'no-standards' {
   const c = l.counts
-  if (c == null) return 'no-item'
+  if (c == null) return 'no-standards'
   if (c.missed > 0) return 'missed'
   if (c.unmeasured > 0 || c.reached === 0) return 'unmeasured'
   return 'reached'
 }
 
-/** The page's one-line verdict, laws counted by their state: "83 laws · 12 reached · 3 missed · 7 unmeasured · 61 without a plan item". */
+/** The page's one-line verdict, laws counted by their state: "83 laws · 12 reached · 3 missed · 7 unmeasured · 61 without standards". */
 export function lawRegisterVerdict(laws: readonly RegisterLaw[] | null): string {
   if (laws == null) return '? laws · ? reached · ? missed · ? unmeasured'
   const by = (k: ReturnType<typeof lawState>) => laws.filter(l => lawState(l) === k).length
   const parts = [`${laws.length} laws`, `${by('reached')} reached`, `${by('missed')} missed`, `${by('unmeasured')} unmeasured`]
-  const without = by('no-item')
-  if (without > 0) parts.push(`${without} without a plan item`)
+  const without = by('no-standards')
+  if (without > 0) parts.push(`${without} without standards`)
   return parts.join(' · ')
 }
 
@@ -54,11 +54,11 @@ export const LAWS_HREF = formatShellHash('command', 'section=laws')
 /** A law's address on Command: the register, that law picked. */
 export const lawHref = (law: string) => formatShellHash('command', new URLSearchParams({ section: 'laws', law }).toString())
 
-/** A plan node on Work's plan. */
+/** A plan node on Work's plan (the audit conclusions page links its legacy plan steps here). */
 export const planNodeHref = (node: string) => formatShellHash('work', new URLSearchParams({ node }).toString())
 
 const count = (n: number | undefined, tone: 'ok' | 'warn' | 'unknown', has: boolean): Word =>
-  !has ? { text: '—', title: 'No approved card has changed this law yet: no plan item, no standards to count' }
+  !has ? { text: '—', title: 'This law has no standards of its own yet: nothing to count' }
     : { text: n ?? 0, ...(n ? { tone } : {}) }
 
 /** The register as a Ledger table, one row per law; the counts are numbers so a sort orders them. */
@@ -93,24 +93,21 @@ export function lawRegisterTable(laws: readonly RegisterLaw[]): Extract<Block, {
   }
 }
 
-/** A picked law, opened: its standards' steps, each with its grade, and its plan item. */
+/** A picked law, opened: its standards, each with its grade. */
 export function lawDetail(law: RegisterLaw | undefined): Block[] | null {
   if (!law) return null
   const blocks: Block[] = []
-  if (law.plan_item) {
-    blocks.push({ kind: 'table', head: [{ label: 'Plan item' }], rows: [{ key: law.plan_item, cells: [law.plan_item], href: planNodeHref(law.plan_item) }] })
-  }
   if (law.steps && law.steps.length > 0) {
     blocks.push({
       kind: 'table',
-      head: [{ label: 'Step' }, { label: 'Title' }, { label: 'Grade' }],
+      head: [{ label: 'Standard' }, { label: 'Title' }, { label: 'Grade' }],
       rows: law.steps.map(s => {
         const tone = gradeTone(s.grade)
-        return { key: `${law.law}:${stepId(s)}`, cells: [stepId(s), s.title, { text: GRADE_WORD[tone], tone, title: s.grade || 'no verdict yet' }], ...(s.plan_node_id ? { href: planNodeHref(s.plan_node_id) } : {}) }
+        return { key: `${law.law}:${stepId(s)}`, cells: [stepId(s), s.title, { text: GRADE_WORD[tone], tone, title: s.grade || 'no verdict yet' }] }
       }),
     })
   }
-  if (blocks.length === 0) return [{ kind: 'note', text: 'No approved card has changed this law yet: no plan item and no standards to show.' }]
+  if (blocks.length === 0) return [{ kind: 'note', text: 'This law has no standards of its own yet: nothing to show.' }]
   return blocks
 }
 
