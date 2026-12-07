@@ -14,7 +14,8 @@ import (
 
 // Release-window gate (TD-162). The rules match scripts/release/window_decision.py
 // decide_api: one ConfigMap, `what` is a comma-separated repo list, and a caller
-// who is not the holder is refused.
+// who is not the holder is refused. windowPipelines must equal that file's
+// table; TestWindowPipelinesMatchInfraWindowDecision reads the pinned infra.
 
 const releaseWindowConfigMap = "bifrost-release-window"
 const releaseWindowDataKey = "window.json"
