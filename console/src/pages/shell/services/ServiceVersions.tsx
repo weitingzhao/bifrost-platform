@@ -35,8 +35,8 @@ export function ServiceVersions() {
           ? <StateRow kind="signedout" title="Sign in to read the release records" detail="Versions without a live image are unknown until then." />
           : <StateRow kind="failed" title="Release records could not be read" detail={`${releaseError}. Versions without a live image are unknown.`} />)}
         {runningImages.error != null && (isSignedOutError(runningImages.error)
-          ? <StateRow kind="signedout" title="Sign in to read the running images" detail="Live versions are unknown until then." />
-          : <StateRow kind="failed" title="Running images could not be read" detail={`${errorText(runningImages.error) ?? 'Read failed'}. Live versions are unknown.`} />)}
+          ? <StateRow kind="signedout" title="Sign in to read the running images" detail="Running versions are unknown until then." />
+          : <StateRow kind="failed" title="Running images could not be read" detail={`${errorText(runningImages.error) ?? 'Read failed'}. Running versions are unknown.`} />)}
         <DenseDataTable>
           <DenseTableHeader>
             <DenseTableHeadRow>
