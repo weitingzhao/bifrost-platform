@@ -129,6 +129,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'save_ledger_snapshot',
   'save_engine_reads',
   'put_ledger_entry',
+  'move_ledger_items',
   'get_memories',
   'get_memory_readings',
   'report_local_memory_counts',

@@ -288,6 +288,7 @@ deny	GET /api/v1/agentrt/ledger/lines
 deny	GET /api/v1/agentrt/ledger/lines/{line}
 deny	GET /api/v1/agentrt/ledger/north-star
 deny	PUT /api/v1/agentrt/ledger/entry
+deny	POST /api/v1/agentrt/ledger/move
 deny	GET /api/v1/readings/record-rows
 deny	GET /api/v1/notify/webpush
 deny	POST /api/v1/notify/webpush/subscriptions

@@ -348,6 +348,9 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 	case e.HandedTo != nil:
 		st.Status, st.Reason = StateInfo, "handed to "+e.HandedTo.Line
 		return st
+	case e.MovedTo != "":
+		st.Status, st.Reason = StateInfo, "moved to "+e.MovedTo
+		return st
 	case e.Dropped != "":
 		st.Status, st.Reason = StateInfo, "dropped: "+e.Dropped
 		return st

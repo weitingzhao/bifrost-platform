@@ -67,12 +67,20 @@ func structure(latest map[string]Version, all map[string][]Version, at time.Time
 	sort.Slice(ids, func(i, j int) bool { return idLess(ids[i], ids[j]) })
 	for _, id := range ids {
 		v := latest[id]
+		// A moved item whose moved_to does not end on an item (missing, a
+		// cycle, past maxMoveHops) dangles (5-approvals/I43).
+		if v.Kind == KindItem && v.MovedTo != "" {
+			if _, ok := resolveMoved(id, latest); !ok {
+				s.Dangling.add(id)
+			}
+			continue
+		}
 		if v.Kind == KindItem && (v.Dropped != "" || v.HandedTo != nil) {
 			continue
 		}
 		dangling := false
 		missing := func(ref string) {
-			if _, ok := latest[ref]; !ok {
+			if _, ok := resolveMoved(ref, latest); !ok {
 				dangling = true
 			}
 		}
@@ -119,7 +127,7 @@ func structure(latest map[string]Version, all map[string][]Version, at time.Time
 func waitGraph(latest map[string]Version, ids []string) ([][]string, []SeatWaitPair) {
 	open := func(id string) bool {
 		v, ok := latest[id]
-		return ok && v.Kind == KindItem && v.Dropped == "" && v.HandedTo == nil
+		return ok && v.Kind == KindItem && v.Dropped == "" && !v.away()
 	}
 	next := map[string][]string{}
 	type lineEdge struct{ from, to string }
@@ -143,6 +151,9 @@ func waitGraph(latest map[string]Version, ids []string) ([][]string, []SeatWaitP
 			on = v.Wait.On
 		}
 		for _, o := range append(append([]string{}, on...), v.DeliveredBy...) {
+			if to, ok := resolveMoved(o, latest); ok {
+				o = to
+			}
 			if itemRE.MatchString(o) {
 				if open(o) {
 					next[id] = append(next[id], o)

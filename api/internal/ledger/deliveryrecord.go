@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"reflect"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -123,7 +124,77 @@ func deliveryAt(ctx context.Context, id string) time.Time {
 func sameDeliveryInputs(a, b Entry) bool {
 	return a.Kind == b.Kind && a.More == b.More && a.Dropped == b.Dropped &&
 		slices.Equal(a.Work, b.Work) && slices.Equal(a.Commits, b.Commits) && slices.Equal(a.DeliveredBy, b.DeliveredBy) &&
-		reflect.DeepEqual(a.HandedTo, b.HandedTo) && slices.Equal(a.Superseded, b.Superseded)
+		reflect.DeepEqual(a.HandedTo, b.HandedTo) && slices.Equal(a.Superseded, b.Superseded) && a.MovedTo == b.MovedTo
+}
+
+// sameMovedInputs compares what two items' deliveries are computed from,
+// apart from where each sits (handed_to, moved_to): an item moved to another
+// line and the copy it moved to (5-approvals/I43).
+func sameMovedInputs(a, b Entry) bool {
+	a.HandedTo, a.MovedTo, b.HandedTo, b.MovedTo = nil, "", nil, ""
+	return sameDeliveryInputs(a, b)
+}
+
+// movedFromKey is the page memo's key for the items moved to each id.
+const movedFromKey = "ledger:moved-from"
+
+// movedFrom are the newest versions of the items whose moved_to names id,
+// in id order, as the page read them; nil outside a page.
+func movedFrom(ctx context.Context, id string) []Version {
+	v, ok, _ := PageMemo(ctx, movedFromKey, func() (any, error) {
+		all, _, _ := PageMemo(ctx, versionsKey, func() (any, error) { return map[string][]Version(nil), nil })
+		vs, _ := all.(map[string][]Version)
+		out := map[string][]Version{}
+		for _, h := range vs {
+			if len(h) > 0 && h[len(h)-1].MovedTo != "" {
+				last := h[len(h)-1]
+				out[last.MovedTo] = append(out[last.MovedTo], last)
+			}
+		}
+		for _, l := range out {
+			sort.Slice(l, func(i, j int) bool { return lineIDLess(l[i].ID, l[j].ID) })
+		}
+		return out, nil
+	})
+	if !ok {
+		return nil
+	}
+	m, _ := v.(map[string][]Version)
+	return m[id]
+}
+
+// carriedRow is the row of an item moved to e (moved_to names e.ID) whose
+// delivery inputs are e's: the item and its copy deliver the same commits,
+// so the copy reads the delivery recorded before the move (5-approvals/I43).
+func (rt Routes) carriedRow(ctx context.Context, e Entry) (recordedRow, bool) {
+	rows := rt.recordedDeliveries(ctx)
+	if rows == nil {
+		return recordedRow{}, false
+	}
+	for _, x := range movedFrom(ctx, e.ID) {
+		if r, ok := rows[x.ID]; ok && sameMovedInputs(x.Entry, e) {
+			return r, true
+		}
+	}
+	return recordedRow{}, false
+}
+
+// carry keeps the delivered_at an item had before it moved: a copy's first
+// version is written at the move, so its own versions read it delivered from
+// then. A delivered d takes the carried row's earlier delivered_at; any
+// other d is answered as it is.
+func (rt Routes) carry(ctx context.Context, e Entry, d *Delivery) *Delivery {
+	if d == nil || !d.Delivered || e.Kind != KindItem {
+		return d
+	}
+	r, ok := rt.carriedRow(ctx, e)
+	if !ok || !r.Delivery.Delivered || r.Delivery.DeliveredAt == nil || d.DeliveredAt != nil && !r.Delivery.DeliveredAt.Before(*d.DeliveredAt) {
+		return d
+	}
+	out := *d
+	at := *r.Delivery.DeliveredAt
+	out.DeliveredAt = &at
+	return &out
 }
 
 // current says whether a row was computed under the item's delivery as its
@@ -138,7 +209,15 @@ func (r recordedRow) current(ctx context.Context, id string) bool {
 func (rt Routes) recordedFor(ctx context.Context, id string) (*Delivery, bool) {
 	r, ok := rt.recordedDeliveries(ctx)[id]
 	if !ok || !r.current(ctx, id) {
-		return nil, false
+		// A copy with no row of its own reads the row of the item that
+		// moved to it, while their delivery inputs are the same (5-approvals/I43).
+		vs := versionsOf(ctx, id)
+		if ok || len(vs) == 0 {
+			return nil, false
+		}
+		if r, ok = rt.carriedRow(ctx, vs[len(vs)-1].Entry); !ok {
+			return nil, false
+		}
 	}
 	d := r.Delivery
 	return &d, true
@@ -154,6 +233,8 @@ func (rt Routes) record(ctx context.Context, e Entry, d *Delivery) {
 	if rows == nil || d == nil || at.IsZero() || rt.Host == nil || rt.rows != nil {
 		return
 	}
+	// A copy keeps the delivered_at recorded for the item that moved to it.
+	d = rt.carry(ctx, e, d)
 	r, had := rows[e.ID]
 	had = had && r.current(ctx, e.ID)
 	if had && sameDelivery(r.Delivery, *d) {

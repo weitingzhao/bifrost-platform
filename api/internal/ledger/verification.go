@@ -207,13 +207,19 @@ func (rt Routes) checkState(ctx context.Context, e Entry, latest map[string]Vers
 		if _, ok := states[id]; ok {
 			continue
 		}
-		v, ok := latest[id]
+		// An item moved to another line is read where it went (5-approvals/I43).
+		to, ok := resolveMoved(id, latest)
+		v := latest[to]
 		if !ok || v.Kind != KindItem {
 			states[id] = nil
 			continue
 		}
+		if d, seen := states[to]; seen {
+			states[id] = d
+			continue
+		}
 		st := rt.state(ctx, v.Entry, commits)
-		if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil {
+		if len(v.DeliveredBy) > 0 && v.Dropped == "" && !v.away() {
 			rt.follow(ctx, &st, v.Entry, latest, commits, cache)
 		}
 		states[id] = st.Delivery
@@ -240,6 +246,17 @@ func (rt Routes) checkState(ctx context.Context, e Entry, latest map[string]Vers
 		sr = &r
 	}
 	st := statusOfCheck(checkOf(e, states, verdict, sr, rt.now()))
+	// fixed_by names the items where they are now (5-approvals/I43).
+	if st.Check != nil && len(st.Check.FixedBy) > 0 {
+		fixed := make([]string, len(st.Check.FixedBy))
+		for i, id := range st.Check.FixedBy {
+			fixed[i] = id
+			if to, ok := resolveMoved(id, latest); ok {
+				fixed[i] = to
+			}
+		}
+		st.Check.FixedBy = fixed
+	}
 	if sr != nil {
 		st.Evidence = append(st.Evidence, sr.evidence...)
 	}
@@ -256,7 +273,7 @@ var implicitRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}/I[1-9][0-9]{0,4}/V
 // there reads as one, computed, nothing written). Its id is <item>/V; ok
 // false when the item implies none.
 func implicitOf(it Entry, latest map[string]Version, audited bool) (Entry, bool) {
-	if it.Kind != KindItem || it.Dropped != "" || it.HandedTo != nil || verifiedBy(it.ID, latest) {
+	if it.Kind != KindItem || it.Dropped != "" || it.away() || verifiedBy(it.ID, latest) {
 		return Entry{}, false
 	}
 	var read, dated []string

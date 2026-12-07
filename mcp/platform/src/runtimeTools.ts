@@ -658,6 +658,12 @@ export async function putLedgerEntry(input: Record<string, unknown>, d: RuntimeD
   if (refused) return refused
   return d.send('PUT', `${BASE}/ledger/entry`, input)
 }
+/** POST /ledger/move: items of the writer's line moved to another line (5-approvals/I43). */
+export async function moveLedgerItems(input: { from_ids: string[]; to_line: string; to_round?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  const refused = refuseWrite(d)
+  if (refused) return refused
+  return d.send('POST', `${BASE}/ledger/move`, input)
+}
 /** POST /memories/local-counts: a machine's count of its memory files without an entry (LAW-18 s4). */
 export async function reportLocalMemoryCounts(
   input: { counts: { host: string; harness: string; files: number; without_entry: number; at?: string }[] },

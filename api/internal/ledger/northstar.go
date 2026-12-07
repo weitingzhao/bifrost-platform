@@ -69,13 +69,17 @@ func (rt Routes) northStar(r *http.Request, ns NorthStar, latest map[string]Vers
 			rv.Items = []string{}
 		}
 		for _, id := range rung.Items {
+			// An item moved to another line is read where it went (5-approvals/I43).
+			if to, ok := resolveMoved(id, latest); ok {
+				id = to
+			}
 			v, ok := latest[id]
 			if !ok {
 				continue
 			}
 			iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Line: v.Line, Work: nonNil(v.Work), Commits: nonNil(v.Commits), Standards: nonNil(v.Standards), Refs: nonNil(v.Refs), Version: v.Version}
 			iv.State = rt.state(ctx, v.Entry, commits)
-			if v.Kind == KindItem && v.Dropped == "" && v.HandedTo == nil {
+			if v.Kind == KindItem && v.Dropped == "" && !v.away() {
 				rv.Rollup.add(iv)
 			}
 			rv.Linked = append(rv.Linked, iv)

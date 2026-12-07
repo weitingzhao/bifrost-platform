@@ -55,6 +55,8 @@ var kindFields = map[string][]fieldRule{
 		{Name: "delivered_by", Ref: KindItem, Scope: scopeAny},
 		{Name: "dropped"}, {Name: "waiting_on"}, {Name: "wait"}, {Name: "request"}, {Name: "handed_to"},
 		{Name: "refs"}, {Name: "reading"}, {Name: "revisit"}, {Name: "archived"},
+		// The item of another line this one moved to (5-approvals/I43).
+		{Name: "moved_to", Ref: KindItem, Scope: scopeOther, Exists: true},
 	},
 	KindNote: {
 		{Name: "measure"}, {Name: "standards", Ref: KindStandard, Scope: scopeAny}, {Name: "work"}, {Name: "refs"},
@@ -158,6 +160,7 @@ func (e Entry) setFields() []string {
 	add("fixed_by", len(e.FixedBy) > 0)
 	add("noted_in", e.NotedIn != "")
 	add("superseded_by", e.SupersededBy != "")
+	add("moved_to", e.MovedTo != "")
 	return out
 }
 
@@ -189,6 +192,10 @@ func (e Entry) ids(name string) []string {
 	case "superseded_by":
 		if e.SupersededBy != "" {
 			return []string{e.SupersededBy}
+		}
+	case "moved_to":
+		if e.MovedTo != "" {
+			return []string{e.MovedTo}
 		}
 	}
 	return nil

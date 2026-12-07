@@ -63,6 +63,8 @@ var intendedRouteAdditions = map[string][]string{
 	// 2026-12-05 (ledger 10-cockpit/I16): the lines' technical debt, cut from
 	// TECH_DEBT.md by line; every reader reads, as the other ledger reads.
 	"GET /api/v1/agentrt/ledger/debt": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	// 2026-12-07 (5-approvals/I43): a line's items moved to another line, written as PUT ledger/entry is.
+	"POST /api/v1/agentrt/ledger/move": {"operator", "admin", "trade-satellite"},
 	// 2026-12-06 (5-approvals/I38): the ledger's reads of one computation, read as the ledger is.
 	"GET /api/v1/agentrt/ledger/snapshot": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	// 2026-12-03 (ledger 8-2-comm-desk/I27): a seat's reports' last status and hand-over, summaries only; every reader reads.

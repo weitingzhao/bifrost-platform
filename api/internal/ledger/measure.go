@@ -185,7 +185,7 @@ func sharedWork(e Entry, others map[string]Version) []string {
 	var out []string
 	for _, w := range e.Work {
 		for id, o := range others {
-			if id == e.ID || o.Line != e.Line || o.Kind != KindItem || o.Dropped != "" || o.HandedTo != nil {
+			if id == e.ID || o.Line != e.Line || o.Kind != KindItem || o.Dropped != "" || o.away() {
 				continue
 			}
 			if slices.Contains(o.Work, w) {
@@ -243,7 +243,9 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 	}
 	parted := own
 	for _, ref := range e.DeliveredBy {
-		v, ok := latest[ref]
+		// An item moved to another line is read where it went (5-approvals/I43).
+		to, ok := resolveMoved(ref, latest)
+		v := latest[to]
 		if !ok || v.Kind != KindItem {
 			parts = append(parts, StateUnknown)
 			counts["missing"]++
@@ -257,7 +259,7 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 			continue
 		}
 		s := rt.state(ctx, v.Entry, commits)
-		if s.Status == StateOK && v.HandedTo == nil {
+		if s.Status == StateOK && !v.away() {
 			rt.gate(ctx, &s, v.Standards, latest, cache)
 		}
 		parted = true

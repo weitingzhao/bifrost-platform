@@ -87,7 +87,7 @@ func daily(line string, n int, now time.Time, latest map[string]Version, all map
 			}
 		}
 		e := v.Entry
-		if e.Kind != KindItem || e.Dropped != "" || e.HandedTo != nil {
+		if e.Kind != KindItem || e.Dropped != "" || e.away() {
 			continue
 		}
 		var last time.Time

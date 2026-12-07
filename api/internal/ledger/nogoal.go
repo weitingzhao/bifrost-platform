@@ -82,7 +82,7 @@ func backlogOf(items []ItemView, latest map[string]Version) Backlog {
 	b := Backlog{IDs: []string{}}
 	for _, iv := range items {
 		v, ok := latest[iv.ID]
-		if !ok || iv.Kind != KindItem || iv.Line != "" || v.Round != "" || v.Dropped != "" || v.HandedTo != nil || v.Archived != "" {
+		if !ok || iv.Kind != KindItem || iv.Line != "" || v.Round != "" || v.Dropped != "" || v.away() || v.Archived != "" {
 			continue
 		}
 		if iv.Delivery != nil && iv.Delivery.Delivered {

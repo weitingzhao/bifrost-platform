@@ -99,12 +99,12 @@ func roundFits(e Entry, latest map[string]Version) error {
 
 // refsFit refuses an entry naming, in a field whose rule in the field table
 // says its ids must hold entries (fields.go), an id that holds no entry of
-// the kind named. A dropped or handed-over item is held to its round only,
-// so a line can close what it cannot fix.
+// the kind named. A dropped, handed-over or moved item is held to its round
+// (and the item it moved to) only, so a line can close what it cannot fix.
 func refsFit(e Entry, latest map[string]Version) error {
 	check := e
-	if e.Kind == KindItem && (e.Dropped != "" || e.HandedTo != nil) {
-		check = Entry{ID: e.ID, Line: e.Line, Kind: e.Kind, Round: e.Round}
+	if e.Kind == KindItem && (e.Dropped != "" || e.away()) {
+		check = Entry{ID: e.ID, Line: e.Line, Kind: e.Kind, Round: e.Round, MovedTo: e.MovedTo}
 	}
 	if bad := refsMissing(check, latest); len(bad) > 0 {
 		return eventlog.Invalid("%s names what the ledger does not hold: %s; write it first", e.ID, strings.Join(bad, ", "))
@@ -399,12 +399,12 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 		if v.Round == "" && iv.Stage == StageShippedVerifying {
 			continue
 		}
-		if v.Round != "" && v.Dropped == "" && v.HandedTo == nil {
+		if v.Round != "" && v.Dropped == "" && !v.away() {
 			if i, ok := at[v.Round]; ok {
 				out[i].Rollup.add(iv)
 			}
 		}
-		if v.Round == "" && v.Dropped == "" && v.HandedTo == nil && iv.Status != StateOK {
+		if v.Round == "" && v.Dropped == "" && !v.away() && iv.Status != StateOK {
 			candidates = append(candidates, CandidateView{ID: iv.ID, Title: iv.Title, AddedAt: iv.Since, Status: iv.Status})
 		}
 	}

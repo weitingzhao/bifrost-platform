@@ -281,6 +281,8 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		// Every outside read of one computation of all the lines, to compute them again with another build (5-approvals/I38).
 		r.With(read, cfg).Get("/ledger/snapshot", ledgers.HandleSnapshot)
 		r.With(propose, cfg).Put("/ledger/entry", ledgers.HandlePut)
+		// Items of the writer's line moved to another line, old ids kept resolvable (5-approvals/I43).
+		r.With(propose, cfg).Post("/ledger/move", ledgers.HandleMove)
 		r.With(upload, cfg).Put("/artifacts/{id}", records.HandlePutArtifact)
 		r.With(read, cfg).Get("/artifacts", records.HandleSearchArtifacts)
 		r.With(read, cfg).Get("/artifacts/{id}", records.HandleGetArtifact)

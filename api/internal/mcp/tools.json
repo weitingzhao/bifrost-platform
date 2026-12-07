@@ -106,6 +106,7 @@
     "mark_regression_fixed",
     "market_data_doctor",
     "market_data_heal",
+    "move_ledger_items",
     "plan_manifest",
     "platform_mcp_health",
     "poweroff_compute_node",
@@ -1073,6 +1074,14 @@
    "route": "/api/v1/plugins/market-data/api/market/doctor/heal",
    "role": "operator",
    "phase": "Data"
+  },
+  {
+   "name": "move_ledger_items",
+   "level": "routine",
+   "method": "POST",
+   "route": "/api/v1/agentrt/ledger/move",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "plan_manifest",

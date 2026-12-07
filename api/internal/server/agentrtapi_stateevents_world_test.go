@@ -61,6 +61,7 @@ var routeExpect = map[string]string{
 	"POST owner-issues":          expectWrites,
 	"POST memories":              expectWrites,
 	"PUT ledger/entry":           expectWrites,
+	"POST ledger/move":           expectWrites,
 	"POST memories/local-counts": expectWrites,
 	"POST memories/noted-counts": expectWrites,
 	"POST laws/{code}/text":      expectWrites, "POST laws/{code}/text/{version}/verdict": expectWrites,
@@ -208,6 +209,9 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	ok("POST owner-issues", "operator", "POST", "owner-issues", map[string]any{"issues": []any{ownerIssueFuzz("ISSUE-1")}})
 	// The memory store (LAW-18 六).
 	ok("PUT ledger/entry", "operator", "PUT", "ledger/entry", map[string]any{"id": "5-approvals/I1", "line": "5-approvals", "kind": "item", "title": "fuzz", "work": []any{"TD-602"}})
+	// An item moved to another line (5-approvals/I43).
+	ok("PUT ledger/entry", "operator", "PUT", "ledger/entry", map[string]any{"id": "5-approvals/I2", "line": "5-approvals", "kind": "item", "title": "to move", "work": []any{"TD-603"}})
+	ok("POST ledger/move", "operator", "POST", "ledger/move", map[string]any{"from_ids": []any{"5-approvals/I2"}, "to_line": "3-ci"})
 	ok("POST memories", "operator", "POST", "memories", map[string]any{"memories": []any{map[string]any{"domain": "coordination", "layer": "domain", "title": "a lesson", "text": "fuzz"}}})
 	ok("POST memories/local-counts", "operator", "POST", "memories/local-counts", map[string]any{"counts": []any{map[string]any{"host": "mac-pro", "harness": "claude", "files": 3, "without_entry": 1}}})
 	ok("POST memories/noted-counts", "operator", "POST", "memories/noted-counts", map[string]any{"counts": []any{map[string]any{"session": "local_0123abcd", "turn": "t1", "said": 2, "unwritten": 1, "lexicon": "v1", "harness": "claude"}}})
@@ -541,6 +545,8 @@ func (f *stateFuzz) template(t *testing.T, rt fuzzRoute, caller, path string) ma
 	case rt.pattern == "ledger/entry":
 		return map[string]any{"id": f.pick([]string{"5-approvals/I1", "5-approvals/G1", "3-ci/I1", "x"}), "line": f.pick([]string{"5-approvals", "3-ci"}),
 			"kind": f.pick([]string{"item", "goal", "nope"}), "title": "fuzz " + key}
+	case rt.pattern == "ledger/move":
+		return map[string]any{"from_ids": []any{f.pick([]string{"5-approvals/I1", "5-approvals/I2", "3-ci/I1", "x"})}, "to_line": f.pick([]string{"3-ci", "5-approvals", ""})}
 	case rt.pattern == "memories":
 		return map[string]any{"memories": []any{map[string]any{"domain": f.pick([]string{"coordination", "plan", ""}), "layer": f.pick([]string{"domain", "between", "team"}),
 			"title": "fuzz " + key, "text": "fuzz"}}}

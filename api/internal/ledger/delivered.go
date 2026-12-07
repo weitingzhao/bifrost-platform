@@ -128,7 +128,7 @@ func firstDelivered(vs []Version, mine []Commit, releases map[string][]time.Time
 				in = &vs[i]
 			}
 		}
-		if in == nil || in.Kind != KindItem || in.More || in.Dropped != "" || in.HandedTo != nil {
+		if in == nil || in.Kind != KindItem || in.More || in.Dropped != "" || in.away() {
 			continue
 		}
 		named, live := 0, true

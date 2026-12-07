@@ -44,7 +44,7 @@ import {
   isRFC3339,
   putArtifact,
   requestStop,
-  whoami, getLedger, getLedgerEntry, getLedgerDebt, putLedgerEntry, saveLedgerSnapshot } from './runtimeTools.js'
+  whoami, getLedger, getLedgerEntry, getLedgerDebt, putLedgerEntry, moveLedgerItems, saveLedgerSnapshot } from './runtimeTools.js'
 import { registerMessageTools } from './registerMessages.js'
 import { registerWorkOrder } from './workOrder.js'
 import { startMemorySync } from './memorySync.js'
@@ -1312,9 +1312,13 @@ reg('put_ledger_entry', `Write an entry of your own line's ledger as its next ve
     planned_start: z.string().optional(), started: z.string().optional(), ended: z.string().optional(), decided_by: z.string().optional(),
     expected_close: z.string().nullable().optional(), expected_by: z.string().nullable().optional(), deferred_to: z.string().nullable().optional(), verify_after: z.string().nullable().optional(), archived: z.string().optional(),
     verifies: z.array(z.string()).max(20).optional(), how: z.enum(['reading', 'audit', 'self']).optional(), after: z.string().optional(), owner: z.string().optional(), fixed_by: z.array(z.string()).max(20).optional(),
-    noted_in: z.string().optional(), superseded_by: z.string().optional() },
+    noted_in: z.string().optional(), superseded_by: z.string().optional(), moved_to: z.string().optional() },
   async (input) => jsonResult(await putLedgerEntry(input)),
   { level: 'routine', method: 'PUT', route: '/api/v1/agentrt/ledger/entry', role: 'operator', phase: 'Agent' })
+reg('move_ledger_items', `Move items of your own line's ledger to another line's (5-approvals/I43): a thread seated on the items' line only (another line's are refused), all from_ids on one line. For each id in order: an item that already moved is skipped and reported with where it went; otherwise it is copied to the next free item id of to_line (title, text, work, commits, superseded, more, delivered_by, wait, waiting_on, request, measure, dropped; its standards are the old line's scorecard and go into refs, with the old id), into to_round when given (a round of to_line) or that line's Backlog, and the old id's next version names the copy in moved_to. The copy keeps the Work ids and commits, so it reads the same delivery, and the delivered_at recorded for the old id carries over. The old id keeps every version (get_ledger_entry) and still resolves: delivered_by, a round's includes and a verification's verifies naming it read the copy; the old line counts it nowhere and lists it under moved. The first error stops the move; what moved before it stays moved and is answered: {moved: [{from, to}], skipped: [{from, to}], error}. Undo one: put_ledger_entry {id: <old id>, moved_to: "", merge: true}, then archive the copy (put_ledger_entry {id: <new id>, archived: "<why>", merge: true}).`,
+  { from_ids: z.array(z.string()).min(1).max(50), to_line: z.string(), to_round: z.string().optional() },
+  async (input) => jsonResult(await moveLedgerItems(input)),
+  { level: 'routine', method: 'POST', route: '/api/v1/agentrt/ledger/move', role: 'operator', phase: 'Agent' })
 reg('get_memories', `Read the platform's memory store (LAW-18 六). Pass domain for a domain's entries with their text (read your own domain's before working in it), or id for one entry; another domain's entries are read when you need them and the read is recorded. Without domain or id the answer is an index (id, domain, layer, title, source, version) without text. layer narrows (all, between, domain); source finds the entry of a local copy; clause (LAW-<n> or LAW-<n>.<k>) gives that clause's entries with their text, kind narrows them to interpretation or precedent; retired true includes retired entries. titles_only true answers only each entry\'s id, layer and title, even with domain (list your domain's titles at start, then read the entries you need by id); q keeps the entries whose title or text holds it, case ignored (with domain they come with text, without it as an index). ${RUNTIME_DATA_NOTE}`,
   { id: z.string().optional(), domain: z.string().optional(), layer: z.enum(['all', 'between', 'domain']).optional(), source: z.string().optional(), clause: z.string().optional(), kind: z.enum(['interpretation', 'precedent']).optional(), q: z.string().max(200).optional(), titles_only: z.boolean().optional(), retired: z.boolean().optional() },
   async (input) => jsonResult(await getMemories(input)))

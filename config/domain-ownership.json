@@ -795,6 +795,7 @@
           {"method": "GET", "path": "/api/v1/agentrt/ledger/debt", "handler": "api/internal/ledger.Routes.HandleDebt", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/ledger/snapshot", "handler": "api/internal/ledger.Routes.HandleSnapshot", "consumers": ["mcp"]},
           {"method": "PUT", "path": "/api/v1/agentrt/ledger/entry", "handler": "api/internal/ledger.Routes.HandlePut", "consumers": ["console", "mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/ledger/move", "handler": "api/internal/ledger.Routes.HandleMove", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/actions/{id}/classify", "handler": "api/internal/actions.HandleClassify", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/readings/waits", "handler": "api/internal/approvalreadings.WaitsRoute.ServeHTTP", "consumers": ["audit", "mcp"]},
           {"method": "GET", "path": "/api/v1/readings/wall-blocks", "handler": "api/internal/approvalreadings.BlocksRoute.ServeHTTP", "consumers": ["audit", "mcp"]},

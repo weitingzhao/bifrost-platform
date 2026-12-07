@@ -176,7 +176,17 @@ type Entry struct {
 	// replaces it (5-approvals/I45).
 	NotedIn      string `json:"noted_in,omitempty"`
 	SupersededBy string `json:"superseded_by,omitempty"`
+	// MovedTo on an item is the item of another line it moved to
+	// (5-approvals/I43): its line's page then leaves it out of every count
+	// and lists it under moved, and a reference to it (delivered_by, a
+	// round's includes, a verification's verifies) reads the item it moved
+	// to (resolveMoved). Empty takes it back.
+	MovedTo string `json:"moved_to,omitempty"`
 }
+
+// away says an item went to another line, handed over or moved: its own
+// line's page counts it nowhere.
+func (e Entry) away() bool { return e.HandedTo != nil || e.MovedTo != "" }
 
 // Wait is what an item waits on: what, since when, at most how long, and
 // whom to call when that passes.
@@ -345,6 +355,9 @@ func (e Entry) check() error {
 	if len(e.Archived) > 300 {
 		return eventlog.Invalid("archived says why in up to 300 bytes")
 	}
+	if e.MovedTo != "" && (!itemRE.MatchString(e.MovedTo) || strings.HasPrefix(e.MovedTo, e.Line+"/")) {
+		return eventlog.Invalid("moved_to names the item of another line this one moved to, <line>/I<n>")
+	}
 	if e.SupersededBy != "" && e.SupersededBy == e.ID {
 		return eventlog.Invalid("superseded_by names another goal of %s, not the goal itself", e.Line)
 	}
@@ -416,6 +429,7 @@ func (e Entry) body() map[string]any {
 	list("fixed_by", e.FixedBy)
 	put("noted_in", e.NotedIn)
 	put("superseded_by", e.SupersededBy)
+	put("moved_to", e.MovedTo)
 	if w := e.Wait; w != nil {
 		wb := map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
 		if len(w.On) > 0 {
@@ -566,7 +580,7 @@ func sameEntry(a, b Entry) bool {
 		sameTime(a.PlannedStart, b.PlannedStart) && sameTime(a.Started, b.Started) && sameTime(a.Ended, b.Ended) &&
 		sameTime(a.ExpectedClose, b.ExpectedClose) && sameTime(a.ExpectedBy, b.ExpectedBy) && a.DeferredTo == b.DeferredTo && a.VerifyAfter == b.VerifyAfter &&
 		a.Archived == b.Archived && slices.Equal(a.Verifies, b.Verifies) && a.How == b.How && a.After == b.After && a.Owner == b.Owner &&
-		slices.Equal(a.FixedBy, b.FixedBy) && a.NotedIn == b.NotedIn && a.SupersededBy == b.SupersededBy
+		slices.Equal(a.FixedBy, b.FixedBy) && a.NotedIn == b.NotedIn && a.SupersededBy == b.SupersededBy && a.MovedTo == b.MovedTo
 }
 
 func sameTime(a, b *time.Time) bool {
@@ -683,6 +697,7 @@ func fromRow(r eventlog.Row) Version {
 	v.Entry.VerifyAfter = str("verify_after")
 	v.Entry.Archived = str("archived")
 	v.Entry.NotedIn, v.Entry.SupersededBy = str("noted_in"), str("superseded_by")
+	v.Entry.MovedTo = str("moved_to")
 	v.Entry.Verifies, v.Entry.How, v.Entry.After, v.Entry.Owner, v.Entry.FixedBy = list("verifies"), str("how"), str("after"), str("owner"), list("fixed_by")
 	v.Entry.More, _ = r.Body["more"].(bool)
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
@@ -786,6 +801,7 @@ func init() {
 			{Name: "after", Kind: eventlog.Str, Optional: true}, {Name: "owner", Kind: eventlog.ID, Optional: true},
 			{Name: "fixed_by", Kind: eventlog.IDs, Optional: true},
 			{Name: "noted_in", Kind: eventlog.ID, Optional: true}, {Name: "superseded_by", Kind: eventlog.ID, Optional: true},
+			{Name: "moved_to", Kind: eventlog.ID, Optional: true},
 		}},
 	})
 }

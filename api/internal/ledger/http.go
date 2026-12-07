@@ -9,7 +9,6 @@ import (
 	"math"
 	"net/http"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -562,6 +561,10 @@ type LineDetail struct {
 	// Archived counts what the page leaves out by default (archived items
 	// and rounds, past rounds), with ids; only with ?fold=true.
 	Archived *ArchivedView `json:"archived,omitempty"`
+	// Moved are the line's items that moved to another line (moved_to,
+	// 5-approvals/I43): counted in nothing on this page; each reads, and is
+	// counted, as the item it moved to on that line's page.
+	Moved IDCount `json:"moved"`
 }
 
 // recentDone is how many done items a line's page lists.
@@ -611,15 +614,15 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 		st.Unread = st.Status != StateOK
 		// The delivery the platform recorded under this version stands in
 		// (deliveryrecord.go): the item is read, its status waits.
-		if d, ok := rt.recordedFor(ctx, e.ID); ok && e.Kind == KindItem && e.Dropped == "" && e.HandedTo == nil {
+		if d, ok := rt.recordedFor(ctx, e.ID); ok && e.Kind == KindItem && e.Dropped == "" && !e.away() {
 			st.Delivery, st.Unread = d, false
 		}
 		return st
 	}
 	commits, unread := rt.markReleaseStep(ctx, e, commits)
 	st := rt.stateOf(ctx, e, commits)
-	if e.Kind == KindItem && e.Dropped == "" && e.HandedTo == nil {
-		st.Delivery = keepDelivered(st.Delivery, versionsOf(ctx, e.ID), st.mine, pageReleases(ctx, commits))
+	if e.Kind == KindItem && e.Dropped == "" && !e.away() {
+		st.Delivery = rt.carry(ctx, e, keepDelivered(st.Delivery, versionsOf(ctx, e.ID), st.mine, pageReleases(ctx, commits)))
 		// Not delivered while some of its commits' PROD or main is not read:
 		// the item is not read, not undelivered (rollups count it in
 		// items_unread and give no percent), whatever its other commits
@@ -657,7 +660,7 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 			stepUnread = true
 		}
 	}
-	if stepUnread && e.Kind == KindItem && e.Dropped == "" && e.HandedTo == nil {
+	if stepUnread && e.Kind == KindItem && e.Dropped == "" && !e.away() {
 		if rd, ok := rt.recordedFor(ctx, e.ID); ok && rd.Delivered {
 			st.Delivery, st.Unread = rd, false
 		}
@@ -671,7 +674,7 @@ func (rt Routes) stateOf(ctx context.Context, e Entry, commits []Commit) State {
 	if rt.Evidence.Audit != nil {
 		v, audited, _ = rt.Evidence.Audit(ctx, e.ID)
 	}
-	if e.Request == "" || e.Kind != KindItem || e.Dropped != "" || e.HandedTo != nil {
+	if e.Request == "" || e.Kind != KindItem || e.Dropped != "" || e.away() {
 		return stateOf(e, commits, v, audited, rt.now())
 	}
 	kind, ref, _ := strings.Cut(e.Request, ":")
@@ -853,7 +856,8 @@ func goalState(v Version) string {
 
 func (rt Routes) detail(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) LineDetail {
 	d := LineDetail{ID: line, WindowDays: rt.Evidence.WindowDays, Goals: []ItemView{}, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
-		Decided: []ItemView{}, HandedOut: []ItemView{}, HandedIn: []ItemView{}, Refs: []RefView{}, Verifications: []ItemView{}, ComputedAt: time.Now().UTC()}
+		Decided: []ItemView{}, HandedOut: []ItemView{}, HandedIn: []ItemView{}, Refs: []RefView{}, Verifications: []ItemView{}, ComputedAt: time.Now().UTC(),
+		Moved: IDCount{IDs: []string{}}}
 	ids := make([]string, 0)
 	for id, v := range latest {
 		if v.Line == line || v.HandedTo != nil && v.HandedTo.Line == line {
@@ -881,6 +885,12 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	}
 	for _, id := range ids {
 		v := latest[id]
+		if v.MovedTo != "" {
+			if v.Line == line {
+				d.Moved.add(id)
+			}
+			continue
+		}
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Superseded: v.Superseded, Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
 			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy, More: v.More, Archived: v.Archived}
@@ -919,16 +929,17 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		}
 		if v.Kind == KindItem {
 			iv.MeasuredBy = measuredBy(v.Entry, latest)
-			if iv.Status == StateOK && v.Dropped == "" && v.HandedTo == nil {
+			if iv.Status == StateOK && v.Dropped == "" && !v.away() {
 				rt.gate(ctx, &iv.State, v.Standards, latest, readings)
 			}
-			if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil {
+			if len(v.DeliveredBy) > 0 && v.Dropped == "" && !v.away() {
 				rt.follow(ctx, &iv.State, v.Entry, latest, commits, readings)
+				iv.Delivery = rt.carry(ctx, v.Entry, iv.Delivery)
 			}
 			// After follow: it puts a new Delivery in place (12-audit/V3 read
 			// waiting_delivery on a delivered I24, 12-06).
 			deliveries[v.ID] = iv.Delivery
-			if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil && !iv.Unread && commitsRead(ctx) {
+			if len(v.DeliveredBy) > 0 && v.Dropped == "" && !v.away() && !iv.Unread && commitsRead(ctx) {
 				rt.record(ctx, v.Entry, iv.Delivery)
 			}
 			rt.verify(ctx, &iv.State, v.Standards, latest, readings)
@@ -1176,7 +1187,7 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := rt.detail(r.Context(), line, latest, all, commits)
-	if len(d.Goals)+len(d.Standards)+len(d.Items)+d.Done.Count+len(d.Decided)+len(d.HandedOut)+len(d.HandedIn) == 0 {
+	if len(d.Goals)+len(d.Standards)+len(d.Items)+d.Done.Count+len(d.Decided)+len(d.HandedOut)+len(d.HandedIn)+d.Moved.Count == 0 {
 		rt.Host.JSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "no entries for line " + line})
 		return
 	}
@@ -1367,16 +1378,26 @@ func putEntry(raw json.RawMessage, latest map[string]Version) (Entry, error) {
 // include reads each round's includes as their own lines read them (state,
 // the standards gate, delivered_by) and counts them in the round's rollup.
 // A name that holds no item reads unknown; a dropped one is listed, not
-// counted.
+// counted. An item of the round's line that moved to another line while in
+// the round is included as the item it moved to, and an included item that
+// moved is read where it went (5-approvals/I43).
 func (rt Routes) include(ctx context.Context, rs []RoundView, latest map[string]Version, commits []Commit, readings map[string]*ReadingView) {
 	for i := range rs {
 		v, ok := latest[rs[i].ID]
-		if !ok || len(v.Includes) == 0 {
+		if !ok {
 			continue
 		}
-		for _, id := range v.Includes {
+		names := append([]string{}, v.Includes...)
+		names = append(names, movedOutOf(rs[i].ID, v.Line, latest)...)
+		if len(names) == 0 {
+			continue
+		}
+		for _, id := range names {
+			if to, ok := resolveMoved(id, latest); ok {
+				id = to
+			}
 			it, ok := latest[id]
-			if !ok || it.Kind != KindItem {
+			if !ok || it.Kind != KindItem || it.MovedTo != "" {
 				rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Status: StateUnknown, Reason: "no such item"})
 				continue
 			}
@@ -1385,10 +1406,10 @@ func (rt Routes) include(ctx context.Context, rs []RoundView, latest map[string]
 				continue
 			}
 			st := rt.state(ctx, it.Entry, commits)
-			if st.Status == StateOK && it.HandedTo == nil {
+			if st.Status == StateOK && !it.away() {
 				rt.gate(ctx, &st, it.Standards, latest, readings)
 			}
-			if len(it.DeliveredBy) > 0 && it.HandedTo == nil {
+			if len(it.DeliveredBy) > 0 && !it.away() {
 				rt.follow(ctx, &st, it.Entry, latest, commits, readings)
 			}
 			rt.verify(ctx, &st, it.Standards, latest, readings)
@@ -1426,7 +1447,7 @@ var cardMention = regexp.MustCompile(`#[0-9]+|\bq_[0-9a-f]{6,}`)
 // receipt, never refused (a probe, LAW-17 六). latest is the ledger as it
 // stood before the write.
 func hints(e Entry, latest map[string]Version) []string {
-	if e.Dropped != "" || e.HandedTo != nil {
+	if e.Dropped != "" || e.away() {
 		return nil
 	}
 	switch e.Kind {
@@ -1472,8 +1493,14 @@ func hints(e Entry, latest map[string]Version) []string {
 // verifiedBy says whether a verification in the ledger verifies the item.
 func verifiedBy(id string, latest map[string]Version) bool {
 	for _, v := range latest {
-		if v.Kind == KindVerification && slices.Contains(v.Verifies, id) {
-			return true
+		if v.Kind != KindVerification {
+			continue
+		}
+		for _, x := range v.Verifies {
+			// One that verifies the item this one moved from verifies it (5-approvals/I43).
+			if to, ok := resolveMoved(x, latest); x == id || ok && to == id {
+				return true
+			}
 		}
 	}
 	return false
