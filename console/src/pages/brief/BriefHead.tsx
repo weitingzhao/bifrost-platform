@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { HeadAsk } from './headParts'
 import { type HeadAgent, type HeadSeat, modelName } from './aliveBlocks'
+import type { BriefHeadOf } from './useBriefHead'
 import type { SeatCard } from '@/api/seatCard'
 import type { CardSummary } from './cards/cardTypes'
 import { agoText, leftText, useNow } from './ticker'
@@ -29,16 +30,13 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, kind, seat, card, agent, summary, scope, jumps, window, read, written, tags, notes, asks, account, every, onRefresh, picked, onPick }: {
+export function BriefHead({ title, of, summary, scope, jumps, window, read, written, tags, notes, asks, every, onRefresh, picked, onPick }: {
   title: string
-  /** Where in the levels this page is (lobby › summary › widget) and its name: said first, an icon a level (Owner 12-07). */
-  kind?: HeadKind | null
-  /** A line's page: the line named as the roster names it, its id, domain and whether it is awake (in place of "<id> · plan"). */
-  seat?: HeadSeat | null
-  /** The seat's card as the map computes it (GET /catalog/seat): its duties, drawn as a badge that opens them. */
-  card?: SeatCard | null
-  /** The agent sitting the seat as its harness reported it (GET /agent/threads). */
-  agent?: HeadAgent | null
+  /** Who and where, from useBriefHead and nowhere else (CI line m_01M98KGSTB): the level chip (lobby › summary › page › widget);
+   *  a line's seat as the roster names it, its id, domain and whether it is awake; the seat's duty card (GET
+   *  /catalog/seat), a badge that opens it; the agent sitting it as its harness reported it (GET /agent/threads); the
+   *  account. Required, so a new page cannot draw a head without them. */
+  of: BriefHeadOf
   /** A summary page's widgets in one line (Owner 12-06): each card's number in its colour, a click away from the card. */
   summary?: CardSummary[] | null
   scope?: ReactNode
@@ -52,8 +50,6 @@ export function BriefHead({ title, kind, seat, card, agent, summary, scope, jump
   notes?: ReactNode
   /** The blocks on the page with their registered ask: the Ask row. */
   asks?: HeadAsk[]
-  /** The signed-in user and the sign-in menu, top right on every brief page. */
-  account?: ReactNode
   /** How often the page reads the system by itself (ms), for the countdown; null when it reads only on open. */
   every?: number | null
   /** Read everything again now. */
@@ -63,6 +59,7 @@ export function BriefHead({ title, kind, seat, card, agent, summary, scope, jump
   onPick?: (id: string | null) => void
 }) {
   const [asksOpen, setAsksOpen] = useState(false)
+  const { kind, seat, card, agent, account } = of
   return (
     <header className="brief-head" data-testid="brief-head">
       <div className="brief-head-left">

@@ -1,8 +1,7 @@
 import { type Evaluation, type Read, type Reading, NOT_MEASURED, pct, plainReason, rowsOf, secondsText } from './briefCells'
-import { CI_LINE, type CiTarget, type GlanceMeasure, WORSE_ROWS, before, changeLine, ciGlance, pts, shortPipeline, signedSeconds as signed, span, stepName } from './ciGlance'
+import { type CiTarget, type GlanceMeasure, WORSE_ROWS, before, changeLine, ciGlance, pts, shortPipeline, signedSeconds as signed, span, stepName } from './ciGlance'
 import { CI_BLOCKS, CI_SECTIONS, type BriefSpec, type CiSectionId } from './briefSpec'
 import { type Reach, behindOf, waitText } from './reachBlock'
-import { UI_PRESETS } from './blockRegistry'
 
 /*
  * The CI page: the five ci-* blocks drawn as six named sections (At a glance, Got worse, Pipelines, By day, Merge flow,
@@ -81,13 +80,6 @@ export const CI_FLOW_READINGS = ['ready_queue_length', 'ready_queue_oldest_secon
  *  view); one with fewer keeps the blocks' tables. */
 export function isCiPage(spec: BriefSpec): boolean {
   return spec.as === 'page' && spec.view === 'table' && spec.notes.length === 0 && spec.blocks.length === CI_BLOCKS.length && CI_BLOCKS.every(b => spec.blocks.includes(b))
-}
-
-/** The line a page's head names (its seat, duty card and agent): the address's line=, else the line a registered preset
- *  reports on (about_line), else the CI line on the CI page, with or without preset=ci; null for none. A report names
- *  its reporter, as the Board does (Owner 12-07, CI line m_01M98KC597). */
-export function reporterOf(spec: BriefSpec): string | null {
-  return spec.line ?? (spec.preset ? UI_PRESETS.find(p => p.id === spec.preset)?.about_line : undefined) ?? (isCiPage(spec) && CI_LINE ? CI_LINE : null)
 }
 
 /** How many days the per-day read covers: this window and the one before, within what the readout serves. */

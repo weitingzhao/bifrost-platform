@@ -9,12 +9,7 @@ import { fetchActionCatalog } from '@/api/actions'
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
-import { BriefHead, type HeadKind } from './BriefHead'
-import { UserMenu } from '@/components/UserMenu'
-import { headAgentOf, headSeatOf } from './aliveBlocks'
-import { fetchSeatCard } from '@/api/seatCard'
-import { fetchAgentThreads } from '@/api/agentThreads'
-import { UI_BLOCKS, UI_PRESETS } from './blockRegistry'
+import { BriefHead } from './BriefHead'
 import { headParts } from './headParts'
 import { blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
 import { FullHead, ItemsFull } from './FullForm'
@@ -30,7 +25,9 @@ import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Read, buildBlocks } from './briefModel'
 import { type BlockId, type BriefSpec, briefHash, briefViewHeader, parseBriefHash } from './briefSpec'
-import { CI_SECTION_TITLES, ciPage, ciSeriesDays, isCiPage, reporterOf } from './ciPage'
+import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
+import { headWhere } from './headWhere'
+import { useBriefHead } from './useBriefHead'
 import { CI_LINE, type CiTarget, ciTargetsOf } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
 import { briefPlan, briefText, headLine, pageItems } from './briefText'
@@ -231,18 +228,10 @@ export function BriefPage() {
   const ciNote = useQuery({ queryKey: ['brief', 'line-note', CI_LINE], queryFn: ({ signal }) => latestLineNote(CI_LINE, p => fetchArtifactList(p, signal), p => fetchArtifactText(p, signal)), enabled: plan.ciNote, staleTime: 60_000, retry: false })
   const ciTargets: Read<CiTarget[]> | undefined = ciLedger.data ? { ok: true, data: ciTargetsOf(ciLedger.data) } : ciLedger.error ? { ok: false, reason: String(ciLedger.error) } : undefined
   const workforce = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: plan.workforce, staleTime: 30_000, retry: false, ...live })
-  // The line the head names: the seat and agent of a line's page, or of the line a report is about.
-  const reporter = reporterOf(spec)
-  // A line's page names the line from the roster (the same cached read): who owns this plan, and whether it is awake.
-  const seatMap = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: reporter != null, staleTime: 30_000, retry: false })
   // The board's head: the seat's duty card and the agent sitting it (Owner 12-06: a board names who works it, with what).
   const onBoard = spec.line != null && spec.preset === 'plan'
-  // Any page of one line carries the seat and the agent working it: the same head at every level (Owner 12-07).
-  const ofLine = reporter != null
   // Summaries drawn as tiles with the one-widget pick (Owner 12-07): the Board, and CI/CD (8-5-ci-brief F2, m_01M97MEZZD).
   const tiled = (onBoard || spec.preset === 'ci')
-  const seatCard = useQuery({ queryKey: ['brief', 'seat-card', reporter], queryFn: ({ signal }) => fetchSeatCard(reporter!, signal), enabled: ofLine, staleTime: 60_000, retry: false })
-  const threads = useQuery({ queryKey: ['brief', 'agent-threads'], queryFn: () => fetchAgentThreads(), enabled: ofLine, staleTime: 30_000, retry: false })
   const ledgerLines = useQuery({ queryKey: ['brief', 'ledger-lines'], queryFn: ({ signal }) => fetchLedgerLines(signal), enabled: plan.lines, staleTime: 60_000, retry: false })
   // The station's page (task m_01M942Z29H): its desk, every thread's mail, the hook hints.
   const stationAsks = useQuery({ queryKey: ['brief', 'station-asks'], queryFn: ({ signal }) => fetchStationAsks(signal), enabled: plan.stationAsks, staleTime: 30_000, retry: false, ...(plan.stationAsks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
@@ -314,6 +303,10 @@ export function BriefPage() {
   const itemsValue = planView && spec.full.includes('plan-items') ? itemsFull(planView, spec.group, spec.order) : null
   const drawnFull = spec.full.filter(f => f !== 'plan-items')
   const items = blocks ? pageItems(spec, blocks, noteList) : null
+  // A page that is one full form and nothing else: its full head is the page's head.
+  const alone = planCardsValue == null && spec.full.length > 0 && (items?.length ?? 0) <= (drawnFull.length ? 1 : 0)
+  // Who and where, read in the one place every brief head reads it (useBriefHead).
+  const headOf = useBriefHead(headWhere(spec, alone ? spec.full[0]! : null))
 
   const headNotes = (
     <>
@@ -329,25 +322,17 @@ export function BriefPage() {
       </main>
     )
 
-  // The seat, its duty card and the agent sitting it: the same three props on every head of a line's page.
-  const lineHead = {
-    seat: ofLine ? headSeatOf(seatMap.data, reporter) : null,
-    card: ofLine ? (seatCard.isPending ? undefined : seatCard.data ?? null) : undefined,
-    agent: ofLine ? (threads.isPending ? undefined : headAgentOf(headSeatOf(seatMap.data, reporter), threads.data?.threads)) : undefined,
-  }
-  const headAccount = <UserMenu opsApiHealthy={undefined} onRefresh={() => { void client.invalidateQueries() }} signIn className="brief-account" />
-
   if (ci) {
     const page = evaluation ? ciPage(spec, evaluation, readOf(ciSeries), readOf(reach), ciTargets) : null
     const read = ev.dataUpdatedAt ? `${READ_AT.format(new Date(ev.dataUpdatedAt))} CT` : 'now'
     // One section alone is a widget under the same head, as a plan widget alone is (its own SectionPage head under it).
-    const part = spec.ciPart?.length === 1 ? spec.ciPart[0]! : null
+    const part = spec.ciPart?.length === 1
     return (
       <main className="brief" data-testid="brief" data-ci="">
-        <BriefHead title="CI" kind={part ? { level: 'widget', name: CI_SECTION_TITLES[part] } : { level: 'page', name: 'CI/CD' }} {...lineHead}
+        <BriefHead title="CI" of={headOf}
           window={sub.replace(/^Read [^·]+ · /, '')} read={ev.dataUpdatedAt || null} tags={part ? undefined : [{ label: 'system', title: "The system's numbers" }]}
           scope={part ? null : <span className="ci-days"><SegmentControl value={String(spec.days)} onChange={v => { window.location.hash = briefHash({ ...spec, days: Number(v) }) }} options={DAY_CHOICES.map(d => ({ value: String(d), label: d === 1 ? '1 day' : `${d} days` }))} ariaLabel="Days in the window" /></span>}
-          notes={headNotes} onRefresh={() => { void client.invalidateQueries({ queryKey: ['brief'] }) }} account={headAccount} />
+          notes={headNotes} onRefresh={() => { void client.invalidateQueries({ queryKey: ['brief'] }) }} />
         {page ? <CiDrawing page={page} spec={spec} read={read} /> : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
       </main>
     )
@@ -367,16 +352,13 @@ export function BriefPage() {
   const nowFull: Partial<Record<PlanCardId, NowPartId>> = { 'plan-note': 'note', 'plan-closing': 'closing', 'plan-unanswered': 'unanswered' }
   const nowAsked = drawnFull.map(f => nowFull[f]).filter((x): x is NowPartId => x != null)
   const nowOnly = nowAsked.length ? new Set(nowAsked) : null
-  // A page that is one full form and nothing else: its full head is the page's head.
-  const alone = planCardsValue == null && spec.full.length > 0 && (items?.length ?? 0) <= (drawnFull.length ? 1 : 0)
   return (
     <main className="brief" data-testid="brief" {...(wide ? { 'data-wide': '' } : {})}>
       {/* Every level draws the same head (Owner 12-07): a widget alone too, its own name and faces under it. */}
       {(
         <BriefHead
           title={head?.title ?? 'Brief'}
-          kind={alone ? { level: 'widget', name: UI_BLOCKS.find(b => b.id === spec.full[0])?.name ?? spec.full[0]! } : kindOf(spec)}
-          {...lineHead}
+          of={headOf}
           // A widget alone keeps its scope, ask and source under its own head (FullHead): not twice.
           scope={alone ? null : planView && (planCardsValue || spec.full.length) ? (planCardsValue?.cards.some(c => c.id === 'plan-conclusion') ? null : <PlanScope spec={spec} view={planView} />) : spec.preset === 'verify' ? <AuditScope spec={spec} lines={(ledgerLines.data?.lines ?? []).map(l => l.id)} /> : null}
           jumps={head?.jumps}
@@ -391,7 +373,6 @@ export function BriefPage() {
           picked={picked}
           onPick={setPicked}
           onRefresh={() => { void client.invalidateQueries({ queryKey: ['brief'] }) }}
-          account={headAccount}
         />
       )}
       {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} /> : null}
@@ -422,12 +403,3 @@ function RawErrors({ details }: { details: string[] }) {
   )
 }
 
-/** The page's level and name: a registered preset is a summary; one block alone (a card or its full form) a widget;
- *  anything else a page. */
-function kindOf(spec: BriefSpec): HeadKind | null {
-  const preset = spec.preset ? UI_PRESETS.find(p => p.id === spec.preset) : null
-  if (preset) return { level: 'summary', name: preset.name }
-  const ids = [...new Set<string>([...(spec.cards ?? []), ...spec.full, ...spec.blocks])]
-  if (ids.length === 1) return { level: 'widget', name: UI_BLOCKS.find(b => b.id === ids[0])?.name ?? ids[0]! }
-  return null
-}

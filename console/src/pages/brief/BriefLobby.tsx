@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { BriefHead } from './BriefHead'
-import { headAgentOf, headSeatOf } from './aliveBlocks'
-import { fetchAliveMap } from '@/api/briefReads'
-import { fetchSeatCard } from '@/api/seatCard'
-import { fetchAgentThreads } from '@/api/agentThreads'
-import { UserMenu } from '@/components/UserMenu'
+import { useBriefHead } from './useBriefHead'
 import { UI_PRESETS } from './blockRegistry'
 import './brief.css'
 
@@ -36,17 +31,11 @@ const SUMMARY_HEAD = new Set(['plan', 'ci'])
 export function BriefLobby() {
   // Opened from a line's page, the lobby carries that line's seat and the agent sitting it, the same head as there.
   const line = useLobbyLine()
-  const map = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: line != null, staleTime: 30_000, retry: false })
-  const card = useQuery({ queryKey: ['brief', 'seat-card', line], queryFn: ({ signal }) => fetchSeatCard(line!, signal), enabled: line != null, staleTime: 60_000, retry: false })
-  const threads = useQuery({ queryKey: ['brief', 'agent-threads'], queryFn: () => fetchAgentThreads(), enabled: line != null, staleTime: 30_000, retry: false })
-  const seat = line ? headSeatOf(map.data, line) : null
+  const head = useBriefHead({ kind: { level: 'lobby', name: 'Summaries' }, line })
   return (
     <main className="brief brief-lobby" data-testid="brief-lobby">
       {/* The same head as every brief page, at the top level (Owner 12-07): the level chip, the account on the right. */}
-      <BriefHead title="Every summary page: what it answers, whose it is" kind={{ level: 'lobby', name: 'Summaries' }}
-        seat={seat} card={seat ? (card.isPending ? undefined : card.data ?? null) : undefined}
-        agent={seat ? (threads.isPending ? undefined : headAgentOf(seat, threads.data?.threads)) : undefined}
-        account={<UserMenu opsApiHealthy={undefined} onRefresh={() => location.reload()} signIn className="brief-account" />} />
+      <BriefHead title="Every summary page: what it answers, whose it is" of={head} />
       <div className="brief-lobby-grid">
         {UI_PRESETS.map(p => (
           <a key={p.id} className="brief-lobby-tile" href={addressOf(p, line)} data-preset={p.id}>
