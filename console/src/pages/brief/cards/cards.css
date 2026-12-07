@@ -38,6 +38,11 @@
 /* Seven small cards in one row, a seventh each (sevenRow); narrower, they flow with the rest. */
 .cards-row7 { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: inherit; min-height: 0; }
 @media (max-width: 1100px) { .cards-row7 { display: contents; } }
+/* The last row's medium and small cards, its columns split between them (fillRow); narrower, they flow with the rest. */
+.cards-fill { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--fill), minmax(0, 1fr)); gap: inherit; min-height: 0; }
+.cards .cards-fill > .card { grid-column: auto; }
+@media (max-width: 1100px) { .cards-fill { display: contents; } .cards .cards-fill > .card[data-size=m] { grid-column: span 2; } .cards .cards-fill > .card[data-size=m][data-wide] { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .cards .cards-fill > .card[data-size=m] { grid-column: 1 / -1; } }
 .card[data-source=line] { border-style: dashed; }
 
 .card-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--c); }

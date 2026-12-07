@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
-import { clearSpan, sevenRow } from './cardLayout'
+import { clearSpan, fillRow, sevenRow } from './cardLayout'
 import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
@@ -515,8 +515,10 @@ function AllClear({ cards, lead }: { cards: CardSummary[]; lead: CardSummary['no
   )
 }
 
-function cardOf(c: CardSummary, size: ReturnType<typeof sizeOf>, seven: Set<string>, sevenCards: CardSummary[], tools?: ReactNode) {
+function cardOf(c: CardSummary, size: ReturnType<typeof sizeOf>, seven: Set<string>, sevenCards: CardSummary[], fill: CardSummary[], tools?: ReactNode) {
   if (seven.has(c.id)) return c.id === sevenCards[0].id ? <div key="row7" className="cards-row7" data-testid="cards-row7">{sevenCards.map(s => <Small key={s.id} c={s} />)}</div> : null
+  // The last row's medium and small cards split it (fillRow), each as drawn on its own.
+  if (fill.some(f => f.id === c.id)) return c.id === fill[0]!.id ? <div key="fill" className="cards-fill" data-testid="cards-fill" style={{ '--fill': fill.length } as CSSProperties}>{fill.map(f => (sizeOf(f) === 'm' ? <Medium key={f.id} c={f} /> : <Small key={f.id} c={f} />))}</div> : null
   if (size === 'hero') return <Hero key={c.id} c={c} tools={tools} />
   if (size === 'list') return <List key={c.id} c={c} />
   if (size === 'm') return <Medium key={c.id} c={c} />
@@ -529,12 +531,14 @@ export function CardGrid({ cards, tools, one }: { cards: CardSummary[]; tools?: 
   const clear = cards.filter(c => sizeOf(c) === 'clear')
   const seven = new Set(sevenRow(cards))
   const sevenCards = cards.filter(c => seven.has(c.id))
+  const fillIds = new Set(fillRow(cards))
+  const fill = cards.filter(c => fillIds.has(c.id))
   return (
     <div className="cards" data-testid="cards" {...(one ? { 'data-one': '' } : {})} style={{ '--clear-span': clearSpan(cards) } as CSSProperties}>
       {cards.map(c => {
         const size = sizeOf(c)
         if (size === 'clear') return null
-        return cardOf(c, size, seven, sevenCards, tools?.[c.id])
+        return cardOf(c, size, seven, sevenCards, fill, tools?.[c.id])
       })}
       <AllClear cards={clear} lead={cards.find(c => c.notClear)?.notClear} />
     </div>

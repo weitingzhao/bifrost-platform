@@ -22,3 +22,23 @@ export function sevenRow(cards: CardSummary[]): string[] {
   const small = cards.filter(c => sizeOf(c) === 's')
   return cellsOf(cards) % 6 === 1 && small.length >= 7 ? small.slice(-7).map(c => c.id) : []
 }
+
+/** The cards that share the last row of the medium and small cards after the last hero or list, splitting its columns
+ *  between them: when they leave part of that row empty and no All clear row fills it (there is none, or it takes a row
+ *  of its own). CI line m_01M98NGYQ6, 12-07: rhythm under issues and merges alone in its row, four columns empty beside
+ *  it. Rows are counted in order, six columns, a wide medium card three. None when the seven small cards share a row. */
+export function fillRow(cards: CardSummary[]): string[] {
+  const clear = cards.some(c => sizeOf(c) === 'clear')
+  if (sevenRow(cards).length || (clear && clearSpan(cards) !== '1 / -1')) return []
+  const sized = cards.map(c => ({ c, size: sizeOf(c) })).filter(x => x.size !== 'clear')
+  const last = sized.map(x => x.size === 'hero' || x.size === 'list').lastIndexOf(true)
+  let row: CardSummary[] = []
+  let used = 0
+  for (const { c, size } of sized.slice(last + 1)) {
+    const w = size === 's' ? 1 : c.wide ? 3 : 2
+    if (used + w > 6) { row = []; used = 0 }
+    row.push(c)
+    used += w
+  }
+  return used > 0 && used < 6 ? row.map(c => c.id) : []
+}

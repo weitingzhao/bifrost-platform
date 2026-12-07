@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { linePlanBlock, type LedgerLine } from '../lineBlocks'
 import { parseBriefHash } from '../briefSpec'
 import { briefCards } from '../briefCards'
-import { clearSpan, sevenRow } from '../cards/cardLayout'
+import { clearSpan, fillRow, sevenRow } from '../cards/cardLayout'
 import { type CardSummary, sizeOf } from '../cards/cardTypes'
 import { headAsks, headParts } from '../headParts'
 import { UI_BLOCKS } from '../blockRegistry'
@@ -79,5 +79,18 @@ describe('All clear placement', () => {
     // Eight small cards: one row of six and two, All clear beside them.
     expect(clearSpan([...preset, card('s', { id: 's7' })])).toBe('span 4')
     expect(clearSpan([...preset.slice(0, 11), card('s'), card('s', { zero: true })])).toBe('1 / -1')
+  })
+
+  // 2026-12-07, CI line m_01M98NGYQ6: on the CI report rhythm sat under issues and merges stood alone in its row, four
+  // columns empty, because the rows grow with their cards and dense packing no longer lines them up.
+  it('splits the last row between the medium and small cards that leave part of it empty', () => {
+    const ci = [card('m', { id: 'conclusion', wide: true }), card('hero', { id: 'issues' }), card('hero', { id: 'stuck' }), card('m', { id: 'rhythm' }), card('m', { id: 'merges' }), card('s', { id: 'needs', zero: true })]
+    expect(fillRow(ci)).toEqual(['rhythm', 'merges'])
+    // Whole rows are left as they are, and so is a row All clear fills or the seven small cards share.
+    expect(fillRow([card('hero'), card('m', { id: 'a' }), card('m', { id: 'b' }), card('m', { id: 'c' })])).toEqual([])
+    expect(fillRow([card('hero'), card('m', { id: 'a' }), card('m', { id: 'b' }), card('m', { id: 'c' }), card('m', { id: 'd' })])).toEqual(['d'])
+    const preset = [card('hero'), card('list'), card('m'), card('m'), card('m'), ...Array.from({ length: 7 }, (_, i) => card('s', { id: `s${i}` }))]
+    expect(fillRow(preset)).toEqual([])
+    expect(fillRow([...preset, card('s', { id: 's7' }), card('s', { id: 'z', zero: true })])).toEqual([])
   })
 })
