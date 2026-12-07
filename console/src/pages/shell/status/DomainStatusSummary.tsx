@@ -11,6 +11,7 @@ import { DomainName } from '@/components/shell/DomainName'
 import { scrollAfterShell, useHashParam } from '@/lib/shell/useHashSection'
 import {
   fetchCatalogIndex,
+  fetchOverlap,
   fetchPackageUsers,
   fetchPool,
   LIGHTS,
@@ -225,6 +226,49 @@ function PackageUsersBlock() {
   )
 }
 
+/**
+ * Sessions against domains (GET /catalog/overlap, 8-4-cadence task 2026-12-07): how many sessions changed another
+ * domain's files in the last days and which domains several sessions changed, read when opened (the page's first
+ * reads stay status and index). Record only: nothing here blocks a commit.
+ */
+function SessionOverlapBlock() {
+  const [open, setOpen] = useState(false)
+  const q = useQuery({ queryKey: ['status', 'overlap'], queryFn: fetchOverlap, retry: false, staleTime: 300_000, enabled: open })
+  const o = q.data
+  const shared = (o?.domains ?? []).filter(d => d.sessions.length > 1).sort((a, b) => b.sessions.length - a.sessions.length || a.domain.localeCompare(b.domain))
+  return (
+    <details className="text-xs" onToggle={e => setOpen((e.currentTarget as HTMLDetailsElement).open)} aria-label="Session overlap">
+      <summary className="flex min-h-10 cursor-pointer items-center text-[13px] font-semibold text-foreground">Session overlap</summary>
+      {!open ? null : q.isLoading ? <ViewState kind="loading" title="Reading which sessions changed which domains…" rows={2} cols={4} />
+        : q.isError || o == null ? <StateRow kind="notwired" title="Session overlap could not be read: unknown." />
+        : (
+          <div className="flex flex-col gap-2" data-overlap-days={o.window.days}>
+            <p className="m-0" data-overlap-totals>
+              Last {o.window.days} days: {o.totals.sessions} sessions · {o.totals.sessions_crossing} changed another domain&apos;s files ({o.totals.out_of_domain_files} files) · {o.totals.domains_shared} domains changed by more than one session
+              {o.totals.sessions_unseated > 0 ? ` · ${o.totals.sessions_unseated} sessions with no seat not judged` : ''}
+              {o.totals.commits_unread > 0 ? ` · ${o.totals.commits_unread} of ${o.totals.commits} commits not read yet: the counts are still growing` : ''}
+            </p>
+            {shared.length > 0 ? (
+              <table className="w-full tabular-nums" data-phone="cards">
+                <thead><tr className="text-left text-muted-foreground"><th className="font-normal">Domain</th><th className="text-right font-normal">Sessions</th><th className="text-right font-normal">From outside</th><th className="text-right font-normal">Overlapping in time</th></tr></thead>
+                <tbody>
+                  {shared.map(d => (
+                    <tr key={d.domain} data-overlap-domain={d.domain} className="border-t border-[var(--table-rule)]">
+                      <td data-label="Domain"><DomainName id={d.domain} /></td>
+                      <td className="text-right" data-label="Sessions">{d.sessions.length}</td>
+                      <td className="text-right" data-label="From outside">{d.sessions.filter(u => !u.own).length}</td>
+                      <td className="text-right" data-label="Overlapping in time">{(d.overlaps ?? []).length}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </div>
+        )}
+    </details>
+  )
+}
+
 const gapOf = (c: ClassCheck) => (c.measured ? c.not_registered.length + c.not_live.length + (c.problems ?? []).length : -1)
 
 function Names({ label, names }: { label: string; names: readonly string[] }) {
@@ -360,7 +404,7 @@ function DomainRows({ s }: { s: DomainStatusResponse }) {
   }, [picked])
   const rows = [...s.domains].sort((a, b) => (RANK[b.overall] ?? 1) - (RANK[a.overall] ?? 1) || a.id.localeCompare(b.id))
   const counts = ['bad', 'problem', 'unknown', 'good'].map(v => [v, rows.filter(r => r.overall === v).length] as const).filter(([, n]) => n > 0)
-  const detail = <><Coverage s={s} /><References s={s} /><PackageUsersBlock /></>
+  const detail = <><Coverage s={s} /><References s={s} /><PackageUsersBlock /><SessionOverlapBlock /></>
   return (
     <>
       {asked != null && picked == null ? <StateRow kind="empty" title={`domain ${asked} is not on the map`} /> : null}
@@ -379,7 +423,7 @@ function DomainRows({ s }: { s: DomainStatusResponse }) {
         </>
       )}
       <GroupFold title="How to read the four lights">
-        <p className="m-0 max-w-[72ch] text-xs leading-5 text-muted-foreground">Four lights per domain, dots in this order: alive (ready replicas of its workloads on the map), interfaces (requests and 5xx to its contract routes in the last hour, or the last day when the hour has under 20; under 20 in a day is too few to judge), boundary (imports against the tiers in or out of it), fresh (the table and the cluster were scanned in the last three rounds). Overall is the worst light. Hollow is unknown: not measured, never counted as good. Map coverage: for every repository, the platform database and the cluster, total (counted from the tree) = on map (a row covers it) + off map (in the pool of what the map cannot perceive); a gap that is not 0 means the scan missed something and turns every fresh light bad. A tenant&apos;s repository is one entry: its inside is not looked at this round. Covered only by the front end&apos;s root group: directories no narrower group names, owned only because the root group catches everything (a new directory lands there). A compared class (node) lists what its registry misses (live, not registered) and what it holds that is not live. Rows covering nothing: rows of the place&apos;s table whose directory, file, workload or table is no longer there (removed but still registered). A place opens to its off-map entries (and, for the cluster and the database, how many are on the map only by a whole namespace&apos;s row). Cross-domain uses: who uses whom above the base; import rows count pairs of packages by production and by test code, unregistered the production pairs the used domain&apos;s contract does not name; event rows count the event types one domain publishes that the other consumes. Package users: for each Go package, the packages that use it by production imports, test imports and events (event stays empty while the bus registry names components, not packages).</p>
+        <p className="m-0 max-w-[72ch] text-xs leading-5 text-muted-foreground">Four lights per domain, dots in this order: alive (ready replicas of its workloads on the map), interfaces (requests and 5xx to its contract routes in the last hour, or the last day when the hour has under 20; under 20 in a day is too few to judge), boundary (imports against the tiers in or out of it), fresh (the table and the cluster were scanned in the last three rounds). Overall is the worst light. Hollow is unknown: not measured, never counted as good. Map coverage: for every repository, the platform database and the cluster, total (counted from the tree) = on map (a row covers it) + off map (in the pool of what the map cannot perceive); a gap that is not 0 means the scan missed something and turns every fresh light bad. A tenant&apos;s repository is one entry: its inside is not looked at this round. Covered only by the front end&apos;s root group: directories no narrower group names, owned only because the root group catches everything (a new directory lands there). A compared class (node) lists what its registry misses (live, not registered) and what it holds that is not live. Rows covering nothing: rows of the place&apos;s table whose directory, file, workload or table is no longer there (removed but still registered). A place opens to its off-map entries (and, for the cluster and the database, how many are on the map only by a whole namespace&apos;s row). Cross-domain uses: who uses whom above the base; import rows count pairs of packages by production and by test code, unregistered the production pairs the used domain&apos;s contract does not name; event rows count the event types one domain publishes that the other consumes. Package users: for each Go package, the packages that use it by production imports, test imports and events (event stays empty while the bus registry names components, not packages). Session overlap: for the last days, the sessions whose commits changed files of a domain their seat does not own, and per domain the sessions that changed it (from outside: not its owner&apos;s seat; overlapping in time: pairs whose first-to-last change spans cross); a session with no seat is not judged.</p>
       </GroupFold>
     </>
   )

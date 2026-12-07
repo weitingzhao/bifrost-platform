@@ -148,3 +148,26 @@ export async function fetchPackageUsers(): Promise<PackageUsersResponse> {
   if (v == null || !Array.isArray(v.packages)) throw new Error('package users: incomplete answer')
   return v
 }
+
+/** GET /catalog/overlap (through the engine): which sessions changed which domains' files in the last days. */
+export type OverlapTotals = {
+  commits: number
+  /** Commits whose files the platform has not read yet; the counts grow until it is 0. */
+  commits_unread: number
+  sessions: number
+  /** Sessions with no seat: their files are not judged in or out of a domain. */
+  sessions_unseated: number
+  sessions_crossing: number
+  out_of_domain_files: number
+  /** Domains more than one session changed in the window. */
+  domains_shared: number
+}
+export type OverlapDomainUser = { session: string; seat?: string; own: boolean; files: number; first_at: string; last_at: string }
+export type OverlapDomain = { domain: string; sessions: OverlapDomainUser[]; overlaps?: { a: string; b: string; from: string; to: string }[] }
+export type OverlapResponse = { read_at: string; window: { from: string; to: string; days: number }; rule?: string; totals: OverlapTotals; domains: OverlapDomain[]; notes?: string[] }
+
+export async function fetchOverlap(): Promise<OverlapResponse> {
+  const v = (await catalogRead('overlap')) as OverlapResponse
+  if (v == null || v.totals == null || !Array.isArray(v.domains)) throw new Error('session overlap: incomplete answer')
+  return v
+}

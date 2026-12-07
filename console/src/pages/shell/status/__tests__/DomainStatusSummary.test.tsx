@@ -159,6 +159,53 @@ describe('DomainStatusSummary', () => {
     expect(rows).toEqual(['api/internal/b', 'api/internal/a'])
     expect(container.querySelector('[data-package="api/internal/b"]')!.textContent).toContain('lineage, plan')
   })
+
+  // 2026-12-07, 8-4-cadence task m_01M98T5922: the sessions that changed another domain's files and the domains
+  // several sessions changed, on the Domains block; read when opened, and a failed read says unknown, not 0.
+  it('reads the session overlap when opened, shared domains first, and says unknown when it cannot be read', async () => {
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    let overlapUp = true
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      const u = String(url)
+      if (u.includes('/catalog/index')) return json({ classes: [] })
+      if (u.includes('/catalog/overlap')) return overlapUp ? json({
+        read_at: '2026-12-07T18:30:00Z', window: { from: '2026-11-30T18:30:00Z', to: '2026-12-07T18:30:00Z', days: 7 },
+        totals: { commits: 20, commits_unread: 5, sessions: 3, sessions_unseated: 1, sessions_crossing: 2, out_of_domain_files: 9, domains_shared: 2 },
+        sessions: [],
+        domains: [
+          { domain: 'plan', sessions: [{ session: 's1', seat: '1-plan', own: true, files: 3, first_at: '', last_at: '' }] },
+          { domain: 'lineage', sessions: [{ session: 's1', own: false, files: 1, first_at: '', last_at: '' }, { session: 's2', own: true, files: 2, first_at: '', last_at: '' }] },
+          { domain: 'foundation', sessions: [{ session: 's1', own: false, files: 1, first_at: '', last_at: '' }, { session: 's2', own: false, files: 2, first_at: '', last_at: '' }, { session: 's3', own: true, files: 4, first_at: '', last_at: '' }], overlaps: [{ a: 's1', b: 's3', from: '', to: '' }] },
+        ],
+      }) : new Response('{"error":"down"}', { status: 502 })
+      return json({ version: 1, domains: [row('plan', 'good')] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { container, unmount } = mount()
+    await waitFor(() => expect(container.querySelector('[aria-label="Session overlap"]')).toBeTruthy())
+    expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/catalog/overlap'))).toBe(false)
+    const open = () => {
+      const block = container.querySelector('[aria-label="Session overlap"]') as HTMLDetailsElement
+      block.open = true
+      fireEvent(block, new Event('toggle'))
+    }
+    open()
+    await waitFor(() => expect(container.querySelector('[data-overlap-totals]')).toBeTruthy())
+    const totals = container.querySelector('[data-overlap-totals]')!.textContent!
+    expect(totals).toContain('Last 7 days: 3 sessions · 2 changed another domain\'s files (9 files) · 2 domains changed by more than one session')
+    expect(totals).toContain('1 sessions with no seat not judged')
+    expect(totals).toContain('5 of 20 commits not read yet')
+    expect([...container.querySelectorAll('[data-overlap-domain]')].map(e => e.getAttribute('data-overlap-domain'))).toEqual(['foundation', 'lineage'])
+    expect(container.querySelector('[data-overlap-domain="foundation"]')!.textContent).toMatch(/3.*2.*1/)
+    unmount()
+    overlapUp = false
+    const again = mount()
+    await waitFor(() => expect(again.container.querySelector('[aria-label="Session overlap"]')).toBeTruthy())
+    const block = again.container.querySelector('[aria-label="Session overlap"]') as HTMLDetailsElement
+    block.open = true
+    fireEvent(block, new Event('toggle'))
+    await waitFor(() => expect(again.container.textContent).toContain('Session overlap could not be read: unknown.'))
+  })
 })
 
 
