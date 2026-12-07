@@ -42,6 +42,10 @@ type Routes struct {
 	Evidence Evidence
 	// Debt reads the lines' technical debt (debt.go).
 	Debt Debt
+	// recorded stands in for agentrt.ledger_delivery and rows for the
+	// ledger's events when set (a snapshot's replay, snapshot.go).
+	recorded map[string]recordedRow
+	rows     []eventlog.Row
 }
 
 // LineView is one line on the all-lines page: its goal, its open items
@@ -593,12 +597,13 @@ const recentDone = 5
 func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Version, []Commit, error) {
 	var latest map[string]Version
 	var all map[string][]Version
-	err := eventlog.InTx(ctx, rt.Host.DB(), func(tx pgx.Tx) error {
+	if rt.rows != nil {
+		latest, all = fold(rt.rows)
+	} else if err := eventlog.InTx(ctx, rt.Host.DB(), func(tx pgx.Tx) error {
 		var err error
 		latest, all, err = readAll(ctx, tx)
 		return err
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, nil, nil, err
 	}
 	pageVersions(ctx, all)

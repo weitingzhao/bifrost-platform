@@ -24,6 +24,7 @@ import {
   reportLocalMemoryCounts,
   getLedger,
   getLedgerDebt,
+  saveLedgerSnapshot,
   getLedgerEntry,
   type RuntimeDeps,
 } from './runtimeTools.js'
@@ -485,6 +486,28 @@ describe('ledger reads', () => {
     await getLedgerDebt({}, d)
     assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/debt?entries=true',
       '/api/v1/agentrt/ledger/debt?line=5-approvals', '/api/v1/agentrt/ledger/debt'])
+  })
+  // 5-approvals/I38 (2026-12-06): the snapshot goes to a file in its folder; the answer is its path and counts.
+  it('save_ledger_snapshot writes the snapshot under its folder and answers counts', async () => {
+    const { d, calls } = deps()
+    const snap = { format: 1, taken_at: '2026-12-07T02:30:00.5Z', rows: [{}, {}], items: { 'l/I1': { delivered: true }, 'l/I2': { unread: true } }, commits: { v: null } }
+    d.get = async (p) => { calls.push({ kind: 'get', path: p }); return snap }
+    const written: { file: string; data: string }[] = []
+    d.writeFile = (file, data) => { written.push({ file, data }) }
+    const out = await saveLedgerSnapshot(d, '/snaps') as Record<string, unknown>
+    assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/snapshot'])
+    assert.equal(written.length, 1)
+    assert.equal(written[0].file, '/snaps/ledger-snapshot-20261207T0230005Z.json')
+    assert.deepEqual(JSON.parse(written[0].data), snap)
+    assert.equal(out.path, '/snaps/ledger-snapshot-20261207T0230005Z.json')
+    assert.equal(out.items, 2)
+    assert.equal(out.delivered, 1)
+    assert.equal(out.unread, 1)
+    // Negative control: an answer that is not a snapshot writes nothing.
+    d.get = async () => ({ error: 'forbidden' })
+    const bad = await saveLedgerSnapshot(d, '/snaps') as Record<string, unknown>
+    assert.equal(bad.error, 'not a snapshot')
+    assert.equal(written.length, 1)
   })
   it('get_ledger_entry with a line id says how to read the line', async () => {
     const { d, calls } = deps()

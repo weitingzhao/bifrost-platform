@@ -125,6 +125,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'get_law_brief',
   'get_ledger_entry',
   'get_ledger_debt',
+  'save_ledger_snapshot',
   'put_ledger_entry',
   'get_memories',
   'get_memory_readings',

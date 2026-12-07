@@ -26,6 +26,8 @@ export interface RuntimeDeps {
   send: (method: 'POST' | 'PUT', path: string, body: unknown) => Promise<unknown>
   upload: (path: string, body: string | Uint8Array, contentType: string, headers: Record<string, string>) => Promise<unknown>
   readFile?: (file: string) => Buffer
+  /** Writes a file the tool saves for the caller (save_ledger_snapshot), creating its folder. */
+  writeFile?: (file: string, data: string) => void
   session: () => string
   fellBack: () => boolean
 }
@@ -37,6 +39,10 @@ export function defaultRuntimeDeps(): RuntimeDeps {
     send: (method, path, body) => platformSend(method, path, body),
     upload: (path, body, contentType, headers) => platformUpload(path, body, contentType, headers),
     readFile: (file) => fs.readFileSync(file),
+    writeFile: (file, data) => {
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, data, { mode: 0o644 })
+    },
     session: () => bifrostSessionId(),
     fellBack: () => sessionFellBack(),
   }
@@ -607,6 +613,33 @@ export async function getLedgerDebt(input: { line?: string; entries?: boolean },
   const q = input.line ? `?line=${encodeURIComponent(input.line)}` : input.entries ? '?entries=true' : ''
   return note(await d.get(`${BASE}/ledger/debt${q}`))
 }
+/** Where save_ledger_snapshot writes: one folder under the home directory, a file per snapshot. */
+export const LEDGER_SNAPSHOT_DIR = path.join(process.env.HOME ?? '/tmp', '.bifrost', 'ledger-snapshots')
+
+/**
+ * GET /ledger/snapshot saved to a file (5-approvals/I38): every outside read one computation of all the
+ * lines' pages made, and what it gave each item, for cmd/ledgerdiff to compute again with another build.
+ * The file goes to LEDGER_SNAPSHOT_DIR only, named by when it was taken; the answer is its path and
+ * counts, never the snapshot (it runs to megabytes).
+ */
+export async function saveLedgerSnapshot(d: RuntimeDeps = defaultRuntimeDeps(), dir = LEDGER_SNAPSHOT_DIR): Promise<unknown> {
+  const body = await d.get(`${BASE}/ledger/snapshot`)
+  const s = body as { format?: number; taken_at?: string; items?: Record<string, { delivered?: boolean; unread?: boolean }>; rows?: unknown[]; commits?: { err?: string } }
+  if (s == null || typeof s !== 'object' || typeof s.taken_at !== 'string' || s.items == null) return { error: 'not a snapshot', body }
+  if (!d.writeFile) return { error: 'this server cannot write files' }
+  const file = path.join(dir, `ledger-snapshot-${s.taken_at.replace(/[^0-9TZ]/g, '')}.json`)
+  const text = JSON.stringify(body)
+  d.writeFile(file, text)
+  const items = Object.values(s.items)
+  return {
+    path: file, bytes: Buffer.byteLength(text), format: s.format, taken_at: s.taken_at,
+    rows: s.rows?.length ?? 0, items: items.length,
+    delivered: items.filter((i) => i.delivered).length, unread: items.filter((i) => i.unread).length,
+    ...(s.commits?.err ? { commits_not_read: s.commits.err } : {}),
+    next: `cd bifrost-platform/api && go run ./cmd/ledgerdiff -snapshot ${file}  (add -cold for the first minute after a restart)`,
+  }
+}
+
 /** PUT /ledger/entry: the caller's line's entry as its next version (its state is computed, never written). */
 export async function putLedgerEntry(input: Record<string, unknown>, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   const refused = refuseWrite(d)

@@ -272,6 +272,8 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/ledger/north-star", ledgers.HandleNorthStar)
 		r.With(read, cfg).Get("/ledger/entry", ledgers.HandleEntry)
 		r.With(read, cfg).Get("/ledger/debt", ledgers.HandleDebt)
+		// Every outside read of one computation of all the lines, to compute them again with another build (5-approvals/I38).
+		r.With(read, cfg).Get("/ledger/snapshot", ledgers.HandleSnapshot)
 		r.With(propose, cfg).Put("/ledger/entry", ledgers.HandlePut)
 		r.With(upload, cfg).Put("/artifacts/{id}", records.HandlePutArtifact)
 		r.With(read, cfg).Get("/artifacts", records.HandleSearchArtifacts)

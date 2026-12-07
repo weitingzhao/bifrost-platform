@@ -34,6 +34,9 @@ const recordedKey = "ledger:recorded"
 // recordedDeliveries is every row, read once a page; nil when the table is
 // not read (no page memo, no database, or no table yet).
 func (rt Routes) recordedDeliveries(ctx context.Context) map[string]recordedRow {
+	if rt.recorded != nil {
+		return rt.recorded
+	}
 	if rt.Host == nil {
 		return nil
 	}
@@ -114,7 +117,7 @@ func (rt Routes) recordedFor(ctx context.Context, id string) (*Delivery, bool) {
 func (rt Routes) record(ctx context.Context, e Entry, d *Delivery) {
 	rows := rt.recordedDeliveries(ctx)
 	at := newestAt(ctx, e.ID)
-	if rows == nil || d == nil || at.IsZero() {
+	if rows == nil || d == nil || at.IsZero() || rt.Host == nil {
 		return
 	}
 	if r, ok := rows[e.ID]; ok && r.VersionAt.Equal(at) && sameDelivery(r.Delivery, *d) {

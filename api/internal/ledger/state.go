@@ -90,6 +90,12 @@ type Evidence struct {
 	ReleaseStep func(ctx context.Context, repo, sha string) (string, error)
 	// Now is the clock (nil: time.Now).
 	Now func() time.Time
+	// Raw is the commits before the gitops reach with the apply runs it
+	// reads, and Reach the reach: Commits is Raw with Reach applied. Both are
+	// optional; a snapshot keeps them so another build applies its own reach
+	// to the same reads (snapshot.go).
+	Raw   func(ctx context.Context) ([]Commit, []ManifestApply, error)
+	Reach *GitopsReach
 }
 
 // RequestState is an approval card's or a question's state as an item's

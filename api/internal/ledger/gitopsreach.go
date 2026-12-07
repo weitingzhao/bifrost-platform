@@ -672,3 +672,86 @@ func (g *GitopsReach) ApplyWith(ctx context.Context, commits []Commit, applies [
 		}
 	})
 }
+
+// ReachState is a reach's caches and applications as one read saw them, for
+// a snapshot (snapshot.go): lists and bases by their cache keys, ancestry by
+// repo@older@newer, runs by repository. Files and Running say whether the
+// reach had those readers.
+type ReachState struct {
+	Apps    []SyncedApp            `json:"apps"`
+	Lists   map[string]ReachList   `json:"lists"`
+	Bases   map[string]ReachList   `json:"bases"`
+	Anc     map[string]bool        `json:"anc"`
+	Runs    map[string]ProdRunning `json:"runs"`
+	Files   bool                   `json:"files"`
+	Running bool                   `json:"running"`
+}
+
+// ReachList is a cached list (commits) or kustomization's dirs (Dirs) as
+// read at Rev.
+type ReachList struct {
+	Rev     string              `json:"rev"`
+	Commits map[string][]string `json:"commits,omitempty"`
+	Dirs    []string            `json:"dirs,omitempty"`
+}
+
+// Export is the reach's applications now and its caches.
+func (g *GitopsReach) Export(ctx context.Context) ReachState {
+	s := ReachState{Lists: map[string]ReachList{}, Bases: map[string]ReachList{}, Anc: map[string]bool{}, Runs: map[string]ProdRunning{}}
+	if g == nil {
+		return s
+	}
+	if g.apps != nil {
+		actx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		s.Apps = g.apps(actx)
+		cancel()
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for k, l := range g.lists {
+		s.Lists[k] = ReachList{Rev: l.rev, Commits: l.commits}
+	}
+	for k, b := range g.bases {
+		s.Bases[k] = ReachList{Rev: b.rev, Dirs: b.dirs}
+	}
+	for k, v := range g.anc {
+		s.Anc[k] = v
+	}
+	for k, r := range g.runs {
+		s.Runs[k] = r.ProdRunning
+	}
+	s.Files, s.Running = g.file != nil, g.running != nil
+	return s
+}
+
+// ReachFrom is a reach that answers from a ReachState and reads nothing
+// more: a read its caches lack stays missing (the commit reads not read).
+// A nil state is a reach with no application (nothing applied).
+func ReachFrom(s *ReachState) *GitopsReach {
+	if s == nil {
+		return nil
+	}
+	apps := s.Apps
+	g := NewGitopsReach(func(context.Context) []SyncedApp { return apps }, nil, nil)
+	for k, l := range s.Lists {
+		g.lists[k] = pathList{rev: l.Rev, commits: l.Commits}
+	}
+	for k, b := range s.Bases {
+		g.bases[k] = appBases{rev: b.Rev, dirs: b.Dirs}
+	}
+	for k, v := range s.Anc {
+		g.anc[k] = v
+	}
+	if s.Files {
+		g.file = func(context.Context, string, string, string) (string, bool, error) {
+			return "", false, errNotInSnapshot
+		}
+	}
+	if s.Running {
+		g.running = func(context.Context, string) (ProdRunning, error) { return ProdRunning{}, errNotInSnapshot }
+		for k, r := range s.Runs {
+			g.runs[k] = runningRead{ProdRunning: r, readAt: time.Now()}
+		}
+	}
+	return g
+}

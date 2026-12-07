@@ -351,85 +351,95 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			return ownerassembly.LedgerProdRunning{}, nil
 		})
 	}
+	// Every commit the lineage keeps (an item may name one made without its
+	// trailer), with its first PROD release and, for a manifest that takes
+	// effect by apply_manifest, the direct apply of its plan that succeeded
+	// (apply run apply-plan-<sha8>-…; the action record), before the gitops
+	// reach; with the apply runs the reach reads.
+	raw := func(ctx context.Context) ([]ownerassembly.LedgerCommit, []ownerassembly.LedgerManifestApply, error) {
+		if s.lineage == nil {
+			return nil, nil, nil
+		}
+		applied := map[string]actionrecord.Record{}
+		var applies []ownerassembly.LedgerManifestApply
+		if db := s.recordDB(); db != nil {
+			recs, _, err := actionrecord.List(ctx, db, actionrecord.Filter{Action: "apply_manifest", Since: time.Now().AddDate(0, 0, -90), Limit: 1000})
+			if err != nil {
+				// Without the applies every applied manifest would read
+				// "not on PROD": the page reads them not read instead.
+				return nil, nil, fmt.Errorf("the apply records were not read: %w", err)
+			}
+			for _, r := range recs {
+				run, ok := strings.CutPrefix(r.CheckResult, "apply run apply-plan-")
+				run, okEnd := strings.CutSuffix(run, " succeeded")
+				parts := strings.Split(run, "-")
+				sha := parts[0]
+				if ok && okEnd && r.Outcome == actionrecord.OutcomeDone && len(sha) >= 7 {
+					if prev, seen := applied[sha]; !seen || r.At.Before(prev.At) {
+						applied[sha] = r
+					}
+					// apply-plan-<sha8>-<plan unix>-<apply unix>; the target
+					// is "<path> · <n> objects".
+					a := ownerassembly.LedgerManifestApply{Rev: sha, At: r.At, Run: "apply-plan-" + run}
+					a.Path, _, _ = strings.Cut(r.Target, " · ")
+					a.PlanAt = r.At
+					if len(parts) >= 2 {
+						if sec, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+							a.PlanAt = time.Unix(sec, 0).UTC()
+						}
+					}
+					applies = append(applies, a)
+				}
+			}
+		}
+		kept, built := s.lineage.CachedCommits(90)
+		if !built {
+			return nil, nil, errLineageBuilding
+		}
+		// A build that missed a repository's main or every release record
+		// would count those items undelivered: the page reads them not
+		// read instead (lineage.Handler.Unread).
+		if why := s.lineage.Unread(90); why != "" {
+			return nil, nil, fmt.Errorf("the commit lineage was not read whole: %s", why)
+		}
+		// A repository with no STG release among the kept commits reaches
+		// STG without a release record (engine, infra manifests): its
+		// commits' STG is not read (ledger.Stages.STGUnread).
+		stgRead := map[string]bool{}
+		for _, c := range kept {
+			for _, reach := range c.Reached {
+				if reach.Env == "stg" {
+					stgRead[c.Repo] = true
+				}
+			}
+		}
+		var out []ownerassembly.LedgerCommit
+		for _, c := range kept {
+			lc := ownerassembly.LedgerCommit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, ChangeID: c.ChangeID, LandedSHA: c.LandedSHA, Subject: c.Subject, MainUnread: c.MainUnread, StgUnread: !stgRead[c.Repo]}
+			for _, reach := range c.Reached {
+				if reach.Env == "prod" && (lc.ProdAt.IsZero() || reach.At.Before(lc.ProdAt)) {
+					lc.ProdAt = reach.At
+				}
+				if reach.Env == "stg" && (lc.StgAt.IsZero() || reach.At.Before(lc.StgAt)) {
+					lc.StgAt = reach.At
+				}
+			}
+			for sha, r := range applied {
+				if c.Landed && strings.HasPrefix(c.SHA, sha) {
+					lc.AppliedAt, lc.ApplyRun = r.At, strings.TrimSuffix(strings.TrimPrefix(r.CheckResult, "apply run "), " succeeded")
+				}
+			}
+			out = append(out, lc)
+		}
+		return out, applies, nil
+	}
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
-		// Every commit the lineage keeps (an item may name one made without
-		// its trailer), with its first PROD release and, for a manifest that
-		// takes effect by apply_manifest, the direct apply of its plan that
-		// succeeded (apply run apply-plan-<sha8>-…; the action record).
+		Raw:   raw,
+		Reach: reach,
 		Commits: func(ctx context.Context) ([]ownerassembly.LedgerCommit, error) {
-			if s.lineage == nil {
-				return nil, nil
-			}
-			applied := map[string]actionrecord.Record{}
-			var applies []ownerassembly.LedgerManifestApply
-			if db := s.recordDB(); db != nil {
-				recs, _, err := actionrecord.List(ctx, db, actionrecord.Filter{Action: "apply_manifest", Since: time.Now().AddDate(0, 0, -90), Limit: 1000})
-				if err != nil {
-					// Without the applies every applied manifest would read
-					// "not on PROD": the page reads them not read instead.
-					return nil, fmt.Errorf("the apply records were not read: %w", err)
-				}
-				for _, r := range recs {
-					run, ok := strings.CutPrefix(r.CheckResult, "apply run apply-plan-")
-					run, okEnd := strings.CutSuffix(run, " succeeded")
-					parts := strings.Split(run, "-")
-					sha := parts[0]
-					if ok && okEnd && r.Outcome == actionrecord.OutcomeDone && len(sha) >= 7 {
-						if prev, seen := applied[sha]; !seen || r.At.Before(prev.At) {
-							applied[sha] = r
-						}
-						// apply-plan-<sha8>-<plan unix>-<apply unix>; the target
-						// is "<path> · <n> objects".
-						a := ownerassembly.LedgerManifestApply{Rev: sha, At: r.At, Run: "apply-plan-" + run}
-						a.Path, _, _ = strings.Cut(r.Target, " · ")
-						a.PlanAt = r.At
-						if len(parts) >= 2 {
-							if sec, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
-								a.PlanAt = time.Unix(sec, 0).UTC()
-							}
-						}
-						applies = append(applies, a)
-					}
-				}
-			}
-			kept, built := s.lineage.CachedCommits(90)
-			if !built {
-				return nil, errLineageBuilding
-			}
-			// A build that missed a repository's main or every release record
-			// would count those items undelivered: the page reads them not
-			// read instead (lineage.Handler.Unread).
-			if why := s.lineage.Unread(90); why != "" {
-				return nil, fmt.Errorf("the commit lineage was not read whole: %s", why)
-			}
-			// A repository with no STG release among the kept commits reaches
-			// STG without a release record (engine, infra manifests): its
-			// commits' STG is not read (ledger.Stages.STGUnread).
-			stgRead := map[string]bool{}
-			for _, c := range kept {
-				for _, reach := range c.Reached {
-					if reach.Env == "stg" {
-						stgRead[c.Repo] = true
-					}
-				}
-			}
-			var out []ownerassembly.LedgerCommit
-			for _, c := range kept {
-				lc := ownerassembly.LedgerCommit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, ChangeID: c.ChangeID, LandedSHA: c.LandedSHA, Subject: c.Subject, MainUnread: c.MainUnread, StgUnread: !stgRead[c.Repo]}
-				for _, reach := range c.Reached {
-					if reach.Env == "prod" && (lc.ProdAt.IsZero() || reach.At.Before(lc.ProdAt)) {
-						lc.ProdAt = reach.At
-					}
-					if reach.Env == "stg" && (lc.StgAt.IsZero() || reach.At.Before(lc.StgAt)) {
-						lc.StgAt = reach.At
-					}
-				}
-				for sha, r := range applied {
-					if c.Landed && strings.HasPrefix(c.SHA, sha) {
-						lc.AppliedAt, lc.ApplyRun = r.At, strings.TrimSuffix(strings.TrimPrefix(r.CheckResult, "apply run "), " succeeded")
-					}
-				}
-				out = append(out, lc)
+			out, applies, err := raw(ctx)
+			if err != nil {
+				return nil, err
 			}
 			// Engine commits and infra manifests reach PROD without a
 			// release record (ledger.GitopsReach).
