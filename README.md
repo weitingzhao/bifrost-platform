@@ -36,8 +36,16 @@ cd console && npm install && cd ..
 A page change is checked on this machine against PROD's real ledger and readings, at 1280, 768 and 390, before it goes
 to main; PROD is left only to confirm (10-cockpit/I45).
 
+From a clean checkout (a worktree of your own; console/ resolves `@bifrost/ui` from `../bifrost-ui` beside the platform
+checkout, so an older one there draws the page wrong or not at all):
+
 ```bash
-cd console && npm run dev:prod-read        # http://127.0.0.1:5190, /api /engine /health proxied to https://ops.bifrost.lan
+# beside your platform checkout: bifrost-ui at the commit bifrost.units.yaml pins, built
+git clone <gitea>/bifrost/bifrost-ui.git ../bifrost-ui          # once; use your own copy, not the shared one
+PIN=$(sed -n 's/^ *bifrost-ui: {commit: \([0-9a-f]*\).*/\1/p' bifrost.units.yaml)
+(cd ../bifrost-ui && git fetch && git checkout "$PIN" && npm ci && npm run build)
+cd console && npm ci                       # its own node_modules: a link to the shared checkout's has an older @bifrost/ui
+npm run dev:prod-read                      # says whether ../bifrost-ui is at the pin when it starts
 # another origin or port: PROD_READ_TARGET=https://… PLATFORM_CONSOLE_PORT=5191 npm run dev:prod-read
 ```
 
@@ -47,6 +55,9 @@ cd console && npm run dev:prod-read        # http://127.0.0.1:5190, /api /engine
   a PROD token of role **viewer**, kept outside every repository (the Owner issues it; CORE-1). Without it, the page's
   own sign-in goes through as it is; signed in to nobody, the ledger answers 401 and the page says so.
 - Run it from your own worktree, on its own port; leave bdev's `platform-console` (:5180) as it is.
+- With no sign-in at hand (an Agent): `LEDGER_SNAPSHOT_TARGET=http://127.0.0.1:<port>` answers the ledger's two reads
+  (ledger-line, ledger-lines) from 5-approvals' `ledgerdiff -serve` PROD snapshot, no token; the page's delivery
+  numbers, item table and undelivered list rest on those two alone, and every other block says not read.
 - In a delivery, write two lines: what was confirmed locally against PROD, and what is left to confirm on PROD.
 
 With the trade dev stack running (`cd ../bifrost-trade-infra && make dev`), the matrix should show green reachability for local nginx + APIs.
