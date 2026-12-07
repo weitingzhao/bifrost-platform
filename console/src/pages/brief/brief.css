@@ -66,6 +66,9 @@
 /* A phone: every brief cell and heading may fold at a space, so a narrow column grows down rather than over its
    neighbour (design review 2026-12-04, 390px: "not read here" over "not measured", a signal over its count). */
 .brief td, .brief th { white-space: normal; overflow-wrap: normal; }
+/* The table pattern's head cell is nowrap at a higher specificity ([data-sr-table] > thead > tr > th) than the rule above,
+   so long heads ran into each other (8-5-ci-brief 2026-12-07, 1280px, ci-rhythm: "COMMIT MAIN→PROD P50" over "NOT ON PROD YET"). */
+.brief [data-sr-table] > thead > tr > th { white-space: normal; }
 .brief th { padding-inline-end: 8px; }
 .brief [data-block='services-gaps'] th:first-child, .brief [data-block='services-gaps'] td:first-child { width: 70%; }
 .brief [data-block='services'] th:first-child, .brief [data-block='services'] td:first-child { width: 25%; }
