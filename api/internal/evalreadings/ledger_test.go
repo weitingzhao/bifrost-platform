@@ -115,6 +115,11 @@ func TestLedgerReadingsFromRows(t *testing.T) {
 	if got["prod_deploys"].Labels["bifrost-platform"] != "3" {
 		t.Errorf("per-repo label: %+v", got["prod_deploys"].Labels)
 	}
+	// I39: the stg deploy the prod reading leaves out is stg's own.
+	check("stg_deploys", 1, 1)
+	if r, ok := got["main_to_stg_p50_seconds"]; !ok || r.Status != StatusTooFew {
+		t.Errorf("main to stg: %+v", r)
+	}
 }
 
 // 2026-11-20, the metrics line: how often the Owner's phone was pushed about a

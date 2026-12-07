@@ -158,6 +158,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	out = append(out, deliveryReading(runs, w))
 	t.mark("deliveryReading")
 	out = append(out, landReadings(runs, w)...)
+	out = append(out, readyReadings(runs, w)...)
 	t.mark("landReadings")
 	if runsStep(ctx, "line_ci") {
 		out = append(out, s.lineCIReadings(ctx, runs, w)...)
@@ -638,40 +639,16 @@ func (s ledgerSource) privilegeReading(w Window) (Reading, error) {
 // looked for; a commit older than that is not timed.
 const mainLookback = 30 * 24 * time.Hour
 
-// deployReadings: successful prod deploys, and for each deployed commit the
-// time from reaching main to its first prod deploy. Only the commit a deploy
-// names is timed (the commits it carries along are not traced through git
-// ancestry in version 1).
+// deployReadings: successful deploys per environment (prod_deploys,
+// stg_deploys), and for each deployed commit the time from reaching main to
+// its first deploy there (main_to_prod_p50_seconds, main_to_stg_p50_seconds).
+// Only the commit a deploy names is timed (the commits it carries along are
+// not traced through git ancestry in version 1).
 func (s ledgerSource) deployReadings(w Window) ([]Reading, error) {
 	rows, err := s.ofType("release.deploy.finished", w.From, w.To)
 	if err != nil {
 		return nil, fmt.Errorf("release.deploy.finished: %w", err)
 	}
-	type key struct{ repo, sha string }
-	firstDeploy := map[key]time.Time{}
-	byRepo := map[string]int{}
-	total := 0
-	for _, r := range rows {
-		b := r.Body
-		if str(b, "env") != "prod" || str(b, "change") != "succeeded" {
-			continue
-		}
-		total++
-		byRepo[str(b, "repo")]++
-		k := key{str(b, "repo"), str(b, "sha")}
-		if t, ok := firstDeploy[k]; !ok || r.At.Before(t) {
-			firstDeploy[k] = r.At
-		}
-	}
-	src := "event ledger release.deploy.finished env=prod change=succeeded"
-	labels := map[string]string{}
-	for repo, n := range byRepo {
-		labels[repo] = fmt.Sprint(n)
-	}
-	deploys := finish(Reading{Name: "prod_deploys", Value: count(total), Unit: "count", Samples: total, Labels: labels, Window: w,
-		Definition: def(src, "successful prod deploys finished in window; labels give the count per repository")}, false)
-	measuredZero(&deploys)
-
 	mains, err := s.ofType("git.main.advanced", w.From.Add(-mainLookback), w.To)
 	if err != nil {
 		return nil, fmt.Errorf("git.main.advanced: %w", err)
@@ -682,8 +659,43 @@ func (s ledgerSource) deployReadings(w Window) ([]Reading, error) {
 	if err != nil {
 		return nil, fmt.Errorf("release.deploy.finished before the window: %w", err)
 	}
+	var out []Reading
+	for _, env := range []string{"prod", "stg"} {
+		out = append(out, envDeployReadings(env, rows, earlier, mains, w)...)
+	}
+	return append(out, mainAdvanceReadings(mains, w)...), nil
+}
+
+// envDeployReadings is deployReadings for one environment: <env>_deploys and
+// main_to_<env>_p50_seconds.
+func envDeployReadings(env string, rows, earlier, mains []eventlog.Row, w Window) []Reading {
+	type key struct{ repo, sha string }
+	firstDeploy := map[key]time.Time{}
+	byRepo := map[string]int{}
+	total := 0
+	for _, r := range rows {
+		b := r.Body
+		if str(b, "env") != env || str(b, "change") != "succeeded" {
+			continue
+		}
+		total++
+		byRepo[str(b, "repo")]++
+		k := key{str(b, "repo"), str(b, "sha")}
+		if t, ok := firstDeploy[k]; !ok || r.At.Before(t) {
+			firstDeploy[k] = r.At
+		}
+	}
+	src := "event ledger release.deploy.finished env=" + env + " change=succeeded"
+	labels := map[string]string{}
+	for repo, n := range byRepo {
+		labels[repo] = fmt.Sprint(n)
+	}
+	deploys := finish(Reading{Name: env + "_deploys", Value: count(total), Unit: "count", Samples: total, Labels: labels, Window: w,
+		Definition: def(src, "successful "+env+" deploys finished in window; labels give the count per repository")}, false)
+	measuredZero(&deploys)
+
 	for _, r := range earlier {
-		if str(r.Body, "env") == "prod" && str(r.Body, "change") == "succeeded" && r.At.Before(w.From) {
+		if str(r.Body, "env") == env && str(r.Body, "change") == "succeeded" && r.At.Before(w.From) {
 			delete(firstDeploy, key{str(r.Body, "repo"), str(r.Body, "sha")})
 		}
 	}
@@ -707,10 +719,10 @@ func (s ledgerSource) deployReadings(w Window) ([]Reading, error) {
 	if notOnMain > 0 {
 		note += fmt.Sprintf("; %d deployed commits were not seen reaching main in the 30 days before and are left out", notOnMain)
 	}
-	lead := finish(Reading{Name: "main_to_prod_p50_seconds", Value: median(leads), Unit: "seconds", Samples: len(leads), Window: w,
-		Definition: def("event ledger git.main.advanced and "+src, "median of (first prod deploy of a commit) - (commit reached main), deployed commits only, main looked up 30 days back"),
+	lead := finish(Reading{Name: "main_to_" + env + "_p50_seconds", Value: median(leads), Unit: "seconds", Samples: len(leads), Window: w,
+		Definition: def("event ledger git.main.advanced and "+src, "median of (first "+env+" deploy of a commit) - (commit reached main), deployed commits only, main looked up 30 days back"),
 		Note:       note}, true)
-	return append([]Reading{deploys, lead}, mainAdvanceReadings(mains, w)...), nil
+	return []Reading{deploys, lead}
 }
 
 // mainAdvanceReadings: how often main moved in the window, a row per
