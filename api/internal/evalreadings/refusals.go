@@ -25,6 +25,22 @@ const refusalType = "wall.request.refused"
 // lawUnknown is the law of a refusal whose wall the map does not declare.
 const lawUnknown = "unknown"
 
+// lawNotAWall is the law of a block that no wall stands for: nothing stopped
+// anyone, so there is no law to name and no declaration owed (1-plan/I15,
+// decided 2026-12-06, letter m_01M9746K9Y). Counted apart from unknown.
+const lawNotAWall = "not_a_wall"
+
+// notAWall are the block labels that are no wall, each with why.
+var notAWall = map[string]string{
+	// The same Change-Id pushed again lands by the newer run.
+	"land_refused:superseded": "a newer run of the same change lands it",
+	// The pull request was closed; nothing judged the change.
+	"land_refused:pull-request-closed": "the pull request was closed",
+	// CI faults, counted by the CI line's failure readings (ci_failures).
+	"ci_red:reason:PipelineRunTimeout": "the CI run timed out: a CI fault",
+	"ci_red:unrecorded":                "the CI run left no failed task: a CI fault",
+}
+
 var lawIDRe = regexp.MustCompile(`^(?:LAW|CORE|ZONE|RULE)-[0-9]+`)
 
 type refusal struct {
@@ -132,10 +148,15 @@ func (m lawMap) wallOf(kind, label string) string {
 	return m.blocksAs[kind+":"+label]
 }
 
-// lawOf is the law of the wall a block stands for, lawUnknown when none.
+// lawOf is the law of the wall a block stands for; lawNotAWall for a label
+// notAWall lists and no wall claims; lawUnknown otherwise.
 func (m lawMap) lawOf(kind, label string) string {
-	if l := m.laws[m.wallOf(kind, label)]; l != "" {
+	wall := m.wallOf(kind, label)
+	if l := m.laws[wall]; l != "" {
 		return l
+	}
+	if _, ok := notAWall[kind+":"+label]; ok && wall == "" {
+		return lawNotAWall
 	}
 	return lawUnknown
 }
@@ -206,7 +227,7 @@ func wallLawReadings(w Window, rs []refusal, blocks []wallBlock, m lawMap, mapNo
 		"sum of count by (wall, seat = actor, status) over rows with first_at in the window; wall is the declared wall id, or route:<METHOD pattern> when the refusing function marks none")
 	wd.Version = WallBlocksDefinitionVersion
 	ld := def("event ledger wall.request.refused and the wall_blocks of kinds land_refused, ci_red, deliver_failed and prod_refused; the map's kept status (walls.list: each declared wall's law; walls.blocks_as: the wall a block label stands for)",
-		"count by (law, kind): a refusal's wall is the one it names, another block's is blocks_as[<kind>:<label>]; law = that wall's law (LAW-n), unknown when there is no wall or the map declares no law for it. Windows over 92 days are not computed")
+		"count by (law, kind): a refusal's wall is the one it names, another block's is blocks_as[<kind>:<label>]; law = that wall's law (LAW-n); not_a_wall for the labels no wall stands for (a superseded or closed landing, a CI run that timed out or left no failed task); unknown when there is no wall or the map declares no law for it. Windows over 92 days are not computed")
 	ld.Version = LawBlocksDefinitionVersion
 	var out []Reading
 	if len(rs) == 0 {
@@ -242,12 +263,16 @@ func wallLawReadings(w Window, rs []refusal, blocks []wallBlock, m lawMap, mapNo
 	}
 	type lk struct{ law, kind string }
 	byLaw := map[lk]int{}
-	total, matched := map[string]int{}, map[string]int{}
+	total, matched, notWall := map[string]int{}, map[string]int{}, map[string]int{}
 	add := func(kind, label string, n int) {
 		law := m.lawOf(kind, label)
 		byLaw[lk{law, kind}] += n
 		total[kind] += n
-		if law != lawUnknown {
+		switch law {
+		case lawUnknown:
+		case lawNotAWall:
+			notWall[kind] += n
+		default:
 			matched[kind] += n
 		}
 	}
@@ -272,7 +297,11 @@ func wallLawReadings(w Window, rs []refusal, blocks []wallBlock, m lawMap, mapNo
 	sort.Strings(kinds)
 	parts := make([]string, 0, len(kinds)+2)
 	for _, k := range kinds {
-		parts = append(parts, fmt.Sprintf("%s %d of %d", k, matched[k], total[k]))
+		part := fmt.Sprintf("%s %d of %d", k, matched[k], total[k])
+		if notWall[k] > 0 {
+			part += fmt.Sprintf(" (%d not a wall)", notWall[k])
+		}
+		parts = append(parts, part)
 	}
 	lawNote := "blocks whose wall the map declares with a law: " + strings.Join(parts, ", ")
 	if mapNote != "" {
@@ -311,4 +340,6 @@ func wallLawReadings(w Window, rs []refusal, blocks []wallBlock, m lawMap, mapNo
 // 4: follows wall_blocks 5 (adds kind deliver_failed).
 // 5: follows wall_blocks 7 and 8 (PROD waits are no block; a claimed failed
 // Go test is a block of the wall that claims it).
-const LawBlocksDefinitionVersion = "5"
+// 6: labels no wall stands for (notAWall) read law not_a_wall, apart from
+// unknown (1-plan/I15).
+const LawBlocksDefinitionVersion = "6"

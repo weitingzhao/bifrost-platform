@@ -160,6 +160,49 @@ func TestLawBlocksEveryKind(t *testing.T) {
 	}
 }
 
+// Origin: 1-plan/I15, decided 2026-12-06 (letter m_01M9746K9Y): a superseded
+// landing, a closed pull request, a timed-out or unrecorded CI run stop no
+// one; they read law not_a_wall, apart from unknown, and the note says how
+// many. A label the map claims for a wall keeps that wall's law.
+func TestLawBlocksNotAWall(t *testing.T) {
+	day := Window{From: time.Date(2026, 12, 6, 6, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 7, 6, 0, 0, 0, time.UTC)}
+	src := ledgerSource{
+		ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return nil, nil },
+		mapStatus: func() ([]byte, error) {
+			return []byte(`{"walls":{"list":[{"id":"landing.ci-green","law":"LAW-17 二"}],"blocks_as":{"land_refused:ci-red":"landing.ci-green"}}}`), nil
+		},
+	}
+	blocks := []wallBlock{
+		{kind: "land_refused", wall: "superseded"},
+		{kind: "land_refused", wall: "superseded"},
+		{kind: "land_refused", wall: "pull-request-closed"},
+		{kind: "land_refused", wall: "ci-red"},
+		{kind: "land_refused", wall: "rebase-conflict"},
+		{kind: "ci_red", wall: "reason:PipelineRunTimeout"},
+		{kind: "ci_red", wall: "unrecorded"},
+	}
+	got := map[string]float64{}
+	var note string
+	for _, r := range mustRefusals(t, src, day, blocks) {
+		if r.Name == "law_blocks" {
+			got[r.Labels["law"]+"|"+r.Labels["kind"]] = *r.Value
+			note = r.Note
+		}
+	}
+	want := map[string]float64{lawNotAWall + "|land_refused": 3, "LAW-17|land_refused": 1, lawUnknown + "|land_refused": 1, lawNotAWall + "|ci_red": 2}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	if !strings.Contains(note, "ci_red 0 of 2 (2 not a wall)") || !strings.Contains(note, "land_refused 1 of 5 (3 not a wall)") {
+		t.Fatalf("note %q", note)
+	}
+}
+
 func mustRefusals(t *testing.T, s ledgerSource, w Window, b []wallBlock) []Reading {
 	t.Helper()
 	rs, err := s.refusalReadings(w, b)
