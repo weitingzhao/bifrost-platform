@@ -43,7 +43,8 @@ func TestStructureOfRowsBeforeAt(t *testing.T) {
 				in = append(in, r)
 			}
 		}
-		return structure(fold(in))
+		latest, all := fold(in)
+		return structure(latest, all, time.Now())
 	}
 	s := before(t0.Add(time.Hour))
 	if len(s.WaitCycles) != 1 || !slices.Equal(s.WaitCycles[0], []string{"a/I1", "b/I1"}) || !slices.Equal(s.WaitsUnowned.IDs, []string{"c/I1"}) {

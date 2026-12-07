@@ -41,6 +41,11 @@ type Structure struct {
 	// no wait (so no due time and no one to call) and no request. Nothing
 	// makes such a wait end.
 	WaitsUnowned StructureCount `json:"waits_unowned"`
+	// RoundsDueNotStarted are rounds whose planned_start has passed with no
+	// started and no ended written: the line has not opened them, so they
+	// read scheduled and a page puts work under way in Next (10-cockpit/R5,
+	// 12-06). Reported, never read as current: started is the line's word.
+	RoundsDueNotStarted StructureCount `json:"rounds_due_not_started"`
 }
 
 // SeatWaitPair is two lines that wait on each other, and which items do.
@@ -69,11 +74,11 @@ func (c *StructureCount) add(id string) {
 	c.IDs = append(c.IDs, id)
 }
 
-// structure reads the hierarchy's gaps from the ledger as it stands.
-func structure(latest map[string]Version, all map[string][]Version) Structure {
+// structure reads the hierarchy's gaps from the ledger as it stands at at.
+func structure(latest map[string]Version, all map[string][]Version, at time.Time) Structure {
 	s := Structure{ItemsWithoutGoal: StructureCount{IDs: []string{}}, ItemsOutsideRoundGoal: StructureCount{IDs: []string{}},
 		ParentNotGoal: StructureCount{IDs: []string{}}, Dangling: StructureCount{IDs: []string{}}, RoundsNotOneGoal: []StructureRound{},
-		WaitsUnowned: StructureCount{IDs: []string{}}}
+		WaitsUnowned: StructureCount{IDs: []string{}}, RoundsDueNotStarted: StructureCount{IDs: []string{}}}
 	ids := make([]string, 0, len(latest))
 	for id := range latest {
 		ids = append(ids, id)
@@ -126,6 +131,9 @@ func structure(latest map[string]Version, all map[string][]Version) Structure {
 		case KindRound:
 			for _, ref := range append(append(append([]string{}, v.Goals...), v.Standards...), v.Includes...) {
 				missing(ref)
+			}
+			if v.PlannedStart != nil && !v.PlannedStart.After(at) && v.Started == nil && v.Ended == nil {
+				s.RoundsDueNotStarted.add(id)
 			}
 			if v.Parent == "" || len(v.Goals) > 1 {
 				s.RoundsNotOneGoal = append(s.RoundsNotOneGoal, StructureRound{ID: id, CreatedAt: firstAt(all[id]), Goals: nonNil(v.Goals)})

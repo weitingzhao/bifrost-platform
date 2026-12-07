@@ -32,7 +32,7 @@ func TestStructureCountsHierarchyGaps(t *testing.T) {
 		latest[e.ID] = v(e)
 		all[e.ID] = []Version{v(e)}
 	}
-	s := structure(latest, all)
+	s := structure(latest, all, time.Now())
 	check := func(name string, c StructureCount, want ...string) {
 		if c.Count != len(want) || !slices.Equal(c.IDs, want) {
 			t.Errorf("%s = %+v, want %v", name, c, want)
@@ -84,7 +84,7 @@ func TestStructureJoinsWaitsIntoAGraph(t *testing.T) {
 		latest[e.ID] = Version{Entry: e, Version: 1, At: at}
 		all[e.ID] = []Version{latest[e.ID]}
 	}
-	s := structure(latest, all)
+	s := structure(latest, all, time.Now())
 	if len(s.WaitCycles) != 1 || !slices.Equal(s.WaitCycles[0], []string{"a/I1", "b/I1"}) {
 		t.Errorf("wait_cycles = %v, want [[a/I1 b/I1]]", s.WaitCycles)
 	}

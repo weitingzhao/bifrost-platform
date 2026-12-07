@@ -378,6 +378,18 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		}
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "commit", Ref: c.Repo + "@" + c.SHA, At: c.At, Note: note})
 	}
+	// A commit the item names that the lineage holds none of (another
+	// repository written, a wrong sha, or older than the window) counts for
+	// nothing; it is listed so the line sees it (10-cockpit/I100, 12-06:
+	// bifrost-ui@ written for bifrost-platform commits). Only when the
+	// lineage was read: an unread one holds no commit at all.
+	if len(commits) > 0 {
+		for _, ref := range e.Commits {
+			if !slices.ContainsFunc(mine, func(c Commit) bool { return matchesCommit(ref, c) }) {
+				st.Evidence = append(st.Evidence, EvidenceRef{Kind: "commit", Ref: ref, Note: noteNamedNotFound})
+			}
+		}
+	}
 	mine = slices.DeleteFunc(mine, func(c Commit) bool { return excluded[c.Repo+"@"+c.SHA] != "" })
 	for _, c := range mine { // newest first
 		if c.Landed || !c.ProdAt.IsZero() {

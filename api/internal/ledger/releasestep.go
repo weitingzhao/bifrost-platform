@@ -29,6 +29,9 @@ const (
 	noteStepNotRead    = "on main, release step not read"
 	noteOnMainNotOnPRD = "on main, not on PROD"
 	noteOnSTGNotOnPRD  = "on STG, not on PROD"
+	// noteNamedNotFound is a commit the item names that the lineage holds
+	// none of; it counts for nothing.
+	noteNamedNotFound = "named, but the lineage holds no such commit (another repository, a wrong sha, or older than the window): it counts for nothing"
 )
 
 // governanceRepo is the repository whose governance files no release carries:

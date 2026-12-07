@@ -25,5 +25,6 @@ func (rt Routes) StructureAt(ctx context.Context, at time.Time) (Structure, erro
 	if err != nil {
 		return Structure{}, err
 	}
-	return structure(fold(rows)), nil
+	latest, all := fold(rows)
+	return structure(latest, all, at), nil
 }
