@@ -5,6 +5,7 @@ import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
 import { useSystemVerdict } from '@/domains/foundation/shell/useShellStatusLine'
 import { TAG_VARIANT } from '@/lib/shell/stateWords'
 import type { OwnerConsoleData } from './useOwnerConsole'
+import { StateRow } from '@/components/layout/consoleLayoutV0'
 
 function nodeTone(status: string, mode: string | undefined): Tone {
   if (mode === 'standby') return 'muted'
@@ -29,13 +30,15 @@ export function OwnerSystem({ data }: { data: OwnerConsoleData }) {
       </Card>
     </div>
     <Card label="Nodes" title={nodeCount ? `Nodes · ${nodeCount.ready} of ${nodeCount.total} ready${nodeCount.standby ? `, ${nodeCount.standby} on standby` : ''}` : 'Nodes'} more={{ href: '#infrastructure?section=cluster', text: loopFrameOn() ? 'Cluster' : 'Infrastructure' }}>
-      {data.nodesError && <p role="alert" className="m-0 text-sm">Nodes could not be read: {data.nodesError}</p>}
-      {!data.nodesError && nodes.length === 0 && <p className="m-0 text-sm text-muted-foreground">No nodes reported yet.</p>}
+      {/* Layout rules v0: a failed read and an empty list are each one StateRow (I99 batch 1). */}
+      {data.nodesError && <StateRow kind="failed" title="Nodes could not be read" detail={`${data.nodesError}. The nodes are unknown.`} />}
+      {!data.nodesError && nodes.length === 0 && <StateRow kind="empty" title="No nodes reported yet" />}
       <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 @xl:grid-cols-3 @5xl:grid-cols-6">{nodes.map(node => {
         const tone = nodeTone(node.status, node.elastic_mode)
         const standby = node.elastic_mode === 'standby'
         return <li key={node.name} className="flex min-w-0 flex-col gap-1.5 rounded-[var(--control-radius)] border-t-4 bg-[var(--control-fill)] p-2.5" style={{ borderTopColor: `var(${tone === 'ok' ? '--color-lamp-green' : tone === 'fail' ? '--color-lamp-red' : '--color-lamp-gray'})` }}>
-          <div className="flex justify-between gap-1"><span className="truncate font-mono text-sm font-semibold" title={node.name}>{node.name}</span><span className="text-xs font-semibold">{standby ? 'Standby' : node.status}</span></div>
+          {/* Two to a row on a phone: the state wraps under the name whole, never broken inside the word (I99 batch 1). */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-1"><span className="min-w-0 truncate font-mono text-sm font-semibold" title={node.name}>{node.name}</span><span className="shrink-0 whitespace-nowrap text-xs font-semibold">{standby ? 'Standby' : node.status}</span></div>
           <span className="truncate text-xs text-muted-foreground" title={node.roles}>{node.roles || node.workload_label || '—'}</span>
           {!standby && <>
             <div className="flex justify-between text-xs"><span>CPU</span><span className="font-mono">{node.cpu_usage_percent != null ? `${node.cpu_usage_percent.toFixed(1)}%` : '—'}</span></div>
