@@ -788,6 +788,51 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				return out, nil
 			})
 		})
+		// After each platform PROD release has settled, every line's done
+		// counts are kept and compared with the release before; a fall with
+		// no rollback letters the CI seat (incident 2026-12-05). A probe only.
+		safego.Go("release-drift", func() {
+			verificationassembly.PostReleaseRecorder{
+				DB: pool,
+				Releases: func(ctx context.Context) ([]verificationassembly.PostReleaseRelease, error) {
+					recs, err := deliveryassembly.ReleasesReadDeployments(ctx, pool, "platform", "prod")
+					if err != nil {
+						return nil, err
+					}
+					out := make([]verificationassembly.PostReleaseRelease, 0, len(recs))
+					for _, rec := range recs {
+						sha := rec.Repos["bifrost-platform"].SHA
+						if sha == "" {
+							sha = rec.Revision
+						}
+						out = append(out, verificationassembly.PostReleaseRelease{Run: rec.Run, SHA: sha, CompletedAt: rec.CompletedAt})
+					}
+					return out, nil
+				},
+				Lines: func(ctx context.Context) (map[string]verificationassembly.PostReleaseLineDone, error) {
+					a := rt.api
+					if a == nil {
+						return nil, errors.New("agent runtime not wired")
+					}
+					rs, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.LineRollups(ctx)
+					if err != nil {
+						return nil, err
+					}
+					out := make(map[string]verificationassembly.PostReleaseLineDone, len(rs))
+					for l, r := range rs {
+						out[l] = verificationassembly.PostReleaseLineDone{CommitsDone: r.CommitsDone, ItemsDone: r.ItemsDone}
+					}
+					return out, nil
+				},
+				Post: coordassembly.CoordPostConclusionCaused,
+				Resolve: func(addr string) string {
+					if rt.api == nil {
+						return addr
+					}
+					return coordassembly.CoordReaching(rt.api.Roster)(addr)
+				},
+			}.Run(ctx)
+		})
 		src := s.agentRuntimeSources()
 		// The letters to a law's citers (lawassembly.NotifyCiters): each thread
 		// that sits a domain as its own, as the map last read the roster, by

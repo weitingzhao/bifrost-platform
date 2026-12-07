@@ -156,6 +156,10 @@
       "version": 1,
       "hash": "e0896a76b2532e1c"
     },
+    "release.drift.snapshot": {
+      "version": 1,
+      "hash": "e4dc110de63b743d"
+    },
     "release.gitops.changed": {
       "version": 1,
       "hash": "5d7df26df188b194"

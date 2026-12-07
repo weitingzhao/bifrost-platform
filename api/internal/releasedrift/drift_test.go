@@ -1,0 +1,206 @@
+package releasedrift
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/agentrttest"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	// The register declares release.drift.snapshot's body to the ledger.
+	_ "github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
+)
+
+// memStore keeps snapshots in memory, in order, one per run.
+type memStore struct{ snaps []Snapshot }
+
+func (m *memStore) has(_ context.Context, run string) (bool, error) {
+	for _, s := range m.snaps {
+		if s.Run == run {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (m *memStore) last(context.Context) (Snapshot, bool, error) {
+	if len(m.snaps) == 0 {
+		return Snapshot{}, false, nil
+	}
+	return m.snaps[len(m.snaps)-1], true, nil
+}
+
+func (m *memStore) keep(ctx context.Context, s Snapshot) (bool, error) {
+	if have, _ := m.has(ctx, s.Run); have {
+		return false, nil
+	}
+	m.snaps = append(m.snaps, s)
+	return true, nil
+}
+
+type letterSent struct{ key, to, body string }
+
+// rig is a recorder over a list of releases and the ledger's counts that a
+// test changes between passes.
+type rig struct {
+	rels    []Release
+	lines   map[string]LineDone
+	letters []letterSent
+	reads   int
+}
+
+func (g *rig) recorder() Recorder {
+	return Recorder{
+		Releases: func(context.Context) ([]Release, error) { return g.rels, nil },
+		Lines: func(context.Context) (map[string]LineDone, error) {
+			g.reads++
+			out := map[string]LineDone{}
+			for k, v := range g.lines {
+				out[k] = v
+			}
+			return out, nil
+		},
+		Post: func(_ context.Context, _ eventlog.DB, key, to, body string, _ int64) error {
+			// A key already posted posts nothing, as coord's receipt table.
+			for _, l := range g.letters {
+				if l.key == key {
+					return nil
+				}
+			}
+			g.letters = append(g.letters, letterSent{key, to, body})
+			return nil
+		},
+		Resolve: func(addr string) string { return "thread-ci:" + strings.TrimPrefix(addr, "roster:") },
+	}
+}
+
+var t0 = time.Date(2026, 12, 6, 15, 0, 0, 0, time.UTC)
+
+// Origin: incident 2026-12-05 (ledger 3-4-verify-release-ci/I28): during a
+// Gitea overload the ledger counted PROD commits as not reached and nobody
+// noticed. A first release keeps a snapshot and compares nothing; a later one
+// with no fall keeps one and letters nothing; a fall letters the CI seat once,
+// naming the run, sha, both times and each line's before→after; the next pass
+// keeps and letters nothing more.
+func TestRecorderLettersAFallOnce(t *testing.T) {
+	ctx := context.Background()
+	g := &rig{lines: map[string]LineDone{"a": {CommitsDone: 10, ItemsDone: 3}, "b": {CommitsDone: 4, ItemsDone: 1}}}
+	st := &memStore{}
+	r := g.recorder()
+
+	g.rels = []Release{{Run: "prod-1", SHA: "aaa", CompletedAt: t0}}
+	out, err := r.tick(ctx, st, t0.Add(10*time.Minute))
+	if err != nil || !out.Kept || out.Rollback || len(out.Drops) != 0 || len(g.letters) != 0 {
+		t.Fatalf("first release: %+v %v letters %d", out, err, len(g.letters))
+	}
+
+	g.lines["a"] = LineDone{CommitsDone: 12, ItemsDone: 3}
+	g.rels = append(g.rels, Release{Run: "prod-2", SHA: "bbb", CompletedAt: t0.Add(time.Hour)})
+	out, err = r.tick(ctx, st, t0.Add(70*time.Minute))
+	if err != nil || !out.Kept || len(out.Drops) != 0 || len(g.letters) != 0 {
+		t.Fatalf("no fall: %+v %v letters %d", out, err, len(g.letters))
+	}
+
+	g.lines["a"] = LineDone{CommitsDone: 7, ItemsDone: 3}
+	g.lines["b"] = LineDone{CommitsDone: 4, ItemsDone: 0}
+	g.rels = append(g.rels, Release{Run: "prod-3", SHA: "ccc", CompletedAt: t0.Add(2 * time.Hour)})
+	out, err = r.tick(ctx, st, t0.Add(130*time.Minute))
+	if err != nil || !out.Kept || !out.Lettered || len(out.Drops) != 2 || len(g.letters) != 1 {
+		t.Fatalf("fall: %+v %v letters %d", out, err, len(g.letters))
+	}
+	l := g.letters[0]
+	if l.key != "sub:release-drift:prod-3" || l.to != "thread-ci:3-4-verify-release-ci" {
+		t.Fatalf("letter key %q to %q", l.key, l.to)
+	}
+	for _, want := range []string{"prod-3", "ccc", "prod-2", "2026-12-06T16:10:00Z", "2026-12-06T17:10:00Z",
+		"a: commits_done 12→7, items_done 3→3", "b: commits_done 4→4, items_done 1→0"} {
+		if !strings.Contains(l.body, want) {
+			t.Errorf("letter lacks %q:\n%s", want, l.body)
+		}
+	}
+
+	reads := g.reads
+	out, err = r.tick(ctx, st, t0.Add(140*time.Minute))
+	if err != nil || out.Kept || out.Lettered || len(g.letters) != 1 || g.reads != reads {
+		t.Fatalf("second pass: %+v %v letters %d reads %d→%d", out, err, len(g.letters), reads, g.reads)
+	}
+}
+
+// Origin: I28's rule that a fall after a rollback is the rollback's: the new
+// release deploys the sha of a release older than the previous snapshot's,
+// so nothing is compared and nothing is lettered.
+func TestRecorderSkipsAFallAfterARollback(t *testing.T) {
+	ctx := context.Background()
+	g := &rig{lines: map[string]LineDone{"a": {CommitsDone: 10, ItemsDone: 3}}}
+	st := &memStore{snaps: []Snapshot{{Run: "prod-2", SHA: "bbb", TakenAt: t0.Add(70 * time.Minute), Lines: map[string]LineDone{"a": {CommitsDone: 10, ItemsDone: 3}}}}}
+	r := g.recorder()
+	g.rels = []Release{
+		{Run: "prod-1", SHA: "aaa", CompletedAt: t0},
+		{Run: "prod-2", SHA: "bbb", CompletedAt: t0.Add(time.Hour)},
+		{Run: "prod-3", SHA: "aaa", CompletedAt: t0.Add(2 * time.Hour)},
+	}
+	g.lines["a"] = LineDone{CommitsDone: 6, ItemsDone: 2}
+	out, err := r.tick(ctx, st, t0.Add(130*time.Minute))
+	if err != nil || !out.Kept || !out.Rollback || len(out.Drops) != 0 || len(g.letters) != 0 {
+		t.Fatalf("rollback: %+v %v letters %d", out, err, len(g.letters))
+	}
+	// Positive control: the same fall after a release of a new sha letters.
+	g.rels[2].SHA = "ccc"
+	st.snaps = st.snaps[:1]
+	out, err = r.tick(ctx, st, t0.Add(130*time.Minute))
+	if err != nil || out.Rollback || !out.Lettered || len(g.letters) != 1 {
+		t.Fatalf("control: %+v %v letters %d", out, err, len(g.letters))
+	}
+}
+
+// Origin: I28, reads drop for a minute or two while a release rolls out: a
+// release that finished under five minutes ago is left alone, then kept.
+func TestRecorderWaitsForTheReleaseToSettle(t *testing.T) {
+	ctx := context.Background()
+	g := &rig{lines: map[string]LineDone{"a": {CommitsDone: 1}}, rels: []Release{{Run: "prod-1", SHA: "aaa", CompletedAt: t0}}}
+	st := &memStore{}
+	r := g.recorder()
+	out, err := r.tick(ctx, st, t0.Add(4*time.Minute))
+	if err != nil || out.Kept || g.reads != 0 || len(st.snaps) != 0 {
+		t.Fatalf("inside the window: %+v %v reads %d", out, err, g.reads)
+	}
+	if out, err = r.tick(ctx, st, t0.Add(5*time.Minute)); err != nil || !out.Kept {
+		t.Fatalf("after the window: %+v %v", out, err)
+	}
+	// No release at all is nothing to do.
+	g.rels = nil
+	if out, err = r.tick(ctx, st, t0.Add(time.Hour)); err != nil || out.Run != "" || out.Kept {
+		t.Fatalf("no release: %+v %v", out, err)
+	}
+}
+
+// The ledger keeps one snapshot per run and reads it back as it was kept;
+// the registered body accepts it.
+func TestLedgerStoreKeepsOnePerRun(t *testing.T) {
+	tdb := agentrttest.Migrated(t)
+	pool := tdb.Pool(t, tdb.Runtime)
+	ctx := context.Background()
+	if _, err := actor.Seed(ctx, tdb.Connect(t, tdb.Owner)); err != nil {
+		t.Fatal(err)
+	}
+	st := ledgerStore{pool}
+	if _, found, err := st.last(ctx); err != nil || found {
+		t.Fatalf("empty: %v %v", found, err)
+	}
+	s := Snapshot{Run: "bifrost-deliver-platform-prod-x1", SHA: strings.Repeat("a", 40), TakenAt: t0, Lines: map[string]LineDone{"a": {CommitsDone: 5, ItemsDone: 2}}}
+	for i := 0; i < 2; i++ {
+		wrote, err := st.keep(ctx, s)
+		if err != nil || wrote != (i == 0) {
+			t.Fatalf("keep %d: %v %v", i, wrote, err)
+		}
+	}
+	if have, err := st.has(ctx, s.Run); err != nil || !have {
+		t.Fatalf("has: %v %v", have, err)
+	}
+	got, found, err := st.last(ctx)
+	if err != nil || !found || got.Run != s.Run || got.SHA != s.SHA || !got.TakenAt.Equal(t0) || got.Lines["a"] != s.Lines["a"] {
+		t.Fatalf("last: %+v %v %v", got, found, err)
+	}
+}

@@ -1212,6 +1212,38 @@ channels:
         - {name: taken_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
         # {<line>: {shipped_verifying, verify_overdue}}
         - {name: lines, kind: any}
+  release.drift.snapshot:
+    address: ev.rocket.{env}.release.drift.snapshot
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<delivery run>"
+      publisher: gate-db
+      domain: verification
+      ref: "/api/v1/bus/events?type=release.drift.snapshot"
+      reconcile: "the ledger is the truth; the workers look every 10 minutes and keep one snapshot per platform PROD release, 5 minutes after it finished"
+      on_unread: stale
+      retention: 90d
+      # Every line's ledger done counts after a platform PROD release
+      # (releasedrift Recorder, from ledger LineRollups), compared with the
+      # previous release's: a fall with no rollback between letters the CI
+      # seat (incident 2026-12-05, a Gitea overload made the ledger count PROD
+      # commits as not reached). A probe: it blocks nothing.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        # the delivery run, as run
+        - {name: subject, kind: str, pattern: '^[a-z0-9][a-z0-9.-]*$'}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^recorded$'}
+        - {name: run, kind: str, pattern: '^[a-z0-9][a-z0-9.-]*$'}
+        # the platform commit the release deployed; "" when its record names none
+        - {name: sha, kind: str}
+        - {name: taken_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
+        # {<line>: {commits_done, items_done}}
+        - {name: lines, kind: any}
   ci.uistable.moved:
     address: ev.rocket.{env}.ci.uistable.moved
     x-bifrost:

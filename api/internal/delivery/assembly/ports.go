@@ -115,6 +115,11 @@ type ReleasesHandler = releases.Handler
 
 var ReleasesNewHandler = releases.NewHandler
 var ReleasesNewService = releases.NewService
+
+// ReleasesReadDeployments reads the successful deploying runs of a lane and
+// env from agentrt.release_record (verification's post-release drift probe
+// reads platform PROD's).
+var ReleasesReadDeployments = releases.ReadDeployments
 var ReleasesRecorderWanted = releases.RecorderWanted
 
 type ReleasesService = releases.Service

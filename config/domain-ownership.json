@@ -453,7 +453,10 @@
           {"name": "api/internal/verification/assembly.PortsRuleApproval", "users": ["api/internal/server"], "why": "the verification domain's entrance: the rule versions, boundaries, landing history rules and catalog packages server passes across"},
           {"name": "api/internal/verification/assembly.PortsRuleApprovalChanges", "users": ["api/internal/server"], "why": "the verification domain's entrance: the rule versions, boundaries, landing history rules and catalog packages server passes across"},
           {"name": "api/internal/verification/assembly.PortsRuleVersion", "users": ["api/internal/server"], "why": "the verification domain's entrance: the rule versions, boundaries, landing history rules and catalog packages server passes across"},
-          {"name": "api/internal/verification/assembly.PortsUnsigned", "users": ["api/internal/server"], "why": "the verification domain's entrance: the rule versions, boundaries, landing history rules and catalog packages server passes across"}
+          {"name": "api/internal/verification/assembly.PortsUnsigned", "users": ["api/internal/server"], "why": "the verification domain's entrance: the rule versions, boundaries, landing history rules and catalog packages server passes across"},
+          {"name": "api/internal/verification/assembly.PostReleaseLineDone", "users": ["api/internal/server"], "why": "the drift probe after each platform PROD release (releasedrift, event release.drift.snapshot): server runs it in the workers with the release records, the ledger rollups and coordination's letter path lent"},
+          {"name": "api/internal/verification/assembly.PostReleaseRecorder", "users": ["api/internal/server"], "why": "the drift probe after each platform PROD release (releasedrift, event release.drift.snapshot): server runs it in the workers with the release records, the ledger rollups and coordination's letter path lent"},
+          {"name": "api/internal/verification/assembly.PostReleaseRelease", "users": ["api/internal/server"], "why": "the drift probe after each platform PROD release (releasedrift, event release.drift.snapshot): server runs it in the workers with the release records, the ledger rollups and coordination's letter path lent"}
         ],
         "request_response": [
           {"method": "GET", "path": "/api/v1/ci/changes", "handler": "api/internal/server.handleCIChanges", "consumers": ["console"]},
@@ -476,7 +479,8 @@
           {"type": "ci.uistable.blocked", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.ci.uistable.blocked", "consumers": ["console"]},
           {"type": "ci.uistable.moved", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.ci.uistable.moved", "consumers": ["console"]},
           {"type": "main.regression.fixed", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.main.regression.fixed", "consumers": ["console"]},
-          {"type": "main.regression.known", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.main.regression.known", "consumers": ["console"]}
+          {"type": "main.regression.known", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.main.regression.known", "consumers": ["console"]},
+          {"type": "release.drift.snapshot", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.release.drift.snapshot", "consumers": ["console"]}
         ],
         "event_streams": [
           {"type": "ci.verdict.changed", "version": 1, "guarantee": "ordered", "key": "tree", "retention": "30d", "address": "ev.rocket.{env}.ci.verdict.changed", "consumers": ["console"]}
@@ -615,6 +619,7 @@
           {"name": "api/internal/delivery/assembly.ReleasesHandler", "users": ["api/internal/server"], "why": "the delivery domain's entrance: server mounts delivery, release, head-release, migration and policy routes through it"},
           {"name": "api/internal/delivery/assembly.ReleasesNewHandler", "users": ["api/internal/server"], "why": "the delivery domain's entrance: server mounts delivery, release, head-release, migration and policy routes through it"},
           {"name": "api/internal/delivery/assembly.ReleasesNewService", "users": ["api/internal/server"], "why": "the delivery domain's entrance: server mounts delivery, release, head-release, migration and policy routes through it"},
+          {"name": "api/internal/delivery/assembly.ReleasesReadDeployments", "users": ["api/internal/server"], "why": "the successful platform PROD deployments from agentrt.release_record, for verification's post-release drift probe (event release.drift.snapshot)"},
           {"name": "api/internal/delivery/assembly.ReleasesRecorderWanted", "users": ["api/internal/server"], "why": "the delivery domain's entrance: server mounts delivery, release, head-release, migration and policy routes through it"},
           {"name": "api/internal/delivery/assembly.ReleasesService", "users": ["api/internal/server"], "why": "the delivery domain's entrance: server mounts delivery, release, head-release, migration and policy routes through it"},
           {"name": "api/internal/delivery/assembly.ViewBoundaryRule", "users": ["api/internal/server"], "why": "the delivery domain's entrance: server mounts delivery, release, head-release, migration and policy routes through it"},
@@ -856,7 +861,7 @@
         "go_surface": [
           {"name": "api/internal/ledger.Routes.Doings", "users": ["api/internal/server"], "why": "each line's newest open item from one ledger read, by the ledger's own judgement of open, for the workforce's doing column"},
           {"name": "api/internal/ledger.Routes.StructureAt", "users": ["api/internal/server"], "why": "the ledger's structure as it stood at an instant, for the evaluation readings ledger_wait_cycles and ledger_waits_unowned at a window's end"},
-          {"name": "api/internal/ledger.Routes.LineRollups", "users": ["api/internal/server"], "why": "each line's rollup now, kept once per Chicago day (event ledger.verify.daily) for the evaluation readings ledger_shipped_verifying and ledger_verify_overdue, which cannot be recomputed for a past day"},
+          {"name": "api/internal/ledger.Routes.LineRollups", "users": ["api/internal/server"], "why": "each line's rollup now, kept once per Chicago day (event ledger.verify.daily) for the evaluation readings ledger_shipped_verifying and ledger_verify_overdue, which cannot be recomputed for a past day; and kept after each platform PROD release (event release.drift.snapshot) for verification's drift probe"},
           {"name": "api/internal/owner/assembly.ActuationPolicy", "users": ["api/internal/server"], "why": "server builds the actuation gate from the policy"},
           {"name": "api/internal/owner/assembly.GovernanceHandler", "users": ["api/internal/server"], "why": "server mounts agent governance and its trust-override store"},
           {"name": "api/internal/owner/assembly.NewGovernanceHandler", "users": ["api/internal/server"], "why": "server mounts agent governance and its trust-override store"},
@@ -1729,6 +1734,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-23 (decoupling endpoint E5): what verification hands other domains' ports, one function per use, in plain data (structs of the package, builtin and foundation types): the rule store's plan and card-auto rules for the plan's rule ports, the boundaries view's rules for delivery, the landing rules over main's history for lineage, the rule approval for approvals, the unsigned refusal for the agent runtime API, and the Go packages of a commit for the catalog. Calls agentrt/store, agentrt/rules, agentrt/landing, agentrt/landinggit, unitplan and cidomains inside; returns none of their types. Public (contracts.public_packages)."
+    },
+    "api/internal/releasedrift": {
+      "domains": [
+        "verification"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-06 CI line (3-4-verify-release-ci/I28, incident 2026-12-05: a Gitea overload made the ledger count PROD commits as not reached, unnoticed): after each platform PROD release keeps every line's ledger done counts (release.drift.snapshot) and letters the CI seat when one fell with no rollback; a probe that blocks nothing. Imports only foundation packages (actor, eventlog); the release records, the ledger rollups and the letter path are lent by server."
     },
     "api/internal/ciscore": {
       "domains": [

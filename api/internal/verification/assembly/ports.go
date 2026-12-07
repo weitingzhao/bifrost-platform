@@ -12,6 +12,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/cirunview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
+	"github.com/weitingzhao/bifrost-platform/api/internal/releasedrift"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitwatch"
 	"github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
@@ -58,7 +59,9 @@ var CIRunViewPipelineRunObservation = cirunview.PipelineRunObservation
 var CIRunViewPipelineRunStartedAt = cirunview.PipelineRunStartedAt
 var CIRunViewPipelineTask = cirunview.PipelineTask
 var CIRunViewReadRunStepsVia = cirunview.ReadRunStepsVia
+
 const CIRunViewRunsDefault = cirunview.RunsDefault
+
 type CIRunViewRunsRoute = cirunview.RunsRoute
 
 var CIRunViewStartSummaries = cirunview.StartSummaries
@@ -84,6 +87,7 @@ type CIScoreRegistry = ciscore.Registry
 type CIScoreRegistryRow = ciscore.RegistryRow
 
 var CIScoreRepos = ciscore.Repos
+
 type CIScoreRoute = ciscore.Route
 type CIScoreSource = ciscore.Source
 
@@ -115,7 +119,9 @@ type UnitExecEvidenceSources = unitexec.EvidenceSources
 type UnitExecFuncCluster = unitexec.FuncCluster
 
 var UnitExecGiteaTrees = unitexec.GiteaTrees
+
 const UnitExecLabelPlan = unitexec.LabelPlan
+
 var UnitExecPlacedConfig = unitexec.PlacedConfig
 var UnitExecPlanOfSelector = unitexec.PlanOfSelector
 
@@ -137,12 +143,27 @@ type UnitWatchWatch = unitwatch.Watch
 // From verification/ports: the rule versions, boundaries, landing history
 // rules and catalog packages server passes across.
 var PortsApproveRuleVersion = ports.ApproveRuleVersion
+
 type PortsBoundaries = ports.Boundaries
+
 var PortsCatalogPackages = ports.CatalogPackages
 var PortsDeliveryBoundaries = ports.DeliveryBoundaries
+
 type PortsHistoryCommit = ports.HistoryCommit
+
 var PortsMainHistoryRules = ports.MainHistoryRules
+
 type PortsRuleApproval = ports.RuleApproval
+
 var PortsRuleApprovalChanges = ports.RuleApprovalChanges
+
 type PortsRuleVersion = ports.RuleVersion
+
 var PortsUnsigned = ports.Unsigned
+
+// From releasedrift: the drift probe after each platform PROD release, which
+// server runs in the workers with the release records, the ledger rollups
+// and coordination's letter path lent.
+type PostReleaseRecorder = releasedrift.Recorder
+type PostReleaseRelease = releasedrift.Release
+type PostReleaseLineDone = releasedrift.LineDone
