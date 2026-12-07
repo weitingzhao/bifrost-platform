@@ -137,3 +137,26 @@ func TestReleaseStepReadsShareThePageBudget(t *testing.T) {
 		t.Fatalf("fast reads: %s %q, want ok", st.Status, st.Reason)
 	}
 }
+
+// Origin PROD 2026-12-06 19:52 CT: after a restart, three governance-only
+// infra commits an STG release had carried read "on STG, not on PROD" while
+// their release steps were still being read, and 3-4-verify-release-ci/I19,
+// I20, I21 fell from delivered to not delivered. A commit on STG whose step
+// is not read is not read, like one on main.
+func TestReleaseStepNotReadOnSTGIsUnread(t *testing.T) {
+	failing := Routes{Evidence: Evidence{ReleaseStep: func(context.Context, string, string) (string, error) {
+		return "", errors.New("gitea busy")
+	}}}
+	e := Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W-1"}}
+	stg := time.Date(2026, 12, 6, 1, 0, 0, 0, time.UTC)
+	commits := []Commit{{Repo: governanceRepo, SHA: "a", At: stg.Add(-time.Hour), Work: []string{"W-1"}, Landed: true, StgAt: stg}}
+	st := failing.state(context.Background(), e, commits)
+	if !st.Unread || st.Evidence[0].Note != noteStepNotRead {
+		t.Fatalf("on STG, step not read: unread %v note %q", st.Unread, st.Evidence[0].Note)
+	}
+	// Positive control: a step read as a release leaves it on STG and read.
+	release := Routes{Evidence: Evidence{ReleaseStep: func(context.Context, string, string) (string, error) { return StepRelease, nil }}}
+	if st := release.state(context.Background(), e, commits); st.Unread || st.Evidence[0].Note != noteOnSTGNotOnPRD {
+		t.Fatalf("step read: unread %v note %q", st.Unread, st.Evidence[0].Note)
+	}
+}

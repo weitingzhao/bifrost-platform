@@ -617,10 +617,22 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 			rt.record(ctx, e, d)
 		}
 	}
+	// A commit whose release step is not read yet may take effect on main:
+	// on main or on STG, it is not read, not "not on PROD". PROD 2026-12-06
+	// 19:52 CT: governance-only infra commits an STG release had carried read
+	// "on STG, not on PROD" for a fresh process and 3-4-verify-release-ci/I19,
+	// I20, I21 fell to not delivered.
+	stepUnread := false
 	for i, x := range st.Evidence {
-		if x.Kind == "commit" && x.Note == noteOnMainNotOnPRD && unread[x.Ref] {
+		if x.Kind == "commit" && (x.Note == noteOnMainNotOnPRD || x.Note == noteOnSTGNotOnPRD) && unread[x.Ref] {
 			st.Evidence[i].Note = noteStepNotRead
 			st.Unread = st.Status != StateOK
+			stepUnread = true
+		}
+	}
+	if stepUnread && e.Kind == KindItem && e.Dropped == "" && e.HandedTo == nil {
+		if rd, ok := rt.recordedFor(ctx, e.ID); ok && rd.Delivered {
+			st.Delivery, st.Unread = rd, false
 		}
 	}
 	return st

@@ -361,7 +361,7 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		case c.Landed && c.ReachUnknown:
 			note = "on main; what PROD runs of " + c.Repo + " is not read"
 		case c.Landed && !c.StgAt.IsZero():
-			note = "on STG, not on PROD"
+			note = noteOnSTGNotOnPRD
 		case c.Landed:
 			note = noteOnMainNotOnPRD
 		case c.MainUnread:

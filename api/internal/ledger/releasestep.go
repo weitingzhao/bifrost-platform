@@ -28,6 +28,7 @@ const (
 	noteNoRelease      = "on main, no release step"
 	noteStepNotRead    = "on main, release step not read"
 	noteOnMainNotOnPRD = "on main, not on PROD"
+	noteOnSTGNotOnPRD  = "on STG, not on PROD"
 )
 
 // governanceRepo is the repository whose governance files no release carries:
