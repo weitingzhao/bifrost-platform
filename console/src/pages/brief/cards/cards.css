@@ -404,3 +404,19 @@
   .card-m-body { grid-template-columns: 1fr; gap: 8px; align-items: start; }
   .card-graph-rows li .card-graph-repo { display: none; }
 }
+
+/* The services card's table (#brief?b=services@s): the kind first, then four counts, right-aligned. A phone keeps the
+   kind, Listed, In use and Uses and lets Before go to 0 px (the rows span five columns, so the cell stays). */
+.cards .card[data-card=services] .card-table th:nth-child(1) { width: auto; }
+.cards .card[data-card=services] .card-table th:nth-child(n+2) { width: 72px; text-align: right; }
+
+.cards .card[data-card=services] .card-table td:first-child { font-weight: 500; text-align: left; padding-right: 8px; }
+.cards .card[data-card=services] .card-table td:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+.cards .card[data-card=services] .card-lines > span { white-space: normal; overflow: visible; text-overflow: clip; }
+@media (max-width: 760px) {
+  /* Listed is the answer to "what is there": it stays on a phone (the shared rule hides a second column there). */
+  .cards .card[data-card=services] .card-table th:nth-child(2), .cards .card[data-card=services] .card-table td:nth-child(2) { display: table-cell; }
+  .cards .card[data-card=services] .card-table th:nth-child(n+2) { width: 50px; }
+  .cards .card[data-card=services] .card-table th:nth-child(4) { width: 62px; }
+  .cards .card[data-card=services] .card-table th:nth-child(5), .cards .card[data-card=services] .card-table td:nth-child(5) { width: 0; padding: 0; overflow: hidden; visibility: hidden; font-size: 0; }
+}

@@ -682,3 +682,10 @@ a.brief-lobby-tile:hover { border-color: color-mix(in srgb, var(--foreground) 35
 .brief-kind[data-level=widget] { color: var(--cs-done); background: color-mix(in srgb, var(--cs-done) 14%, transparent); }
 .brief-kind[data-level=page] { color: var(--muted-foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 .brief-title-line { display: flex; align-items: center; }
+/* The Served-by row (registry serves): counts in the foreground, a name not measured as a muted dash, and the outcome
+   in the warning colour when fewer than half the measured turns did what the page is for. */
+.brief-serves .brief-ask span b { margin-right: 0; }
+/* A phone folds the asks behind "more"; the Served-by row has no such button, so its three parts stay shown. */
+.brief-asks.brief-serves .brief-ask { display: inline; }
+.brief-serves [data-muted] { color: var(--muted-foreground); cursor: help; }
+.brief-serves [data-outcome=short] b { color: var(--color-warning); }

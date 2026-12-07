@@ -2258,7 +2258,27 @@
         "plan-goals",
         "plan-needs-you",
         "plan-note"
-      ]
+      ],
+      "serves": {
+        "skills": [
+          "progress-blocks"
+        ],
+        "tools": [
+          "get_brief",
+          "get_plan_view"
+        ],
+        "hooks": [
+          "progress-ask-hint"
+        ],
+        "hints": {
+          "progress-asked": "progress questions"
+        },
+        "outcome": {
+          "label": "replies that opened a page",
+          "met": "progress-reply-brief",
+          "missed": "progress-reply-no-brief"
+        }
+      }
     },
     {
       "id": "station",
@@ -2276,7 +2296,8 @@
         "services-reach",
         "services-gaps",
         "station-law-text"
-      ]
+      ],
+      "serves": {"skills": ["boundary-check"], "tools": ["get_brief", "get_seat_card", "find_capability", "request_work"], "hooks": ["seat-card", "doorbell-guard", "preflight"]}
     },
     {
       "id": "owed",

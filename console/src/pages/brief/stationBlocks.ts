@@ -12,7 +12,7 @@
 import { defineBlocks, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
-import type { CardChart, CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
+import type { CardChart, CardException, CardSummary, CardTableCell, ChartPart, Mark } from './cards/cardTypes'
 import type { HandedTask, StationAsks, TaskList } from './handedOut'
 import type { UnheardThread } from './teamIdle'
 import { peopleOf, unnamed } from './liveActivity'
@@ -21,7 +21,7 @@ import { byRule, currentSummary } from './servicesBlocks'
 export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-law-text')
 export type StationBlockId = (typeof STATION_BLOCKS)[number]
 /** The services blocks the station's page shows in their summary form. */
-export const STATION_SERVICE_CARDS = ['services-current', 'services-reach', 'services-guard', 'services-gaps'] as const
+export const STATION_SERVICE_CARDS = ['services', 'services-current', 'services-reach', 'services-guard', 'services-gaps'] as const
 export type StationCardId = StationBlockId | (typeof STATION_SERVICE_CARDS)[number]
 export const STATION_CARD_BLOCKS: readonly StationCardId[] = [...STATION_BLOCKS, ...STATION_SERVICE_CARDS]
 
@@ -275,7 +275,9 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
 // ---- the cards (summary forms) ----
 
 function base(id: StationCardId, c: StationCtx, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'size'>): CardSummary {
-  return { id, name: NAME.get(id) ?? id, scope: STATION_SEAT, at: new Date(c.now).toISOString(), every: '60 s', state: rest.exceptions?.length ? 'watch' : 'clear', exceptions: [], chart: null, href: c.href(id), source: 'system', ...rest }
+  return { id, name: NAME.get(id) ?? id, scope: STATION_SEAT, at: new Date(c.now).toISOString(), every: '60 s', state: rest.exceptions?.length ? 'watch' : 'clear', exceptions: [], chart: null, href: c.href(id), source: 'system',
+    // A sentence under the number and rows beside a chart (Desk, Hints): the row grows to fit (Owner 12-07 screenshot).
+    fit: true, ...rest }
 }
 
 function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
@@ -395,6 +397,7 @@ function repoCounts(names: string[]): string {
 export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = Date.now()): CardSummary | null {
   const c: StationCtx = { spec, src, now, href: x => `#brief?b=${x}` }
   const id = b.id as StationCardId
+  if (b.id === 'services') return servicesCard(b, spec, c)
   if (b.id === 'services-current') {
     const s = currentSummary(spec, src)
     if (!s.reached) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: b.empty ?? 'the lists of main or of the sessions were not read', state: 'unmeasured', scope: 'every session' })
@@ -438,4 +441,47 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     return base(id, c, { size: 's', scope: 'every agent', name: "Agents' misses", main: { value: 'not measured', unit: '' }, say: 'no record yet of what agents looked for and did not find', state: 'unmeasured', notMeasured: why })
   }
   return null
+}
+
+/** Each kind's own block, where its row in the services card goes. */
+const SERVICE_KIND_BLOCK: Record<string, string> = { 'MCP tools': 'services-tools', Skills: 'services-skills', Hooks: 'services-hooks', 'Platform actions': 'services-actions' }
+
+/** services in its summary form: what agents are given, kind by kind, and how much of it was used in the window. The
+ *  numbers are the table's own cells (the services block built from the same reads), so card, table and text face say
+ *  one count; a cell the block could not read stays "not measured", never 0 (LAW-8). */
+function servicesCard(b: Block, spec: BriefSpec, c: StationCtx): CardSummary {
+  const id = b.id as StationCardId
+  const n = (cell: Cell | undefined): number | null => (cell && cell.tone !== 'muted' && /^\d+$/.test(cell.text) ? Number(cell.text) : null)
+  const kinds = b.rows.map(r => ({ name: r[0]?.text ?? '', listed: n(r[1]), inUse: n(r[2]), uses: n(r[3]), row: r }))
+  const listed = kinds.reduce((a, k) => a + (k.listed ?? 0), 0)
+  if (!kinds.length || kinds.every(k => k.listed == null)) return base(id, c, { size: 'hero', scope: `every agent · ${spec.days} d`, name: 'Services for agents', main: { value: '–', unit: '' }, say: b.empty ?? 'the lists of tools, skills, hooks and actions were not read', state: 'unmeasured' })
+  // A cell not measured is drawn as a dash with its reason on hover, and said once under the table (notMeasured):
+  // the words did not fit a count column at 390 (local check 12-06 22:55 CT).
+  const unread: string[] = []
+  const cellOf = (x: Cell | undefined, kind: string, col: string): CardTableCell => {
+    if (!x) return { text: '–', muted: true }
+    if (x.tone === 'muted' && x.text === 'not measured') { unread.push(`${kind} ${col.toLowerCase()}${x.title ? `: ${x.title}` : ''}`); return { text: '–', muted: true, title: `not measured${x.title ? `: ${x.title}` : ''}` } }
+    return { text: x.text, ...(x.title ? { title: x.title } : {}), ...(x.tone === 'muted' ? { muted: true } : {}) }
+  }
+  const COLS = ['Service', 'Listed', 'In use', 'Uses', 'Before']
+  const tableRows = kinds.map(k => ({ id: k.name, href: `#brief?b=${SERVICE_KIND_BLOCK[k.name] ?? 'services'}`, cells: k.row.slice(0, 5).map((x, i) => (i === 0 ? { text: k.name } : cellOf(x, k.name, COLS[i]!))) }))
+  const mcp = kinds.find(k => k.name === 'MCP tools')
+  const acts = kinds.find(k => k.name === 'Platform actions')
+  // What wants a look: a kind most of whose items nobody used in the window.
+  const unused = kinds.filter(k => k.listed != null && k.inUse != null && k.listed > 0 && k.inUse / k.listed < 0.5)
+  return base(id, c, {
+    size: 'hero', scope: `every agent · ${spec.days} d`, name: 'Services for agents',
+    main: { value: String(listed), unit: 'services for agents' },
+    say: kinds.map(k => `${k.name} ${k.listed ?? '–'}`).join(' · '),
+    side: [
+      ...(mcp?.uses != null ? [`${mcp.uses} MCP calls this window`] : []),
+      ...(acts?.uses != null ? [`${acts.uses} platform action records`] : []),
+    ],
+    exceptions: unused.slice(0, 3).map(k => ({ key: 'idle' as const, text: `${k.name}: ${k.inUse} of ${k.listed} used`, aside: `${k.listed! - k.inUse!} not used in ${spec.days} d`, href: `#brief?b=${SERVICE_KIND_BLOCK[k.name] ?? 'services'}` })),
+    table: { columns: COLS, rows: tableRows },
+    ...(unread.length ? { notMeasured: unread } : {}),
+    // The table's columns said in words, one short line each (the block's own source line ran past the card at 1280).
+    lines: ['Uses: MCP calls · skill runs · hook refusals · action records', `Before: the ${spec.days} days before this window · a row opens that kind's own block`],
+    href: c.href(id),
+  })
 }

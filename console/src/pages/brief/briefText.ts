@@ -15,10 +15,11 @@ import { type Block, type BriefSources, type Evaluation, type Read, type Service
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
-import { headParts } from './headParts'
+import { type HeadServes, headParts, headServes, servesReadings, servesText } from './headParts'
 import { itemsFull, itemsFullText } from './itemsFull'
 import { cardText } from './cards/cardTypes'
 import { seriesNames } from './briefViews'
+import { UI_PRESETS } from './blockRegistry'
 import { type Reach, readReach } from './reachBlock'
 import { CI_LINE, ciTargetsOf } from './ciGlance'
 import { CI_FLOW_READINGS, isCiPage } from './ciPage'
@@ -67,6 +68,8 @@ export type BriefPlan = {
   auditTasks: boolean
   allIdle: boolean
   hints: boolean
+  /** The readings a preset's pairing counts its use with (registry serves), read on their own. */
+  servesNames: string[]
   /** Every line's debt, counted per domain (the owed page without a line). */
   debtAll: boolean
   /** The map's workforce (line-alive). */
@@ -120,8 +123,10 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     stationAsks: needs(b, 'station-conclusion', 'station-desk'),
     auditTasks: needs(b, 'audit-desk'),
     allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
-    hints: needs(b, 'station-hints'),
     ciLineage: ciLineageDays(spec),
+    // A preset whose pairing names hint kinds reads the hints for its Served-by row (registry serves).
+    hints: needs(b, 'station-hints') || Boolean(spec.preset && UI_PRESETS.find(p => p.id === spec.preset)?.serves?.hooks.length),
+    servesNames: servesReadings(spec),
     series: spec.view === 'trend' ? seriesNames(b) : [],
     ciTargets: needs(b, 'ci-highlights', 'ci-conclusion', 'ci-issues'),
     ciNote: needs(b, 'ci-issues'),
@@ -182,7 +187,7 @@ function noteSection(n: BriefNote, pageDays: number): string {
 }
 
 /** The text face's first line, then the blocks. */
-export function briefText(spec: BriefSpec, all: Block[], head: string, denied = false, notes: readonly (BriefNote | null)[] = []): string {
+export function briefText(spec: BriefSpec, all: Block[], head: string, denied = false, notes: readonly (BriefNote | null)[] = [], serves: HeadServes | null = null): string {
   const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: sign in on the Console' : '')
   // The first line is the page head's (BriefHead): what it answers, when read, the window only when a block reads
   // days, whose numbers. Then the cards, each the same four things the page draws; the items' full form; the blocks.
@@ -198,7 +203,8 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group, spec.order), view.scope?.where ?? 'Whole line')}` : ''
   // The head's Ask row (10-cockpit/I39): each block and how to ask for it, from the block registry.
   const askLine = h.asks.length ? `\nask: ${h.asks.map(a => `${a.name} — ${a.ask.join(' · ')}`).join('; ')}` : ''
-  const top = `${line1}${extra}${askLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${fullPart}`
+  const servesLine = serves ? `\nserved by: ${servesText(serves)}` : ''
+  const top = `${line1}${extra}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]
@@ -357,7 +363,11 @@ export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, n
   // The address's own note for the plan's line takes the plan's note place, as on the page (slottedNote).
   const slot = slottedNote(spec, notes)
   const placed = slot >= 0 ? notes[slot] : lineNote
-  return briefText(spec, buildBlocks(spec, placed ? { ...sources, lineNote: placed } : sources), headLine(spec, evaluation, now), false, notes.map((n, j) => (j === slot ? null : n)))
+  const plan = briefPlan(spec)
+  const servesUse = plan.servesNames.length
+    ? await readOne('evaluation readings', () => get(`/api/v1/readings/evaluation?${new URLSearchParams({ days: String(spec.days), name: plan.servesNames.join(',') })}`), evaluationOf)
+    : undefined
+  return briefText(spec, buildBlocks(spec, placed ? { ...sources, lineNote: placed } : sources), headLine(spec, evaluation, now), false, notes.map((n, j) => (j === slot ? null : n)), headServes(spec, sources.guardHints, servesUse))
 }
 
 /** A platform GET of a body that is not JSON: its media type and text. */

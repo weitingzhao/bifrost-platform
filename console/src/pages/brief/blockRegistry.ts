@@ -42,7 +42,16 @@ export type RegisteredProduct = { id: string; name: string; answers: string; ask
 
 /** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
  *  agent may put its own run together the same way with b=<block>@s,…. */
-export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string }
+export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves }
+
+/** What an agent is given to reach a page and answer with it, kept with the page so its use and its gaps are read in one
+ *  place: the skills that send an agent here, the MCP tools that fetch it, the hooks that point at it, and the hint kinds
+ *  those hooks record (GET /api/v1/bus/guard-hints), each with the words the head says for it. */
+export type Serves = { skills: string[]; tools: string[]; hooks: string[]; hints?: Record<string, string>; outcome?: ServesOutcome }
+
+/** Whether the pairing worked, from two hint kinds its hook records: the turns that did what the page is for (met) and
+ *  the ones that did not (missed); the head says met of both. */
+export type ServesOutcome = { label: string; met: string; missed: string }
 
 /** Each scheme's layers, every layer's parent (null at the top): ledger is line > goal > round > item > task, standard under goal. */
 export type LayerScheme = { source: string; parents: Record<string, string | null> }

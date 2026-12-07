@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import type { HeadAsk } from './headParts'
+import { type HeadAsk, type HeadServes, type ServedUse, servesText } from './headParts'
 import { type HeadAgent, type HeadSeat, modelName } from './aliveBlocks'
 import type { BriefHeadOf } from './useBriefHead'
 import type { SeatCard } from '@/api/seatCard'
@@ -30,7 +30,7 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, of, summary, scope, jumps, window, read, written, tags, notes, asks, every, onRefresh, picked, onPick }: {
+export function BriefHead({ title, of, summary, scope, jumps, window, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves }: {
   title: string
   /** Who and where, from useBriefHead and nowhere else (CI line m_01M98KGSTB): the level chip (lobby › summary › page › widget);
    *  a line's seat as the roster names it, its id, domain and whether it is awake; the seat's duty card (GET
@@ -57,6 +57,8 @@ export function BriefHead({ title, of, summary, scope, jumps, window, read, writ
   /** The widget the summary strip shows alone (null: all), and how a tab picks one. */
   picked?: string | null
   onPick?: (id: string | null) => void
+  /** The preset's pairing with its uses: the Served-by row (registry serves). */
+  serves?: HeadServes | null
 }) {
   const [asksOpen, setAsksOpen] = useState(false)
   const { kind, seat, card, agent, account } = of
@@ -108,6 +110,19 @@ export function BriefHead({ title, of, summary, scope, jumps, window, read, writ
           {/* Narrow, the rows fold to this one line (CI line m_01M97EN5: six rows filled a phone's first screen). */}
           <button type="button" className="brief-asks-more" aria-expanded={asksOpen} onClick={() => setAsksOpen(o => !o)}>{asksOpen ? 'less' : `${asks.length} block${asks.length === 1 ? '' : 's'} ›`}</button>
           {asks.map(a => <span key={a.id} className="brief-ask" data-ask={a.id}><b>{a.name}</b> {a.ask.join(' · ')}</span>)}
+        </p>
+      ) : null}
+      {serves ? (
+        <p className="brief-asks brief-serves" data-testid="brief-serves" title={`What agents are given to reach this page and how much each was used (block registry serves): ${servesText(serves)}`}>
+          <span className="brief-asks-h">Served by · {serves.days} d</span>
+          <span className="brief-ask"><b>Skill</b> {served(serves.skills)}</span>
+          <span className="brief-ask"><b>MCP</b> {served(serves.tools)}</span>
+          <span className="brief-ask"><b>Hook</b> {serves.hooks.join(' · ') || '–'}{serves.hints.length ? <> {serves.reason ? <span data-muted="">{serves.reason}</span> : served(serves.hints)}</> : null}</span>
+          {serves.outcome ? (
+            <span className="brief-ask" data-outcome={serves.outcome.met * 2 < serves.outcome.of ? 'short' : 'ok'} title="Turns that did what this page is for, of all the turns the hook measured">
+              <b>{serves.outcome.met} of {serves.outcome.of}</b> {serves.outcome.label}
+            </span>
+          ) : null}
         </p>
       ) : null}
       {notes}
@@ -262,4 +277,12 @@ const KIND_WORD = { lobby: 'Lobby', summary: 'Summary', widget: 'Widget', page: 
 function KindChip({ kind }: { kind: HeadKind }) {
   const Icon = KIND_ICON[kind.level]
   return <span className="brief-kind" data-level={kind.level} title={`${KIND_WORD[kind.level]}: ${kind.name}`}><Icon aria-hidden="true" />{kind.name}</span>
+}
+
+/** Each served name with its use; a name not measured shows – with why on hover. */
+function served(us: ServedUse[]): ReactNode {
+  if (!us.length) return '–'
+  return us.map((u, i) => (
+    <span key={u.name}>{i ? ' · ' : ''}{u.name} {u.count == null ? <span data-muted="" title={u.why}>–</span> : <b>{u.count}</b>}</span>
+  ))
 }

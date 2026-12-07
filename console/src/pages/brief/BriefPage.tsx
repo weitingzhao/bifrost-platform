@@ -10,7 +10,7 @@ import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { BriefHead } from './BriefHead'
-import { headParts } from './headParts'
+import { headParts, headServes } from './headParts'
 import { blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
 import { FullHead, ItemsFull } from './FullForm'
 import { itemsFull } from './itemsFull'
@@ -230,8 +230,9 @@ export function BriefPage() {
   const workforce = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: plan.workforce, staleTime: 30_000, retry: false, ...live })
   // The board's head: the seat's duty card and the agent sitting it (Owner 12-06: a board names who works it, with what).
   const onBoard = spec.line != null && spec.preset === 'plan'
-  // Summaries drawn as tiles with the one-widget pick (Owner 12-07): the Board, and CI/CD (8-5-ci-brief F2, m_01M97MEZZD).
-  const tiled = (onBoard || spec.preset === 'ci')
+  // Summaries drawn as tiles with the one-widget pick (Owner 12-07): the Board, CI/CD (8-5-ci-brief F2, m_01M97MEZZD)
+  // and the Station (8-6-station-brief).
+  const tiled = onBoard || spec.preset === 'ci' || spec.preset === 'station'
   const ledgerLines = useQuery({ queryKey: ['brief', 'ledger-lines'], queryFn: ({ signal }) => fetchLedgerLines(signal), enabled: plan.lines, staleTime: 60_000, retry: false })
   // The station's page (task m_01M942Z29H): its desk, every thread's mail, the hook hints.
   const stationAsks = useQuery({ queryKey: ['brief', 'station-asks'], queryFn: ({ signal }) => fetchStationAsks(signal), enabled: plan.stationAsks, staleTime: 30_000, retry: false, ...(plan.stationAsks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
@@ -239,6 +240,8 @@ export function BriefPage() {
   const stationTasks = useQuery({ queryKey: ['brief', 'station-tasks'], queryFn: ({ signal }) => fetchStationTasks(signal), enabled: plan.stationTasks, staleTime: 30_000, retry: false, ...(plan.stationTasks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
   const allIdle = useQuery({ queryKey: ['brief', 'all-idle'], queryFn: ({ signal }) => fetchAllIdle(signal), enabled: plan.allIdle, staleTime: 30_000, retry: false, ...(plan.allIdle ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}) })
   const ciLineage = useQuery({ queryKey: ['brief', 'ci-lineage', plan.ciLineage], queryFn: ({ signal }) => fetchCiLineage(plan.ciLineage as number, signal), enabled: plan.ciLineage != null, staleTime: 60_000, retry: false })
+  // The preset's pairing counts its tools' calls and skills' runs on their own read (registry serves).
+  const servesUse = useQuery({ queryKey: ['brief', 'serves-use', spec.days, plan.servesNames.join(',')], queryFn: ({ signal }) => fetchBriefEvaluation(spec.days, plan.servesNames, signal, false), enabled: plan.servesNames.length > 0, staleTime: 60_000, retry: false })
   const guardHints = useQuery({ queryKey: ['brief', 'guard-hints', spec.days], queryFn: ({ signal }) => fetchGuardHints(spec.days, signal), enabled: plan.hints, staleTime: 60_000, retry: false })
   const cards = useQuery({ queryKey: ['brief', 'cards'], queryFn: ({ signal }) => fetchCards(signal), enabled: plan.ledger != null, staleTime: 60_000, retry: false })
   // The CI page reads this window and the one before by day (By day, the tiles' small lines) and what each environment
@@ -318,7 +321,7 @@ export function BriefPage() {
   if (spec.as === 'text')
     return (
       <main className="brief" data-testid="brief">
-        {built ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, built, sub, denied, noteList)}</pre> : <pre className="brief-text">reading the system…</pre>}
+        {built ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, built, sub, denied, noteList, headServes(spec, plan.hints ? readOf(guardHints) : undefined, plan.servesNames.length ? readOf(servesUse) : undefined))}</pre> : <pre className="brief-text">reading the system…</pre>}
       </main>
     )
 
@@ -373,6 +376,7 @@ export function BriefPage() {
           picked={picked}
           onPick={setPicked}
           onRefresh={() => { void client.invalidateQueries({ queryKey: ['brief'] }) }}
+          serves={headServes(spec, plan.hints ? readOf(guardHints) : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
       {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} /> : null}
