@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -80,7 +81,7 @@ func TestSeriesReadsTheQueuePerDayFromPrometheus(t *testing.T) {
 		mu.Unlock()
 		var out []Sample
 		for i := 0; i < 12; i++ {
-			out = append(out, Sample{Labels: map[string]string{"prefix": "ci-platform"}, Value: 7})
+			out = append(out, Sample{Labels: map[string]string{"prefix": "ci-platform", "run": fmt.Sprintf("ci-platform-%05d", i)}, Value: 7})
 		}
 		return out, nil
 	}

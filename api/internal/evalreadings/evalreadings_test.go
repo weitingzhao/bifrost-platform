@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -147,9 +149,13 @@ func TestHandlerWithoutLedger(t *testing.T) {
 func TestCIQueueFromPods(t *testing.T) {
 	w := ClosedWindow(time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC), 7)
 	var asked []string
+	var mu sync.Mutex
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
+		mu.Lock()
 		asked = append(asked, expr)
-		// One sample per run: 197 ci-platform runs (median 4 s), 3 land runs, one series with no prefix.
+		mu.Unlock()
+		// The same runs in every day's answer: a run seen in two days counts
+		// once. One sample per run: 197 ci-platform runs (median 4 s), 3 land runs, one series with no prefix.
 		var out []Sample
 		for i := 0; i < 197; i++ {
 			v := 4.0
@@ -181,8 +187,20 @@ func TestCIQueueFromPods(t *testing.T) {
 	if r := rs[1]; r.Labels["run_prefix"] != "land" || r.Status != StatusTooFew || r.Samples != 3 {
 		t.Fatalf("3 runs must be too_few: %+v", r)
 	}
-	if len(asked) != 1 || !strings.Contains(asked[0], "@ "+itoa(w.To.Unix())) || !strings.Contains(asked[0], `namespace="cicd"`) {
-		t.Fatalf("one query expected (12-02: the quantile and the count read the same 7 days twice): %q", asked)
+	// 2026-12-06, the CI line: version 2 read unmeasured on PROD; seven days in
+	// one query timed out and a pod with two kube_pod_created series failed the
+	// subtraction. One query per day, each pod collapsed first.
+	if len(asked) != 7 {
+		t.Fatalf("one query per day of the window: %d", len(asked))
+	}
+	sort.Strings(asked)
+	for _, q := range asked {
+		if !strings.Contains(q, "[86400s] @ ") || !strings.Contains(q, `max by (namespace,pod) (max_over_time(kube_pod_created`) || !strings.Contains(q, `namespace="cicd"`) {
+			t.Fatalf("a day's query, each pod collapsed: %q", q)
+		}
+	}
+	if !strings.Contains(strings.Join(asked, "\n"), "@ "+itoa(w.To.Unix())) {
+		t.Fatalf("the last slice ends at the window's end: %q", asked)
 	}
 	if rs := ciQueueReadings(context.Background(), nil, w); rs[0].Status != StatusUnmeasured {
 		t.Fatalf("no Prometheus: %+v", rs[0])

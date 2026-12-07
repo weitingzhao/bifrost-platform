@@ -348,15 +348,22 @@ func promReadings(ctx context.Context, prom Prom, w Window) []Reading {
 // node, image pull) from kube-state-metrics, a run's queue being the longest
 // wait of its pods. Version 1, created_at -> started_at of the PipelineRun,
 // was only the controller taking the run and read 0 seconds on PROD.
-const QueueDefinitionVersion = "2"
+// 3 (the CI line, 2026-12-06): the same wait, read a day at a time and each
+// pod's series collapsed first; version 2 read unmeasured on PROD for every
+// window (the 7-day query timed out, and a pod with two kube_pod_created
+// series broke the subtraction even for one day).
+const QueueDefinitionVersion = "3"
 
-// ciQueueRuns is each run's queue: a pod's creation and start times are
-// constant gauges, so their max_over_time over the window gives every pod the
-// window saw without a subquery (a 7-day subquery timed out on PROD,
-// 2026-11-20). A pod is named <run>-<task>-pod, a run <prefix>-<5 characters>.
+// ciQueueRuns is each run's queue over one slice of the window: a pod's
+// creation and start times are constant gauges, so their max_over_time gives
+// every pod the slice saw without a subquery (a 7-day subquery timed out on
+// PROD, 2026-11-20). Each side is collapsed to one series per pod first: a pod
+// kube-state-metrics reported twice (a restart) made the subtraction fail with
+// duplicate series (PROD, 2026-12-06). A pod is named <run>-<task>-pod, a run
+// <prefix>-<5 characters>.
 func ciQueueRuns(span int, at int64) string {
 	sel := `{namespace="cicd",pod=~"(ci-[a-z]+|land)-.*"}`
-	wait := fmt.Sprintf("max_over_time(kube_pod_start_time%s[%ds] @ %d) - on(namespace,pod) max_over_time(kube_pod_created%s[%ds] @ %d)", sel, span, at, sel, span, at)
+	wait := fmt.Sprintf("max by (namespace,pod) (max_over_time(kube_pod_start_time%s[%ds] @ %d)) - on(namespace,pod) max by (namespace,pod) (max_over_time(kube_pod_created%s[%ds] @ %d))", sel, span, at, sel, span, at)
 	return fmt.Sprintf(`max by (prefix, run) (label_replace(label_replace(%s, "run", "$1", "pod", "((ci-[a-z]+|land)-[a-z0-9]{5}).*"), "prefix", "$1", "pod", "(ci-[a-z]+|land)-.*"))`, wait)
 }
 
@@ -374,20 +381,18 @@ func ciQueueReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, true)}
 	}
-	span := int(w.To.Sub(w.From).Seconds())
-	// One query gives each run's wait; the median and the count per prefix are
-	// taken here, so the seven days of pod series are read once, not once for
-	// the quantile and again for the count. median interpolates as Prometheus'
-	// quantile does.
-	runs, err := prom(ctx, ciQueueRuns(span, w.To.Unix()))
+	// One query per day of the window, run side by side: a day is about 12,700
+	// CI pods and answers in about a second, seven days at once passed the
+	// client's 10 seconds (PROD, 2026-12-06). A run whose pods fall in two days
+	// is kept once, at its longest wait. The median and the count per prefix are
+	// taken here; median interpolates as Prometheus' quantile does.
+	runs, err := ciQueueSlices(ctx, prom, w)
 	if err != nil {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus query failed: " + err.Error()}, true)}
 	}
 	waits := map[string][]float64{}
-	for _, r := range runs {
-		if p := r.Labels["prefix"]; p != "" {
-			waits[p] = append(waits[p], r.Value)
-		}
+	for k, v := range runs {
+		waits[k.prefix] = append(waits[k.prefix], v)
 	}
 	prefixes := make([]string, 0, len(waits))
 	for p := range waits {
@@ -409,4 +414,58 @@ func ciQueueReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "no CI pod in the window"}, true)}
 	}
 	return out
+}
+
+type queueRun struct{ prefix, run string }
+
+// queueSlice is the longest span one queue query reads.
+const queueSlice = 24 * time.Hour
+
+// ciQueueSlices reads each run's wait a day at a time, the window's days side
+// by side, and keeps each run once at its longest wait. Any slice failing fails
+// the reading: a median over part of the window is not the window's.
+func ciQueueSlices(ctx context.Context, prom Prom, w Window) (map[queueRun]float64, error) {
+	type answer struct {
+		samples []Sample
+		err     error
+	}
+	var ends []time.Time
+	for at := w.To; at.After(w.From); at = at.Add(-queueSlice) {
+		ends = append(ends, at)
+	}
+	answers := make([]answer, len(ends))
+	var wg sync.WaitGroup
+	for i, at := range ends {
+		span := queueSlice
+		if from := at.Add(-queueSlice); from.Before(w.From) {
+			span = at.Sub(w.From)
+		}
+		// A slice that panics (safego recovers it) keeps this error, so the
+		// reading fails instead of reading part of the window.
+		answers[i] = answer{err: fmt.Errorf("the queue query for the day ending %s did not answer", at.Format(time.RFC3339))}
+		wg.Add(1)
+		safego.Go("evalreadings.queueSlice", func() {
+			defer wg.Done()
+			s, err := prom(ctx, ciQueueRuns(int(span.Seconds()), at.Unix()))
+			answers[i] = answer{s, err}
+		})
+	}
+	wg.Wait()
+	runs := map[queueRun]float64{}
+	for _, a := range answers {
+		if a.err != nil {
+			return nil, a.err
+		}
+		for _, r := range a.samples {
+			p := r.Labels["prefix"]
+			if p == "" {
+				continue
+			}
+			k := queueRun{p, r.Labels["run"]}
+			if v, ok := runs[k]; !ok || r.Value > v {
+				runs[k] = r.Value
+			}
+		}
+	}
+	return runs, nil
 }
