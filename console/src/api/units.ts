@@ -7,6 +7,17 @@ import { readThroughEngine } from './engineGroupRead'
  */
 
 export type UnitsPin = { repo: string; commit: string; tree?: string }
+/**
+ * How far one pin trails its repository's main (TD-620; ciconfig.PinAge): age_seconds is main head's commit time minus
+ * the pinned commit's, stale past seven days. A value that was not read is absent and error / behind_error says why;
+ * behind_complete false makes commits_behind a lower bound.
+ */
+export type UnitsPinAge = {
+  repo: string; pinned: string; pinned_at?: string; head?: string; head_at?: string
+  age_seconds?: number; stale: boolean
+  commits_behind?: number; behind_complete?: boolean; behind_error?: string
+  error?: string
+}
 export type UnitsTaskCount = { task: string; units: number; shards?: number }
 export type UnitsModule = {
   name: string
@@ -49,6 +60,8 @@ export type UnitsConfig = {
   declared: boolean
   note?: string
   pins: UnitsPin[]
+  /** One a pin, in the pins' order; absent from an answer that read no ages. */
+  pin_ages?: UnitsPinAge[]
   modules: UnitsModule[]
 }
 

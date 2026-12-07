@@ -39,7 +39,10 @@ type Answer struct {
 	Declared   bool               `json:"declared"`
 	Note       string             `json:"note,omitempty"`
 	Pins       []unitplan.PlanPin `json:"pins"`
-	Modules    []Module           `json:"modules"`
+	// PinAges is how far each pin trails its repository's main (TD-620),
+	// in the pins' order; absent where the route reads no ages.
+	PinAges []PinAge `json:"pin_ages,omitempty"`
+	Modules []Module `json:"modules"`
 }
 
 func Read(ctx context.Context, trees Trees, repo, commit string) (Answer, error) {

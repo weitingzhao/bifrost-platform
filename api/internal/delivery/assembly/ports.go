@@ -36,6 +36,9 @@ type ViewBoundaryVersion = deliveryview.BoundaryVersion
 var ViewCachedGet = deliveryview.CachedGet
 
 type ViewCommitReach = deliveryview.CommitReach
+
+var ViewCommitsNotIn = deliveryview.CommitsNotIn
+
 type ViewDeliveryProduction = deliveryview.DeliveryProduction
 
 var ViewDiskFloorFromEnv = deliveryview.DiskFloorFromEnv

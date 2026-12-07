@@ -20,6 +20,7 @@ import { CiScoreStrip } from './CiScoreStrip'
 import { CiTimeline } from './CiTimeline'
 import { OpenRegressions } from './OpenRegressions'
 import { CicdDrift } from './CicdDrift'
+import { PinLag } from './PinLag'
 import { ProdJudgement } from './ProdJudgement'
 import {
   changeMap, ciSteps, defaultRepo, deliveryChainOf, deliveryPipelinesFor, domainCards, hhmm, inFlightOf, landedCommits, lastSucceeded, leftOutFact, median24h, notMeasured, ownRuns, placeLabel, selectiveFact,
@@ -270,6 +271,7 @@ export function CiSection() {
           {!causesInAnswer && <OpenRegressions repo={repo} />}
           {!causesInAnswer && <ProdJudgement repo={repo} />}
           {repo === 'bifrost-trade-infra' && <CicdDrift />}
+          <PinLag repo={repo} ages={config.data?.repo === repo ? config.data.pin_ages : undefined} />
         </div>
       </>}
       <CiScoreStrip />

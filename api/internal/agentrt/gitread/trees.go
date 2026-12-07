@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	gitsha1 "crypto/sha1" // #nosec G505 -- Git object identity, not a credential or signature.
 
@@ -399,6 +400,31 @@ func (g *Trees) FirstParent(ctx context.Context, repo, commit string) (string, e
 		return "", fmt.Errorf("gitea: %s commit %s: its parent is not a commit id", repo, commit)
 	}
 	return doc.Parents[0].SHA, nil
+}
+
+// CommitTime is the committer date of a commit as Gitea has it: what the
+// CI page's pin ages subtract (ciconfig.PinAges, TD-620). It reads the same
+// single-commit answer FirstParent reads.
+func (g *Trees) CommitTime(ctx context.Context, repo, commit string) (time.Time, error) {
+	body, err := g.Get(ctx, url.PathEscape(repo)+"/git/commits/"+commit+"?stat=false&verification=false&files=false", 1<<20)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var doc struct {
+		SHA    string `json:"sha"`
+		Commit struct {
+			Committer struct {
+				Date time.Time `json:"date"`
+			} `json:"committer"`
+		} `json:"commit"`
+	}
+	if err = json.Unmarshal(body, &doc); err != nil || doc.SHA != commit {
+		return time.Time{}, fmt.Errorf("gitea: %s commit %s: not that commit (%v)", repo, commit, err)
+	}
+	if doc.Commit.Committer.Date.IsZero() {
+		return time.Time{}, fmt.Errorf("gitea: %s commit %s: no committer date", repo, commit)
+	}
+	return doc.Commit.Committer.Date.UTC(), nil
 }
 
 // ListTree reads the independently generated, paged tree, pinned by commit SHA.

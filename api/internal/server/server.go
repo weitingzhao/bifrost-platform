@@ -86,6 +86,8 @@ type Server struct {
 	// ciDomainsKept keeps the CI page's domain graph and the files commits
 	// changed (ci_read_wire.go).
 	ciDomainsKept verificationassembly.CIDomainsCache
+	// ciPinAges keeps what the CI page's pin ages read (units_config.go, TD-620).
+	ciPinAges     verificationassembly.CIConfigPinAges
 	unitTreesOnce sync.Once
 	// catalog is the map's pool scanner (catalog_wire.go).
 	catalog     *catalog.Scanner

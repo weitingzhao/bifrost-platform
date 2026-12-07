@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/unitplan"
 )
 
 // Route is GET /api/v1/units/config?repo=…[&commit=…]: how CI is set up for one
@@ -22,6 +24,9 @@ type Route struct {
 	Available func() bool
 	MainHead  func(ctx context.Context, repo string) (string, error)
 	Read      func(ctx context.Context, repo, commit string) (Answer, error)
+	// Ages, when set, adds how far each pin trails its repository's main
+	// (Answer.PinAges, TD-620); nil leaves PinAges out.
+	Ages func(ctx context.Context, pins []unitplan.PlanPin) []PinAge
 }
 
 func (rt Route) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -48,6 +53,9 @@ func (rt Route) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
+	}
+	if rt.Ages != nil && len(out.Pins) > 0 {
+		out.PinAges = rt.Ages(ctx, out.Pins)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

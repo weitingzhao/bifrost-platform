@@ -14,6 +14,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasedrift"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
+	"github.com/weitingzhao/bifrost-platform/api/internal/unitplan"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitwatch"
 	"github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
@@ -36,6 +37,12 @@ var RunFactsPipelineRun = runfacts.PipelineRun
 // From ciconfig.
 type CIConfigAnswer = ciconfig.Answer
 type CIConfigRoute = ciconfig.Route
+type CIConfigPinAge = ciconfig.PinAge
+type CIConfigPinAges = ciconfig.PinAges
+type CIConfigPinReader = ciconfig.PinReader
+
+// CIConfigPin is one pin of the configuration's answer (Answer.Pins).
+type CIConfigPin = unitplan.PlanPin
 
 // From cidomains.
 type CIDomainsCache = cidomains.Cache
