@@ -3,10 +3,17 @@ package ledger
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/agentrttest"
@@ -117,4 +124,32 @@ func TestASnapshotReplaysToWhatWasServed(t *testing.T) {
 	if !got["l/I3"].Unread {
 		t.Fatalf("cold without a row: %+v", got["l/I3"])
 	}
+	// -serve answers a line's page from the snapshot with a host that has
+	// no database (2026-12-06: the first PROD snapshot served panicked in
+	// the delivery record's write); a replay writes nothing.
+	served, err := ReplayRoutes(back, ReplayOptions{}, noDBHost{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := chi.NewRouter()
+	mux.Get("/lines/{line}", served.HandleLine)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/lines/l", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "l/I1") {
+		t.Fatalf("served line: %d %.300s", rec.Code, rec.Body.String())
+	}
 }
+
+// noDBHost is ledgerdiff -serve's host: reads only, no database.
+type noDBHost struct{}
+
+func (noDBHost) DB() eventlog.DB { return nil }
+func (noDBHost) Writer(*http.Request) (actor.Writer, error) {
+	return actor.Writer{}, errors.New("reads only")
+}
+func (noDBHost) Decode(w http.ResponseWriter, _ *http.Request, _ any) bool { return false }
+func (noDBHost) JSON(w http.ResponseWriter, status int, v any) {
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+func (h noDBHost) Fail(w http.ResponseWriter, err error) { h.JSON(w, http.StatusInternalServerError, err.Error()) }

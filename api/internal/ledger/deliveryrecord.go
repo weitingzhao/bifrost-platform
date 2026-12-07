@@ -117,7 +117,9 @@ func (rt Routes) recordedFor(ctx context.Context, id string) (*Delivery, bool) {
 func (rt Routes) record(ctx context.Context, e Entry, d *Delivery) {
 	rows := rt.recordedDeliveries(ctx)
 	at := newestAt(ctx, e.ID)
-	if rows == nil || d == nil || at.IsZero() || rt.Host == nil {
+	// A replay (rt.rows set: ledgerdiff, -serve included) never writes:
+	// its host has no database.
+	if rows == nil || d == nil || at.IsZero() || rt.Host == nil || rt.rows != nil {
 		return
 	}
 	if r, ok := rows[e.ID]; ok && r.VersionAt.Equal(at) && sameDelivery(r.Delivery, *d) {
