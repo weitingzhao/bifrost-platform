@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -124,5 +125,36 @@ func TestItemImpliesAVerification(t *testing.T) {
 	latest["l/V1"] = Version{Entry: Entry{ID: "l/V1", Kind: KindVerification, Verifies: []string{"l/I1"}}}
 	if _, ok := implicitOf(latest["l/I1"].Entry, latest, true); ok {
 		t.Fatal("implied one beside a written verification")
+	}
+}
+
+// Origin: PROD 2026-12-06 18:07 CT, 12-audit/V3 read waiting_delivery on
+// 12-audit/I24, which read delivered by 10-cockpit/I35 (delivered_by): the
+// page kept the item's delivery from before delivered_by was read. Also
+// 12-audit's report that verifies naming another line's item read waiting
+// forever: an item not on the page is read with its delivered_by too.
+func TestVerificationReadsDeliveredBy(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	rt := Routes{Evidence: Evidence{Now: func() time.Time { return now }}}
+	live := []Commit{{Repo: "p", SHA: "a", Work: []string{"W"}, Landed: true, ProdAt: now.Add(-time.Hour)}}
+	latest := map[string]Version{
+		"o/I35": {Entry: Entry{ID: "o/I35", Line: "o", Kind: KindItem, Title: "part", Work: []string{"W"}}},
+		"l/I24": {Entry: Entry{ID: "l/I24", Line: "l", Kind: KindItem, Title: "t", DeliveredBy: []string{"o/I35"}}},
+		"l/V3":  {Entry: Entry{ID: "l/V3", Line: "l", Kind: KindVerification, Title: "v", Verifies: []string{"l/I24"}, How: HowSelf}},
+		"x/V1":  {Entry: Entry{ID: "x/V1", Line: "x", Kind: KindVerification, Title: "v", Verifies: []string{"l/I24"}, How: HowAudit}},
+	}
+	for _, line := range []string{"l", "x"} {
+		d := rt.detail(context.Background(), line, latest, nil, live)
+		if len(d.Verifications) != 1 {
+			t.Fatalf("%s: verifications = %+v", line, d.Verifications)
+		}
+		if cv := d.Verifications[0].Check; cv == nil || cv.State == CheckWaitingDelivery {
+			t.Fatalf("%s: a delivered item read as waiting: %+v", line, cv)
+		}
+	}
+	// Control: the part not live leaves it waiting.
+	d := rt.detail(context.Background(), "l", latest, nil, nil)
+	if cv := d.Verifications[0].Check; cv == nil || cv.State != CheckWaitingDelivery {
+		t.Fatalf("part not live: %+v", cv)
 	}
 }

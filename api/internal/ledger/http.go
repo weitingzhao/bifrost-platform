@@ -787,7 +787,6 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			iv.WaitSaid = saidOf(all[id], waitKey)
 		}
 		if v.Kind == KindItem {
-			deliveries[v.ID] = iv.Delivery
 			iv.MeasuredBy = measuredBy(v.Entry, latest)
 			if iv.Status == StateOK && v.Dropped == "" && v.HandedTo == nil {
 				rt.gate(ctx, &iv.State, v.Standards, latest, readings)
@@ -795,6 +794,9 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil {
 				rt.follow(ctx, &iv.State, v.Entry, latest, commits, readings)
 			}
+			// After follow: it puts a new Delivery in place (12-audit/V3 read
+			// waiting_delivery on a delivered I24, 12-06).
+			deliveries[v.ID] = iv.Delivery
 			rt.verify(ctx, &iv.State, v.Standards, latest, readings)
 			if len(ends) > 0 {
 				iv.Round, iv.Rounds = v.Round, stays(all[id], iv.State, ends)

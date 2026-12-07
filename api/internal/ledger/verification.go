@@ -219,6 +219,9 @@ func (rt Routes) checkState(ctx context.Context, e Entry, latest map[string]Vers
 			continue
 		}
 		st := rt.state(ctx, v.Entry, commits)
+		if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil {
+			rt.follow(ctx, &st, v.Entry, latest, commits, cache)
+		}
 		states[id] = st.Delivery
 	}
 	verdict := ""
