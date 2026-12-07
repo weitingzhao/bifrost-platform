@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -122,7 +123,17 @@ func (rt Routes) record(ctx context.Context, e Entry, d *Delivery) {
 	if rows == nil || d == nil || at.IsZero() || rt.Host == nil || rt.rows != nil {
 		return
 	}
-	if r, ok := rows[e.ID]; ok && r.VersionAt.Equal(at) && sameDelivery(r.Delivery, *d) {
+	r, had := rows[e.ID]
+	if had && r.VersionAt.Equal(at) && sameDelivery(r.Delivery, *d) {
+		return
+	}
+	// A delivered row is taken back only by a newer version of the item,
+	// never by a later page under the same version; and "no commit names
+	// it in the window" says the lineage was read short, not that the item
+	// is undelivered. PROD 2026-12-06 21:00 CT: 18 rows read not delivered
+	// for items every warm page served delivered (13 of them "no commit
+	// names"), so a fresh process read them undelivered.
+	if !d.Delivered && (had && r.Delivery.Delivered && r.VersionAt.Equal(at) || len(e.Work)+len(e.Commits) > 0 && d.Stages == nil && strings.HasPrefix(d.Why, "no commit names ")) {
 		return
 	}
 	var stages []byte
@@ -153,4 +164,11 @@ func sameDelivery(a, b Delivery) bool {
 	}
 	a.DeliveredAt, b.DeliveredAt = nil, nil
 	return reflect.DeepEqual(a, b)
+}
+
+// commitsRead says whether this page read the commit lineage (no reason
+// left in its commitsUnreadKey).
+func commitsRead(ctx context.Context) bool {
+	why, ok := ctx.Value(commitsUnreadKey{}).(*string)
+	return !ok || *why == ""
 }

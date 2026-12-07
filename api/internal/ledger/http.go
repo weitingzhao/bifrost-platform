@@ -659,7 +659,9 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 			if rd, ok := rt.recordedFor(ctx, e.ID); ok && rd.Delivered {
 				st.Delivery, st.Unread = rd, false
 			}
-		} else if d != nil && len(unread) == 0 && (d.Stages == nil || d.Stages.Unread == 0) {
+		} else if d != nil && len(unread) == 0 && (d.Stages == nil || d.Stages.Unread == 0) && len(e.DeliveredBy) == 0 {
+			// An item delivered by others is recorded once follow has
+			// put its final delivery in place (detail).
 			rt.record(ctx, e, d)
 		}
 	}
@@ -869,6 +871,9 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			// After follow: it puts a new Delivery in place (12-audit/V3 read
 			// waiting_delivery on a delivered I24, 12-06).
 			deliveries[v.ID] = iv.Delivery
+			if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil && !iv.Unread && commitsRead(ctx) {
+				rt.record(ctx, v.Entry, iv.Delivery)
+			}
 			rt.verify(ctx, &iv.State, v.Standards, latest, readings)
 			if len(ends) > 0 {
 				iv.Round, iv.Rounds = v.Round, stays(all[id], iv.State, ends)

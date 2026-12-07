@@ -66,3 +66,44 @@ func TestRecordedDeliveryStandsInWhileCommitsAreNotRead(t *testing.T) {
 		t.Fatalf("stale row read: %+v unread %v", st.Delivery, st.Unread)
 	}
 }
+
+// Origin: PROD 2026-12-06 21:00 CT (5-approvals/I34): 18 rows read not
+// delivered for items every warm page served delivered, 13 "no commit names
+// it in the window", so a process just started read them undelivered. A
+// page whose window holds none of the item's commits writes nothing, and a
+// delivered row is not taken back under the same version. Negative control:
+// a newer version may record not delivered.
+func TestADeliveredRowIsNotTakenBackUnderTheSameVersion(t *testing.T) {
+	t.Parallel()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	rt := Routes{Host: recHost{db: pool}, Evidence: Evidence{Now: func() time.Time { return now }}}
+	item := Entry{ID: "l/I3", Line: "l", Kind: KindItem, Work: []string{"W"}}
+	v1 := Version{Entry: item, At: now.Add(-5 * time.Hour)}
+	live := Commit{Repo: "p", SHA: "a", At: now.Add(-4 * time.Hour), Work: []string{"W"}, Landed: true, ProdAt: now.Add(-3 * time.Hour)}
+	page := func(why string, vs ...Version) context.Context {
+		ctx := withPageMemo(context.WithValue(context.Background(), commitsUnreadKey{}, &why))
+		pageVersions(ctx, map[string][]Version{item.ID: vs})
+		return ctx
+	}
+	if st := rt.state(page("", v1), item, []Commit{live}); !st.Delivery.Delivered {
+		t.Fatalf("all read: %+v", st.Delivery)
+	}
+	// The window holds none of its commits: nothing is written.
+	if st := rt.state(page("", v1), item, []Commit{}); st.Delivery.Delivered {
+		t.Fatalf("the short window should read not delivered on its page: %+v", st.Delivery)
+	}
+	// Not delivered under the same version: nothing is written.
+	rt.record(page("", v1), item, &Delivery{Why: "1 of 2 commits live: 1 on main, not on PROD", Stages: &Stages{OnMain: 1}})
+	if st := rt.state(page("lineage building", v1), item, nil); st.Unread || !st.Delivery.Delivered {
+		t.Fatalf("the row was taken back: %+v unread %v", st.Delivery, st.Unread)
+	}
+	// A newer version records what it computes.
+	v2 := Version{Entry: item, At: now.Add(-time.Minute)}
+	v2.Title = "rewritten"
+	rt.record(page("", v1, v2), item, &Delivery{Why: "1 of 2 commits live: 1 on main, not on PROD", Stages: &Stages{OnMain: 1}})
+	if st := rt.state(page("lineage building", v1, v2), item, nil); st.Delivery.Delivered || st.Unread {
+		t.Fatalf("a newer version's row: %+v unread %v", st.Delivery, st.Unread)
+	}
+}
