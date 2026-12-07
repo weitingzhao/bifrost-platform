@@ -6,6 +6,7 @@ import { viewerRead } from '@/api/approvals'
 import { authedFetch, parseError } from '@/api/client'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
+import { DEFAULT_DAYS, briefHash } from '@/pages/brief/briefSpec'
 
 const AGENTS = '/engine/v1/agents'
 const LINES = '/api/v1/agentrt/ledger/lines'
@@ -71,10 +72,14 @@ export const northStarQuery = (ready: boolean) => ({
 })
 const errorText = (label: string, e: unknown) => `${label} could not be read: ${e instanceof Error ? e.message : String(e)}`
 const ledgersHref = (line: string) => formatShellHash('command', new URLSearchParams(line ? { section: 'ledgers', line } : { section: 'ledgers' }).toString())
+/** A line's delivery page (the plan preset at that line): where a line's name on Ledgers leads (10-cockpit/I38). */
+export const lineDeliveryHref = (line: string) => briefHash({ blocks: [], preset: 'plan', pipeline: null, days: DEFAULT_DAYS, line })
 
 /**
  * Plan → Ledgers: every line's ledger, the states the platform computed from evidence (administration line's
- * /ledger readouts). The opened line is in the address (line=), so a link opens it. Failed reads say why.
+ * /ledger readouts), and the plan's landing page (10-cockpit/I38): a line's name leads to its delivery page, and
+ * "Items here" opens its ledger on this page. The opened line is in the address (line=), so a link opens it. Failed
+ * reads say why.
  */
 export function OwnerLedgers() {
   const live = useEngineLive()
@@ -92,6 +97,7 @@ export function OwnerLedgers() {
     lines={lines.data ?? null}
     selected={selected}
     onSelect={id => { window.location.hash = ledgersHref(id) }}
+    lineHref={lineDeliveryHref}
     detail={detail.data ?? null}
     northStar={star.data ?? undefined}
     northStarError={star.isError ? (star.error instanceof Error ? star.error.message : String(star.error)) : undefined}

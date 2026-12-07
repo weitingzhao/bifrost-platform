@@ -55,6 +55,16 @@ it('opens the line the address names, with the reason an item is unmeasured', as
   await waitFor(() => expect(direct).toContain('/api/v1/agentrt/ledger/lines/5-approvals'))
 })
 
+// 10-cockpit/I38 (task m_01M973K3KZB1C4SJ9X08VK8YW8): Ledgers is the plan's landing page. A line's name leads to its
+// delivery page; its ledger still opens on this page from "Items here" (what the page showed before stays).
+it('leads a line\'s name to its delivery page and still opens its ledger here', async () => {
+  show()
+  const link = await screen.findByRole('link', { name: /5-approvals/ })
+  expect(link.getAttribute('href')).toBe('#brief?preset=plan&line=5-approvals')
+  screen.getByRole('button', { name: 'Items here: 5-approvals' }).click()
+  await waitFor(() => expect(window.location.hash).toBe('#command?section=ledgers&line=5-approvals'))
+})
+
 it('says why the read failed instead of an empty ledger', async () => {
   env.fail = true
   show()
