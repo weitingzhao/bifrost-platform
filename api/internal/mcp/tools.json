@@ -66,6 +66,7 @@
     "get_package_users",
     "get_plan",
     "get_plan_view",
+    "get_pod_logs",
     "get_postgres_backup_status",
     "get_question",
     "get_release_context",
@@ -161,6 +162,7 @@
     "get_cluster_nodes",
     "get_cluster_summary",
     "get_connectivity_matrix",
+    "get_pod_logs",
     "label_node",
     "platform_mcp_health",
     "poweroff_compute_node",
@@ -724,6 +726,14 @@
    "route": null,
    "role": null,
    "phase": null
+  },
+  {
+   "name": "get_pod_logs",
+   "level": "read",
+   "method": "GET",
+   "route": "/api/v1/cluster/workloads/pods/{namespace}/{name}/logs",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_postgres_backup_status",

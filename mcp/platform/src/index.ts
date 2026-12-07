@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { getRequest, listRequests, requestAction, waitForRequest } from './approvalTools.js'
 import { registerQuestionTools } from './registerQuestions.js'
 import { classifyAction, jsonResult, platformDelete, platformGet, platformGetText, platformGetViewed, platformPost } from './platformClient.js'
+import { POD_LOGS_DEFAULT_TAIL, POD_LOGS_MAX_TAIL, getPodLogs } from './podLogs.js'
 import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
 import { registerLocalBridge } from './registerLocal.js'
@@ -529,6 +530,20 @@ reg(
       ),
     ),
   { level: 'routine', method: 'DELETE', route: '/api/v1/cluster/workloads/pods/{ns}/{name}', role: 'operator', phase: 'P1' },
+)
+
+reg(
+  'get_pod_logs',
+  `Read-only (viewer): the log tail of one pod, {namespace, pod, container, tailLines, logs}. Give name (a pod) or job (a Job: its pod is looked up as <job>-<suffix> in the namespace's workloads). The output of run_probe_pod is read with it: job = the job run_probe_pod returned, namespace = the namespace it ran in; a probe that has not started yet has no pod or no logs, try again shortly. A Job that retried has several pods: one is read and the rest come back as other_pods. At most ${POD_LOGS_MAX_TAIL} lines. Logs can hold SQL, hostnames, request data and sometimes secrets: read what you need and do not paste secrets anywhere.`,
+  {
+    namespace: z.string().min(1),
+    name: z.string().optional().describe('Pod name. Give this or job.'),
+    job: z.string().optional().describe('Job name (e.g. what run_probe_pod returned). Give this or name.'),
+    container: z.string().optional().describe('Container; omitted: the pod\'s only container (a probe pod\'s is probe)'),
+    tail_lines: z.number().int().min(1).max(POD_LOGS_MAX_TAIL).optional().describe(`Last n lines (default ${POD_LOGS_DEFAULT_TAIL}, max ${POD_LOGS_MAX_TAIL})`),
+  },
+  async (input) => jsonResult(await getPodLogs(platformGet, input)),
+  { level: 'read', method: 'GET', route: '/api/v1/cluster/workloads/pods/{namespace}/{name}/logs', role: 'viewer', phase: 'Agent' },
 )
 
 reg(

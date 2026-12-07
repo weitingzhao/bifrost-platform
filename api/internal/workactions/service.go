@@ -639,7 +639,9 @@ func (s *Service) Probe(ctx context.Context, namespace, image string, command, a
 	if err != nil {
 		return nil, actions.ClassifyCreate(err)
 	}
-	return map[string]any{"namespace": created.Namespace, "job": created.Name, "logs": fmt.Sprintf("/api/v1/cluster/workloads/pods/%s/%s/logs", namespace, created.Name)}, nil
+	// The Job's pod is named <job>-<suffix>, unknown here: the output is read with the
+	// MCP tool get_pod_logs, which finds the pod from the job name.
+	return map[string]any{"namespace": created.Namespace, "job": created.Name, "logs": fmt.Sprintf("get_pod_logs namespace=%s job=%s", created.Namespace, created.Name)}, nil
 }
 
 func finished(job batchv1.Job) bool {

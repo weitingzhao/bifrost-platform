@@ -22,7 +22,6 @@ var _ = heldUnregistered(
 	"GET /api/v1/cluster/redis",
 	"GET /api/v1/cluster/service-readiness",
 	"GET /api/v1/cluster/workloads",
-	"GET /api/v1/cluster/workloads/pods/{namespace}/{name}/logs",
 	"GET /api/v1/delivery/prod-judgements",
 	"GET /api/v1/network/clients/{mac}",
 	"POST /api/v1/bus/hooks/gitea",

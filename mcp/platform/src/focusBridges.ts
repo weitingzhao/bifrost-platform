@@ -29,6 +29,7 @@ const KUBERNETES = [
   'get_connectivity_matrix',
   'get_cluster_summary',
   'get_cluster_nodes',
+  'get_pod_logs',
   // L1 例行
   'ensure_bifrost_namespaces',
   'rollout_restart_deployment',
