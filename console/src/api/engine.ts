@@ -1,6 +1,7 @@
 import type { ReadEvidence } from '@bifrost/ui/city/observation'
 import { authHeaders } from '@/api/client'
 import { serverFetch } from '@/api/serverContact'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 /*
  * The one way the Console
@@ -31,9 +32,9 @@ export type EngineAnswer<T> =
 
 export const ENGINE_PREFIX = '/engine/v1/'
 
-/** The words a view shows when the engine cannot be read. */
+/** The words a view shows when the engine cannot be read; the last answer's time on the operator's clock (I100). */
 export const engineUnreachableText = (a: Extract<EngineAnswer<unknown>, { reached: false }>): string =>
-  `UI engine not reached: ${a.reason}` + (a.lastReachedAt ? ` (last answer ${a.lastReachedAt})` : ' (no answer yet)')
+  `UI engine not reached: ${a.reason}` + (a.lastReachedAt ? ` (last answer ${operatorTime(a.lastReachedAt)})` : ' (no answer yet)')
 
 // --- identity epoch -------------------------------------------------------------------------------------------
 

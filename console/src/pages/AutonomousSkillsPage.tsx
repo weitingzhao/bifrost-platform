@@ -1,5 +1,6 @@
 import { RunHistoryPanel } from '@/domains/foundation/patrol-view/RunHistoryPanel'
 import { SkillObservationCells } from '@/domains/foundation/patrol-view/SkillObservationCells'
+import { SkillCard } from '@/domains/foundation/patrol-view/SkillCard'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -99,6 +100,24 @@ export function AutonomousSkillsPage() {
   const actionError = (enableMut.error ?? triggerMut.error) as Error | null
   const verdict = patrolVerdict(skillsQuery.data?.skills, isLoading, hasError ? (skillsQuery.error as Error).message : null, now)
 
+  const skillRunningOf = (skill: PatrolSkill) =>
+    skill.last_result === 'running' || (triggerMut.isPending && triggerMut.variables === skill.id)
+  const actionsOf = (skill: PatrolSkill) => (
+    <div className="flex items-center gap-1">
+      <Button size="xs" variant="outline" disabled={!canOperate || enableMut.isPending}
+        onClick={() => enableMut.mutate({ id: skill.id, enabled: !skill.enabled })}>
+        {skill.enabled ? 'Disable' : 'Enable'}
+      </Button>
+      <Button size="xs" disabled={!canOperate || !skill.enabled || skillRunningOf(skill)} onClick={() => triggerMut.mutate(skill.id)}>
+        {skillRunningOf(skill) ? 'Running…' : 'Run'}
+      </Button>
+    </div>
+  )
+  const historyOf = (skill: PatrolSkill) => (
+    <RunHistoryPanel skill={skill} history={runsBySkill.get(skill.id) ?? []} isLoading={runsQuery.isLoading}
+      logRunId={logRunId} setLogRunId={setLogRunId} lang={lang} setOutputLanguage={setOutputLanguage} now={now} />
+  )
+
   const toggleSkill = (id: string) => {
     if (expandedId === id) {
       setExpandedId(null)
@@ -154,8 +173,8 @@ export function AutonomousSkillsPage() {
           error's text is said once, in the verdict line above; the last answer, when there is one, stays drawn under
           it, as Services › Versions does (I100). */}
       {hasError && (isSignedOutError(skillsQuery.error)
-        ? <StateRow kind="signedout" title="Sign in to read the patrol skills" detail={skills.length ? 'The table is the last answer.' : 'The skills are unknown until then.'} />
-        : <StateRow kind="failed" title="Patrol skills could not be read" detail={skills.length ? 'The table is the last answer.' : 'The skills are unknown.'} />)}
+        ? <StateRow kind="signedout" title="Sign in to read the patrol skills" detail={skills.length ? 'The skills below are the last answer.' : 'The skills are unknown until then.'} />
+        : <StateRow kind="failed" title="Patrol skills could not be read" detail={skills.length ? 'The skills below are the last answer.' : 'The skills are unknown.'} />)}
       {!hasError && !isLoading && skills.length === 0 && (
         <StateRow kind="empty" title="No patrol skills loaded" detail="Check config/patrol-skills on platform-api." />
       )}
@@ -165,7 +184,8 @@ export function AutonomousSkillsPage() {
         </p>
       )}
 
-      {!isLoading && skills.length === 0 ? null : <DenseDataTable>
+      {/* Wide: the table. Under 1024px (the eight columns clipped Run at 768): one card per skill, the same things stacked, so nothing scrolls sideways (I100). */}
+      {!isLoading && skills.length === 0 ? null : <div className="hidden lg:block"><DenseDataTable>
         <DenseTableHeader>
           <DenseTableHeadRow>
             <DenseTableHead>Skill</DenseTableHead>
@@ -188,49 +208,38 @@ export function AutonomousSkillsPage() {
           )}
           {skills.map((skill: PatrolSkill) => {
             const expanded = expandedId === skill.id
-            const history = runsBySkill.get(skill.id) ?? []
-            const skillRunning =
-              skill.last_result === 'running' ||
-              (triggerMut.isPending && triggerMut.variables === skill.id)
             return (
               <Fragment key={skill.id}>
                 <DenseTableRow>
-                  <SkillObservationCells skill={skill} expanded={expanded} skillRunning={skillRunning}
+                  <SkillObservationCells skill={skill} expanded={expanded} skillRunning={skillRunningOf(skill)}
                     now={now} toggleSkill={toggleSkill} />
-                  <DenseTableCell>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={!canOperate || enableMut.isPending}
-                        onClick={() => enableMut.mutate({ id: skill.id, enabled: !skill.enabled })}
-                      >
-                        {skill.enabled ? 'Disable' : 'Enable'}
-                      </Button>
-                      <Button
-                        size="xs"
-                        disabled={!canOperate || !skill.enabled || skillRunning}
-                        onClick={() => triggerMut.mutate(skill.id)}
-                      >
-                        {skillRunning ? 'Running…' : 'Run'}
-                      </Button>
-                    </div>
-                  </DenseTableCell>
+                  <DenseTableCell>{actionsOf(skill)}</DenseTableCell>
                 </DenseTableRow>
+                {skill.description ? (
+                  <DenseTableRow>
+                    <DenseTableCell colSpan={8} className="whitespace-normal pt-0 text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
+                      {skill.description}
+                    </DenseTableCell>
+                  </DenseTableRow>
+                ) : null}
                 {expanded && (
                   <DenseTableDetailRow>
-                    <DenseTableCell colSpan={8}>
-                      <RunHistoryPanel skill={skill} history={history} isLoading={runsQuery.isLoading}
-                        logRunId={logRunId} setLogRunId={setLogRunId} lang={lang}
-                        setOutputLanguage={setOutputLanguage} now={now} />
-                    </DenseTableCell>
+                    <DenseTableCell colSpan={8}>{historyOf(skill)}</DenseTableCell>
                   </DenseTableDetailRow>
                 )}
               </Fragment>
             )
           })}
         </DenseTableBody>
-      </DenseDataTable>}
+      </DenseDataTable></div>}
+      {skills.length > 0 && (
+        <ul aria-label="Patrol skills" className="m-0 flex list-none flex-col gap-2 p-0 lg:hidden">
+          {skills.map((skill: PatrolSkill) => (
+            <SkillCard key={skill.id} skill={skill} expanded={expandedId === skill.id} skillRunning={skillRunningOf(skill)}
+              now={now} toggleSkill={toggleSkill} actions={actionsOf(skill)} history={historyOf(skill)} />
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

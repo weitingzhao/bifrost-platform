@@ -123,9 +123,11 @@ export function RelatedLinks({ children }: { children: ReactNode }) {
  * A region with no data to show — failed, signed out, empty, not measured — as one short row: its lamp, what it
  * is, and the full reason, wrapping on a phone rather than truncated. Only a failed read is red.
  */
-export function StateRow({ kind, title, detail, onAction, actionLabel = 'Retry', plain = false }: {
+export function StateRow({ kind, title, detail, why, onAction, actionLabel = 'Retry', plain = false }: {
   kind: 'failed' | 'signedout' | 'empty' | 'notwired'
   title: string
+  /** The read's own error text, on hover only: the row says in one sentence which numbers are not known (I100). */
+  why?: string
   /** Inside a card: a plain row with no frame of its own. */
   plain?: boolean
   detail?: string
@@ -136,6 +138,7 @@ export function StateRow({ kind, title, detail, onAction, actionLabel = 'Retry',
     <div
       role={kind === 'failed' ? 'alert' : 'status'}
       data-state={kind}
+      title={why}
       className={plain ? 'flex min-w-0 items-start gap-2 py-1' : 'flex min-w-0 items-start gap-2 rounded-[var(--control-radius)] border border-[var(--card-border)] px-3 py-2'}
     >
       <Lamp health={kind === 'failed' ? 'failing' : 'unknown'} size="sm" className="mt-1.5" />

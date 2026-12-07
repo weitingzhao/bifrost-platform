@@ -18,9 +18,7 @@ export function SkillObservationCells({ skill, expanded, skillRunning, now, togg
                       >
                         {skill.name}
                       </button>
-                      <span className="text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
-                        {skill.description}
-                      </span>
+                      {/* The description has a row of its own below (AutonomousSkillsPage): in this cell it went one word a line (I100). */}
                     </div>
                   </DenseTableCell>
                   <DenseTableCell>

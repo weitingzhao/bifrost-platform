@@ -45,6 +45,9 @@ describe('readEngine', () => {
     expect(a).toEqual({ reached: false, reason: 'Load failed', status: null, lastReachedAt: null })
     // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
     if (!a.reached) expect(engineUnreachableText(a)).toBe('UI engine not reached: Load failed (no answer yet)')
+    // I100 (2026-12-06 local screenshot review): the last answer's time reads on the operator's clock, not as raw ISO.
+    expect(engineUnreachableText({ reached: false, reason: 'HTTP 503', status: 503, lastReachedAt: '2026-12-07T02:35:11.701Z' }))
+      .toBe('UI engine not reached: HTTP 503 (last answer Dec 6, 20:35 CST)')
     fetchMock.mockResolvedValueOnce(json({ error: 'upstream down' }, 502))
     expect(await readEngine('/engine/v1/domains')).toMatchObject({ reached: false, status: 502, reason: 'HTTP 502: upstream down' })
     // An HTML page where the engine should be (no /engine route on this host) is not an engine answer.
