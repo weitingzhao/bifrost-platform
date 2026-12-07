@@ -49,6 +49,14 @@ const every = 10 * time.Minute
 // snapshot then would be the rollout, not the ledger.
 const settle = 5 * time.Minute
 
+// confirm is how long after a release finished a fall must still be there to
+// be lettered: a fall seen earlier is read again on the next pass, and
+// nothing is lettered or kept until then. Why: 2026-12-07 01:05 UTC, nine
+// minutes after release 22ff9874a, two lines read lower and were back by the
+// next read; the letter was a misread, and the low snapshot would have been
+// the next release's baseline.
+const confirm = settle + every
+
 // Release is one successful platform PROD deployment: its delivery run, the
 // platform commit it deployed ("" when the record names none) and when it
 // finished.
@@ -105,6 +113,9 @@ type Outcome struct {
 	// Drops are the lines that fell; Lettered says the letter was sent.
 	Drops    []Drop
 	Lettered bool
+	// Deferred says a fall was seen before confirm: nothing was lettered or
+	// kept, and the next pass reads the counts again.
+	Deferred bool
 }
 
 var writer = actor.Writer{Actor: "controller"}
@@ -141,7 +152,8 @@ func (r Recorder) Run(ctx context.Context) {
 }
 
 // tick: the newest release, once it has settled and has no snapshot, gets
-// one. The letter is sent before the snapshot is kept: a pass whose letter
+// one. A fall seen before confirm defers the pass (no letter, no snapshot),
+// so a passing misread neither letters nor becomes the next baseline. The letter is sent before the snapshot is kept: a pass whose letter
 // failed keeps nothing and the next pass tries again, and one whose snapshot
 // failed after the letter sends it again under the same key, which posts
 // nothing twice.
@@ -174,6 +186,10 @@ func (r Recorder) tick(ctx context.Context, st store, now time.Time) (Outcome, e
 		if out.Rollback = rolledBack(rels, prev, newest); !out.Rollback {
 			out.Drops = drops(prev.Lines, lines)
 		}
+	}
+	if len(out.Drops) > 0 && now.Sub(newest.CompletedAt) < confirm {
+		out.Deferred = true
+		return out, nil
 	}
 	if len(out.Drops) > 0 && r.Post != nil {
 		to := Seat

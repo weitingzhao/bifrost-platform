@@ -107,6 +107,10 @@ func TestRecorderLettersAFallOnce(t *testing.T) {
 	g.lines["b"] = LineDone{CommitsDone: 4, ItemsDone: 0}
 	g.rels = append(g.rels, Release{Run: "prod-3", SHA: "ccc", CompletedAt: t0.Add(2 * time.Hour)})
 	out, err = r.tick(ctx, st, t0.Add(130*time.Minute))
+	if err != nil || out.Kept || !out.Deferred || out.Lettered || len(g.letters) != 0 || len(st.snaps) != 2 {
+		t.Fatalf("fall seen first: %+v %v letters %d", out, err, len(g.letters))
+	}
+	out, err = r.tick(ctx, st, t0.Add(140*time.Minute))
 	if err != nil || !out.Kept || !out.Lettered || len(out.Drops) != 2 || len(g.letters) != 1 {
 		t.Fatalf("fall: %+v %v letters %d", out, err, len(g.letters))
 	}
@@ -114,7 +118,7 @@ func TestRecorderLettersAFallOnce(t *testing.T) {
 	if l.key != "sub:release-drift:prod-3" || l.to != "thread-ci:3-4-verify-release-ci" {
 		t.Fatalf("letter key %q to %q", l.key, l.to)
 	}
-	for _, want := range []string{"prod-3", "ccc", "prod-2", "2026-12-06T16:10:00Z", "2026-12-06T17:10:00Z",
+	for _, want := range []string{"prod-3", "ccc", "prod-2", "2026-12-06T16:10:00Z", "2026-12-06T17:20:00Z",
 		"a: commits_done 12→7, items_done 3→3", "b: commits_done 4→4, items_done 1→0"} {
 		if !strings.Contains(l.body, want) {
 			t.Errorf("letter lacks %q:\n%s", want, l.body)
@@ -122,7 +126,7 @@ func TestRecorderLettersAFallOnce(t *testing.T) {
 	}
 
 	reads := g.reads
-	out, err = r.tick(ctx, st, t0.Add(140*time.Minute))
+	out, err = r.tick(ctx, st, t0.Add(150*time.Minute))
 	if err != nil || out.Kept || out.Lettered || len(g.letters) != 1 || g.reads != reads {
 		t.Fatalf("second pass: %+v %v letters %d reads %d→%d", out, err, len(g.letters), reads, g.reads)
 	}
@@ -149,9 +153,34 @@ func TestRecorderSkipsAFallAfterARollback(t *testing.T) {
 	// Positive control: the same fall after a release of a new sha letters.
 	g.rels[2].SHA = "ccc"
 	st.snaps = st.snaps[:1]
-	out, err = r.tick(ctx, st, t0.Add(130*time.Minute))
+	out, err = r.tick(ctx, st, t0.Add(140*time.Minute))
 	if err != nil || out.Rollback || !out.Lettered || len(g.letters) != 1 {
 		t.Fatalf("control: %+v %v letters %d", out, err, len(g.letters))
+	}
+}
+
+// Origin: 2026-12-07 01:05 UTC, nine minutes after release 22ff9874a two
+// lines read lower and were back on the next read. A fall seen before confirm
+// letters and keeps nothing; read again with the counts back, the release
+// keeps the true counts and letters nothing.
+func TestRecorderDefersAFallThatPasses(t *testing.T) {
+	ctx := context.Background()
+	g := &rig{lines: map[string]LineDone{"a": {CommitsDone: 486, ItemsDone: 26}}}
+	st := &memStore{snaps: []Snapshot{{Run: "prod-1", SHA: "aaa", TakenAt: t0, Lines: map[string]LineDone{"a": {CommitsDone: 486, ItemsDone: 26}}}}}
+	r := g.recorder()
+	g.rels = []Release{{Run: "prod-1", SHA: "aaa", CompletedAt: t0.Add(-10 * time.Minute)}, {Run: "prod-2", SHA: "bbb", CompletedAt: t0.Add(time.Hour)}}
+	g.lines["a"] = LineDone{CommitsDone: 477, ItemsDone: 24}
+	out, err := r.tick(ctx, st, t0.Add(69*time.Minute))
+	if err != nil || !out.Deferred || out.Kept || len(g.letters) != 0 || len(st.snaps) != 1 {
+		t.Fatalf("misread: %+v %v letters %d", out, err, len(g.letters))
+	}
+	g.lines["a"] = LineDone{CommitsDone: 486, ItemsDone: 26}
+	out, err = r.tick(ctx, st, t0.Add(79*time.Minute))
+	if err != nil || out.Deferred || !out.Kept || len(out.Drops) != 0 || len(g.letters) != 0 {
+		t.Fatalf("read again: %+v %v letters %d", out, err, len(g.letters))
+	}
+	if got := st.snaps[1].Lines["a"]; got.CommitsDone != 486 || got.ItemsDone != 26 {
+		t.Fatalf("kept %+v, want the true counts", got)
 	}
 }
 
