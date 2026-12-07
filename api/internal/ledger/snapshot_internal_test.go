@@ -152,4 +152,6 @@ func (noDBHost) JSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
-func (h noDBHost) Fail(w http.ResponseWriter, err error) { h.JSON(w, http.StatusInternalServerError, err.Error()) }
+func (h noDBHost) Fail(w http.ResponseWriter, err error) {
+	h.JSON(w, http.StatusInternalServerError, err.Error())
+}

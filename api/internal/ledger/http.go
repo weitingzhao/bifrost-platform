@@ -659,9 +659,15 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 			if rd, ok := rt.recordedFor(ctx, e.ID); ok && rd.Delivered {
 				st.Delivery, st.Unread = rd, false
 			}
-		} else if d != nil && len(unread) == 0 && (d.Stages == nil || d.Stages.Unread == 0) && len(e.DeliveredBy) == 0 {
+		} else if d != nil && len(unread) == 0 && (d.Delivered || d.Stages == nil || d.Stages.Unread == 0) && len(e.DeliveredBy) == 0 {
 			// An item delivered by others is recorded once follow has
-			// put its final delivery in place (detail).
+			// put its final delivery in place (detail). A delivery is
+			// recorded even with later commits not read: they are in
+			// flight after it and cannot take it back. PROD 2026-12-06
+			// 21:29 CT: 0-foundation-decouple/I2 and I26 served delivered
+			// while their rows, written before 95424cdb5, read not
+			// delivered, and no page wrote them again (plugin repos'
+			// PROD never read).
 			rt.record(ctx, e, d)
 		}
 	}

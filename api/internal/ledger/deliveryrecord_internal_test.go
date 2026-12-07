@@ -107,3 +107,31 @@ func TestADeliveredRowIsNotTakenBackUnderTheSameVersion(t *testing.T) {
 		t.Fatalf("a newer version's row: %+v unread %v", st.Delivery, st.Unread)
 	}
 }
+
+// Origin: PROD 2026-12-06 21:29 CT (5-approvals/I34): 0-foundation-decouple/I2
+// and I26 served delivered with later commits whose repository's PROD is not
+// read, and no page wrote their rows, so a process just started read them
+// undelivered. A delivery is recorded with later commits not read.
+func TestADeliveryWithLaterCommitsNotReadIsRecorded(t *testing.T) {
+	t.Parallel()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	rt := Routes{Host: recHost{db: pool}, Evidence: Evidence{Now: func() time.Time { return now }}}
+	item := Entry{ID: "l/I4", Line: "l", Kind: KindItem, Work: []string{"W"}}
+	v1 := Version{Entry: item, At: now.Add(-5 * time.Hour)}
+	live := Commit{Repo: "p", SHA: "a", At: now.Add(-4 * time.Hour), Work: []string{"W"}, Landed: true, ProdAt: now.Add(-3 * time.Hour)}
+	later := Commit{Repo: "q", SHA: "b", At: now.Add(-time.Hour), Work: []string{"W"}, Landed: true, ReachUnknown: true}
+	page := func(why string, vs ...Version) context.Context {
+		ctx := withPageMemo(context.WithValue(context.Background(), commitsUnreadKey{}, &why))
+		pageVersions(ctx, map[string][]Version{item.ID: vs})
+		return ctx
+	}
+	st := rt.state(page("", v1), item, []Commit{live, later})
+	if st.Unread || st.Delivery == nil || !st.Delivery.Delivered || st.Delivery.Stages == nil || st.Delivery.Stages.Unread == 0 {
+		t.Fatalf("delivered with a later commit not read: %+v unread %v", st.Delivery, st.Unread)
+	}
+	if st = rt.state(page("lineage building", v1), item, nil); st.Unread || !st.Delivery.Delivered {
+		t.Fatalf("the delivery was not recorded: %+v unread %v", st.Delivery, st.Unread)
+	}
+}
