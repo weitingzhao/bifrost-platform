@@ -714,6 +714,7 @@
           {"kind": "action", "id": "gitops_rollback_app", "tier": "B", "route": "POST /api/v1/gitops/apps/{name}/rollback"},
           {"kind": "mcp_tool", "name": "check_release_policy", "routes": ["/api/v1/delivery/pipelines/{name}/policy-check"]},
           {"kind": "mcp_tool", "name": "delete_pipeline_run", "routes": ["/api/v1/delivery/runs/{id}"]},
+          {"kind": "mcp_tool", "name": "get_delivery", "routes": ["/api/v1/agentrt/delivery"]},
           {"kind": "mcp_tool", "name": "get_delivery_pipelines", "routes": ["/api/v1/delivery/pipelines"]},
           {"kind": "mcp_tool", "name": "get_delivery_released", "routes": ["/api/v1/delivery/released"]},
           {"kind": "mcp_tool", "name": "get_delivery_revisions", "routes": ["/api/v1/delivery/revisions"]},
@@ -725,8 +726,11 @@
           {"kind": "mcp_tool", "name": "gitops_rollback_app", "routes": ["/api/v1/gitops/apps/{name}/rollback"]},
           {"kind": "mcp_tool", "name": "gitops_sync_app", "routes": ["/api/v1/gitops/apps/{name}/sync"]},
           {"kind": "mcp_tool", "name": "hold_release_window", "routes": ["/api/v1/delivery/release-window"]},
+          {"kind": "mcp_tool", "name": "release_release_window", "routes": ["/api/v1/delivery/release-window"]},
           {"kind": "mcp_tool", "name": "run_agentrt_migration", "routes": ["/api/v1/agentrt/migrations/run"]},
-          {"kind": "mcp_tool", "name": "start_pipeline_run", "routes": ["/api/v1/delivery/pipelines/{name}/runs"]}
+          {"kind": "mcp_tool", "name": "start_pipeline_run", "routes": ["/api/v1/delivery/pipelines/{name}/runs"]},
+          {"kind": "mcp_tool", "name": "wait_for_pipeline_run", "routes": ["/api/v1/delivery/pipelines/{name}/runs", "/api/v1/delivery/runs/{id}/steps"]},
+          {"kind": "mcp_tool", "name": "wait_for_shippable", "routes": ["/api/v1/delivery/shippable"]}
         ],
         "shared_storage": []
       }
