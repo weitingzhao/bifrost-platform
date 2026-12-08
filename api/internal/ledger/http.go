@@ -670,6 +670,21 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 	return st
 }
 
+// goalStateOf is a goal's state: info, with the audit's newest conclusion
+// on it as evidence when there is one, read as an item's is (8-4-cadence/I12:
+// the Board's Met column reads it; 12-audit judged 10-cockpit/G2 部分).
+func (rt Routes) goalStateOf(ctx context.Context, id string) State {
+	st := State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
+	if rt.Evidence.Audit == nil {
+		return st
+	}
+	if v, ok, err := rt.Evidence.Audit(ctx, id); err == nil && ok {
+		st.Reason = "a goal; the audit concluded " + v.Verdict
+		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "audit", Ref: v.Ref, At: v.At, Note: v.Verdict})
+	}
+	return st
+}
+
 func (rt Routes) stateOf(ctx context.Context, e Entry, commits []Commit) State {
 	var v Verdict
 	audited := false
@@ -917,7 +932,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			checks = append(checks, iv) // after the items, whose deliveries it reads
 			continue
 		case KindGoal:
-			iv.State = State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
+			iv.State = rt.goalStateOf(ctx, v.ID)
 			iv.GoalState, iv.NotedIn, iv.SupersededBy = goalState(v), v.NotedIn, v.SupersededBy
 			d.Goals = append(d.Goals, iv)
 			if d.Goal == "" {
