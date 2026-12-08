@@ -16,9 +16,9 @@
 tenant: rocket
 # A wake whose recipient is not a registered thread here goes to the duty
 # seat, naming the address (2026-11-16, the tenant drill).
-undeliverable_to: roster:8-1-duty
-# ISSUE-41: the coordinator also keeps the duty. The duty's rows and the
-# undeliverable notices address the seat (roster:8-1-duty), not a session, so
+undeliverable_to: roster:company-coordinator
+# ISSUE-41: the coordinator also keeps the duty (8-1-duty merged into it 12-08, v5 2.2). The duty's rows and the
+# undeliverable notices address the seat (roster:company-coordinator), not a session, so
 # they follow it when it changes hands (a thread named here went dead once).
 subscriptions:
   - id: card-concluded-to-requester
@@ -89,7 +89,7 @@ subscriptions:
     on: [ci.run.finished]
     match: "land-"
     deliver: wake
-    to: roster:8-1-duty
+    to: roster:company-coordinator
     params: {detail: "task-result:land/tripwire,commit,change-ids,branch", require: tripwire}
     guarantee: durable
     by: dispatcher
@@ -119,7 +119,7 @@ subscriptions:
   - id: ask-overdue-to-coordinator
     on: [seat.ask.overdue]
     deliver: wake
-    to: roster:8-1-duty
+    to: roster:company-coordinator
     guarantee: durable
     by: dispatcher
   # The asker is woken too: it owns whether to ask again or write to the
@@ -179,9 +179,9 @@ subscriptions:
   - id: mail-unheard-to-coordinator
     on: [seat.mail.unheard]
     change: no_opener
-    except: roster:8-1-duty
+    except: roster:company-coordinator
     deliver: wake
-    to: roster:8-1-duty
+    to: roster:company-coordinator
     guarantee: durable
     by: dispatcher
   - id: mail-to-recipient
@@ -224,7 +224,7 @@ subscriptions:
     match: "bifrost-deliver-"
     change: "!succeeded"
     deliver: wake
-    to: roster:8-1-duty
+    to: roster:company-coordinator
     params:
       ask_verdict: delivery
     guarantee: durable
@@ -234,7 +234,7 @@ subscriptions:
     match: "bifrost-build-"
     change: "!succeeded"
     deliver: wake
-    to: roster:8-1-duty
+    to: roster:company-coordinator
     params:
       ask_verdict: delivery
     guarantee: durable
@@ -257,7 +257,7 @@ subscriptions:
     except: [ComputePain, BifrostIBGatewaySecondaryDisconnected, BifrostElasticStandbyMarker]
     change: firing
     deliver: wake
-    to: roster:8-1-duty
+    to: roster:company-coordinator
     params:
       always_namespaces: "bifrost-platform-prod,bifrost-prod"
       ask_verdict: alert
@@ -310,14 +310,14 @@ subscriptions:
     on: [env.health.changed]
     change: fail
     deliver: wake
-    to: roster:8-1-duty
+    to: roster:company-coordinator
     guarantee: durable
     by: dispatcher
   - id: plugin-status-fail-to-duty
     on: [plugin.status.changed]
     change: fail
     deliver: wake
-    to: roster:8-1-duty
+    to: roster:company-coordinator
     guarantee: durable
     by: dispatcher
   # A new approval card pages the Owner's phone from this event (2026-11-18,

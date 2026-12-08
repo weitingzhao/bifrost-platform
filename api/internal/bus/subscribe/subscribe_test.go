@@ -558,7 +558,7 @@ func TestOverdueAskWakesTheAsker(t *testing.T) {
 
 // 2026-12-06: ten of rocket's rows named the duty seat's session; the seat
 // moved to another session and the alerts (m_01M94BAJHR7MAYYP1FMPA8GP9M)
-// went to a dead thread. The rows now address roster:8-1-duty, read at
+// went to a dead thread. The rows now address roster:company-coordinator, read at
 // delivery, so a wake follows the seat when it changes hands.
 func TestADutyRowFollowsTheSeatWhenItChangesHands(t *testing.T) {
 	all, err := registry.LoadSubscriptions()
@@ -570,7 +570,7 @@ func TestADutyRowFollowsTheSeatWhenItChangesHands(t *testing.T) {
 			t.Errorf("%s still names the duty seat's old session", r.ID)
 		}
 	}
-	if all["rocket"].UndeliverableTo != "roster:8-1-duty" {
+	if all["rocket"].UndeliverableTo != "roster:company-coordinator" {
 		t.Fatalf("undeliverable_to is %q, not the duty seat", all["rocket"].UndeliverableTo)
 	}
 	sits := "thread:local_old"
@@ -582,14 +582,14 @@ func TestADutyRowFollowsTheSeatWhenItChangesHands(t *testing.T) {
 		},
 		Known: func(_ context.Context, a string) (bool, error) { return strings.HasPrefix(a, "thread:"), nil },
 		Resolve: func(a string) string {
-			if a == "roster:8-1-duty" {
+			if a == "roster:company-coordinator" {
 				return sits
 			}
 			return a
 		},
 	}
 	row := registry.Subscription{ID: "duty", On: []string{"alert.rule.fired"}, Deliver: registry.DeliverWake,
-		To: "roster:8-1-duty", By: registry.ByWebhook}
+		To: "roster:company-coordinator", By: registry.ByWebhook}
 	subs := map[string]registry.Subscriptions{"t": {Rows: []registry.Subscription{row}}}
 	ev := Event{ID: "ev-1", Type: "alert.rule.fired", Subject: "X@data"}
 	d.DeliverDirect(context.Background(), subs, "t", ev)
@@ -600,7 +600,7 @@ func TestADutyRowFollowsTheSeatWhenItChangesHands(t *testing.T) {
 	}
 	// except reads the seat the same way: the seat's own unheard mail does
 	// not wake it.
-	row.Except = registry.Substrings{"roster:8-1-duty"}
+	row.Except = registry.Substrings{"roster:company-coordinator"}
 	r, _ := d.bound(row, "")
 	if Matches(r, Event{Type: "alert.rule.fired", Subject: "thread:local_new"}) {
 		t.Error("the seat's own subject woke it")
