@@ -333,10 +333,10 @@
   {
    "name": "get_agent_threads",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agent/threads",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_approval_readings",
@@ -349,10 +349,10 @@
   {
    "name": "get_artifact",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/artifacts/{id}",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_audit_log",
@@ -376,7 +376,8 @@
    "method": null,
    "route": null,
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "no_route": "reads the routes its blocks register (console/ui-blocks.json reads), several a call"
   },
   {
    "name": "get_bus_states",
@@ -613,10 +614,10 @@
   {
    "name": "get_local_git_bridge",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agent/bridge",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_memories",
@@ -965,10 +966,10 @@
   {
    "name": "list_records",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/records",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "list_regressions",
@@ -1048,7 +1049,8 @@
    "method": null,
    "route": null,
    "role": "viewer",
-   "phase": "P5"
+   "phase": "P5",
+   "no_route": "answers from the MCP server itself; it calls no platform route"
   },
   {
    "name": "poweroff_compute_node",
@@ -1061,18 +1063,18 @@
   {
    "name": "put_artifact",
    "level": "routine",
-   "method": null,
-   "route": null,
+   "method": "POST",
+   "route": "/api/v1/agentrt/artifacts",
    "role": null,
-   "phase": null
+   "phase": "Agent"
   },
   {
    "name": "put_brief_note",
    "level": "routine",
-   "method": null,
-   "route": null,
+   "method": "POST",
+   "route": "/api/v1/agentrt/artifacts",
    "role": null,
-   "phase": null
+   "phase": "Agent"
   },
   {
    "name": "put_ledger_entry",
@@ -1269,10 +1271,10 @@
   {
    "name": "search_artifacts",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/artifacts",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "send_message",
@@ -1425,16 +1427,9 @@
   "judged_tools": 154,
   "unjudged": {
    "noun_route": [
-    "get_agent_threads",
-    "get_artifact",
     "get_brief",
-    "get_local_git_bridge",
-    "list_records",
     "platform_mcp_health",
-    "put_artifact",
-    "put_brief_note",
-    "save_engine_reads",
-    "search_artifacts"
+    "save_engine_reads"
    ]
   },
   "outside": [
@@ -1443,8 +1438,16 @@
     "why": "mcp/trade is its own package; its tools are not in tools.json, so they are not judged"
    }
   ],
-  "counts": {},
-  "findings": [],
+  "counts": {
+   "noun_route": 1
+  },
+  "findings": [
+   {
+    "probe": "noun_route",
+    "tool": "put_brief_note",
+    "why": "no word of the name is in its route /api/v1/agentrt/artifacts"
+   }
+  ],
   "kept_counts": {
    "noun_route": 6,
    "get_collection": 20,

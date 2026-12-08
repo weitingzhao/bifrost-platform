@@ -16,7 +16,6 @@ test('a registration\'s level gives its annotations', () => {
   assert.deepEqual(annotationsFor('put_ledger_entry', 'routine'), { title: 'put ledger entry', readOnlyHint: false, destructiveHint: false })
   assert.deepEqual(annotationsFor('delete_pod', 'confirm'), { title: 'delete pod', readOnlyHint: false, destructiveHint: true })
   assert.deepEqual(annotationsFor('no_such_tool'), { title: 'no such tool' })
-  assert.equal(annotationsFor('get_artifact').readOnlyHint, true, 'a tool in LEVEL_OF_UNMETERED')
 })
 
 test('tools/list carries the annotations', { timeout: 20000 }, async () => {

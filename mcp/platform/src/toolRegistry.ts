@@ -16,6 +16,9 @@ export interface ToolMeta {
   route?: string
   role?: string
   phase?: string
+  /** Why the tool calls no single platform route (it reads several, or answers from the server itself); a tool with
+   *  neither route nor no_route is a gap the map counts (capabilities gaps.no_route, sdk-widget-shell/I18). */
+  no_route?: string
 }
 
 const tools = new Map<string, { description: string; meta: ToolMeta; params: string[] }>()
@@ -35,7 +38,7 @@ export function registeredTools(): Map<string, { description: string; meta: Tool
 }
 
 /** The whole directory, text included: sorted by name; a field the registration does not carry is null. */
-export function toolDirectory(consequential: (name: string) => boolean = () => false): { name: string; description: string; level: string | null; method: string | null; route: string | null; role: string | null; phase: string | null; params: string[]; consequence_note: boolean }[] {
+export function toolDirectory(consequential: (name: string) => boolean = () => false): { name: string; description: string; level: string | null; method: string | null; route: string | null; role: string | null; phase: string | null; no_route: string | null; params: string[]; consequence_note: boolean }[] {
   return [...tools.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([name, t]) => ({
@@ -46,6 +49,7 @@ export function toolDirectory(consequential: (name: string) => boolean = () => f
       route: t.meta.route ?? null,
       role: t.meta.role ?? null,
       phase: t.meta.phase ?? null,
+      no_route: t.meta.no_route ?? null,
       params: [...t.params].sort(),
       consequence_note: consequential(name),
     }))
@@ -59,15 +63,7 @@ export type Reg = McpServer['tool'] & ((name: string, description: string, schem
  * The level of a tool whose registration carries no metadata. A registration
  * that carries a level wins; take the tool out of this table when it gains one.
  */
-export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {
-  get_artifact: 'read',
-  get_local_git_bridge: 'read',
-  list_records: 'read',
-  search_artifacts: 'read',
-  get_agent_threads: 'read',
-  put_artifact: 'routine',
-  put_brief_note: 'routine',
-}
+export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {}
 
 /** A tool's level: its registration's, else the table's. */
 export function levelOf(name: string, meta: ToolMeta = {}): string | undefined {
@@ -98,7 +94,9 @@ export function annotationsFor(name: string, level: string | undefined = LEVEL_O
 /** The fields tools.json holds: what a tool is and where it routes, never its text (TD-612). */
 export const STRUCTURE_FIELDS = ['name', 'level', 'method', 'route', 'role', 'phase'] as const
 
-/** A directory entry cut down to STRUCTURE_FIELDS, in that order. */
+/** A directory entry cut down to STRUCTURE_FIELDS, in that order; no_route after them, only on a tool that has one. */
 export function toolStructure(t: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(STRUCTURE_FIELDS.map((k) => [k, t[k] ?? null]))
+  const out: Record<string, unknown> = Object.fromEntries(STRUCTURE_FIELDS.map((k) => [k, t[k] ?? null]))
+  if (typeof t.no_route === 'string' && t.no_route !== '') out.no_route = t.no_route
+  return out
 }

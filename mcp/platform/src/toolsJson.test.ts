@@ -32,9 +32,13 @@ test('api/internal/mcp/tools.json holds the structure npm run gen:tools writes n
   assert.deepEqual(structure(committed()), structure(dumpNow()), 'api/internal/mcp/tools.json is out of date: run npm run gen:tools in mcp/platform')
 })
 
-// TD-612: the committed file carries no text, so a changed description cannot leave it stale.
+// TD-612: the committed file carries no text, so a changed description cannot leave it stale. The one short text it
+// keeps is no_route, why a tool calls no single route (sdk-widget-shell/I18, 2026-12-08), only where there is one.
 test('api/internal/mcp/tools.json carries only the structure fields', () => {
-  for (const t of committed().tools) assert.deepEqual(Object.keys(t), [...STRUCTURE_FIELDS], `${t.name}`)
+  for (const t of committed().tools) {
+    const keys = Object.keys(t)
+    assert.deepEqual(keys, 'no_route' in t ? [...STRUCTURE_FIELDS, 'no_route'] : [...STRUCTURE_FIELDS], `${t.name}`)
+  }
 })
 
 // Control for the first test: a tool added or removed without gen:tools is a difference it sees, and a

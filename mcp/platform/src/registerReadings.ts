@@ -35,6 +35,7 @@ export function registerReadingsTools(reg: Reg): void {
       const qs = q.toString()
       return jsonResult(await platformGet('/api/v1/records' + (qs ? '?' + qs : '')))
     },
+    { level: 'read', method: 'GET', route: '/api/v1/records', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -104,7 +105,7 @@ export function registerReadingsTools(reg: Reg): void {
       format: z.enum(['text', 'json']).optional().describe('text (default), or json: the same cards and blocks as fields (head, cards[], blocks[] with columns, rows, figures, notes, source; page)'),
     },
     async ({ preset, b, pipeline, domain, days, view, line, scope, round, part, words, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetText, platformGetViewed) }] }),
-    { level: 'read', role: 'viewer', phase: 'Agent' },
+    { level: 'read', role: 'viewer', phase: 'Agent', no_route: 'reads the routes its blocks register (console/ui-blocks.json reads), several a call' },
   )
 
   reg(
@@ -112,6 +113,7 @@ export function registerReadingsTools(reg: Reg): void {
     PUT_BRIEF_NOTE_DESCRIPTION,
     { text: z.string().min(1).max(4000).describe('The note, plain text'), days: z.number().int().min(1).max(31).optional().describe('The window the words are about (the address days), when they say better or worse'), line: z.string().regex(NOTE_LINE).optional().describe('The seat or line this note is for; lets its latest note be found without an id') },
     async ({ text, days, line }) => jsonResult(await putBriefNote(text, putArtifact, days, line)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/artifacts', phase: 'Agent' },
   )
 
   reg(

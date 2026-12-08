@@ -15,6 +15,7 @@ export function registerArtifactTools(reg: Reg): void {
       media_type: z.string().optional().describe('Default text/markdown for content; for file, from its extension'),
     },
     async (input) => jsonResult(await putArtifact(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/artifacts', phase: 'Agent' },
   )
 
   reg(
@@ -30,6 +31,7 @@ export function registerArtifactTools(reg: Reg): void {
       before: z.string().optional().describe("A previous answer's next"),
     },
     async (input) => jsonResult(await searchArtifacts(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/artifacts', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -37,6 +39,7 @@ export function registerArtifactTools(reg: Reg): void {
     `Read an agent runtime artifact (sha256:…); an image comes back as the image. ${RUNTIME_DATA_NOTE}`,
     { id: z.string() },
     async ({ id }) => artifactResult(await getArtifact(id)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/artifacts/{id}', role: 'viewer', phase: 'Agent' },
   )
 
   reg(

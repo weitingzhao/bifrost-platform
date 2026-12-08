@@ -177,6 +177,7 @@ export function registerCatalogTools(reg: Reg): void {
       session: z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/).optional().describe('One session key'),
     },
     async ({ sidebar, session }) => jsonResult(await platformGet(agentThreadsPath(sidebar, session))),
+    { level: 'read', method: 'GET', route: '/api/v1/agent/threads', role: 'viewer', phase: 'Agent' },
   )
 
   reg(

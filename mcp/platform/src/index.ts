@@ -106,7 +106,7 @@ reg('platform_mcp_health', 'MCP server health + version', {}, async () =>
     focus: bridgeFocus || 'full',
     platform_api_url: process.env.PLATFORM_API_URL ?? 'http://127.0.0.1:8780',
   }),
-  { level: 'read', role: 'viewer', phase: 'P5' },
+  { level: 'read', role: 'viewer', phase: 'P5', no_route: 'answers from the MCP server itself; it calls no platform route' },
 )
 
 // Each module registers one area's tools through reg (register*.ts).
