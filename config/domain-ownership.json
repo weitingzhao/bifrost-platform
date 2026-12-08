@@ -125,7 +125,6 @@
           {"method": "GET", "path": "/api/v1/checklist/signals", "handler": "api/internal/checklist.HandleGetSignals", "consumers": ["agent-scripts", "console", "mcp"]},
           {"method": "GET", "path": "/api/v1/environments", "handler": "api/internal/probe.HandleEnvironments", "consumers": ["agent-scripts", "mcp"]},
           {"method": "GET", "path": "/api/v1/matrix", "handler": "api/internal/probe.HandleMatrix", "consumers": ["agent-scripts", "console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/mcp/status", "handler": "api/internal/mcp.HandleStatus", "consumers": ["agent-scripts"]},
           {"method": "GET", "path": "/api/v1/mcp/tools", "handler": "api/internal/mcp.HandleTools", "consumers": ["agent-scripts", "console"]},
           {"method": "GET", "path": "/api/v1/mcp/overview", "handler": "api/internal/mcp.HandleOverview", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/mission/verify-payload", "handler": "api/internal/probe.HandleVerifyPayload", "consumers": ["console", "mcp"]},

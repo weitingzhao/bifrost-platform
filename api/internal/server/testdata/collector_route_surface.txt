@@ -188,7 +188,6 @@ deny	GET /api/v1/lineage/branches
 deny	PUT /api/v1/lineage/thread-title
 deny	PUT /api/v1/lineage/transcript-title
 deny	GET /api/v1/matrix
-deny	GET /api/v1/mcp/status
 deny	GET /api/v1/mcp/overview
 deny	GET /api/v1/mcp/tools
 deny	GET /api/v1/mission/verify-payload

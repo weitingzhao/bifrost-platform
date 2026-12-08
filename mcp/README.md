@@ -182,9 +182,8 @@ were removed, 2026-12-08).
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/v1/mcp/tools` | tool list with permission levels (from `api/internal/mcp/tools.json`) |
-| `GET /api/v1/mcp/status` | which servers exist and how they are reached |
 
-The Console's MCP Contract page (`#mcp-contract`) reads both. `find_capability` searches the tools of the
+The Console's MCP Contract page (`#mcp-contract`) reads it. `find_capability` searches the tools of the
 server it runs on, names the other servers' tools that match (from `tools.json`), and the capability directory
 (`bifrost-trade-infra/agent-config/CAPABILITIES.md`).
 

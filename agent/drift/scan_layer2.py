@@ -59,7 +59,6 @@ def build_probes(platform_base: str, runner_base: str) -> list[Probe]:
         ),
         Probe("GET /api/v1/cluster/nodes", f"{base}/api/v1/cluster/nodes", optional=True),
         Probe("GET /api/v1/mcp/tools", f"{base}/api/v1/mcp/tools"),
-        Probe("GET /api/v1/mcp/status", f"{base}/api/v1/mcp/status"),
         Probe(
             "GET /api/v1/remediation/health",
             f"{base}/api/v1/remediation/health",

@@ -41,7 +41,6 @@
 -	GET /api/v1/lineage
 -	GET /api/v1/lineage/branches
 -	GET /api/v1/matrix
--	GET /api/v1/mcp/status
 -	GET /api/v1/mcp/overview
 -	GET /api/v1/mcp/tools
 -	GET /api/v1/mission/verify-payload
@@ -149,7 +148,6 @@ viewer	GET /api/v1/gitops/apps
 viewer	GET /api/v1/lineage
 viewer	GET /api/v1/lineage/branches
 viewer	GET /api/v1/matrix
-viewer	GET /api/v1/mcp/status
 viewer	GET /api/v1/mcp/overview
 viewer	GET /api/v1/mcp/tools
 viewer	GET /api/v1/mission/verify-payload
@@ -269,7 +267,6 @@ reporter	GET /api/v1/gitops/apps
 reporter	GET /api/v1/lineage
 reporter	GET /api/v1/lineage/branches
 reporter	GET /api/v1/matrix
-reporter	GET /api/v1/mcp/status
 reporter	GET /api/v1/mcp/overview
 reporter	GET /api/v1/mcp/tools
 reporter	GET /api/v1/mission/verify-payload
@@ -409,7 +406,6 @@ operator	GET /api/v1/gitops/apps
 operator	GET /api/v1/lineage
 operator	GET /api/v1/lineage/branches
 operator	GET /api/v1/matrix
-operator	GET /api/v1/mcp/status
 operator	GET /api/v1/mcp/overview
 operator	GET /api/v1/mcp/tools
 operator	GET /api/v1/mission/verify-payload
@@ -588,7 +584,6 @@ admin	GET /api/v1/gitops/apps
 admin	GET /api/v1/lineage
 admin	GET /api/v1/lineage/branches
 admin	GET /api/v1/matrix
-admin	GET /api/v1/mcp/status
 admin	GET /api/v1/mcp/overview
 admin	GET /api/v1/mcp/tools
 admin	GET /api/v1/mission/verify-payload
@@ -779,7 +774,6 @@ trade-satellite	GET /api/v1/gitops/apps
 trade-satellite	GET /api/v1/lineage
 trade-satellite	GET /api/v1/lineage/branches
 trade-satellite	GET /api/v1/matrix
-trade-satellite	GET /api/v1/mcp/status
 trade-satellite	GET /api/v1/mcp/overview
 trade-satellite	GET /api/v1/mcp/tools
 trade-satellite	GET /api/v1/mission/verify-payload
@@ -944,7 +938,6 @@ agentd:h1	GET /api/v1/gitops/apps
 agentd:h1	GET /api/v1/lineage
 agentd:h1	GET /api/v1/lineage/branches
 agentd:h1	GET /api/v1/matrix
-agentd:h1	GET /api/v1/mcp/status
 agentd:h1	GET /api/v1/mcp/overview
 agentd:h1	GET /api/v1/mcp/tools
 agentd:h1	GET /api/v1/mission/verify-payload
@@ -1035,7 +1028,6 @@ executor	GET /api/v1/gitops/apps
 executor	GET /api/v1/lineage
 executor	GET /api/v1/lineage/branches
 executor	GET /api/v1/matrix
-executor	GET /api/v1/mcp/status
 executor	GET /api/v1/mcp/overview
 executor	GET /api/v1/mcp/tools
 executor	GET /api/v1/mission/verify-payload

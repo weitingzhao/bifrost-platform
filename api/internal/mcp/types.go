@@ -26,21 +26,3 @@ type ToolsResponse struct {
 	TextSource  string    `json:"text_source"`
 	GeneratedAt time.Time `json:"generated_at"`
 }
-
-type StatusResponse struct {
-	ServerName       string            `json:"server_name"`
-	ServerVersion    string            `json:"server_version"`
-	Transport        string            `json:"transport"`
-	PlatformAPIURL   string            `json:"platform_api_url"`
-	ScriptPath       string            `json:"script_path"`
-	CursorConfig     CursorConfigHints `json:"cursor_config"`
-	ToolCount        int               `json:"tool_count"`
-	ImplementedCount int               `json:"implemented_count"`
-	GeneratedAt      time.Time         `json:"generated_at"`
-}
-
-type CursorConfigHints struct {
-	Command string   `json:"command"`
-	Args    []string `json:"args"`
-	Env     []string `json:"env"`
-}
