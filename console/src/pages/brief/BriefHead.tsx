@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type HeadAsk, type HeadServes, type ServedUse, servesText } from './headParts'
-import { type HeadAgent, type HeadSeat, modelName } from './aliveBlocks'
+import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveBlocks'
 import type { BriefHeadOf } from './useBriefHead'
 import type { SeatCard } from '@/api/seatCard'
 import type { CardSummary } from './cards/cardTypes'
@@ -185,12 +185,13 @@ function AgentBadge({ agent }: { agent: HeadAgent | null }) {
  *  own, as the card beside the roster writes them (GET /catalog/seat). */
 function SeatBadge({ seat, card }: { seat: HeadSeat; card: SeatCard | null }) {
   const c = card?.card
+  const name = seatHeadName(seat, card?.seat.title)
   const parts: [string, string[]][] = c ? [['Owns', c.owns ?? []], ['Decides alone', c.decide_alone ?? []], ['Promises', c.promises ?? []], ['Walls', c.walls ?? []], ['Must answer', c.must_answer ?? []], ['Not mine', (c.not_mine ?? []).map(n => `${n.what} → ${n.to}`)]] : []
   return (
     <details className="brief-seatcard" data-testid="brief-seatcard">
-      <summary title={`seat ${seat.seat}${card?.seat.charter ? ` · charter ${card.seat.charter}` : ''} · click for its duties`}>{seat.name}{card?.seat.title ? <span className="brief-seatcard-title">{card.seat.title}</span> : null}<span className="brief-seatcard-open">▾</span></summary>
+      <summary title={`seat ${seat.seat}${card?.seat.charter ? ` · charter ${card.seat.charter}` : ''} · click for its duties`}>{name}{card?.seat.title && card.seat.title.trim() !== name ? <span className="brief-seatcard-title">{card.seat.title}</span> : null}<span className="brief-seatcard-open">▾</span></summary>
       <div className="brief-seatcard-body" role="dialog" aria-label={`Seat ${seat.seat}: its duties`}>
-        <div className="brief-seatcard-head"><b>{seat.name}</b> <span>{seat.seat}{card?.seat.domain_name ? ` · domain ${card.seat.domain_name}` : ''}{card?.seat.charter ? ` · ${card.seat.charter}` : ''}</span></div>
+        <div className="brief-seatcard-head"><b>{name}</b> <span>{seat.seat}{card?.seat.domain_name ? ` · domain ${card.seat.domain_name}` : ''}{card?.seat.charter ? ` · ${card.seat.charter}` : ''}</span></div>
         {card == null ? <p className="brief-agent-none">The seat card was not read.</p>
           : !c ? <p className="brief-agent-none">This seat has no identity card beside the roster.</p>
             : parts.filter(([, xs]) => xs.length).map(([h, xs]) => (

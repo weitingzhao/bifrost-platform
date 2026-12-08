@@ -145,6 +145,12 @@ export function seatName(seat: string): string {
   return words.length ? words.map(w => (UPPER.has(w) ? w.toUpperCase() : w[0]!.toUpperCase() + w.slice(1))).join(' ') : seat
 }
 
+/** The name a page head gives a seat: its roster title when the seat card carries one (SDK · Architecture), else the
+ *  id spelled out (seatName); the id itself only on hover (Owner 12-08: "Sdk Widget Shell" read as a typo). */
+export function seatHeadName(seat: Pick<HeadSeat, 'name'>, title: string | null | undefined): string {
+  return title?.trim() || seat.name
+}
+
 export function headSeatOf(map: AliveMap | undefined, line: string | null, now = Date.now()): HeadSeat | null {
   if (!map || !line) return null
   for (const d of map.domains) {
