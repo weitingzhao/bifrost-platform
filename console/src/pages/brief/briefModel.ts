@@ -8,6 +8,7 @@ import { needsOwnerBlock } from './ownerBlocks'
 import { lineAliveBlock } from './aliveBlocks'
 import { FOUNDATION_READINGS, foundationBlock, isFoundationBlock } from './foundationBlocks'
 import { lineCapabilitiesBlock } from './capabilityBlocks'
+import { WIDGET_READINGS, isWidgetBlock, widgetBlock } from './widgetBlocks'
 import { conclusionLine } from './conclusionFormat'
 import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 import { defineBlocks } from './blockRegistry'
@@ -55,6 +56,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   'foundation-conclusion': FOUNDATION_READINGS,
   'foundation-walls': [],
   'line-capabilities': [],
+  ...WIDGET_READINGS,
   'brief-use': BRIEF_USE_READINGS,
   'ci-runs': ['ci_success_ratio'],
   'ci-duration': ['ci_run_p50_seconds'],
@@ -262,6 +264,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (isFoundationBlock(id)) return foundationBlock(id, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
+  if (isWidgetBlock(id)) return widgetBlock(id, spec.line)
   if (id === 'line-capabilities') return lineCapabilitiesBlock(src.capabilities, spec.scope ?? spec.line, Date.now(), src.capRefs)
   if (id === 'brief-use') return briefUseBlock(src, spec.days)
   if (id === 'lines-plan') return linesPlanBlock(src.ledgerLines, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats)
@@ -281,7 +284,7 @@ export const DIGEST_ROWS = 12
 /** Compact rows: all plan rows, and a per-block limit elsewhere. */
 /** Blocks whose text face keeps every row: the plan's sections, and the map's per-domain table (a row a domain, at
  *  most a few dozen; the map line, 12-07). */
-const WHOLE_IN_TEXT = new Set<string>(['line-plan', 'map-conclusion', 'line-capabilities'])
+const WHOLE_IN_TEXT = new Set<string>(['line-plan', 'map-conclusion', 'line-capabilities', 'widget-inventory'])
 
 export function digestRows(b: Pick<Block, 'id' | 'rows'>, maxRows = DIGEST_ROWS): string[] {
   const out: string[] = []

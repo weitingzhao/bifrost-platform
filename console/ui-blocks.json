@@ -112,6 +112,7 @@
         "needs-owner",
         "line-alive",
         "line-capabilities",
+        "widget-inventory",
         "brief-use",
         "station-conclusion",
         "station-desk",
@@ -1988,6 +1989,34 @@
       ]
     },
     {
+      "id": "widget-inventory",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "XL"],
+      "name": "Widgets",
+      "answers": "How many widgets the Console draws, how many report to the block registry and keep the widget standard, what each line's blocks miss of it, and how many sections are drawn outside the registry where no standard reaches",
+      "ask": [
+        "系统里有多少个 widget",
+        "widget 的标准是什么",
+        "哪些 widget 没登记"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=widget-inventory",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "within": null,
+      "reads": [],
+      "summary": {
+        "main": "widgets: registered plus sections outside the registry",
+        "say": "how many registered keep the whole standard, how many sections no standard reaches",
+        "state": "watch while any is outside or misses the standard",
+        "exceptions": "the three folders with the most sections outside",
+        "reads": [],
+        "chart": "segments: keep it, miss some, outside",
+        "size": "hero"
+      }
+    },
+    {
       "id": "foundation-conclusion",
       "product": "brief",
       "kind": "block",
@@ -3432,6 +3461,7 @@
       "line": "10-cockpit",
       "blocks": [
         "line-capabilities",
+        "widget-inventory",
         "map-off-map",
         "map-checks",
         "map-domains",

@@ -2,12 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import baseline from './widgetsOutsideRegistry.json'
+import baseline from '../widgetsOutsideRegistry.json'
 
 // 2026-12-08, widget inventory (sdk-widget-shell): every widget the Console draws reports to console/ui-blocks.json,
 // or the widget standard cannot reach it and nobody knows it exists. The brief, plan and CI blocks are held by
 // blockRegistry.test; the older pages still draw sections with <OpsSection> outside the registry. This is a ratchet:
-// those sections are counted per file in widgetsOutsideRegistry.json, and the count may only go down.
+// those sections are counted per file in ../widgetsOutsideRegistry.json (the widget-inventory block reads it too), and the count may only go down.
 // A new section: draw it as a registered block (ADDING-A-BLOCK.md). Removed or moved one: lower its count here.
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const SECTION = /<OpsSection\b/g
