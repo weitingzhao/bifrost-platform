@@ -30,7 +30,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/mcp"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
@@ -621,28 +620,6 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 	in := catalog.StatusInputs{
 		Windows: []time.Duration{time.Hour, 24 * time.Hour},
 		Hosts:   []string{ns + "/platform-api", ns + "/platform-workers"},
-		// The capabilities' MCP overview: the MCP domain's own reading of
-		// main's tools.json (servers, routes, naming, redundancy).
-		MCPOverview: func(raw []byte) (catalog.CapOverview, error) {
-			o, err := mcp.BuildOverview(raw, nil, "", time.Now().UTC())
-			if err != nil {
-				return catalog.CapOverview{}, err
-			}
-			c := catalog.CapOverview{Servers: map[string][]string{}, Routes: map[string]string{}}
-			for _, t := range o.Tools {
-				c.Servers[t.Name] = t.Servers
-				if t.Route != nil {
-					c.Routes[t.Name] = *t.Route
-				}
-			}
-			for _, n := range o.Naming.NonconformingTools {
-				c.Naming = append(c.Naming, catalog.CapNaming{Tool: n.Tool, Why: n.Why})
-			}
-			for _, r := range o.Redundancy {
-				c.Redundant = append(c.Redundant, catalog.CapRedundant{Tool: r.Tool, Servers: r.Servers})
-			}
-			return c, nil
-		},
 	}
 	if s.prober != nil && s.cfg != nil && len(s.cfg.Environments) > 0 {
 		in.TradeRoutes = func(ctx context.Context) ([]catalog.TradeRouteProbe, bool) {

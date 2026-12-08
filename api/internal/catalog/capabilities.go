@@ -14,12 +14,13 @@ import (
 // GET /catalog/capabilities: what each line offers, by the domains its seat
 // sits (the roster's domain and also_domains, owner seats only), read from
 // those domains' contracts: routes with their calls, MCP tools with the
-// servers that serve them, actions with their tier, events, storage. Four
-// probes mark, never block (LAW-17 six): a route nobody called in the window,
-// a tool name off the naming rule, a tool served by two focus slices, a noun
-// both get_ and list_ name. Off the map: live tools and tool routes no
-// contract names, and the files the scan could not place. A view draws it and
-// counts nothing (widget contract 5, ZONE-2): the numbers are here.
+// servers that serve them, actions with their tier, events, storage. Probes
+// mark, never block (LAW-17 six): a route nobody called in the window, and the
+// MCP naming findings as main's tools.json carries them (its naming section,
+// judged by mcp/platform/naming.json: the MCP line's rules, copied here, not
+// judged again). Off the map: live tools and tool routes no contract names,
+// and the files the scan could not place. A view draws it and counts nothing
+// (widget contract 5, ZONE-2): the counts and totals are here.
 // Computed with the status each round and kept; the route serves the kept
 // document (no cluster or Prometheus read on a request, incident #63).
 
@@ -31,11 +32,10 @@ const CapabilitiesWindow = 24 * time.Hour
 // capabilitiesRules say how each probe and count is judged.
 var capabilitiesRules = CapRules{
 	UnusedRoute: "a contract route with 0 requests in the window (http_requests_total by chi pattern, every method); only when the requests were read",
-	Naming:      "the MCP overview's naming rule: tool names lower_snake_case and verb first (mcp.BuildOverview naming.nonconforming_tools)",
-	Redundancy:  "the MCP overview's redundancy: the same tool in two or more focus slices or bridges; the full server plus its own slice is by design (mcp.BuildOverview redundancy)",
-	GetList:     "one noun named by both a get_ and a list_ tool (get_question and list_questions): the noun is the name after the verb, a trailing s dropped; marked on each line that owns one of them",
+	Naming:      "mcp/platform/naming.json (tools.json naming section): its findings as written, each on the line whose domains' contracts name the tool",
 	Calls:       "requests to the route's path over the window, every method together; calls_measured false with the reason when not read, never 0 by default (LAW-8)",
 	Lines:       "a line is an owner seat of the roster; its domains are its domain and also_domains; shared names the other owner seats sitting the same domain",
+	Totals:      "over the lines' domains, each domain once however many lines sit it; flagged counts each unused route and each MCP finding once",
 }
 
 // Capabilities is GET /catalog/capabilities.
@@ -46,22 +46,38 @@ type Capabilities struct {
 	Measured         bool      `json:"measured"`
 	Note             string    `json:"note,omitempty"`
 	CallsWindowHours int       `json:"calls_window_hours"`
-	// CallsMeasured is false when the routes' requests were not read; Why says why.
+	// CallsMeasured is false when the routes' requests were not read;
+	// CallsUnmeasured says why.
 	CallsMeasured      bool      `json:"calls_measured"`
 	CallsUnmeasured    string    `json:"calls_unmeasured,omitempty"`
 	Rules              CapRules  `json:"rules"`
+	Totals             CapTotals `json:"totals"`
 	Lines              []CapLine `json:"lines"`
 	DomainsWithoutLine []string  `json:"domains_without_line"`
-	OffMap             CapOffMap `json:"off_map"`
+	// NamingMeasured is false when no tools.json naming section was kept;
+	// NamingOutside is its outside list as written (servers not judged).
+	NamingMeasured bool         `json:"naming_measured"`
+	NamingOutside  []CapOutside `json:"naming_outside"`
+	OffMap         CapOffMap    `json:"off_map"`
 }
 
 type CapRules struct {
 	UnusedRoute string `json:"unused_route"`
 	Naming      string `json:"naming"`
-	Redundancy  string `json:"redundancy"`
-	GetList     string `json:"get_list"`
 	Calls       string `json:"calls"`
 	Lines       string `json:"lines"`
+	Totals      string `json:"totals"`
+}
+
+// CapTotals sums the lines, each domain once.
+type CapTotals struct {
+	Lines   int `json:"lines"`
+	Routes  int `json:"routes"`
+	Tools   int `json:"tools"`
+	Actions int `json:"actions"`
+	Events  int `json:"events"`
+	Storage int `json:"storage"`
+	Flagged int `json:"flagged"`
 }
 
 // CapLine is one line: an owner seat and what its domains open.
@@ -118,46 +134,39 @@ type CapStorage struct {
 	Owner  string `json:"owner,omitempty"`
 }
 
+// CapCounts is one line's: flagged is its unused routes and MCP findings,
+// tiers its actions by tier ({"B":3,"D":1}).
 type CapCounts struct {
-	Routes  int `json:"routes"`
-	Tools   int `json:"tools"`
-	Actions int `json:"actions"`
-	Events  int `json:"events"`
-	Storage int `json:"storage"`
+	Routes  int            `json:"routes"`
+	Tools   int            `json:"tools"`
+	Actions int            `json:"actions"`
+	Events  int            `json:"events"`
+	Storage int            `json:"storage"`
+	Flagged int            `json:"flagged"`
+	Tiers   map[string]int `json:"tiers"`
 }
 
 type CapProbes struct {
 	// UnusedRoutes is nil (null) when the calls were not read: unknown, not none.
-	UnusedRoutes []string       `json:"unused_routes"`
-	Naming       []CapNaming    `json:"naming"`
-	Duplicate    []CapRedundant `json:"duplicate"`
-	GetList      []CapGetList   `json:"get_list"`
+	UnusedRoutes []string `json:"unused_routes"`
+	// MCP is the naming findings on this line's tools; nil (null) when no
+	// naming section was kept.
+	MCP []CapFinding `json:"mcp"`
 }
 
-// CapOverview is what this read takes from the MCP overview (mcp.BuildOverview
-// of main's tools.json): the server lends it through StatusInputs.MCPOverview,
-// so foundation declares the shape and imports no domain above it.
-type CapOverview struct {
-	// Servers is each tool's servers; Routes each tool's route as written.
-	Servers   map[string][]string
-	Routes    map[string]string
-	Naming    []CapNaming
-	Redundant []CapRedundant
-}
-
-type CapNaming struct {
-	Tool string `json:"tool"`
-	Why  string `json:"why"`
-}
-
-type CapRedundant struct {
+// CapFinding is one finding of tools.json's naming section, as written.
+type CapFinding struct {
+	Probe   string   `json:"probe"`
 	Tool    string   `json:"tool"`
-	Servers []string `json:"servers"`
+	Why     string   `json:"why"`
+	Kind    string   `json:"kind,omitempty"`
+	Servers []string `json:"servers,omitempty"`
 }
 
-type CapGetList struct {
-	Noun  string   `json:"noun"`
-	Tools []string `json:"tools"`
+// CapOutside is a server the naming rules do not judge, as written.
+type CapOutside struct {
+	Server string `json:"server"`
+	Why    string `json:"why"`
 }
 
 type CapOffMap struct {
@@ -209,14 +218,31 @@ type capDomain struct {
 	} `json:"contracts"`
 }
 
+// capToolsDoc is the parts of main's api/internal/mcp/tools.json (written by
+// the MCP's gen:tools) this read takes: servers, tool routes, naming.
+type capToolsDoc struct {
+	Servers []struct {
+		Name  string   `json:"name"`
+		Tools []string `json:"tools"`
+	} `json:"servers"`
+	Tools []struct {
+		Name  string `json:"name"`
+		Route string `json:"route"`
+	} `json:"tools"`
+	Naming *struct {
+		Findings []CapFinding `json:"findings"`
+		Outside  []CapOutside `json:"outside"`
+	} `json:"naming"`
+}
+
 // capInputs is what one computation reads; each nil or false is unmeasured.
 type capInputs struct {
 	Domains []capDomain
 	Seats   []Seat
 	// Live is the tools the MCP servers register (name -> server dir); nil: not kept.
 	Live map[string]string
-	// Overview is the MCP overview of the scanned tools.json; nil: not kept.
-	Overview *CapOverview
+	// Tools is main's tools.json; nil: not kept.
+	Tools *capToolsDoc
 	// Calls by route path; CallsWhy is why they are missing when nil.
 	Calls    map[string]RouteCount
 	CallsWhy string
@@ -228,7 +254,7 @@ type capInputs struct {
 
 func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	c := Capabilities{Version: Version, At: now, Measured: len(in.Domains) > 0, CallsWindowHours: int(CapabilitiesWindow / time.Hour),
-		CallsMeasured: in.Calls != nil, Rules: capabilitiesRules, Lines: []CapLine{}, DomainsWithoutLine: []string{}}
+		CallsMeasured: in.Calls != nil, Rules: capabilitiesRules, Lines: []CapLine{}, DomainsWithoutLine: []string{}, NamingOutside: []CapOutside{}}
 	if in.Calls == nil {
 		c.CallsUnmeasured = in.CallsWhy
 		if c.CallsUnmeasured == "" {
@@ -240,34 +266,34 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		byID[d.ID] = d
 	}
 
-	// MCP overview: servers per tool, naming, redundancy, get/list pairs.
+	// tools.json: servers per tool, tool routes, naming findings by tool.
 	servers := map[string][]string{}
-	naming := map[string]CapNaming{}
-	dup := map[string]CapRedundant{}
 	toolRoutes := map[string]bool{}
-	var allTools []string
-	if in.Overview != nil {
-		for name, sv := range in.Overview.Servers {
-			servers[name] = sv
-			allTools = append(allTools, name)
-		}
-		for _, rt := range in.Overview.Routes {
-			if rt != "" {
-				toolRoutes[routePath(rt)] = true
+	findings := map[string][]CapFinding{}
+	if in.Tools != nil {
+		for _, s := range in.Tools.Servers {
+			for _, t := range s.Tools {
+				servers[t] = append(servers[t], s.Name)
 			}
 		}
-		for _, n := range in.Overview.Naming {
-			naming[n.Tool] = n
+		for _, t := range in.Tools.Tools {
+			if t.Route != "" {
+				toolRoutes[routePath(t.Route)] = true
+			}
 		}
-		for _, r := range in.Overview.Redundant {
-			dup[r.Tool] = r
-		}
-	} else {
-		for name := range in.Live {
-			allTools = append(allTools, name)
+		if in.Tools.Naming != nil {
+			c.NamingMeasured = true
+			for _, f := range in.Tools.Naming.Findings {
+				findings[f.Tool] = append(findings[f.Tool], f)
+			}
+			if in.Tools.Naming.Outside != nil {
+				c.NamingOutside = in.Tools.Naming.Outside
+			}
 		}
 	}
-	getList := getListPairs(allTools)
+	for t := range servers {
+		sort.Strings(servers[t])
+	}
 
 	// Lines: owner seats with a domain.
 	sitting := map[string][]string{} // domain -> seats
@@ -311,14 +337,18 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		}
 	}
 
+	counted := map[string]bool{} // domains already in the totals
+	flagged := map[string]bool{} // unused routes and findings already in the totals
 	for _, l := range lines {
 		cl := CapLine{Seat: l.seat.Seat, Title: l.seat.Title, Domains: l.domains, Shared: map[string][]string{},
-			Routes: []CapRoute{}, Tools: []CapTool{}, Actions: []CapAction{}, Events: []CapEvent{}, Storage: []CapStorage{},
-			Probes: CapProbes{Naming: []CapNaming{}, Duplicate: []CapRedundant{}, GetList: []CapGetList{}}}
+			Routes: []CapRoute{}, Tools: []CapTool{}, Actions: []CapAction{}, Events: []CapEvent{}, Storage: []CapStorage{}}
+		cl.Counts.Tiers = map[string]int{}
 		if c.CallsMeasured {
 			cl.Probes.UnusedRoutes = []string{}
 		}
-		mine := map[string]bool{}
+		if c.NamingMeasured {
+			cl.Probes.MCP = []CapFinding{}
+		}
 		for _, dID := range l.domains {
 			var others []string
 			for _, s := range sitting[dID] {
@@ -334,13 +364,17 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			if !ok {
 				continue
 			}
+			first := !counted[dID]
+			counted[dID] = true
 			for _, r := range d.Contracts.RequestResponse {
 				cr := CapRoute{Domain: dID, Method: r.Method, Path: r.Path, Handler: r.Handler, Consumers: nonNil(r.Consumers), CallsMeasured: c.CallsMeasured}
 				if c.CallsMeasured {
 					n := int(in.Calls[r.Path].Total)
 					cr.Calls = &n
 					if n == 0 {
-						cl.Probes.UnusedRoutes = append(cl.Probes.UnusedRoutes, r.Method+" "+r.Path)
+						key := r.Method + " " + r.Path
+						cl.Probes.UnusedRoutes = append(cl.Probes.UnusedRoutes, key)
+						flagged["route "+dID+" "+key] = true
 					}
 				}
 				cl.Routes = append(cl.Routes, cr)
@@ -353,12 +387,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 					}
 					_, live := in.Live[cmd.Name]
 					cl.Tools = append(cl.Tools, CapTool{Domain: dID, Name: cmd.Name, Servers: nonNil(servers[cmd.Name]), Routes: nonNil(cmd.Routes), Live: live})
-					mine[cmd.Name] = true
-					if n, ok := naming[cmd.Name]; ok {
-						cl.Probes.Naming = append(cl.Probes.Naming, n)
-					}
-					if r, ok := dup[cmd.Name]; ok {
-						cl.Probes.Duplicate = append(cl.Probes.Duplicate, r)
+					for _, f := range findings[cmd.Name] {
+						cl.Probes.MCP = append(cl.Probes.MCP, f)
+						flagged["mcp "+f.Probe+" "+f.Tool+" "+f.Kind] = true
 					}
 				case "action":
 					id := cmd.ID
@@ -366,6 +397,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 						id = cmd.Name
 					}
 					cl.Actions = append(cl.Actions, CapAction{Domain: dID, ID: id, Tier: cmd.Tier, Route: cmd.Route})
+					cl.Counts.Tiers[cmd.Tier]++
 				}
 			}
 			for _, e := range d.Contracts.Events {
@@ -374,19 +406,28 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			for _, s := range d.Contracts.SharedStorage {
 				cl.Storage = append(cl.Storage, CapStorage{Domain: dID, Table: s.Table, Owner: s.Owner})
 			}
-		}
-		for _, p := range getList {
-			for _, t := range p.Tools {
-				if mine[t] {
-					cl.Probes.GetList = append(cl.Probes.GetList, p)
-					break
+			if first {
+				c.Totals.Routes += len(d.Contracts.RequestResponse)
+				c.Totals.Events += len(d.Contracts.Events)
+				c.Totals.Storage += len(d.Contracts.SharedStorage)
+				for _, cmd := range d.Contracts.Commands {
+					switch {
+					case cmd.Kind == "mcp_tool" && cmd.Name != "":
+						c.Totals.Tools++
+					case cmd.Kind == "action":
+						c.Totals.Actions++
+					}
 				}
 			}
 		}
-		cl.Counts = CapCounts{Routes: len(cl.Routes), Tools: len(cl.Tools), Actions: len(cl.Actions), Events: len(cl.Events), Storage: len(cl.Storage)}
+		cl.Counts.Routes, cl.Counts.Tools, cl.Counts.Actions = len(cl.Routes), len(cl.Tools), len(cl.Actions)
+		cl.Counts.Events, cl.Counts.Storage = len(cl.Events), len(cl.Storage)
+		cl.Counts.Flagged = len(cl.Probes.UnusedRoutes) + len(cl.Probes.MCP)
 		c.Lines = append(c.Lines, cl)
 	}
 	sort.Slice(c.Lines, func(i, j int) bool { return c.Lines[i].Seat < c.Lines[j].Seat })
+	c.Totals.Lines = len(c.Lines)
+	c.Totals.Flagged = len(flagged)
 
 	// Off the map.
 	c.OffMap.Tools = CapNames{Names: []string{}}
@@ -403,7 +444,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		c.OffMap.Tools.Note = "no scan has kept the MCP servers' tools yet"
 	}
 	c.OffMap.Routes = CapNames{Names: []string{}}
-	if in.Overview != nil {
+	if in.Tools != nil {
 		c.OffMap.Routes.Measured = true
 		for p := range toolRoutes {
 			if !contractPaths[p] {
@@ -414,7 +455,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		c.OffMap.Routes.Count = len(c.OffMap.Routes.Names)
 		c.OffMap.Routes.Note = "the routes the MCP tools call (tools.json) that no domain's request_response names"
 	} else {
-		c.OffMap.Routes.Note = "the MCP tools' routes (tools.json) are not read: no scan kept them yet, or the overview is not lent on this platform"
+		c.OffMap.Routes.Note = "no scan has kept main's tools.json yet"
 	}
 	c.OffMap.Files = CapCount{Measured: in.OffFilesOK, Count: in.OffFiles, Note: "files the scan could not place, summed over the measured repositories (status.inventory off_map)"}
 	if !in.OffFilesOK {
@@ -426,8 +467,8 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	return c
 }
 
-// routePath is a tool route's path: the method, a query and a trailing
-// slash left off ("GET /api/v1/x?y=1" -> "/api/v1/x").
+// routePath is a tool route's path: a method, a query and a trailing space
+// left off ("GET /api/v1/x?y=1" -> "/api/v1/x").
 func routePath(r string) string {
 	if i := strings.IndexByte(r, ' '); i >= 0 {
 		r = r[i+1:]
@@ -436,43 +477,6 @@ func routePath(r string) string {
 		r = r[:i]
 	}
 	return r
-}
-
-// getListPairs is each noun both a get_ and a list_ tool name.
-func getListPairs(tools []string) []CapGetList {
-	by := map[string]map[string]bool{}
-	for _, t := range tools {
-		var noun string
-		switch {
-		case strings.HasPrefix(t, "get_"):
-			noun = t[len("get_"):]
-		case strings.HasPrefix(t, "list_"):
-			noun = t[len("list_"):]
-		default:
-			continue
-		}
-		noun = strings.TrimSuffix(noun, "s")
-		if by[noun] == nil {
-			by[noun] = map[string]bool{}
-		}
-		by[noun][t] = true
-	}
-	var out []CapGetList
-	for noun, set := range by {
-		var get, list bool
-		var names []string
-		for t := range set {
-			names = append(names, t)
-			get = get || strings.HasPrefix(t, "get_")
-			list = list || strings.HasPrefix(t, "list_")
-		}
-		if get && list {
-			sort.Strings(names)
-			out = append(out, CapGetList{Noun: noun, Tools: names})
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Noun < out[j].Noun })
-	return out
 }
 
 func nonNil(s []string) []string {
@@ -488,7 +492,7 @@ const keptMCPToolsJSON = "mcp-tools-json"
 // registrations (npm run gen:tools), as main holds it.
 const mcpToolsJSONPath = "api/internal/mcp/tools.json"
 
-// keepMCPToolsJSON keeps main's tools.json for the capabilities' overview.
+// keepMCPToolsJSON keeps main's tools.json for the capabilities.
 func (s *Scanner) keepMCPToolsJSON(t Tree) {
 	raw, ok, err := t.Read(mcpToolsJSONPath)
 	if err != nil || !ok || len(raw) == 0 {
@@ -514,13 +518,12 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, invento
 	if live, ok := s.liveMCPTools(); ok {
 		ci.Live = live
 	}
-	if in.MCPOverview != nil {
-		if raw, err := s.kept().Read(keptMCPToolsJSON); err == nil && raw != nil {
-			if o, err := in.MCPOverview(raw); err == nil {
-				ci.Overview = &o
-			} else {
-				slog.Warn("catalog: capabilities: the kept tools.json does not read", "err", err)
-			}
+	if raw, err := s.kept().Read(keptMCPToolsJSON); err == nil && raw != nil {
+		var doc capToolsDoc
+		if err := json.Unmarshal(raw, &doc); err == nil {
+			ci.Tools = &doc
+		} else {
+			slog.Warn("catalog: capabilities: the kept tools.json does not read", "err", err)
 		}
 	}
 	var paths []string
@@ -563,8 +566,8 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, invento
 }
 
 // CapabilitiesRoute is GET /catalog/capabilities[?line=<seat>]: the kept
-// capabilities; with line, that line alone (off_map stays whole: off the map
-// belongs to no line).
+// capabilities; with line, that line alone (totals and off_map stay whole:
+// they belong to no one line).
 type CapabilitiesRoute struct{ Scanner *Scanner }
 
 func (rt CapabilitiesRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -574,7 +577,7 @@ func (rt CapabilitiesRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if raw == nil {
-		writeJSON(w, http.StatusOK, Capabilities{Version: Version, Rules: capabilitiesRules, Lines: []CapLine{}, DomainsWithoutLine: []string{},
+		writeJSON(w, http.StatusOK, Capabilities{Version: Version, Rules: capabilitiesRules, Lines: []CapLine{}, DomainsWithoutLine: []string{}, NamingOutside: []CapOutside{},
 			CallsWindowHours: int(CapabilitiesWindow / time.Hour), Note: "not computed yet: the first scan round computes it"})
 		return
 	}
