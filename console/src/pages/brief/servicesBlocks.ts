@@ -32,7 +32,8 @@ export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
   'services-lines': ['mcp_line_calls', 'mcp_line_response_bytes', 'mcp_line_duration_seconds'],
   'services-current': [],
   'services-reach': [],
-  'services-gaps': [],
+  // capability_misses: never asked for until 12-07, so the block could only say not measured.
+  'services-gaps': ['capability_misses'],
 }
 
 /** The counts whose window before is the two-window read less this one. ci_failures: the CI report's Fixed steps,
@@ -643,6 +644,22 @@ function missesCell(c: Ctx): Cell {
   const total = [...by.values()].reduce((a, b) => a + b, 0)
   const sub = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([h, n]) => `${h} ${Math.round(n)}`).join(' · ')
   return { ...num(total), ...(total > 0 ? { sub } : {}) }
+}
+
+/** capability_misses in its summary form (the station's Agents' misses card): the searches that found nothing in the
+ *  window, by line (labels.line, largest first) and by harness. Null when the readout does not serve the reading;
+ *  total null with the reading's own note when the window is not covered (never 0). no_seat counts sessions the roster
+ *  seats nowhere, so it is an upper bound on misses from unseated sessions (capmisses.go). */
+export function missesSummary(spec: BriefSpec, src: BriefSources): { total: number | null; byLine: [string, number][]; byHarness: [string, number][]; note?: string } | null {
+  const c: Ctx = { ev: src.evaluation.ok ? src.evaluation.data : null, two: null, src, spec }
+  const rs = served(c, 'capability_misses')
+  if (!rs) return null
+  const measured = rs.filter(r => r.value != null)
+  const note = rs.find(r => r.note)?.note
+  if (!measured.length) return { total: null, byLine: [], byHarness: [], ...(note ? { note } : {}) }
+  const desc = (m: Map<string, number>) => [...m.entries()].map(([k, v]) => [k, Math.round(v)] as [string, number]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+  const byHarness = desc(sumBy(measured, 'harness'))
+  return { total: byHarness.reduce((a, [, v]) => a + v, 0), byLine: desc(sumBy(measured, 'line')), byHarness }
 }
 
 /** services-current in its summary form (the station's card): sessions with every hook and skill main gives their

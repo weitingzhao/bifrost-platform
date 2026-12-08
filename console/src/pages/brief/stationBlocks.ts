@@ -16,7 +16,7 @@ import type { CardChart, CardException, CardSummary, CardTableCell, ChartPart, M
 import type { HandedTask, StationAsks, TaskList } from './handedOut'
 import type { UnheardThread } from './teamIdle'
 import { peopleOf, unnamed } from './liveActivity'
-import { byRule, currentSummary } from './servicesBlocks'
+import { MISSING, byRule, currentSummary, missesSummary } from './servicesBlocks'
 
 export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-law-text')
 export type StationBlockId = (typeof STATION_BLOCKS)[number]
@@ -74,7 +74,8 @@ const DESK_COLUMNS = ['queued', 'claimed', 'delivered', 'accepted', 'returned', 
 const DESK_MARK: Record<(typeof DESK_COLUMNS)[number], Mark> = { queued: 'todo', claimed: 'doing', delivered: 'waiting', accepted: 'done', returned: 'idle', closed: 'grey-2' }
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+// hourCycle h23, not hour12 false: some ICU builds (CI's node) then print midnight as 24:00 (ci-platform-qzwhb, 12-07).
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const bare = (t: string) => t.replace(/^thread:/, '')
 const minutes = (from: string, now: number) => Math.max(0, Math.round((now - Date.parse(from)) / 60_000))
 const waitText = (min: number) => (min >= 1440 ? `${Math.round(min / 60)} h` : min >= 120 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
@@ -437,8 +438,25 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     })
   }
   if (b.id === 'services-gaps') {
-    const why = b.rows.map(r => `${r[0].text.toLowerCase()}: ${r[1]?.title ?? r[1]?.text ?? ''}`)
-    return base(id, c, { size: 's', scope: 'every agent', name: "Agents' misses", main: { value: 'not measured', unit: '' }, say: 'no record yet of what agents looked for and did not find', state: 'unmeasured', notMeasured: why })
+    // The searches that found nothing come from capability_misses (counted from 12-08 00:00 CT); the block's other rows
+    // (asks to the station) stay not measured with the record that is missing.
+    const m = missesSummary(spec, src)
+    const rest = b.rows.slice(1).filter(r => r[1]?.text === 'not measured').map(r => `${r[0].text.toLowerCase()}: ${r[1]?.title ?? r[1]?.text ?? ''}`)
+    if (!m || m.total == null) {
+      // The reading's note names its start in UTC; the page says Chicago time.
+      const note = m?.note?.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g, t => `${CT_TIME.format(new Date(t))} CT`)
+      const why = [`searched for a capability, found none: ${note ?? MISSING.notFound}`, ...rest]
+      return base(id, c, { size: 's', scope: `every agent · ${spec.days} d`, name: "Agents' misses", main: { value: 'not measured', unit: '' }, say: note ?? 'no record yet of what agents looked for and did not find', state: 'unmeasured', notMeasured: why })
+    }
+    const lineLabel = (l: string) => (l === 'no_seat' ? 'no seat' : l)
+    return base(id, c, {
+      size: 's', scope: `every agent · ${spec.days} d`, name: "Agents' misses",
+      main: { value: String(m.total), unit: m.total === 1 ? 'search found nothing' : 'searches found nothing' },
+      say: m.byHarness.length ? m.byHarness.map(([h, n]) => `${h} ${n}`).join(' · ') : 'no search came back empty',
+      exceptions: m.byLine.slice(0, 3).map(([l, n]) => ({ key: 'idle' as const, text: `${lineLabel(l)}: ${n}`, aside: l === 'no_seat' ? 'upper bound' : '', href: c.href(id) })),
+      ...(rest.length ? { notMeasured: rest } : {}),
+      zero: m.total === 0,
+    })
   }
   return null
 }

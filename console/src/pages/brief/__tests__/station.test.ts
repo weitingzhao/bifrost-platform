@@ -102,6 +102,21 @@ describe('the station page', () => {
     expect(c.legend?.find(p => p.label === 'asks unanswered')?.shown).toBe('not measured')
   })
 
+  // 2026-12-07: capability_misses v3 (labels harness and line) counts from 12-08 00:00 CT; the card said not measured
+  // whatever the reading held. Positive control: an uncovered window keeps the reading's own note, never 0.
+  it("agents' misses counts the searches that found nothing, by harness and by line", () => {
+    const miss = (harness: string, line: string, value: number) => ({ name: 'capability_misses', labels: { harness, line }, value, unit: 'count' })
+    const src = sources({ evaluation: { ok: true, data: { readings: [miss('claude', 'ui', 3), miss('claude', 'no_seat', 2), miss('codex', 'ui', 1)] } } })
+    const m = cardsOf('#brief?b=services-gaps@s&line=11-station', src).cards!.cards[0]!
+    expect(m.main).toEqual({ value: '6', unit: 'searches found nothing' })
+    expect(m.say).toBe('claude 5 · codex 1')
+    expect(m.exceptions?.map(e => [e.text, e.aside])).toEqual([['ui: 4', ''], ['no seat: 2', 'upper bound']])
+    const early = sources({ evaluation: { ok: true, data: { readings: [{ name: 'capability_misses', value: null, unit: 'count', status: 'unmeasured', note: 'misses are recorded from 2026-12-08T06:00:00Z; this window starts earlier' }] } } })
+    const e = cardsOf('#brief?b=services-gaps@s&line=11-station', early).cards!.cards[0]!
+    expect(e.state).toBe('unmeasured')
+    expect(e.say).toBe('misses are recorded from Dec 8, 00:00 CT; this window starts earlier')
+  })
+
   it('law text says not measured until its reading comes, and counts it when it does', () => {
     const none = cardsOf('#brief?b=station-law-text@s&line=11-station').cards!.cards[0]!
     expect(none.state).toBe('unmeasured')
