@@ -51,13 +51,15 @@ describe('audit page: Verified', () => {
   it('counts every line: verifying not accepted + overdue + unrequested, judged partly not measured', () => {
     const c = card('#brief?preset=verify', 'audit-conclusion')
     // I12 is verifying and accepted: left out. 2 waiting (I13, I26) + 0 overdue + 7 unrequested.
-    expect(c.main).toEqual({ value: '9', unit: 'on PROD, awaiting acceptance', aside: 'judged partly across lines: not measured' })
-    expect(c.lines).toEqual(['across lines: judged partly and not fixed is not measured (no read counts it); open one line'])
+    expect(c.main).toEqual({ value: '9', unit: 'on PROD, not accepted', aside: 'partly not fixed: fixed_by not served across lines' })
+    // 12-audit m_01M9A0GNGD: the asked apart from the never asked, and the read that is missing named, not "not measured".
+    expect(c.say).toBe('2 asked to verify · 7 never asked · 0 short · 2 met · next due Dec 7')
+    expect(c.lines![0]).toMatch(/^judged partly and not fixed, across lines: not counted\. .*fixed_by, served only on the line's own page/)
   })
   it('adds judged partly and not fixed from one line\'s page', () => {
     const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })
     // By verification.state, delivered items only: verifying 2 + overdue 1 + short 1 + none 2; I30 is not delivered.
-    expect(c.main).toEqual({ value: '6', unit: 'on PROD, awaiting acceptance' })
+    expect(c.main).toEqual({ value: '6', unit: 'on PROD, not accepted' })
     const short = c.table!.rows.filter(r => r.id.startsWith('short-')).map(r => r.id)
     expect(short).toEqual(['short-10-cockpit/I18', 'short-10-cockpit/I17'])
     expect(c.table!.rows.some(r => r.id.endsWith('/I30'))).toBe(false)
@@ -74,9 +76,9 @@ describe('audit page: Verified', () => {
   // Negative control of the bar: a part that is 0 (short, across lines here) is not drawn.
   it('draws no part that is 0', () => {
     const c = card('#brief?preset=verify', 'audit-conclusion')
-    expect(c.chart!.kind === 'segments' && c.chart!.parts.map(p => p.label)).toEqual(['waiting', 'unasked', 'accepted'])
+    expect(c.chart!.kind === 'segments' && c.chart!.parts.map(p => p.label)).toEqual(['waiting', 'unasked', 'met'])
     const one = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })
-    expect(one.chart!.kind === 'segments' && one.chart!.parts.map(p => p.label)).toEqual(['waiting', 'short', 'unasked', 'accepted'])
+    expect(one.chart!.kind === 'segments' && one.chart!.parts.map(p => p.label)).toEqual(['waiting', 'short', 'unasked', 'met'])
   })
   it('lists waiting by its due and folds the accepted', () => {
     const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })
@@ -115,6 +117,10 @@ describe('audit page: the small cards', () => {
     expect(all.say).toBe('6 subjects judged · 1 not checked · whole days to Dec 5, today not in')
     // What wants someone first.
     expect(all.table!.rows[0].cells.map(x => x.text)).toEqual(['11-station · ledger_item', '11-station/I1', 'partly 2'])
+    // A goal's conclusion (subject ledger_item, id <line>/G<n>) gets its own row: I8 on the page (8-4-cadence/I12).
+    const g = card('#brief?preset=verify', 'audit-verdicts', { evaluation: { ok: true, data: { readings: [{ ...judged('达到', '10-cockpit', 3), note: '10-cockpit/G2, 10-cockpit/I1, 10-cockpit/I4' }], window: { to: '2026-12-06T06:00:00Z' } } } as never })
+    expect(g.say).toBe('3 subjects judged · 1 goal · whole days to Dec 5, today not in')
+    expect(g.table!.rows.map(r => r.cells.map(x => x.text).join(' | '))).toEqual(['10-cockpit · ledger_item | 10-cockpit/I1, 10-cockpit/I4 | met 2', '10-cockpit · goal | 10-cockpit/G2 | met 1'])
     const one = card('#brief?preset=verify&line=10-cockpit', 'audit-verdicts', { ledger: page() as never })
     expect(one.main.value).toBe('1 · 1 · 0')
   })
