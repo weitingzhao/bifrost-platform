@@ -14,8 +14,9 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { STRUCTURE_FIELDS, toolStructure } from './toolRegistry.js'
 
-type Dir = { servers: unknown[]; tools: Record<string, unknown>[] }
-const structure = (d: Dir) => ({ servers: d.servers, tools: d.tools.map(toolStructure) })
+type Dir = { servers: unknown[]; tools: Record<string, unknown>[]; naming?: unknown }
+// naming: the naming probes' findings (naming.ts), derived from the structure, so kept fresh with it.
+const structure = (d: Dir) => ({ servers: d.servers, tools: d.tools.map(toolStructure), naming: d.naming })
 
 // The whole directory, descriptions included, as platform-api is built with it (MCP_DUMP_TOOL_TEXT).
 function dumpNow(): Dir {

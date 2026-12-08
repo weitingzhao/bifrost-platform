@@ -12,6 +12,7 @@ import { registerQuestionTools } from './registerQuestions.js'
 import { jsonResult, platformGet } from './platformClient.js'
 import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
+import { namingSection } from './naming.js'
 import { registerLocalBridge } from './registerLocal.js'
 import { SUPPORTED_FOCUS, focusAllowList } from './focusBridges.js'
 import { registerExternalWork, recordExternalWorkEvent, COMMIT_SHA, defaultRuntimeDeps } from './runtimeTools.js'
@@ -193,8 +194,10 @@ async function main() {
       { name: 'bifrost-approve', focus: 'approve', role: 'owner', tools: bridgeNames(registerApproveBridge) },
     ]
     const dir = toolDirectory((n) => n in CONSEQUENCES)
-    if (process.env.MCP_DUMP_TOOLS) writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ servers, tools: dir.map(toolStructure) }, null, 1) + '\n')
-    if (process.env.MCP_DUMP_TOOL_TEXT) writeFileSync(process.env.MCP_DUMP_TOOL_TEXT, JSON.stringify({ servers, tools: dir }, null, 1) + '\n')
+    // The naming probes' findings (naming.ts), so a view reads them instead of judging names again.
+    const naming = namingSection(servers, new Map(dir.map((t) => [t.name, t.level])))
+    if (process.env.MCP_DUMP_TOOLS) writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ servers, tools: dir.map(toolStructure), naming }, null, 1) + '\n')
+    if (process.env.MCP_DUMP_TOOL_TEXT) writeFileSync(process.env.MCP_DUMP_TOOL_TEXT, JSON.stringify({ servers, tools: dir, naming }, null, 1) + '\n')
     return
   }
   // Background work of the full server and the focus slices, started only when the server serves (not on a dump).

@@ -120,24 +120,44 @@ A new tool lands on `main` through `ready/<name>` like any platform change; shar
 
 ### Naming
 
-A tool's name says whether it reads or writes; `src/toolLevels.test.ts` holds the rule against `tools.json`.
+The rules have one home, [`platform/naming.json`](platform/naming.json); `src/naming.ts` judges names by them and
+`npm run gen:tools` writes the findings into `api/internal/mcp/tools.json` under `naming` (`toolsJson.test.ts` keeps
+them fresh). The findings are probes: they mark a name and refuse nothing. Renaming is separate work.
 
-| Prefix | Meaning |
-|---|---|
-| `get_` | one thing, or one reading |
-| `list_`, `search_`, `find_` | a collection, filtered |
-| `wait_for_` | blocks until a state or the timeout (capped at 280 s on every transport; call again until it settles) |
-| `verify_`, `check_`, `classify_`, `query_`, `read_` | computes an answer, changes nothing |
-| any other verb (`send_`, `put_`, `record_`, `request_`, `drain_`, …) | a write; `request_` asks for a card |
+**Format.** `lower_snake_case`, `verb_noun`, at most 37 characters: a client calls a tool `mcp__<server>__<name>`,
+the API allows 64 characters, and `mcp__bifrost-platform-stg__` takes 27.
 
-A read never takes a write verb and a write never takes a read verb. `market_data_doctor`,
-`platform_mcp_health` and `whoami` are reads named before the rule. Every tool has a level
-(`read`, `routine`, `confirm`); it gives the protocol annotations a client reads (`readOnlyHint`,
-`destructiveHint`).
+**Verb first.** The first word is a verb from `naming.json` (`wait_for` counts as one). Each verb is a read or a
+write, and the tool's level must agree: a read verb only on a `read` tool, a write verb never on one.
 
-The same platform route can be a tool on two servers: the prometheus bridge's `list_alerts` and
-`list_targets` read the routes of the full server's `get_telemetry_alerts` and `get_telemetry_targets`
-with the viewer token. They keep their names (the ownership map and the capability directory cite them).
+| Verb | Kind | Answers |
+|---|---|---|
+| `get_` | read | one object: one entity by its id, or one document (a summary, a reading, a view) even when it holds a list |
+| `list_` | read | a collection of like items, maybe filtered; the noun is plural |
+| `search_`, `find_` | read | the things matching text, or answering a question |
+| `wait_for_` | read | blocks until a state or the timeout (at most 280 s a call; call again until it settles) |
+| `verify_`, `check_`, `classify_`, `query_`, `read_` | read | computes an answer, changes nothing |
+| `put_`, `write_`, `record_`, `send_`, `request_`, … | write | the full list and what each means is in `naming.json`; `request_` may become a card |
+
+Noun-first names allowed: `whoami`, and `<server>_mcp_health` (each server's own health probe).
+
+**`get_` or `list_`.** `get_` answers one object, `list_` a collection. `get_request` and `list_requests` (one and
+many of the same noun) are the intended pair, not a mix. A mix is a collection under `get_` (`get_laws`), or
+`list_` with a word that is not a plural noun (`list_pending`). Plural means the last word ends in `s` and is not
+in `not_plural`: `status`, `freshness`, and `logs`, `readings`, `capabilities`, which name one document.
+
+**Same name on several servers.** A focus slice is a subset of the full server, so its tools carry the full
+server's names. `slice_of_full`: only the full server and one slice carry the name; a session that mounts both
+sees it twice. `across_slices`: two or more slices or bridges carry it (`get_cluster_summary` on kubernetes,
+redis and postgres). `platform_mcp_health` is exempt: each server answers for itself.
+
+The probes (`naming.findings[].probe`): `format`, `verb`, `verb_level`, `get_collection`, `list_single`,
+`duplicate` (with `kind` and `servers`). `naming.outside` names the servers not judged: `bifrost-trade-api`
+(`mcp/trade`, its own package) is not in `tools.json`.
+
+The same platform route can be a tool on two servers under two names: the prometheus bridge's `list_alerts` and
+`list_targets` read the routes of the full server's `get_telemetry_alerts` and `get_telemetry_targets` with the
+viewer token. Bridge tools carry no route in `tools.json`, so no probe sees this yet.
 
 ### Catalog
 

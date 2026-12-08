@@ -1,0 +1,84 @@
+{
+ "version": 1,
+ "doc": "mcp/README.md, section Naming",
+ "probe_only": "Findings mark a name; nothing is refused for them (LAW-17). Renames are separate work.",
+ "format": {
+  "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+  "max_length": 37,
+  "why": "lower_snake_case; a client calls the tool mcp__<server>__<name>, the API allows 64 characters, and the longest server name (bifrost-platform-stg) leaves 37"
+ },
+ "verbs": [
+  { "verb": "get", "kind": "read", "means": "one object: one entity by its id, or one document (a summary, a reading, a view) even when it holds a list" },
+  { "verb": "list", "kind": "read", "means": "a collection of like items, maybe filtered; the noun is plural" },
+  { "verb": "search", "kind": "read", "means": "a collection matching free text" },
+  { "verb": "find", "kind": "read", "means": "the things that answer a question (find_capability, find_by_task)" },
+  { "verb": "wait_for", "kind": "read", "means": "blocks until a state or its timeout (at most 280 s a call), then answers like get" },
+  { "verb": "verify", "kind": "read", "means": "checks a thing against its source and says whether it holds" },
+  { "verb": "check", "kind": "read", "means": "evaluates a rule or policy and gives the verdict" },
+  { "verb": "classify", "kind": "read", "means": "says which class or tier a request would get" },
+  { "verb": "query", "kind": "read", "means": "runs a query language (PromQL) and returns its result" },
+  { "verb": "read", "kind": "read", "means": "reads one message or file in full" },
+  { "verb": "put", "kind": "write", "means": "creates or replaces a record by its key" },
+  { "verb": "write", "kind": "write", "means": "appends a record (a memory)" },
+  { "verb": "save", "kind": "write", "means": "writes a snapshot to a file" },
+  { "verb": "record", "kind": "write", "means": "appends an event or a fact to its log" },
+  { "verb": "report", "kind": "write", "means": "files a status, count or regression" },
+  { "verb": "register", "kind": "write", "means": "adds a thing to a registry" },
+  { "verb": "send", "kind": "write", "means": "sends a message" },
+  { "verb": "ack", "kind": "write", "means": "marks messages or an answer as read" },
+  { "verb": "ask", "kind": "write", "means": "puts a question to the Owner" },
+  { "verb": "request", "kind": "write", "means": "asks for an action, work or a stop; may become a card" },
+  { "verb": "withdraw", "kind": "write", "means": "takes back one's own request or question" },
+  { "verb": "approve", "kind": "write", "means": "the Owner approves a card" },
+  { "verb": "reject", "kind": "write", "means": "the Owner rejects a card" },
+  { "verb": "judge", "kind": "write", "means": "records a verdict that can revert a text" },
+  { "verb": "maintain", "kind": "write", "means": "edits a maintained text" },
+  { "verb": "mark", "kind": "write", "means": "sets a state on a record" },
+  { "verb": "move", "kind": "write", "means": "moves records between parents" },
+  { "verb": "hold", "kind": "write", "means": "takes a lock or window" },
+  { "verb": "release", "kind": "write", "means": "gives back a lock or window" },
+  { "verb": "plan", "kind": "write", "means": "computes and stores a plan for a later apply" },
+  { "verb": "apply", "kind": "write", "means": "applies a planned change" },
+  { "verb": "start", "kind": "write", "means": "starts a run" },
+  { "verb": "run", "kind": "write", "means": "runs a job or migration" },
+  { "verb": "trigger", "kind": "write", "means": "fires a scheduled job now" },
+  { "verb": "create", "kind": "write", "means": "creates a resource from a template" },
+  { "verb": "delete", "kind": "write", "means": "deletes a resource" },
+  { "verb": "ensure", "kind": "write", "means": "creates what is missing, changes nothing present" },
+  { "verb": "repair", "kind": "write", "means": "fixes a known broken state" },
+  { "verb": "restart", "kind": "write", "means": "restarts a local service" },
+  { "verb": "rollout", "kind": "write", "means": "restarts a workload by rollout" },
+  { "verb": "scale", "kind": "write", "means": "changes replicas" },
+  { "verb": "cordon", "kind": "write", "means": "stops scheduling on a node" },
+  { "verb": "uncordon", "kind": "write", "means": "resumes scheduling on a node" },
+  { "verb": "drain", "kind": "write", "means": "evicts a node's pods" },
+  { "verb": "label", "kind": "write", "means": "sets a node label" },
+  { "verb": "wake", "kind": "write", "means": "powers a node on" },
+  { "verb": "poweroff", "kind": "write", "means": "powers a node off" }
+ ],
+ "noun_first": [
+  { "pattern": "^whoami$", "why": "the conventional name" },
+  { "pattern": "^[a-z]+_mcp_health$", "why": "each server's own health probe, named for its server" }
+ ],
+ "get_list": {
+  "rule": "get_ answers one object, list_ a collection. A get_ whose last word is a plural noun names a collection and should be list_; a list_ whose last word is not plural should name its items. get_<one>/list_<many> of the same noun (get_request, list_requests) is the intended pair, not a mix.",
+  "plural": "the last word ends in s and is not in not_plural",
+  "not_plural": ["status", "freshness", "logs", "readings", "capabilities", "news", "analysis"],
+  "not_plural_why": "status and freshness are singular; logs, readings and capabilities name one document (a log text, a readings document, the caller's capability set)"
+ },
+ "duplicates": {
+  "rule": "a tool name on two or more servers. across_slices: two or more focus slices or bridges carry it. slice_of_full: only the full server and one slice carry it; a session that mounts both sees it twice.",
+  "exempt": [{ "tool": "platform_mcp_health", "why": "each server's own health probe" }]
+ },
+ "probes": [
+  { "id": "format", "what": "the name is not lower_snake_case or is longer than max_length" },
+  { "id": "verb", "what": "the first word (wait_for counts as one) is not in verbs and no noun_first pattern matches" },
+  { "id": "verb_level", "what": "a read verb on a tool whose level is not read, or a write verb on a tool whose level is read" },
+  { "id": "get_collection", "what": "get_ followed by a plural noun" },
+  { "id": "list_single", "what": "list_ not followed by a plural noun" },
+  { "id": "duplicate", "what": "the same name on two or more servers (kind across_slices or slice_of_full); exempt names are left out" }
+ ],
+ "outside": [
+  { "server": "bifrost-trade-api", "why": "mcp/trade is its own package; its tools are not in tools.json, so they are not judged" }
+ ]
+}

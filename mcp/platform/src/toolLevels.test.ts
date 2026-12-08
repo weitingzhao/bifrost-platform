@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { CONSEQUENCES } from './consequenceNotes.js'
+import { loadNamingRules } from './naming.js'
 import { annotationsFor } from './toolRegistry.js'
 
 // MCP line review 2026-12-07: seven tools had no level (so no annotations), and judge_law_text, which reverts a
@@ -13,12 +14,9 @@ const tools = (): Tool[] =>
   (JSON.parse(readFileSync(new URL('../../../api/internal/mcp/tools.json', import.meta.url), 'utf8')) as { tools: Tool[] }).tools
 
 const LEVELS = new Set(['read', 'routine', 'confirm'])
-/** Name prefixes that only a write carries. */
-const WRITE_PREFIXES = [
-  'ack_', 'apply_', 'ask_', 'cordon_', 'create_', 'delete_', 'drain_', 'ensure_', 'gitops_', 'hold_', 'label_', 'maintain_',
-  'mark_', 'move_', 'poweroff_', 'put_', 'record_', 'register_', 'release_', 'repair_', 'report_', 'request_', 'rollout_',
-  'run_', 'save_', 'scale_', 'send_', 'start_', 'trigger_', 'uncordon_', 'wake_', 'withdraw_', 'write_',
-]
+/** Name prefixes that only a write carries: the write verbs of naming.json. */
+const RULES = loadNamingRules()
+const WRITE_PREFIXES = RULES.verbs.filter((v) => v.kind === 'write').map((v) => `${v.verb}_`)
 
 test('every tool has a level', () => {
   const missing = tools().filter((t) => !t.level || !LEVELS.has(t.level)).map((t) => t.name)
@@ -52,7 +50,7 @@ test('judge_law_text is not announced as read-only', () => {
 
 // The naming rule (mcp/README.md, Naming): a read is named with a read verb, so the name alone tells a read from
 // a write; a write never is. Three reads predate the rule and keep their names.
-const READ_PREFIXES = ['get_', 'list_', 'wait_for_', 'find_', 'search_', 'verify_', 'check_', 'query_', 'read_', 'classify_']
+const READ_PREFIXES = RULES.verbs.filter((v) => v.kind === 'read').map((v) => `${v.verb}_`)
 const READS_NAMED_OTHERWISE = new Set(['market_data_doctor', 'platform_mcp_health', 'whoami'])
 
 test('a read is named with a read verb', () => {

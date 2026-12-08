@@ -1493,5 +1493,349 @@
    "role": null,
    "phase": null
   }
- ]
+ ],
+ "naming": {
+  "rules": "mcp/platform/naming.json",
+  "version": 1,
+  "judged_tools": 157,
+  "outside": [
+   {
+    "server": "bifrost-trade-api",
+    "why": "mcp/trade is its own package; its tools are not in tools.json, so they are not judged"
+   }
+  ],
+  "counts": {
+   "get_collection": 21,
+   "verb": 4,
+   "list_single": 1,
+   "duplicate": 19
+  },
+  "findings": [
+   {
+    "probe": "get_collection",
+    "tool": "get_agent_threads",
+    "why": "get_ names one object; \"threads\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_bus_states",
+    "why": "get_ names one object; \"states\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_catalog_repositories",
+    "why": "get_ names one object; \"repositories\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_checklist_signals",
+    "why": "get_ names one object; \"signals\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_cluster_nodes",
+    "why": "get_ names one object; \"nodes\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_delivery_pipelines",
+    "why": "get_ names one object; \"pipelines\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_delivery_revisions",
+    "why": "get_ names one object; \"revisions\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_events",
+    "why": "get_ names one object; \"events\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_gitops_apps",
+    "why": "get_ names one object; \"apps\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_laws",
+    "why": "get_ names one object; \"laws\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_memories",
+    "why": "get_ names one object; \"memories\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_owner_issues",
+    "why": "get_ names one object; \"issues\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_package_users",
+    "why": "get_ names one object; \"users\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_repo_users",
+    "why": "get_ names one object; \"users\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_seats",
+    "why": "get_ names one object; \"seats\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_telemetry_alerts",
+    "why": "get_ names one object; \"alerts\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_telemetry_targets",
+    "why": "get_ names one object; \"targets\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_ui_blocks",
+    "why": "get_ names one object; \"blocks\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_unit_runs",
+    "why": "get_ names one object; \"runs\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_waits",
+    "why": "get_ names one object; \"waits\" is a collection (list_)"
+   },
+   {
+    "probe": "get_collection",
+    "tool": "get_wall_blocks",
+    "why": "get_ names one object; \"blocks\" is a collection (list_)"
+   },
+   {
+    "probe": "verb",
+    "tool": "gitops_rollback_app",
+    "why": "starts with \"gitops\", which is not a verb in naming.json"
+   },
+   {
+    "probe": "verb",
+    "tool": "gitops_sync_app",
+    "why": "starts with \"gitops\", which is not a verb in naming.json"
+   },
+   {
+    "probe": "list_single",
+    "tool": "list_pending",
+    "why": "list_ names a collection; \"pending\" is not a plural noun"
+   },
+   {
+    "probe": "verb",
+    "tool": "market_data_doctor",
+    "why": "starts with \"market\", which is not a verb in naming.json"
+   },
+   {
+    "probe": "verb",
+    "tool": "market_data_heal",
+    "why": "starts with \"market\", which is not a verb in naming.json"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "cordon_node",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "delete_pod",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "drain_node",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "ensure_bifrost_namespaces",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "get_cluster_nodes",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "get_cluster_summary",
+    "kind": "across_slices",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform",
+     "bifrost-postgres",
+     "bifrost-redis"
+    ],
+    "why": "on 4 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "get_connectivity_matrix",
+    "kind": "across_slices",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform",
+     "bifrost-postgres",
+     "bifrost-redis"
+    ],
+    "why": "on 4 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "get_data_clone_status",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-platform",
+     "bifrost-postgres"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "get_data_freshness",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-platform",
+     "bifrost-postgres"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "get_pod_logs",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "get_postgres_backup_status",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-platform",
+     "bifrost-postgres"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "label_node",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "poweroff_compute_node",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "rollout_restart_deployment",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "scale_deployment",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "uncordon_node",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "verify_mission_snapshot",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-platform",
+     "bifrost-redis"
+    ],
+    "why": "on 2 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "verify_payload",
+    "kind": "across_slices",
+    "servers": [
+     "bifrost-platform",
+     "bifrost-postgres",
+     "bifrost-redis"
+    ],
+    "why": "on 3 servers"
+   },
+   {
+    "probe": "duplicate",
+    "tool": "wake_compute_node",
+    "kind": "slice_of_full",
+    "servers": [
+     "bifrost-kubernetes",
+     "bifrost-platform"
+    ],
+    "why": "on 2 servers"
+   }
+  ]
+ }
 }
