@@ -286,7 +286,7 @@
    "name": "delete_pod",
    "level": "routine",
    "method": "DELETE",
-   "route": "/api/v1/cluster/workloads/pods/{ns}/{name}",
+   "route": "/api/v1/cluster/workloads/pods/{namespace}/{name}",
    "role": "operator",
    "phase": "P1"
   },

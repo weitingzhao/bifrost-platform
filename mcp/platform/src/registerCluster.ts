@@ -101,7 +101,7 @@ export function registerClusterTools(reg: Reg): void {
           `/api/v1/cluster/workloads/pods/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`,
         ),
       ),
-    { level: 'routine', method: 'DELETE', route: '/api/v1/cluster/workloads/pods/{ns}/{name}', role: 'operator', phase: 'P1' },
+    { level: 'routine', method: 'DELETE', route: '/api/v1/cluster/workloads/pods/{namespace}/{name}', role: 'operator', phase: 'P1' },
   )
 
   reg(
