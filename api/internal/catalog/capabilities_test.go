@@ -247,6 +247,16 @@ func TestCapabilitiesSlices(t *testing.T) {
 	// Every coordination seat holds a slice: the unsliced /said goes to them
 	// all but the one whose slice is empty.
 	check("8-4-cadence", nil, nil, 0)
+
+	// A rest row: the unsliced /said goes to that line alone.
+	in2 := capInputs{Domains: domains, Seats: seats, Slices: append(append([]CapSlice{}, sl...), CapSlice{Seat: "8-2-comm-desk", Domain: "coordination", Rest: true, Source: "letter"})}
+	c2 := buildCapabilities(in2, time.Unix(0, 0))
+	for _, l := range c2.Lines {
+		has := slices.ContainsFunc(l.Routes, func(r CapRoute) bool { return r.Path == "/api/v1/said" })
+		if has != (l.Seat == "8-2-comm-desk") {
+			t.Errorf("rest: %s has /said %v", l.Seat, has)
+		}
+	}
 	if a := by["0-2-catalog"].Actions; len(a) != 1 || a[0].ID != "scan_now" {
 		t.Errorf("an action follows its route to the slice: %+v", a)
 	}
