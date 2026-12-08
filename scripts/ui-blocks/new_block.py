@@ -198,13 +198,18 @@ def insert_block(text: str, e: dict) -> str:
     return text[:end] + ',\n    ' + body + text[end:]
 
 
-def insert_preset(text: str, preset: str, id_: str) -> str:
-    start = text.index('\n  "presets"')
-    m = re.compile(r'\n    \{\n      "id": "' + re.escape(preset) + r'",.*?\n      "blocks": \[(.*?)\n      \]', re.S).search(text, start)
+def insert_listed(text: str, section: str, owner: str, id_: str) -> str:
+    """The id as the last of the blocks list of the entry owner of products[] or presets[]."""
+    start = text.index(f'\n  "{section}"')
+    m = re.compile(r'\n    \{\n      "id": "' + re.escape(owner) + r'",.*?\n      "blocks": \[(.*?)\n      \]', re.S).search(text, start)
     if not m:
-        raise ValueError(f'preset {preset}: no blocks list found')
+        raise ValueError(f'{section} {owner}: no blocks list found')
     at = m.end(1)
     return text[:at] + f',\n        "{id_}"' + text[at:]
+
+
+def insert_preset(text: str, preset: str, id_: str) -> str:
+    return insert_listed(text, 'presets', preset, id_)
 
 
 def insert_module(text: str, c: str, C: str) -> str:
@@ -274,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
     from datetime import date
     made = a.made or date.today().isoformat()
     new_reg = insert_block(reg_text, entry(a, readings))
+    # Its product lists it, or the catalog draws it under none (test_gen_catalog, 12-06).
+    new_reg = insert_listed(new_reg, 'products', a.product, a.id)
     if a.preset:
         new_reg = insert_preset(new_reg, a.preset, a.id)
     json.loads(new_reg)  # still JSON, or this raises before anything is written

@@ -3,13 +3,14 @@
  * report to the block registry and keep the widget standard, and how many are drawn outside it, where no standard reaches.
  * Read: console/ui-blocks.json and widgetsOutsideRegistry.json as this Console was built from them (no request): the
  * registry's entries, and the older pages' OpsSection sections per file, the baseline widgetInventory.test holds.
- * Every number is a count of those two lists. What neither serves is written not measured: the Trade frontend's widgets.
+ * Every number is a count of those two lists, and the Trade frontend's panels the daily scan counts (law_scan_ui_trade_widgets,
+ * GET /api/v1/readings/evaluation; none of them is in a block registry yet): with no value for it, written not measured.
  * line=<seat>: that line's blocks, one row each, with what each lacks and, once it lacks nothing, where it falls short.
  */
 
 import { UI_BLOCKS, UI_PRESETS, defineBlocks, type RegisteredBlock } from './blockRegistry'
-import type { Block, BlockFigure, Cell } from './briefCells'
-import { muted } from './briefCells'
+import type { Block, BlockFigure, BriefSources, Cell } from './briefCells'
+import { muted, rowsOf } from './briefCells'
 import type { CardException, CardSummary, ChartPart } from './cards/cardTypes'
 import OUTSIDE from './widgetsOutsideRegistry.json'
 import ACTION_AREAS from './actionAreas.json'
@@ -18,7 +19,7 @@ import { enc } from './briefKit'
 
 export const WIDGET_BLOCKS = defineBlocks('widget-inventory')
 export type WidgetBlockId = (typeof WIDGET_BLOCKS)[number]
-export const WIDGET_READINGS: Record<WidgetBlockId, string[]> = { 'widget-inventory': [] }
+export const WIDGET_READINGS: Record<WidgetBlockId, string[]> = { 'widget-inventory': ['law_scan_ui_trade_widgets'] }
 
 /** Where the standard is written and which checks hold it, one line each: the block's notes and its text face. */
 export const WIDGET_STANDARD = [
@@ -26,7 +27,15 @@ export const WIDGET_STANDARD = [
   'how to add a block: console/src/pages/brief/ADDING-A-BLOCK.md (register, block file, wire, test, open four ways)',
   'checks: blockRegistry.test (every drawn block registered), widgetContract.test (families, faces open, no per-card CSS, conclusion format), registryReads.test (reads from code), briefSourcesPlan.test (text face reads what the page reads), widgetInventory.test (a probe: records sections outside the registry that grow; a ratchet needs the Owner, LAW-1.8)',
 ]
-const NOT_SERVED = ['the Trade frontend\'s widgets on this page (this Console is built without bifrost-trade-frontend; the daily scan counts its <SectionPanel> panels as law_scan_ui_trade_widgets)']
+const NOT_SERVED = ['the Trade frontend\'s widgets: law_scan_ui_trade_widgets has no value (the daily scan counts its <SectionPanel> panels)']
+const TRADE_PLACES = '/api/v1/readings/law-scan/places?scan=ui_trade_widgets'
+
+/** The Trade frontend's panels the daily scan counted, or null when the readout has no value for them. */
+export function tradeWidgetsOf(src: BriefSources | undefined): number | null {
+  if (!src?.evaluation?.ok) return null
+  const r = rowsOf(src.evaluation.data, 'law_scan_ui_trade_widgets')[0]
+  return r?.value ?? null
+}
 
 const HREF = '#brief?b=widget-inventory'
 
@@ -80,10 +89,12 @@ export function outsideByFolder(files: Record<string, number>): { folder: string
   return [...m.values()].sort((a, b) => b.sections - a.sections || a.folder.localeCompare(b.folder))
 }
 
-export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined, now = Date.now(), blocks: readonly RegisteredBlock[] = UI_BLOCKS, outside: Record<string, number> = OUTSIDE as Record<string, number>): Block {
+export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined, now = Date.now(), blocks: readonly RegisteredBlock[] = UI_BLOCKS, outside: Record<string, number> = OUTSIDE as Record<string, number>, trade: number | null = null): Block {
   const lines = byLine(blocks)
   const folders = outsideByFolder(outside)
-  const outsideN = folders.reduce((s, f) => s + f.sections, 0)
+  const consoleOutside = folders.reduce((s, f) => s + f.sections, 0)
+  // Every widget drawn outside a registry: the Console's sections, and the Trade panels once the scan has counted them.
+  const outsideN = consoleOutside + (trade ?? 0)
   const outsideFiles = Object.keys(outside).length
   const actionSections = Object.values(ACTION_AREAS as Record<string, { sections: number }>).reduce((n, a) => n + a.sections, 0)
   const withCard = blocks.filter(b => b.summary).length
@@ -98,31 +109,37 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     { value: `${keeps}/${blocks.length}`, label: 'have every part', aside: 'S, a card, an ask, a line', ...(keeps < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
     { value: `${withCard}/${blocks.length}`, label: 'have a card (summary)', ...(withCard < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
     { value: `${said}/${keeps}`, label: 'asks from the Owner\'s words', aside: 'of those with every part; the rest guessed', ...(said < keeps ? { tone: 'down' as const } : {}), group: 'Good' },
-    { value: String(outsideN), label: 'sections outside the registry', aside: `in ${outsideFiles} files`, title: 'OpsSection on the older Console pages; widgetInventory.test records any that grow (a probe)', ...(outsideN ? { tone: 'down' as const } : {}), group: 'Outside' },
+    { value: String(consoleOutside), label: 'sections outside the registry', aside: `in ${outsideFiles} files`, title: 'OpsSection on the older Console pages; widgetInventory.test records any that grow (a probe)', ...(outsideN ? { tone: 'down' as const } : {}), group: 'Outside' },
     { value: String(actionSections), label: 'action areas, not widgets', aside: `in ${Object.keys(ACTION_AREAS).length} files`, title: 'actionAreas.json: where the Owner approves or answers; each names the registered block that shows the same read-only (spec 1a)', group: 'Outside' },
-    { value: 'not measured', label: 'Trade frontend widgets', tone: 'muted', group: 'Outside' },
+    trade == null
+      ? { value: 'not measured', label: 'Trade frontend widgets', tone: 'muted', group: 'Outside' }
+      : { value: String(trade), label: 'Trade frontend widgets', aside: 'in no block registry', title: 'law_scan_ui_trade_widgets: <SectionPanel> panels bifrost-trade-frontend draws, counted by the daily scan', ...(trade ? { tone: 'down' as const } : {}), group: 'Outside' },
   ]
   const lineFilters = lines.map(r => ({ label: r.line, href: `${HREF}&line=${enc(r.line)}`, on: r.line === line, group: 'Line' }))
   const notes = [
     ...WIDGET_STANDARD,
     `outside the registry by folder: ${folders.map(f => `${f.folder} ${f.sections}`).join(', ')}`,
-    ...NOT_SERVED.map(x => `not measured: ${x}`),
+    ...(trade == null ? NOT_SERVED.map(x => `not measured: ${x}`) : []),
   ]
   const parts: ChartPart[] = ([
     { key: 'done', label: 'every part', value: keeps, title: 'registered, with S, a card, an ask and a line' },
     { key: 'waiting', label: 'lack some', value: blocks.length - keeps, title: 'registered, lacking S, a card, an ask or a line' },
-    { key: 'you', label: 'outside', value: outsideN, title: 'sections outside the registry' },
+    { key: 'you', label: 'outside', value: consoleOutside, title: 'Console sections outside the registry' },
+    { key: 'idle', label: 'Trade', value: trade ?? 0, title: 'Trade frontend panels, in no block registry' },
   ] as ChartPart[]).filter(p => p.value > 0)
-  const exceptions: CardException[] = folders.slice(0, 3).map(f => ({ key: 'you', text: f.folder, aside: `${f.sections} outside`, href: HREF }))
+  const exceptions: CardException[] = [
+    ...folders.map(f => ({ key: 'you' as const, text: f.folder, aside: `${f.sections} outside`, href: HREF, n: f.sections })),
+    ...(trade ? [{ key: 'idle' as const, text: 'bifrost-trade-frontend', aside: `${trade} outside`, href: TRADE_PLACES, n: trade }] : []),
+  ].sort((a, b) => b.n - a.n).slice(0, 3).map(({ n: _n, ...e }) => e)
   const card: CardSummary = {
     id: 'widget-inventory', name: 'Widgets', scope: 'whole Console · as built', at: new Date(now).toISOString(), every: 'when built',
     main: { value: String(blocks.length + outsideN), unit: 'widgets', aside: `${blocks.length} registered · ${outsideN} outside` },
-    say: `${keeps} of ${blocks.length + outsideN} widgets drawn keep the standard (${keeps} of ${blocks.length} registered have every part); ${outsideN} sections in ${outsideFiles} files no standard reaches`,
+    say: `${keeps} of ${blocks.length + outsideN} widgets drawn keep the standard (${keeps} of ${blocks.length} registered have every part); ${consoleOutside} Console sections in ${outsideFiles} files${trade == null ? '' : ` and ${trade} Trade panels`} no standard reaches`,
     state: outsideN || keeps < blocks.length ? 'watch' : 'clear',
     exceptions, chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
-    href: HREF, source: 'system', size: 'hero', notMeasured: NOT_SERVED,
+    href: HREF, source: 'system', size: 'hero', ...(trade == null ? { notMeasured: NOT_SERVED } : {}),
   }
-  const base = { id: 'widget-inventory' as const, wholeInText: true as const, source: 'console/ui-blocks.json and widgetsOutsideRegistry.json, as this Console was built', figures, filters: lineFilters, notes, wide: true, card }
+  const base = { id: 'widget-inventory' as const, wholeInText: true as const, source: 'console/ui-blocks.json and widgetsOutsideRegistry.json, as this Console was built; the Trade panels from law_scan_ui_trade_widgets (GET /api/v1/readings/evaluation)', figures, filters: lineFilters, notes, wide: true, card }
   if (line) {
     const mine = blocks.filter(b => b.line === line)
     return {
@@ -149,9 +166,11 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     ]),
     [{ text: 'Outside the registry, by folder (OpsSection)', head: true, span: 6 }],
     ...folders.map((f): Cell[] => [{ text: f.folder }, { text: String(f.sections), tone: 'down' }, { text: `${f.files} files` }, muted('–', 'no standard reaches it'), muted('–'), muted('–')]),
+    [{ text: 'Outside any registry: the Trade frontend (SectionPanel)', head: true, span: 6 }],
+    [{ text: 'bifrost-trade-frontend', href: TRADE_PLACES }, trade == null ? muted('not measured', NOT_SERVED[0]) : { text: String(trade), ...(trade ? { tone: 'down' as const } : {}) }, { text: 'trade' }, muted('–', 'no standard reaches it'), muted('–'), muted('–')],
   ]
   return { ...base, title: 'Widgets: how many, which have every part, and how good', columns: ['Line or folder', 'Widgets', 'Products', 'Every part', 'No card', 'Asks guessed'], rows }
 }
 
 /** The widget inventory (Brief spec 3b). */
-export const WIDGET = blockModule({ ids: WIDGET_BLOCKS, readings: WIDGET_READINGS, build: (id, spec) => widgetBlock(id, spec.line), card: true })
+export const WIDGET = blockModule({ ids: WIDGET_BLOCKS, readings: WIDGET_READINGS, build: (id, spec, src) => widgetBlock(id, spec.line, Date.now(), UI_BLOCKS, OUTSIDE as Record<string, number>, tradeWidgetsOf(src)), card: true })

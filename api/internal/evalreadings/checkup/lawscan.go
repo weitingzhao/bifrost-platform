@@ -63,7 +63,9 @@ type LawScanRecord struct {
 // full number of places; Records holds them, the first MaxLawScanRecords
 // when there are more (Truncated says so and must agree). Since and Until
 // are the span of commits a flow scan (origin, label) read, [since, until),
-// RFC 3339; both or neither, and only on a flow scan.
+// RFC 3339; both or neither, and only on a flow scan. Of, when sent, is the
+// number of things the scan looked at, count of them the places found
+// (Brief spec 5a: a layer reads wired of all); it is never below count.
 type LawScanReport struct {
 	Scan      string          `json:"scan"`
 	Rule      string          `json:"rule"`
@@ -72,6 +74,7 @@ type LawScanReport struct {
 	CheckedAt string          `json:"checked_at"`
 	Session   string          `json:"session"`
 	Count     *int            `json:"count"`
+	Of        *int            `json:"of,omitempty"`
 	Records   []LawScanRecord `json:"records"`
 	Truncated bool            `json:"truncated"`
 	Since     string          `json:"since,omitempty"`
@@ -123,6 +126,9 @@ func LawScanBody(r LawScanReport) (map[string]any, error) {
 		return nil, fmt.Errorf("count is the number of places found, 0 or more")
 	}
 	count := *r.Count
+	if r.Of != nil && *r.Of < count {
+		return nil, fmt.Errorf("of is the number of things the scan looked at, never below count")
+	}
 	if len(r.Records) > MaxLawScanRecords {
 		return nil, fmt.Errorf("records holds at most %d places; send the first %d with truncated true", MaxLawScanRecords, MaxLawScanRecords)
 	}
@@ -196,6 +202,9 @@ func LawScanBody(r LawScanReport) (map[string]any, error) {
 		"subject": scan + "/" + repo, "scan": scan, "rule": rule, "repo": repo, "commit": commit,
 		"checked_at": at.UTC().Format(time.RFC3339Nano), "session": s,
 		"count": count, "records": recs, "ref": LawScanRef, "change": "recorded",
+	}
+	if r.Of != nil {
+		body["of"] = *r.Of
 	}
 	if !since.IsZero() {
 		body["since"], body["until"] = since.UTC().Format(time.RFC3339), until.UTC().Format(time.RFC3339)
@@ -281,7 +290,7 @@ func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {scan, rule, repo, commit, checked_at, session?, count, records: [{file, line, clause?, kind?, ref?, commit?, session?}], truncated?}: " + err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {scan, rule, repo, commit, checked_at, session?, count, of?, records: [{file, line, clause?, kind?, ref?, commit?, session?}], truncated?}: " + err.Error()})
 		return
 	}
 	if _, err := LawScanBody(rep); err != nil {

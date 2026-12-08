@@ -34,13 +34,26 @@ describe('widget-inventory', () => {
     expect(b.card?.main).toMatchObject({ value: '9', unit: 'widgets', aside: '3 registered · 6 outside' })
     expect(b.card?.state).toBe('watch')
     expect(b.card?.exceptions.map(e => e.text)).toEqual(['components/cluster', 'pages/shell'])
-    expect(b.rows.map(r => r[0].text)).toEqual(['Registered, by line', 'l1', 'l2', 'Outside the registry, by folder (OpsSection)', 'components/cluster', 'pages/shell'])
+    expect(b.rows.map(r => r[0].text)).toEqual(['Registered, by line', 'l1', 'l2', 'Outside the registry, by folder (OpsSection)', 'components/cluster', 'pages/shell',
+      'Outside any registry: the Trade frontend (SectionPanel)', 'bifrost-trade-frontend'])
+    expect(b.card?.notMeasured?.[0]).toMatch(/law_scan_ui_trade_widgets has no value/)
     expect(b.figures?.find(f => f.label === 'have every part')?.value).toBe('2/3')
     // Spec 1a: have or lack over every widget drawn, the 6 outside counting as lacking.
     expect(b.figures?.find(f => f.label === 'of every widget drawn')?.value).toBe('2/9')
     expect(b.card?.say).toMatch(/^2 of 9 widgets drawn keep the standard/)
     expect(b.figures?.find(f => f.label === 'asks from the Owner\'s words')?.value).toBe('1/2')
     expect(b.notes?.some(n => n.startsWith('standard: bifrost-ui docs/VISUAL-LANGUAGE.md'))).toBe(true)
+  })
+
+  // 2026-12-08, the Owner's order step 2: the Trade frontend's widgets count in the denominator once the daily scan
+  // has counted them (law_scan_ui_trade_widgets), and say not measured until then.
+  it('counts the Trade panels the scan read as widgets outside any registry', () => {
+    const b = widgetBlock('widget-inventory', undefined, 0, BLOCKS, OUTSIDE, 5)
+    expect(b.card?.main).toMatchObject({ value: '14', aside: '3 registered · 11 outside' })
+    expect(b.figures?.find(f => f.label === 'of every widget drawn')?.value).toBe('2/14')
+    expect(b.figures?.find(f => f.label === 'Trade frontend widgets')?.value).toBe('5')
+    expect(b.card?.exceptions.map(e => e.text)).toEqual(['bifrost-trade-frontend', 'components/cluster', 'pages/shell'])
+    expect(b.card?.notMeasured).toBeUndefined()
   })
 
   it('narrows to one line with what each block lacks, and how good once it lacks nothing', () => {

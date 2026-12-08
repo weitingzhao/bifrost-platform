@@ -387,7 +387,7 @@ func (s *Server) bindActionExecutors() {
 	// The law scanners' raw records (evalreadings/checkup): tier B, called directly.
 	reg("record_law_scan", http.MethodPost,
 		func(map[string]any) string { return "/api/v1/readings/law-scan" },
-		nil, fields("scan", "rule", "repo", "commit", "checked_at", "session", "count", "records", "truncated"), s.checkup.HandleLawScan)
+		nil, fields("scan", "rule", "repo", "commit", "checked_at", "session", "count", "of", "records", "truncated"), s.checkup.HandleLawScan)
 
 	reg("release_window_hold", http.MethodPut,
 		func(map[string]any) string { return "/api/v1/delivery/release-window" },

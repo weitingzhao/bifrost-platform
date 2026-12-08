@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -95,7 +96,8 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 		d := def("event ledger law.scan.recorded (one per scanner run and repository, POST /api/v1/readings/law-scan; "+src+")",
 			"scan = "+scan+"; latest record by checked_at per repo in the window; value = sum of count over those repositories. "+lawScanWhat(scan)+
 				" The label rule names the scanner's rule version; values under different rule versions are not comparable."+
-				" The label stale names the repositories whose record scanned a commit other than the one the platform's universe named for that repository (platform_universe_commit): the scanner read another checkout than the one the platform knows, so that repository's count may not match it. It does not say the number is old")
+				" The label stale names the repositories whose record scanned a commit other than the one the platform's universe named for that repository (platform_universe_commit): the scanner read another checkout than the one the platform knows, so that repository's count may not match it. It does not say the number is old."+
+				" The label of, when every repository's record sends one, is the sum of what the scans looked at, the value being the part of it found (a layer of Brief spec 5a reads of minus value wired of of)")
 		d.Version = LawScanDefinitionVersion
 		if samples[scan] == 0 {
 			out = append(out, finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
@@ -107,13 +109,18 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 			repos = append(repos, repo)
 		}
 		sort.Strings(repos)
-		total := 0
+		total, of, ofAll := 0, 0, true
 		var byRepo, stale []string
 		rules := map[string]bool{}
 		for _, repo := range repos {
 			b := latest[scan][repo].body
 			n, _ := num(b, "count")
 			total += n
+			if m, ok := num(b, "of"); ok {
+				of += m
+			} else {
+				ofAll = false
+			}
 			byRepo = append(byRepo, fmt.Sprintf("%s %d", repo, n))
 			rules[str(b, "rule")] = true
 			if uc := str(b, "platform_universe_commit"); uc != "" && uc != str(b, "commit") {
@@ -128,6 +135,9 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 		labels := map[string]string{"by_repo": strings.Join(byRepo, ", "), "rule": strings.Join(ruleList, ", ")}
 		if len(stale) > 0 {
 			labels["stale"] = strings.Join(stale, ", ")
+		}
+		if ofAll {
+			labels["of"] = strconv.Itoa(of)
 		}
 		out = append(out, finish(Reading{Name: name, Labels: labels, Value: count(total), Unit: "count",
 			Samples: samples[scan], Window: w, Definition: d}, false))

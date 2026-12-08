@@ -195,6 +195,12 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 
 孤儿不一定就该删。没人读的读口，可能是该补积木，也可能是该删的 GET（LAW-2.4，删除候选交给领域定）。写口和应急动作不在这组读数里。
 
+**每层报「接上的 / 总数」（v1.7，12-08 晚）。** 每条记录除了孤儿数 `count`，还带 `of`：这次扫描看了多少个（事件种数、GET 读口数、
+读数名数、brief 积木数、skill 地址数；Console 的 widget 是登记的块加登记外的分区，Trade 是它的全部面板）。读数把各仓库的 `of`
+加起来放在标签 `of` 里；有一个仓库没带就不给这个标签，页面写「total not read」，不自己算。SDK summary 一层一张卡
+（`sdk-layer-sources`、`-reads`、`-blocks`、`-assembly`），再由 `sdk-conclusion` 报四层里几层是整的（每个数都是 0 孤儿）；
+业务域（Trade、Research）有没有自己的 summary（preset 的 group 是 domain）也写在结论里，各领域自己建。
+
 ## 6. 欠账（v1 写下时）
 
 - W3：91 块里 35 块没有卡片。

@@ -925,6 +925,8 @@ channels:
         - {name: checked_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
         - {name: session, kind: str, pattern: '^([A-Za-z0-9_.:-]{1,80}|-)$'}
         - {name: count, kind: int}
+        # what the scan looked at, of which count are the places found (ui_ layer scans, Brief spec 5a)
+        - {name: of, kind: int, optional: true}
         # [{file, line, clause?, kind?, ref?, commit?, session?}], at most 2000
         - {name: records, kind: any}
         - {name: platform_universe_commit, kind: str, optional: true, pattern: '^[0-9a-f]{40}$'}

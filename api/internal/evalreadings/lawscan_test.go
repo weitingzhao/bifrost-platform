@@ -161,3 +161,37 @@ func TestLawScanUINamesUnmeasuredWithoutRecords(t *testing.T) {
 		}
 	}
 }
+
+// 2026-12-08, Brief spec 5a: a layer card reads wired of all, so a ui_ scan
+// sends of, what it looked at; the reading sums it as the label of only when
+// every repository's record has one (sdk-widget-shell/I15).
+func TestLawScanOfLabel(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 1)
+	const c = "cccccccccccccccccccccccccccccccccccccccc"
+	at := ts(day.From.Add(time.Hour))
+	rec := func(scan, repo string, n int, of any) eventlog.Row {
+		b := map[string]any{"scan": scan, "repo": repo, "commit": c, "rule": "1", "count": float64(n), "checked_at": at}
+		if of != nil {
+			b["of"] = of
+		}
+		return row("law.scan.recorded", day.To, b)
+	}
+	src := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) {
+		return []eventlog.Row{rec("ui_events_unseen", "bifrost-platform", 44, float64(54)),
+			rec("ui_api_direct", "bifrost-platform", 3, float64(10)), rec("ui_api_direct", "bifrost-ui", 1, nil)}, nil
+	}}
+	rs, err := src.lawScanReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]Reading{}
+	for _, r := range rs {
+		by[r.Name] = r
+	}
+	if r := by["law_scan_ui_events_unseen"]; *r.Value != 44 || r.Labels["of"] != "54" {
+		t.Fatalf("of: %+v", r)
+	}
+	if _, ok := by["law_scan_ui_api_direct"].Labels["of"]; ok {
+		t.Fatalf("a repository without of leaves the label out: %+v", by["law_scan_ui_api_direct"].Labels)
+	}
+}

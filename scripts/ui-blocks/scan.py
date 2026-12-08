@@ -366,6 +366,14 @@ def route_key(path):
     return PARAM.sub('*', path.split('?', 1)[0].rstrip('/'))
 
 
+def contract_gets(ownership_path):
+    """The number of GET routes in the domains' contracts, liveness probes left out: what routes_no_block and
+    routes_no_tool count against."""
+    return sum(1 for d in json.loads(read(ownership_path)).get('domains', [])
+               for r in (d.get('contracts') or {}).get('request_response') or []
+               if r.get('method') == 'GET' and not PROBE_ROUTE.search(route_key(r['path'])))
+
+
 def routes_no_block(ownership_path, registry):
     """(path, line, ref) of every GET route in the domains' contracts that no registered block reads."""
     text = read(ownership_path)
@@ -421,6 +429,26 @@ def events_unseen(rocket_path, registry):
     return out
 
 
+def event_types(rocket_path):
+    """The number of event types under rocket.yaml's channels: what events_unseen counts against."""
+    text = read(rocket_path)
+    head = re.search(r'^channels:\s*$', text, re.M)
+    if not head:
+        return 0
+    n = 0
+    for line in text[head.end() + 1:].splitlines():
+        if re.match(r'^\S', line):
+            break
+        n += bool(re.match(r'^  [A-Za-z0-9_.-]+:\s*$', line))
+    return n
+
+
+def reading_names(evalreadings_path):
+    """The evaluation reading names of the readout's list: what readings_no_block counts against."""
+    m = re.search(r'for _, name := range append\(\[\]string\{(.*?)\}', read(evalreadings_path), re.S)
+    return len(re.findall(r'"([a-z0-9_]+)"', m.group(1))) if m else 0
+
+
 def readings_no_block(evalreadings_path, registry):
     """(path, line, ref) of every evaluation reading name of the readout's list that no block's reads names."""
     text = read(evalreadings_path)
@@ -460,6 +488,23 @@ def blocks_no_summary(registry, path):
 
 
 ADDRESS = re.compile(r'\b(b|preset)=([a-z0-9][a-z0-9,-]*)')
+
+
+def brief_blocks(registry):
+    """The number of blocks of the brief product: what blocks_no_summary counts against."""
+    return sum(1 for b in registry['blocks'] if b.get('product') == 'brief')
+
+
+def skill_addresses(skills):
+    """The number of b=<id> and preset=<id> addresses in the skills (notes left out): what skills_dangling counts
+    against."""
+    n = 0
+    for d, _, files in os.walk(skills):
+        for f in files:
+            if f.endswith('.md'):
+                n += sum(1 for _, ids in ADDRESS.findall(read(os.path.join(d, f))) for i in ids.split(',')
+                         if i and not i.startswith('note-'))
+    return n
 
 
 def skills_dangling(skills, registry):
@@ -506,9 +551,10 @@ def git_head(root):
 
 
 def records(places_by_scan, now):
-    """Law-scan records, one per (scan, repository) whose root is a git checkout."""
+    """Law-scan records, one per (scan, repository) whose root is a git checkout. A scan given a fourth part, the
+    number of things it looked at, sends it as of (Brief spec 5a: a layer reads wired of all)."""
     out = []
-    for scan, (kind, places, roots) in places_by_scan.items():
+    for scan, (kind, places, roots, *of) in places_by_scan.items():
         for root in roots:
             top = git_root(root)
             if top is None:
@@ -516,8 +562,11 @@ def records(places_by_scan, now):
             repo = repo_name(top)
             items = [{'file': os.path.relpath(os.path.realpath(p), os.path.realpath(top)), 'line': n, 'clause': 'ZONE-2', 'kind': kind, 'ref': ref}
                      for p, n, ref in places if os.path.realpath(p).startswith(os.path.realpath(top) + os.sep)]
-            out.append({'scan': scan, 'rule': RULE, 'repo': repo, 'commit': git_head(top), 'checked_at': now,
-                        'count': len(items), 'records': items[:MAX_RECORDS], 'truncated': len(items) > MAX_RECORDS})
+            rec = {'scan': scan, 'rule': RULE, 'repo': repo, 'commit': git_head(top), 'checked_at': now,
+                   'count': len(items), 'records': items[:MAX_RECORDS], 'truncated': len(items) > MAX_RECORDS}
+            if of:
+                rec['of'] = of[0]
+            out.append(rec)
     return out
 
 
@@ -554,6 +603,7 @@ def main():
     trade = drawn(trade_src, 'SectionPanel') if has_trade else []
     ownership_path = os.path.join(PLATFORM, 'config', 'domain-ownership.json')
     unseen = routes_no_block(ownership_path, registry)
+    gets = contract_gets(ownership_path)
     rocket_path = os.path.join(PLATFORM, 'api', 'internal', 'bus', 'registry', 'rocket.yaml')
     evalreadings_path = os.path.join(PLATFORM, 'api', 'internal', 'evalreadings', 'evalreadings.go')
     tools_path = os.path.join(PLATFORM, 'api', 'internal', 'mcp', 'tools.json')
@@ -586,6 +636,9 @@ def main():
         'widgets_outside': len(outside),
         'trade_widgets': len(trade) if has_trade else None,
         'routes_no_block': len(unseen),
+        'contract_gets': gets,
+        'layer_of': {'events': event_types(rocket_path), 'readings': reading_names(evalreadings_path), 'routes': gets,
+                     'brief_blocks': brief_blocks(registry), 'skill_addresses': skill_addresses(a.skills) if has_skills_dir else None},
         'events_unseen': len(events),
         'readings_no_block': len(readings),
         'routes_no_tool': len(no_tool),
@@ -620,16 +673,18 @@ def main():
             'ui_layer_inverted': ('layer-inverted', inverted, [registry_path]),
             'ui_layer_unset': ('layer-unset', unset, [registry_path]),
             'ui_layer_order': ('layer-order', order, [registry_path]),
-            'ui_block_lacks': ('block-lacks', lacking, [registry_path]),
+            'ui_block_lacks': ('block-lacks', lacking, [registry_path], len(ids)),
             'ui_block_asks_guessed': ('block-asks-guessed', guessed, [registry_path]),
-            'ui_widgets_outside': ('widget-outside', outside, [console_src]),
-            'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else []),
-            'ui_routes_no_block': ('route-no-block', unseen, [ownership_path]),
-            'ui_events_unseen': ('event-unseen', events, [rocket_path]),
-            'ui_readings_no_block': ('reading-no-block', readings, [evalreadings_path]),
-            'ui_routes_no_tool': ('route-no-tool', no_tool, [ownership_path]),
-            'ui_blocks_no_summary': ('block-no-summary', no_summary, [registry_path]),
-            'ui_skills_dangling': ('skill-dangling', dangling, [a.skills] if has_skills_dir else []),
+            # of: the widgets drawn, registered blocks and sections outside; the Trade panels, none registered yet.
+            'ui_widgets_outside': ('widget-outside', outside, [console_src], len(ids) + len(outside)),
+            'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else [], len(trade)),
+            'ui_routes_no_block': ('route-no-block', unseen, [ownership_path], gets),
+            'ui_events_unseen': ('event-unseen', events, [rocket_path], event_types(rocket_path)),
+            'ui_readings_no_block': ('reading-no-block', readings, [evalreadings_path], reading_names(evalreadings_path)),
+            'ui_routes_no_tool': ('route-no-tool', no_tool, [ownership_path], gets),
+            'ui_blocks_no_summary': ('block-no-summary', no_summary, [registry_path], brief_blocks(registry)),
+            'ui_skills_dangling': ('skill-dangling', dangling, [a.skills] if has_skills_dir else [],
+                                   skill_addresses(a.skills) if has_skills_dir else 0),
             'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else []),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:

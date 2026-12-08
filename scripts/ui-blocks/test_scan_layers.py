@@ -61,3 +61,41 @@ class Layers(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Totals(unittest.TestCase):
+    """Each layer's count goes with what it looked at (of), so a card reads wired of all (Brief spec 5a)."""
+
+    def test_event_types(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write(d, 'rocket.yaml', 'channels:\n  a.ev:\n    x: 1\n  b.ev:\n    x: 2\nother:\n  c.ev:\n')
+            self.assertEqual(scan.event_types(p), 2)
+
+    def test_reading_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write(d, 'evalreadings.go', 'for _, name := range append([]string{"seen", "lost"}, more()...) {')
+            self.assertEqual(scan.reading_names(p), 2)
+
+    def test_contract_gets_leave_probes_and_writes_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            own = write(d, 'own.json', json.dumps({'domains': [{'id': 'x', 'contracts': {'request_response': [
+                {'method': 'GET', 'path': '/api/v1/a'}, {'method': 'GET', 'path': '/api/v1/b/{id}'},
+                {'method': 'GET', 'path': '/healthz'}, {'method': 'POST', 'path': '/api/v1/write'}]}}]}))
+            self.assertEqual(scan.contract_gets(own), 2)
+
+    def test_brief_blocks_and_skill_addresses(self):
+        self.assertEqual(scan.brief_blocks(REGISTRY), 2)
+        with tempfile.TemporaryDirectory() as d:
+            write(d, 's/SKILL.md', '`#brief?b=a-one,gone&preset=one` and `b=note-abc@x`\n')
+            self.assertEqual(scan.skill_addresses(d), 3)
+
+    def test_records_send_of_only_when_given(self):
+        with tempfile.TemporaryDirectory() as d:
+            import subprocess
+            subprocess.run(['git', 'init', '-q', d], check=True)
+            subprocess.run(['git', '-C', d, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], check=True)
+            p = write(d, 'f.json', '{}')
+            recs = scan.records({'with': ('k', [(p, 1, 'r')], [d], 7), 'without': ('k', [], [d])}, '2026-12-08T00:00:00Z')
+            by = {r['scan']: r for r in recs}
+            self.assertEqual((by['with']['count'], by['with']['of']), (1, 7))
+            self.assertNotIn('of', by['without'])

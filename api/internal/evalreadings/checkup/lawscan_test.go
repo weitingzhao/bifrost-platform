@@ -48,6 +48,7 @@ func TestALawScanIsABodyTheRegisterAccepts(t *testing.T) {
 		"no rule":             func(r *LawScanReport) { r.Rule = " " },
 		"short commit":        func(r *LawScanReport) { r.Commit = "abc" },
 		"no count":            func(r *LawScanReport) { r.Count = nil },
+		"of below count":      func(r *LawScanReport) { n := 0; r.Of = &n },
 		"count above records": func(r *LawScanReport) { n := 3; r.Count = &n },
 		"truncated, not true": func(r *LawScanReport) { r.Truncated = true },
 		"absolute file":       func(r *LawScanReport) { r.Records[0].File = "/etc/x" },
@@ -273,5 +274,23 @@ func TestALawScanFlowRecordNamesItsSpan(t *testing.T) {
 		if _, err := LawScanBody(x); err == nil {
 			t.Fatalf("%s accepted", name)
 		}
+	}
+}
+
+// 2026-12-08, Brief spec 5a: of, what the scan looked at, goes into the body
+// and the register accepts it.
+func TestALawScanCarriesOf(t *testing.T) {
+	r := goodScan()
+	n := 9
+	r.Of = &n
+	b, err := LawScanBody(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b["of"] != 9 {
+		t.Fatalf("of: %v", b["of"])
+	}
+	if err := eventlog.CheckBody(LawScanType, b); err != nil {
+		t.Fatalf("register refuses of: %v", err)
 	}
 }

@@ -46,6 +46,7 @@ class NewBlock(unittest.TestCase):
         self.assertEqual(b['reads'], ['/api/v1/readings/evaluation?name=brief_block_reads', '/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside'])
         self.assertEqual(set(b['summary']), {'main', 'say', 'state', 'exceptions', 'reads', 'chart', 'size'})
         self.assertIn('try-queue', next(p for p in reg['presets'] if p['id'] == 'sdk')['blocks'])
+        self.assertIn('try-queue', next(p for p in reg['products'] if p['id'] == 'brief')['blocks'])  # 12-08: the scaffold left it out
         mod = self.read('console/src/pages/brief/blockModules.ts')
         self.assertIn("import { TRY_QUEUE } from './tryQueueBlock'\n", mod)
         self.assertRegex(mod, r'export const MODULES = \[[^\]]*, TRY_QUEUE\] as const')
@@ -62,7 +63,7 @@ class NewBlock(unittest.TestCase):
         after = self.read('console/ui-blocks.json').splitlines()
         rest = iter(l.rstrip(',') for l in after)
         self.assertTrue(all(l.rstrip(',') in rest for l in before), 'a line of the file as it was is gone or moved')
-        self.assertEqual(len(after) - len(before), len(json.dumps(json.loads('\n'.join(after))['blocks'][-1], indent=2).splitlines()) + 1)
+        self.assertEqual(len(after) - len(before), len(json.dumps(json.loads('\n'.join(after))['blocks'][-1], indent=2).splitlines()) + 2)  # the entry, its comma, its product's line
         # Positive control: a rewrite through json.dumps fails the same check.
         rewritten = json.dumps(json.loads('\n'.join(before)), ensure_ascii=False, indent=2).splitlines()
         rest = iter(rewritten)

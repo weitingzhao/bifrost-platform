@@ -149,7 +149,12 @@
         "bus-conclusion",
         "foundation-conclusion",
         "foundation-walls",
-        "approvals-readings"
+        "approvals-readings",
+        "sdk-conclusion",
+        "sdk-layer-sources",
+        "sdk-layer-reads",
+        "sdk-layer-blocks",
+        "sdk-layer-assembly"
       ]
     },
     {
@@ -2258,9 +2263,11 @@
       "owner": "ui",
       "line": "sdk-widget-shell",
       "within": null,
-      "reads": [],
+      "reads": [
+        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets"
+      ],
       "summary": {
-        "main": "widgets: registered plus sections outside the registry",
+        "main": "widgets: registered plus sections outside the registry, plus the Trade frontend's panels once law_scan_ui_trade_widgets has a value",
         "say": "how many registered keep the whole standard, how many sections no standard reaches",
         "state": "watch while any is outside or misses the standard",
         "exceptions": "the three folders with the most sections outside",
@@ -3605,13 +3612,205 @@
         "chart": "days: requests a day over the days kept, oldest first",
         "size": "s"
       }
+    },
+    {
+      "id": "sdk-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "SDK",
+      "answers": "Whether the SDK's four layers (sources, reads, blocks, assembly) cover the whole system: how much of each layer is wired to the next, and the orphans",
+      "ask": [
+        "SDK 覆盖全了吗",
+        "整个系统都看得到吗"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=sdk-conclusion",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/catalog/capabilities",
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
+        "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
+        "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen",
+        "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
+        "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
+        "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
+        "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
+        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
+        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside"
+      ],
+      "summary": {
+        "main": "layers whole of four: a layer is whole when every count of it reads 0 orphans (law_scan_ui_* readings)",
+        "say": "whether the whole system shows on the blocks, or how many orphans in how many layers",
+        "state": "unmeasured until the daily scan sends a record; watch while any layer has orphans; clear when all four are whole",
+        "exceptions": "the three counts with the most orphans, each linked to its places",
+        "reads": [
+          "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
+          "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen",
+          "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
+          "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
+          "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
+          "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
+          "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
+          "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
+          "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling"
+        ],
+        "chart": "none; a legend of the four layers, orphans each",
+        "size": "hero"
+      }
+    },
+    {
+      "id": "sdk-layer-sources",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Sources",
+      "answers": "Which event types a block sees, of all the event types the bus registers (Brief spec 5a, sources layer)",
+      "ask": [
+        "事件都有块看吗",
+        "哪些事件没人看"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=sdk-layer-sources",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen"
+      ],
+      "summary": {
+        "main": "event types a block sees of all (the reading's value is the orphans, its label of the total)",
+        "say": "how many orphans the layer has, or that every count is wired",
+        "state": "unmeasured until the daily scan sends a record; watch while any count has orphans; clear otherwise",
+        "exceptions": "the counts with orphans, each linked to its places",
+        "reads": [
+          "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen"
+        ],
+        "chart": "segments: wired, orphans",
+        "size": "s"
+      }
+    },
+    {
+      "id": "sdk-layer-reads",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Reads",
+      "answers": "Which GET routes and reading names a block reads, and which GET routes an MCP tool calls, of all the contracts open (Brief spec 5a, reads layer)",
+      "ask": [
+        "哪些读口没有块读",
+        "哪些路由没有 MCP 工具"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=sdk-layer-reads",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
+        "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
+        "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool"
+      ],
+      "summary": {
+        "main": "GET routes a block reads of all (the reading's value is the orphans, its label of the total)",
+        "say": "how many orphans the layer has, or that every count is wired",
+        "state": "unmeasured until the daily scan sends a record; watch while any count has orphans; clear otherwise",
+        "exceptions": "the counts with orphans, each linked to its places",
+        "reads": [
+          "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
+          "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
+          "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool"
+        ],
+        "chart": "segments: wired, orphans",
+        "size": "s"
+      }
+    },
+    {
+      "id": "sdk-layer-blocks",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Blocks",
+      "answers": "Which blocks a summary shows, which widgets are in a block registry (Console and Trade), and which blocks have every part (Brief spec 5a, blocks layer)",
+      "ask": [
+        "哪些块没进 summary",
+        "哪些 widget 没登记"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=sdk-layer-blocks",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
+        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
+        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks"
+      ],
+      "summary": {
+        "main": "brief blocks a summary shows of all (the reading's value is the orphans, its label of the total)",
+        "say": "how many orphans the layer has, or that every count is wired",
+        "state": "unmeasured until the daily scan sends a record; watch while any count has orphans; clear otherwise",
+        "exceptions": "the counts with orphans, each linked to its places",
+        "reads": [
+          "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
+          "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
+          "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
+          "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks"
+        ],
+        "chart": "segments: wired, orphans",
+        "size": "s"
+      }
+    },
+    {
+      "id": "sdk-layer-assembly",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Assembly",
+      "answers": "Which block and summary addresses in the skills name something registered (Brief spec 5a, assembly layer)",
+      "ask": [
+        "skill 里的块地址都对吗"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=sdk-layer-assembly",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling"
+      ],
+      "summary": {
+        "main": "skill addresses that name a block of all (the reading's value is the orphans, its label of the total)",
+        "say": "how many orphans the layer has, or that every count is wired",
+        "state": "unmeasured until the daily scan sends a record; watch while any count has orphans; clear otherwise",
+        "exceptions": "the counts with orphans, each linked to its places",
+        "reads": [
+          "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling"
+        ],
+        "chart": "segments: wired, orphans",
+        "size": "s"
+      }
     }
   ],
   "presets": [
     {
       "id": "sdk",
       "name": "SDK",
-      "answers": "What the SDK gives every line (widgets, skills, hooks, MCP tools): how many of each, how much each is used, and which keep the standard, one card per block",
+      "answers": "Whether the SDK's four layers (sources, reads, blocks, assembly) cover the whole system, and what the SDK gives every line (widgets, skills, hooks, MCP tools): how many of each, how much each is used, and which keep the standard, one card per block",
       "ask": [
         "SDK 怎么样",
         "系统里有多少个 widget",
@@ -3623,6 +3822,11 @@
       "line": "sdk-widget-shell",
       "group": "cross",
       "blocks": [
+        "sdk-conclusion",
+        "sdk-layer-sources",
+        "sdk-layer-reads",
+        "sdk-layer-blocks",
+        "sdk-layer-assembly",
         "widget-inventory",
         "services-skills",
         "services-hooks",
