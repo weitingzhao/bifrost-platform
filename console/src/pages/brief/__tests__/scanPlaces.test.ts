@@ -23,21 +23,20 @@ describe('the places behind a scan row', () => {
     expect(scanPlacesPath('law_scan_ui_hardcoded_ids', 7)).toBe('/api/v1/readings/law-scan/places?scan=ui_hardcoded_ids&days=7')
   })
 
-  it('lists the first five as repo/file:line, then how many more', () => {
+  it('puts two places on the scan row in the card and five with their paths in the full form', () => {
     const data = { law_scan_ui_hardcoded_ids: { ok: true as const, places: [0, 1, 2, 3, 4, 5].map(place), count: 7, truncated: false } }
     const b = owedBlock('owed-list', parseBriefHash('#brief?preset=owed&line=10-cockpit'), src({ scanPlaces: { ok: true, data } }), null, NOW)
-    const rows = cells(b)
-    // The row writes file:line alone, so a narrow cell keeps them; its title keeps the whole path (390, 12-08).
-    expect(rows).toContain('|↳ a0.ts:10|ui||hardcoded-id')
-    expect(b.card?.table?.rows.find(r => r.cells?.[1]?.text.includes('a0.ts'))?.cells[1]?.title).toContain('bifrost-platform/console/src/a0.ts:10')
-    expect(rows.some(r => r.includes('a5.ts'))).toBe(false)
-    expect(rows).toContain('|+2 more places|||')
+    // On the row itself: the card is two grid rows at 1440, and rows under the scan never showed (12-08).
+    const row = b.card?.table?.rows.find(r => r.cells?.[1]?.text.startsWith('law_scan_ui_hardcoded_ids'))
+    expect(row?.cells[1]!.text).toBe('law_scan_ui_hardcoded_ids · a0.ts:10, a1.ts:11 +5')
+    expect(row?.cells[1]!.title).toContain('bifrost-platform/console/src/a0.ts:10 · breaks hardcoded-id')
+    expect(cells(b).some(r => r.includes('↳'))).toBe(false)
     expect(String(b.rows[b.rows.length - 1]![4]!.text)).toContain('at bifrost-platform/console/src/a0.ts:10')
   })
 
   it('says unknown when the places were not read, never an empty list', () => {
     const b = owedBlock('owed-list', parseBriefHash('#brief?preset=owed&line=10-cockpit'), src({ scanPlaces: { ok: false, reason: 'HTTP 404' } }), null, NOW)
-    expect(cells(b)).toContain('|places: unknown|||')
+    expect(cells(b).some(r => r.includes('law_scan_ui_hardcoded_ids · places: unknown'))).toBe(true)
     const one = scanPlacesOneOf({ status: 'unmeasured', note: 'no record in the window', places: [] })
     expect(one).toEqual({ ok: false, why: 'unmeasured: no record in the window' })
   })

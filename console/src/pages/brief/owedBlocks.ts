@@ -242,34 +242,30 @@ function conclusionCard(spec: BriefSpec, v: OwedView, now: number): CardSummary 
 /** A source's group folds at first when it holds more rows than this. */
 const FOLD_OVER = 8
 
-/** The places a scan row lists under it (PLACES_SHOWN of them, then how many more), or unknown with why. A place wraps
- *  rather than cuts: at 390 its column held "harnessSession.t…", never the line (12-08). */
+/** A scan row's places in the card, on the row itself: the first PLACES_IN_CARD as file:line, then how many more, or
+ *  unknown with why. On the row, not under it: the card is two grid rows at 1440 and rows under the scan never showed
+ *  (12-08); the full form lists PLACES_SHOWN with their paths. */
 const PLACES_SHOWN = 5
-function placeRows(r: OwedRow): CardTable['rows'] {
+const PLACES_IN_CARD = 2
+function placesInCard(r: OwedRow): { text: string; title: string } | null {
   const p = r.places
-  if (!p) return []
-  const id = (k: string) => `scan-${r.id}-${k}`
-  if ('why' in p) return [{ id: id('unknown'), cells: [{ text: '' }, { text: 'places: unknown', muted: true, title: `GET /readings/law-scan/places: ${p.why}` }, { text: '' }, { text: '' }, { text: '' }] }]
-  const shown = p.list.slice(0, PLACES_SHOWN)
-  const rows: CardTable['rows'] = shown.map((x, i) => ({
-    id: id(String(i)),
-    cells: [
-      { text: '' },
-      { text: `↳ ${placeCellText(x)}`, wrap: true, title: [placeText(x), x.target && `breaks ${x.target}`, x.commit && `added in ${x.commit.slice(0, 9)}`].filter(Boolean).join(' · ') },
-      x.owner && x.owner !== 'unknown' ? { text: x.owner, muted: true } : { text: 'unknown', muted: true, title: 'no row of the map covers this path' },
-      { text: '' },
-      { text: x.target || '–', muted: !x.target },
-    ],
-  }))
+  if (!p) return null
+  if ('why' in p) return { text: ' · places: unknown', title: `GET /readings/law-scan/places: ${p.why}` }
+  if (!p.list.length) return null
+  const shown = p.list.slice(0, PLACES_IN_CARD)
   const more = Math.max(p.count, p.list.length) - shown.length
-  if (more > 0) rows.push({ id: id('more'), cells: [{ text: '' }, { text: `+${more} more place${more === 1 ? '' : 's'}${p.truncated ? ' (the record lists at most 2000)' : ''}`, muted: true }, { text: '' }, { text: '' }, { text: '' }] })
-  return rows
+  return {
+    text: ` · ${shown.map(placeCellText).join(', ')}${more > 0 ? ` +${more}` : ''}`,
+    title: p.list.slice(0, PLACES_SHOWN).map(x => [placeText(x), x.target && `breaks ${x.target}`].filter(Boolean).join(' · ')).join('\n') + (more > 0 ? `\n+${more} more` : ''),
+  }
 }
 
 function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): CardSummary {
   const cell = (r: OwedRow): CardTableCell[] => [
     { text: r.overdue ? '!' : '○', mark: r.overdue ? 'idle' : r.mark, title: r.overdue ? 'overdue' : 'owed', tick: true },
-    { text: r.what ? `${r.id} ${clip(r.what, 44)}` : r.id, title: r.title, ...(r.href ? { href: r.href } : {}) },
+    ((at) => at
+      ? { text: `${r.what ? `${r.id} ${clip(r.what, 44)}` : r.id}${at.text}`, title: at.title, wrap: true, ...(r.href ? { href: r.href } : {}) }
+      : { text: r.what ? `${r.id} ${clip(r.what, 44)}` : r.id, title: r.title, ...(r.href ? { href: r.href } : {}) })(placesInCard(r)),
     r.line ? { text: r.line } : { text: 'no owner', muted: true, title: 'no domain claims it: its name starts with no domain the debt read serves' },
     r.due || r.since ? { text: whenText(r, now), ...(r.overdue ? { mark: 'idle' as Mark } : {}) } : { text: '–', muted: true },
     { text: r.now, title: r.now },
@@ -285,7 +281,6 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
     else
       for (const r of rs) {
         tableRows.push({ id: `${s}-${r.id}`, ...(fold ? { under: `g-${s}` } : {}), cells: cell(r) })
-        tableRows.push(...placeRows(r).map(p => ({ ...p, ...(fold ? { under: `g-${s}` } : {}) })))
       }
   }
   const filters = [

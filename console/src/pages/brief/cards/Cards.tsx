@@ -81,28 +81,22 @@ function useOver(ref: { current: HTMLElement | null }) {
     if (!el) return
     const mark = () => {
       const rows = [...el.querySelectorAll<HTMLElement>(ROWS)]
+      // What the card draws after its first rows that holds none (a table's legend, its note, the foot's link).
+      const kids = [...el.children] as HTMLElement[]
+      const first = kids.findIndex(k => k.matches(ROWS) || k.querySelector(ROWS) != null)
+      const tail = first < 0 ? [] : kids.slice(first + 1).filter(k => !k.matches(ROWS) && !k.querySelector(ROWS))
       rows.forEach(r => r.removeAttribute('data-cut'))
+      tail.forEach(k => k.removeAttribute('data-cut'))
       const foot = el.getBoundingClientRect().bottom - 22
       let cut = 0
       for (const r of rows) {
         const b = r.getBoundingClientRect()
         if (b.height && b.bottom > foot) { r.setAttribute('data-cut', ''); cut++ }
       }
-      // What the card draws after its rows (a table's legend, its note, the foot's link) stays inside it: rows go from
-      // the end until it does (owed list at 375: the note ran past the card under "+12 more", 12-08).
-      const kids = el.children
-      const tail = kids[kids.length - 1]
-      if (tail && !tail.matches(ROWS) && !tail.querySelector(ROWS)) {
-        // Marked first, so the room "+N more" takes under the foot is counted while fitting.
-        if (cut) el.setAttribute('data-more', '')
-        for (let i = rows.length - 1; i >= 0 && el.scrollHeight > el.clientHeight + 1; i--) {
-          const r = rows[i]!
-          if (r.hasAttribute('data-cut') || !r.getBoundingClientRect().height) continue
-          r.setAttribute('data-cut', '')
-          el.setAttribute('data-more', '')
-          cut++
-        }
-      }
+      // That tail goes whole when it does not fit, never a row for it: the rows are the card's business (ZONE-1). Cut
+      // rows for the tail kept 1 of the owed list's rows at 1440 (12-08); left in, the tail ran past the card under
+      // "+12 more" at 375 (12-08).
+      if (tail.length && el.scrollHeight > el.clientHeight + 1) tail.forEach(k => k.setAttribute('data-cut', ''))
       if (cut) el.setAttribute('data-more', `+${cut} more`)
       else el.removeAttribute('data-more')
       el.toggleAttribute('data-over', !cut && el.scrollHeight > el.clientHeight + 2)
