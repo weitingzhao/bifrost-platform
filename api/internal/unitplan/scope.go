@@ -42,6 +42,9 @@ type ModuleScope struct {
 	// by unit would be.
 	RunUnits  []string `json:"run_units"`
 	SameUnits []string `json:"same_units"`
+	// UnitRuns: the unit runs that passed every task of a module whose keys
+	// changed, on those keys; it does not run, and these stand for it (I67).
+	UnitRuns []string `json:"unit_runs,omitempty"`
 }
 
 const whyLimit = 5

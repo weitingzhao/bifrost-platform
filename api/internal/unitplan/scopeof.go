@@ -25,7 +25,24 @@ import (
 // "", and the run that says so.
 type BaseCIFunc func(ctx context.Context, repo, commit string) (status, run string, err error)
 
-func ScopeOf(ctx context.Context, trees func(ctx context.Context, repo, commit string) (*Tree, error), baseCI BaseCIFunc, repo, commit, base string) (Scope, error) {
+// UnitPassFunc names a unit run that passed one task in full on exactly the
+// inputs a key is the hash of ("" when none did, or a later run of that key
+// failed and none passed since): the evidence ledger's verdict on the key.
+type UnitPassFunc func(ctx context.Context, repo, unit, task, key string) (run string, err error)
+
+// Vouch lets a module that would run be vouched for by unit runs instead
+// (I67): when every task of the module has a passing unit run on its key,
+// CI's own run of it would check the same inputs again. Pins are the commits
+// the caller's run checks the commit with, by repository; the vouch holds
+// only when each of them has the tree the commit's plan pins (the keys are
+// computed with the plan's pins, so another tree would be other inputs).
+// With no pins nothing is vouched for: the caller did not say what it uses.
+type Vouch struct {
+	Pins   map[string]string
+	Passed UnitPassFunc
+}
+
+func ScopeOf(ctx context.Context, trees func(ctx context.Context, repo, commit string) (*Tree, error), baseCI BaseCIFunc, repo, commit, base string, vouch ...Vouch) (Scope, error) {
 	pinned := Source{Pinned: func(p, at string) (*Tree, error) { return trees(ctx, p, at) }}
 	t, err := trees(ctx, repo, commit)
 	if err != nil {
@@ -64,11 +81,68 @@ func ScopeOf(ctx context.Context, trees func(ctx context.Context, repo, commit s
 	}
 	out := Compare(was, head)
 	out.BaseRun = run
+	for _, v := range vouch {
+		if err := vouchByUnits(ctx, trees, &out, head, v); err != nil {
+			return Scope{}, err
+		}
+	}
 	return out, nil
 }
 
+// vouchByUnits turns a module that runs into one its unit runs stand for,
+// when the caller's pins are the plan's and every task of the module passed
+// as a unit on its key. Anything it cannot tell leaves the module running.
+func vouchByUnits(ctx context.Context, trees func(ctx context.Context, repo, commit string) (*Tree, error), s *Scope, head *Plan, v Vouch) error {
+	if len(v.Pins) == 0 || v.Passed == nil {
+		return nil
+	}
+	planned := map[string]string{}
+	for _, p := range head.Pins {
+		planned[p.Repo] = p.Tree
+	}
+	for name, at := range v.Pins {
+		want, ok := planned[name]
+		if !ok {
+			return nil
+		}
+		t, err := trees(ctx, name, at)
+		if err != nil || t.RootID != want {
+			return nil
+		}
+	}
+	for i := range s.Modules {
+		m := &s.Modules[i]
+		if !m.Run {
+			continue
+		}
+		runs, all, n := map[string]bool{}, true, 0
+		for _, u := range head.Units {
+			if u.Module != m.Module {
+				continue
+			}
+			n++
+			run, err := v.Passed(ctx, head.Repo, u.Unit, u.Task, u.Key)
+			if err != nil {
+				return err
+			}
+			if run == "" {
+				all = false
+				break
+			}
+			runs[run] = true
+		}
+		if all && n > 0 {
+			m.Run = false
+			m.UnitRuns = sortedKeys(runs)
+		}
+	}
+	return nil
+}
+
 // ScopeText is the answer for a shell: "declared yes|no", then one line a
-// module, "run <module>" or "same <module>", and a last line "end" so that a
+// module, "run <module>", "same <module>", or "units <module>" (its unit runs
+// passed on its keys; only a caller that gave its pins gets this line), and
+// a last line "end" so that a
 // cut-off answer is not taken for a whole one. A commit that runs whole and
 // names no module (no declaration) has no module lines.
 func ScopeText(s Scope) string {
@@ -81,6 +155,8 @@ func ScopeText(s Scope) string {
 	for _, m := range s.Modules {
 		if m.Run {
 			b.WriteString("run " + m.Module + "\n")
+		} else if len(m.UnitRuns) > 0 {
+			b.WriteString("units " + m.Module + "\n")
 		} else {
 			b.WriteString("same " + m.Module + "\n")
 		}

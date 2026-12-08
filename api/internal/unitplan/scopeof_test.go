@@ -122,6 +122,49 @@ modules:
 			t.Errorf("a base the ledger says %q of: %s note %q err %v", status, line(got), got.Note, err)
 		}
 	}
+	// I67: a module whose keys changed is vouched for by unit runs that
+	// passed every one of its tasks on those keys, when the caller's pins are
+	// the plan's. Origin: 2026-12-07, release of a3c684ab5: test-console was
+	// 262 s of a 300 s full CI, and the console's four unit tasks had already
+	// passed on the same inputs before landing.
+	webPassed := func(_ context.Context, _, unit, _, _ string) (string, error) {
+		if unit == "web" {
+			return "unit-web-1", nil
+		}
+		return "", nil
+	}
+	front := with(func(f map[string]string) { f["web/index.ts"] = "2" })
+	trees = scopeTrees(t, map[string]map[string]string{b: base, c: front})
+	if got, err := ScopeOf(context.Background(), trees, passed, "r", c, b); err != nil || ScopeText(got) != "declared yes\nsame svc\nrun web\nend\n" {
+		t.Errorf("no vouch asked: %q %v", ScopeText(got), err)
+	}
+	// No pins named: the caller did not say what it checks with; nothing is vouched for.
+	if got, err := ScopeOf(context.Background(), trees, passed, "r", c, b, Vouch{Passed: webPassed}); err != nil || ScopeText(got) != "declared yes\nsame svc\nrun web\nend\n" {
+		t.Errorf("a vouch with no pins: %q %v", ScopeText(got), err)
+	}
+	// A pin the plan does not have is other inputs: nothing is vouched for.
+	if got, err := ScopeOf(context.Background(), trees, passed, "r", c, b, Vouch{Pins: map[string]string{"r": b}, Passed: webPassed}); err != nil || ScopeText(got) != "declared yes\nsame svc\nrun web\nend\n" {
+		t.Errorf("a pin the plan does not have: %q %v", ScopeText(got), err)
+	}
+	// Pins equal to the plan's, and every task of web passed as a unit: web does not run.
+	pinnedManifest := "version: 1\npins:\n  r: {commit: " + b + "}\n" + strings.TrimPrefix(manifest, "version: 1\n")
+	pb := with(func(f map[string]string) { f["bifrost.units.yaml"] = pinnedManifest })
+	pc := with(func(f map[string]string) { f["bifrost.units.yaml"] = pinnedManifest; f["web/index.ts"] = "2" })
+	d := strings.Repeat("d", 40)
+	pinTrees := scopeTrees(t, map[string]map[string]string{b: base, c: pb, d: pc})
+	got, err := ScopeOf(context.Background(), pinTrees, passed, "r", d, c, Vouch{Pins: map[string]string{"r": b}, Passed: webPassed})
+	if err != nil || ScopeText(got) != "declared yes\nsame svc\nunits web\nend\n" || len(got.Modules) != 2 || strings.Join(got.Modules[1].UnitRuns, ",") != "unit-web-1" {
+		t.Errorf("web passed as a unit: %q %+v %v", ScopeText(got), got.Modules, err)
+	}
+	// The run checks with another tree of the pin: other inputs, web runs.
+	if got, err := ScopeOf(context.Background(), pinTrees, passed, "r", d, c, Vouch{Pins: map[string]string{"r": c}, Passed: webPassed}); err != nil || ScopeText(got) != "declared yes\nsame svc\nrun web\nend\n" {
+		t.Errorf("another tree of the pin: %q %v", ScopeText(got), err)
+	}
+	// One task with no passing unit run: web runs.
+	none := func(context.Context, string, string, string, string) (string, error) { return "", nil }
+	if got, err := ScopeOf(context.Background(), pinTrees, passed, "r", d, c, Vouch{Pins: map[string]string{"r": b}, Passed: none}); err != nil || ScopeText(got) != "declared yes\nsame svc\nrun web\nend\n" {
+		t.Errorf("no unit pass: %q %v", ScopeText(got), err)
+	}
 	// A commit Gitea does not have is an error, not "everything runs": the caller decides its own fall-back.
 	if _, err := ScopeOf(context.Background(), trees, passed, "r", strings.Repeat("d", 40), b); err == nil {
 		t.Error("a commit that is not there was given a scope")
