@@ -34,7 +34,7 @@ agent 拼给人看时，按问题选最小的够用的那一种：
 
 | # | 要求 | 为什么 | 守它的检查 |
 |---|---|---|---|
-| W1 | 登记在 `console/ui-blocks.json`，id 全局唯一、kebab-case | 不登记，规范管不到，agent 也不知道它存在 | `blockRegistry.test`；登记外的老页面分区只许减：`widgetInventory.test` |
+| W1 | 登记在 `console/ui-blocks.json`，id 全局唯一、kebab-case | 不登记，规范管不到，agent 也不知道它存在 | `blockRegistry.test`；登记外的老页面分区：`widgetInventory.test` 探针，只记不拦（升成只许减的棘轮要 Owner 批，LAW-1.8） |
 | W2 | 声明档 `families`，必须有 S；声明的每一档都打得开 | 广场和 summary 顶部只放 S；打不开的档等于假登记 | `widgetContract.test`（契约 1、6、7） |
 | W3 | 有卡片形 `summary`：一个数、一句话、状态、≤3 条例外 | summary 和临时拼装都用卡片；没卡片只能退成默认 S 脸 | 未守：记在 widget-inventory（No card 列），只报 |
 | W4 | 数只从系统来；读不到写 not measured，不拿 0 冒充；块文件只挑、排、说，不算 | 不漂移（LAW-8、ZONE-2） | `briefSourcesPlan.test`、`registryReads.test`（reads 由代码生成） |

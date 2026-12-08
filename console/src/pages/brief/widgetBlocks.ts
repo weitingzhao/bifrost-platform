@@ -22,7 +22,7 @@ export const WIDGET_READINGS: Record<WidgetBlockId, string[]> = { 'widget-invent
 export const WIDGET_STANDARD = [
   'standard: bifrost-ui docs/VISUAL-LANGUAGE.md, Widgets (families S/M/L/XL, S always; the frame draws every card)',
   'how to add a block: console/src/pages/brief/ADDING-A-BLOCK.md (register, block file, wire, test, open four ways)',
-  'checks: blockRegistry.test (every drawn block registered), widgetContract.test (families, faces open, no per-card CSS, conclusion format), registryReads.test (reads from code), briefSourcesPlan.test (text face reads what the page reads), widgetInventory.test (sections outside the registry only go down)',
+  'checks: blockRegistry.test (every drawn block registered), widgetContract.test (families, faces open, no per-card CSS, conclusion format), registryReads.test (reads from code), briefSourcesPlan.test (text face reads what the page reads), widgetInventory.test (a probe: records sections outside the registry that grow; a ratchet needs the Owner, LAW-1.8)',
 ]
 const NOT_SERVED = ['the Trade frontend\'s widgets (bifrost-trade-frontend is not counted yet)']
 
@@ -83,7 +83,7 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     { value: `${keeps}/${blocks.length}`, label: 'keep the whole standard', aside: 'S, a card, asks from his words, a line', ...(keeps < blocks.length ? { tone: 'down' as const } : {}), group: 'Standard' },
     { value: `${withCard}/${blocks.length}`, label: 'have a card (summary)', ...(withCard < blocks.length ? { tone: 'down' as const } : {}), group: 'Standard' },
     { value: `${said}/${blocks.length}`, label: 'asks from the Owner\'s words', aside: 'the rest guessed', ...(said < blocks.length ? { tone: 'down' as const } : {}), group: 'Standard' },
-    { value: String(outsideN), label: 'sections outside the registry', aside: `in ${outsideFiles} files`, title: 'OpsSection on the older Console pages; may only go down (widgetInventory.test)', ...(outsideN ? { tone: 'down' as const } : {}), group: 'Outside' },
+    { value: String(outsideN), label: 'sections outside the registry', aside: `in ${outsideFiles} files`, title: 'OpsSection on the older Console pages; widgetInventory.test records any that grow (a probe)', ...(outsideN ? { tone: 'down' as const } : {}), group: 'Outside' },
     { value: 'not measured', label: 'Trade frontend widgets', tone: 'muted', group: 'Outside' },
   ]
   const lineFilters = lines.map(r => ({ label: r.line, href: `${HREF}&line=${enc(r.line)}`, on: r.line === line, group: 'Line' }))
