@@ -66,20 +66,27 @@ func TestCapabilityForSamples(t *testing.T) {
 
 func TestToolClassificationSamples(t *testing.T) {
 	cases := []struct {
-		name, method, route, function, ownerRole string
+		name, method, level, route, function, ownerRole string
 	}{
-		{"verify_mission_snapshot", "GET", "/api/v1/mission/verify-snapshot", "verify", "satellite"},
-		{"get_connectivity_matrix", "GET", "/api/v1/matrix", "observe", "satellite"},
-		{"get_ops_context", "GET", "/api/v1/context", "observe", "rocket"},
-		{"get_audit_log", "GET", "/api/v1/audit", "observe", "rocket"},
-		{"ensure_bifrost_namespaces", "POST", "/api/v1/cluster/namespaces/ensure-bifrost", "provision", "ground_systems"},
-		{"gitops_sync_app", "POST", "/api/v1/gitops/apps/{name}/sync", "deliver", "rocket"},
-		{"get_agent_bridge", "GET", "/api/v1/agent/bridge", "observe", "engineer"},
+		{"verify_mission_snapshot", "GET", "read", "/api/v1/mission/verify-snapshot", "verify", "satellite"},
+		{"get_connectivity_matrix", "GET", "read", "/api/v1/matrix", "observe", "satellite"},
+		{"get_ops_context", "GET", "read", "/api/v1/context", "observe", "rocket"},
+		{"get_audit_log", "GET", "read", "/api/v1/audit", "observe", "rocket"},
+		{"ensure_bifrost_namespaces", "POST", "routine", "/api/v1/cluster/namespaces/ensure-bifrost", "provision", "ground_systems"},
+		{"gitops_sync_app", "POST", "routine", "/api/v1/gitops/apps/{name}/sync", "deliver", "rocket"},
+		{"get_agent_bridge", "GET", "read", "/api/v1/agent/bridge", "observe", "engineer"},
+		// No route, so no method: the level says whether it writes.
+		{"send_message", "", "routine", "", "operate", "engineer"},
+		{"write_memory", "", "routine", "", "operate", "engineer"},
+		{"ack_messages", "", "routine", "", "operate", "engineer"},
+		{"wait_for_messages", "", "read", "", "observe", "engineer"},
+		// No level: the method decides, as before.
+		{"some_tool", "POST", "", "/api/v1/x", "operate", "rocket"},
 	}
 	for _, tc := range cases {
 		capability := capabilityFor(tc.name, tc.route)
-		if got := functionFor(tc.name, tc.method); got != tc.function {
-			t.Errorf("functionFor(%q, %q)=%q want %q", tc.name, tc.method, got, tc.function)
+		if got := functionFor(tc.name, tc.method, tc.level); got != tc.function {
+			t.Errorf("functionFor(%q, %q, %q)=%q want %q", tc.name, tc.method, tc.level, got, tc.function)
 		}
 		if got := ownerRoleFor(capability, tc.route); got != tc.ownerRole {
 			t.Errorf("ownerRoleFor(%q, %q)=%q want %q", capability, tc.route, got, tc.ownerRole)

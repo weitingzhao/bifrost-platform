@@ -85,8 +85,11 @@ func capabilityFor(name, route string) string {
 	}
 }
 
-// functionFor classifies what the tool does, independently of where it operates.
-func functionFor(name, method string) string {
+// functionFor classifies what the tool does, independently of where it operates. Past the name prefixes, the
+// tool's level decides (read observes, anything else operates): a tool whose handler calls no route carries no
+// method, and send_message or write_memory were counted as observe (MCP line review 2026-12-07). With no level,
+// the method decides as before.
+func functionFor(name, method, level string) string {
 	switch {
 	case strings.HasPrefix(name, "verify_"):
 		return "verify"
@@ -116,7 +119,12 @@ func functionFor(name, method string) string {
 		strings.HasPrefix(name, "dismiss_"):
 		return "govern"
 	default:
-		if method == "GET" || method == "" {
+		switch {
+		case level == "read":
+			return "observe"
+		case level != "":
+			return "operate"
+		case method == "GET" || method == "":
 			return "observe"
 		}
 		return "operate"
@@ -164,7 +172,7 @@ func tool(name, desc, level, method, route, role, phase string, implemented bool
 		Role:        role,
 		Phase:       phase,
 		Capability:  capability,
-		Function:    functionFor(name, method),
+		Function:    functionFor(name, method, level),
 		OwnerRole:   ownerRoleFor(capability, route),
 		Implemented: implemented,
 	}

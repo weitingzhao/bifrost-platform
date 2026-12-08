@@ -5,7 +5,7 @@ import { jsonResult, platformGet } from './platformClient.js'
 const SERVER_NAME = 'mcp-server-prometheus'
 const SERVER_VERSION = '0.1.0'
 
-/** Register Prometheus MCP tools (L0 read-only via platform-api /telemetry/*). */
+/** Register the Prometheus MCP tools: PromQL through platform-api /telemetry/promql, read-only. */
 export function registerPrometheusBridge(server: McpServer): void {
   server.tool('platform_mcp_health', 'MCP server health + version', {}, async () =>
     jsonResult({
@@ -30,27 +30,7 @@ export function registerPrometheusBridge(server: McpServer): void {
       return jsonResult(await platformGet(`/api/v1/telemetry/promql?${params.toString()}`))
     },
   )
-
-  server.tool(
-    'list_alerts',
-    'List firing and pending Prometheus alerts',
-    {},
-    async () => jsonResult(await platformGet('/api/v1/telemetry/alerts')),
-  )
-
-  server.tool(
-    'list_targets',
-    'List Prometheus scrape target health',
-    {
-      state: z
-        .enum(['any', 'active', 'dropped'])
-        .optional()
-        .describe('Target state filter (default: any)'),
-    },
-    async ({ state }) => {
-      const qs =
-        state != null && state !== 'any' ? `?state=${encodeURIComponent(state)}` : ''
-      return jsonResult(await platformGet(`/api/v1/telemetry/targets${qs}`))
-    },
-  )
+  // list_alerts and list_targets were here: they read the routes of the full server's get_telemetry_alerts and
+  // get_telemetry_targets, so every session saw each twice. One tool, one server (mcp/platform/naming.json): the
+  // full server keeps them (0-foundation-decouple/I60).
 }

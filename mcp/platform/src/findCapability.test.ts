@@ -61,7 +61,7 @@ test('each hit carries its own level; the tier rule is said once', () => {
 
 test('a tool on another server is named with the servers that carry it', () => {
   const servers = [
-    { name: 'bifrost-prometheus', tools: ['query_prometheus', 'list_alerts'] },
+    { name: 'bifrost-prometheus', tools: ['query_prometheus'] },
     { name: 'bifrost-local', tools: ['restart_dev_session'] },
   ]
   const r = findCapability('query prometheus', '', servers) as { elsewhere?: { tool: string; servers: string[] }[] }

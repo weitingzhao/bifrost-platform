@@ -207,8 +207,6 @@
    "focus": "prometheus",
    "role": "bridge",
    "tools": [
-    "list_alerts",
-    "list_targets",
     "platform_mcp_health",
     "query_prometheus"
    ]
@@ -990,14 +988,6 @@
    "phase": "P2"
   },
   {
-   "name": "list_alerts",
-   "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
-  },
-  {
    "name": "list_dev_sessions",
    "level": "read",
    "method": null,
@@ -1052,14 +1042,6 @@
    "route": "/api/v1/approvals",
    "role": "viewer",
    "phase": "Agent"
-  },
-  {
-   "name": "list_targets",
-   "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
   },
   {
    "name": "list_tasks",
@@ -1497,7 +1479,7 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 2,
-  "judged_tools": 157,
+  "judged_tools": 155,
   "unjudged": {
    "noun_route": [
     "ack_messages",
@@ -1548,12 +1530,10 @@
     "get_workforce",
     "hold_release_window",
     "judge_law_text",
-    "list_alerts",
     "list_dev_sessions",
     "list_pending",
     "list_records",
     "list_regressions",
-    "list_targets",
     "list_tasks",
     "maintain_law_text",
     "mark_regression_fixed",

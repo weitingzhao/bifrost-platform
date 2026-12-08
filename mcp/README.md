@@ -166,9 +166,9 @@ The probes (`naming.findings[].probe`): `format`, `verb`, `verb_level`, `get_col
 tools were judged, `naming.unjudged` the tools a probe could not judge, and `naming.outside` the servers not
 judged: `bifrost-trade-api` (`mcp/trade`, its own package) is not in `tools.json`.
 
-The same platform route can be a tool on two servers under two names: the prometheus bridge's `list_alerts` and
-`list_targets` read the routes of the full server's `get_telemetry_alerts` and `get_telemetry_targets` with the
-viewer token. Bridge tools carry no route in `tools.json`, so no probe sees this yet.
+Alerts and scrape targets are the full server's `get_telemetry_alerts` and `get_telemetry_targets`; the
+prometheus bridge carries only `query_prometheus` (its `list_alerts` and `list_targets` read the same routes and
+were removed, 2026-12-08).
 
 ### Catalog
 
