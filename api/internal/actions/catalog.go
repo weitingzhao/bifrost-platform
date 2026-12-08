@@ -327,7 +327,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "rollout_restart_deployment", Tier: TierB, Domain: "foundation",
+		ID: "rollout_restart_deployment", Tier: TierB, Domain: "compute",
 		Description: "Rollout-restart a Deployment. " + restartNote,
 		Method:      "POST", Pattern: "/api/v1/cluster/workloads/rollout-restart",
 		Params: []Param{
@@ -340,7 +340,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "scale_deployment", Tier: TierB, Domain: "foundation",
+		ID: "scale_deployment", Tier: TierB, Domain: "compute",
 		Description: "Scale a Deployment. Tier B (LAW-6 二, decision #783: undone within a minute by scaling back; the record keeps the replicas before). Increasing replicas of the Deployment named daemon is tier X (D10) and cannot be requested; the direct endpoint still runs the TD-222 scale-up gate.",
 		Method:      "POST", Pattern: "/api/v1/cluster/workloads/scale",
 		Params: []Param{
@@ -352,7 +352,7 @@ var catalog = []Action{
 		Classify: classifyScale,
 	},
 	{
-		ID: "delete_pod", Tier: TierB, Domain: "foundation",
+		ID: "delete_pod", Tier: TierB, Domain: "compute",
 		Description: "Delete a Pod. Tier B; call the endpoint directly.",
 		Method:      "DELETE", Pattern: "/api/v1/cluster/workloads/pods/{namespace}/{name}",
 		Params: []Param{
@@ -361,13 +361,13 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "cordon_node", Tier: TierB, Domain: "foundation",
+		ID: "cordon_node", Tier: TierB, Domain: "compute",
 		Description: "Cordon a node so nothing new is scheduled on it. Tier B (LAW-6, #729: undone by uncordon_node in one call, nothing lost; running Pods stay).",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/cordon",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
-		ID: "label_node", Tier: TierB, Domain: "foundation",
+		ID: "label_node", Tier: TierB, Domain: "compute",
 		Description: "Set or remove bifrost.io/ labels of a node (only that prefix). Tier B (LAW-6: undone by calling again with the before values it returns, a key that was absent going in remove; running Pods stay, only later scheduling reads them).",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/labels",
 		Params: []Param{
@@ -377,14 +377,14 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "uncordon_node", Tier: TierB, Domain: "foundation",
+		ID: "uncordon_node", Tier: TierB, Domain: "compute",
 		Description: "Uncordon a node. Tier B (LAW-6, #729: undone by cordon_node in one call).",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/uncordon",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
 		// wall: action.drain_node law: LAW-6 guards: taking a node out of the cluster at this stage revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30 basis: wall_blocks blocks_as: action:drain_node
-		ID: "drain_node", Tier: TierD, Domain: "foundation",
+		ID: "drain_node", Tier: TierD, Domain: "compute",
 		Hardware:    true,
 		Description: "Drain workloads off a node. Tier D.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/drain",
@@ -397,7 +397,7 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.poweroff_compute_node law: LAW-6 guards: powering off a machine that is not the on-demand compute node revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-12-04 basis: wall_blocks blocks_as: action:poweroff_compute_node
-		ID: "poweroff_compute_node", Tier: TierD, Domain: "foundation",
+		ID: "poweroff_compute_node", Tier: TierD, Domain: "compute",
 		Hardware:    true,
 		Classify:    classifyPowerOff,
 		Description: "Drain a compute node and power it off. Tier B for the on-demand compute node (gpu-server: DaemonSets only, idle check first, wake_compute_node undoes it); tier D for any other node.",
@@ -406,26 +406,26 @@ var catalog = []Action{
 	},
 	{
 		// question:296: minimal entry so the route is catalogued; the owner line sets its final shape.
-		ID: "restart_k3s_service", Tier: TierB, Domain: "foundation",
+		ID: "restart_k3s_service", Tier: TierB, Domain: "compute",
 		Description: "Restart the k3s (control plane) or k3s-agent (worker) service of one node: one node at a time, after no land or deliver run is running (waits up to 2 min, else refuses), then verify the service is active and, on a control-plane node, the apiserver /readyz within 60 s.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/restart-k3s",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
-		ID: "wake_compute_node", Tier: TierB, Domain: "foundation",
+		ID: "wake_compute_node", Tier: TierB, Domain: "compute",
 		Description: "Wake a compute node (Wake-on-LAN). Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/wake",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
-		ID: "trigger_cnpg_backup", Tier: TierB, Domain: "foundation",
+		ID: "trigger_cnpg_backup", Tier: TierB, Domain: "compute",
 		Description: "Create an on-demand CNPG backup. Tier B (LAW-6 二, decision #783: it only adds a backup).",
 		Method:      "POST", Pattern: "/api/v1/cluster/postgres/backup",
 		Params: []Param{},
 	},
 	{
 		// wall: action.repair_cnpg_wal_store law: CORE-1 guards: the store the PROD database restores from revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.3, irreversible blocks_as: action:repair_cnpg_wal_store
-		ID: "repair_cnpg_wal_store", Tier: TierD, Domain: "foundation",
+		ID: "repair_cnpg_wal_store", Tier: TierD, Domain: "compute",
 		Description: "Repair the CNPG WAL object store and trigger a backup. Tier D. Does not delete Backup CRs.",
 		Method:      "POST", Pattern: "/api/v1/cluster/postgres/wal-store/repair",
 		Params: []Param{},
@@ -504,13 +504,13 @@ var catalog = []Action{
 		Params: []Param{{Name: "include_default_deny", Type: "boolean", In: "body"}},
 	},
 	{
-		ID: "sweep_failed_backups", Tier: TierB, Domain: "foundation",
+		ID: "sweep_failed_backups", Tier: TierB, Domain: "compute",
 		Description: "Delete expired failed CNPG Backup CRs. Tier B: a failed backup holds nothing to restore.",
 		Method:      "POST", Pattern: "/api/v1/cluster/postgres/backups/sweep-failed",
 		Params: []Param{},
 	},
 	{
-		ID: "ensure_bifrost_namespaces", Tier: TierB, Domain: "foundation",
+		ID: "ensure_bifrost_namespaces", Tier: TierB, Domain: "compute",
 		Description: "Create the named namespaces that do not exist yet; existing ones are left as they are. names is required and every name must be listed under bifrost_namespaces in this platform's config (bifrost-trade-infra k8s/overlays/platform-*/config/clusters.yaml), which also carries legacy names nobody uses. Tier B (LAW-6 二, decision #783: it only adds a declared namespace, deleted back to undo); the platform runs it, because the execution card may not create a Namespace.",
 		Method:      "POST", Pattern: "/api/v1/cluster/namespaces/ensure-bifrost",
 		Params: []Param{{Name: "names", Type: "string[]", Required: true, In: "body"}},
