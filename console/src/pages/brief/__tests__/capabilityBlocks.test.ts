@@ -273,3 +273,17 @@ describe('filters in the agent text', () => {
     expect(filterAsk('#brief?b=line-capabilities')).toBe('')
   })
 })
+
+// m_01M9A8NH1P0E: the MCP line keeps some findings on purpose; each shows with its reason, so "every one left has a reason" can be seen.
+describe('naming findings kept on purpose', () => {
+  it('counts them and gives each tool its reason, in the page and the text', () => {
+    const c = { ...answer, naming_kept: [{ probe: 'get_collection', tool: 'list_pending', why: 'plural', reason: 'named before v2' }] }
+    const all = lineCapabilitiesBlock({ ok: true, data: c }, null, now)
+    expect(all.figures!.find(f => f.label === 'Names kept')!.value).toBe('1')
+    const one = lineCapabilitiesBlock({ ok: true, data: c }, '1-plan', now)
+    const row = one.rows.find(r => r[0]!.text === 'list_pending')!
+    expect(row[3]!.text).toBe('list_ single · kept get_collection: named before v2')
+    expect(digestRows(one).some(l => l.includes('kept get_collection: named before v2'))).toBe(true)
+    expect(lineCapabilitiesBlock({ ok: true, data: answer }, null, now).figures!.some(f => f.label === 'Names kept')).toBe(false)
+  })
+})

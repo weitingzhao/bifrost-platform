@@ -40,6 +40,7 @@ func TestCapabilitiesByLine(t *testing.T) {
  "naming":{"findings":[{"probe":"verb","tool":"bus_states","why":"bus is not a verb"},
    {"probe":"duplicate","tool":"get_question","why":"two slices","kind":"across_slices","servers":["bifrost-a","bifrost-b"],"home":"bifrost-a"}],
   "unjudged":{"noun_route":["get_question"]},
+  "kept":[{"probe":"get_collection","tool":"list_questions","why":"plural","reason":"named before v2"}],
   "outside":[{"server":"bifrost-trade-api","why":"not judged"}]}}`), &tools); err != nil {
 		t.Fatal(err)
 	}
@@ -111,6 +112,9 @@ func TestCapabilitiesByLine(t *testing.T) {
 	}
 	if lg := m.Gaps.ClaimedAbsent; !slices.Equal(lg.Tools.Names, []string{"bus_states"}) || lg.Tools.Count != 1 || lg.Routes.Measured {
 		t.Fatalf("line gaps: %+v", lg)
+	}
+	if len(c.NamingKept) != 1 || c.NamingKept[0].Reason != "named before v2" {
+		t.Fatalf("kept findings copied as written with their reason: %+v", c.NamingKept)
 	}
 	if m.Probes.MCP[0].Home != "bifrost-a" || len(c.NamingUnjudged["noun_route"]) != 1 {
 		t.Fatalf("home and unjudged copied as written: %+v %+v", m.Probes.MCP[0], c.NamingUnjudged)

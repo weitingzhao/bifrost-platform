@@ -82,6 +82,10 @@ type Capabilities struct {
 	// NamingUnjudged is tools.json's naming.unjudged as written (a rule ->
 	// the tool names it cannot judge); nil (null) without a naming section.
 	NamingUnjudged map[string][]string `json:"naming_unjudged"`
+	// NamingKept is tools.json's naming.kept as written: findings the MCP line
+	// keeps on purpose, each with its reason (m_01M9A8NH1P0E); empty when none
+	// or without a naming section.
+	NamingKept []CapKept `json:"naming_kept"`
 	// SliceProblems are the line_slices rows (or parts of them) this read
 	// could not use, each with why; empty when all were used.
 	SliceProblems []string  `json:"slice_problems"`
@@ -243,6 +247,14 @@ type CapUnplaced struct {
 }
 
 // CapOutside is a server the naming rules do not judge, as written.
+// CapKept is a naming finding the MCP line keeps, with why it is a finding and why it stays.
+type CapKept struct {
+	Probe  string `json:"probe"`
+	Tool   string `json:"tool"`
+	Why    string `json:"why"`
+	Reason string `json:"reason"`
+}
+
 type CapOutside struct {
 	Server string `json:"server"`
 	Why    string `json:"why"`
@@ -357,6 +369,7 @@ type capToolsDoc struct {
 		Findings []CapFinding        `json:"findings"`
 		Outside  []CapOutside        `json:"outside"`
 		Unjudged map[string][]string `json:"unjudged"`
+		Kept     []CapKept           `json:"kept"`
 	} `json:"naming"`
 }
 
@@ -383,7 +396,7 @@ type capInputs struct {
 
 func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	c := Capabilities{Version: Version, At: now, Measured: len(in.Domains) > 0, CallsWindowHours: int(CapabilitiesWindow / time.Hour),
-		CallsMeasured: in.Calls != nil, Rules: capabilitiesRules, Lines: []CapLine{}, DomainsWithoutLine: []string{}, NamingOutside: []CapOutside{}}
+		CallsMeasured: in.Calls != nil, Rules: capabilitiesRules, Lines: []CapLine{}, DomainsWithoutLine: []string{}, NamingOutside: []CapOutside{}, NamingKept: []CapKept{}}
 	if in.Calls == nil {
 		c.CallsUnmeasured = in.CallsWhy
 		if c.CallsUnmeasured == "" {
@@ -421,6 +434,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				c.NamingOutside = in.Tools.Naming.Outside
 			}
 			c.NamingUnjudged = in.Tools.Naming.Unjudged
+			if in.Tools.Naming.Kept != nil {
+				c.NamingKept = in.Tools.Naming.Kept
+			}
 			if c.NamingUnjudged == nil {
 				c.NamingUnjudged = map[string][]string{}
 			}
@@ -1095,7 +1111,7 @@ func (rt CapabilitiesRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if raw == nil {
-		writeJSON(w, http.StatusOK, Capabilities{Version: Version, Rules: capabilitiesRules, Lines: []CapLine{}, DomainsWithoutLine: []string{}, NamingOutside: []CapOutside{},
+		writeJSON(w, http.StatusOK, Capabilities{Version: Version, Rules: capabilitiesRules, Lines: []CapLine{}, DomainsWithoutLine: []string{}, NamingOutside: []CapOutside{}, NamingKept: []CapKept{},
 			CallsWindowHours: int(CapabilitiesWindow / time.Hour), Note: "not computed yet: the first scan round computes it"})
 		return
 	}

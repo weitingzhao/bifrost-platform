@@ -78,6 +78,8 @@ export type Capabilities = {
   naming_outside?: (string | { server: string; why?: string })[]
   /** Tool names the naming judge could not judge, per probe (tools.json naming.unjudged; noun_route: no route, no noun). */
   naming_unjudged?: Record<string, string[] | number> | null
+  /** Findings the MCP line keeps on purpose, each with why it is one and why it stays (tools.json naming.kept, m_01M9A8NH1P0E). */
+  naming_kept?: { probe: string; tool: string; why?: string; reason: string }[] | null
   naming_measured?: boolean
   /** The MCP naming findings on tools no line's contract names: off the map, counted by the map. null: no naming section. */
   mcp_unplaced?: { count: number; findings: CapFinding[] } | null
@@ -116,6 +118,12 @@ const findingWord = (f: CapFinding) => (f.probe === 'duplicate' && f.kind === 's
 const findingAside = (f: CapFinding) =>
   `${f.servers?.length ? `${f.why} (${f.servers.join(', ')})` : f.why}${f.home ? `; stays on ${f.home}` : ''}`
 const serverName = (o: string | { server: string }) => (typeof o === 'string' ? o : o.server)
+/** The kept findings on these lines' tools (all of them for every line). */
+const keptOn = (c: Capabilities, ls?: CapLine[]) => {
+  const names = ls ? new Set(ls.flatMap(l => (l.tools ?? []).map(t => t.name))) : null
+  return (c.naming_kept ?? []).filter(k => !names || names.has(k.tool))
+}
+
 const unjudgedText = (u: Capabilities['naming_unjudged']) =>
   Object.entries(u ?? {}).map(([probe, v]) => `${probe} ${Array.isArray(v) ? v.length : v}`).join(', ')
 
@@ -247,6 +255,7 @@ function gapFigures(c: Capabilities, l?: CapLine, area?: { area: string; lines: 
     { ...countFigure(group, `Calls ${hours}h`, sc.calls), ...(sc.calls != null ? { value: shortNum(sc.calls), title: String(sc.calls) } : {}) },
     countFigure(group, 'MCP tools', area || l ? sc.tools : t?.tools),
     { ...countFigure(group, 'Naming findings', sc.naming, 'down'), aside: 'MCP tool names to fix' },
+    ...(c.naming_kept != null ? [{ ...countFigure(group, 'Names kept', keptOn(c, area || l ? ls : undefined).length), aside: 'a finding kept on purpose, each with its reason' }] : []),
     countFigure(group, 'Actions', area || l ? sc.actions : t?.actions),
   ]
   const routesAbsent = g?.claimed_absent?.routes
@@ -493,10 +502,16 @@ function oneLineTable(l: CapLine, c: Capabilities): Pick<Block, 'rows' | 'lead' 
     const mark = unusedKnown ? flag(unused.has(key) ? ['unused'] : []) : muted('unused not measured', c.calls_unmeasured ?? 'calls not read')
     return [{ text: key, ...(r.handler ? { sub: r.handler } : {}) }, { text: r.domain }, { ...calls, ...(r.consumers?.length ? { sub: `used by ${r.consumers.join(', ')}` } : {}) }, mark]
   })
+  const kept = new Map<string, NonNullable<Capabilities['naming_kept']>>()
+  for (const k of keptOn(c, [l])) kept.set(k.tool, [...(kept.get(k.tool) ?? []), k])
   const tools = (l.tools ?? []).map(t => {
     const fs = findings.get(t.name) ?? []
+    const ks = kept.get(t.name) ?? []
     const servers: Cell = t.live === false ? { text: 'no server registers it', tone: 'down' } : { text: t.servers?.join(', ') || '–' }
-    return [{ text: t.name }, { text: t.domain }, { ...servers, ...(t.routes?.length ? { sub: t.routes.join(', ') } : {}) }, flag(fs.map(shortWord), fs.map(f => `${findingWord(f)}: ${findingAside(f)}`).join('\n'))]
+    const mark = flag(fs.map(shortWord), fs.map(f => `${findingWord(f)}: ${findingAside(f)}`).join('\n'))
+    // A kept finding is not a mark to fix: its reason is in the cell's own text, so the agent's face carries it too.
+    const keptText = ks.map(k => `kept ${k.probe}: ${k.reason}`).join(' · ')
+    return [{ text: t.name }, { text: t.domain }, { ...servers, ...(t.routes?.length ? { sub: t.routes.join(', ') } : {}) }, ks.length ? { ...mark, text: fs.length ? `${mark.text} · ${keptText}` : keptText, tone: fs.length ? ('down' as const) : ('muted' as const) } : mark]
   })
   const actions = (l.actions ?? []).map(a => [{ text: a.id }, { text: a.domain }, { text: `tier ${a.tier ?? '?'}`, ...(a.route ? { sub: a.route } : {}) }, muted('–')])
   const events = (l.events ?? []).map(e => [{ text: e.type }, { text: e.domain }, { text: e.guarantee ?? '–', ...(e.consumers?.length ? { sub: `to ${e.consumers.join(', ')}` } : {}) }, muted('–')])
@@ -504,7 +519,7 @@ function oneLineTable(l: CapLine, c: Capabilities): Pick<Block, 'rows' | 'lead' 
   const unusedN = l.probes?.unused_routes?.length
   const rows: Cell[][] = [
     ...section('API routes', routes, unusedKnown && unusedN ? `${unusedN} unused` : undefined),
-    ...section('MCP tools', tools, l.probes?.mcp?.length ? `${new Set(l.probes.mcp.map(f => f.tool)).size} with name marks` : undefined),
+    ...section('MCP tools', tools, [l.probes?.mcp?.length ? `${new Set(l.probes.mcp.map(f => f.tool)).size} with name marks` : '', kept.size ? `${kept.size} kept with reasons` : ''].filter(Boolean).join(' · ') || undefined),
     ...section('Actions', actions, tierText(l) ?? undefined),
     ...section('Events', events),
     ...section('Storage', storage),
