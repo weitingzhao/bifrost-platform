@@ -115,8 +115,12 @@ type CapLine struct {
 	Actions []CapAction         `json:"actions"`
 	Events  []CapEvent          `json:"events"`
 	Storage []CapStorage        `json:"storage"`
-	Counts  CapCounts           `json:"counts"`
-	Probes  CapProbes           `json:"probes"`
+	// Blocks is the ids of the UI registry's blocks whose line is this
+	// seat: what a line that opens no route still delivers (#brief blocks).
+	// Nil (null) when no scan kept the registry.
+	Blocks []string  `json:"blocks"`
+	Counts CapCounts `json:"counts"`
+	Probes CapProbes `json:"probes"`
 	// Slices are the line_slices rows this line holds, as the table writes
 	// them (source names where each was taken from).
 	Slices []CapSlice  `json:"slices"`
@@ -187,6 +191,7 @@ type CapCounts struct {
 	Actions int            `json:"actions"`
 	Events  int            `json:"events"`
 	Storage int            `json:"storage"`
+	Blocks  int            `json:"blocks"`
 	Flagged int            `json:"flagged"`
 	Tiers   map[string]int `json:"tiers"`
 }
@@ -362,6 +367,8 @@ type capInputs struct {
 	OffFilesOK bool
 	// Slices is the table's line_slices (nil: none).
 	Slices []CapSlice
+	// Blocks is the UI registry's blocks; nil: not kept.
+	Blocks []UIBlock
 }
 
 func buildCapabilities(in capInputs, now time.Time) Capabilities {
@@ -755,6 +762,16 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		cl.Counts.Routes, cl.Counts.Tools, cl.Counts.Actions = len(cl.Routes), len(cl.Tools), len(cl.Actions)
 		cl.Counts.Events, cl.Counts.Storage = len(cl.Events), len(cl.Storage)
 		cl.Counts.Flagged = len(cl.Probes.UnusedRoutes) + len(cl.Probes.MCP)
+		if in.Blocks != nil {
+			cl.Blocks = []string{}
+			for _, b := range in.Blocks {
+				if b.Line == seat {
+					cl.Blocks = append(cl.Blocks, b.ID)
+				}
+			}
+			sort.Strings(cl.Blocks)
+			cl.Counts.Blocks = len(cl.Blocks)
+		}
 		c.Lines = append(c.Lines, cl)
 	}
 	sort.Slice(c.Lines, func(i, j int) bool { return c.Lines[i].Seat < c.Lines[j].Seat })
@@ -1003,6 +1020,12 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, invento
 			ci.Tools = &doc
 		} else {
 			slog.Warn("catalog: capabilities: the kept tools.json does not read", "err", err)
+		}
+	}
+	if b, ok := s.UIBlocks(); ok {
+		ci.Blocks = b.Blocks
+		if ci.Blocks == nil {
+			ci.Blocks = []UIBlock{}
 		}
 	}
 	if len(k.LineSlices) > 0 {

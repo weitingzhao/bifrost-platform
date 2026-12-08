@@ -314,4 +314,12 @@ func TestCapabilitiesQuietWrites(t *testing.T) {
 	if !slices.Equal(p.UnusedRoutes, []string{"GET /api/v1/a"}) || !slices.Equal(p.QuietWrites, []string{"POST /api/v1/b"}) || c.Lines[0].Counts.Flagged != 1 {
 		t.Fatalf("unused %v quiet %v flagged %d", p.UnusedRoutes, p.QuietWrites, c.Lines[0].Counts.Flagged)
 	}
+	if c.Lines[0].Blocks != nil {
+		t.Fatalf("blocks not kept read as null: %v", c.Lines[0].Blocks)
+	}
+	// A line's blocks are the registry's blocks with its seat as line.
+	c = buildCapabilities(capInputs{Domains: domains, Seats: seats, Blocks: []UIBlock{{ID: "map-b", Line: "0-2-catalog"}, {ID: "map-a", Line: "0-2-catalog"}, {ID: "ci", Line: "8-5-ci-brief"}}}, time.Unix(0, 0))
+	if l := c.Lines[0]; !slices.Equal(l.Blocks, []string{"map-a", "map-b"}) || l.Counts.Blocks != 2 {
+		t.Fatalf("blocks: %v %d", l.Blocks, l.Counts.Blocks)
+	}
 }
