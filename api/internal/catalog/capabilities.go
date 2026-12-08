@@ -376,7 +376,9 @@ type CapCount struct {
 
 // capDomain is the contract fields this read needs.
 type capDomain struct {
-	ID        string `json:"id"`
+	ID string `json:"id"`
+	// Tier is the domain's layer (0 the base); S5 reads it.
+	Tier      int `json:"tier"`
 	Buildings []struct {
 		ID    string   `json:"id"`
 		Paths []string `json:"paths"`
@@ -1020,8 +1022,14 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 
 // toolRouteSplits is the contract MCP tools whose routes another domain's
 // contract names and theirs does not ("tool (domain) -> route (domains)"):
-// one capability read across two lines (S5). Never nil.
+// one capability read across two lines (S5). A tool calling down to a lower
+// tier (a UI tool writing through the base's artifact store) is layering,
+// not a split: only a route at the tool's tier or above counts. Never nil.
 func toolRouteSplits(domains []capDomain, pathDomains map[string][]string) []string {
+	tier := map[string]int{}
+	for _, d := range domains {
+		tier[d.ID] = d.Tier
+	}
 	out := []string{}
 	for _, d := range domains {
 		for _, cmd := range d.Contracts.Commands {
@@ -1029,7 +1037,7 @@ func toolRouteSplits(domains []capDomain, pathDomains map[string][]string) []str
 				continue
 			}
 			for _, r := range cmd.Routes {
-				if ds := pathDomains[r]; len(ds) > 0 && !slices.Contains(ds, d.ID) {
+				if ds := pathDomains[r]; len(ds) > 0 && !slices.Contains(ds, d.ID) && tier[ds[0]] >= d.Tier {
 					out = append(out, fmt.Sprintf("%s (%s) -> %s (%s)", cmd.Name, d.ID, r, strings.Join(ds, ", ")))
 				}
 			}

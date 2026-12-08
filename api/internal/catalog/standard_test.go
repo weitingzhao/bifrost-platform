@@ -18,7 +18,8 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
    "commands":[{"kind":"mcp_tool","name":"get_status","routes":["/api/v1/catalog/status"]},
      {"kind":"mcp_tool","name":"get_context","routes":["/api/v1/context"]},
      {"kind":"mcp_tool","name":"get_brief"}]}},
- {"id":"delivery","contracts":{"request_response":[{"method":"GET","path":"/api/v1/context"}]}}]`), &domains); err != nil {
+ {"id":"delivery","contracts":{"request_response":[{"method":"GET","path":"/api/v1/context"}]}},
+ {"id":"ui","tier":1,"contracts":{"commands":[{"kind":"mcp_tool","name":"put_note","routes":["/api/v1/catalog/status"]}]}}]`), &domains); err != nil {
 		t.Fatal(err)
 	}
 	tools := capToolsDoc{Tools: []capToolEntry{
@@ -26,12 +27,13 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 		{Name: "get_context", Route: "GET /api/v1/context"},
 		{Name: "get_brief", NoRoute: "reads the routes its blocks name"},
 		{Name: "get_bare"},
+		{Name: "put_note", Route: "PUT /api/v1/catalog/status"},
 	}}
 	seats := []Seat{{Seat: "0-2", Domain: "foundation", Kind: "owner"}, {Seat: "3-4", Domain: "delivery", Kind: "owner"}}
 	shape := &Shape{Measured: true, Domains: []DomainShape{{ID: "foundation", Verdict: "big"}, {ID: "delivery", Verdict: "ok"}}}
 	st := &Status{Shape: shape, References: []Reference{{Kind: "import", Unregistered: 2}, {Kind: "import", WrongWay: true, ProdImports: 3}, {Kind: "event", Unregistered: 9}}}
 	in := capInputs{Domains: domains, Seats: seats, Tools: &tools, Status: st,
-		Live:  map[string]string{"get_status": "p", "get_context": "p", "get_brief": "p", "get_bare": "p"},
+		Live:  map[string]string{"get_status": "p", "get_context": "p", "get_brief": "p", "get_bare": "p", "put_note": "p"},
 		Calls: map[string]RouteCount{"/api/v1/catalog/status": {Total: 1}}}
 	c := buildCapabilities(in, time.Unix(0, 0))
 
@@ -52,6 +54,7 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 		}
 		return *r.Value
 	}
+	// put_note (ui, tier 1) calls down to the base's route: layering, not a split
 	if val("S4") != 1 || val("S5") != 1 || val("S6") != 1 || val("S9") != 1 || val("S10") != 0 || val("S11") != 5 {
 		t.Fatalf("rows: %+v", c.Standard)
 	}
