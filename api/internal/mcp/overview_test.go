@@ -1,25 +1,25 @@
 package mcp
 
 import (
+	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/httpmetrics"
 )
 
-// MCP plan J (2026-12-02): the Console had no view of the MCP servers, their redundancy or naming; the overview
-// computes them from tools.json.
-func TestBuildOverviewRedundancyAndNaming(t *testing.T) {
+// MCP plan J (2026-12-02): the Console had no view of the MCP servers or their naming; the overview computes
+// them from tools.json. LANE-MCPTIDY 2026-12-08: the naming verdicts come from tools.json's naming section
+// (gen:tools against mcp/platform/naming.json) unchanged; the overview no longer judges names itself.
+func TestBuildOverviewNamingProbesAndParams(t *testing.T) {
 	raw := []byte(`{"servers":[
-	 {"name":"bifrost-platform","focus":null,"role":"full","tools":["get_cluster_summary","market_data_doctor","platform_mcp_health","wait_for_pipeline_run","get_delivery_run_logs"]},
-	 {"name":"bifrost-kubernetes","focus":"kubernetes","role":"slice","tools":["get_cluster_summary","platform_mcp_health"]},
-	 {"name":"bifrost-redis","focus":"redis","role":"slice","tools":["get_cluster_summary","platform_mcp_health"]}],
+	 {"name":"bifrost-platform","focus":null,"role":"full","tools":["market_data_doctor","wait_for_pipeline_run","get_delivery_run_logs"]}],
 	"tools":[
-	 {"name":"get_cluster_summary"},
 	 {"name":"market_data_doctor"},
-	 {"name":"platform_mcp_health"},
 	 {"name":"wait_for_pipeline_run"},
-	 {"name":"get_delivery_run_logs"}]}`)
+	 {"name":"get_delivery_run_logs"}],
+	"naming":{"rules":"mcp/platform/naming.json","findings":[{"probe":"verb","tool":"market_data_doctor","why":"noun first"}]}}`)
 	text := map[string]ToolText{
 		"wait_for_pipeline_run": {Description: "Wait for a run.", Params: []string{"run", "revision"}},
 		"get_delivery_run_logs": {Description: "A run's logs.", Params: []string{"run_id"}},
@@ -28,21 +28,41 @@ func TestBuildOverviewRedundancyAndNaming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(o.Redundancy) != 1 || o.Redundancy[0].Tool != "get_cluster_summary" {
-		t.Fatalf("only get_cluster_summary is in 2+ slices; the health probe is exempt: %+v", o.Redundancy)
+	var probes struct {
+		Findings []struct{ Probe, Tool string } `json:"findings"`
 	}
-	bad := map[string]bool{}
-	for _, n := range o.Naming.NonconformingTools {
-		bad[n.Tool] = true
-	}
-	if !bad["market_data_doctor"] || !bad["platform_mcp_health"] || bad["get_cluster_summary"] {
-		t.Fatalf("noun-first names: %+v", o.Naming.NonconformingTools)
+	if err := json.Unmarshal(o.NamingProbes, &probes); err != nil || len(probes.Findings) != 1 || probes.Findings[0].Tool != "market_data_doctor" {
+		t.Fatalf("naming_probes is tools.json's naming section unchanged: %s %v", o.NamingProbes, err)
 	}
 	if len(o.Naming.ParamConcepts) != 1 || o.Naming.ParamConcepts[0].Concept != "pipeline run" || o.Naming.ParamConcepts[0].Names["run_id"] != 1 {
 		t.Fatalf("pipeline run goes by run and run_id: %+v", o.Naming.ParamConcepts)
 	}
 	if o.Tools[0].Calls7d != nil || o.Tools[0].Calls7dUnmeasured == "" || o.Coverage != nil || o.CoverageUnmeasured == "" {
 		t.Fatal("usage and coverage are null with a reason until joined, never a default")
+	}
+	if o2, _ := BuildOverview([]byte(`{"servers":[],"tools":[]}`), nil, "none", time.Unix(0, 0)); string(o2.NamingProbes) != "null" {
+		t.Fatalf("no naming section reads null, never a made-up verdict: %s", o2.NamingProbes)
+	}
+}
+
+// The embedded tools.json: the overview's naming_probes equal its naming section (acceptance of the LANE-MCPTIDY handover).
+func TestBuildOverviewNamingMatchesToolsJSON(t *testing.T) {
+	o, err := BuildOverview(toolsJSON, nil, "none", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Naming any `json:"naming"`
+	}
+	if err := json.Unmarshal(toolsJSON, &doc); err != nil || doc.Naming == nil {
+		t.Fatalf("tools.json has no naming section: %v", err)
+	}
+	var got any
+	if err := json.Unmarshal(o.NamingProbes, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, doc.Naming) {
+		t.Fatal("naming_probes differ from tools.json naming")
 	}
 }
 

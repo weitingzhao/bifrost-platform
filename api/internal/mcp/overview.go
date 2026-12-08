@@ -3,7 +3,6 @@ package mcp
 import (
 	"encoding/json"
 	"net/http"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -13,16 +12,17 @@ import (
 
 // Overview is GET /api/v1/mcp/overview: what the platform MCP offers agents, computed from tools.json (written
 // from the MCP registrations by npm run gen:tools) and the registrations' own text (LoadToolText: description,
-// parameters, consequence note; TD-612). Servers and tools as registered; redundancy is a tool in two
-// or more focus slices or bridges (the full server plus its own slice is by design); naming lists tool names that
-// are not verb_noun and concepts that go by more than one parameter name. Usage and coverage are not joined yet:
+// parameters, consequence note; TD-612). Servers and tools as registered; naming_probes is tools.json's naming
+// section as gen:tools judged it against mcp/platform/naming.json (the one home of the naming rules, LANE-MCPTIDY,
+// bifrost-platform@b966913d5), passed on unchanged so this view and the generator never disagree; naming lists
+// concepts that go by more than one parameter name. Usage and coverage are not joined yet:
 // null with the reason, never a default.
 type Overview struct {
 	GeneratedAt        time.Time         `json:"generated_at"`
 	Rules              OverviewRules     `json:"rules"`
 	Source             map[string]string `json:"source"`
 	Servers            []OverviewServer  `json:"servers"`
-	Redundancy         []Redundant       `json:"redundancy"`
+	NamingProbes       json.RawMessage   `json:"naming_probes"`
 	Naming             Naming            `json:"naming"`
 	Tools              []OverviewTool    `json:"tools"`
 	Coverage           any               `json:"coverage"`
@@ -64,15 +64,8 @@ func SessionsOverview(items []httpmetrics.MCPSession, since time.Time) OverviewS
 }
 
 type OverviewRules struct {
-	Redundancy            string   `json:"redundancy"`
-	RedundancyExempt      []Exempt `json:"redundancy_exempt"`
-	CoverageDegradedBelow float64  `json:"coverage_degraded_below"`
-	Naming                string   `json:"naming"`
-}
-
-type Exempt struct {
-	Tool string `json:"tool"`
-	Why  string `json:"why"`
+	CoverageDegradedBelow float64 `json:"coverage_degraded_below"`
+	Naming                string  `json:"naming"`
 }
 
 type OverviewServer struct {
@@ -83,19 +76,8 @@ type OverviewServer struct {
 	Tools     []string `json:"tools"`
 }
 
-type Redundant struct {
-	Tool    string   `json:"tool"`
-	Servers []string `json:"servers"`
-}
-
 type Naming struct {
-	NonconformingTools []NamingIssue  `json:"nonconforming_tools"`
-	ParamConcepts      []ParamConcept `json:"param_concepts"`
-}
-
-type NamingIssue struct {
-	Tool string `json:"tool"`
-	Why  string `json:"why"`
+	ParamConcepts []ParamConcept `json:"param_concepts"`
 }
 
 type ParamConcept struct {
@@ -118,19 +100,6 @@ type OverviewTool struct {
 	Calls7dUnmeasured string   `json:"calls_7d_unmeasured,omitempty"`
 }
 
-var redundancyExempt = []Exempt{{Tool: "platform_mcp_health", Why: "each server's own health probe"}}
-
-// verbs a tool name may start with; anything else reads as noun first.
-var toolVerbs = map[string]bool{
-	"get": true, "list": true, "find": true, "search": true, "read": true, "wait": true, "verify": true, "check": true, "judge": true,
-	"put": true, "write": true, "send": true, "ack": true, "record": true, "report": true, "register": true, "request": true,
-	"propose": true, "post": true, "mark": true, "maintain": true, "hold": true, "release": true, "withdraw": true, "ask": true,
-	"start": true, "run": true, "trigger": true, "create": true, "delete": true, "apply": true, "plan": true, "scale": true,
-	"rollout": true, "cordon": true, "uncordon": true, "drain": true, "label": true, "wake": true, "poweroff": true, "repair": true,
-	"ensure": true, "restart": true, "query": true,
-	"whoami": true, // the conventional name
-}
-
 // concepts that should go by one parameter name; each lists the names seen for it.
 var paramConcepts = []struct {
 	concept string
@@ -141,8 +110,6 @@ var paramConcepts = []struct {
 	{"query text", []string{"query", "promql", "q"}},
 }
 
-var bareRe = regexp.MustCompile(`^[a-z]+(_[a-z0-9]+)*$`)
-
 type dumpDoc struct {
 	Servers []struct {
 		Name  string   `json:"name"`
@@ -150,7 +117,8 @@ type dumpDoc struct {
 		Role  string   `json:"role"`
 		Tools []string `json:"tools"`
 	} `json:"servers"`
-	Tools []structureTool `json:"tools"`
+	Tools  []structureTool `json:"tools"`
+	Naming json.RawMessage `json:"naming"`
 }
 
 // BuildOverview computes the overview from a tools.json document and the tool text by name (textSource says
@@ -160,14 +128,16 @@ func BuildOverview(raw []byte, text map[string]ToolText, textSource string, now 
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return Overview{}, err
 	}
+	if len(doc.Naming) == 0 {
+		doc.Naming = json.RawMessage("null")
+	}
 	o := Overview{
 		GeneratedAt: now,
 		Rules: OverviewRules{
-			Redundancy:            "same tool in 2+ focus slices or bridges (the full server plus its own slice is by design)",
-			RedundancyExempt:      redundancyExempt,
 			CoverageDegradedBelow: 0.5,
-			Naming:                "tool names verb_noun; one parameter name per concept",
+			Naming:                "naming_probes: mcp/platform/naming.json as judged by gen:tools; naming.param_concepts: one parameter name per concept",
 		},
+		NamingProbes:       doc.Naming,
 		Source:             map[string]string{"tools": "api/internal/mcp/tools.json (npm run gen:tools)", "text": textSource},
 		Coverage:           nil,
 		CoverageUnmeasured: "not joined yet: domain-ownership.json agent routes against MCP routes",
@@ -178,10 +148,6 @@ func BuildOverview(raw []byte, text map[string]ToolText, textSource string, now 
 		for _, t := range s.Tools {
 			in[t] = append(in[t], s.Name)
 		}
-	}
-	exempt := map[string]bool{}
-	for _, e := range redundancyExempt {
-		exempt[e.Tool] = true
 	}
 	counts := map[string]map[string]int{}
 	for _, t := range doc.Tools {
@@ -194,27 +160,6 @@ func BuildOverview(raw []byte, text map[string]ToolText, textSource string, now 
 			ot.Description, ot.ConsequenceNote, ot.Params = tt.Description, &note, tt.Params
 		}
 		o.Tools = append(o.Tools, ot)
-		var slices []string
-		for _, s := range servers {
-			if s != "bifrost-platform" {
-				slices = append(slices, s)
-			}
-		}
-		if len(slices) >= 2 && !exempt[t.Name] {
-			o.Redundancy = append(o.Redundancy, Redundant{Tool: t.Name, Servers: servers})
-		}
-		first := t.Name
-		for i, c := range t.Name {
-			if c == '_' {
-				first = t.Name[:i]
-				break
-			}
-		}
-		if !bareRe.MatchString(t.Name) {
-			o.Naming.NonconformingTools = append(o.Naming.NonconformingTools, NamingIssue{Tool: t.Name, Why: "not lower_snake_case"})
-		} else if !toolVerbs[first] {
-			o.Naming.NonconformingTools = append(o.Naming.NonconformingTools, NamingIssue{Tool: t.Name, Why: "does not start with a verb (" + first + ")"})
-		}
 		for _, p := range ot.Params {
 			for _, pc := range paramConcepts {
 				for _, n := range pc.names {
