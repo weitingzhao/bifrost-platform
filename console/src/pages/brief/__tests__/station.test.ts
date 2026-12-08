@@ -86,7 +86,9 @@ describe('the station page', () => {
     const c = cardsOf('#brief?b=station-conclusion@s&line=11-station').cards!.cards[0]!
     expect(c.chart).toBeNull()
     expect(c.legend?.map(p => [p.label, p.shown ?? p.value])).toEqual([['tasks', 2], ['letters', 3], ['asks unanswered', 1], ['silent sessions', 2], ['law text', 'not measured']])
-    expect(c.side).toBeUndefined()
+    // The conclusion format v1 (owner_said 2f575735): the Interface line first, from the map's capabilities; this
+    // fixture reads none, so it says so (interfaceLine's own test covers the counted form).
+    expect(c.side).toEqual(['Interface: not read'])
   })
 
   // 2026-12-06, letter m_01M951EGME (station page gap 2): the asks to the station come from letters-asks through the

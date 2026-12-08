@@ -2107,6 +2107,7 @@
         "/api/v1/agentrt/letters/asks",
         "/api/v1/agentrt/tasks",
         "/api/v1/agentrt/team-idle",
+        "/api/v1/catalog/capabilities",
         "/api/v1/catalog/seats",
         "/api/v1/catalog/workforce",
         "/api/v1/readings/evaluation",
@@ -2118,7 +2119,7 @@
       "summary": {
         "main": "tasks open at the desk + asks unanswered this week + letters unread on the station's thread past 30 min",
         "say": "how many tasks and letters wait, the oldest",
-        "state": "you when one waited over an hour, idle when any waits, done when none",
+        "state": "watch when anything waits on the station, clear when nothing does, unmeasured when the desk was not read",
         "exceptions": "the oldest three",
         "reads": [
           "/api/v1/agentrt/tasks",

@@ -17,6 +17,7 @@ import type { HandedTask, StationAsks, TaskList } from './handedOut'
 import type { UnheardThread } from './teamIdle'
 import { peopleOf, unnamed } from './liveActivity'
 import { MISSING, byRule, currentSummary, missesSummary } from './servicesBlocks'
+import { interfaceLine } from './capabilityBlocks'
 
 export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'station-law-text')
 export type StationBlockId = (typeof STATION_BLOCKS)[number]
@@ -450,6 +451,8 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     // 6131e356). One that could not be read says so in its place, never 0.
     chart: null,
     legend: conclusionParts,
+    // The conclusion format v1's Interface line, the same words on every line's conclusion (capabilityBlocks).
+    side: [interfaceLine(c.src.capabilities, STATION_SEAT).text],
     href: `#brief?preset=plan&line=${STATION_SEAT}`,
     ...(unmeasured.length ? { notMeasured: unmeasured } : {}),
   })
