@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -17,9 +16,13 @@ const (
 	backupFreshHours  = 48
 )
 
-var cnpgBackupGVR = schema.GroupVersionResource{
+// CNPGBackupGVR is the CNPG Backup resource. The backup status reads it here;
+// the compute domain's clusterops creates and sweeps Backups through it.
+var CNPGBackupGVR = schema.GroupVersionResource{
 	Group: "postgresql.cnpg.io", Version: "v1", Resource: "backups",
 }
+
+var cnpgBackupGVR = CNPGBackupGVR
 
 // PostgresBackupStatusResponse is the freshness probe for CNPG Backup CRs.
 type PostgresBackupStatusResponse struct {
@@ -112,44 +115,6 @@ func (s *Service) PostgresBackupStatus(ctx context.Context) PostgresBackupStatus
 	return resp
 }
 
-func (s *Service) TriggerPostgresBackup(ctx context.Context) (ActuationResponse, error) {
-	now := time.Now().UTC()
-	name := fmt.Sprintf("bifrost-postgres-ondemand-%s", now.Format("20060102-150405"))
-	resp := ActuationResponse{
-		Action:      "trigger_cnpg_backup",
-		Target:      cnpgNamespace + "/" + name,
-		GeneratedAt: now,
-	}
-	dyn, err := s.buildDynamicClient()
-	if err != nil {
-		resp.Message = err.Error()
-		return resp, err
-	}
-	if list, lerr := dyn.Resource(cnpgBackupGVR).Namespace(cnpgNamespace).List(ctx, metav1.ListOptions{}); lerr == nil {
-		if running := pickInProgressBackupName(list.Items); running != "" {
-			resp.OK = true
-			resp.Target = cnpgNamespace + "/" + running
-			resp.Message = "backup already in progress: " + running
-			return resp, nil
-		}
-	}
-	obj := newOnDemandBackupCR(name, now)
-	created, err := dyn.Resource(cnpgBackupGVR).Namespace(cnpgNamespace).Create(ctx, obj, metav1.CreateOptions{})
-	if err != nil {
-		if apierrors.IsAlreadyExists(err) {
-			resp.OK = true
-			resp.Message = "backup CR already exists"
-			return resp, nil
-		}
-		resp.Message = err.Error()
-		return resp, err
-	}
-	resp.OK = true
-	resp.Changed = true
-	resp.Message = fmt.Sprintf("created Backup %s", created.GetName())
-	return resp, nil
-}
-
 func classifyBackupFreshness(lastCompleted *time.Time, now time.Time, maxAge time.Duration) (fresh bool, signal, detail string) {
 	if lastCompleted == nil || lastCompleted.IsZero() {
 		return false, "fail", "no completed CNPG Backup"
@@ -221,29 +186,4 @@ func formatBackupAge(d time.Duration) string {
 		return d.Round(time.Minute).String()
 	}
 	return d.Round(time.Minute).String()
-}
-
-func newOnDemandBackupCR(name string, now time.Time) *unstructured.Unstructured {
-	return &unstructured.Unstructured{
-		Object: map[string]any{
-			"apiVersion": "postgresql.cnpg.io/v1",
-			"kind":       "Backup",
-			"metadata": map[string]any{
-				"name":      name,
-				"namespace": cnpgNamespace,
-				"labels": map[string]any{
-					"app.kubernetes.io/name":    "bifrost-postgres",
-					"app.kubernetes.io/part-of": "bifrost",
-					"bifrost.dev/triggered-by":  "ops-autopilot",
-					"bifrost.dev/triggered-at":  now.UTC().Format("20060102-150405"),
-				},
-			},
-			"spec": map[string]any{
-				"method": "barmanObjectStore",
-				"cluster": map[string]any{
-					"name": cnpgClusterName,
-				},
-			},
-		},
-	}
 }

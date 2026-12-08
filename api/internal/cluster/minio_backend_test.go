@@ -82,10 +82,13 @@ func TestClassifyMinioHealth(t *testing.T) {
 	}
 }
 
+// externalMinioService is a Service whose minio Service points at the NAS and
+// whose in-cluster minio Deployment is at 0; clusterops' WAL repair tests
+// build the same (the repair moved there on 2026-12-08).
 func externalMinioService(t *testing.T, status int) (*Service, *fake.Clientset) {
 	t.Helper()
 	deploy := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{Name: minioDeployName, Namespace: cnpgNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: "minio", Namespace: cnpgNamespace},
 		Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(0)},
 	}
 	clientset := fake.NewSimpleClientset(minioService(nil), nasSlice("192.168.10.20", boolPtr(true)), deploy)
@@ -122,34 +125,5 @@ func TestResolveMinioBackendInClusterKeepsDeploymentCheck(t *testing.T) {
 	dep := minioDepLabeled(readinessSnapshot{minio: b, deployments: map[string]appsv1.Deployment{}}, "MinIO backup target")
 	if dep.ID != "workload-minio" {
 		t.Fatalf("in-cluster check should be the Deployment one, got %+v", dep)
-	}
-}
-
-// The case that matters: MinIO on the NAS is down. The repair must stop and say
-// so, and must not restart (or otherwise touch) the in-cluster minio Deployment,
-// which is 0 on purpose — a pod there would share the NAS MinIO's data directory.
-func TestRepairWithUnhealthyExternalMinioLeavesDeploymentAlone(t *testing.T) {
-	svc, clientset := externalMinioService(t, http.StatusServiceUnavailable)
-	resp, err := svc.RepairPostgresWalStore(t.Context())
-	if err == nil || resp.OK {
-		t.Fatalf("expected an error for an unhealthy external MinIO, got %+v", resp)
-	}
-	if !resp.MinIOExternal || resp.MinIOEndpoint != "http://192.168.10.20:9000" {
-		t.Fatalf("response should name the external endpoint, got %+v", resp)
-	}
-	if !strings.Contains(resp.Message, "not touching the in-cluster minio Deployment") {
-		t.Fatalf("message=%q", resp.Message)
-	}
-	d, gerr := clientset.AppsV1().Deployments(cnpgNamespace).Get(t.Context(), minioDeployName, metav1.GetOptions{})
-	if gerr != nil {
-		t.Fatal(gerr)
-	}
-	if *d.Spec.Replicas != 0 || len(d.Spec.Template.Annotations) != 0 {
-		t.Fatalf("minio Deployment was touched: replicas=%d annotations=%v", *d.Spec.Replicas, d.Spec.Template.Annotations)
-	}
-	for _, a := range clientset.Actions() {
-		if a.GetVerb() != "get" && a.GetVerb() != "list" {
-			t.Fatalf("unexpected write to the cluster: %s %s", a.GetVerb(), a.GetResource().Resource)
-		}
 	}
 }

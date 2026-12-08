@@ -159,9 +159,6 @@
         "commands": [
           {"kind": "action", "id": "unifi_firewall_apply", "tier": "D", "route": "POST /api/v1/network/firewall/apply"},
           {"kind": "action", "id": "unifi_client_fixed_ip", "tier": "D", "route": "POST /api/v1/network/clients/fixed-ip"},
-          {"kind": "action", "id": "trigger_cnpg_backup", "tier": "B", "route": "POST /api/v1/cluster/postgres/backup"},
-          {"kind": "action", "id": "repair_cnpg_wal_store", "tier": "D", "route": "POST /api/v1/cluster/postgres/wal-store/repair"},
-          {"kind": "action", "id": "sweep_failed_backups", "tier": "B", "route": "POST /api/v1/cluster/postgres/backups/sweep-failed"},
           {"kind": "mcp_tool", "name": "get_bus_states", "routes": ["/api/v1/bus/states"]},
           {"kind": "mcp_tool", "name": "get_pod_logs", "routes": ["/api/v1/cluster/workloads/pods/{namespace}/{name}/logs", "/api/v1/cluster/workloads"]},
           {"kind": "mcp_tool", "name": "get_audit_log", "routes": ["/api/v1/audit"]},
@@ -194,15 +191,6 @@
           {"kind": "mcp_tool", "name": "query_prometheus", "routes": ["/api/v1/telemetry/promql"]},
           {"kind": "mcp_tool", "name": "verify_mission_snapshot", "routes": ["/api/v1/mission/verify-snapshot"]},
           {"kind": "mcp_tool", "name": "verify_payload", "routes": ["/api/v1/mission/verify-payload"]},
-          {"kind": "mcp_tool", "name": "cordon_node", "routes": ["/api/v1/cluster/nodes/{name}/cordon"]},
-          {"kind": "mcp_tool", "name": "uncordon_node", "routes": ["/api/v1/cluster/nodes/{name}/uncordon"]},
-          {"kind": "mcp_tool", "name": "drain_node", "routes": ["/api/v1/cluster/nodes/{name}/drain"]},
-          {"kind": "mcp_tool", "name": "label_node", "routes": ["/api/v1/cluster/nodes/{name}/labels"]},
-          {"kind": "mcp_tool", "name": "rollout_restart_deployment", "routes": ["/api/v1/cluster/workloads/rollout-restart"]},
-          {"kind": "mcp_tool", "name": "scale_deployment", "routes": ["/api/v1/cluster/workloads/scale"]},
-          {"kind": "mcp_tool", "name": "ensure_bifrost_namespaces", "routes": ["/api/v1/cluster/namespaces/ensure-bifrost"]},
-          {"kind": "mcp_tool", "name": "trigger_cnpg_backup", "routes": ["/api/v1/cluster/postgres/backup"]},
-          {"kind": "mcp_tool", "name": "repair_cnpg_wal_store", "routes": ["/api/v1/cluster/postgres/wal-store/repair"]},
           {"kind": "mcp_tool", "name": "wait_for_event", "routes": ["/api/v1/bus/events"]},
           {"kind": "mcp_tool", "name": "apply_network_firewall"},
           {"kind": "mcp_tool", "name": "audit_network_firewall"},
@@ -218,7 +206,6 @@
           {"kind": "mcp_tool", "name": "unifi_mcp_health"},
           {"kind": "mcp_tool", "name": "get_cluster_summary", "routes": ["/api/v1/cluster/"]},
           {"kind": "mcp_tool", "name": "get_cluster_nodes", "routes": ["/api/v1/cluster/nodes"]},
-          {"kind": "mcp_tool", "name": "delete_pod", "routes": ["/api/v1/cluster/workloads/pods/{ns}/{name}"]},
           {"kind": "mcp_tool", "name": "get_artifact"},
           {"kind": "mcp_tool", "name": "put_artifact"},
           {"kind": "mcp_tool", "name": "search_artifacts"},
@@ -1094,6 +1081,8 @@
       "contracts": {
         "go_surface": [
           {"name": "api/internal/computenodes.PowerOffTarget", "users": ["api/internal/approvals"], "why": "the approvals inline shutdown asks which node is powered on and off on demand"},
+          {"name": "api/internal/compute/assembly.ClusterOpsNew", "users": ["api/internal/server"], "why": "compute's entrance: the cluster write layer (node, workload, namespace and CNPG actions) and its failed-backup sweep server wires"},
+          {"name": "api/internal/compute/assembly.ClusterOpsStartFailedBackupSweep", "users": ["api/internal/server"], "why": "compute's entrance: the cluster write layer (node, workload, namespace and CNPG actions) and its failed-backup sweep server wires"},
           {"name": "api/internal/compute/assembly.DevSessionHandler", "users": ["api/internal/server"], "why": "compute's entrance: the dev-session routes and MCP tools server mounts"},
           {"name": "api/internal/compute/assembly.DevSessionNewHandler", "users": ["api/internal/server"], "why": "compute's entrance: the dev-session routes and MCP tools server mounts"},
           {"name": "api/internal/compute/assembly.DevSessionNewService", "users": ["api/internal/server"], "why": "compute's entrance: the dev-session routes and MCP tools server mounts"},
@@ -1155,7 +1144,20 @@
           {"kind": "mcp_tool", "name": "poweroff_compute_node", "routes": ["/api/v1/cluster/nodes/{name}/poweroff"]},
           {"kind": "action", "id": "wake_compute_node", "tier": "B", "route": "POST /api/v1/cluster/nodes/{name}/wake"},
           {"kind": "action", "id": "poweroff_compute_node", "tier": "D", "route": "POST /api/v1/cluster/nodes/{name}/poweroff"},
-          {"kind": "action", "id": "restart_k3s_service", "tier": "B", "route": "POST /api/v1/cluster/nodes/{name}/restart-k3s"}
+          {"kind": "action", "id": "restart_k3s_service", "tier": "B", "route": "POST /api/v1/cluster/nodes/{name}/restart-k3s"},
+          {"kind": "action", "id": "trigger_cnpg_backup", "tier": "B", "route": "POST /api/v1/cluster/postgres/backup"},
+          {"kind": "action", "id": "repair_cnpg_wal_store", "tier": "D", "route": "POST /api/v1/cluster/postgres/wal-store/repair"},
+          {"kind": "action", "id": "sweep_failed_backups", "tier": "B", "route": "POST /api/v1/cluster/postgres/backups/sweep-failed"},
+          {"kind": "mcp_tool", "name": "delete_pod", "routes": ["/api/v1/cluster/workloads/pods/{ns}/{name}"]},
+          {"kind": "mcp_tool", "name": "cordon_node", "routes": ["/api/v1/cluster/nodes/{name}/cordon"]},
+          {"kind": "mcp_tool", "name": "uncordon_node", "routes": ["/api/v1/cluster/nodes/{name}/uncordon"]},
+          {"kind": "mcp_tool", "name": "drain_node", "routes": ["/api/v1/cluster/nodes/{name}/drain"]},
+          {"kind": "mcp_tool", "name": "label_node", "routes": ["/api/v1/cluster/nodes/{name}/labels"]},
+          {"kind": "mcp_tool", "name": "rollout_restart_deployment", "routes": ["/api/v1/cluster/workloads/rollout-restart"]},
+          {"kind": "mcp_tool", "name": "scale_deployment", "routes": ["/api/v1/cluster/workloads/scale"]},
+          {"kind": "mcp_tool", "name": "ensure_bifrost_namespaces", "routes": ["/api/v1/cluster/namespaces/ensure-bifrost"]},
+          {"kind": "mcp_tool", "name": "trigger_cnpg_backup", "routes": ["/api/v1/cluster/postgres/backup"]},
+          {"kind": "mcp_tool", "name": "repair_cnpg_wal_store", "routes": ["/api/v1/cluster/postgres/wal-store/repair"]}
         ],
         "shared_storage": [
           {"table": "prometheus:bifrost_node:home_info", "owner": "infra k8s/monitoring/bifrost-compute-module-readout.yaml (the metrics line keeps the rule file; compute defines what it means)", "write": "the recording rule only; a node's home changes by a rule change", "read": "anyone through Prometheus: placement, the reclaim runbook (compute/reclaim-runbook.md), the compute readings; labels instance and home (control-plane, database-primary, database-standby, general, ci)", "held_by": "none yet in code; the map's prometheus-rule class compares the declared groups with what Prometheus loaded (catalog TestRuleGroupsAreComparedWithWhatPrometheusLoaded)"},
@@ -2654,14 +2656,14 @@
         "foundation"
       ],
       "status": "assigned",
-      "basis": "2026-11-19: foundation's alone, the Kubernetes adapter (client, nodes, workloads, pods, capabilities, actuation, the node rollup and service readiness gathering). The last compute block left that day for api/internal/computenodes (compute): the node power read, Wake-on-LAN wake and drain-and-power-off over SSH, which nodes are compute-managed, the elastic node classification and the host reachability probes (node_power.go and most of elastic_node_health.go). cluster declares the port (ComputeNodes, bound by the server) and keeps NodePower, WakeNode, PowerOffNode and their handlers as forwarders, since the trust-anchored action wiring names HandleWakeNode and HandlePowerOffNode; it keeps the Kubernetes-generic node helpers computenodes runs through (NodeReadyStatus, NodePodCounts, kubectl drain and uncordon). The GPU, data warehouse and workers readiness are compute's readings (elasticreadings) bound through ComputeReadings; cluster only gathers their inputs. What stays of the tenant holds no tenant logic: data_clone_forward.go forwards the two data clone write handlers the action wiring names (bound to api/internal/dataclone), app_readings.go declares the port the tenant's application reading is bound through, and placement.go the port compute's pool evaluator is bound through; ports and forwarders are the adapter's, so foundation's. Earlier: the PostgreSQL and Redis status reads left on 2026-11-18 for api/internal/datastore (foundation; PostgresStatus, RedisStatus and DatastoreSnapshot stay here as forwarders, the backup and WAL repair actions stay); the data clone, data freshness and data probe left on 2026-11-17 for api/internal/dataclone (tenant). 2026-11-20: datastore folded back in (it had no other user): the PostgreSQL and Redis status reads are cluster's again (postgres_status.go, redis_status.go, matrix_datastore.go, datastore_source.go, datastore_doc.go), unchanged; Source and Snapshot remain the line between them and the rest of cluster."
+      "basis": "2026-11-19: foundation's alone, the Kubernetes adapter (client, nodes, workloads, pods, capabilities, actuation, the node rollup and service readiness gathering). The last compute block left that day for api/internal/computenodes (compute): the node power read, Wake-on-LAN wake and drain-and-power-off over SSH, which nodes are compute-managed, the elastic node classification and the host reachability probes (node_power.go and most of elastic_node_health.go). cluster declares the port (ComputeNodes, bound by the server) and keeps NodePower, WakeNode, PowerOffNode and their handlers as forwarders, since the trust-anchored action wiring names HandleWakeNode and HandlePowerOffNode; it keeps the Kubernetes-generic node helpers computenodes runs through (NodeReadyStatus, NodePodCounts, kubectl drain and uncordon). The GPU, data warehouse and workers readiness are compute's readings (elasticreadings) bound through ComputeReadings; cluster only gathers their inputs. What stays of the tenant holds no tenant logic: data_clone_forward.go forwards the two data clone write handlers the action wiring names (bound to api/internal/dataclone), app_readings.go declares the port the tenant's application reading is bound through, and placement.go the port compute's pool evaluator is bound through; ports and forwarders are the adapter's, so foundation's. Earlier: the PostgreSQL and Redis status reads left on 2026-11-18 for api/internal/datastore (foundation; PostgresStatus, RedisStatus and DatastoreSnapshot stay here as forwarders, the backup and WAL repair actions stay); the data clone, data freshness and data probe left on 2026-11-17 for api/internal/dataclone (tenant). 2026-11-20: datastore folded back in (it had no other user): the PostgreSQL and Redis status reads are cluster's again (postgres_status.go, redis_status.go, matrix_datastore.go, datastore_source.go, datastore_doc.go), unchanged; Source and Snapshot remain the line between them and the rest of cluster. 2026-12-08: the cluster write layer (node cordon, uncordon, drain, label; workload scale, rollout restart, pod delete, namespace ensure; CNPG backup, WAL repair, failed-backup sweep) left for api/internal/clusterops (compute) on the chief of staff's ruling (letter m_01M9A9WV5AEM9NAHQ3KC9FSMMF), unchanged in behaviour; cluster declares the port (ClusterOps, bound by the server) and keeps the eleven handler names the trust-anchored action wiring and the routes use as forwarders, RolloutRestart and Scale on Service for the Kube ports of ibgateway and devsession, and what the write layer runs through (clients, pod exec, the MinIO backend, the D10 scale guard, kubectl drain and uncordon, the backup phase and WAL archiving reads the backup status shares)."
     },
     "api/internal/compute/assembly": {
       "domains": [
         "compute"
       ],
       "status": "assigned",
-      "basis": "2026-12-03 (TD-604): the compute domain's entry for the server; aliases the names the server binds from computenodes, computereadings, devsession, elasticreadings, mcp, operatorplane, patrol, placement and selfhealth. Imports compute only."
+      "basis": "2026-12-03 (TD-604): the compute domain's entry for the server; aliases the names the server binds from computenodes, computereadings, devsession, elasticreadings, mcp, operatorplane, patrol, placement and selfhealth, and since 2026-12-08 clusterops. Imports compute only."
     },
     "api/internal/coordination/assembly": {
       "domains": [
@@ -2669,6 +2671,13 @@
       ],
       "status": "assigned",
       "basis": "2026-12-03 (TD-604): the coordination domain's entry for the server; aliases the names the server binds from agentrt/coord, agentrt/coordapi, agentrt/windownotice, evalreadings, evalreadings/checkup and threadinbox. Imports coordination only."
+    },
+  "api/internal/clusterops": {
+      "domains": [
+        "compute"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08: the cluster write layer (node cordon, uncordon, drain, label; workload scale, rollout restart, pod delete, namespace ensure; CNPG backup, WAL repair, failed-backup sweep) moved out of api/internal/cluster unchanged, on the chief of staff's ruling (letter m_01M9A9WV5AEM9NAHQ3KC9FSMMF) that it is compute's: compute decides what runs where and acts on the nodes and workloads, foundation keeps the Kubernetes adapter. It imports cluster (foundation) and runs its Kubernetes calls through it without taking it over; the server binds it to cluster (cluster.BindClusterOps) through compute's assembly, and cluster keeps the handler names the trust-anchored action wiring uses as forwarders."
     },
   "api/internal/computenodes": {
       "domains": [

@@ -1,4 +1,4 @@
-package cluster
+package clusterops
 
 import (
 	"testing"
@@ -7,6 +7,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 )
 
 func TestCordonNode(t *testing.T) {
@@ -21,12 +23,12 @@ func TestCordonNode(t *testing.T) {
 		},
 	}
 	clientset := fake.NewSimpleClientset(node)
-	svc := NewService(nil)
-	svc.clientFactory = func() (kubernetes.Interface, string, error) {
+	svc := cluster.NewService(nil)
+	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) {
 		return clientset, "fake", nil
-	}
+	})
 
-	resp, err := svc.CordonNode(t.Context(), "worker-1")
+	resp, err := CordonNode(t.Context(), svc, "worker-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,12 +48,12 @@ func TestUncordonNode(t *testing.T) {
 		Spec:       corev1.NodeSpec{Unschedulable: true},
 	}
 	clientset := fake.NewSimpleClientset(node)
-	svc := NewService(nil)
-	svc.clientFactory = func() (kubernetes.Interface, string, error) {
+	svc := cluster.NewService(nil)
+	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) {
 		return clientset, "fake", nil
-	}
+	})
 
-	resp, err := svc.UncordonNode(t.Context(), "worker-1")
+	resp, err := UncordonNode(t.Context(), svc, "worker-1")
 	if err != nil {
 		t.Fatal(err)
 	}

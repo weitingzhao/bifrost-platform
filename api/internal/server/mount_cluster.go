@@ -11,7 +11,8 @@ import (
 
 // mountCluster registers the cluster package's routes (foundation's
 // Kubernetes adapter; the node power routes forward to compute's
-// computenodes since 2026-11-19). Moved from Router on 2026-11-16, unchanged.
+// computenodes since 2026-11-19, the other write routes to compute's
+// clusterops since 2026-12-08). Moved from Router on 2026-11-16, unchanged.
 func (s *Server) mountCluster(r chi.Router) {
 	r.Route("/cluster", func(r chi.Router) {
 		r.Get("/", s.cluster.HandleSummary)
@@ -89,6 +90,8 @@ func bindClusterReadings(clusterH *cluster.Handler) {
 	cluster.BindComputeReadings(cluster.ComputeReadings{GPUDomain: computeassembly.ElasticGPUDomain, WorkersDomain: computeassembly.ElasticWorkersDomain})
 	// The compute domain's nodes: which are on demand, their mode, their power (moved out of cluster on 2026-11-19).
 	cluster.BindComputeNodes(computeassembly.NodesNew().ClusterPort())
+	// The compute domain's cluster write layer: node, workload, namespace and CNPG actions (moved out of cluster on 2026-12-08).
+	cluster.BindClusterOps(computeassembly.ClusterOpsNew().ClusterPort())
 }
 
 // bindDataClone wires the tenant's data clone (package dataclone, moved out of

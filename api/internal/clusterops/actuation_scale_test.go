@@ -1,4 +1,4 @@
-package cluster
+package clusterops
 
 import (
 	"fmt"
@@ -11,6 +11,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 )
 
 func TestScaleDaemonFromZeroBlockedByD10(t *testing.T) {
@@ -19,12 +21,12 @@ func TestScaleDaemonFromZeroBlockedByD10(t *testing.T) {
 		Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(0)},
 	}
 	clientset := fake.NewSimpleClientset(deploy)
-	svc := NewService(nil)
-	svc.clientFactory = func() (kubernetes.Interface, string, error) {
+	svc := cluster.NewService(nil)
+	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) {
 		return clientset, "fake", nil
-	}
+	})
 
-	resp, err := svc.Scale(t.Context(), ScaleRequest{
+	resp, err := Scale(t.Context(), svc, cluster.ScaleRequest{
 		Namespace: "bifrost-stg",
 		Kind:      "Deployment",
 		Name:      "daemon",
@@ -47,12 +49,12 @@ func TestScaleDaemonDownAllowed(t *testing.T) {
 		Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(2)},
 	}
 	clientset := fake.NewSimpleClientset(deploy)
-	svc := NewService(nil)
-	svc.clientFactory = func() (kubernetes.Interface, string, error) {
+	svc := cluster.NewService(nil)
+	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) {
 		return clientset, "fake", nil
-	}
+	})
 
-	resp, err := svc.Scale(t.Context(), ScaleRequest{
+	resp, err := Scale(t.Context(), svc, cluster.ScaleRequest{
 		Namespace: "bifrost-prod",
 		Kind:      "Deployment",
 		Name:      "daemon",
@@ -160,21 +162,21 @@ func TestScaleDaemonDownAllowedWhenSpineUnreadable(t *testing.T) {
 	}
 }
 
-func scaleDaemon(t *testing.T, namespace string, from, to int32, spinePath string) (ActuationResponse, error) {
+func scaleDaemon(t *testing.T, namespace string, from, to int32, spinePath string) (cluster.ActuationResponse, error) {
 	t.Helper()
 	deploy := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{Name: "daemon", Namespace: namespace},
 		Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(from)},
 	}
 	clientset := fake.NewSimpleClientset(deploy)
-	svc := NewService(nil)
-	svc.clientFactory = func() (kubernetes.Interface, string, error) {
+	svc := cluster.NewService(nil)
+	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) {
 		return clientset, "fake", nil
-	}
+	})
 	if spinePath != "" {
 		svc.SetOpsContextPath(spinePath)
 	}
-	return svc.Scale(t.Context(), ScaleRequest{
+	return Scale(t.Context(), svc, cluster.ScaleRequest{
 		Namespace: namespace,
 		Kind:      "Deployment",
 		Name:      "daemon",
@@ -223,12 +225,12 @@ func TestScaleAccountSyncAllowedFromZero(t *testing.T) {
 		Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(0)},
 	}
 	clientset := fake.NewSimpleClientset(deploy)
-	svc := NewService(nil)
-	svc.clientFactory = func() (kubernetes.Interface, string, error) {
+	svc := cluster.NewService(nil)
+	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) {
 		return clientset, "fake", nil
-	}
+	})
 
-	resp, err := svc.Scale(t.Context(), ScaleRequest{
+	resp, err := Scale(t.Context(), svc, cluster.ScaleRequest{
 		Namespace: "bifrost-prod",
 		Kind:      "Deployment",
 		Name:      "account-sync",
@@ -251,9 +253,9 @@ func TestScaleRecordsTheReplicasBefore(t *testing.T) {
 		Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(3)},
 	}
 	clientset := fake.NewSimpleClientset(deploy)
-	svc := NewService(nil)
-	svc.clientFactory = func() (kubernetes.Interface, string, error) { return clientset, "fake", nil }
-	resp, err := svc.Scale(t.Context(), ScaleRequest{Namespace: "bifrost-dev", Kind: "Deployment", Name: "api", Replicas: 1})
+	svc := cluster.NewService(nil)
+	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) { return clientset, "fake", nil })
+	resp, err := Scale(t.Context(), svc, cluster.ScaleRequest{Namespace: "bifrost-dev", Kind: "Deployment", Name: "api", Replicas: 1})
 	if err != nil || !resp.OK {
 		t.Fatalf("scale: %v %+v", err, resp)
 	}
@@ -261,3 +263,5 @@ func TestScaleRecordsTheReplicasBefore(t *testing.T) {
 		t.Fatalf("message = %q, want the replicas before and the way back", resp.Message)
 	}
 }
+
+func int32Ptr(v int32) *int32 { return &v }

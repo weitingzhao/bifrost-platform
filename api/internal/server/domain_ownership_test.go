@@ -51,6 +51,16 @@ func TestServerBindsThePoolEvaluator(t *testing.T) {
 	if !strings.Contains(string(src), "cluster.BindComputeNodes(computeassembly.NodesNew().ClusterPort())") {
 		t.Fatal("bindClusterReadings does not bind computenodes to the cluster package")
 	}
+	// And for compute's cluster write layer (cluster.BindClusterOps,
+	// 2026-12-08): unbound, every node, workload, namespace and CNPG write
+	// answers 503 and the Service's RolloutRestart and Scale refuse.
+	if !strings.Contains(string(src), "cluster.BindClusterOps(computeassembly.ClusterOpsNew().ClusterPort())") {
+		t.Fatal("bindClusterReadings does not bind clusterops to the cluster package")
+	}
+	// The failed-backup sweep left with it; the workers process starts it.
+	if !strings.Contains(string(root), "computeassembly.ClusterOpsStartFailedBackupSweep(context.Background(), clusterH.Service())") {
+		t.Fatal("New does not start clusterops' failed-backup sweep in the workers process")
+	}
 }
 
 // Origin: 2026-11-17, the data clone, data freshness and data probe moved

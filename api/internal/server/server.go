@@ -200,7 +200,7 @@ func New(cfg *config.Config) (*Server, error) {
 		"note", "workers must stay a singleton — the loops keep per-process last-run state")
 	if role.RunsWorkers() {
 		dataH.Service().StartDataCloneScheduler(context.Background())
-		clusterH.Service().StartFailedBackupSweep(context.Background())
+		computeassembly.ClusterOpsStartFailedBackupSweep(context.Background(), clusterH.Service())
 	}
 	prober := probe.NewProber()
 	checklistH := checklist.NewHandler(cfg.ConfigDir(), audit)

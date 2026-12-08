@@ -1,4 +1,4 @@
-package cluster
+package clusterops
 
 import (
 	"context"
@@ -11,7 +11,11 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 )
+
+// The node label action (cluster/node_labels.go until 2026-12-08).
 
 // NodeLabelPrefix is the only label prefix label_node changes. Labels the
 // scheduler, CNPG (node-role) or k3s read stay out of reach.
@@ -27,7 +31,7 @@ type LabelNodeRequest struct {
 // when absent), so calling again with Before undoes the change: a key that
 // was absent goes in Remove.
 type LabelNodeResponse struct {
-	ActuationResponse
+	cluster.ActuationResponse
 	Before map[string]*string `json:"before"`
 	After  map[string]*string `json:"after"`
 }
@@ -71,9 +75,9 @@ func (r LabelNodeRequest) Validate() error {
 
 // LabelNode applies the request to the node's labels. Running Pods are not
 // touched; only later scheduling reads the labels.
-func (s *Service) LabelNode(ctx context.Context, nodeName string, req LabelNodeRequest) (LabelNodeResponse, error) {
+func LabelNode(ctx context.Context, c *cluster.Service, nodeName string, req LabelNodeRequest) (LabelNodeResponse, error) {
 	const action = "cluster.node.label"
-	resp := LabelNodeResponse{ActuationResponse: ActuationResponse{Action: action, Target: nodeName, GeneratedAt: time.Now().UTC()}}
+	resp := LabelNodeResponse{ActuationResponse: cluster.ActuationResponse{Action: action, Target: nodeName, GeneratedAt: time.Now().UTC()}}
 	fail := func(err error) (LabelNodeResponse, error) {
 		resp.OK, resp.Message = false, err.Error()
 		return resp, err
@@ -81,7 +85,7 @@ func (s *Service) LabelNode(ctx context.Context, nodeName string, req LabelNodeR
 	if err := req.Validate(); err != nil {
 		return fail(err)
 	}
-	clientset, _, err := s.buildClient()
+	clientset, _, err := c.KubernetesClient()
 	if err != nil {
 		return fail(err)
 	}

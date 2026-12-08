@@ -11,12 +11,17 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
+	"github.com/weitingzhao/bifrost-platform/api/internal/clusterops"
 )
 
 func int32Ptr(v int32) *int32 { return &v }
 
 func testK8sProvider(t *testing.T, clientset kubernetes.Interface, cat *SessionsCatalog) *K8sProvider {
 	t.Helper()
+	// Restart and start run through the cluster write layer, which the
+	// server binds (package clusterops since 2026-12-08).
+	cluster.BindClusterOps(clusterops.New().ClusterPort())
+	t.Cleanup(func() { cluster.BindClusterOps(cluster.ClusterOps{}) })
 	svc := cluster.NewService(nil)
 	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) {
 		return clientset, "fake", nil

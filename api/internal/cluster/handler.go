@@ -3,7 +3,6 @@ package cluster
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 
@@ -68,48 +67,6 @@ func (h *Handler) HandlePostgresBackupStatus(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, h.svc.PostgresBackupStatus(r.Context()).withoutSentences())
 }
 
-func (h *Handler) HandleTriggerPostgresBackup(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.svc.TriggerPostgresBackup(r.Context())
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	if err != nil {
-		resp.OK = false
-		if resp.Message == "" {
-			resp.Message = err.Error()
-		}
-		writeJSON(w, http.StatusBadGateway, resp)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, resp)
-}
-
-func (h *Handler) HandleRepairPostgresWalStore(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.svc.RepairPostgresWalStore(r.Context())
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	if err != nil {
-		resp.OK = false
-		if resp.Message == "" {
-			resp.Message = err.Error()
-		}
-		writeJSON(w, http.StatusBadGateway, resp)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, resp)
-}
-
-func (h *Handler) HandleSweepExpiredFailedBackups(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.svc.SweepExpiredFailedBackupCRs(r.Context())
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	if err != nil {
-		resp.OK = false
-		if resp.Message == "" {
-			resp.Message = err.Error()
-		}
-		writeJSON(w, http.StatusBadGateway, resp)
-		return
-	}
-	writeJSON(w, http.StatusOK, resp)
-}
-
 func (h *Handler) HandleRedisStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, h.svc.RedisStatus(r.Context()))
 }
@@ -141,53 +98,6 @@ func (h *Handler) HandleEvents(w http.ResponseWriter, r *http.Request) {
 	ns := r.URL.Query().Get("ns")
 	limit := parseLimit(r.URL.Query().Get("limit"), 50)
 	writeJSON(w, http.StatusOK, h.svc.Events(r.Context(), ns, limit))
-}
-
-func (h *Handler) HandleEnsureBifrost(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Names []string `json:"names"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must be {\"names\": [...]}"})
-		return
-	}
-	resp, err := h.svc.EnsureBifrostNamespaces(r.Context(), req.Names)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	if errors.Is(err, ErrNamespaceSelection) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	writeActuationResponse(w, resp, err)
-}
-
-func (h *Handler) HandleRolloutRestart(w http.ResponseWriter, r *http.Request) {
-	var req RolloutRestartRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
-		return
-	}
-	resp, err := h.svc.RolloutRestart(r.Context(), req)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	writeActuationResponse(w, resp, err)
-}
-
-func (h *Handler) HandleScale(w http.ResponseWriter, r *http.Request) {
-	var req ScaleRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
-		return
-	}
-	resp, err := h.svc.Scale(r.Context(), req)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	writeActuationResponse(w, resp, err)
-}
-
-func (h *Handler) HandleDeletePod(w http.ResponseWriter, r *http.Request) {
-	namespace := chi.URLParam(r, "namespace")
-	name := chi.URLParam(r, "name")
-	resp, err := h.svc.DeletePod(r.Context(), namespace, name)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	writeActuationResponse(w, resp, err)
 }
 
 func (h *Handler) HandlePodLogs(w http.ResponseWriter, r *http.Request) {
@@ -232,57 +142,6 @@ func (h *Handler) HandlePowerOffNode(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) HandleRestartK3sNode(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	resp, err := h.svc.RestartK3s(r.Context(), name)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	writeActuationResponse(w, resp, err)
-}
-
-func (h *Handler) HandleCordonNode(w http.ResponseWriter, r *http.Request) {
-	name := chi.URLParam(r, "name")
-	resp, err := h.svc.CordonNode(r.Context(), name)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	writeActuationResponse(w, resp, err)
-}
-
-// HandleLabelNode sets and removes bifrost.io/ labels of a node; a refused
-// request is 400 and never reaches the cluster.
-func (h *Handler) HandleLabelNode(w http.ResponseWriter, r *http.Request) {
-	name := chi.URLParam(r, "name")
-	var req LabelNodeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
-		return
-	}
-	if err := req.Validate(); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	resp, err := h.svc.LabelNode(r.Context(), name, req)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	if err != nil {
-		resp.OK = false
-		writeJSON(w, http.StatusBadGateway, resp)
-		return
-	}
-	writeJSON(w, http.StatusOK, resp)
-}
-
-func (h *Handler) HandleUncordonNode(w http.ResponseWriter, r *http.Request) {
-	name := chi.URLParam(r, "name")
-	resp, err := h.svc.UncordonNode(r.Context(), name)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	writeActuationResponse(w, resp, err)
-}
-
-func (h *Handler) HandleDrainNode(w http.ResponseWriter, r *http.Request) {
-	name := chi.URLParam(r, "name")
-	var req DrainNodeRequest
-	if r.ContentLength > 0 {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
-			return
-		}
-	}
-	resp, err := h.svc.DrainNode(r.Context(), name, req)
 	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
 	writeActuationResponse(w, resp, err)
 }

@@ -1,4 +1,4 @@
-package cluster
+package clusterops
 
 import (
 	"net/http"
@@ -13,6 +13,8 @@ import (
 	"k8s.io/client-go/dynamic"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	k8stesting "k8s.io/client-go/testing"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 )
 
 func TestRepairPostgresWalStoreDoesNotDeleteFailedBackup(t *testing.T) {
@@ -25,7 +27,7 @@ func TestRepairPostgresWalStoreDoesNotDeleteFailedBackup(t *testing.T) {
 		return dyn, nil
 	})
 
-	resp, err := svc.RepairPostgresWalStore(t.Context())
+	resp, err := RepairPostgresWalStore(t.Context(), svc)
 	if err != nil || !resp.OK {
 		t.Fatalf("repair should still trigger a backup, err=%v resp=%+v", err, resp)
 	}
@@ -35,7 +37,7 @@ func TestRepairPostgresWalStoreDoesNotDeleteFailedBackup(t *testing.T) {
 		}
 	}
 	for _, name := range []string{failed.GetName(), recent.GetName()} {
-		if _, gerr := dyn.Resource(cnpgBackupGVR).Namespace(cnpgNamespace).Get(t.Context(), name, metav1.GetOptions{}); gerr != nil {
+		if _, gerr := dyn.Resource(cluster.CNPGBackupGVR).Namespace(cluster.CNPGNamespace).Get(t.Context(), name, metav1.GetOptions{}); gerr != nil {
 			t.Fatalf("failed Backup %s was removed: %v", name, gerr)
 		}
 	}
@@ -50,10 +52,10 @@ func TestSweepExpiredFailedBackupsKeepsRecentFailures(t *testing.T) {
 	foreign := backupCRAged("other-system-backup", "failed", now.Add(-40*24*time.Hour))
 	undated := backupCRAged("bifrost-postgres-daily-undated", "failed", time.Time{})
 	dyn := dynamicfake.NewSimpleDynamicClient(runtime.NewScheme(), oldFailed, youngFailed, oldWal, oldOK, foreign, undated)
-	svc := NewService(nil)
+	svc := cluster.NewService(nil)
 	svc.SetDynamicFactoryForTest(func() (dynamic.Interface, error) { return dyn, nil })
 
-	resp, err := svc.sweepExpiredFailedBackupCRs(t.Context(), now)
+	resp, err := sweepExpiredFailedBackupCRs(t.Context(), svc, now)
 	if err != nil || !resp.OK || !resp.Changed {
 		t.Fatalf("sweep err=%v resp=%+v", err, resp)
 	}
@@ -65,7 +67,7 @@ func TestSweepExpiredFailedBackupsKeepsRecentFailures(t *testing.T) {
 		t.Fatalf("deleted = %v", resp.DeletedBackups)
 	}
 	for _, name := range []string{youngFailed.GetName(), oldOK.GetName(), foreign.GetName(), undated.GetName()} {
-		if _, gerr := dyn.Resource(cnpgBackupGVR).Namespace(cnpgNamespace).Get(t.Context(), name, metav1.GetOptions{}); gerr != nil {
+		if _, gerr := dyn.Resource(cluster.CNPGBackupGVR).Namespace(cluster.CNPGNamespace).Get(t.Context(), name, metav1.GetOptions{}); gerr != nil {
 			t.Fatalf("%s should remain: %v", name, gerr)
 		}
 	}
@@ -102,7 +104,7 @@ func backupCRAged(name, phase string, created time.Time) *unstructured.Unstructu
 	u := &unstructured.Unstructured{}
 	u.SetGroupVersionKind(schema.GroupVersionKind{Group: "postgresql.cnpg.io", Version: "v1", Kind: "Backup"})
 	u.SetName(name)
-	u.SetNamespace(cnpgNamespace)
+	u.SetNamespace(cluster.CNPGNamespace)
 	if !created.IsZero() {
 		u.SetCreationTimestamp(metav1.NewTime(created))
 	}

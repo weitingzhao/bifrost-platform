@@ -1,4 +1,4 @@
-package cluster
+package clusterops
 
 import (
 	"errors"
@@ -8,6 +8,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 )
 
 // 2026-12-01, #839: swapping bifrost.io/postgres-role between two nodes after
@@ -18,10 +20,10 @@ func TestLabelNodeChangesOnlyItsPrefixAndReturnsTheOldValues(t *testing.T) {
 		"bifrost.io/postgres-role": "replica", "bifrost.io/gone": "x", "node-role": "postgres",
 	}}}
 	cs := fake.NewSimpleClientset(node)
-	svc := NewService(nil)
-	svc.clientFactory = func() (kubernetes.Interface, string, error) { return cs, "fake", nil }
+	svc := cluster.NewService(nil)
+	svc.SetClientFactoryForTest(func() (kubernetes.Interface, string, error) { return cs, "fake", nil })
 
-	resp, err := svc.LabelNode(t.Context(), "n1", LabelNodeRequest{
+	resp, err := LabelNode(t.Context(), svc, "n1", LabelNodeRequest{
 		Set: map[string]string{"bifrost.io/postgres-role": "primary"}, Remove: []string{"bifrost.io/gone"},
 	})
 	if err != nil || !resp.OK || !resp.Changed {
@@ -42,7 +44,7 @@ func TestLabelNodeChangesOnlyItsPrefixAndReturnsTheOldValues(t *testing.T) {
 	}
 
 	// Asking again changes nothing.
-	again, err := svc.LabelNode(t.Context(), "n1", LabelNodeRequest{Set: map[string]string{"bifrost.io/postgres-role": "primary"}})
+	again, err := LabelNode(t.Context(), svc, "n1", LabelNodeRequest{Set: map[string]string{"bifrost.io/postgres-role": "primary"}})
 	if err != nil || again.Changed {
 		t.Fatalf("repeat: %+v %v", again, err)
 	}

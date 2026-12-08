@@ -62,16 +62,40 @@ func NodePodCounts(ctx context.Context, clientset kubernetes.Interface, nodeName
 	return pending, userPods, nil
 }
 
+// DrainNodeRequest is how a node is drained: kubectl drain's --force, and its
+// --grace-period (60 seconds when not positive). DeleteLocal is read from the
+// request and not used: emptyDir data is always deleted.
+type DrainNodeRequest struct {
+	Force       bool `json:"force"`
+	DeleteLocal bool `json:"delete_local_data"`
+	GracePeriod int  `json:"grace_period_seconds"`
+}
+
 // DrainNodeKubectl drains a node with kubectl, without the checks and the
-// response of DrainNode.
+// response of the drain_node action (package clusterops since 2026-12-08),
+// which runs through it as computenodes' power off does.
 func (s *Service) DrainNodeKubectl(ctx context.Context, nodeName string, req DrainNodeRequest) error {
 	return s.drainNodeWithOptions(ctx, nodeName, req)
 }
 
 // UncordonNodeKubectl uncordons a node with kubectl, without the checks and
-// the response of UncordonNode.
+// the response of the uncordon_node action (package clusterops).
 func (s *Service) UncordonNodeKubectl(ctx context.Context, nodeName string) error {
 	return s.kubectlNode(ctx, "uncordon", nodeName)
+}
+
+func (s *Service) drainNodeWithOptions(ctx context.Context, nodeName string, req DrainNodeRequest) error {
+	// --delete-emptydir-data replaces deprecated --delete-local-data (removed in kubectl 1.32+).
+	args := []string{"--ignore-daemonsets", "--delete-emptydir-data"}
+	if req.Force {
+		args = append(args, "--force")
+	}
+	grace := req.GracePeriod
+	if grace <= 0 {
+		grace = 60
+	}
+	args = append(args, fmt.Sprintf("--grace-period=%d", grace))
+	return s.kubectlNode(ctx, "drain", nodeName, args...)
 }
 
 func (s *Service) kubectlNode(ctx context.Context, subcommand, nodeName string, extraArgs ...string) error {

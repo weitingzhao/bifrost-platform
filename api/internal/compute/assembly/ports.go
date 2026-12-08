@@ -5,6 +5,7 @@
 package assembly
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/clusterops"
 	"github.com/weitingzhao/bifrost-platform/api/internal/computenodes"
 	"github.com/weitingzhao/bifrost-platform/api/internal/computereadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/devsession"
@@ -15,6 +16,10 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/placement"
 	"github.com/weitingzhao/bifrost-platform/api/internal/selfhealth"
 )
+
+// From clusterops.
+var ClusterOpsNew = clusterops.New
+var ClusterOpsStartFailedBackupSweep = clusterops.StartFailedBackupSweep
 
 // From computenodes.
 var NodesNew = computenodes.New
