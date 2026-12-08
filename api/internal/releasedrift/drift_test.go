@@ -104,7 +104,7 @@ func TestRecorderLettersAFallOnce(t *testing.T) {
 	}
 
 	g.lines["a"] = LineDone{CommitsDone: 7, ItemsDone: 3}
-	g.lines["b"] = LineDone{CommitsDone: 4, ItemsDone: 0}
+	g.lines["b"] = LineDone{CommitsDone: 3, ItemsDone: 0}
 	g.rels = append(g.rels, Release{Run: "prod-3", SHA: "ccc", CompletedAt: t0.Add(2 * time.Hour)})
 	out, err = r.tick(ctx, st, t0.Add(130*time.Minute))
 	if err != nil || out.Kept || !out.Deferred || out.Lettered || len(g.letters) != 0 || len(st.snaps) != 2 {
@@ -119,7 +119,7 @@ func TestRecorderLettersAFallOnce(t *testing.T) {
 		t.Fatalf("letter key %q to %q", l.key, l.to)
 	}
 	for _, want := range []string{"prod-3", "ccc", "prod-2", "2026-12-06T16:10:00Z", "2026-12-06T17:20:00Z",
-		"a: commits_done 12→7, items_done 3→3", "b: commits_done 4→4, items_done 1→0"} {
+		"a: commits_done 12→7, items_done 3→3", "b: commits_done 4→3, items_done 1→0"} {
 		if !strings.Contains(l.body, want) {
 			t.Errorf("letter lacks %q:\n%s", want, l.body)
 		}
@@ -328,8 +328,25 @@ func TestRecorderLeavesOutLinesEditedSinceTheSnapshot(t *testing.T) {
 		t.Fatalf("the edited line was not kept as read: %+v", got)
 	}
 	st.snaps = st.snaps[:1]
-	g.lines["edited"] = LineDone{CommitsDone: 514, ItemsDone: 25, ItemsDelivered: 43, WrittenAt: t0.Add(-time.Hour)}
+	g.lines["edited"] = LineDone{CommitsDone: 500, ItemsDone: 25, ItemsDelivered: 43, WrittenAt: t0.Add(-time.Hour)}
 	if out, err = r.tick(ctx, st, t0.Add(80*time.Minute)); err != nil || !out.Lettered || len(out.Drops) != 1 {
 		t.Fatalf("control: %+v %v", out, err)
+	}
+}
+
+// 2026-12-08 10:21 UTC: after release 2b258ad6f, 8-4-cadence read items_done
+// 4→3 with commits_done and items_delivered as before and no ledger write: an
+// item's state had turned on a wait or verification coming due, not a misread
+// commit. items_done alone falling is no drop; positive control: the same line
+// with commits_done falling is one.
+func TestItemsDoneAloneIsNoDrop(t *testing.T) {
+	before := map[string]LineDone{"a": {CommitsDone: 11, ItemsDone: 4, ItemsDelivered: 7}}
+	now := map[string]LineDone{"a": {CommitsDone: 11, ItemsDone: 3, ItemsDelivered: 7}}
+	if ds, _ := drops(before, now, t0); len(ds) != 0 {
+		t.Fatalf("items_done alone dropped: %+v", ds)
+	}
+	now["a"] = LineDone{CommitsDone: 10, ItemsDone: 3, ItemsDelivered: 7}
+	if ds, _ := drops(before, now, t0); len(ds) != 1 {
+		t.Fatalf("control: commits_done fell and no drop: %+v", ds)
 	}
 }

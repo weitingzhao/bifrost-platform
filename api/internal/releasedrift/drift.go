@@ -273,7 +273,7 @@ func rolledBack(rels []Release, prev Snapshot, newest Release) bool {
 	return false
 }
 
-// drops are the lines of before whose commits_done, items_done or items_delivered is smaller
+// drops are the lines of before whose commits_done or items_delivered is smaller
 // now, by line. A line the rollup no longer has is not compared, nor one whose
 // ledger was written after since (edited, by line). Why: 2026-12-07 03:48 UTC,
 // 10-cockpit fell 27→25 items_done because I38 and I49 were given more:true
@@ -289,7 +289,7 @@ func drops(before, now map[string]LineDone, since time.Time) (out []Drop, edited
 			edited = append(edited, line)
 			continue
 		}
-		if a.CommitsDone < b.CommitsDone || a.ItemsDone < b.ItemsDone || a.ItemsDelivered < b.ItemsDelivered {
+		if a.CommitsDone < b.CommitsDone || a.ItemsDelivered < b.ItemsDelivered {
 			out = append(out, Drop{Line: line, Before: b, After: a})
 		}
 	}
@@ -308,7 +308,7 @@ func letter(prev, snap Snapshot, ds []Drop) string {
 	for _, d := range ds {
 		fmt.Fprintf(&b, "- %s: commits_done %d→%d, items_done %d→%d, items_delivered %d→%d\n", d.Line, d.Before.CommitsDone, d.After.CommitsDone, d.Before.ItemsDone, d.After.ItemsDone, d.Before.ItemsDelivered, d.After.ItemsDelivered)
 	}
-	b.WriteString("A done count only falls on a rollback; check whether the ledger misread commits (Gitea reads) before trusting these numbers. Snapshots: /api/v1/bus/events?type=" + SnapshotType)
+	b.WriteString("commits_done and items_delivered only fall on a rollback; check whether the ledger misread commits (Gitea reads) before trusting these numbers. Snapshots: /api/v1/bus/events?type=" + SnapshotType)
 	return b.String()
 }
 
