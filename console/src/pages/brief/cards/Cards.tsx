@@ -6,6 +6,7 @@ import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
 import { MergeGraph } from './MergeGraph'
+import { CT_DAY } from '../briefKit'
 
 /** A line beside the number; one that names where it goes is a link (a conclusion's Interface line). */
 function SideLine({ s }: { s: CardSide }) {
@@ -388,7 +389,7 @@ function Span({ chart }: { chart: Extract<CardChart, { kind: 'span' }> }) {
   const w = 240, x0 = 4, x1 = w - 4
   const a = Date.parse(chart.start), b = Date.parse(chart.end)
   const at = (t: number) => (b > a ? x0 + Math.min(1, Math.max(0, (t - a) / (b - a))) * (x1 - x0) : x0)
-  const d = (t: number) => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
+  const d = (t: number) => CT_DAY.format(t)
   const today = at(chart.now)
   return (
     <svg className="card-svg card-span" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} 40`} role="img" aria-label={`from ${d(a)} to ${d(b)}, today ${d(chart.now)}, ${chart.marks.length} untils`}>

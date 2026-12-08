@@ -13,10 +13,11 @@ import { muted } from './briefCells'
 import type { CardException, CardSummary, ChartPart } from './cards/cardTypes'
 import OUTSIDE from './widgetsOutsideRegistry.json'
 import ACTION_AREAS from './actionAreas.json'
+import { blockModule } from './blockModule'
+import { enc } from './briefKit'
 
 export const WIDGET_BLOCKS = defineBlocks('widget-inventory')
 export type WidgetBlockId = (typeof WIDGET_BLOCKS)[number]
-export const isWidgetBlock = (id: string): id is WidgetBlockId => (WIDGET_BLOCKS as readonly string[]).includes(id)
 export const WIDGET_READINGS: Record<WidgetBlockId, string[]> = { 'widget-inventory': [] }
 
 /** Where the standard is written and which checks hold it, one line each: the block's notes and its text face. */
@@ -27,7 +28,6 @@ export const WIDGET_STANDARD = [
 ]
 const NOT_SERVED = ['the Trade frontend\'s widgets on this page (this Console is built without bifrost-trade-frontend; the daily scan counts its <SectionPanel> panels as law_scan_ui_trade_widgets)']
 
-const enc = encodeURIComponent
 const HREF = '#brief?b=widget-inventory'
 
 /**
@@ -152,3 +152,6 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
   ]
   return { ...base, title: 'Widgets: how many, which have every part, and how good', columns: ['Line or folder', 'Widgets', 'Products', 'Every part', 'No card', 'Asks guessed'], rows }
 }
+
+/** The widget inventory (Brief spec 3b). */
+export const WIDGET = blockModule({ ids: WIDGET_BLOCKS, readings: WIDGET_READINGS, build: (id, spec) => widgetBlock(id, spec.line), card: true })

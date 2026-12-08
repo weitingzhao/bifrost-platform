@@ -14,10 +14,10 @@ import { defineBlocks, UI_BLOCKS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted, notMeasured } from './briefCells'
 import { interfaceLine } from './capabilityBlocks'
 import type { CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
+import { blockModule } from './blockModule'
 
 export const FOUNDATION_BLOCKS = defineBlocks('foundation-conclusion', 'foundation-walls')
 export type FoundationBlockId = (typeof FOUNDATION_BLOCKS)[number]
-export const isFoundationBlock = (id: string): id is FoundationBlockId => (FOUNDATION_BLOCKS as readonly string[]).includes(id)
 
 /** The line and the domains its seat sits: the registry's. */
 const ENTRY = UI_BLOCKS.find(b => b.id === 'foundation-conclusion')
@@ -236,3 +236,6 @@ function wallsBlock(src: BriefSources, now: number): Block {
 export function foundationBlock(id: FoundationBlockId, src: BriefSources, now = Date.now()): Block {
   return id === 'foundation-walls' ? wallsBlock(src, now) : conclusionBlock(src, now)
 }
+
+/** The foundation blocks (Brief spec 3b): the conclusion reads the assembly-bypass scan. */
+export const FOUNDATION = blockModule({ ids: FOUNDATION_BLOCKS, readings: { 'foundation-conclusion': FOUNDATION_READINGS, 'foundation-walls': [] }, build: (id, _spec, src) => foundationBlock(id, src), card: true })

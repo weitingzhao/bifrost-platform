@@ -2,6 +2,7 @@ import type { AliveMap } from './aliveBlocks'
 import type { Read, SessionManifest } from './briefCells'
 import { type HandedTask, taskWork } from './handedOut'
 import type { LedgerEntry } from './lineBlocks'
+import { clip } from './briefKit'
 
 /*
  * Who is on each open item and when it last moved, and what happened on the line in the last day (LANE-FACE2-LIVE).
@@ -73,7 +74,6 @@ function ago(at: string, now: number): string {
   return `${Math.floor(s / 86400)}d`
 }
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
 /** Every commit of the read, once each, by the Work keys it names. */
 export function commitsByWork(lineage: Lineage): Map<string, LineageCommit[]> {

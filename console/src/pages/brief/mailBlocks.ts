@@ -21,10 +21,10 @@ import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { agoText } from './lineBlocks'
 import { interfaceLine } from './capabilityBlocks'
+import { blockModule, noReadings } from './blockModule'
 
 export const MAIL_BLOCKS = defineBlocks('bus-conclusion', 'mail-backlog', 'mail-asks', 'bus-traffic')
 export type MailBlockId = (typeof MAIL_BLOCKS)[number]
-export const isMailBlock = (id: string): id is MailBlockId => (MAIL_BLOCKS as readonly string[]).includes(id)
 
 /** The letters' window: the longest the read takes. */
 export const OBSERVE_HOURS = 168
@@ -300,3 +300,6 @@ export function mailBlock(id: MailBlockId, spec: BriefSpec, src: BriefSources, n
   if (id === 'mail-asks') return asks(spec, src, now)
   return traffic(src, now)
 }
+
+/** The bus and mail blocks (Brief spec 3b): they read no evaluation reading. */
+export const MAIL = blockModule({ ids: MAIL_BLOCKS, readings: noReadings(MAIL_BLOCKS), build: mailBlock, card: true })

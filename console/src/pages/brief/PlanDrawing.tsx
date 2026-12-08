@@ -19,6 +19,7 @@ import { briefHash } from './briefSpec'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, PlanGoalRow, PlanItem, PlanMeasure, PlanView } from './planView'
 import { defineBlocks } from './blockRegistry'
 import { Chart } from './cards/Cards'
+import { CT_DAY } from './briefKit'
 
 /** The registered blocks this module draws (console/ui-blocks.json). Its other sections (now, push, tiles, stages,
  *  in-progress, recent, not-started, done) are drawn as the full forms of the cards' blocks (planCards FULL_FORM). */
@@ -541,7 +542,7 @@ function ObservationsList({ v }: { v: LinePlanView }) {
             {g.rs.map(({ c, e }) => (
               <li key={c.id} id={`obs-${c.id}`} data-effect={e.kind}>
                 <b>{c.title ?? c.id}</b> <code>{c.id}</code>
-                <span className="plan-aside"> · {e.text}{c.target != null ? ` · target ${c.target}` : ''}{c.value != null ? ` · now ${c.value}` : ''} · {e.due ? `due ${new Date(e.due).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })}` : 'no due date'} · {e.kind === 'not shipped yet' ? `named in ${c.round}` : `shipped in ${c.round}`}</span>
+                <span className="plan-aside"> · {e.text}{c.target != null ? ` · target ${c.target}` : ''}{c.value != null ? ` · now ${c.value}` : ''} · {e.due ? `due ${CT_DAY.format(new Date(e.due))}` : 'no due date'} · {e.kind === 'not shipped yet' ? `named in ${c.round}` : `shipped in ${c.round}`}</span>
                 {c.facts?.length ? <span className="plan-now-moved"> delivered by {c.facts.map((f, i) => <Fragment key={f.id}>{i ? ', ' : ''}<a href={itemHref(f.id)} title={f.title}>{f.line ? `${f.line}/` : ''}{f.id}</a></Fragment>)}</span> : <span className="plan-aside"> · no item names it</span>}
               </li>
             ))}

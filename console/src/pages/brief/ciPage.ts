@@ -2,6 +2,7 @@ import { type Evaluation, type Read, type Reading, NOT_MEASURED, pct, plainReaso
 import { type CiTarget, type GlanceMeasure, WORSE_ROWS, before, changeLine, ciGlance, pts, shortPipeline, signedSeconds as signed, span, stepName } from './ciGlance'
 import { CI_BLOCKS, CI_SECTIONS, type BriefSpec, type CiSectionId } from './briefSpec'
 import { type Reach, behindOf, waitText } from './reachBlock'
+import { CT_DAY } from './briefKit'
 
 /*
  * The CI page: the five ci-* blocks drawn as six named sections (At a glance, Got worse, Pipelines, By day, Merge flow,
@@ -88,7 +89,6 @@ export function ciSeriesDays(days: number): number {
 }
 
 const DAY_MS = 86_400_000
-const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const CT_WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short' })
 const CT_MD = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'numeric', day: 'numeric' })
 

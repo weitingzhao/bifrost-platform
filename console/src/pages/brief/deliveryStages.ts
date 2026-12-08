@@ -2,6 +2,7 @@ import type { Read } from './briefCells'
 import { commitsByWork, type Lineage, type LineageCommit, LINEAGE_PATH } from './liveActivity'
 import type { LedgerEntry } from './lineBlocks'
 import { type CommitEvidence, NOTE_NO_RELEASE, NOTE_STEP_NOT_READ } from './stuckStage'
+import { CT_DAY } from './briefKit'
 
 /*
  * How far a plan's work got through the release stages, and when each commit passed them (LANE-FACE2-STAGES).
@@ -123,7 +124,6 @@ const median = (xs: number[]) => {
 }
 
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })
-const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 /** A time on the clock, with its day when it is not today's (Chicago). */
 export function clockText(at: number, now: number): string {
   const day = CT_DAY.format(at)

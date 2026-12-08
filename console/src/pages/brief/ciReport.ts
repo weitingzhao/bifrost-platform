@@ -4,12 +4,14 @@ import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
 import { CARD_STATES, type CardChart, type CardException, type CardState, type CardSummary } from './cards/cardTypes'
 import { CI_LINE, type CiGlance, type FixedStep, type WorseStep, before, ciGlance, fixedSteps, span } from './ciGlance'
-import { type CiReportBlockId, ciMergesModel, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
+import { CI_REPORT_BLOCKS, CI_REPORT_READINGS, type CiReportBlockId, ciMergesModel, ciReportBlock, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
 import { behindOf, waitText } from './reachBlock'
 import { type BoardGroup, boardChart, boardRows } from './planCards'
 import { interfaceLine } from './capabilityBlocks'
+import { blockModule } from './blockModule'
+import { CT_DAY as DAY, clip } from './briefKit'
 
 /** Board rules 2 and 5 (planCards BOARD_RULES): groups ordered worst state first, and the big number in the colour of
  *  the worst group that has rows, done when none has. */
@@ -32,7 +34,6 @@ const worstOf = (gs: BoardGroup[]): CardState => byState(gs).find(g => g.rows.le
 
 export const CI_CARD_BLOCKS = defineBlocks('ci-conclusion', 'ci-issues', 'ci-stuck', 'ci-needs-owner')
 export type CiCardBlockId = (typeof CI_CARD_BLOCKS)[number]
-export const isCiCardBlock = (id: string): id is CiCardBlockId => (CI_CARD_BLOCKS as readonly string[]).includes(id)
 
 const GLANCE = ['ci_success_ratio', 'ci_run_p50_seconds', 'main_to_prod_p50_seconds', 'ci_queue_p50_seconds', 'ci_failures']
 export const CI_CARD_READINGS: Record<CiCardBlockId, string[]> = { 'ci-conclusion': GLANCE, 'ci-issues': GLANCE, 'ci-stuck': [], 'ci-needs-owner': [] }
@@ -46,9 +47,7 @@ const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const CONCLUSION_SEAT = '3-4-verify-release-ci'
 /** The conclusion format v1 (ADDING-A-BLOCK.md): at most three exceptions on the card. */
 const MAX_EXCEPTIONS = 3
-const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const count = (n: number) => Math.round(n).toLocaleString('en-US')
-const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 const page = (part: string) => `${CI_PAGE}&part=${part}`
 
 function card(id: CiCardBlockId | CiReportBlockId, spec: BriefSpec, now: number, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'state' | 'href'>): CardSummary {
@@ -320,3 +319,17 @@ function needsOwner(spec: BriefSpec, src: BriefSources, now: number): Block {
 
 /** The CI line's newest brief note, or why there is none (latestLineNote, the read the plan page uses). */
 export type CiNote = BriefNote | { missing: string }
+
+/** The CI line's summary cards (Brief spec 3b). */
+export const CI_CARD = blockModule({ ids: CI_CARD_BLOCKS, readings: CI_CARD_READINGS, build: ciCardBlock, card: true })
+
+/** The CI report's release blocks (ciRhythm.ts), each with the card its lineage works out (lineageCard, here). */
+export const CI_REPORT = blockModule({
+  ids: CI_REPORT_BLOCKS,
+  readings: CI_REPORT_READINGS,
+  build: (id, spec, src): Block => {
+    const b = ciReportBlock(id, spec, src.ciLineage, Date.now())
+    return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now(), src.evaluation.ok ? src.evaluation.data.window?.to : undefined) }
+  },
+  card: true,
+})

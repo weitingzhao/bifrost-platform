@@ -6,39 +6,24 @@
  */
 
 import { SERVICE_BLOCKS } from './servicesBlocks'
-import { LINE_BLOCKS } from './lineBlocks'
-import { CAPABILITY_BLOCKS, type CapabilityBlockId } from './capabilityBlocks'
-import { WIDGET_BLOCKS, type WidgetBlockId } from './widgetBlocks'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
 import { UI_BLOCKS, UI_PRESETS, type WidgetFamily } from './blockRegistry'
-import { STATION_BLOCKS, STATION_CARD_BLOCKS, type StationCardId } from './stationBlocks'
-import { OWED_BLOCKS, OWED_DUES, OWED_SOURCES, type OwedBlockId, type OwedDue, type OwedSource } from './owedBlocks'
-import { LAW_BLOCKS, type LawBlockId } from './lawBlocks'
-import { AUDIT_BLOCKS, AUDIT_STATES, type AuditBlockId, type AuditOrder, type AuditState } from './auditBlocks'
-import { CI_REPORT_BLOCKS, type CiReportBlockId } from './ciRhythm'
-import { CI_CARD_BLOCKS, type CiCardBlockId } from './ciReport'
-import { COMPUTE_BLOCKS, type ComputeBlockId } from './computeBlocks'
-import { FOUNDATION_BLOCKS, type FoundationBlockId } from './foundationBlocks'
-import { MAP_BLOCKS, type MapBlockId } from './mapBlocks'
-import { MAIL_BLOCKS, type MailBlockId } from './mailBlocks'
-import { APPROVALS_BLOCKS, type ApprovalsBlockId } from './approvalsBlocks'
+import { OWED_DUES, OWED_SOURCES, type OwedDue, type OwedSource } from './owedBlocks'
+import { AUDIT_STATES, type AuditOrder, type AuditState } from './auditBlocks'
+import { CI_BLOCKS } from './ciBlocks'
+import { type BlockId, type OwnCardId, isBlockId, isOwnCard } from './blockModules'
 
-export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
-export type CiBlockId = (typeof CI_BLOCKS)[number]
+export { CI_BLOCKS, type CiBlockId } from './ciBlocks'
+export { BLOCKS, type BlockId } from './blockModules'
 /** The CI page's sections, in its order, when the address names all five CI blocks: part= may keep some of them. */
 export const CI_SECTIONS = ['glance', 'worse', 'pipelines', 'trend', 'flow', 'failures'] as const
 export type CiSectionId = (typeof CI_SECTIONS)[number]
 /* The CI report's release blocks (ci-rhythm, ci-merges) are their own list (ciRhythm.ts CI_REPORT_BLOCKS), only when
  * named: the CI page is the five above exactly (isCiPage). */
-/** Blocks about the brief itself, only when named. */
-export const BRIEF_BLOCKS = ['brief-use'] as const
-/** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...CI_REPORT_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS, ...LAW_BLOCKS, ...CI_CARD_BLOCKS, ...COMPUTE_BLOCKS, ...MAP_BLOCKS, ...CAPABILITY_BLOCKS, ...MAIL_BLOCKS, ...FOUNDATION_BLOCKS, ...WIDGET_BLOCKS, ...APPROVALS_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
-export type BlockId = (typeof BLOCKS)[number]
 
 export const BRIEF_HASH = 'brief'
 export const DEFAULT_DAYS = 7
@@ -53,9 +38,9 @@ export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
 const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
-const isStationCard = (id: string): id is StationCardId | CiCardBlockId | CiReportBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId | CapabilityBlockId | WidgetBlockId | ApprovalsBlockId => (APPROVALS_BLOCKS as readonly string[]).includes(id) || (FOUNDATION_BLOCKS as readonly string[]).includes(id) || (WIDGET_BLOCKS as readonly string[]).includes(id) || (CAPABILITY_BLOCKS as readonly string[]).includes(id) || (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id) || (LAW_BLOCKS as readonly string[]).includes(id) || (CI_REPORT_BLOCKS as readonly string[]).includes(id) || (CI_CARD_BLOCKS as readonly string[]).includes(id) || (COMPUTE_BLOCKS as readonly string[]).includes(id) || (MAP_BLOCKS as readonly string[]).includes(id) || (MAIL_BLOCKS as readonly string[]).includes(id)
+const isStationCard = isOwnCard
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
-export type CardBlockId = PlanCardId | StationCardId | OwedBlockId | AuditBlockId | LawBlockId | CiReportBlockId | CiCardBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId | WidgetBlockId | ApprovalsBlockId
+export type CardBlockId = PlanCardId | OwnCardId
 export const isCardBlock = (id: string): id is CardBlockId => isPlanCard(id) || isStationCard(id)
 /** A card on the page: a block with a summary form, or any other block drawn in the frame's default S face (b=<id>@S). */
 export type CardId = CardBlockId | BlockId
@@ -63,7 +48,7 @@ const FAMILY_OF = new Map(UI_BLOCKS.map(b => [b.id, b.families] as const))
 /** The sections drawn inside a page (CI report, line-plan): the blocks and part= of the url each is registered with. */
 const SECTION_AT = new Map(UI_BLOCKS.flatMap(b => {
   const m = /^#brief\?(.*)$/.exec(b.url)
-  if (!m || (BLOCKS as readonly string[]).includes(b.id) || isPlanCard(b.id)) return []
+  if (!m || isBlockId(b.id) || isPlanCard(b.id)) return []
   const u = new URLSearchParams(m[1])
   const blocks = (u.get('b') ?? '').split(',').filter(Boolean)
   const part = u.get('part')
@@ -198,7 +183,7 @@ export function parseBriefHash(hash: string): BriefSpec {
       // A preset with plain: S draws its blocks that work out no summary in the frame's default S face; others leave them out.
       for (const b of p.blocks) {
         if (cards.includes(b as CardId)) continue
-        if (isCardBlock(b) || (p.plain === 'S' && (BLOCKS as readonly string[]).includes(b))) cards.push(b as CardId)
+        if (isCardBlock(b) || (p.plain === 'S' && isBlockId(b))) cards.push(b as CardId)
         else ignored++
       }
     } else ignored++
@@ -233,7 +218,7 @@ export function parseBriefHash(hash: string): BriefSpec {
         if (plan[2] || summaryAll) asCard(card, plan[2]); else if (!full.includes(card)) full.push(card)
       } else if (own && isStationCard(own[1])) {
         asCard(own[1], own[2])
-      } else if (own && (BLOCKS as readonly string[]).includes(own[1])) {
+      } else if (own && isBlockId(own[1])) {
         // A block with no summary form: S is the frame's default face, XL its table; it has no M or L face yet.
         const b = own[1] as BlockId
         if (own[2] === 'XL') { if (!blocks.includes(b)) blocks.push(b) } else if (own[2] === 's' || own[2] === 'S') asCard(b, undefined)
@@ -244,7 +229,7 @@ export function parseBriefHash(hash: string): BriefSpec {
         const section = note[2]
         if (section && (blocks.at(-1) !== 'line-plan' || !(PLAN_SECTIONS as readonly string[]).includes(section))) ignored++
         else if (!notes.some(n => n.id === note[1])) notes.push({ id: note[1], at: blocks.length, ...(section ? { section: section as PlanSectionId } : {}) })
-      } else if ((BLOCKS as readonly string[]).includes(id)) {
+      } else if (isBlockId(id)) {
         if (!blocks.includes(id as BlockId)) blocks.push(id as BlockId)
       } else if (id !== '') ignored++
     }

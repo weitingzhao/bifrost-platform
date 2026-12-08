@@ -2,6 +2,7 @@ import { defineBlocks } from './blockRegistry'
 import { type Block, type Cell, type Read, muted, plainReason } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { LineageGraphCommit, LineageRepoGraph, LineageResponse } from '@/api/lineage'
+import { CT_DAY } from './briefKit'
 
 /*
  * The CI report's release blocks (8-5-ci-brief, task m_01M97D44): ci-rhythm, how often each repository released to
@@ -13,7 +14,6 @@ import type { LineageGraphCommit, LineageRepoGraph, LineageResponse } from '@/ap
 
 export const CI_REPORT_BLOCKS = defineBlocks('ci-rhythm', 'ci-merges')
 export type CiReportBlockId = (typeof CI_REPORT_BLOCKS)[number]
-export const isCiReportBlock = (id: string): id is CiReportBlockId => (CI_REPORT_BLOCKS as readonly string[]).includes(id)
 export const CI_REPORT_READINGS: Record<CiReportBlockId, string[]> = { 'ci-rhythm': [], 'ci-merges': [] }
 
 /** The engine's lineage read takes days up to 30 (days INT(30)). */
@@ -48,7 +48,6 @@ const HOUR = 3_600_000
 const DAY = 24 * HOUR
 const ms = (at: string | undefined) => (at ? Date.parse(at) : NaN)
 const CT_KEY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' })
-const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 
 /** A span as people say it: 45m, 3h 10m, 2d 4h. */
 export function spanText(d: number): string {

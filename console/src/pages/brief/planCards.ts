@@ -15,6 +15,7 @@ import type { PlanOrder } from './briefSpec'
 import type { Mark } from './cards/cardTypes'
 import { owedObservations } from './owedBlocks'
 import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, toneOf, waitHead } from './closeWords'
+import { CT_DAY as DAY_CT, clip } from './briefKit'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
@@ -67,8 +68,6 @@ const NOW_KEY: Record<string, CardState> = { 'you': 'you', 'idle': 'idle', 'wait
 export type ItemRow = { id: string; title: string; key: CardState; other: string | null; aside: string; agoMin: number; overdue: boolean; item: PlanItem | null; /** Another line's item: what it waits on, as the round's includes say it. */ why?: string | null }
 
 const hoursText = (min: number) => (min >= 1440 ? `${Math.round(min / 1440)} d` : min >= 60 ? `${Math.round(min / 60)} h` : `${Math.max(1, Math.round(min))} min`)
-const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
-const DAY_CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const TIME_CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const dayCT = (iso: string) => DAY_CT.format(new Date(iso))
 

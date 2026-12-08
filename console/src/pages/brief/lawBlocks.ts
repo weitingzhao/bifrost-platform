@@ -13,10 +13,11 @@ import { muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import { interfaceLine } from './capabilityBlocks'
 import type { CardException, CardSummary, CardTable, ChartPart } from './cards/cardTypes'
+import { blockModule } from './blockModule'
+import { CT_DAY as DAY, clip } from './briefKit'
 
 export const LAW_BLOCKS = defineBlocks('law-conclusion', 'law-issues')
 export type LawBlockId = (typeof LAW_BLOCKS)[number]
-export const isLawBlock = (id: string): id is LawBlockId => (LAW_BLOCKS as readonly string[]).includes(id)
 export const LAW_READINGS: Record<LawBlockId, string[]> = { 'law-conclusion': [], 'law-issues': [] }
 /** The legislation line's seat: law-conclusion's Interface line (conclusion format v1). */
 export const LAW_SEAT = UI_BLOCKS.find(b => b.id === 'law-conclusion')?.line ?? ''
@@ -31,9 +32,7 @@ export function issuesOf(body: unknown): IssuesRead {
 }
 
 const NOT_SERVED = ['whether the line named has it on its board (no read links an issue to a ledger item)', 'what the Owner said that no issue cites']
-const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const day = (iso: string) => DAY.format(new Date(iso))
-const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 
 export function lawBlock(id: LawBlockId, _spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
@@ -91,3 +90,6 @@ export function lawBlock(id: LawBlockId, _spec: BriefSpec, src: BriefSources, no
     }),
   }
 }
+
+/** The law blocks (Brief spec 3b). */
+export const LAW = blockModule({ ids: LAW_BLOCKS, readings: LAW_READINGS, build: lawBlock, card: true })

@@ -1,11 +1,11 @@
 import { type Block, type BlockFigure, type Cell, type Read, muted } from './briefCells'
 import { defineBlocks } from './blockRegistry'
 import type { CardException, CardSummary } from './cards/cardTypes'
+import { blockModule, noReadings } from './blockModule'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 export const CAPABILITY_BLOCKS = defineBlocks('line-capabilities')
 export type CapabilityBlockId = (typeof CAPABILITY_BLOCKS)[number]
-export const isCapabilityBlock = (id: string): id is CapabilityBlockId => (CAPABILITY_BLOCKS as readonly string[]).includes(id)
 
 /*
  * line-capabilities: what each line opens to others, all lines or one (line=<seat id>): its domains' routes, MCP tools,
@@ -613,3 +613,6 @@ export function interfaceLine(read: Read<Capabilities> | undefined, seat: string
   if (!l) return { text: `Interface: ${seat} is not a line on the map`, href }
   return { text: `Interface: ${l.counts.routes} routes · ${l.counts.tools} MCP tools · ${l.counts.actions} actions · ${flaggedText(l)} flagged`, href }
 }
+
+/** A line's capabilities (Brief spec 3b): scope= names the line, else line=. */
+export const CAPABILITY = blockModule({ ids: CAPABILITY_BLOCKS, readings: noReadings(CAPABILITY_BLOCKS), build: (_id, spec, src) => lineCapabilitiesBlock(src.capabilities, spec.scope ?? spec.line, Date.now(), src.capRefs), card: true })

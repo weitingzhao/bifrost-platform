@@ -1,9 +1,10 @@
 import { type Block, type Cell, type Read, muted } from './briefCells'
 import { agoText } from './lineBlocks'
 import { defineBlocks } from './blockRegistry'
+import { blockModule, noReadings } from './blockModule'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('line-alive')
+export const LINE_ALIVE_BLOCKS = defineBlocks('line-alive')
 
 /*
  * line-alive: is a line working, all lines or one (line=<seat id>). The map computes each seat's signs from the
@@ -170,3 +171,6 @@ export function headAgentOf(seat: HeadSeat | null, threads: { thread: string; ve
   const t = threads.find(x => x.thread === seat.harness!.thread && x.vendor === seat.harness!.vendor)
   return t ? { vendor: t.vendor, model: t.model ?? null, version: t.harness_version ?? null, effort: t.effort ?? null } : { vendor: seat.harness.vendor, model: null, version: null, effort: null }
 }
+
+/** Whether a line's sessions are alive (Brief spec 3b). */
+export const LINE_ALIVE = blockModule({ ids: LINE_ALIVE_BLOCKS, readings: noReadings(LINE_ALIVE_BLOCKS), build: (_id, spec, src) => lineAliveBlock(src.workforce, spec.line), card: false })

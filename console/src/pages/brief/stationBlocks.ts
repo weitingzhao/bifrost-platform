@@ -18,15 +18,15 @@ import type { UnheardThread } from './teamIdle'
 import { peopleOf, unnamed } from './liveActivity'
 import { MISSING, byRule, currentSummary, missesSummary } from './servicesBlocks'
 import { interfaceLine } from './capabilityBlocks'
+import { blockModule } from './blockModule'
+import { CT_DAY as DAY_CT, clip } from './briefKit'
 
 export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'station-law-text')
 export type StationBlockId = (typeof STATION_BLOCKS)[number]
 /** The services blocks the station's page shows in their summary form. */
 export const STATION_SERVICE_CARDS = ['services', 'services-current', 'services-reach', 'services-guard', 'services-gaps', 'services-tools', 'services-skills', 'services-hooks', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines'] as const
 export type StationCardId = StationBlockId | (typeof STATION_SERVICE_CARDS)[number]
-export const STATION_CARD_BLOCKS: readonly StationCardId[] = [...STATION_BLOCKS, ...STATION_SERVICE_CARDS]
 
-export const isStationBlock = (id: string): id is StationBlockId => (STATION_BLOCKS as readonly string[]).includes(id)
 
 /** The seat whose desk this is: the line the block registry's station preset opens (ui-blocks.json presets), not an id
  *  written here (S16, LANE-NO-HARDCODE). */
@@ -67,7 +67,6 @@ export function stationAsksOf(body: unknown): StationAsks {
   return asks
 }
 
-const DAY_CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 
 /** A task to the station still waiting for someone: not yet delivered nor closed. */
 const OPEN = new Set(['queued', 'claimed', 'read'])
@@ -84,7 +83,6 @@ const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', 
 const bare = (t: string) => t.replace(/^thread:/, '')
 const minutes = (from: string, now: number) => Math.max(0, Math.round((now - Date.parse(from)) / 60_000))
 const waitText = (min: number) => (min >= 1440 ? `${Math.round(min / 60)} h` : min >= 120 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
-const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 
 export type StationCtx = { spec: BriefSpec; src: BriefSources; now: number; href: (id: StationCardId) => string }
 
@@ -712,3 +710,6 @@ function servicesCard(b: Block, spec: BriefSpec, c: StationCtx): CardSummary {
     href: c.href(id),
   })
 }
+
+/** The station blocks (Brief spec 3b). */
+export const STATION = blockModule({ ids: STATION_BLOCKS, readings: STATION_READINGS, build: stationBlock, card: true })

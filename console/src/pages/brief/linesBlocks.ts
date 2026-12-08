@@ -1,13 +1,14 @@
 import type { LedgerStructure } from './waitGraph'
 import { type Block, type Cell, type Read, type SeatEntry, muted } from './briefCells'
 import { agoText } from './lineBlocks'
-import { type OwnerAsksRead, askerSession, awaitsDecision } from './ownerBlocks'
+import { type OwnerAsksRead, askerSession, awaitsDecision, ownerAsksOf } from './ownerBlocks'
 import { type LedgerDay, type Rollup, barOf, barText, daysOf, daysText } from './planView'
 import { defineBlocks } from './blockRegistry'
 import type { Acceptance } from './auditBlocks'
+import { blockModule, noReadings } from './blockModule'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('lines-plan')
+export const LINES_PLAN_BLOCKS = defineBlocks('lines-plan')
 
 /*
  * lines-plan: every line's progress on one page (the progress-page standard's overview), from the ledger's all-lines
@@ -97,3 +98,6 @@ export function linesPlanBlock(read: Read<LedgerLines> | undefined, asks: OwnerA
     ],
   }
 }
+
+/** Every line's plan on one page (Brief spec 3b). */
+export const LINES_PLAN = blockModule({ ids: LINES_PLAN_BLOCKS, readings: noReadings(LINES_PLAN_BLOCKS), build: (_id, _spec, src) => linesPlanBlock(src.ledgerLines, ownerAsksOf(src), src.seats), card: false })

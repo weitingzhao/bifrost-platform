@@ -1,9 +1,11 @@
-import { type Block, type Cell, type Read, type SeatEntry, muted } from './briefCells'
+import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted } from './briefCells'
 import { agoText } from './lineBlocks'
 import { defineBlocks } from './blockRegistry'
+import { blockModule, noReadings } from './blockModule'
+import { clip } from './briefKit'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('needs-owner')
+export const NEEDS_OWNER_BLOCKS = defineBlocks('needs-owner')
 
 /*
  * needs-owner: what waits on the Owner now, all lines or one (line=<seat id>). Two lists, read as the shell's Needs
@@ -47,6 +49,9 @@ export type OwnerQuestion = {
 
 export type OwnerAsksRead = { requests?: Read<OwnerRequest[]>; questions?: Read<OwnerQuestion[]> }
 
+/** The Owner's cards and questions as the reads hold them, only those that were read. */
+export const ownerAsksOf = (src: Pick<BriefSources, 'ownerRequests' | 'ownerQuestions'>): OwnerAsksRead => ({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) })
+
 export const REQUESTS_PATH = '/api/v1/approvals?status=pending'
 export const QUESTIONS_PATH = '/api/v1/questions?status=open'
 
@@ -70,7 +75,6 @@ export function awaitsDecision(r: OwnerRequest, now: number): boolean {
 }
 
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-const clip = (t: string, n = 90) => { const c = [...t]; return c.length > n ? `${c.slice(0, n - 1).join('')}…` : t }
 const session = (thread: string | undefined) => (thread ?? '').replace(/^thread:/, '')
 
 /**
@@ -122,7 +126,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
     ...requests.map(r => ({
       at: r.created_at,
       cells: [
-        { text: clip(r.summary || r.action), sub: `request #${r.number ?? '?'}${r.env ? ` · ${r.env}` : ''}`, title: [r.action, r.tier ? `tier ${r.tier}` : '', r.owner_class ? `class ${r.owner_class}` : '', r.track === 'law' ? 'a change of law' : ''].filter(Boolean).join(' · ') || 'awaits your decision' },
+        { text: clip(r.summary || r.action, 90), sub: `request #${r.number ?? '?'}${r.env ? ` · ${r.env}` : ''}`, title: [r.action, r.tier ? `tier ${r.tier}` : '', r.owner_class ? `class ${r.owner_class}` : '', r.track === 'law' ? 'a change of law' : ''].filter(Boolean).join(' · ') || 'awaits your decision' },
         who(r),
         { text: agoText(r.created_at, now), sub: `${CT_TIME.format(new Date(r.created_at))}` },
         untilCell(r.expires_at, now),
@@ -131,7 +135,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
     ...questions.map(q => ({
       at: q.created_at,
       cells: [
-        { text: clip(q.title), sub: `question #${q.number}`, title: [q.owner_duty ? `duty: ${q.owner_duty}` : '', q.urgency ? `urgency: ${q.urgency}` : ''].filter(Boolean).join(' · ') || 'waits for your answer' },
+        { text: clip(q.title, 90), sub: `question #${q.number}`, title: [q.owner_duty ? `duty: ${q.owner_duty}` : '', q.urgency ? `urgency: ${q.urgency}` : ''].filter(Boolean).join(' · ') || 'waits for your answer' },
         who(q),
         { text: agoText(q.created_at, now), sub: `${CT_TIME.format(new Date(q.created_at))}` },
         untilCell(q.expires_at, now),
@@ -155,3 +159,6 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
     ],
   }
 }
+
+/** What waits on the Owner (Brief spec 3b), one line's with line=. */
+export const NEEDS_OWNER = blockModule({ ids: NEEDS_OWNER_BLOCKS, readings: noReadings(NEEDS_OWNER_BLOCKS), build: (_id, spec, src) => needsOwnerBlock(ownerAsksOf(src), src.seats, spec.line), card: false })

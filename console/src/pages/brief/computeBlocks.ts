@@ -17,6 +17,7 @@ import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, REA
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, ChartPart } from './cards/cardTypes'
 import { interfaceLine } from './capabilityBlocks'
+import { blockModule } from './blockModule'
 
 export const COMPUTE_BLOCKS = defineBlocks('compute-conclusion')
 export type ComputeBlockId = (typeof COMPUTE_BLOCKS)[number]
@@ -172,3 +173,6 @@ function computeCard(id: ComputeBlockId, c: Conclusion, now: number, iface: stri
     ...(unmeasured.length ? { notMeasured: unmeasured } : {}),
   }
 }
+
+/** The compute block (Brief spec 3b). */
+export const COMPUTE = blockModule({ ids: COMPUTE_BLOCKS, readings: COMPUTE_READINGS, build: computeBlock, card: true })

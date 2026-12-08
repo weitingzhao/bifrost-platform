@@ -1,0 +1,52 @@
+import type { Block, BriefSources } from './briefCells'
+import type { BriefSpec } from './briefSpec'
+import type { BlockModule } from './blockModule'
+import { SERVICES } from './servicesBlocks'
+import { CI } from './ciBlocks'
+import { CI_CARD, CI_REPORT } from './ciReport'
+import { LINES_PLAN } from './linesBlocks'
+import { LINE_PLAN } from './lineBlocks'
+import { NEEDS_OWNER } from './ownerBlocks'
+import { LINE_ALIVE } from './aliveBlocks'
+import { BRIEF_USE } from './useBlock'
+import { STATION } from './stationBlocks'
+import { OWED } from './owedBlocks'
+import { AUDIT } from './auditBlocks'
+import { LAW } from './lawBlocks'
+import { COMPUTE } from './computeBlocks'
+import { MAP } from './mapBlocks'
+import { CAPABILITY } from './capabilityBlocks'
+import { MAIL } from './mailBlocks'
+import { FOUNDATION } from './foundationBlocks'
+import { WIDGET } from './widgetBlocks'
+import { APPROVALS } from './approvalsBlocks'
+
+/*
+ * The table of block modules (Brief spec 3b): the one place the framework learns which blocks there are. The ids,
+ * the card blocks, the readings and the builder all come from here, and so do their types. A block added to a module
+ * touches only its own file and ui-blocks.json; a new block file adds its module to this list.
+ */
+export const MODULES = [SERVICES, CI, CI_REPORT, LINES_PLAN, LINE_PLAN, NEEDS_OWNER, LINE_ALIVE, BRIEF_USE, STATION, OWED, AUDIT, LAW, CI_CARD, COMPUTE, MAP, CAPABILITY, MAIL, FOUNDATION, WIDGET, APPROVALS] as const
+
+type Module = (typeof MODULES)[number]
+type IdsOf<M> = M extends { ids: readonly (infer I)[] } ? I : never
+
+export type BlockId = IdsOf<Module>
+/** A block that works its own summary form (card) out. */
+export type OwnCardId = IdsOf<Extract<Module, { card: true }>>
+
+/** The blocks there are, in the order the page shows them when the address does not say. */
+export const BLOCKS: readonly BlockId[] = MODULES.flatMap(m => m.ids as readonly BlockId[])
+
+const MODULE_OF = new Map<string, BlockModule>(MODULES.flatMap(m => m.ids.map(id => [id, m as unknown as BlockModule] as const)))
+
+export const isBlockId = (id: string): id is BlockId => MODULE_OF.has(id)
+export const isOwnCard = (id: string): id is OwnCardId => MODULE_OF.get(id)?.card === true
+
+/** The evaluation reading names each block reads. */
+export const READINGS_FOR = Object.fromEntries(MODULES.flatMap(m => Object.entries(m.readings))) as Record<BlockId, readonly string[]>
+
+/** The block its module builds. */
+export function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
+  return MODULE_OF.get(id)!.build(id, spec, src)
+}

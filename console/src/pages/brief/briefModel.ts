@@ -1,71 +1,20 @@
-import { linesPlanBlock } from './linesBlocks'
-import { type Block, type BriefSources, type Evaluation, NOT_MEASURED, NOT_READ_HERE, deltaText, plainReason, prevText, rowsOf, valueText } from './briefCells'
-import type { BlockId, BriefSpec, CiBlockId } from './briefSpec'
-import { SERVICE_READINGS, TWO_WINDOW_READINGS, isServiceBlock, serviceBlock } from './servicesBlocks'
+import { type Block, type BriefSources, type Evaluation, NOT_MEASURED, NOT_READ_HERE, plainReason } from './briefCells'
+import type { BriefSpec } from './briefSpec'
+import { TWO_WINDOW_READINGS } from './servicesBlocks'
 import { drawn } from './briefViews'
-import { linePlanBlock } from './lineBlocks'
-import { needsOwnerBlock } from './ownerBlocks'
-import { lineAliveBlock } from './aliveBlocks'
-import { FOUNDATION_READINGS, foundationBlock, isFoundationBlock } from './foundationBlocks'
-import { lineCapabilitiesBlock } from './capabilityBlocks'
-import { WIDGET_READINGS, isWidgetBlock, widgetBlock } from './widgetBlocks'
 import { conclusionLine } from './conclusionFormat'
-import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
-import { defineBlocks } from './blockRegistry'
-import { STATION_READINGS, isStationBlock, serviceCard, stationBlock } from './stationBlocks'
-import { OWED_READINGS, isOwedBlock, owedBlock } from './owedBlocks'
-import { AUDIT_READINGS, auditBlock, isAuditBlock } from './auditBlocks'
-import { LAW_READINGS, isLawBlock, lawBlock } from './lawBlocks'
-import { CI_REPORT_READINGS, ciReportBlock, isCiReportBlock } from './ciRhythm'
-import type { LinePlanView } from './planView'
-import { CI_LINE, WORSE_ROWS, ciGlance, shortPipeline, stepName } from './ciGlance'
-import { CI_CARD_READINGS, ciCardBlock, isCiCardBlock, lineageCard } from './ciReport'
-import { COMPUTE_READINGS, computeBlock, isComputeBlock } from './computeBlocks'
-import { isMailBlock, mailBlock } from './mailBlocks'
-import { APPROVALS_READINGS, approvalsBlock, isApprovalsBlock } from './approvalsBlocks'
-import { MAP_READINGS, isMapBlock, mapBlock } from './mapBlocks'
-import { interfaceLine } from './capabilityBlocks'
-
-/** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures')
+import { serviceCard } from './stationBlocks'
+import { shortPipeline } from './ciGlance'
+import { type BlockId, READINGS_FOR, buildBlock } from './blockModules'
 
 export * from './briefCells'
+export { READINGS_FOR } from './blockModules'
 
 /*
- * The brief's blocks, built from what the system answered: the services blocks (servicesBlocks) and the CI blocks
- * here. A read that failed is that block's reason; a reading the readout has no value for says "not measured" (LAW-8).
+ * The brief's blocks, built from what the system answered: each block file's module builds its blocks (blockModules.ts),
+ * and this file adds what every block carries (notes, definitions, the line's note) and the agent's text face. A read
+ * that failed is that block's reason; a reading the readout has no value for says "not measured" (LAW-8).
  */
-
-export const READINGS_FOR: Record<BlockId, string[]> = {
-  ...SERVICE_READINGS,
-  ...STATION_READINGS,
-  ...OWED_READINGS,
-  ...AUDIT_READINGS,
-  ...LAW_READINGS,
-  ...CI_REPORT_READINGS,
-  ...CI_CARD_READINGS,
-  ...COMPUTE_READINGS,
-  ...APPROVALS_READINGS,
-  'bus-conclusion': [],
-  'mail-backlog': [],
-  'mail-asks': [],
-  'bus-traffic': [],
-  ...MAP_READINGS,
-  'lines-plan': [],
-  'line-plan': [],
-  'needs-owner': [],
-  'line-alive': [],
-  'foundation-conclusion': FOUNDATION_READINGS,
-  'foundation-walls': [],
-  'line-capabilities': [],
-  ...WIDGET_READINGS,
-  'brief-use': BRIEF_USE_READINGS,
-  'ci-runs': ['ci_success_ratio'],
-  'ci-duration': ['ci_run_p50_seconds'],
-  'ci-queue': ['ci_queue_p50_seconds'],
-  'ci-failures': ['ci_failures'],
-  'ci-highlights': ['ci_success_ratio', 'ci_run_p50_seconds', 'main_to_prod_p50_seconds', 'ci_queue_p50_seconds', 'ci_failures'],
-}
 
 /** The reading names a recipe needs, in one read. */
 export function readingNames(blocks: readonly BlockId[]): string[] {
@@ -81,87 +30,8 @@ export function twoWindowNames(blocks: readonly BlockId[]): string[] {
 
 export { shortPipeline, stepName } from './ciGlance'
 
-function inScope(label: string | undefined, spec: BriefSpec): boolean {
-  return spec.pipeline == null || shortPipeline(label) === spec.pipeline
-}
-
-/** The rows whose change is for the worse, as "name change". */
-function worseLead(rows: Block['rows']): string | undefined {
-  const worse = rows.filter(r => r.at(-1)?.tone === 'down').map(r => `${r[0].text} ${r.at(-1)!.text}`)
-  return worse.length ? `Worse than before: ${worse.join(', ')}` : undefined
-}
-
-function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec, sources?: BriefSources): Block {
-  const src = 'evaluation readings, the window before beside each'
-  const none = (what: string) => (spec.pipeline ? 'no reading for this pipeline in the window' : what)
-  if (id === 'ci-highlights') return highlightsBlock(ev, spec, sources)
-  if (id === 'ci-runs') {
-    const rs = rowsOf(ev, 'ci_success_ratio').filter(r => inScope(r.labels?.pipeline, spec))
-    return {
-      id, title: 'CI runs and success', columns: ['Pipeline', 'Runs', 'Success', 'Before', 'Change'], source: src,
-      rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: String(r.samples ?? 0) }, valueText(r), prevText(r), deltaText(r, false)]),
-      ...(rs.length ? {} : { empty: none('no CI run finished in the window') }),
-    }
-  }
-  if (id === 'ci-duration') {
-    const rs = rowsOf(ev, 'ci_run_p50_seconds').filter(r => inScope(r.labels?.pipeline, spec))
-    return {
-      id, title: 'CI run time (median)', columns: ['Pipeline', 'Median', 'Before', 'Change'], source: src,
-      rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, valueText(r), prevText(r), deltaText(r, true)]),
-      ...(rs.length ? {} : { empty: none('no CI run finished in the window') }),
-    }
-  }
-  if (id === 'ci-queue') {
-    const rs = rowsOf(ev, 'ci_queue_p50_seconds').filter(r => inScope(r.labels?.run_prefix, spec))
-    return {
-      id, title: 'CI queue before start (median)', columns: ['Runs', 'Median wait', 'Before', 'Change'], source: src,
-      rows: rs.map(r => [{ text: shortPipeline(r.labels?.run_prefix) }, valueText(r), prevText(r), deltaText(r, true)]),
-      ...(rs.length ? {} : { empty: none('no queue reading in the window') }),
-    }
-  }
-  const rs = rowsOf(ev, 'ci_failures').filter(r => inScope(r.labels?.pipeline, spec)).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
-  return {
-    id, title: 'Where CI fails', columns: ['Pipeline', 'Failed step', 'Runs', 'Before'], source: src,
-    // "PIPELINE" holds its heading at 26%; the step takes 43% and folds a long test name inside a word only when it must.
-    cols: [{ width: '26%' }, { width: '43%', role: 'wrap', wrap: 'word' }],
-    rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: stepName(r.labels?.failed_task), ...(r.labels?.failed_task?.startsWith('reason:') ? { title: r.labels.failed_task } : {}) }, valueText(r), prevText(r)]),
-    ...(rs.length ? {} : { empty: none('no failed CI run in the window') }),
-  }
-}
-
 /** The longest second line of a cell the text face keeps beside its value. */
 const SUB_IN_TEXT = 24
-
-/**
- * "Is anything wrong with CI": the CI page's At a glance and Got worse as rows (ciGlance, the page's own algorithm),
- * so this text face and the page say the same numbers in the same order: Success, Run time, Main → PROD, Failed runs
- * (and Queue when it has a value), each with the window before, the change and the CI line's target; then the steps
- * whose failed runs rose, the most added first, their tests that rose under them as a note.
- */
-function highlightsBlock(ev: Evaluation, spec: BriefSpec, src?: BriefSources): Block {
-  const g = ciGlance(ev, spec, src?.ciTargets)
-  const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Change', 'Target'], cols: [{ width: '52%', wrap: 'word' as const }], source: `evaluation readings, each against the window before; targets: the CI line's standards (GET /api/v1/agentrt/ledger/lines/${CI_LINE})` }
-  const rows: Block['rows'] = g.measures.map(m => [
-    { text: m.label, sub: m.where },
-    m.text == null ? { text: NOT_MEASURED, tone: 'muted' as const, ...(m.why ? { title: m.why } : {}) } : { text: m.text },
-    { text: m.before },
-    m.change ? { text: m.change.text, ...(m.change.worse ? { tone: 'down' as const } : {}) } : { text: '–', title: 'no window before to compare' },
-    m.target ? { text: `${m.target.text} ${m.value == null ? '' : m.target.missed ? 'missed' : 'met'}`.trim(), ...(m.target.missed ? { tone: 'down' as const } : {}) } : { text: '–', title: 'no target set' },
-  ])
-  const shown = g.worse.slice(0, WORSE_ROWS)
-  for (const w of shown)
-    rows.push([{ text: `${w.where} · ${w.name}`, sub: 'Failed runs' }, { text: w.now.toLocaleString('en-US') }, { text: w.before == null ? '–' : w.before.toLocaleString('en-US') }, { text: `+${w.added.toLocaleString('en-US')}`, tone: 'down' as const, sub: w.before ? `+${Math.round((w.added / w.before) * 100)}%` : 'new' }, { text: '–', title: 'no target set' }])
-  const tests = shown.filter(w => w.tests.length).map(w => `${w.where} · ${w.name}: ${w.tests.map(t => `${t.name} +${t.added}`).join(', ')}`)
-  const notes = [
-    ...(g.headline.detail ? [g.headline.detail] : []),
-    ...(g.worse.length > shown.length ? [`${g.worse.length - shown.length} more steps failed more; Where CI fails lists every row.`] : []),
-    ...tests.map(t => `tests that rose under ${t}`),
-    'Got worse: steps whose failed runs rose, by failed runs added, a step\'s tests counted under it.',
-    'Targets: the CI line\'s standards on these readings, judged on this window\'s value; no threshold on a change is set, so only a missed target makes the headline yellow.',
-    ...(g.targetsWhy ? [g.targetsWhy] : []),
-  ]
-  return { ...base, lead: `${g.headline.strong}${g.headline.rest}`, rows, notes }
-}
 
 /** The short name of the chosen pipeline as the readings name it, or null when no reading has it (never the address's text). */
 export function knownPipeline(ev: Evaluation | undefined, pipeline: string | null): string | null {
@@ -228,59 +98,6 @@ export function withDefinitions(b: Block, src: BriefSources): Block {
   return { ...b, source: `${b.source} · ${defs}` }
 }
 
-/** The line's plan block as line-plan draws it; the owed page reads its observations from the same view. */
-// The two owed blocks read the same view; it is worked out once per set of reads (LAW-7).
-const planBySources = new WeakMap<BriefSources, Block>()
-function linePlanOf(spec: BriefSpec, src: BriefSources): Block {
-  const kept = planBySources.get(src)
-  if (kept && kept.plan?.kind === 'line' && kept.plan.line === spec.line) return kept
-  const b = linePlanBuilt(spec, src)
-  planBySources.set(src, b)
-  return b
-}
-function linePlanBuilt(spec: BriefSpec, src: BriefSources): Block {
-  const b = linePlanFrom(spec, src)
-  // plan-conclusion is worked out from this block's view, not from the reads: the Interface line rides on the view.
-  return b.plan?.kind === 'line' && spec.line ? { ...b, plan: { ...b.plan, iface: interfaceLine(src.capabilities, spec.line).text } } : b
-}
-
-function linePlanFrom(spec: BriefSpec, src: BriefSources): Block {
-  const seat = spec.line && src.seats?.ok ? src.seats.data.find(e => e.seat === spec.line) : undefined
-  return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}), ...(src.lineNote ? { note: src.lineNote } : {}), ...(src.sessionManifests ? { sessions: src.sessionManifests } : {}), ...(src.lineage ? { lineage: src.lineage } : {}), ...(src.debt ? { debt: src.debt } : {}), ...(src.teamIdle ? { teamIdle: src.teamIdle } : {}), ...(src.unanswered ? { unanswered: src.unanswered } : {}), ...(src.workforce ? { workforce: src.workforce } : {}), ...(src.ledgerLines ? { lines: src.ledgerLines } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }), spec.part, spec.round)
-}
-
-function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
-  if (isServiceBlock(id)) return serviceBlock(id, spec, src)
-  if (isStationBlock(id)) return stationBlock(id, spec, src)
-  if (isAuditBlock(id)) return auditBlock(id, spec, src)
-  if (isLawBlock(id)) return lawBlock(id, spec, src)
-  if (isCiReportBlock(id)) {
-    const b = ciReportBlock(id, spec, src.ciLineage, Date.now())
-    return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now(), src.evaluation.ok ? src.evaluation.data.window?.to : undefined) }
-  }
-  if (isCiCardBlock(id)) return ciCardBlock(id, spec, src)
-  if (isComputeBlock(id)) return computeBlock(id, spec, src)
-  if (isMapBlock(id)) return mapBlock(id, spec, src)
-  if (isMailBlock(id)) return mailBlock(id, spec, src)
-  if (isApprovalsBlock(id)) return approvalsBlock(id, spec, src)
-  if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
-  if (id === 'line-plan') return linePlanBuilt(spec, src)
-  if (isFoundationBlock(id)) return foundationBlock(id, src)
-  if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
-  if (isWidgetBlock(id)) return widgetBlock(id, spec.line)
-  if (id === 'line-capabilities') return lineCapabilitiesBlock(src.capabilities, spec.scope ?? spec.line, Date.now(), src.capRefs)
-  if (id === 'brief-use') return briefUseBlock(src, spec.days)
-  if (id === 'lines-plan') return linesPlanBlock(src.ledgerLines, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats)
-  if (id === 'needs-owner') return needsOwnerBlock({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats, spec.line)
-  if (!src.evaluation.ok) {
-    const b = ciBlock(id, {}, spec)
-    const { text, raw } = plainReason(src.evaluation.reason)
-    return { ...b, rows: [], empty: `readings not read: ${text}`, ...(raw ? { details: [raw] } : {}) }
-  }
-  const b = ciBlock(id, src.evaluation.data, spec, src)
-  const lead = id === 'ci-failures' || id === 'ci-highlights' ? undefined : worseLead(b.rows)
-  return lead ? { ...b, lead } : b
-}
 
 export const DIGEST_ROWS = 12
 

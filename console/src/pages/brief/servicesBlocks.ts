@@ -2,9 +2,10 @@ import {
   type Block, type BriefSources, type Cell, type Evaluation, type HarnessManifest, type HookSet, type Reading, type SeatEntry, type SessionManifest,
   NOT_READ_HERE_WHY, muted, pct, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText,
 } from './briefCells'
-import type { BlockId, BriefSpec } from './briefSpec'
+import type { BriefSpec } from './briefSpec'
 import { reachBlock } from './reachBlock'
 import { defineBlocks } from './blockRegistry'
+import { blockModule } from './blockModule'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('services', 'services-current', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines', 'services-gaps')
@@ -40,7 +41,6 @@ export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
  *  which the compare read cannot show (ciGlance fixedSteps). */
 export const TWO_WINDOW_READINGS = ['mcp_tool_calls', 'agent_actions', 'skill_calls', 'guard_blocks', 'ci_failures']
 
-export const isServiceBlock = (id: BlockId): id is ServiceBlockId => (SERVICE_BLOCKS as readonly string[]).includes(id)
 
 /** Records this platform does not keep unless it is PROD. */
 const PROD_ONLY = new Set(['agent_actions', 'agent_actions_by_action', 'guard_blocks'])
@@ -726,3 +726,6 @@ function blockOf(id: ServiceBlockId, c: Ctx): Block {
     case 'services-gaps': return gapsBlock(c)
   }
 }
+
+/** The services blocks (Brief spec 3b): each works its card out from its table (serviceCard). */
+export const SERVICES = blockModule({ ids: SERVICE_BLOCKS, readings: SERVICE_READINGS, build: serviceBlock, card: true })

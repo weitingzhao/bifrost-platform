@@ -64,12 +64,17 @@ import { defineBlocks } from './blockRegistry'
 defineBlocks('compute-queue')
 ```
 
-这个文件只做一件事：**把已经算好的数排成块**。导出：
+这个文件只做一件事：**把已经算好的数排成块**。导出一个模块（类型在 `blockModule.ts`）：
 
-- `COMPUTE_BLOCKS`：本文件的块 id 列表（`as const`）；
-- `isComputeBlock(id)`：类型守卫；
-- `computeBlock(id, spec, read)`：返回 `Block`（表格形，供 `as=page` 的全量和 `as=text`），并在 `card` 里带上
-  `CardSummary`（卡片形）。同一个函数产出这两样，页面和文本版就说同样的数。
+```ts
+export const COMPUTE_BLOCKS = defineBlocks('compute-queue')
+export const COMPUTE = blockModule({ ids: COMPUTE_BLOCKS, readings: COMPUTE_READINGS, build: computeBlock, card: true })
+```
+
+- `readings`：每块要的 evaluation 读数名（不读的用 `noReadings(COMPUTE_BLOCKS)`）；
+- `build(id, spec, src)`：返回 `Block`（表格形，供 `as=page` 的全量和 `as=text`），`card: true` 的块在 `card` 里带上
+  `CardSummary`（卡片形）。同一个函数产出这两样，页面和文本版就说同样的数；
+- 芝加哥日期（`CT_DAY`）、截断（`clip`）、地址编码（`enc`）从 `briefKit.ts` 取，不在块文件里另抄一份。
 
 `CardSummary` 只填四格：`main`（大数和单位）、`say`（一句话）、`chart`（小图，从 `CardChart` 里挑形状）、
 `exceptions`/`groups`（行）。外框的东西（圆角、页头、问号、刷新时间、来源、空态、加载态、出错态）不要自己画。
@@ -77,21 +82,19 @@ defineBlocks('compute-queue')
 读不到时别拿 0 冒充：用 `briefCells.ts` 的 `NOT_MEASURED` / `NOT_READ_HERE` / `plainReason`，卡片 `state` 填
 `unmeasured`。
 
-### 3. 接进外壳（现在要碰的地方，以后会收拢）
+### 3. 接进外壳
 
-外壳还没收成「一处登记、两面共用」（标准第 3 条，ui-console 的活）。在那之前，新块要在这几处各加一行，
-照 ci-rhythm 那次（731e27069）抄：
+往已有的块文件里加块：只改块文件和 `ui-blocks.json`，框架从模块表（`blockModules.ts`）自己读到。
+新开一个块文件：在 `blockModules.ts` 的 `MODULES` 里加上它的模块（位置就是不点名时页面的顺序）。
 
-1. `briefSpec.ts`：把 `COMPUTE_BLOCKS` 加进 `BLOCKS`。
-2. `briefModel.ts`：`READINGS_FOR` 加上它要的读数名；`buildBlocks` 的分派里加 `if (isComputeBlock(id)) return computeBlock(…)`。
-3. 读的是新源（不是 evaluation readings）时还要：
-   - `briefCells.ts` 的 `BriefSources` 加一个字段；
-   - `briefText.ts` 的 `briefPlan` 标记它、`readBriefSources` 读它（Agent 的 `as=text` / `get_brief` 走这里）；
-   - `api/briefReads.ts` 加 `fetchX`，`BriefPage.tsx` 加一个 `useQuery` 并进等待判断和 `sources`（页面走这里）；
-   - `__tests__/briefSourcesPlan.test.ts` 的 `FEEDS` 加一行。**漏了这行，页面有数、文本版说 not read**
-     （12-06 事故）。
+读的是新源（不是 evaluation readings）时还要：
+- `briefCells.ts` 的 `BriefSources` 加一个字段；
+- `briefText.ts` 的 `briefPlan` 标记它、`readBriefSources` 读它（Agent 的 `as=text` / `get_brief` 走这里）；
+- `api/briefReads.ts` 加 `fetchX`，`BriefPage.tsx` 加一个 `useQuery` 并进等待判断和 `sources`（页面走这里）；
+- `__tests__/briefSourcesPlan.test.ts` 的 `FEEDS` 加一行。**漏了这行，页面有数、文本版说 not read**
+  （12-06 事故）。
 
-这几处照上面加一行可以直接改；要改结构（加参数、换编排方式），先写信给这个文件的主人（见上表）。
+要改结构（加参数、换编排方式），先写信给这个文件的主人（见上表）。
 
 ### 4. 测试
 

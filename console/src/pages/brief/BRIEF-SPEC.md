@@ -136,7 +136,7 @@ export const COMPUTE: BlockModule = { ids: COMPUTE_BLOCKS, readings: COMPUTE_REA
 
 框架（`briefSpec.ts`、`briefModel.ts`）只遍历一张模块表：`BLOCKS`、卡片判定、读数清单、分派都从表里来，类型从表推，不手写联合、不写 if 链。
 块文件里常用的小工具（芝加哥日期、截断、地址编码）只有一份公共模块，不各抄一份。
-现状和欠账：加一块要改框架四处（`sdk-widget-shell/I6`，ui-console 做）。
+现状（I6，12-08 落）：模块表在 `blockModules.ts`，小工具在 `briefKit.ts`。往已有块文件加块只改块文件和登记；新开块文件在表里加一行。新数据源的接线（`BriefSources`、`briefText`、`briefReads`）不在本条，见 `ADDING-A-BLOCK.md` 第 3 步。
 
 ## 4. agent 怎么找到对的积木
 
@@ -198,4 +198,3 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 - W1：Console 老页面 149 个分区在登记外（87 个文件）；Trade 前端未数。
 - 钩子没有写成的规范，也没有 CI 里的测试。
 - S6、S7、3a（v1.1）：presets 还没有 `group`，大厅平铺、不带灯（I5）。
-- 3b（v1.1）：框架四处接线、小工具抄 13 份（I6）。

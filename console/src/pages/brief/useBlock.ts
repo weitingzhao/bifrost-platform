@@ -1,8 +1,9 @@
 import { type Block, type BriefSources, type Cell, type Reading, muted, notMeasured, rowsOf, sumOf } from './briefCells'
 import { defineBlocks } from './blockRegistry'
+import { blockModule } from './blockModule'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('brief-use')
+export const BRIEF_USE_BLOCKS = defineBlocks('brief-use')
 
 /*
  * brief-use: how much each block of the brief is used, on each face: agents reading it as text (get_brief, harness
@@ -56,3 +57,6 @@ export function briefUseBlock(src: BriefSources, days: number): Block {
     ],
   }
 }
+
+/** The brief's own use (Brief spec 3b): named only. */
+export const BRIEF_USE = blockModule({ ids: BRIEF_USE_BLOCKS, readings: { 'brief-use': BRIEF_USE_READINGS }, build: (_id, spec, src) => briefUseBlock(src, spec.days), card: false })

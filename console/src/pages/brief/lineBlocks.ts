@@ -6,7 +6,10 @@ import type { TeamIdleRead } from './teamIdle'
 import type { LettersRead } from './noReply'
 import { type HandedTask, type TaskList, HANDOFF_WINDOW, costTotal, handedOutOf, handoffRows, namesOf } from './handedOut'
 import { type BriefNote, NOTE_CAVEAT, noteByline } from './briefNotes'
-import { type Block, type Cell, type Read, type SessionManifest, muted } from './briefCells'
+import { type Block, type BriefSources, type Cell, type Read, type SessionManifest, muted } from './briefCells'
+import type { BriefSpec } from './briefSpec'
+import { interfaceLine } from './capabilityBlocks'
+import { blockModule, noReadings } from './blockModule'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
@@ -14,12 +17,13 @@ import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, addressName, 
 import { type LineDebt, debtView } from './lineDebt'
 import { type PlanStages, clockText, itemReach, rhythmOf, stagesOf } from './deliveryStages'
 import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, type RoundCondition, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
-import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
+import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision, ownerAsksOf } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type PlanCondition, type MovingFacts, type Rollup, type RoundDelivery, type LeftItem, barOf, daysOf, daysText } from './planView'
 import { defineBlocks } from './blockRegistry'
+import { CT_DAY, clip } from './briefKit'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('line-plan')
+export const LINE_PLAN_BLOCKS = defineBlocks('line-plan')
 
 /*
  * One line's blocks (line=<seat id>). line-plan: the line's progress page, in the sections of the progress-page
@@ -27,9 +31,6 @@ defineBlocks('line-plan')
  * Decisions, What changed. Each item's state is the platform's, computed from the commits whose Work trailer names it
  * and the audit's conclusions, said in five words; titles, texts and decisions are the line's own words, marked so.
  */
-
-export const LINE_BLOCKS = ['lines-plan', 'line-plan', 'needs-owner', 'line-alive'] as const
-export type LineBlockId = (typeof LINE_BLOCKS)[number]
 
 /** The delivery reads line-plan places open work with (services-reach's, and the release window). */
 export type ReleaseRead = {
@@ -169,7 +170,6 @@ export function ledgerOf(body: unknown): LedgerLine {
   return Array.isArray(all) ? { ...o, done: { ...o.done, recent: all, count: all.length } } : o
 }
 
-const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 
 /** How long ago, said short: minutes, hours, then days. */
 export function agoText(at: string, now: number): string {
@@ -216,7 +216,6 @@ export const requestOf = (e: LedgerEntry): { kind: 'approval' | 'question'; numb
 export const waitsOnOwner = (e: LedgerEntry) =>
   requestOf(e) ? e.status === 'boundary' : /\bowner\b|card #?\d+/i.test(waitWhat(e) ?? '')
 
-const clip = (t: string, n = 72) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 
 /** The platform's cards, newest 500 in summary (GET /api/v1/approvals?status=all&view=summary&limit=500). */
 const CARDS_LIMIT = 500
@@ -1010,3 +1009,27 @@ export function agoMinutes(ago: string | null | undefined): number {
   const n = Number(m[1])
   return m[2] === 's' ? n / 60 : m[2] === 'h' ? n * 60 : m[2] === 'd' ? n * 1440 : n
 }
+
+/** The line's plan block as line-plan draws it; the owed page reads its observations from the same view. */
+// The two owed blocks read the same view; it is worked out once per set of reads (LAW-7).
+const planBySources = new WeakMap<BriefSources, Block>()
+export function linePlanOf(spec: BriefSpec, src: BriefSources): Block {
+  const kept = planBySources.get(src)
+  if (kept && kept.plan?.kind === 'line' && kept.plan.line === spec.line) return kept
+  const b = linePlanBuilt(spec, src)
+  planBySources.set(src, b)
+  return b
+}
+function linePlanBuilt(spec: BriefSpec, src: BriefSources): Block {
+  const b = linePlanFrom(spec, src)
+  // plan-conclusion is worked out from this block's view, not from the reads: the Interface line rides on the view.
+  return b.plan?.kind === 'line' && spec.line ? { ...b, plan: { ...b.plan, iface: interfaceLine(src.capabilities, spec.line).text } } : b
+}
+
+function linePlanFrom(spec: BriefSpec, src: BriefSources): Block {
+  const seat = spec.line && src.seats?.ok ? src.seats.data.find(e => e.seat === spec.line) : undefined
+  return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, ownerAsksOf(src), spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}), ...(src.lineNote ? { note: src.lineNote } : {}), ...(src.sessionManifests ? { sessions: src.sessionManifests } : {}), ...(src.lineage ? { lineage: src.lineage } : {}), ...(src.debt ? { debt: src.debt } : {}), ...(src.teamIdle ? { teamIdle: src.teamIdle } : {}), ...(src.unanswered ? { unanswered: src.unanswered } : {}), ...(src.workforce ? { workforce: src.workforce } : {}), ...(src.ledgerLines ? { lines: src.ledgerLines } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }), spec.part, spec.round)
+}
+
+/** One line's plan page (Brief spec 3b). */
+export const LINE_PLAN = blockModule({ ids: LINE_PLAN_BLOCKS, readings: noReadings(LINE_PLAN_BLOCKS), build: (_id, spec, src) => linePlanBuilt(spec, src), card: false })

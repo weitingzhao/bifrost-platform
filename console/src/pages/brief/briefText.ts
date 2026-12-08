@@ -16,6 +16,7 @@ import { type BriefNote, NOTE_CAVEAT, latestLineNote, latestLineNotes, noteBylin
 import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './briefReadList'
 import { CONCLUSION_FORMAT, conclusionLines } from './conclusionFormat'
 import { type BriefJson, briefJson } from './briefJson'
+import { CT_DAY } from './briefKit'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -24,7 +25,6 @@ import { type BriefJson, briefJson } from './briefJson'
  */
 
 const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
-const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 
 const needs = (blocks: readonly BlockId[], ...ids: BlockId[]) => ids.some(id => blocks.includes(id))
 

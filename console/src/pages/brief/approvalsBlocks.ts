@@ -15,10 +15,10 @@ import { defineBlocks, UI_BLOCKS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, READ_MISS_TEXT, failKind, muted, plainReason } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
+import { blockModule } from './blockModule'
 
 export const APPROVALS_BLOCKS = defineBlocks('approvals-readings')
 export type ApprovalsBlockId = (typeof APPROVALS_BLOCKS)[number]
-export const isApprovalsBlock = (id: string): id is ApprovalsBlockId => (APPROVALS_BLOCKS as readonly string[]).includes(id)
 /** Not evaluation readings: the approval readings are their own route. */
 export const APPROVALS_READINGS: Record<ApprovalsBlockId, string[]> = { 'approvals-readings': [] }
 
@@ -112,3 +112,6 @@ export function approvalsBlock(id: ApprovalsBlockId, spec: BriefSpec, src: Brief
   const a = assemble(src.approvalReadings)
   return { ...approvalsTable(id, a), card: approvalsCard(id, a, now) }
 }
+
+/** The approvals block (Brief spec 3b). */
+export const APPROVALS = blockModule({ ids: APPROVALS_BLOCKS, readings: APPROVALS_READINGS, build: approvalsBlock, card: true })

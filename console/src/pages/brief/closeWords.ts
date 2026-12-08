@@ -7,6 +7,7 @@
 
 import type { CardState, Mark } from './cards/cardTypes'
 import type { MovingFacts, PlanCondition } from './planView'
+import { CT_DAY as DAY } from './briefKit'
 
 export type EffectKind = 'met' | 'not met' | 'verifying' | 'overdue' | 'no number yet' | 'no reading' | 'not shipped yet'
 
@@ -80,7 +81,6 @@ export const EFFECT_WORDS: { kind: EffectKind; word: string; means: string }[] =
 ]
 export const OBSERVE_RULE = 'Judged by due date, across rounds; it does not hold a round. Met counts only standards whose delivery is in.'
 
-const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const day = (iso: string) => DAY.format(new Date(iso))
 
 /** Delivered: every item moving it is on PROD and, where acceptance is served, accepted. owed: acceptance not served. */

@@ -20,10 +20,12 @@ import { EFFECT_WORDS, observeOf } from './closeWords'
 import type { DebtEntry } from './lineDebt'
 import type { LinePlanView, PlanCondition } from './planView'
 import { placeCellText, placeText, type ScanPlace } from './scanPlaces'
+import { blockModule } from './blockModule'
+import { linePlanOf } from './lineBlocks'
+import { CT_DAY as DAY, clip, enc } from './briefKit'
 
 export const OWED_BLOCKS = defineBlocks('owed-conclusion', 'owed-list')
 export type OwedBlockId = (typeof OWED_BLOCKS)[number]
-export const isOwedBlock = (id: string): id is OwedBlockId => (OWED_BLOCKS as readonly string[]).includes(id)
 
 /** The law scans the page reads; only those whose definition says they count a stock are owed. */
 export const OWED_SCANS = [
@@ -68,12 +70,9 @@ export type OwedRow = {
 }
 
 const DAY_MS = 86_400_000
-const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const day = (iso: string) => DAY.format(new Date(iso))
 const days = (from: string, now: number) => Math.max(0, Math.floor((now - Date.parse(from)) / DAY_MS))
-const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-const enc = encodeURIComponent
 
 /** What the page reads, worked out once: the rows of each source, or why a source is not read. */
 export type OwedView = { rows: OwedRow[]; missing: { source: OwedSource; why: string; /** A few words for the small card. */ short: string }[] }
@@ -309,3 +308,6 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
     state: shown.some(r => r.overdue) ? 'watch' : 'clear',
   })
 }
+
+/** The owed blocks (Brief spec 3b): with line=, they read the observations from the line's plan view, built once per set of reads. */
+export const OWED = blockModule({ ids: OWED_BLOCKS, readings: OWED_READINGS, build: (id, spec, src) => owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null), card: true })

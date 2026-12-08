@@ -1,6 +1,7 @@
 import { type Block, type BriefSources, type Cell, type Evaluation, type Reading, NOT_MEASURED, muted, pct, rowsOf, valueText } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
 import { shortPipeline, stepName } from './briefModel'
+import { CT_DAY } from './briefKit'
 
 /*
  * The brief's other ways to draw a block (view=trend, view=share), the same for every block that can take them: a
@@ -41,7 +42,6 @@ export function seriesNames(blocks: readonly BlockId[]): string[] {
 }
 
 const SHARE_ROWS = 12
-const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 
 function keep(b: Block, view: 'trend' | 'share', why: string): Block {
   return { ...b, noView: view, notes: [`view=${view}: ${why}; the table is shown.`, ...(b.notes ?? [])] }

@@ -26,10 +26,11 @@ import type { CardException, CardSummary, CardTable, CardTableCell, ChartPart, M
 import type { TaskList } from './handedOut'
 import type { LedgerEntry, LedgerLine } from './lineBlocks'
 import type { LedgerLines } from './linesBlocks'
+import { blockModule } from './blockModule'
+import { CT_DAY as DAY, clip, enc } from './briefKit'
 
 export const AUDIT_BLOCKS = defineBlocks('audit-conclusion', 'audit-overdue', 'audit-verdicts', 'audit-unasked', 'audit-desk', 'audit-refused')
 export type AuditBlockId = (typeof AUDIT_BLOCKS)[number]
-export const isAuditBlock = (id: string): id is AuditBlockId => (AUDIT_BLOCKS as readonly string[]).includes(id)
 
 /** The seat that audits: the verify preset's own line (the registry says it; the page names no seat itself). */
 export const AUDIT_SEAT = UI_PRESETS.find(p => p.id === 'verify')?.line ?? ''
@@ -64,10 +65,7 @@ export type Acceptance = {
 }
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const day = (iso: string) => DAY.format(new Date(iso))
-const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
-const enc = encodeURIComponent
 const lineOfId = (id: string) => id.slice(0, id.indexOf('/'))
 const shortId = (id: string) => id.slice(id.lastIndexOf('/') + 1)
 const WEEK_MS = 7 * 86_400_000
@@ -403,3 +401,6 @@ function refusedCard(spec: BriefSpec, src: BriefSources, now: number): CardSumma
 }
 
 const owedOf = (spec: BriefSpec) => `#brief?preset=owed${spec.line ? `&line=${enc(spec.line)}` : ''}`
+
+/** The audit blocks (Brief spec 3b). */
+export const AUDIT = blockModule({ ids: AUDIT_BLOCKS, readings: AUDIT_READINGS, build: auditBlock, card: true })

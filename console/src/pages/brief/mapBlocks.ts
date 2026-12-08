@@ -12,11 +12,11 @@ import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, REA
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSide, CardSummary, ChartPart, Mark } from './cards/cardTypes'
 import { interfaceLine } from './capabilityBlocks'
+import { blockModule } from './blockModule'
 
 /** The map's page (preset=map, the map line for the Owner, 12-07): its conclusion and five detail blocks. */
 export const MAP_BLOCKS = defineBlocks('map-conclusion', 'map-off-map', 'map-domains', 'map-agent-services', 'map-checks', 'map-inventory')
 export type MapBlockId = (typeof MAP_BLOCKS)[number]
-export const isMapBlock = (id: string): id is MapBlockId => (MAP_BLOCKS as readonly string[]).includes(id)
 /** Not evaluation readings: every map block reads the catalog's own routes. */
 export const MAP_READINGS: Record<MapBlockId, string[]> = Object.fromEntries(MAP_BLOCKS.map(b => [b, []])) as unknown as Record<MapBlockId, string[]>
 
@@ -368,3 +368,6 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
     zero: gaps.length === 0 && stale.length === 0,
   }) }
 }
+
+/** The map blocks (Brief spec 3b). */
+export const MAP = blockModule({ ids: MAP_BLOCKS, readings: MAP_READINGS, build: mapBlock, card: true })
