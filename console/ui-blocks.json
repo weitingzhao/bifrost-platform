@@ -3352,7 +3352,11 @@
         "ci-conclusion",
         "station-conclusion",
         "compute-conclusion",
-        "map-conclusion"
+        "map-conclusion",
+        "plan-conclusion",
+        "audit-conclusion",
+        "law-conclusion",
+        "bus-conclusion"
       ],
       "plain": "S"
     },
