@@ -88,8 +88,12 @@ type Capabilities struct {
 	NamingKept []CapKept `json:"naming_kept"`
 	// SliceProblems are the line_slices rows (or parts of them) this read
 	// could not use, each with why; empty when all were used.
-	SliceProblems []string  `json:"slice_problems"`
-	OffMap        CapOffMap `json:"off_map"`
+	SliceProblems []string `json:"slice_problems"`
+	// DuplicateTools is the MCP tools more than one contract row names,
+	// "name (domain, domain)": a tool belongs to one domain once. Each
+	// line lists such a tool once.
+	DuplicateTools []string  `json:"duplicate_tools"`
+	OffMap         CapOffMap `json:"off_map"`
 }
 
 type CapRules struct {
@@ -476,6 +480,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	sort.Strings(c.DomainsWithoutLine)
 
 	contractTools := map[string]bool{}
+	toolRows := map[string][]string{} // tool -> the domain of each contract row naming it
 	contractPaths := map[string]bool{}
 	pathDomains := map[string][]string{}
 	for _, d := range in.Domains {
@@ -488,9 +493,17 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		for _, cmd := range d.Contracts.Commands {
 			if cmd.Kind == "mcp_tool" && cmd.Name != "" {
 				contractTools[cmd.Name] = true
+				toolRows[cmd.Name] = append(toolRows[cmd.Name], d.ID)
 			}
 		}
 	}
+	c.DuplicateTools = []string{}
+	for name, ds := range toolRows {
+		if len(ds) > 1 {
+			c.DuplicateTools = append(c.DuplicateTools, name+" ("+strings.Join(ds, ", ")+")")
+		}
+	}
+	sort.Strings(c.DuplicateTools)
 
 	// Slices: each row's buildings resolved to paths; a row this read cannot
 	// use is named in slice_problems.
@@ -738,7 +751,8 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 					if !named {
 						owners = followSeats(dID, cmd.Routes)
 					}
-					if cmd.Name == "" || !slices.Contains(owners, seat) {
+					if cmd.Name == "" || !slices.Contains(owners, seat) ||
+						slices.ContainsFunc(cl.Tools, func(t CapTool) bool { return t.Name == cmd.Name && t.Domain == dID }) {
 						continue
 					}
 					_, live := in.Live[cmd.Name]

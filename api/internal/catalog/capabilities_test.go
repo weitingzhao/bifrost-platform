@@ -342,3 +342,22 @@ func TestPrefixSpread(t *testing.T) {
 		t.Fatalf("prefix spread: %+v", got)
 	}
 }
+
+// TestDuplicateTools: a tool two contract rows name is listed with their
+// domains, and a line holding it lists it once.
+func TestDuplicateTools(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[
+	  {"id":"foundation","contracts":{"commands":[{"kind":"mcp_tool","name":"delete_pod"},{"kind":"mcp_tool","name":"delete_pod"},{"kind":"mcp_tool","name":"whoami"}]}},
+	  {"id":"compute","contracts":{"commands":[{"kind":"mcp_tool","name":"whoami"}]}}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	seats := []Seat{{Seat: "0-2-catalog", Domain: "foundation", Kind: "owner"}}
+	c := buildCapabilities(capInputs{Domains: domains, Seats: seats}, time.Unix(0, 0))
+	if !slices.Equal(c.DuplicateTools, []string{"delete_pod (foundation, foundation)", "whoami (foundation, compute)"}) {
+		t.Fatalf("duplicates: %q", c.DuplicateTools)
+	}
+	if n := len(c.Lines[0].Tools); n != 2 {
+		t.Fatalf("a line lists a doubled tool once: %+v", c.Lines[0].Tools)
+	}
+}
