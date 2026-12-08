@@ -39,7 +39,7 @@ var capabilitiesRules = CapRules{
 	Slices: "line_slices in the platform's ownership table: a route belongs to the slice its handler's package (buildings, paths) or its own path (routes) falls under, " +
 		"the most specific one (a routes match before a paths match, then the longer prefix; a tie goes to each); a tool or an action follows its routes in that domain; " +
 		"a line holding a slice of a domain takes only what its slice matches; the rest of the domain (unmatched routes, events, storage) goes to the seats sitting it without a slice, " +
-		"to all its seats when each holds one",
+		"to all its seats but those with an empty slice when each holds one; a row naming no building, path or route is an empty slice: that line takes nothing of the domain",
 	Totals: "over the lines' domains, each domain once however many lines sit it; flagged counts each unused route and each MCP finding once",
 }
 
@@ -409,6 +409,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	slicesOf := map[string][]held{}       // domain -> its slices
 	holds := map[string]map[string]bool{} // domain -> seats holding a slice of it
 	lineSlices := map[string][]CapSlice{} // seat -> its rows
+	empty := map[string]map[string]bool{} // domain -> seats holding an empty slice of it
 	for i, sl := range in.Slices {
 		at := fmt.Sprintf("line_slices[%d] (%s, %s)", i, sl.Seat, sl.Domain)
 		d, ok := byID[sl.Domain]
@@ -434,9 +435,17 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				c.SliceProblems = append(c.SliceProblems, at+": the domain declares no building "+b)
 			}
 		}
-		if len(h.paths)+len(h.routes) == 0 {
+		if len(h.paths)+len(h.routes) == 0 && len(sl.Buildings) > 0 {
 			c.SliceProblems = append(c.SliceProblems, at+": names no building, path or route to match")
 			continue
+		}
+		// A row naming nothing is an empty slice: the line holds no part of
+		// the domain, so it does not take the unsliced rest either.
+		if len(h.paths)+len(h.routes) == 0 {
+			if empty[sl.Domain] == nil {
+				empty[sl.Domain] = map[string]bool{}
+			}
+			empty[sl.Domain][sl.Seat] = true
 		}
 		if sl.Source == "" {
 			c.SliceProblems = append(c.SliceProblems, at+": no source")
@@ -457,7 +466,11 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			}
 		}
 		if len(whole[dID]) == 0 {
-			whole[dID] = seats
+			for _, st := range seats {
+				if !empty[dID][st] {
+					whole[dID] = append(whole[dID], st)
+				}
+			}
 		}
 	}
 	// routeSeats: the seats a contract route of dID goes to.

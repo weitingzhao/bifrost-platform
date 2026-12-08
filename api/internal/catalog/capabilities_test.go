@@ -175,7 +175,8 @@ func TestCapabilitiesSlices(t *testing.T) {
      {"method":"GET","path":"/api/v1/agentrt/messages","handler":"api/internal/agentrt.Messages"},
      {"method":"GET","path":"/api/v1/agentrt/messages/{id}","handler":"api/internal/agentrt.Message"},
      {"method":"GET","path":"/api/v1/readings/evaluation","handler":"api/internal/evalreadings.Handle"},
-     {"method":"GET","path":"/api/v1/team","handler":"api/internal/agentrt.Team"}]}}]`), &domains); err != nil {
+     {"method":"GET","path":"/api/v1/team","handler":"api/internal/agentrt.Team"},
+     {"method":"GET","path":"/api/v1/said","handler":"api/internal/said.Stream"}]}}]`), &domains); err != nil {
 		t.Fatal(err)
 	}
 	seats := []Seat{
@@ -183,6 +184,7 @@ func TestCapabilitiesSlices(t *testing.T) {
 		{Seat: "0-2-catalog", Domain: "foundation", Kind: "owner"},
 		{Seat: "8-2-comm-desk", Domain: "coordination", Kind: "owner"},
 		{Seat: "8-3-metrics", Domain: "coordination", Kind: "owner"},
+		{Seat: "8-4-cadence", Domain: "coordination", Kind: "owner"},
 	}
 	sl := []CapSlice{
 		{Seat: "0-2-catalog", Domain: "foundation", Buildings: []string{"map"}, Source: "cards/0-2-catalog.yaml owns"},
@@ -192,6 +194,9 @@ func TestCapabilitiesSlices(t *testing.T) {
 		{Seat: "8-3-metrics", Domain: "coordination", Paths: []string{"api/internal/evalreadings", "api/internal/agentrt"}, Source: "cards/8-3-metrics.yaml owns"},
 		{Seat: "8-3-metrics", Domain: "foundation", Buildings: []string{"nowhere"}, Source: "x"},
 		{Seat: "visit-1", Domain: "foundation", Paths: []string{"api"}, Source: "x"},
+		// An empty slice: the line takes nothing of foundation.
+		{Seat: "0-foundation-decouple", Domain: "coordination", Source: "letter"},
+		{Seat: "8-4-cadence", Domain: "coordination", Source: "letter"},
 	}
 	c := buildCapabilities(capInputs{Domains: domains, Seats: seats, Slices: sl}, time.Unix(0, 0))
 	by := map[string]CapLine{}
@@ -215,9 +220,12 @@ func TestCapabilitiesSlices(t *testing.T) {
 		}
 	}
 	check("0-2-catalog", []string{"/api/v1/catalog/status"}, []string{"get_domain_status"}, 0)
-	check("8-2-comm-desk", []string{"/api/v1/agentrt/messages", "/api/v1/agentrt/messages/{id}", "/api/v1/bus/states"}, []string{"get_bus_states"}, 0)
-	check("8-3-metrics", []string{"/api/v1/readings/evaluation", "/api/v1/team"}, nil, 0)
+	check("8-2-comm-desk", []string{"/api/v1/agentrt/messages", "/api/v1/agentrt/messages/{id}", "/api/v1/said", "/api/v1/bus/states"}, []string{"get_bus_states"}, 0)
+	check("8-3-metrics", []string{"/api/v1/readings/evaluation", "/api/v1/team", "/api/v1/said"}, nil, 0)
 	check("0-foundation-decouple", []string{"/api/v1/cluster/nodes"}, []string{"get_cluster_nodes"}, 1)
+	// Every coordination seat holds a slice: the unsliced /said goes to them
+	// all but the one whose slice is empty.
+	check("8-4-cadence", nil, nil, 0)
 	if a := by["0-2-catalog"].Actions; len(a) != 1 || a[0].ID != "scan_now" {
 		t.Errorf("an action follows its route to the slice: %+v", a)
 	}
@@ -228,7 +236,7 @@ func TestCapabilitiesSlices(t *testing.T) {
 		!strings.Contains(c.SliceProblems[1], "names no building") || !strings.Contains(c.SliceProblems[2], "not an owner seat") {
 		t.Errorf("slice problems: %q", c.SliceProblems)
 	}
-	if c.Totals.Routes != 7 || c.Totals.Tools != 3 {
+	if c.Totals.Routes != 8 || c.Totals.Tools != 3 {
 		t.Errorf("totals count each domain once whatever the slices: %+v", c.Totals)
 	}
 }
