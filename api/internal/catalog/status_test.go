@@ -86,6 +86,9 @@ func TestTheFourLightsAreMeasuredOrUnknown(t *testing.T) {
 	if p.Alive.Value != Good || tn.Alive.Value != Problem || o.Alive.Value != Unknown {
 		t.Errorf("alive: plan %+v tenant %+v owner %+v", p.Alive, tn.Alive, o.Alive)
 	}
+	if !strings.Contains(tn.Alive.Why, "(ns-tenant/api 1/2)") {
+		t.Errorf("the alive light names the workload short of replicas: %q", tn.Alive.Why)
+	}
 	if p.Interfaces.Value != Good || tn.Interfaces.Value != Unknown || o.Interfaces.Value != Unknown {
 		t.Errorf("interfaces: plan %+v tenant %+v (5 in 1h, 15 in 24h: too few) owner %+v (no contract)", p.Interfaces, tn.Interfaces, o.Interfaces)
 	}

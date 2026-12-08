@@ -421,7 +421,10 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 		return out
 	}
 	owners, _ := s.lastOwners(ClusterRepo)
-	type tally struct{ judged, down, degraded, cron int }
+	type tally struct {
+		judged, down, degraded, cron int
+		short                        []string // "key ready/desired" of each down or degraded workload
+	}
 	t := map[string]*tally{}
 	health := in.Health()
 	for key, h := range health {
@@ -448,6 +451,9 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 		case h.Ready < h.Desired:
 			c.degraded++
 		}
+		if h.Ready < h.Desired {
+			c.short = append(c.short, fmt.Sprintf("%s %d/%d", key, h.Ready, h.Desired))
+		}
 	}
 	coded := s.domainsWithPackages(repo)
 	for _, d := range domains {
@@ -464,12 +470,31 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 		case c.down == 0 && c.degraded == 0:
 			out[d.ID] = Light{Value: Good, Why: fmt.Sprintf("%d of %d workloads fully ready", c.judged, c.judged)}
 		case c.down == c.judged:
-			out[d.ID] = Light{Value: Bad, Why: fmt.Sprintf("none of its %d workloads has a ready replica", c.judged)}
+			out[d.ID] = Light{Value: Bad, Why: fmt.Sprintf("none of its %d workloads has a ready replica", c.judged) + shortNames(c.short)}
 		default:
-			out[d.ID] = Light{Value: Problem, Why: fmt.Sprintf("%d workloads: %d with no ready replica, %d short of replicas", c.judged, c.down, c.degraded)}
+			out[d.ID] = Light{Value: Problem, Why: fmt.Sprintf("%d workloads: %d with no ready replica, %d short of replicas", c.judged, c.down, c.degraded) + shortNames(c.short)}
 		}
 	}
 	return out
+}
+
+// shortNamesMax bounds the workloads an alive light names, so a domain whose
+// whole node went down keeps a readable why.
+const shortNamesMax = 10
+
+// shortNames lists the workloads short of ready replicas as "key ready/desired",
+// sorted, so "which ones" is answered from the light itself.
+func shortNames(short []string) string {
+	if len(short) == 0 {
+		return ""
+	}
+	sort.Strings(short)
+	more := ""
+	if len(short) > shortNamesMax {
+		more = fmt.Sprintf(", and %d more", len(short)-shortNamesMax)
+		short = short[:shortNamesMax]
+	}
+	return " (" + strings.Join(short, ", ") + more + ")"
 }
 
 // domainsWithPackages: the domains a package row of repo's table names.
