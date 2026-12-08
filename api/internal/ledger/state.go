@@ -457,7 +457,9 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 			return st
 		}
 	}
-	if w := e.Wait; w != nil {
+	// An archived item is put away: its last wait rings for no one
+	// (12-audit/I23, archived 12-07, read overdue on 12-08).
+	if w := e.Wait; w != nil && e.Archived == "" {
 		until := w.Since.Add(time.Duration(w.MaxMinutes) * time.Minute).UTC()
 		st.Until = &until
 		if now.After(until) {

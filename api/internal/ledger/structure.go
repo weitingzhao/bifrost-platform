@@ -75,7 +75,7 @@ func structure(latest map[string]Version, all map[string][]Version, at time.Time
 			}
 			continue
 		}
-		if v.Kind == KindItem && (v.Dropped != "" || v.HandedTo != nil) {
+		if v.Kind == KindItem && (v.Dropped != "" || v.HandedTo != nil || v.Archived != "") {
 			continue
 		}
 		dangling := false
@@ -127,7 +127,7 @@ func structure(latest map[string]Version, all map[string][]Version, at time.Time
 func waitGraph(latest map[string]Version, ids []string) ([][]string, []SeatWaitPair) {
 	open := func(id string) bool {
 		v, ok := latest[id]
-		return ok && v.Kind == KindItem && v.Dropped == "" && !v.away()
+		return ok && v.Kind == KindItem && v.Dropped == "" && v.Archived == "" && !v.away()
 	}
 	next := map[string][]string{}
 	type lineEdge struct{ from, to string }
