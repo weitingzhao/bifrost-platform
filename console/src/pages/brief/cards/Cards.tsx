@@ -173,14 +173,17 @@ function Columns({ parts, w: wide = 260, h = 62 }: { parts: ChartPart[]; w?: num
         // cut by the card (design review 12-06 B4) or sat on the line above it on a phone (B8, the Hints card).
         const bh = p.value ? Math.max(4, (p.value / max) * (h - 14)) : 0
         const x = i * (bw + gap)
+        const edge = parts.length > 1 && i === 0 ? 'start' : parts.length > 1 && i === parts.length - 1 ? 'end' : 'middle'
         const bar = (
           <g data-s={p.key}>
             <title>{p.title}</title>
             <rect x={x} y={h - bh} width={bw} height={bh} rx={4} className="card-fill" />
             <rect x={x - 3} y={0} width={bw + 6} height={h + 22} className="card-hit" />
             <text className="card-v" x={x + bw / 2} y={h - bh - 5} textAnchor="middle">{p.value}</text>
-            {/* A word longer than its column's room is cut, whole on hover: long rule names ran into each other. */}
-            <text x={x + bw / 2} y={h + 14} textAnchor="middle">{p.label.length > 9 ? `${p.label.slice(0, 8)}…` : p.label}</text>
+            {/* A word longer than its column's room is cut, whole on hover: long rule names ran into each other. The first
+                and last words keep to the drawing's edges, or the card cut their outer letters ("tation", "ueued" at 375,
+                station line 12-08). */}
+            <text x={edge === 'start' ? x : edge === 'end' ? x + bw : x + bw / 2} y={h + 14} textAnchor={edge}>{p.label.length > 9 ? `${p.label.slice(0, 8)}…` : p.label}</text>
           </g>
         )
         return <g key={p.label}>{p.href ? <a href={p.href}>{bar}</a> : bar}<line x1={x - 3} x2={x + bw + 3} y1={h + 0.5} y2={h + 0.5} className="card-base" /></g>
