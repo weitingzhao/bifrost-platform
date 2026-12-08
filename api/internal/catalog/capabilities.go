@@ -794,14 +794,20 @@ func (c *Capabilities) gaps(in capInputs, contractTools map[string]bool, routeOf
 			c.Gaps.NoRoute.Note = "no scan has kept main's tools.json yet"
 		} else {
 			c.Gaps.NoRoute.Measured = true
+			inFile := map[string]bool{}
+			for _, t := range in.Tools.Tools {
+				inFile[t.Name] = true
+			}
 			for name := range in.Live {
-				if routeOf[name] == "" {
+				// A tool tools.json has no entry for (a server outside it,
+				// naming_outside) has a route nobody read, not none.
+				if inFile[name] && routeOf[name] == "" {
 					c.Gaps.NoRoute.Names = append(c.Gaps.NoRoute.Names, name)
 				}
 			}
 			sort.Strings(c.Gaps.NoRoute.Names)
 			c.Gaps.NoRoute.Count = len(c.Gaps.NoRoute.Names)
-			c.Gaps.NoRoute.Note = "live MCP tools whose tools.json entry names no route (or that have no entry)"
+			c.Gaps.NoRoute.Note = "live MCP tools whose tools.json entry names no route; tools of servers tools.json does not cover (naming_outside) are left out"
 		}
 	}
 	for i := range c.Lines {

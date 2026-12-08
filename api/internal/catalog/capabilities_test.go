@@ -36,7 +36,7 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{
  "servers":[{"name":"bifrost-platform","tools":["get_question","list_questions","bus_states","get_hidden"]},
    {"name":"bifrost-a","tools":["get_question"]},{"name":"bifrost-b","tools":["get_question"]}],
- "tools":[{"name":"get_hidden","route":"GET /api/v1/hidden?x=1"},{"name":"get_question","route":"/api/v1/catalog/status"}],
+ "tools":[{"name":"get_hidden","route":"GET /api/v1/hidden?x=1"},{"name":"get_question","route":"/api/v1/catalog/status"},{"name":"list_questions"}],
  "naming":{"findings":[{"probe":"verb","tool":"bus_states","why":"bus is not a verb"},
    {"probe":"duplicate","tool":"get_question","why":"two slices","kind":"across_slices","servers":["bifrost-a","bifrost-b"],"home":"bifrost-a"}],
   "unjudged":{"noun_route":["get_question"]},
@@ -84,6 +84,13 @@ func TestCapabilitiesByLine(t *testing.T) {
 		!slices.Equal(g.NoRoute.Names, []string{"list_questions"}) || g.ClaimedAbsent.Routes.Measured || g.ClaimedAbsent.Routes.Note == "" {
 		t.Fatalf("gaps: %+v", g)
 	}
+	// A live tool tools.json has no entry for (a server outside it): its route
+	// was not read, so it is not counted as having none.
+	in.Live["outside_tool"] = "unifi"
+	if nr := buildCapabilities(in, time.Unix(0, 0)).Gaps.NoRoute; !slices.Equal(nr.Names, []string{"list_questions"}) {
+		t.Fatalf("no_route with a tool outside tools.json: %+v", nr)
+	}
+	delete(in.Live, "outside_tool")
 	if lg := m.Gaps.ClaimedAbsent; !slices.Equal(lg.Tools.Names, []string{"bus_states"}) || lg.Tools.Count != 1 || lg.Routes.Measured {
 		t.Fatalf("line gaps: %+v", lg)
 	}
