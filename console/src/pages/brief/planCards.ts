@@ -508,8 +508,11 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     ]
   }
 
+  // The conclusion format v1: the Interface line first, the same words on every line's conclusion (capabilityBlocks),
+  // carried on the view by the block that read the map (briefModel.linePlanBuilt).
+  const withInterface = (c: CardSummary): CardSummary => ({ ...c, side: [v.iface ?? 'Interface: not read', ...(c.side ?? [])] })
   const make: Record<PlanCardId, () => CardSummary> = {
-    'plan-conclusion': () => (round ? closesWhen() : v.now?.closing.past ? closesWhen(v.now.closing.past) : card('plan-conclusion', {
+    'plan-conclusion': () => withInterface(round ? closesWhen() : v.now?.closing.past ? closesWhen(v.now.closing.past) : card('plan-conclusion', {
       size: 'hero',
       // Delivery as the ledger counts it (I37): the rollup's items_delivered of items_total; nothing inferred from status.
       // While the rollup reads items not read yet, or serves no percent of items it has, the page says reading and

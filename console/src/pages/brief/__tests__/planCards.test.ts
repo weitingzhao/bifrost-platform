@@ -101,7 +101,7 @@ describe('plan cards', () => {
       expect(c.say).toBe('3 of 8 delivered · 5 not delivered')
       expect(c.chart!.kind === 'segments' && c.chart!.parts.map(p => [p.label, p.value])).toEqual([['delivered', 3], ['not delivered', 5]])
       // I42 (ui-design): the side carries the count only; the ids sit behind the link to the expanded list.
-      expect(c.side).toEqual(['3 of 8 items delivered'])
+      expect(c.side).toEqual(['Interface: not read', '3 of 8 items delivered']) // conclusion format v1: the Interface line first (no capabilities in the fixture)
       expect(c.link?.text).toBe('5 not delivered ›')
       expect(c.legend).toBeUndefined()
       expect(c.second).toBeUndefined()

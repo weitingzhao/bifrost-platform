@@ -21,6 +21,7 @@ import { CI_CARD_READINGS, ciCardBlock, isCiCardBlock, lineageCard } from './ciR
 import { COMPUTE_READINGS, computeBlock, isComputeBlock } from './computeBlocks'
 import { isMailBlock, mailBlock } from './mailBlocks'
 import { MAP_READINGS, isMapBlock, mapBlock } from './mapBlocks'
+import { interfaceLine } from './capabilityBlocks'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures')
@@ -224,6 +225,12 @@ function linePlanOf(spec: BriefSpec, src: BriefSources): Block {
   return b
 }
 function linePlanBuilt(spec: BriefSpec, src: BriefSources): Block {
+  const b = linePlanFrom(spec, src)
+  // plan-conclusion is worked out from this block's view, not from the reads: the Interface line rides on the view.
+  return b.plan?.kind === 'line' && spec.line ? { ...b, plan: { ...b.plan, iface: interfaceLine(src.capabilities, spec.line).text } } : b
+}
+
+function linePlanFrom(spec: BriefSpec, src: BriefSources): Block {
   const seat = spec.line && src.seats?.ok ? src.seats.data.find(e => e.seat === spec.line) : undefined
   return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}), ...(src.lineNote ? { note: src.lineNote } : {}), ...(src.sessionManifests ? { sessions: src.sessionManifests } : {}), ...(src.lineage ? { lineage: src.lineage } : {}), ...(src.debt ? { debt: src.debt } : {}), ...(src.teamIdle ? { teamIdle: src.teamIdle } : {}), ...(src.unanswered ? { unanswered: src.unanswered } : {}), ...(src.workforce ? { workforce: src.workforce } : {}), ...(src.ledgerLines ? { lines: src.ledgerLines } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }), spec.part, spec.round)
 }

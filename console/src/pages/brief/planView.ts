@@ -157,6 +157,8 @@ export type PlanDeps = {
 
 export type LinePlanView = {
   kind: 'line'
+  /** The conclusion format v1's Interface line for this line (capabilityBlocks.interfaceLine), set where the block is built from its reads. */
+  iface?: string
   /** null or absent keeps every section; an empty list keeps none. */
   part?: PlanSectionId[] | null
   line: string

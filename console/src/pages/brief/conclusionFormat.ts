@@ -6,4 +6,4 @@
  * CONCLUSION_FORMAT lists the conclusions that draw the Interface line (capabilityBlocks.interfaceLine): their recipe
  * reads the map's capabilities with them. A line adds its conclusion here in the commit that draws the line.
  */
-export const CONCLUSION_FORMAT: readonly string[] = ['audit-conclusion', 'law-conclusion', 'bus-conclusion', 'station-conclusion', 'ci-conclusion', 'compute-conclusion', 'map-conclusion', 'foundation-conclusion']
+export const CONCLUSION_FORMAT: readonly string[] = ['audit-conclusion', 'law-conclusion', 'bus-conclusion', 'station-conclusion', 'ci-conclusion', 'compute-conclusion', 'map-conclusion', 'foundation-conclusion', 'plan-conclusion']
