@@ -108,7 +108,6 @@
   {"tool": "get_checklist_signals", "probe": "get_collection", "reason": "named before v2; 92 files name it"},
   {"tool": "get_cluster_nodes", "probe": "get_collection", "reason": "named before v2; 294 files name it"},
   {"tool": "get_delivery_pipelines", "probe": "get_collection", "reason": "named before v2; 113 files name it"},
-  {"tool": "get_delivery_revisions", "probe": "get_collection", "reason": "named before v2; 167 files name it"},
   {"tool": "get_events", "probe": "get_collection", "reason": "named before v2; 4 files name it"},
   {"tool": "get_gitops_apps", "probe": "get_collection", "reason": "named before v2; 213 files name it"},
   {"tool": "get_laws", "probe": "get_collection", "reason": "named before v2; 128 files name it"},

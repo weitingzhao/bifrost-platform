@@ -158,19 +158,6 @@ type GiteaBranchView struct {
 	Commit string `json:"commit,omitempty"`
 }
 
-type RevisionsResponse struct {
-	ClusterID  string            `json:"cluster_id"`
-	Repos      []string          `json:"repos"`
-	DefaultRef string            `json:"default_ref"`
-	Tags       []GiteaTagView    `json:"tags"`
-	Branches   []GiteaBranchView `json:"branches"`
-	// CommonRefs are ref names present in every tracked repo (safe for multi-repo deploy).
-	CommonRefs   []string           `json:"common_refs"`
-	Reachability probe.Reachability `json:"reachability"`
-	Detail       string             `json:"detail"`
-	GeneratedAt  time.Time          `json:"generated_at"`
-}
-
 // CompareResponse — changed paths between two refs (Gitea compare). Read-only.
 type CompareResponse struct {
 	ClusterID    string             `json:"cluster_id"`

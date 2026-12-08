@@ -163,7 +163,6 @@ deny	PUT /api/v1/delivery/release-window
 deny	GET /api/v1/delivery/ready-queue
 deny	GET /api/v1/delivery/released
 deny	GET /api/v1/delivery/shippable
-deny	GET /api/v1/delivery/revisions
 deny	DELETE /api/v1/delivery/runs/{id}
 deny	GET /api/v1/delivery/runs/{id}/logs
 deny	GET /api/v1/delivery/runs/{id}/steps

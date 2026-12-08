@@ -153,17 +153,16 @@ func serverService(t *testing.T) (*Service, *k8sfake.Clientset, *fakeGitea) {
 }
 
 // readAll makes every kind of Gitea read the delivery service has.
-func readAll(t *testing.T, s *Service) (RevisionsResponse, CompareResponse, RefPreflightResponse, error, error) {
+func readAll(t *testing.T, s *Service) (CompareResponse, RefPreflightResponse, error, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	rev := s.Revisions(ctx, []string{"bifrost-platform"})
 	cmp := s.Compare(ctx, "bifrost-platform", "main", factSHA1)
 	pf := s.refPreflightForRepos(ctx, "bifrost-deliver-platform", factSHA1, cloneRepos("bifrost-deliver-platform", nil))
 	_, accErr := s.GiteaAccess(ctx)
 	_, syncErr := s.SyncMirrors(ctx, []string{"bifrost-platform"}, nil)
 	_ = s.signedPresent(ctx, []string{"bifrost-platform"}, func(string) string { return factSHA1 })
-	return rev, cmp, pf, accErr, syncErr
+	return cmp, pf, accErr, syncErr
 }
 
 func assertNoSecretRead(t *testing.T, cs *k8sfake.Clientset) {
@@ -178,17 +177,17 @@ func assertNoSecretRead(t *testing.T, cs *k8sfake.Clientset) {
 func TestWithoutReaderGiteaIsNotAskedAndNoSecretIsRead(t *testing.T) {
 	s, cs, g := serverService(t)
 	t.Setenv(giteaReaderDirEnv, "")
-	rev, cmp, pf, accErr, syncErr := readAll(t, s)
+	cmp, pf, accErr, syncErr := readAll(t, s)
 	if accErr == nil || syncErr == nil {
 		t.Fatalf("GiteaAccess err %v, SyncMirrors err %v: want both to say there is no reader", accErr, syncErr)
 	}
-	for name, detail := range map[string]string{"revisions": rev.Detail, "compare": cmp.Detail, "preflight": pf.Detail} {
+	for name, detail := range map[string]string{"compare": cmp.Detail, "preflight": pf.Detail} {
 		if !strings.Contains(detail, giteaReaderDirEnv) {
 			t.Fatalf("%s detail %q does not name %s", name, detail, giteaReaderDirEnv)
 		}
 	}
-	if rev.Reachability != probe.ReachFail || pf.Reachability != probe.ReachFail || pf.Ready || len(pf.Missing) != 0 {
-		t.Fatalf("no reader must read as unknown: revisions %s, preflight %+v", rev.Reachability, pf)
+	if pf.Reachability != probe.ReachFail || pf.Ready || len(pf.Missing) != 0 {
+		t.Fatalf("no reader must read as unknown: preflight %+v", pf)
 	}
 	if got := g.seen(); len(got) != 0 {
 		t.Fatalf("Gitea was asked without a reader: %v", got)
@@ -202,13 +201,13 @@ func TestWithoutReaderGiteaIsNotAskedAndNoSecretIsRead(t *testing.T) {
 func TestReaderIsTheOnlyCredentialSent(t *testing.T) {
 	s, cs, g := serverService(t)
 	t.Setenv(giteaReaderDirEnv, writeReader(t, map[string]string{"username": readerUserFixture + "\n", "password": readerTokenFixture + "\n"}))
-	rev, cmp, pf, accErr, syncErr := readAll(t, s)
+	cmp, pf, accErr, syncErr := readAll(t, s)
 	if accErr != nil || syncErr != nil {
 		t.Fatalf("GiteaAccess err %v, SyncMirrors err %v", accErr, syncErr)
 	}
-	if rev.Reachability != probe.ReachOK || cmp.Reachability != probe.ReachOK || pf.Reachability != probe.ReachOK {
-		t.Fatalf("reads failed: revisions %s %q, compare %s %q, preflight %s %q",
-			rev.Reachability, rev.Detail, cmp.Reachability, cmp.Detail, pf.Reachability, pf.Detail)
+	if cmp.Reachability != probe.ReachOK || pf.Reachability != probe.ReachOK {
+		t.Fatalf("reads failed: compare %s %q, preflight %s %q",
+			cmp.Reachability, cmp.Detail, pf.Reachability, pf.Detail)
 	}
 	want := "Basic " + base64.StdEncoding.EncodeToString([]byte(readerUserFixture+":"+readerTokenFixture))
 	got := g.seen()

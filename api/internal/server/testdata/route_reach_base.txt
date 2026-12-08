@@ -29,7 +29,6 @@
 -	GET /api/v1/delivery/compare
 -	GET /api/v1/delivery/pipelines
 -	GET /api/v1/delivery/pipelines/{name}/runs
--	GET /api/v1/delivery/revisions
 -	GET /api/v1/delivery/runs/{id}/logs
 -	GET /api/v1/delivery/runs/{id}/steps
 -	GET /api/v1/delivery/stg/smoke
@@ -136,7 +135,6 @@ viewer	GET /api/v1/delivery/context
 viewer	GET /api/v1/delivery/pipelines
 viewer	GET /api/v1/delivery/pipelines/{name}/runs
 viewer	GET /api/v1/delivery/release-window
-viewer	GET /api/v1/delivery/revisions
 viewer	GET /api/v1/delivery/runs/{id}/logs
 viewer	GET /api/v1/delivery/runs/{id}/steps
 viewer	GET /api/v1/delivery/stg/smoke
@@ -255,7 +253,6 @@ reporter	GET /api/v1/delivery/context
 reporter	GET /api/v1/delivery/pipelines
 reporter	GET /api/v1/delivery/pipelines/{name}/runs
 reporter	GET /api/v1/delivery/release-window
-reporter	GET /api/v1/delivery/revisions
 reporter	GET /api/v1/delivery/runs/{id}/logs
 reporter	GET /api/v1/delivery/runs/{id}/steps
 reporter	GET /api/v1/delivery/stg/smoke
@@ -394,7 +391,6 @@ operator	GET /api/v1/delivery/context
 operator	GET /api/v1/delivery/pipelines
 operator	GET /api/v1/delivery/pipelines/{name}/runs
 operator	GET /api/v1/delivery/release-window
-operator	GET /api/v1/delivery/revisions
 operator	GET /api/v1/delivery/runs/{id}/logs
 operator	GET /api/v1/delivery/runs/{id}/steps
 operator	GET /api/v1/delivery/stg/smoke
@@ -572,7 +568,6 @@ admin	GET /api/v1/delivery/context
 admin	GET /api/v1/delivery/pipelines
 admin	GET /api/v1/delivery/pipelines/{name}/runs
 admin	GET /api/v1/delivery/release-window
-admin	GET /api/v1/delivery/revisions
 admin	GET /api/v1/delivery/runs/{id}/logs
 admin	GET /api/v1/delivery/runs/{id}/steps
 admin	GET /api/v1/delivery/stg/smoke
@@ -762,7 +757,6 @@ trade-satellite	GET /api/v1/delivery/context
 trade-satellite	GET /api/v1/delivery/pipelines
 trade-satellite	GET /api/v1/delivery/pipelines/{name}/runs
 trade-satellite	GET /api/v1/delivery/release-window
-trade-satellite	GET /api/v1/delivery/revisions
 trade-satellite	GET /api/v1/delivery/runs/{id}/logs
 trade-satellite	GET /api/v1/delivery/runs/{id}/steps
 trade-satellite	GET /api/v1/delivery/stg/smoke
@@ -926,7 +920,6 @@ agentd:h1	GET /api/v1/data-husbandry
 agentd:h1	GET /api/v1/delivery/compare
 agentd:h1	GET /api/v1/delivery/pipelines
 agentd:h1	GET /api/v1/delivery/pipelines/{name}/runs
-agentd:h1	GET /api/v1/delivery/revisions
 agentd:h1	GET /api/v1/delivery/runs/{id}/logs
 agentd:h1	GET /api/v1/delivery/runs/{id}/steps
 agentd:h1	GET /api/v1/delivery/stg/smoke
@@ -1016,7 +1009,6 @@ executor	GET /api/v1/data-husbandry
 executor	GET /api/v1/delivery/compare
 executor	GET /api/v1/delivery/pipelines
 executor	GET /api/v1/delivery/pipelines/{name}/runs
-executor	GET /api/v1/delivery/revisions
 executor	GET /api/v1/delivery/runs/{id}/logs
 executor	GET /api/v1/delivery/runs/{id}/steps
 executor	GET /api/v1/delivery/stg/smoke

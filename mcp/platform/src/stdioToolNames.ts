@@ -50,7 +50,6 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'get_agent_bridge',
   'get_trust_matrix',
   'get_stg_smoke',
-  'get_delivery_revisions',
   'get_release_context',
   'get_commit_lineage',
   'get_checklist_signals',

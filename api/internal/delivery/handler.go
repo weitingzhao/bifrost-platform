@@ -198,18 +198,6 @@ func (h *Handler) HandleDeletePipelineRun(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, resp)
 }
 
-func (h *Handler) HandleRevisions(w http.ResponseWriter, r *http.Request) {
-	var repos []string
-	if q := strings.TrimSpace(r.URL.Query().Get("repos")); q != "" {
-		for _, s := range strings.Split(q, ",") {
-			if s = strings.TrimSpace(s); s != "" {
-				repos = append(repos, s)
-			}
-		}
-	}
-	writeJSON(w, http.StatusOK, h.svc.Revisions(r.Context(), repos))
-}
-
 func (h *Handler) HandleCompare(w http.ResponseWriter, r *http.Request) {
 	repo := strings.TrimSpace(r.URL.Query().Get("repo"))
 	from := strings.TrimSpace(r.URL.Query().Get("from"))

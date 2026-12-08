@@ -29,7 +29,6 @@ import (
 type Pipelines interface {
 	HandlePipelines(http.ResponseWriter, *http.Request)
 	HandleSupplyChain(http.ResponseWriter, *http.Request)
-	HandleRevisions(http.ResponseWriter, *http.Request)
 	HandleCompare(http.ResponseWriter, *http.Request)
 	HandleStgSmoke(http.ResponseWriter, *http.Request)
 	HandlePipelineRuns(http.ResponseWriter, *http.Request)
@@ -94,7 +93,6 @@ func Mount(r chi.Router, g Gates, h Handlers) {
 	r.Get("/gitops/apps", h.GitOps.HandleApps)
 	r.Get("/delivery/pipelines", d.HandlePipelines)
 	r.Get("/delivery/supply-chain", d.HandleSupplyChain)
-	r.Get("/delivery/revisions", d.HandleRevisions)
 	r.Get("/delivery/compare", d.HandleCompare)
 	r.Get("/releases", h.Releases.HandleList)
 	r.Get("/releases/running-images", h.Releases.HandleRunningImages)

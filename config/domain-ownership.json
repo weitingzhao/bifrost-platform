@@ -486,7 +486,7 @@
         ],
         "request_response": [
           {"method": "GET", "path": "/api/v1/ci/changes", "handler": "api/internal/server.handleCIChanges", "consumers": ["console"]},
-          {"method": "GET", "path": "/api/v1/agentrt/rules", "handler": "api/internal/agentrt/rulesapi.HandleListRules", "consumers": ["audit"]},
+          {"method": "GET", "path": "/api/v1/agentrt/rules", "handler": "api/internal/agentrt/rulesapi.HandleListRules", "consumers": ["audit"], "note": "kept with no calls (12-08 structure check): the signed rules list the audit line reads when it audits a rule; read on demand, not on a schedule"},
           {"method": "GET", "path": "/api/v1/ci/domains", "handler": "api/internal/server.handleCIDomains", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/ci/scorecard", "handler": "api/internal/server.handleCIScorecard", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/evidence/ci", "handler": "api/internal/server.handleEvidenceCI", "consumers": ["trade-infra"]},
@@ -494,7 +494,7 @@
           {"method": "GET", "path": "/api/v1/units/config", "handler": "api/internal/server.handleUnitConfig", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/units/evidence", "handler": "api/internal/server.handleUnitEvidenceRequest", "consumers": ["mcp", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/units/full-ci", "handler": "api/internal/server.handleUnitFullCI", "consumers": ["console", "mcp", "trade-infra"]},
-          {"method": "GET", "path": "/api/v1/units/full-ci/check", "handler": "api/internal/server.handleUnitFullCICheck", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/units/full-ci/check", "handler": "api/internal/server.handleUnitFullCICheck", "consumers": ["mcp"], "note": "kept with no calls (12-08 structure check): check_full_ci_landings, read when a daily full run goes red to name the landings that left a module out; no red full run, no call"},
           {"method": "GET", "path": "/api/v1/units/plan", "handler": "api/internal/server.handleUnitPlan", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/units/runs", "handler": "api/internal/server.handleUnitRuns", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/units/scope", "handler": "api/internal/server.handleUnitScope", "consumers": ["mcp", "trade-infra"]}
@@ -534,7 +534,7 @@
         {"task": "may this commit go to PROD, and why not", "use": ["check_release_policy", "GET /api/v1/delivery/pipelines/{name}/policy-check"]},
         {"task": "release platform to STG or PROD", "use": ["hold_release_window", "start_pipeline_run", "get_delivery_run_logs"]},
         {"task": "who holds the release window", "use": ["get_release_window", "GET /api/v1/delivery/release-window"]},
-        {"task": "what runs in each environment, what is on main but not on PROD", "use": ["get_delivery_revisions", "get_release_context", "GET /api/v1/releases/running-images"]},
+        {"task": "what runs in each environment, what is on main but not on PROD", "use": ["get_release_context", "GET /api/v1/releases/running-images"]},
         {"task": "run the platform's pending database migrations", "use": ["run_agentrt_migration"], "note": "migrations that cannot destroy rows run when the signed policy covers them"}
       ],
       "name": "Delivery",
@@ -679,8 +679,8 @@
         "request_response": [
           {"method": "GET", "path": "/api/v1/context", "handler": "api/internal/promote.HandleOpsContext", "consumers": ["agent-scripts", "console", "mcp", "trade-infra"]},
           {"method": "POST", "path": "/api/v1/agentrt/migrations/run", "handler": "api/internal/server.handleAgentrtMigration", "consumers": ["mcp"]},
-          {"method": "GET", "path": "/api/v1/delivery/cicd-drift", "handler": "api/internal/cicddrift.Route", "consumers": ["console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/delivery/compare", "handler": "api/internal/delivery.HandleCompare", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/delivery/cicd-drift", "handler": "api/internal/cicddrift.Route", "consumers": ["console", "mcp"], "note": "kept with no calls (12-08 structure check): the CI page's infra row (CicdDrift.tsx) shows the hourly record of whether cicd runs what infra main defines; no call means nobody opened that row"},
+          {"method": "GET", "path": "/api/v1/delivery/compare", "handler": "api/internal/delivery.HandleCompare", "consumers": ["console"], "note": "kept with no calls (12-08 structure check): the CI page's timing trends (TimingTrends.tsx) read what changed in a run's commit when someone picks a run; no call means nobody picked one"},
           {"method": "GET", "path": "/api/v1/delivery/context", "handler": "api/internal/server.handleReleaseContext", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/delivery/mirrors/sync", "handler": "api/internal/delivery.HandleSyncMirrors", "consumers": ["trade-infra"]},
           {"method": "GET", "path": "/api/v1/delivery/pipelines", "handler": "api/internal/delivery.HandlePipelines", "consumers": ["console", "mcp"]},
@@ -693,7 +693,6 @@
           {"method": "GET", "path": "/api/v1/delivery/release-window", "handler": "api/internal/delivery.HandleGetReleaseWindow", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "PUT", "path": "/api/v1/delivery/release-window", "handler": "api/internal/delivery.HandlePutReleaseWindow", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/delivery/released", "handler": "api/internal/server.handleReleased", "consumers": ["console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/delivery/revisions", "handler": "api/internal/delivery.HandleRevisions", "consumers": ["mcp"]},
           {"method": "DELETE", "path": "/api/v1/delivery/runs/{id}", "handler": "api/internal/delivery.HandleDeletePipelineRun", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/delivery/runs/{id}/logs", "handler": "api/internal/delivery.HandleRunLogs", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/delivery/runs/{id}/steps", "handler": "api/internal/delivery.HandleRunSteps", "consumers": ["mcp"]},
@@ -739,7 +738,6 @@
           {"kind": "mcp_tool", "name": "get_delivery", "routes": ["/api/v1/agentrt/delivery"]},
           {"kind": "mcp_tool", "name": "get_delivery_pipelines", "routes": ["/api/v1/delivery/pipelines"]},
           {"kind": "mcp_tool", "name": "get_delivery_released", "routes": ["/api/v1/delivery/released"]},
-          {"kind": "mcp_tool", "name": "get_delivery_revisions", "routes": ["/api/v1/delivery/revisions"]},
           {"kind": "mcp_tool", "name": "get_delivery_run_logs", "routes": ["/api/v1/delivery/runs/{id}/logs"]},
           {"kind": "mcp_tool", "name": "get_gitops_apps", "routes": ["/api/v1/gitops/apps"]},
           {"kind": "mcp_tool", "name": "get_release_context", "routes": ["/api/v1/delivery/context"]},

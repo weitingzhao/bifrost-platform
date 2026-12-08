@@ -319,27 +319,6 @@ func sortedSet(m map[string]bool) []string {
 	return out
 }
 
-// pipelineRepos lists the repositories every Pipeline in the pipelines
-// namespace clones: the default set a revisions read covers.
-func (s *Service) pipelineRepos(ctx context.Context) ([]string, error) {
-	dyn, err := s.buildDynamicClient()
-	if err != nil {
-		return nil, err
-	}
-	pipes, err := dyn.Resource(pipelineGVR).Namespace(s.PipelinesNamespace()).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return nil, err
-	}
-	repos := map[string]bool{}
-	for _, item := range pipes.Items {
-		cloned, _ := pipelineClones(item.Object)
-		for _, r := range cloned {
-			repos[r] = true
-		}
-	}
-	return sortedSet(repos), nil
-}
-
 // supplyChainPipeline is the pipeline whose runs the supply chain shows.
 const supplyChainPipeline = "bifrost-deliver-stg"
 

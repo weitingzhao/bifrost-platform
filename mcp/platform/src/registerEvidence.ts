@@ -23,17 +23,6 @@ export function registerEvidenceTools(reg: Reg): void {
   )
 
   reg(
-    'get_delivery_revisions',
-    'Available Gitea tags for deploy revision selection',
-    { repos: z.string().optional().describe('Comma-separated repo names') },
-    async ({ repos }) => {
-      const qs = repos != null && repos !== '' ? `?repos=${encodeURIComponent(repos)}` : ''
-      return jsonResult(await platformGet(`/api/v1/delivery/revisions${qs}`))
-    },
-    { level: 'read', method: 'GET', route: '/api/v1/delivery/revisions', role: 'viewer', phase: 'P4' },
-  )
-
-  reg(
     'get_release_context',
     'One read of the live release situation of one repository (read-only; nothing is started or written): ' +
       'what STG and PROD run (release records), main\'s head on the Gitea mirror, whether main is ahead of STG, ' +

@@ -43,7 +43,6 @@
     "get_delivery",
     "get_delivery_pipelines",
     "get_delivery_released",
-    "get_delivery_revisions",
     "get_delivery_run_logs",
     "get_domain",
     "get_domain_status",
@@ -496,14 +495,6 @@
    "level": "read",
    "method": "GET",
    "route": "/api/v1/delivery/released",
-   "role": "viewer",
-   "phase": "P4"
-  },
-  {
-   "name": "get_delivery_revisions",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/delivery/revisions",
    "role": "viewer",
    "phase": "P4"
   },
@@ -1431,7 +1422,7 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 155,
+  "judged_tools": 154,
   "unjudged": {
    "noun_route": [
     "approve_request",
@@ -1514,7 +1505,7 @@
   "findings": [],
   "kept_counts": {
    "noun_route": 2,
-   "get_collection": 21,
+   "get_collection": 20,
    "verb": 4,
    "list_single": 1
   },
@@ -1560,12 +1551,6 @@
     "tool": "get_delivery_pipelines",
     "why": "get_ names one object; \"pipelines\" is a collection (list_)",
     "reason": "named before v2; 113 files name it"
-   },
-   {
-    "probe": "get_collection",
-    "tool": "get_delivery_revisions",
-    "why": "get_ names one object; \"revisions\" is a collection (list_)",
-    "reason": "named before v2; 167 files name it"
    },
    {
     "probe": "get_collection",
