@@ -3432,7 +3432,8 @@
         "plan-conclusion",
         "audit-conclusion",
         "law-conclusion",
-        "bus-conclusion"
+        "bus-conclusion",
+        "foundation-conclusion"
       ],
       "plain": "S"
     },
