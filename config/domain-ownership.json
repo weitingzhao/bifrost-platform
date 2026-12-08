@@ -1281,6 +1281,7 @@
         "commands": [
           {"kind": "mcp_tool", "name": "ack_messages", "routes": ["/api/v1/agentrt/messages/ack"]},
           {"kind": "mcp_tool", "name": "list_tasks", "routes": ["/api/v1/agentrt/tasks"]},
+          {"kind": "mcp_tool", "name": "get_team_idle", "routes": ["/api/v1/agentrt/team-idle"]},
           {"kind": "mcp_tool", "name": "get_events", "routes": ["/api/v1/agentrt/events"]},
           {"kind": "mcp_tool", "name": "read_message", "routes": ["/api/v1/agentrt/messages"]},
           {"kind": "mcp_tool", "name": "report_status", "routes": ["/api/v1/agentrt/messages"]},
