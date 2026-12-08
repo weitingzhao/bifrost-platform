@@ -6,6 +6,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
@@ -17,7 +19,27 @@ type Service struct {
 	// compute readings live in the compute domain and are bound here by
 	// assembly; telemetry no longer writes another domain's queries.
 	groups map[string]func() []QuerySpec
+
+	// overviews is the last answer per namespace and group, kept for
+	// overviewTTL; flight collapses the requests that miss at once into one
+	// fan-out. A group's queries run over 7-day windows and the answer is as
+	// slow as its slowest one: the compute group read ~10 s on PROD on every
+	// request (2026-12-07, 10-cockpit's compute line measured it).
+	overviewMu sync.Mutex
+	overviews  map[string]cachedOverview
+	flight     singleflight.Group
+	now        func() time.Time
 }
+
+type cachedOverview struct {
+	resp OverviewResponse
+	at   time.Time
+}
+
+// overviewTTL is how long one overview answer is served again. The readings
+// are 7-day windows and minute-level gauges; a page polling every few seconds
+// gains nothing from asking Prometheus again inside a minute.
+const overviewTTL = 60 * time.Second
 
 // SetGroup registers a named group of readings; an empty or unknown group
 // asked for is the default presets. Called once at assembly, before serving.
@@ -52,20 +74,67 @@ func (s *Service) prometheusURL() string {
 }
 
 // Overview runs one group of preset queries: the default presets, or a group
-// a domain registered (SetGroup). An unknown group is the default.
+// a domain registered (SetGroup). An unknown group is the default. The same
+// namespace and group asked again within overviewTTL gets the kept answer
+// (GeneratedAt says when it was read); requests that miss together share one
+// run of the queries.
 func (s *Service) Overview(ctx context.Context, namespace, group string) (OverviewResponse, error) {
 	ns := ResolveNamespace(namespace)
 	promURL := s.prometheusURL()
 	if promURL == "" {
 		return OverviewResponse{}, ErrPrometheusNotConfigured
 	}
+	if _, ok := s.groups[group]; !ok || group == "" {
+		group = ""
+	}
+	key := ns + "\x00" + group
+	if resp, ok := s.cachedOverview(key); ok {
+		return resp, nil
+	}
+	ch := s.flight.DoChan(key, func() (any, error) {
+		// The run outlives the request that started it: the others waiting
+		// on it must not fail because the first caller hung up. Each query
+		// keeps its own client timeout.
+		resp := s.overviewFresh(context.WithoutCancel(ctx), ns, group, promURL)
+		s.overviewMu.Lock()
+		if s.overviews == nil {
+			s.overviews = map[string]cachedOverview{}
+		}
+		s.overviews[key] = cachedOverview{resp: resp, at: s.clock()}
+		s.overviewMu.Unlock()
+		return resp, nil
+	})
+	select {
+	case r := <-ch:
+		return r.Val.(OverviewResponse), r.Err
+	case <-ctx.Done():
+		return OverviewResponse{}, ctx.Err()
+	}
+}
 
+func (s *Service) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+func (s *Service) cachedOverview(key string) (OverviewResponse, bool) {
+	s.overviewMu.Lock()
+	defer s.overviewMu.Unlock()
+	c, ok := s.overviews[key]
+	if !ok || s.clock().Sub(c.at) >= overviewTTL {
+		return OverviewResponse{}, false
+	}
+	return c.resp, true
+}
+
+// overviewFresh asks Prometheus every query of the group.
+func (s *Service) overviewFresh(ctx context.Context, ns, group, promURL string) OverviewResponse {
 	client := NewClient(promURL)
 	queries := PresetQueries()
-	if q, ok := s.groups[group]; ok && group != "" {
-		queries = q()
-	} else {
-		group = ""
+	if group != "" {
+		queries = s.groups[group]()
 	}
 	metrics := make([]MetricResult, len(queries))
 	var wg sync.WaitGroup
@@ -82,14 +151,13 @@ func (s *Service) Overview(ctx context.Context, namespace, group string) (Overvi
 	}
 	wg.Wait()
 
-	resp := OverviewResponse{
+	return OverviewResponse{
 		Namespace:     ns,
 		Group:         group,
 		PrometheusURL: promURL,
 		Metrics:       metrics,
 		GeneratedAt:   time.Now().UTC(),
 	}
-	return resp, nil
 }
 
 func (s *Service) PromQL(ctx context.Context, promQL string) (PromQLResponse, error) {
