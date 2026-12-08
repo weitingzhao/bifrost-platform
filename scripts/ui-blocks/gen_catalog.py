@@ -57,7 +57,7 @@ def params_text(p):
 def entry(b):
     parts = [b['answers']]
     if b.get('ask'):
-        parts.append('问：' + '；'.join(b['ask']))
+        parts.append(('问（原话）：' if b.get('ask_source') == 'said' else '问：') + '；'.join(b['ask']))
     parts.append(f"`{b['url']}`")
     if b.get('params'):
         parts.append('参数 ' + params_text(b['params']))
@@ -77,12 +77,12 @@ def render(reg, commit, at):
     out = [header(commit, at), '', '# progress-blocks 块目录', '',
            '从平台地图的块登记生成：MCP `get_ui_blocks` 读同一份，按问法找块用它的 `ask` 参数，块读哪些读口、归哪条线也在那里。'
            '一块答一个会问的问题。地址前面加 `https://ops.bifrost.lan/`，`<line>` 换成席位 id；怎么拼地址、打开、交文字块、找不到块怎么办，见 SKILL.md。', '',
-           '每块一行：答什么 · 问法 · 地址 · 参数和默认值 · 画法 · 归哪个领域。' + VIEWS_NOTE + '问法眼下是猜的（`ask_source: guessed`），之后从 Owner 的原话量出来替换。', '']
+           '每块一行：答什么 · 问法 · 地址 · 参数和默认值 · 画法 · 归哪个领域。' + VIEWS_NOTE + '问法标「原话」的抄自 Owner 说过的话（`ask_source: said`，编号在登记的提交里），其余是猜的（`guessed`），按 Brief 规范 W6 逐步换成原话。', '']
     seen = set()
     for pid in order:
         p = products[pid]
         out += [f"## `{p['id']}` · {p['name']}", '']
-        out.append(f"{p['answers']} · 整页 `{p['url']}`" + (' · 问：' + '；'.join(p['ask']) if p.get('ask') else '') + ' · 归 ' + p['owner'])
+        out.append(f"{p['answers']} · 整页 `{p['url']}`" + ((' · 问（原话）：' if p.get('ask_source') == 'said' else ' · 问：') + '；'.join(p['ask']) if p.get('ask') else '') + ' · 归 ' + p['owner'])
         out.append('')
         for bid in p.get('blocks', []):
             b = blocks.get(bid)

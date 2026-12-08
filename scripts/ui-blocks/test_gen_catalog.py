@@ -51,6 +51,15 @@ class CatalogFollowsRegistry(unittest.TestCase):
         self.assertEqual(len(changed), 1, changed)
         self.assertTrue(changed[0][1].startswith('Edited answer for the test · '), changed[0][1])
 
+    # 2026-12-08, Brief spec v1 W6 (sdk-widget-shell): an ask copied from the Owner's words (ask_source said) is
+    # marked in the catalog, so an agent tells his words from a guess.
+    def test_said_asks_are_marked_and_guessed_are_not(self):
+        said = gen_catalog.render(self.edited(ask=['CI 怎么样啊'], ask_source='said'), COMMIT, AT)
+        guessed = gen_catalog.render(self.edited(ask=['CI 怎么样啊'], ask_source='guessed'), COMMIT, AT)
+        self.assertIn('问（原话）：CI 怎么样啊', said)
+        self.assertNotIn('问（原话）：CI 怎么样啊', guessed)
+        self.assertIn('问：CI 怎么样啊', guessed)
+
     def test_renamed_entry_changes_its_heading(self):
         after = gen_catalog.render(self.edited(name='Renamed block'), COMMIT, AT)
         self.assertIn(f'#### `{self.bid}` · Renamed block', after)
