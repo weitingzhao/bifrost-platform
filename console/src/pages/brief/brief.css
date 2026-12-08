@@ -577,7 +577,10 @@
 .brief-all input:focus-visible + .brief-all-track { outline: 2px solid color-mix(in srgb, var(--foreground) 45%, transparent); outline-offset: 2px; }
 /* A phone: the tiles in one row that scrolls sideways, snapping; the switch stays at the end of the row. */
 @media (max-width: 640px) {
-  .brief-summary { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 2px 0; }
+  /* The row fades out at its right edge, so a tile cut there reads as more to scroll to, and the padding lets the last
+     tile scroll clear of the fade (12-audit on 10-cockpit/I20, task m_01M9A99AR9: 'Veri' cut against All). */
+  .brief-summary { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 2px 28px 2px 0;
+    mask-image: linear-gradient(to right, var(--foreground) calc(100% - 28px), transparent); }
   .brief-summary::-webkit-scrollbar { display: none; }
   .brief-tile { flex: 0 0 128px; scroll-snap-align: start; }
 }
