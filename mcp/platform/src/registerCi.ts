@@ -5,7 +5,7 @@ import { FULL_CI_PATH, fullCICheckPath } from './unitsTools.js'
 import { LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, regressionsPath } from './busTools.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Regressions, full CI, unit evidence, agentrt migrations and telemetry. Registered by index.ts on the full server and the focus slices. */
+/** Regressions, full CI, unit evidence, agentrt migrations and telemetry. Registered by index.ts on the full server. */
 export function registerCiTools(reg: Reg): void {
   const sha40 = z.string().regex(/^[0-9a-f]{40}$/)
   const repoName = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/)

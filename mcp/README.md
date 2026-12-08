@@ -22,7 +22,7 @@ session ──HTTP 127.0.0.1:<port>/mcp──▶ supervisor.ts (MCP_SUPERVISOR_H
 ```
 
 - `shared/servers.json` lists each shared server: its port and the env its child runs with. No token is in it.
-- `shared/launchd.py plan|install|uninstall|status` writes one `~/Library/LaunchAgents/lan.bifrost.mcp.<name>.plist`
+- `shared/launchd.py plan|install|prune|uninstall|status` writes one `~/Library/LaunchAgents/lan.bifrost.mcp.<name>.plist`
   per entry and prints the `.mcp.json` entries that use them.
 - `shared/headers.sh <port>` is the client's `headersHelper`: it sends the session id
   (`X-Bifrost-Session`, `X-Bifrost-Harness`) and the connection key the supervisor keeps for that port
@@ -40,9 +40,6 @@ session ──HTTP 127.0.0.1:<port>/mcp──▶ supervisor.ts (MCP_SUPERVISOR_H
 |---|---|---|---|---|
 | bifrost-platform | 8801 | full | operator | PROD platform-api |
 | bifrost-platform-stg | 8802 | full | STG operator | STG platform-api |
-| bifrost-kubernetes | 8803 | `kubernetes` | operator | PROD |
-| bifrost-redis | 8804 | `redis` | viewer | PROD |
-| bifrost-postgres | 8805 | `postgres` | viewer | PROD |
 | bifrost-prometheus | 8806 | `prometheus` | viewer | PROD |
 | bifrost-local | 8807 | `local` | operator | this laptop's platform-api (`127.0.0.1:8780`) |
 | bifrost-approve | stdio | `approve` | admin | PROD |
@@ -55,7 +52,6 @@ One code base, many servers: `MCP_BRIDGE_FOCUS` picks the tool surface.
 | `MCP_BRIDGE_FOCUS` | Tools |
 |---|---|
 | empty | every platform tool (the full server) |
-| `kubernetes`, `redis`, `postgres` | an allow-list in `src/focusBridges.ts` |
 | `prometheus` | `src/prometheusBridge.ts` (has `query_prometheus`, which the full server has not) |
 | `local` | `src/registerLocal.ts`: bdev sessions and the local git bridge |
 | `approve` | `src/registerApprove.ts`: the chat approval tools (`channel` is always `chat`) |
@@ -153,12 +149,13 @@ is marked: the object is an approval. A tool with no route, or only a wildcard r
 listed in `naming.unjudged.noun_route`.
 
 **One tool, one server.** A name on two or more servers is a finding. The home is the full server
-(`bifrost-platform`) for every tool the platform registers: a focus slice repeats the full server's tools, and
-every session in the workspace mounts the full server, so the slice is the copy. The finding names it in `home`.
-`across_slices`: two or more slices carry it (`get_cluster_summary` on kubernetes, redis and postgres);
-`slice_of_full`: the full server and one slice. The fix is not a rename: the slice stops carrying the tool, either
-by leaving the workspace mounts (`.mcp.json`, 11-station) and `shared/servers.json`, or by being cut to the tools
-the full server does not have. `bifrost-platform-stg` is the same code against STG, another environment, not a
+(`bifrost-platform`) for every tool the platform registers: every session in the workspace mounts the full
+server, so another server carrying the name is the copy. The finding names it in `home`. `across_slices`: two or
+more other servers carry it; `slice_of_full`: the full server and one other. The fix is not a rename: the copy
+stops carrying the tool, either by leaving the workspace mounts (`.mcp.json`, 11-station) and
+`shared/servers.json`, or by being cut to the tools the full server does not have. That is how the kubernetes,
+redis and postgres slices went on 2026-12-08 (Foundation D32): 8 calls in 247 sessions against 40,926 on the
+full server. `bifrost-platform-stg` is the same code against STG, another environment, not a
 duplicate. `platform_mcp_health` is exempt: same name, a different answer per server.
 
 The probes (`naming.findings[].probe`): `format`, `verb`, `verb_level`, `get_collection`, `list_single`,

@@ -6,7 +6,7 @@ import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, RECORD_PRIVILEGE_USE_
 import { GET_BRIEF_DESCRIPTION, PUT_BRIEF_NOTE_DESCRIPTION, NOTE_LINE, briefText, putBriefNote } from './briefTool.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Readings and the bus: repository users, records, approval and evaluation readings, the brief, events. Registered by index.ts on the full server and the focus slices. */
+/** Readings and the bus: repository users, records, approval and evaluation readings, the brief, events. Registered by index.ts on the full server. */
 export function registerReadingsTools(reg: Reg): void {
   reg(
     'get_repo_users',

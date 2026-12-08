@@ -5,7 +5,7 @@ import { lawBrief } from './lawBrief.js'
 import { saveEngineReads } from './engineReads.js'
 import type { Reg } from './toolRegistry.js'
 
-/** The agent runtime (design v5 §5.2): whoami, plan, laws, memory and ledgers. Writes are recorded as this thread; see runtimeTools.ts. Registered by index.ts on the full server and the focus slices. */
+/** The agent runtime (design v5 §5.2): whoami, plan, laws, memory and ledgers. Writes are recorded as this thread; see runtimeTools.ts. Registered by index.ts on the full server. */
 export function registerRuntimeTools(reg: Reg): void {
   // The agent runtime (design v5 §5.2 「MCP 工具」). Writes are recorded as
   // this thread; see runtimeTools.ts.

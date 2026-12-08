@@ -92,8 +92,8 @@ describe('memory sync', () => {
   it('copies from the full PROD bridge only', () => {
     assert.equal(copiesMemory({}), true)
     assert.equal(copiesMemory({ PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_OPERATOR_TOKEN' }), true)
-    assert.equal(copiesMemory({ MCP_BRIDGE_FOCUS: 'redis', PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_VIEWER_TOKEN' }), false)
-    assert.equal(copiesMemory({ MCP_BRIDGE_FOCUS: 'kubernetes', PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_OPERATOR_TOKEN' }), false)
+    assert.equal(copiesMemory({ MCP_BRIDGE_FOCUS: 'prometheus', PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_VIEWER_TOKEN' }), false)
+    assert.equal(copiesMemory({ MCP_BRIDGE_FOCUS: 'local', PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_OPERATOR_TOKEN' }), false)
     assert.equal(copiesMemory({ PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_STG_OPERATOR_TOKEN' }), false)
   })
 })

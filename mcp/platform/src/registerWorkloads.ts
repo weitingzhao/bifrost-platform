@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { jsonResult, platformPost } from './platformClient.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Manifests, jobs and probe pods. Registered by index.ts on the full server and the focus slices. */
+/** Manifests, jobs and probe pods. Registered by index.ts on the full server. */
 export function registerWorkloadTools(reg: Reg): void {
   reg(
     'plan_manifest',

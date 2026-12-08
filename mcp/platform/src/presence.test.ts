@@ -25,7 +25,7 @@ describe('presence at server start', () => {
   it('only the full server registers, only against a real platform, and it can be turned off', () => {
     const prod = { PLATFORM_API_URL: 'http://192.168.10.100:30876' }
     assert.equal(presenceSkip(prod, ''), undefined)
-    assert.equal(presenceSkip(prod, 'kubernetes'), 'focus kubernetes')
+    assert.equal(presenceSkip(prod, 'prometheus'), 'focus prometheus')
     assert.equal(presenceSkip({ PLATFORM_API_URL: 'http://127.0.0.1:41234' }, ''), 'loopback platform')
     assert.equal(presenceSkip({}, ''), 'loopback platform', 'the default URL is the local dev platform')
     assert.equal(presenceSkip({ ...prod, BIFROST_MCP_NO_PRESENCE: '1' }, ''), 'turned off')

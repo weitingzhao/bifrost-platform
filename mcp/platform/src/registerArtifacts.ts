@@ -3,7 +3,7 @@ import { jsonResult } from './platformClient.js'
 import { RUNTIME_DATA_NOTE, STOP_KEY_RULE, getArtifact, artifactResult, searchArtifacts, putArtifact, requestStop } from './runtimeTools.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Agent runtime artifacts and stops. Registered by index.ts on the full server and the focus slices. */
+/** Agent runtime artifacts and stops. Registered by index.ts on the full server. */
 export function registerArtifactTools(reg: Reg): void {
   reg(
     'put_artifact',

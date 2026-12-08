@@ -2,7 +2,8 @@
 """Shared MCP servers under launchd: one supervisor per servers.json entry, for every session on this machine.
 
   python3 launchd.py plan        what install would write, and the .mcp.json entries that use the servers
-  python3 launchd.py install     write ~/Library/LaunchAgents/lan.bifrost.mcp.<name>.plist and load them
+  python3 launchd.py install     write ~/Library/LaunchAgents/lan.bifrost.mcp.<name>.plist and load them, then prune
+  python3 launchd.py prune       unload and remove the agents whose entry left servers.json (a retired server)
   python3 launchd.py uninstall   unload and remove them (sessions then need .mcp.json back on stdio)
   python3 launchd.py status      each server: loaded, pid, and /healthz through its port
 
@@ -36,6 +37,20 @@ LABEL = 'lan.bifrost.mcp.'
 def servers() -> dict:
     data = json.loads((HERE / 'servers.json').read_text())
     return {k: v for k, v in data.items() if not k.startswith('_')}
+
+
+def retired() -> list[str]:
+    """Installed agents with no servers.json entry: a server that was retired (the kubernetes, redis and
+    postgres slices, Foundation D32) keeps running from its old plist until it is booted out."""
+    keep = servers()
+    return sorted(n for p in AGENTS.glob(f'{LABEL}*.plist') if (n := p.name[len(LABEL):-len('.plist')]) not in keep)
+
+
+def prune(uid: int) -> None:
+    for name in retired():
+        launchctl('bootout', f'gui/{uid}/{LABEL}{name}')
+        (AGENTS / f'{LABEL}{name}.plist').unlink(missing_ok=True)
+        print(f'{name}: retired, removed')
 
 
 def plist(name: str, spec: dict, node: str) -> dict:
@@ -96,6 +111,9 @@ def main() -> None:
             launchctl('bootout', f'gui/{uid}/{LABEL}{name}')
             r = launchctl('bootstrap', f'gui/{uid}', str(path))
             print(f'{name}: {"loaded" if r.returncode == 0 else "FAILED " + r.stderr.strip()} (port {spec["port"]})')
+        prune(uid)
+    elif cmd == 'prune':
+        prune(uid)
     elif cmd == 'uninstall':
         for name in servers():
             launchctl('bootout', f'gui/{uid}/{LABEL}{name}')
@@ -111,6 +129,8 @@ def main() -> None:
             except Exception as e:  # noqa: BLE001 - status prints whatever went wrong
                 health = f'unreachable ({e.__class__.__name__})'
             print(f'{name}: {"loaded" if r.returncode == 0 else "not loaded"} pid={pid} port={spec["port"]} {health}')
+        for name in retired():
+            print(f'{name}: retired (no servers.json entry), still installed: run prune')
     else:
         sys.exit(__doc__)
 

@@ -3,7 +3,7 @@ import { jsonResult, platformDelete, platformGet, platformPost } from './platfor
 import { POD_LOGS_DEFAULT_TAIL, POD_LOGS_MAX_TAIL, getPodLogs } from './podLogs.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Cluster actuation: nodes, namespaces, deployments, pods, pod logs and compute power. Registered by index.ts on the full server and the focus slices. */
+/** Cluster actuation: nodes, namespaces, deployments, pods, pod logs and compute power. Registered by index.ts on the full server. */
 export function registerClusterTools(reg: Reg): void {
   reg(
     'cordon_node',

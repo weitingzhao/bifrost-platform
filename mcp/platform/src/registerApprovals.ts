@@ -4,7 +4,7 @@ import { classifyAction, jsonResult, platformPost } from './platformClient.js'
 import { REQUESTS_DEFAULT_LIMIT, REQUESTS_MAX_LIMIT } from './readFilters.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Approval requests: request_action, withdraw, get, classify, list and wait. Registered by index.ts on the full server and the focus slices. */
+/** Approval requests: request_action, withdraw, get, classify, list and wait. Registered by index.ts on the full server. */
 export function registerApprovalTools(reg: Reg): void {
   reg(
     'request_action',

@@ -72,12 +72,12 @@
   "unjudged": "a tool with no route, or a route that is only a wildcard, is counted in naming.unjudged.noun_route, not judged"
  },
  "duplicates": {
-  "rule": "One tool, one server. A name on two or more servers is a finding. The home is the full server (bifrost-platform) for every tool the platform registers; a slice repeats the full server's tools, and every session in the workspace mounts the full server, so the slice is the copy.",
+  "rule": "One tool, one server. A name on two or more servers is a finding. The home is the full server (bifrost-platform) for every tool the platform registers; every session in the workspace mounts the full server, so another server carrying the name is the copy. The kubernetes, redis and postgres slices were retired 2026-12-08 (Foundation D32).",
   "kinds": {
-   "across_slices": "two or more slices or bridges carry it (get_cluster_summary on kubernetes, redis, postgres)",
-   "slice_of_full": "the full server and one slice carry it"
+   "across_slices": "two or more servers other than the full one carry it",
+   "slice_of_full": "the full server and one other server carry it"
   },
-  "resolution": "Not renaming: the slice stops carrying it. Either the slice leaves the workspace mounts (.mcp.json, 11-station) and servers.json, or the slice is cut to the tools the full server does not have. Until then the finding stays.",
+  "resolution": "Not renaming: the copy stops carrying it. Either its server leaves the workspace mounts (.mcp.json, 11-station) and servers.json, or its server is cut to the tools the full server does not have. Until then the finding stays.",
   "not_duplicates": "bifrost-platform-stg runs the same code against STG: another environment, not another server for the name",
   "exempt": [
    { "tool": "platform_mcp_health", "why": "each server's own health probe: same name, a different answer per server" }

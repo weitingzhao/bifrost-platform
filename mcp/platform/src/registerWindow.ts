@@ -3,7 +3,7 @@ import { jsonResult } from './platformClient.js'
 import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './windowTools.js'
 import type { Reg } from './toolRegistry.js'
 
-/** The release window: read, hold, release. Registered by index.ts on the full server and the focus slices. */
+/** The release window: read, hold, release. Registered by index.ts on the full server. */
 export function registerWindowTools(reg: Reg): void {
   reg(
     'get_release_window',

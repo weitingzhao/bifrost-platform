@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { jsonResult, platformGet } from './platformClient.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Agent bridge, trust matrix, STG smoke, revisions, release context, commit lineage and evidence, unit plan. Registered by index.ts on the full server and the focus slices. */
+/** Agent bridge, trust matrix, STG smoke, revisions, release context, commit lineage and evidence, unit plan. Registered by index.ts on the full server. */
 export function registerEvidenceTools(reg: Reg): void {
   reg('get_agent_bridge', 'Agent host + MCP bridge status', {}, async () =>
     jsonResult(await platformGet('/api/v1/agent/bridge')),

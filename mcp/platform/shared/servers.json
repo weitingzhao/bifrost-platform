@@ -2,9 +2,6 @@
   "_doc": "One shared MCP server per entry for every session on this machine (README.md). env is what the entry's stdio server had in .mcp.json, minus tokens: a server reads its own from the token file (tokenResolve.ts).",
   "bifrost-platform": { "port": 8801, "env": { "PLATFORM_API_URL": "http://192.168.10.100:30876", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN" } },
   "bifrost-platform-stg": { "port": 8802, "env": { "PLATFORM_API_URL": "http://192.168.10.73:30878", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_STG_OPERATOR_TOKEN", "MCP_LAW_BRIEF": "off" } },
-  "bifrost-kubernetes": { "port": 8803, "env": { "PLATFORM_API_URL": "http://192.168.10.100:30876", "MCP_BRIDGE_FOCUS": "kubernetes", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN" } },
-  "bifrost-redis": { "port": 8804, "env": { "PLATFORM_API_URL": "http://192.168.10.100:30876", "MCP_BRIDGE_FOCUS": "redis", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_VIEWER_TOKEN" } },
-  "bifrost-postgres": { "port": 8805, "env": { "PLATFORM_API_URL": "http://192.168.10.100:30876", "MCP_BRIDGE_FOCUS": "postgres", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_VIEWER_TOKEN" } },
   "bifrost-prometheus": { "port": 8806, "env": { "PLATFORM_API_URL": "http://192.168.10.100:30876", "MCP_BRIDGE_FOCUS": "prometheus", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_VIEWER_TOKEN" } },
   "bifrost-local": { "port": 8807, "env": { "PLATFORM_API_URL": "http://127.0.0.1:8780", "MCP_BRIDGE_FOCUS": "local", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN" } }
 }

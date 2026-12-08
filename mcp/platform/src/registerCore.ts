@@ -5,7 +5,7 @@ import { isRFC3339 } from './runtimeTools.js'
 import { FIND_CAPABILITY_DESCRIPTION, findCapability, isMiss, reportMiss } from './findCapability.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Finding tools, connectivity and payload checks, environments, auth and the audit log. Registered by index.ts on the full server and the focus slices. */
+/** Finding tools, connectivity and payload checks, environments, auth and the audit log. Registered by index.ts on the full server. */
 export function registerCoreTools(reg: Reg): void {
   reg('find_capability', FIND_CAPABILITY_DESCRIPTION, { query: z.string() }, async ({ query }) => {
     const answer = findCapability(query)

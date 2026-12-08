@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { jsonResult, platformGet, platformPost } from './platformClient.js'
 import type { Reg } from './toolRegistry.js'
 
-/** Cluster and data reads: summary, nodes, freshness, market data, Postgres backups and data clones. Registered by index.ts on the full server and the focus slices. */
+/** Cluster and data reads: summary, nodes, freshness, market data, Postgres backups and data clones. Registered by index.ts on the full server. */
 export function registerDataTools(reg: Reg): void {
   reg('get_cluster_summary', 'Cluster summary probe', {}, async () =>
     jsonResult(await platformGet('/api/v1/cluster/')),

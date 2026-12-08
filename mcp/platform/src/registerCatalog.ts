@@ -5,7 +5,7 @@ import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTIO
 import { CI_SCORECARD_PATH, GET_CI_SCORECARD_DESCRIPTION, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
 import type { Reg } from './toolRegistry.js'
 
-/** The unit and catalog reads: unit scope, config and runs, ownership, domains, seats, UI blocks, workforce. Registered by index.ts on the full server and the focus slices. */
+/** The unit and catalog reads: unit scope, config and runs, ownership, domains, seats, UI blocks, workforce. Registered by index.ts on the full server. */
 export function registerCatalogTools(reg: Reg): void {
   // The CI views' data, for the lines and agents that use CI (the Owner,
   // 2026-11-14: CI's users are the lines up and down the ring and CI itself; they

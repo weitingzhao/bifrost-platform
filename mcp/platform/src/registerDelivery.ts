@@ -5,7 +5,7 @@ import { RUN_POLL_DEFAULT_SECONDS, RUN_POLL_MIN_SECONDS, RUN_WAIT_DEFAULT_SECOND
 import { SHIPPABLE_POLL_MIN_SECONDS, SHIPPABLE_WAIT_DEFAULT_SECONDS, SHIPPABLE_WAIT_MAX_SECONDS, waitForShippable } from './shippableWait.js'
 import type { Reg } from './toolRegistry.js'
 
-/** GitOps and delivery: apps, pipelines and runs, release policy and the waits on them. Registered by index.ts on the full server and the focus slices. */
+/** GitOps and delivery: apps, pipelines and runs, release policy and the waits on them. Registered by index.ts on the full server. */
 export function registerDeliveryTools(reg: Reg): void {
   reg('get_gitops_apps', 'Argo CD applications', {}, async () =>
     jsonResult(await platformGet('/api/v1/gitops/apps')),

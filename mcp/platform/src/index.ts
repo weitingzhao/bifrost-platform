@@ -14,7 +14,7 @@ import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
 import { namingSection } from './naming.js'
 import { registerLocalBridge } from './registerLocal.js'
-import { SUPPORTED_FOCUS, focusAllowList } from './focusBridges.js'
+import { checkFocus } from './bridgeFocus.js'
 import { registerExternalWork, recordExternalWorkEvent, COMMIT_SHA, defaultRuntimeDeps } from './runtimeTools.js'
 import { registerMessageTools } from './registerMessages.js'
 import { registerCoreTools } from './registerCore.js'
@@ -49,7 +49,7 @@ import { registerFlowPrompts } from './flowPrompts.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
-/** The full server or a focus slice (not the prometheus, approve or local bridge): main() starts its background work. */
+/** The full server (not the prometheus, approve or local bridge): main() starts its background work. */
 let platformTools = false
 
 // The full server's instructions: a guide to working through it, then the register of laws in brief (lawBrief.ts); the bridges carry neither.
@@ -63,25 +63,22 @@ scopeToolHandlers(server)
 if (bridgeFocus === 'prometheus') {
   registerPrometheusBridge(server)
 } else if (bridgeFocus === 'approve') {
-  // Chat approval only. Not part of the full server, and not a focus allow-list slice.
+  // Chat approval only. Not part of the full server.
   registerApproveBridge(server)
 } else if (bridgeFocus === 'local') {
   // Laptop bdev + git-bridge. PROD does not serve these.
   registerLocalBridge(server)
 } else {
 platformTools = true
-// focus 桥：按领域白名单过滤要注册的工具。focus 为空 → allow=null → 注册全量；未知 focus → 退出。
-// 白名单定义与授权原则见 focusBridges.ts。
-let allow: Set<string> | null
+// Empty focus is the full server; any other value that reached here is unknown and exits (bridgeFocus.ts, TD-225).
 try {
-  allow = focusAllowList(bridgeFocus)
+  checkFocus(bridgeFocus)
 } catch (err) {
   console.error(`${SERVER_NAME}: ${(err as Error).message}`)
   process.exit(1)
 }
 // 保留 server.tool 的重载签名，否则各 handler 的解构参数无法从 zod schema 推断类型。
 const reg = ((...args: unknown[]) => {
-  if (allow && !allow.has(String(args[0]))) return undefined
   // A trailing plain object after the handler is the tool's directory metadata (toolRegistry.ts).
   const last = args[args.length - 1]
   let meta: ToolMeta | undefined
@@ -107,7 +104,6 @@ reg('platform_mcp_health', 'MCP server health + version', {}, async () =>
     server: SERVER_NAME,
     version: SERVER_VERSION,
     focus: bridgeFocus || 'full',
-    tools_scoped: allow ? allow.size : null,
     platform_api_url: process.env.PLATFORM_API_URL ?? 'http://127.0.0.1:8780',
   }),
   { level: 'read', role: 'viewer', phase: 'P5' },
@@ -129,7 +125,7 @@ registerRuntimeTools(reg)
 
 // registerTool accepts an intact Zod object; legacy tool(rawShape) would
 // recreate a stripping object and silently discard misspelled bindings.
-if (!allow || allow.has('register_external_work')) {
+{
   server.registerTool('register_external_work', {
     annotations: annotationsFor('register_external_work', levelOf('register_external_work')),
     description: 'Register external work before starting it. Registration grants no execution or completion authority. artifact_id names the work\'s description, uploaded first with put_artifact (kind "other", media_type "application/json"). The description is one JSON object with exactly these nine fields, all required, no others: {"v": 1, "kind": "agentrt.external_work/v1", "task": "Add release-policy tools to the MCP server", "executor": "claude-code", "provider": "anthropic", "repo": "bifrost-platform", "branch": "w2b/mcp", "acceptance_refs": ["mcp/platform type-check and tests pass"], "estimate_minutes": [30, 90]}. Every text is non-empty and at most 2000 bytes; acceptance_refs has at least one entry; estimate_minutes is two integers [low, high] with 0 <= low <= high. Place the work on a plan node with root and plan_node_id, or, when it has none, by work_id alone (TD-n, W-n or LANE-...); a later linked event can still bind it to a node. Returns {external_work_id, event_id, seq, state, plan_url, registered_at}.',
@@ -139,7 +135,7 @@ if (!allow || allow.has('register_external_work')) {
     }).strict(),
   }, async (input) => jsonResult(await registerExternalWork(input)))
 }
-if (!allow || allow.has('record_external_work_event')) {
+{
   server.registerTool('record_external_work_event', {
     annotations: annotationsFor('record_external_work_event', levelOf('record_external_work_event')),
     description: 'Append an external work observation and return {external_work_id, event_id, seq, state, plan_url}. Submitted is not verified or done. seq is optional: leave it out and the platform assigns the next one; given, it must be the work\'s last seq + 1. idempotency_key is optional: leave it out and one is generated and returned as idempotency_key; to retry an event, send it again with the same key. commit_shas (full lowercase SHAs) may be named on heartbeat and submitted events; the report digests and exit_code on submitted only.',
@@ -159,7 +155,7 @@ registerWindowTools(reg)
 registerArtifactTools(reg)
 
 // The common flows as prompts (flowPrompts.ts).
-if (!allow) registerFlowPrompts(server)
+registerFlowPrompts(server)
 
 } // end platform tools (non-prometheus focus)
 
@@ -184,10 +180,9 @@ async function main() {
       register(b)
       return names.sort()
     }
-    // The servers .mcp.json starts from this code: the full server, each focus slice and the bridges.
+    // The servers .mcp.json starts from this code: the full server and the bridges.
     const servers = [
       { name: 'bifrost-platform', focus: null, role: 'full', tools: fullNames },
-      ...SUPPORTED_FOCUS.map((f) => ({ name: `bifrost-${f}`, focus: f, role: 'slice', tools: [...(focusAllowList(f) ?? [])].sort() })),
       { name: 'bifrost-prometheus', focus: 'prometheus', role: 'bridge', tools: bridgeNames(registerPrometheusBridge) },
       { name: 'bifrost-local', focus: 'local', role: 'laptop', tools: bridgeNames(registerLocalBridge) },
       // The Owner's stdio server: skills and find_capability name approve_request / list_pending.
@@ -200,7 +195,7 @@ async function main() {
     if (process.env.MCP_DUMP_TOOL_TEXT) writeFileSync(process.env.MCP_DUMP_TOOL_TEXT, JSON.stringify({ servers, tools: dir, naming }, null, 1) + '\n')
     return
   }
-  // Background work of the full server and the focus slices, started only when the server serves (not on a dump).
+  // Background work of the full server, started only when the server serves (not on a dump).
   if (platformTools) {
     startMemorySync()
     if (!sessionFellBack() && stampsSession()) {
