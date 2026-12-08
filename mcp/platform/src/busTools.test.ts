@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { registrationSource } from './registrationSource.js'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
@@ -20,8 +21,7 @@ test('wait_for_event asks the gate with its cursor and at most 25 seconds', () =
 })
 
 test('wait_for_event is registered and listed', () => {
-  const index = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
-  assert.match(index, /reg\(\s*'wait_for_event'/)
+  assert.match(registrationSource(), /reg\(\s*'wait_for_event'/)
   assert.ok(new Set<string>(PLATFORM_STDIO_TOOL_NAMES).has('wait_for_event'))
 })
 

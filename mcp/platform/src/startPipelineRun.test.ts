@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { registrationSource } from './registrationSource.js'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import {
@@ -10,8 +11,8 @@ import {
 import { OWNER_WAIT_NOTE, planWrite } from './writeGate.js'
 
 describe('start_pipeline_run who', () => {
-  it('tool schema exposes who in index.ts', () => {
-    const src = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
+  it('tool schema exposes who', () => {
+    const src = registrationSource()
     const block = src.slice(src.indexOf("'start_pipeline_run'"))
     assert.ok(block.includes('who: z.string()'), 'start_pipeline_run must accept who')
     assert.ok(block.includes('params: z.record(z.string(), z.string())'), 'start_pipeline_run must accept params')
@@ -149,7 +150,7 @@ describe('start_pipeline_run is judged by the server, not by an approvals consul
   })
 
   it('the tool description says what a tier C run needs and that no request is created', () => {
-    const src = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
+    const src = registrationSource()
     const from = src.indexOf("'start_pipeline_run'")
     const block = src.slice(from, src.indexOf("'check_release_policy'", from))
     assert.match(block, /never creates an approval request/)

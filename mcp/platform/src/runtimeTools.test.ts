@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { registrationSource } from './registrationSource.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -161,10 +162,9 @@ describe('agent runtime writes', () => {
 describe('agent runtime tools are served', () => {
   it('every runtime tool is registered and listed', () => {
     const index = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
-    const messages = readFileSync(new URL('./registerMessages.ts', import.meta.url), 'utf8')
     // the inbox tools are registered from registerMessages.ts, called with the scoped reg
     assert.match(index, /registerMessageTools\(reg\)/)
-    const served = index + messages
+    const served = registrationSource()
     const listed = new Set<string>(PLATFORM_STDIO_TOOL_NAMES)
     for (const name of ['whoami', 'get_plan', 'put_artifact', 'search_artifacts', 'get_artifact', 'request_stop', 'send_message', 'wait_for_messages', 'ack_messages']) {
       assert.equal(listed.has(name), true, name)

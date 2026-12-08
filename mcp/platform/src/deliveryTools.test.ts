@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { registrationSource } from './registrationSource.js'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import {
@@ -157,7 +158,7 @@ describe('wait_for_pipeline_run wiring', () => {
 
 describe('the delivery read tools are served', () => {
   it('each is registered, listed, and is not a mapped write', () => {
-    const index = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
+    const index = registrationSource()
     const listed = new Set<string>(PLATFORM_STDIO_TOOL_NAMES)
     const actions = new Set(WRITE_SPECS.map((spec) => spec.action))
     for (const name of ['check_release_policy', 'wait_for_pipeline_run', 'get_delivery', 'get_delivery_released']) {

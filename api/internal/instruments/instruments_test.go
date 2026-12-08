@@ -408,10 +408,16 @@ func TestScanFindsTheRealToolsOfThePlatformServer(t *testing.T) {
 			t.Errorf("%s: description %q", tool.Name, tool.Description)
 		}
 	}
+	// The registration is in whichever module registers it (index.ts hands reg to register*.ts since 2026-12-07).
+	removed := false
 	for p, text := range sources {
-		if strings.HasSuffix(p, "/index.ts") {
+		if strings.Contains(text, "reg('get_cluster_nodes'") {
 			sources[p] = strings.Replace(text, "reg('get_cluster_nodes'", "skip('get_cluster_nodes'", 1)
+			removed = true
 		}
+	}
+	if !removed {
+		t.Fatal("positive control: no source registers get_cluster_nodes")
 	}
 	if fewer, _ := scanTools(sources); slices.Equal(toolNames(fewer), want) {
 		t.Fatal("positive control: removing a registration did not change what the scan finds")

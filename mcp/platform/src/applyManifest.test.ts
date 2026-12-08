@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { registrationSource } from './registrationSource.js'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { APPROVAL_REQUIRED_ERROR, NO_REQUEST_CREATED_NOTE, platformPost, resetClientCacheForTests } from './platformClient.js'
@@ -50,8 +51,7 @@ describe('apply_manifest is a tool, judged by the server and not by an approvals
   })
 
   it('the tool is registered and listed', () => {
-    const src = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
-    assert.ok(src.includes("reg(\n  'apply_manifest',"), 'index.ts must register apply_manifest')
+    assert.match(registrationSource(), /reg\(\s*'apply_manifest',/, 'the server must register apply_manifest')
     assert.ok(new Set<string>(PLATFORM_STDIO_TOOL_NAMES).has('apply_manifest'))
   })
 
