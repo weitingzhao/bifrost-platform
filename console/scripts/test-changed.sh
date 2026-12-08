@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Before pushing: run the console tests a change touches, the tree-wide checks, and the code-health
-# hits it adds, from any checkout of bifrost-platform (the shared one or a temp ready/ worktree).
+# Before pushing: run the console tests a change touches, the tree-wide checks, and the code-health ratchet
+# (scan.sh) as CI runs it, from any checkout of bifrost-platform (the shared one or a temp ready/ worktree).
 #   console/scripts/test-changed.sh [base]      base defaults to origin/main
 # Why: a ready/ landing is committed in a temp worktree with no node_modules and no bifrost-ui beside
 # it, so its tests could not run before CI (8-4-cadence/I11; ci-platform-ffwtq, 2026-12-07).
@@ -45,17 +45,14 @@ tree_wide="src/lib/__tests__/cssTokens.test.ts src/lib/__tests__/materialFrames.
 # shellcheck disable=SC2086
 ./node_modules/.bin/vitest related --run $changed $tree_wide
 
-# Code-health hits this change adds (raw colours, hard-coded facts), file:line, against base.
-health="$workspace/scripts/code-health"
-if [ -d "$health" ]; then
-  added=0
-  for f in $(echo "$changed" | grep -v '/__tests__/' | grep -vE '\.test\.tsx?$' || true); do
-    for rule in ops-raw-colours ops-hardcoded-facts; do
-      now="$(awk -f "$health/$rule.awk" "$f" | sed 's/^[^:]*:[0-9]*: //' | sort)"
-      was="$(git show "$base:console/$f" 2>/dev/null | awk -f "$health/$rule.awk" | sed 's/^[^:]*:[0-9]*: //' | sort || true)"
-      extra="$(comm -13 <(echo "$was") <(echo "$now") | grep . || true)"
-      if [ -n "$extra" ]; then added=1; echo "code-health $rule: $f adds:"; echo "$extra" | sed 's/^/  /'; fi
-    done
-  done
-  [ "$added" = 0 ] && echo "code-health: the change adds no raw colour or hard-coded fact"
+# Code-health: the ratchet CI runs (scan.sh, this repo only) on this checkout, with the hits on lines added since
+# base when a metric is over. scan.sh reads <root>/bifrost-platform, so a temp ready/ worktree is linked under a
+# root of its own.
+scan="$workspace/scripts/code-health/scan.sh"
+if [ -f "$scan" ]; then
+  root="$(mktemp -d)"
+  trap 'rm -rf "$root"' EXIT
+  ln -s "$repo" "$root/bifrost-platform"
+  ln -s "$workspace/bifrost-trade-infra" "$root/bifrost-trade-infra"
+  bash "$scan" --repo bifrost-platform --root "$root" --base "$base"
 fi
