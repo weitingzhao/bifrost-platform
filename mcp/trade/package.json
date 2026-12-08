@@ -6,7 +6,8 @@
   "description": "Bifrost Trade MCP server — read-only Trade API proxy (Vision V4)",
   "scripts": {
     "start": "tsx src/index.ts",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "node --import tsx --test src/*.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
