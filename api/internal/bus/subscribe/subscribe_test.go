@@ -217,7 +217,7 @@ func TestLandedLandingWakesThePusherWithMainsCommit(t *testing.T) {
 		return "x\n\nClaude-Session: local_pusher\n", repo == "bifrost-platform" && commit == sha, nil
 	}
 	detail := func(context.Context, registry.Subscription, Event) (map[string]string, error) {
-		return map[string]string{"outcome": "landed-not-as-tested", "commit": "0b1e82386aaa", "rerun": "skipped"}, nil
+		return map[string]string{"outcome": "landed-not-as-tested", "commit": "0b1e82386aaa", "rerun": "skipped", "trailers": "Change-Id added to eeeeeeeeeeee"}, nil
 	}
 	var to, body string
 	send := func(_ context.Context, _, t, b string, _ int64) error { to, body = t, b; return nil }
@@ -228,10 +228,26 @@ func TestLandedLandingWakesThePusherWithMainsCommit(t *testing.T) {
 	if !strings.Contains(body, "commit=0b1e82386aaa") || !strings.Contains(body, "outcome=landed-not-as-tested") {
 		t.Fatalf("the wake does not name main's commit: %s", body)
 	}
+	if !strings.Contains(body, "trailers=Change-Id added to eeeeeeeeeeee") {
+		t.Fatalf("the landed letter does not carry the trailers: %s", body)
+	}
 	refused := ev
 	refused.Change = "failed"
 	if out, _ := Deliver(context.Background(), row, refused, read, detail, send, nil, ""); out != Skipped {
 		t.Fatalf("a refused landing woke the landed row: %s", out)
+	}
+	// 12-08: one landing that landed is one letter; the trailers row keeps to the
+	// ones that did not (positive control: a refused one with trailers still wakes).
+	for _, r := range subs["rocket"].Rows {
+		if r.ID != "land-trailers-to-pusher" {
+			continue
+		}
+		if out, _ := Deliver(context.Background(), r, ev, read, detail, send, nil, ""); out != Skipped {
+			t.Fatalf("a landing that landed also woke the trailers row: %s", out)
+		}
+		if out, _ := Deliver(context.Background(), r, refused, read, detail, send, nil, ""); out != Delivered {
+			t.Fatalf("a refused landing with trailers did not wake the trailers row: %s", out)
+		}
 	}
 }
 

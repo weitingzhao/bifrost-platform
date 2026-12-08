@@ -71,7 +71,10 @@ subscriptions:
     deliver: wake
     to: commit.session
     repos: [bifrost-platform, bifrost-trade-infra]
-    params: {detail: "task-result:land/outcome,commit,rerun"}
+    # It also carries the trailers the landing added, so a landing that landed is
+    # one letter (12-08: the trailers row sent a second for the same event, and a
+    # doorbell that rang on the first left the second unread for an hour).
+    params: {detail: "task-result:land/outcome,commit,rerun,trailers,branch"}
     guarantee: durable
     by: dispatcher
   # The landing gave a commit the Change-Id it lacked and landed it under a new
@@ -79,6 +82,8 @@ subscriptions:
   - id: land-trailers-to-pusher
     on: [ci.run.finished]
     match: "land-"
+    # A landing that landed says its trailers in land-landed-to-pusher's letter.
+    change: "!succeeded"
     deliver: wake
     to: commit.session
     repos: [bifrost-platform, bifrost-trade-infra]
