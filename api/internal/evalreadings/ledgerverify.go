@@ -80,20 +80,7 @@ func RecordLedgerVerifyDaily(ctx context.Context, db eventlog.DB, read LineVerif
 	if err != nil {
 		return false, err
 	}
-	lines := map[string]any{}
-	buffered := false
-	for l, c := range counts {
-		line := map[string]any{"shipped_verifying": c.ShippedVerifying, "verify_overdue": c.VerifyOverdue}
-		if c.Buffer != nil {
-			line["buffer"] = c.Buffer.body()
-			buffered = true
-		}
-		lines[l] = line
-	}
-	body := map[string]any{"subject": day, "ref": "/api/v1/bus/events?type=" + LedgerVerifyType, "change": "recorded", "day": day, "taken_at": now.UTC().Format(time.RFC3339), "lines": lines}
-	if buffered {
-		body["buffered"] = true
-	}
+	body := ledgerVerifyBody(day, now, counts)
 	wrote := false
 	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		if err := actor.Ensure(ctx, tx, verifyWriter, false); err != nil {
@@ -111,6 +98,23 @@ func RecordLedgerVerifyDaily(ctx context.Context, db eventlog.DB, read LineVerif
 		return err
 	})
 	return wrote, err
+}
+
+// ledgerVerifyBody is the record's body as the bus contract declares it
+// (registry rocket.yaml ledger.verify.daily): a line's buffers ride inside
+// lines; a top-level key outside the contract makes the store refuse the
+// whole record (12-08: "does not take [buffered]", the day of 12-07 unwritten
+// until the fix).
+func ledgerVerifyBody(day string, now time.Time, counts map[string]LineVerify) map[string]any {
+	lines := map[string]any{}
+	for l, c := range counts {
+		line := map[string]any{"shipped_verifying": c.ShippedVerifying, "verify_overdue": c.VerifyOverdue}
+		if c.Buffer != nil {
+			line["buffer"] = c.Buffer.body()
+		}
+		lines[l] = line
+	}
+	return map[string]any{"subject": day, "ref": "/api/v1/bus/events?type=" + LedgerVerifyType, "change": "recorded", "day": day, "taken_at": now.UTC().Format(time.RFC3339), "lines": lines}
 }
 
 // RunLedgerVerifyDaily records each Chicago day once, looking every

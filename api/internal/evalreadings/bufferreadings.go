@@ -86,7 +86,7 @@ func (s ledgerSource) bufferReadings(w Window) ([]Reading, error) {
 		return unmeasured("no " + LedgerVerifyType + " record of " + day), nil
 	}
 	taken, ok := instant(rec, "taken_at")
-	if b, _ := rec["buffered"].(bool); !b || !ok {
+	if !hasBuffers(rec) || !ok {
 		return unmeasured("the " + LedgerVerifyType + " record of " + day + " holds no buffers (kept from 5-approvals/I48 on)"), nil
 	}
 	note := "record of " + day + " taken at " + str(rec, "taken_at")
@@ -206,6 +206,20 @@ func contains(xs []string, x string) bool {
 	for _, y := range xs {
 		if y == x {
 			return true
+		}
+	}
+	return false
+}
+
+// hasBuffers: a record kept from 5-approvals/I48 on carries a buffer in its
+// lines; an older one has none and reads unmeasured, not zero.
+func hasBuffers(rec map[string]any) bool {
+	lines, _ := rec["lines"].(map[string]any)
+	for _, l := range lines {
+		if m, _ := l.(map[string]any); m != nil {
+			if _, ok := m["buffer"]; ok {
+				return true
+			}
 		}
 	}
 	return false

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
 )
 
 // Origin: 2026-12-07, the two-wheel plan (company coordinator, organisation
@@ -30,7 +31,7 @@ func TestBufferReadings(t *testing.T) {
 			{ID: "b/I8", Class: "verification_short", Since: taken.Add(-20 * time.Hour)},
 		}}.body()},
 	}
-	rec := map[string]any{"day": "2026-12-08", "taken_at": taken.Format(time.RFC3339), "buffered": true, "lines": lines}
+	rec := map[string]any{"day": "2026-12-08", "taken_at": taken.Format(time.RFC3339), "lines": lines}
 	// Through JSON, as the event ledger keeps it: numbers come back float64.
 	raw, _ := json.Marshal(rec)
 	var body map[string]any
@@ -79,7 +80,7 @@ func TestBufferReadings(t *testing.T) {
 }
 
 // Positive control of TestBufferReadings: a record kept before the buffers
-// were (no buffered mark) reads unmeasured, not zero.
+// were (no buffer in any line) reads unmeasured, not zero.
 func TestBufferReadingsOldRecord(t *testing.T) {
 	w := ClosedWindow(time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), 1)
 	src := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) {
@@ -94,5 +95,28 @@ func TestBufferReadingsOldRecord(t *testing.T) {
 		if r.Status != StatusUnmeasured || !strings.Contains(r.Note, "holds no buffers") {
 			t.Fatalf("%+v", r)
 		}
+	}
+}
+
+// Origin: 2026-12-08, the recorder's body carried a top-level "buffered" the
+// bus contract does not declare; the store refused every write and the record
+// of 12-07 was not kept until the fix. The body, buffers included, keeps to
+// the contract, checked without a database (the recorder's own test needs one
+// and skips without AGENTRT_TEST_PG).
+func TestLedgerVerifyBodyKeepsTheContract(t *testing.T) {
+	now := time.Date(2026, 12, 8, 6, 10, 0, 0, time.UTC)
+	body := ledgerVerifyBody("2026-12-07", now, map[string]LineVerify{
+		"a": {ShippedVerifying: 1, Buffer: &LineBuffer{Overdue: 1, OverdueBy: map[string]int{"12-audit": 1},
+			Backlog: []BacklogItem{{ID: "a/I1", Class: "audit", Since: now.Add(-time.Hour)}}}},
+		"b": {VerifyOverdue: 2},
+	})
+	if err := eventlog.CheckBody(LedgerVerifyType, body); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Agree(LedgerVerifyType); err != nil {
+		t.Fatal(err)
+	}
+	if !hasBuffers(body) {
+		t.Fatal("a body with a line's buffer reads as holding none")
 	}
 }
