@@ -48,10 +48,6 @@ export async function readScanPlaces(readings: readonly string[], days: number, 
 /** A place as the page writes it: repo/file:line. */
 export const placeText = (p: ScanPlace) => `${p.repo ? `${p.repo}/` : ''}${p.file}:${p.line}`
 
-/** A place as a card row writes it: file:line first, then its folder, so a narrow cell that cuts from the end keeps
- *  which file and which line (at 390 the whole path cut to "bifrost-platform/…", 12-08). */
-export const placeCellText = (p: ScanPlace) => {
-  const path = `${p.repo ? `${p.repo}/` : ''}${p.file}`
-  const cut = path.lastIndexOf('/')
-  return cut < 0 ? `${path}:${p.line}` : `${path.slice(cut + 1)}:${p.line} · ${path.slice(0, cut)}`
-}
+/** A place as a card row writes it: file:line alone, so a narrow cell keeps which file and which line (at 390 the
+ *  whole path cut to "bifrost-platform/…", then "harnessSession.t…", 12-08); its title and the text face keep the path. */
+export const placeCellText = (p: ScanPlace) => `${p.file.slice(p.file.lastIndexOf('/') + 1)}:${p.line}`

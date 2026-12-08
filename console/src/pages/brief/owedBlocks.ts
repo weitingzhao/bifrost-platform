@@ -242,7 +242,8 @@ function conclusionCard(spec: BriefSpec, v: OwedView, now: number): CardSummary 
 /** A source's group folds at first when it holds more rows than this. */
 const FOLD_OVER = 8
 
-/** The places a scan row lists under it (PLACES_SHOWN of them, then how many more), or unknown with why. */
+/** The places a scan row lists under it (PLACES_SHOWN of them, then how many more), or unknown with why. A place wraps
+ *  rather than cuts: at 390 its column held "harnessSession.t…", never the line (12-08). */
 const PLACES_SHOWN = 5
 function placeRows(r: OwedRow): CardTable['rows'] {
   const p = r.places
@@ -254,7 +255,7 @@ function placeRows(r: OwedRow): CardTable['rows'] {
     id: id(String(i)),
     cells: [
       { text: '' },
-      { text: `↳ ${placeCellText(x)}`, title: [placeText(x), x.target && `breaks ${x.target}`, x.commit && `added in ${x.commit.slice(0, 9)}`].filter(Boolean).join(' · ') },
+      { text: `↳ ${placeCellText(x)}`, wrap: true, title: [placeText(x), x.target && `breaks ${x.target}`, x.commit && `added in ${x.commit.slice(0, 9)}`].filter(Boolean).join(' · ') },
       x.owner && x.owner !== 'unknown' ? { text: x.owner, muted: true } : { text: 'unknown', muted: true, title: 'no row of the map covers this path' },
       { text: '' },
       { text: x.target || '–', muted: !x.target },
