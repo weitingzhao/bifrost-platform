@@ -92,6 +92,34 @@ func readRecorded(ctx context.Context, db eventlog.DB) (map[string]recordedRow, 
 	return out, nil
 }
 
+// deliveredRow is one item's recorded delivery, read for a write; nil when
+// there is none or it is not read (a write is not held back by the read).
+func (rt Routes) deliveredRow(ctx context.Context, id string) *Delivery {
+	if rt.recorded != nil {
+		if r, ok := rt.recorded[id]; ok {
+			d := r.Delivery
+			return &d
+		}
+		return nil
+	}
+	if rt.Host == nil {
+		return nil
+	}
+	var d Delivery
+	var at *time.Time
+	err := eventlog.InTx(ctx, rt.Host.DB(), func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT delivered, delivered_at FROM agentrt.ledger_delivery WHERE item_id = $1`, id).Scan(&d.Delivered, &at)
+	})
+	if err != nil {
+		return nil
+	}
+	if at != nil {
+		t := at.UTC()
+		d.DeliveredAt = &t
+	}
+	return &d
+}
+
 // newestAt is when an item's newest version was written, as its page read
 // the versions; zero outside a page.
 func newestAt(ctx context.Context, id string) time.Time {

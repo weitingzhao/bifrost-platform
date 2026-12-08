@@ -1270,6 +1270,9 @@ func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, err := putEntry(raw, latest)
+	if err == nil {
+		err = lateDeliveredBy(e, latest, rt.deliveredRow(r.Context(), e.ID))
+	}
 	if err != nil {
 		rt.Host.JSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request", "message": err.Error()})
 		return
@@ -1293,6 +1296,34 @@ func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 		Version
 		Hints []string `json:"hints,omitempty"`
 	}{v, append(hints(e, latest), rt.takenWorkHints(r.Context(), e, latest)...)})
+}
+
+// lateDeliveredBy refuses delivered_by ids added to an item already
+// delivered: they would take it back to not delivered until they deliver,
+// as more added after delivery does not (5-approvals/I42; PROD 2026-12-06
+// 21:15 CT, 10-cockpit/I44 delivered, then delivered_by 11-station/I76 not
+// yet delivered: R6 read 5 of 13 instead of 6). Work found after delivery
+// is a new item. row is the item's recorded delivery, nil when none.
+func lateDeliveredBy(e Entry, latest map[string]Version, row *Delivery) error {
+	prev, ok := latest[e.ID]
+	if !ok || e.Kind != KindItem || row == nil || !row.Delivered {
+		return nil
+	}
+	var added []string
+	for _, id := range e.DeliveredBy {
+		if !slices.Contains(prev.DeliveredBy, id) {
+			added = append(added, id)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	at := ""
+	if row.DeliveredAt != nil {
+		at = " at " + row.DeliveredAt.UTC().Format(time.RFC3339)
+	}
+	return fmt.Errorf("%s was delivered%s: delivered_by %s added now would take it back to not delivered. Write the remaining work as a new item (next free id %s) and leave this one closed",
+		e.ID, at, strings.Join(added, ", "), nextFree(e.ID, latest))
 }
 
 // takenWorkHints say, on a new item's first version, which of its Work ids
