@@ -73,9 +73,11 @@ type LineDone struct {
 	// ItemsDelivered is the rollup's items_delivered (from commits alone).
 	// Snapshots kept before it was recorded read 0 and never count as a fall.
 	ItemsDelivered int
-	// Unread says some of the line's items were not read this time (the
-	// rollup's items_unread): its counts then read 0 and mean nothing, so
-	// the line is neither compared nor kept.
+	// Unread says some of the line's items were not read this time: the
+	// rollup's items_unread, or its items_counts_unread (an item read as
+	// delivered whose commits were not all read; 10-cockpit's commits_done
+	// went 622, 569, 567, 602, 567 between releases on 2026-12-08). Its counts
+	// then mean nothing, so the line is neither compared nor kept.
 	Unread bool
 	// WrittenAt is when the line's ledger was last written. A line written
 	// after the previous snapshot is not compared: its counts may have moved
