@@ -49,7 +49,7 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = (id: string): id is StationCardId | CiCardBlockId | CiReportBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId => (FOUNDATION_BLOCKS as readonly string[]).includes(id) || (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id) || (LAW_BLOCKS as readonly string[]).includes(id) || (CI_REPORT_BLOCKS as readonly string[]).includes(id) || (CI_CARD_BLOCKS as readonly string[]).includes(id) || (COMPUTE_BLOCKS as readonly string[]).includes(id) || (MAP_BLOCKS as readonly string[]).includes(id) || (MAIL_BLOCKS as readonly string[]).includes(id)
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
@@ -81,6 +81,11 @@ export type BriefSpec = {
   repo?: string | null
   /** One line by its seat id (3-4-verify-release-ci), for the line blocks. */
   line: string | null
+  /** A block's own range (area-base, domains, a seat…), for the blocks that read one: unlike line=, the head and
+   *  the way back to the lobby never read it (Owner lost on line-capabilities, 12-08). */
+  scope?: string | null
+  /** The summary (a registered preset) a widget was opened from: the head's way back to it. An unknown one is ignored. */
+  from?: string | null
   /** One goal of that line by its id in the ledger (G2), for line-plan: only the items under it. */
   goal: string | null
   /** One round of that line (R1) or next, for line-plan's rounds: the one shown; null is the round going on. */
@@ -252,6 +257,10 @@ export function parseBriefHash(hash: string): BriefSpec {
   const domain = named('domain')
   const repo = named('repo')
   const line = named('line')
+  const scope = named('scope')
+  const fromRaw = named('from')
+  const from = fromRaw && UI_PRESETS.some(p => p.id === fromRaw) ? fromRaw : null
+  if (fromRaw && !from) ignored++
   const p = q.get('part')
   const requested = p == null ? null : p.split(',').map(id => id.trim()).filter(Boolean)
   const isPlan = (id: string) => (PLAN_SECTIONS as readonly string[]).includes(id)
@@ -356,11 +365,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { ...(repo ? { repo } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
+  return { ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
@@ -384,6 +393,8 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.domain) q.set('domain', spec.domain)
   if (spec.repo) q.set('repo', spec.repo)
   if (spec.line) q.set('line', spec.line)
+  if (spec.scope) q.set('scope', spec.scope)
+  if (spec.from) q.set('from', spec.from)
   if (spec.goal) q.set('goal', spec.goal)
   if (spec.round) q.set('round', spec.round)
   if (spec.order && spec.order !== 'urgency') q.set('order', spec.order)

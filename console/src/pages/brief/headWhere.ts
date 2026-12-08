@@ -27,12 +27,23 @@ export function kindOf(spec: BriefSpec, widget: string | null = null): HeadKind 
     const part = spec.ciPart?.length === 1 ? spec.ciPart[0]! : null
     return part ? { level: 'widget', name: CI_SECTION_TITLES[part] } : { level: 'page', name: 'CI/CD' }
   }
-  const named = (id: string): HeadKind => ({ level: 'widget', name: UI_BLOCKS.find(b => b.id === id)?.name ?? id })
+  const named = (id: string): HeadKind => { const up = summaryOf(id, spec); return { level: 'widget', name: UI_BLOCKS.find(b => b.id === id)?.name ?? id, ...(up ? { up } : {}) } }
   if (widget) return named(widget)
   const preset = spec.preset ? UI_PRESETS.find(p => p.id === spec.preset) : null
   if (preset) return { level: 'summary', name: preset.name }
   const ids = [...new Set<string>([...(spec.cards ?? []), ...spec.full, ...spec.blocks])]
   return ids.length === 1 ? named(ids[0]!) : null
+}
+
+/** The summary a widget sits in, the head's way back to it (Owner 12-08, lost on line-capabilities with only the lobby
+ *  to go back to): the preset the address came from (from=), else the first registered preset that lists the block. */
+export function summaryOf(id: string, spec: BriefSpec): { name: string; href: string } | null {
+  const from = spec.from ? UI_PRESETS.find(p => p.id === spec.from) : undefined
+  const p = from?.blocks.includes(id) ? from : UI_PRESETS.find(x => x.blocks.includes(id))
+  if (!p) return null
+  // A preset whose url names a line placeholder keeps the page's line, so the summary opens for the same seat.
+  const href = spec.line ? p.url.replace('<line>', encodeURIComponent(spec.line)) : p.url
+  return href.includes('<') ? null : { name: p.name, href }
 }
 
 /** A brief page's place, from its address. */

@@ -625,6 +625,12 @@ a.brief-lobby-tile:hover { border-color: color-mix(in srgb, var(--foreground) 35
 .brief-kind svg { width: 13px; height: 13px; flex: none; }
 .brief-kind[data-level=lobby] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, transparent); }
 .brief-kind[data-level=widget] { color: var(--state-done); background: color-mix(in srgb, var(--state-done) 14%, transparent); }
+/* A widget's way back to its summary, before its own chip (Lobby › Summary › Widget, Owner 12-08). */
+a.brief-kind-up { margin-right: 4px; text-decoration: none; }
+a.brief-kind-up:hover { text-decoration: underline; }
+.brief-kind-sep { margin-right: 4px; color: var(--muted-foreground); vertical-align: 2px; }
+/* On a phone the title line has no room for both names: the summary keeps its icon, the widget its name. */
+@media (max-width: 640px) { .brief-kind-up-nm { display: none; } }
 .brief-kind[data-level=page] { color: var(--muted-foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 .brief-title-line { display: flex; align-items: center; }
 /* The Served-by row (registry serves): counts in the foreground, a name not measured as a muted dash, and the outcome

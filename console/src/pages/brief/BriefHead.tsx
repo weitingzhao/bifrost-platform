@@ -267,7 +267,7 @@ function Home({ line }: { line: string | null }) {
 
 /** The levels a brief page sits at, from the outside in: the lobby of every summary, a summary page of widgets (Board,
  *  Station…), one widget alone, or a page of blocks that is none of these. */
-export type HeadKind = { level: 'lobby' | 'summary' | 'widget' | 'page'; name: string }
+export type HeadKind = { level: 'lobby' | 'summary' | 'widget' | 'page'; name: string; /** A widget's summary, the way back to it. */ up?: { name: string; href: string } }
 // One icon a level, each told apart at 16 px: the lobby a house (and the way back to it), a summary a grid of
 // widgets, a widget one box (CI line m_01M98KXGZ2: a summary's dashboard icon and the lobby's grid read alike).
 const KIND_ICON = { lobby: House, summary: LayoutGrid, widget: Square, page: FileText } as const
@@ -276,7 +276,9 @@ const KIND_WORD = { lobby: 'Lobby', summary: 'Summary', widget: 'Widget', page: 
 /** The level as an icon and the page's kind name (Board, Goals…); the level word on hover. */
 function KindChip({ kind }: { kind: HeadKind }) {
   const Icon = KIND_ICON[kind.level]
-  return <span className="brief-kind" data-level={kind.level} title={`${KIND_WORD[kind.level]}: ${kind.name}`}><Icon aria-hidden="true" />{kind.name}</span>
+  const chip = <span className="brief-kind" data-level={kind.level} title={`${KIND_WORD[kind.level]}: ${kind.name}`}><Icon aria-hidden="true" />{kind.name}</span>
+  // Lobby › Summary › Widget: a widget names the summary it sits in, one click back to it (Owner 12-08).
+  return kind.up ? <><a className="brief-kind brief-kind-up" data-level="summary" href={kind.up.href} title={`Summary: ${kind.up.name}`} aria-label={`Back to ${kind.up.name}`}><LayoutGrid aria-hidden="true" /><span className="brief-kind-up-nm">{kind.up.name}</span></a><span className="brief-kind-sep" aria-hidden="true">›</span>{chip}</> : chip
 }
 
 /** Each served name with its use; a name not measured shows – with why on hover. */

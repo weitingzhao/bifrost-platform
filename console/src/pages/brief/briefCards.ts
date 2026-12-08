@@ -40,7 +40,9 @@ export function briefCards(spec: BriefSpec, blocks: readonly Block[], now = Date
   const cards = spec.drawIn ? faces.map(c => { const f = spec.drawIn?.[c.id as CardId]; return f ? { ...c, family: f } : c }) : faces
   // group=: the items card lists only that group (its column and count stay whole).
   const cut = spec.group ? cards.map(c => (c.groups ? { ...c, groups: c.groups.filter(g => g.key === spec.group) } : c)) : cards
-  return { cards: cut, view }
+  // A widget opened from a summary carries it (from=), so its head leads back here (Owner 12-08).
+  const from = spec.preset ? cut.map(c => (c.href && /^#brief\?b=/.test(c.href) && !/[?&]from=/.test(c.href) ? { ...c, href: `${c.href}&from=${encodeURIComponent(spec.preset!)}` } : c)) : cut
+  return { cards: from, view }
 }
 
 /** The frame's default S face for a block with no summary of its own: its name, how many rows it has (in its first
