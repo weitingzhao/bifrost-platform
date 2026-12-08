@@ -44,6 +44,18 @@ export const FULL_FORM: Record<PlanCardId, PlanSectionId[]> = {
   'plan-verify': ['verifying'],
 }
 
+/** The audit's verdict words (audit.conclusion/v1) as a goal's group and word on the board (8-4-cadence/I8 (5)). */
+const GOAL_VERDICT: Record<string, { group: string; word: string }> = {
+  没达到: { group: 'missed', word: 'not met' }, 部分: { group: 'partly', word: 'partly' }, 没核: { group: 'unaudited', word: 'not checked' }, 达到: { group: 'met', word: 'met' },
+}
+/** The open goals' groups, the ones that want someone first; met folds (BOARD_RULES). */
+const GOAL_GROUPS: (Omit<BoardGroup, 'rows'> & { say: string })[] = [
+  { id: 'missed', label: 'Not met', mark: 'idle', say: 'not met' },
+  { id: 'partly', label: 'Partly met', mark: 'doing', say: 'partly' },
+  { id: 'unaudited', label: 'Not audited yet', mark: 'todo', say: 'not audited' },
+  { id: 'met', label: 'Met', mark: 'done', fold: true, say: 'met' },
+]
+
 const SHORT_WORD: Record<CardState, string> = { you: 'you', idle: 'still', waiting: 'others', doing: 'doing', todo: 'new', done: 'done' }
 const NOW_KEY: Record<string, CardState> = { 'you': 'you', 'idle': 'idle', 'waiting': 'waiting', 'doing': 'doing', 'not-started': 'todo' }
 
@@ -735,27 +747,33 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     },
     // The line's goals, one row each, apart from its rounds (Owner 12-06): abstract targets set while planning, which grow
     // round by round beside the items and are read later to audit where the rounds got to. Nothing is counted from them
-    // and no item hangs under one. The round a goal was set in is not served yet (asked of approvals, m_01M97FCJZJ).
+    // and no item hangs under one. Each open goal sits in the group of the audit's newest conclusion on it, in the board's
+    // palette (8-4-cadence/I8 (5)): not met idle, partly doing, never audited todo, met done and folded; closed ones fold
+    // last. The round a goal was set in is not served yet (asked of approvals, m_01M97FCJZJ).
     'plan-goals': () => {
       const open = v.goals.filter(g => !g.closed), closed = v.goals.filter(g => g.closed)
-      // A goal is not a state of work, so its number stays ink; open and closed are the board's groups, closed folded.
-      const rowOf = (g: (typeof v.goals)[number]): BoardRow => ({ id: `goal-${g.id}`, cells: [
-        { text: `${g.id} ${g.title}`, title: g.title, wrap: true },
-        { text: '–', muted: true, title: 'The round the goal was set in: not served by the ledger yet' },
-        { text: '–', muted: true, title: 'Whether it was met: the audit, 8-4-cadence/I8' },
-      ] })
-      const groups: BoardGroup[] = [
-        { id: 'open', label: 'Open', mark: 'doing', rows: open.map(rowOf) },
-        { id: 'closed', label: 'Closed', mark: 'done', fold: true, rows: closed.map(rowOf) },
-      ]
+      const rowOf = (g: (typeof v.goals)[number], mark: CardState | null): BoardRow => {
+        const a = g.audit
+        const word = a ? GOAL_VERDICT[a.verdict]?.word ?? a.verdict : null
+        const why = a ? `The audit concluded ${a.verdict}${a.at ? ` on ${TIME_CT.format(new Date(a.at))} CT` : ''}${a.ref ? ` (${a.ref.slice(0, 15)}…)` : ''}` : 'The audit has written no conclusion on this goal yet (8-4-cadence/I8)'
+        return { id: `goal-${g.id}`, cells: [
+          { text: `${g.id} ${g.title}`, title: g.title, wrap: true },
+          a && word ? { text: word, ...(mark ? { mark } : {}), title: why } : { text: 'none', muted: true, title: why },
+          { text: a?.at ? dayCT(a.at) : '–', ...(a?.at ? {} : { muted: true }), title: why },
+        ] }
+      }
+      const groupOf = (g: (typeof v.goals)[number]) => (g.audit ? GOAL_VERDICT[g.audit.verdict]?.group ?? 'unaudited' : 'unaudited')
+      const groups: BoardGroup[] = GOAL_GROUPS.map(gg => ({ ...gg, rows: open.filter(g => groupOf(g) === gg.id).map(g => rowOf(g, gg.mark)) }))
+      groups.push({ id: 'closed', label: 'Closed', mark: 'done', fold: true, rows: closed.map(g => rowOf(g, null)) })
+      const worst = groups.find(g => g.rows.length && g.id !== 'closed')
       return card('plan-goals', {
         size: v.goals.length ? 'hero' : 's', scope: 'whole line',
-        main: { value: String(open.length), unit: open.length === 1 ? 'goal open' : 'goals open', tone: 'todo', ...(closed.length ? { aside: `${closed.length} closed` } : {}) },
-        say: v.goals.length ? 'what the line aims at, set while planning; read later to audit the rounds against' : 'the ledger keeps no goals for this line',
+        main: { value: String(open.length), unit: open.length === 1 ? 'goal open' : 'goals open', tone: worst?.mark ?? 'done', ...(closed.length ? { aside: `${closed.length} closed` } : {}) },
+        say: v.goals.length ? GOAL_GROUPS.map(gg => `${groups.find(g => g.id === gg.id)!.rows.length} ${gg.say}`).join(' · ') : 'the ledger keeps no goals for this line',
         ...boardChart(groups),
         state: v.goals.length ? 'clear' : 'unmeasured',
-        ...(v.goals.length ? { table: { columns: ['Goal', 'Set in', 'Met'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
-        owed: ['round set in', 'met (audit I8)'],
+        ...(v.goals.length ? { table: { columns: ['Goal', 'Audit', 'When'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
+        owed: ['round set in'],
       })
     },
     // The line's verifications, a block of their own beside Delivered (Owner 12-06): written while planning, concrete

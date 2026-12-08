@@ -1097,7 +1097,7 @@
       "kind": "block",
       "families": ["S", "L", "XL"],
       "name": "Goals",
-      "answers": "The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; read later to audit the rounds against",
+      "answers": "The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; each grouped by the audit's newest conclusion on it (not met, partly, not audited, met)",
       "ask": [
         "目标是什么",
         "有哪些目标"

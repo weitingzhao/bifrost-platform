@@ -369,7 +369,12 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const last = [...rs].sort((a, b) => (a.started ?? '').localeCompare(b.started ?? '')).at(-1)!
     return `${short(last.id)} ${last.state}`
   }
-  const goalList: PlanGoal[] = goals.map(g => ({ id: short(g.id), title: g.title, short: shortNameOf(g.title), items: allItems.filter(e => e.parent === g.id).length, href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}`, ...(roundNowOf(g.id) ? { round: roundNowOf(g.id)! } : {}), ...(g.closed || g.archived ? { closed: true } : {}) }))
+  // The audit's newest conclusion on a goal, as the ledger serves it in the goal's evidence (platform 6513c002).
+  const auditOfGoal = (g: LedgerEntry): Pick<PlanGoal, 'audit'> => {
+    const a = (g.evidence ?? []).find(x => x.kind === 'audit')
+    return a?.note ? { audit: { verdict: a.note, at: a.at ?? null, ref: a.ref ?? null } } : {}
+  }
+  const goalList: PlanGoal[] = goals.map(g => ({ id: short(g.id), title: g.title, short: shortNameOf(g.title), items: allItems.filter(e => e.parent === g.id).length, href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}`, ...(roundNowOf(g.id) ? { round: roundNowOf(g.id)! } : {}), ...(g.closed || g.archived ? { closed: true } : {}), ...auditOfGoal(g) }))
   const changedOf = (e: LedgerEntry) => {
     const at = e.changed_at ?? e.since
     if (!at) return null

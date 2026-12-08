@@ -125,7 +125,7 @@ export const daysOf = (d: LedgerDay[] | undefined): PlanDay[] =>
 export type PlanTiles = { scope: number; inProgress: number; overdue: number; waiting: number; waitingOnYou: number | null; notStarted: number; standards: number }
 
 /** One of the line's goals, with how many items sit under it and the address that shows only those. */
-export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string; /** The ledger reads it closed or archived: it goes under Earlier, never judged by the page. */ closed?: boolean }
+export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string; /** The ledger reads it closed or archived: it goes under Earlier, never judged by the page. */ closed?: boolean; /** The audit's newest conclusion on it (its evidence of kind audit, 8-4-cadence/I8): the verdict word as the audit writes it (达到, 部分, 没达到, 没核), when, the conclusion's artifact; absent: never audited. */ audit?: { verdict: string; at: string | null; ref: string | null } }
 
 /** Addressable sections, always in the progress-page standard's order. */
 export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'verifying', 'done', 'handed-out', 'depends', 'debt', 'decisions', 'changed'] as const

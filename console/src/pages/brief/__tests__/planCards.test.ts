@@ -44,6 +44,29 @@ const all = () => planCards(view().v, PLAN_CARD_BLOCKS, { line: '5-approvals', n
 const byId = (id: string) => all().find(c => c.id === id)!
 
 describe('plan cards', () => {
+  // 8-4-cadence/I12: the goals card groups each open goal by the audit's newest conclusion on it (its evidence of kind
+  // audit, served by platform 6513c002), worst first in the board's palette; a goal never audited reads not audited.
+  it('groups the goals by their audit conclusion, the number in the worst group\'s colour', () => {
+    const goals = [
+      { id: '5-approvals/G1', title: 'phone approvals', evidence: [{ kind: 'audit', ref: 'sha256:dc6abc24aa25', at: '2026-12-08T03:30:00Z', note: '部分' }] },
+      { id: '5-approvals/G2', title: 'never audited' },
+      { id: '5-approvals/G3', title: 'reached', evidence: [{ kind: 'audit', ref: 'sha256:aa', at: '2026-12-07T03:30:00Z', note: '达到' }] },
+    ]
+    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, goals } }, at)
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(b.plan.goals.map(g => g.audit?.verdict ?? null)).toEqual(['部分', null, '达到'])
+    const c = planCards(b.plan, ['plan-goals'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    expect(c.main.value).toBe('3')
+    expect(c.main.tone).toBe('doing')
+    expect(c.say).toBe('0 not met · 1 partly · 1 not audited · 1 met')
+    const rows = c.table!.rows
+    expect(rows.filter(r => r.group).map(r => r.group!.text)).toEqual(['Partly met · 1', 'Not audited yet · 1', 'Met · 1'])
+    const g1 = rows.find(r => r.id === 'goal-G1')!
+    expect(g1.cells.slice(1)).toMatchObject([{ text: 'partly', mark: 'doing' }, { text: 'Dec 7' }])
+    expect(rows.find(r => r.id === 'goal-G2')!.cells[1]).toMatchObject({ text: 'none', muted: true })
+    expect(rows.find(r => r.id === 'goal-G3')!.under).toBe('g-met')
+  })
+
   it('registers every card block with its summary form, and the preset plan as a run of them', () => {
     for (const id of PLAN_CARD_BLOCKS) {
       const b = UI_BLOCKS.find(x => x.id === id)
