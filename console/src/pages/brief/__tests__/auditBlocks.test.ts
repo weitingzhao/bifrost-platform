@@ -51,10 +51,22 @@ describe('audit page: Verified', () => {
   it('counts every line: verifying not accepted + overdue + unrequested, judged partly not measured', () => {
     const c = card('#brief?preset=verify', 'audit-conclusion')
     // I12 is verifying and accepted: left out. 2 waiting (I13, I26) + 0 overdue + 7 unrequested.
-    expect(c.main).toEqual({ value: '9', unit: 'on PROD, not accepted', aside: 'partly not fixed: fixed_by not served across lines' })
+    expect(c.main).toEqual({ value: '9', unit: 'on PROD, not accepted', aside: 'partly not fixed: not served across lines' })
     // 12-audit m_01M9A0GNGD: the asked apart from the never asked, and the read that is missing named, not "not measured".
     expect(c.say).toBe('2 asked to verify · 7 never asked · 0 short · 2 met · next due Dec 7')
-    expect(c.lines![0]).toMatch(/^judged partly and not fixed, across lines: not counted\. .*fixed_by, served only on the line's own page/)
+    expect(c.lines![0]).toMatch(/^judged partly and not fixed, across lines: not counted\. \/ledger\/lines serves no partly_unfixed_ids/)
+  })
+  // 12-audit m_01M9AG3FBM, 5-approvals 932e6ed17: every line's acceptance serves partly_unfixed_ids, so across lines counts it.
+  it('counts judged partly and not fixed across lines from partly_unfixed_ids', () => {
+    const l = lines()
+    l.data.lines = l.data.lines.map(x => ({ ...x, acceptance: { ...x.acceptance, partly_unfixed_ids: x.id === '10-cockpit' ? ['10-cockpit/I13/V'] : [] } })) as never
+    const c = card('#brief?preset=verify', 'audit-conclusion', { ledgerLines: l as never })
+    expect(c.main).toEqual({ value: '10', unit: 'on PROD, not accepted' })
+    expect(c.say).toBe('3 asked to verify · 7 never asked · 1 short · 2 met · next due Dec 7')
+    expect(c.lines).toBeUndefined()
+    expect(c.table!.rows.find(r => r.id === 'short-10-cockpit-partly')!.cells[0].text).toBe('10-cockpit 1 judged partly, not fixed: I13/V')
+    // Past due only: the partly row is not an overdue check.
+    expect(card('#brief?preset=verify', 'audit-overdue', { ledgerLines: l as never }).main.value).toBe('0')
   })
   it('adds judged partly and not fixed from one line\'s page', () => {
     const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })

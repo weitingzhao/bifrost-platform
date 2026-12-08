@@ -12,8 +12,9 @@
  *   the desk    the tasks to roster:<audit seat> (the verify preset's own line), every state;
  *   refusals    the readings guard_blocks and wall_blocks over the window;
  *   conclusions across lines: the reading audit_conclusions (closed Chicago days, newest per subject).
- * What no read serves is written not measured, never worked out here: judged partly and not fixed across lines, what a
- * conclusion says is missing.
+ * Judged partly and not fixed: one line from its page (verification state short), across lines from each line's
+ * acceptance.partly_unfixed_ids (5-approvals 932e6ed17, task m_01M9AHY1FF; the audit's definition, m_01M9AG3FBM).
+ * What no read serves is written not measured, never worked out here: what a conclusion says is missing.
  */
 
 import { UI_BLOCKS, UI_PRESETS, defineBlocks } from './blockRegistry'
@@ -43,9 +44,11 @@ export type AuditState = (typeof AUDIT_STATES)[number]
 // part is the verification met, so the page says met; the address keeps state=accepted.
 export const AUDIT_STATE_WORD: Record<AuditState, string> = { action: 'needs action', waiting: 'waiting', accepted: 'met', all: 'all' }
 const PART_WORD: Record<'short' | 'waiting' | 'accepted', string> = { short: 'short', waiting: 'waiting', accepted: 'met' }
-/** Why judged partly and not fixed is not counted across lines: the read that is missing, named (12-audit m_01M9A0GNGD). */
-const PARTLY_ACROSS = 'judged partly and not fixed, across lines: not counted. audit_conclusions gives each subject\'s newest verdict (a superseded one left out), but whether its fix is delivered is each V\'s fixed_by, served only on the line\'s own page (GET /api/v1/agentrt/ledger/lines/<line>), not by /ledger/lines; open one line'
-const PARTLY_ACROSS_SHORT = 'partly not fixed: fixed_by not served across lines'
+/** When a line's acceptance serves no partly_unfixed_ids (a platform before 932e6ed17): the read that is missing, named. */
+const PARTLY_ACROSS = 'judged partly and not fixed, across lines: not counted. /ledger/lines serves no partly_unfixed_ids for every line; open one line'
+const PARTLY_ACROSS_SHORT = 'partly not fixed: not served across lines'
+/** A V's id without its line: 10-cockpit/I13/V reads I13/V. */
+const inLine = (id: string) => id.slice(id.indexOf('/') + 1)
 /** order=: by date, or grouped by line. */
 export const AUDIT_ORDERS = ['due', 'line'] as const
 export type AuditOrder = (typeof AUDIT_ORDERS)[number]
@@ -56,6 +59,8 @@ export type Acceptance = {
   shipped_verifying: number; shipped_verifying_ids?: string[] | null; next_verify_due?: string | null
   verify_overdue: number; verify_overdue_ids?: string[] | null
   shipped_unrequested: number; shipped_unrequested_ids?: string[] | null
+  /** Its Vs judged partly, not superseded, whose fixed_by is not all delivered or not written (5-approvals 932e6ed17). */
+  partly_unfixed?: number; partly_unfixed_ids?: string[] | null
 }
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
@@ -92,6 +97,8 @@ export type AuditRow = {
   /** waiting: its verify_due; short: past due since, or when the audit judged it; accepted: when accepted. */
   at: string | null
   href: string
+  /** A short row of judged partly and not fixed (across lines: apart from the line's past-due row). */
+  partly?: true
 }
 
 /** What the page reads, worked out once. */
@@ -155,11 +162,14 @@ export function auditView(spec: BriefSpec, src: BriefSources, now: number): Audi
     verdicts = { met: n(MET), partly: n(PARTLY), notMet: n(NOT_MET), newest: newest ? { id: newest.e.id, verdict: newest.v!.note ?? '', at: newest.v!.at! } : null }
   } else {
     if (spec.line) missing.push(`the line's page not read${src.ledger && !src.ledger.ok ? ` (${src.ledger.reason})` : ''}: due dates and conclusions not read`)
+    else if (withA.every(l => Array.isArray(l.a.partly_unfixed_ids))) partly = notAccepted(withA.flatMap(l => ids(l.a.partly_unfixed_ids)))
     else missing.push(PARTLY_ACROSS)
     // Every line: the ledger serves ids without dates, so each line is a row with how many and its next due.
     for (const l of withA) {
       const o = notAccepted(ids(l.a.verify_overdue_ids)), w = notAccepted(ids(l.a.shipped_verifying_ids))
+      const p = partly ? notAccepted(ids(l.a.partly_unfixed_ids)) : []
       if (o.length) out.push({ part: 'short', id: l.id, line: l.id, title: `${o.length} past verify_due: ${o.map(shortId).join(', ')}`, what: null, at: null, href: lineHref(l.id) })
+      if (p.length) out.push({ part: 'short', id: l.id, line: l.id, title: `${p.length} judged partly, not fixed: ${p.map(inLine).join(', ')}`, what: null, at: null, href: lineHref(l.id), partly: true })
       if (w.length) out.push({ part: 'waiting', id: l.id, line: l.id, title: `${w.length} waiting: ${w.map(shortId).join(', ')}`, what: null, at: l.a.next_verify_due ?? null, href: lineHref(l.id) })
       if (l.a.accepted) out.push({ part: 'accepted', id: l.id, line: l.id, title: `${l.a.accepted} met: ${ids(l.a.accepted_ids).map(shortId).join(', ')}`, what: null, at: null, href: lineHref(l.id) })
     }
@@ -243,7 +253,7 @@ function conclusionCard(spec: BriefSpec, v: AuditView, now: number): CardSummary
     tableRows.push({ id: `g-${p.part}`, cells: [], group: { text: `${p.head} · ${n}${shortNote}`, ...(p.fold && rs.length ? { fold: true } : {}) } })
     if (!rs.length) tableRows.push({ id: `${p.part}-none`, cells: [{ text: n ? 'not listed on this read' : 'none', muted: true }, { text: '' }, { text: '' }] })
     // The item and what it waits for wrap, not cut (PROD 12-06 14:24 CT, 390 px: "10-cockpit 2 waiting…", "open the …").
-    else tableRows.push(...rs.map(r => ({ id: `${p.part}-${r.id}`, cells: cell(r).map((x, i) => (i < 2 ? { ...x, wrap: true } : x)), ...(p.fold ? { under: `g-${p.part}` } : {}) })))
+    else tableRows.push(...rs.map(r => ({ id: `${p.part}-${r.id}${r.partly ? '-partly' : ''}`, cells: cell(r).map((x, i) => (i < 2 ? { ...x, wrap: true } : x)), ...(p.fold ? { under: `g-${p.part}` } : {}) })))
   }
   const oldest = sorted(v.rows.filter(r => r.part === 'short'), 'due').slice(0, 3)
   const next = sorted(v.rows.filter(r => r.part === 'waiting' && r.at), 'due')[0]
@@ -328,7 +338,7 @@ function judgedAll(base: Block, spec: BriefSpec, src: BriefSources, now: number)
 }
 
 /** The rows past verify_due: one line's items, or across lines each line's count. */
-const overdueRows = (v: AuditView) => v.rows.filter(r => r.part === 'short' && v.overdue.some(id => id === r.id || lineOfId(id) === r.id))
+const overdueRows = (v: AuditView) => v.rows.filter(r => r.part === 'short' && !r.partly && v.overdue.some(id => id === r.id || lineOfId(id) === r.id))
 
 /** Checks past due with no conclusion (the audit's first score, target 0); beside it, what nobody asked to check. */
 function overdueCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
