@@ -48,3 +48,12 @@ describe('block registry', () => {
     }
   })
 })
+
+// 2026-12-08, Brief spec v1.1 S6 (sdk-widget-shell; Owner: the lobby mixes every kind together): every preset names
+// its lobby group, one of the known ones.
+describe('lobby groups', () => {
+  it('gives every preset a known group', async () => {
+    const { UI_PRESETS, PRESET_GROUPS } = await import('../blockRegistry')
+    for (const p of UI_PRESETS) expect(PRESET_GROUPS as readonly string[], p.id).toContain(p.group)
+  })
+})

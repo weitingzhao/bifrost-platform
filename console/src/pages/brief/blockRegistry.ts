@@ -43,11 +43,15 @@ export const WIDGET_FAMILIES: readonly WidgetFamily[] = ['S', 'M', 'L', 'XL']
 
 export type BlockSummary = { main: string; say: string; state: string; exceptions: string; reads: string[]; chart: string; size: 'hero' | 'list' | 'm' | 's' }
 
+/** The lobby's groups, in the order it draws them (Brief spec S6, 3a). */
+export const PRESET_GROUPS = ['whole', 'domain', 'interface', 'cross'] as const
+export type PresetGroup = (typeof PRESET_GROUPS)[number]
+
 export type RegisteredProduct = { id: string; name: string; answers: string; ask: string[]; ask_source: string; url: string; owner: string; line: string; blocks: string[] }
 
 /** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
  *  agent may put its own run together the same way with b=<block>@s,…. */
-export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S' }
+export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** Its group in the lobby (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S' }
 
 /** What an agent is given to reach a page and answer with it, kept with the page so its use and its gaps are read in one
  *  place: the skills that send an agent here, the MCP tools that fetch it, the hooks that point at it, and the hint kinds

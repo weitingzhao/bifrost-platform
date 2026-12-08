@@ -3339,6 +3339,7 @@
       "url": "#brief?preset=sdk&line=sdk-widget-shell",
       "owner": "ui",
       "line": "sdk-widget-shell",
+      "group": "cross",
       "blocks": [
         "widget-inventory",
         "services-skills",
@@ -3356,6 +3357,7 @@
       "url": "#brief?preset=plan&line=<line>",
       "owner": "ui",
       "line": "10-cockpit",
+      "group": "whole",
       "blocks": [
         "plan-conclusion",
         "plan-push-today",
@@ -3392,6 +3394,7 @@
       "url": "#brief?preset=station&line=11-station",
       "owner": "station",
       "line": "11-station",
+      "group": "interface",
       "blocks": [
         "station-conclusion",
         "station-desk",
@@ -3427,6 +3430,7 @@
       "url": "#brief?preset=owed&line=<line>",
       "owner": "ui",
       "line": "10-cockpit",
+      "group": "cross",
       "blocks": [
         "owed-conclusion",
         "owed-list"
@@ -3439,6 +3443,7 @@
       "url": "#brief?preset=verify&line=<line>",
       "owner": "audit",
       "line": "12-audit",
+      "group": "interface",
       "blocks": [
         "audit-conclusion",
         "audit-overdue",
@@ -3455,6 +3460,7 @@
       "url": "#brief?preset=ci",
       "owner": "ui",
       "line": "8-5-ci-brief",
+      "group": "interface",
       "blocks": [
         "ci-conclusion",
         "ci-issues",
@@ -3472,6 +3478,7 @@
       "url": "#brief?preset=map&line=0-2-catalog",
       "owner": "foundation",
       "line": "0-2-catalog",
+      "group": "interface",
       "blocks": [
         "map-conclusion",
         "map-off-map",
@@ -3488,6 +3495,7 @@
       "url": "#brief?preset=architecture&line=10-cockpit",
       "owner": "ui",
       "line": "10-cockpit",
+      "group": "whole",
       "blocks": [
         "line-capabilities",
         "map-off-map",
@@ -3518,6 +3526,7 @@
       "about_line": "8-2-comm-desk",
       "owner": "coordination",
       "line": "8-2-comm-desk",
+      "group": "interface",
       "blocks": [
         "bus-conclusion",
         "mail-backlog",
@@ -3532,6 +3541,7 @@
       "url": "#brief?preset=foundation&line=0-foundation-decouple",
       "owner": "foundation",
       "line": "0-foundation-decouple",
+      "group": "interface",
       "blocks": [
         "foundation-conclusion",
         "foundation-walls",
