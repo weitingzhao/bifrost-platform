@@ -80,7 +80,6 @@
  "pages/shell/ci/TimingTrends.tsx": 2,
  "pages/shell/ib/IbBusStatus.tsx": 1,
  "pages/shell/infrastructure/ComputeReadings.tsx": 1,
- "pages/shell/owner/CrewInstruments.tsx": 1,
  "pages/shell/releases/ReleaseNeedsYouSection.tsx": 1,
  "pages/shell/services/ServiceVersions.tsx": 1
 }

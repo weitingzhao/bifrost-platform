@@ -72,6 +72,9 @@ export type SessionManifest = {
 /** One source's answer, or why there is none. */
 export type Read<T> = { ok: true; data: T } | { ok: false; reason: string }
 
+/** The part of GET /api/v1/governance/instruments the brief reads. */
+export type Instruments = { skills: { name: string; description: string; path: string; laws: string[] }[]; mcp: { servers: { name: string; transport: string }[] } }
+
 export type BriefSources = {
   evaluation: Read<Evaluation>
   /** The services' readings over this window and the one before together (days × 2, no compare): the window
@@ -80,6 +83,9 @@ export type BriefSources = {
   mcpTools?: Read<{ tools: McpToolEntry[]; implemented_count: number }>
   actions?: Read<ActionEntry[]>
   hooks?: Read<HookSets>
+  /** What main declares (GET /api/v1/governance/instruments): each Skill's description and the laws its SKILL.md
+   *  cites, and the MCP servers .mcp.json names. Only the parts the services blocks use. */
+  instruments?: Read<Instruments>
   /** The MCP servers' sessions: which code each runs and how far behind main (GET /api/v1/mcp/overview). */
   mcpOverview?: Read<McpOverview>
   /** One reading per day for the trend view (evaluation readout, series=day); absent unless the view is trend. */

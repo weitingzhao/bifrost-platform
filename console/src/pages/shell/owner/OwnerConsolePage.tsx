@@ -27,7 +27,6 @@ import { OverviewViews } from '@/pages/shell/loop/trace/OverviewViews'
 import { OwnerStop } from './OwnerStop'
 import { formatShellHash, type EntryRouteId } from '@/lib/shell/consoleRoutes'
 import { useWorkView } from '@/pages/shell/agents/workViewModel'
-import { CrewInstruments } from './CrewInstruments'
 import { OwnerData } from './OwnerData'
 import { HarnessPreview } from './HarnessPreview'
 import { OwnerComputePower } from './OwnerGpuPower'
@@ -118,7 +117,6 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
       <DomainVerdictStrip title="Crew" domain="crew" />
       {!loop && <DomainSection active id="people" label="People"><CrewPage /></DomainSection>}
       <DomainSection active={shows('capability-evidence')} id="capability-evidence" label="Capability evidence"><CapabilityEvidence /></DomainSection>
-      <DomainSection active={shows('instruments')} id="instruments" label="Laws, skills & tools"><CrewInstruments /></DomainSection>
       {shows('references') && <GovernanceReferences />}
     </>}
   </div>

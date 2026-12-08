@@ -17,6 +17,7 @@ const FEEDS: Partial<Record<keyof BriefPlan, (keyof BriefSources)[]>> = {
   tools: ['mcpTools'],
   actions: ['actions'],
   hooks: ['hooks'],
+  instruments: ['instruments'],
   overview: ['mcpOverview', 'servicesManifest'],
   sessions: ['sessionManifests'],
   reach: ['reach'],

@@ -377,6 +377,8 @@ function tools(c: Ctx): Block {
     measuredIn(sizeRows) ? '"read": every answer\'s bytes in the window together, what agents paid to read that tool (mcp_tool_response_bytes).' : `Bytes read: ${NOT_MEASURED_TEXT} — ${sizeRows?.find(r => r.note)?.note ?? MISSING.answerSize}.`,
     measuredIn(timeRows) ? '"median": half the calls took less (mcp_tool_duration_p50); a long-poll tool has none.' : `Time per call: ${NOT_MEASURED_TEXT} — ${timeRows?.find(r => r.note)?.note ?? MISSING.callTime}.`,
   ]
+  const servers = c.src.instruments?.ok ? c.src.instruments.data.mcp.servers : null
+  notes.push(servers ? `MCP servers .mcp.json names at main (${servers.length}): ${servers.map(x => `${x.name}${x.transport ? ` (${x.transport})` : ''}`).join(', ')}.` : `MCP servers: not read (${failed(c.src.instruments) ?? 'not read'}).`)
   if (!catalog) notes.unshift(`Catalog not read (${failed(c.src.mcpTools) ?? 'not read'}): only called tools are listed.`)
   if (c.spec.domain) notes.unshift('Tools carry no domain in the catalog; every tool is listed.')
   const lead = changedLead(calls, both)
@@ -392,12 +394,17 @@ function skillsBlock(c: Ctx): Block {
   const runs = Array.isArray(rs) ? sumBy(rs, 'skill') : null
   const measured = Array.isArray(rs) && rs.some(r => r.value != null)
   const both = mapTwo(c, 'skill_calls', rs => sumBy(rs, 'skill'))
-  const names = new Set([...(rep instanceof Map ? rep.keys() : []), ...(runs ? [...runs.keys()].filter(k => k !== '?') : [])])
+  // What main declares about each Skill: what it is for and the laws its SKILL.md cites (the Owner page's old
+  // Laws, skills & tools section, folded in here 12-08, task m_01M9BKGBJRKWDPQB0FYKP5DK47).
+  const main = c.src.instruments?.ok ? new Map(c.src.instruments.data.skills.map(x => [x.name, x])) : null
+  const names = new Set([...(rep instanceof Map ? rep.keys() : []), ...(runs ? [...runs.keys()].filter(k => k !== '?') : []), ...(main?.keys() ?? [])])
   const order = [...names].sort((a, b) => (runs?.get(b) ?? 0) - (runs?.get(a) ?? 0) || a.localeCompare(b))
   const out = order.map(n => {
     const k = runs?.get(n) ?? 0
+    const m = main?.get(n)
+    const sub = [gist(m?.description), m?.laws.length ? `cites ${m.laws.join(', ')}` : ''].filter(Boolean).join(' · ')
     return [
-      { text: n },
+      { text: n, ...(sub ? { sub } : {}), ...(m?.description ? { title: `${m.description}${m.path ? ` (${m.path})` : ''}` } : {}) },
       !Array.isArray(rs) ? rs : measured ? num(k) : notMeasured(rs[0]?.note),
       measured ? beforeOf(k, both, n) : muted('–'),
       rep instanceof Map ? (rep.has(n) ? { text: String(rep.get(n)) } : muted('0', 'no host reports it now')) : rep,
@@ -406,7 +413,7 @@ function skillsBlock(c: Ctx): Block {
   const lead = runs && measured ? changedLead(new Map([...runs].filter(([k]) => k !== '?')), both) : undefined
   return {
     ...base, rows: out, ...(lead ? { lead } : {}),
-    notes: ['Runs are counted from the hosts\' heartbeats since 2026-12-04.'],
+    notes: ['Runs are counted from the hosts\' heartbeats since 2026-12-04.', main ? 'Under each name: what its SKILL.md at main says it is for, and the laws it cites (GET /api/v1/governance/instruments).' : `What each Skill is for and the laws it cites: not read (${failed(c.src.instruments) ?? 'not read'}).`],
     ...(out.length ? {} : { empty: rep instanceof Map ? 'no skill reported or run' : `skills not read: ${rep.title ?? rep.text}` }),
   }
 }

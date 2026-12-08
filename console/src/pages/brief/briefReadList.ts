@@ -197,6 +197,19 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       page: { key: ['brief', 'hooks'], staleTime: 60_000 },
     }),
     entry({
+      key: 'instruments', on: plan.instruments, label: 'instruments at main', path: '/api/v1/governance/instruments', engine: { group: 'catalog', name: 'instruments', params: {} },
+      parse: b => {
+        if (!isObj(b) || !Array.isArray(b.skills) || !isObj(b.mcp) || !Array.isArray((b.mcp as { servers?: unknown }).servers)) fail('instruments')
+        const o = b as { skills: unknown[]; mcp: { servers: unknown[] } }
+        const text = (v: unknown) => (typeof v === 'string' ? v : '')
+        return {
+          skills: o.skills.filter(isObj).map(x => ({ name: text(x.name), description: text(x.description), path: text(x.path), laws: Array.isArray(x.laws) ? x.laws.filter((l): l is string => typeof l === 'string') : [] })).filter(x => x.name),
+          mcp: { servers: o.mcp.servers.filter(isObj).map(x => ({ name: text(x.name), transport: text(x.transport) })).filter(x => x.name) },
+        }
+      },
+      page: { key: ['brief', 'instruments'], staleTime: 300_000 },
+    }),
+    entry({
       key: 'mcpOverview', on: plan.overview, label: 'MCP overview', path: '/api/v1/mcp/overview', engine: { group: 'infra', name: 'mcp.overview', params: {} },
       parse: b => (isObj(b) ? (b as DataOf<'mcpOverview'>) : fail('MCP overview')),
       page: { key: ['brief', 'mcp-overview'], staleTime: 60_000 },

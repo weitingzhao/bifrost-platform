@@ -1561,6 +1561,7 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
+        "/api/v1/governance/instruments",
         "/api/v1/mcp/tools",
         "/api/v1/readings/evaluation?name=mcp_tool_calls",
         "/api/v1/readings/evaluation?name=mcp_tool_duration_p50",
@@ -1607,6 +1608,7 @@
       "line": "11-station",
       "reads": [
         "/api/v1/agent/hosts/hooks",
+        "/api/v1/governance/instruments",
         "/api/v1/readings/evaluation?name=skill_calls"
       ],
       "params": {

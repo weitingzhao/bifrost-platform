@@ -98,7 +98,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Activity', href: '#work?section=activity' },
     { label: 'Lines', href: '#collaboration?look=console' },
     { label: 'Capability', href: '#crew?section=capability-evidence' },
-    { label: 'Skills & tools', href: '#crew?section=instruments' },
+    { label: 'Skills & tools', href: '#brief?b=services-skills,services-tools' },
     { label: 'References', href: '#crew?section=references' },
   ] },
   { id: 'work', label: 'Work', group: 'watch', segment: 'Build and release', question: 'Is the work getting built and released?', tabs: [

@@ -37,6 +37,8 @@ export type BriefPlan = {
   tools: boolean
   actions: boolean
   hooks: boolean
+  /** What main declares: each Skill's description and laws cited, the MCP servers (GET /api/v1/governance/instruments). */
+  instruments: boolean
   overview: boolean
   /** The sessions' heartbeat manifests (services blocks; line-plan places commits no release carries by checkouts). */
   sessions: boolean
@@ -121,6 +123,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     tools: needs(b, 'services', 'services-tools'),
     actions: needs(b, 'services', 'services-actions', 'services-can'),
     hooks: needs(b, 'services', 'services-skills', 'services-hooks'),
+    instruments: needs(b, 'services-skills', 'services-tools'),
     overview: needs(b, 'services', 'services-current', 'services-reach'),
     sessions: needs(b, 'services', 'services-current', 'services-reach', 'line-plan'),
     reach: needs(b, 'services-reach', 'line-plan', 'ci-stuck'),

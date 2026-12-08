@@ -407,7 +407,7 @@ describe('brief text from the platform', () => {
       if (p === '/health') return Promise.resolve({ namespace: 'bifrost-platform-prod' })
       return Promise.reject(new Error('HTTP 503'))
     }, Date.parse('2026-12-04T19:00:00Z'))
-    expect([...new Set(asked)].sort()).toEqual(['/api/v1/mcp/tools', '/api/v1/readings/evaluation', '/health'])
+    expect([...new Set(asked)].sort()).toEqual(['/api/v1/governance/instruments', '/api/v1/mcp/tools', '/api/v1/readings/evaluation', '/health'])
     // The first line is the page head's (one line since 2026-12-05): the blocks' names, when read, the window, whose.
     expect(text).toMatch(/^CI runs and success · MCP tools[^\n]* · read Dec 4, 13:00 CT · the last 7 whole days[^\n]* · 2 system/)
     expect(text).toContain('MCP tools: HTTP 503')
