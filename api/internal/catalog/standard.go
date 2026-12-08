@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
+	"sort"
 	"time"
 )
 
@@ -14,13 +16,17 @@ import (
 // would change a referee rule and goes to the Owner (LAW-9).
 const keptStandardBest = "capabilities-standard-best"
 
-// CapStandard is one row. Lower is better for every row today (target 0);
-// Best only moves toward Target, BestAt is when it last moved.
+// CapStandard is one row. Lower is better for every row (most target 0);
+// Best only moves toward Target, BestAt is when it last moved. Of is how
+// many things were looked at (OfWhat names them), so a 0 says "0 of 287
+// routes", not nothing measured (m_01M9BXSJZ3); nil when there is no count.
 type CapStandard struct {
 	ID       string     `json:"id"`
 	Title    string     `json:"title"`
 	Value    *int       `json:"value"`
 	Target   int        `json:"target"`
+	Of       *int       `json:"of"`
+	OfWhat   string     `json:"of_what,omitempty"`
 	Best     *int       `json:"best"`
 	BestAt   *time.Time `json:"best_at"`
 	Measured bool       `json:"measured"`
@@ -32,11 +38,26 @@ type standardBest struct {
 	BestAt time.Time `json:"best_at"`
 }
 
+// standardOf is the denominators the capabilities build knows and the rows
+// cannot read back from Capabilities; 0 is "none looked at".
+type standardOf struct {
+	ToolRoutes    int // distinct routes the tools.json entries name
+	LiveTools     int // live MCP tools
+	ContractTools int // MCP tools some contract names
+	ContractItems int // contract MCP tools plus contract routes
+}
+
 // standardRows reads each row's value from the capabilities and the status
 // computed in the same round (st nil: the status rows are not measured).
-func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st *Status) []CapStandard {
+func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st *Status, of standardOf) []CapStandard {
 	row := func(id, title string, n *int, why string) CapStandard {
 		return CapStandard{ID: id, Title: title, Value: n, Measured: n != nil, Why: why}
+	}
+	ofN := func(r CapStandard, n int, what string) CapStandard {
+		if r.Measured {
+			r.Of, r.OfWhat = &n, what
+		}
+		return r
 	}
 	count := func(ok bool, n int) *int {
 		if !ok {
@@ -45,18 +66,24 @@ func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st 
 		return &n
 	}
 	unused := 0
+	gets := map[string]bool{}
 	for _, l := range c.Lines {
 		unused += len(l.Probes.UnusedRoutes)
+		for _, r := range l.Routes {
+			if r.Method == "GET" {
+				gets[r.Path] = true
+			}
+		}
 	}
 	g := c.Gaps
 	rows := []CapStandard{
-		row("S1", "routes the MCP tools call that no domain's contract names", count(g.Unclaimed.Routes.Measured, g.Unclaimed.Routes.Count), "gaps.unclaimed.routes"),
-		row("S2", "live MCP tools no domain's contract names", count(g.Unclaimed.Tools.Measured, g.Unclaimed.Tools.Count), "gaps.unclaimed.tools"),
-		row("S3", "tools and routes a contract names that the code does not have", count(g.ClaimedAbsent.Tools.Measured || g.ClaimedAbsent.Routes.Measured, g.ClaimedAbsent.Tools.Count+g.ClaimedAbsent.Routes.Count), "gaps.claimed_absent tools + routes"),
-		row("S4", "live MCP tools with no route and no judged reason", count(g.NoRoute.Measured, g.NoRoute.Count), "gaps.no_route"),
-		row("S5", "MCP tools in another domain's contract than the route they call", count(toolSplits != nil, len(toolSplits)), joinWhy(toolSplits)),
-		row("S6", "GET routes with 0 calls in the window and no reason kept", count(c.CallsMeasured, unused), "lines[].probes.unused_routes"),
-		row("S7", "naming findings on MCP tools not kept with a reason", namingFindings, "tools.json naming.findings"),
+		ofN(row("S1", "routes the MCP tools call that no domain's contract names", count(g.Unclaimed.Routes.Measured, g.Unclaimed.Routes.Count), "gaps.unclaimed.routes"), of.ToolRoutes, "routes the MCP tools call"),
+		ofN(row("S2", "live MCP tools no domain's contract names", count(g.Unclaimed.Tools.Measured, g.Unclaimed.Tools.Count), "gaps.unclaimed.tools"), of.LiveTools, "live MCP tools"),
+		ofN(row("S3", "tools and routes a contract names that the code does not have", count(g.ClaimedAbsent.Tools.Measured || g.ClaimedAbsent.Routes.Measured, g.ClaimedAbsent.Tools.Count+g.ClaimedAbsent.Routes.Count), "gaps.claimed_absent tools + routes"), of.ContractItems, "contract tools and routes"),
+		ofN(row("S4", "live MCP tools with no route and no judged reason", count(g.NoRoute.Measured, g.NoRoute.Count), "gaps.no_route"), of.LiveTools, "live MCP tools"),
+		ofN(row("S5", "MCP tools in another domain's contract than the route they call", count(toolSplits != nil, len(toolSplits)), joinWhy(toolSplits)), of.ContractTools, "contract MCP tools"),
+		ofN(row("S6", "GET routes with 0 calls in the window and no reason kept", count(c.CallsMeasured, unused), "lines[].probes.unused_routes"), len(gets), "contract GET routes"),
+		ofN(row("S7", "naming findings on MCP tools not kept with a reason", namingFindings, "tools.json naming.findings"), of.LiveTools, "live MCP tools"),
 	}
 	shapeRow := func(id, title, verdict string) CapStandard {
 		if st == nil || st.Shape == nil || !st.Shape.Measured {
@@ -69,26 +96,116 @@ func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st 
 				names = append(names, d.ID)
 			}
 		}
-		return row(id, title, &n, "status.shape verdict "+verdict+": "+joinWhy(names))
+		return ofN(row(id, title, &n, "status.shape verdict "+verdict+": "+joinWhy(names)), len(st.Shape.Domains), "domains")
 	}
 	rows = append(rows, shapeRow("S9", "domains judged big", "big"), shapeRow("S10", "domains judged loose", "loose"))
 	if st == nil || st.References == nil {
 		rows = append(rows, CapStandard{ID: "S11", Title: "production imports between domains unregistered or against the layers", Why: "the domain graph is not measured this round"})
 	} else {
-		n := 0
+		n, all := 0, 0
 		for _, r := range st.References {
 			if r.Kind != "import" {
 				continue
 			}
+			all += r.ProdImports
 			n += r.Unregistered
 			if r.WrongWay {
 				n += r.ProdImports
 			}
 		}
-		rows = append(rows, row("S11", "production imports between domains unregistered or against the layers", &n, "status.references"))
+		rows = append(rows, ofN(row("S11", "production imports between domains unregistered or against the layers", &n, "status.references"), all, "production imports between domains"))
 	}
 	rows = append(rows, CapStandard{ID: "S12", Title: "a domain's code reading another domain's tables", Why: "not measured yet: the map's table reading is being built"})
+	// S13-S15 measure how far the domain cut is from the ideal, beside the
+	// rows that count errors (m_01M9BXSJZ3: all 0 read as "the design is
+	// done"). Whether to recut a domain stays the Owner's; these only show it.
+	rows = append(rows, sharedDomainsRow(c), largestShareRow(st), ofN(row("S15", "URL prefixes whose contract routes sit in more than one domain",
+		count(c.Measured, len(c.PrefixSpread)), prefixWhy(c.PrefixSpread)), prefixCount(c), "URL prefixes under /api/v1/"))
 	return rows
+}
+
+// sharedDomainsRow (S13): domains more than one line sits; the ideal is one
+// owner per domain. A domain split by line_slices still counts: the slices
+// say who holds which part, not that the domain has one owner.
+func sharedDomainsRow(c *Capabilities) CapStandard {
+	r := CapStandard{ID: "S13", Title: "domains more than one line holds"}
+	if !c.Measured {
+		r.Why = "no scanned table names its domains yet"
+		return r
+	}
+	seats := map[string]map[string]bool{}
+	for _, l := range c.Lines {
+		for _, d := range l.Domains {
+			if seats[d] == nil {
+				seats[d] = map[string]bool{}
+			}
+			seats[d][l.Seat] = true
+		}
+	}
+	ids := make([]string, 0, len(seats))
+	for d := range seats {
+		ids = append(ids, d)
+	}
+	sort.Strings(ids)
+	n, names := 0, []string{}
+	for _, d := range ids {
+		if k := len(seats[d]); k > 1 {
+			n++
+			names = append(names, fmt.Sprintf("%s %d lines", d, k))
+		}
+	}
+	all := len(ids)
+	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &all, "domains a line holds"
+	r.Why = "lines[].domains: " + joinWhy(names)
+	return r
+}
+
+// largestShareRow (S14): the largest domain's share of the placed Go packages,
+// in percent; target 33, the share above which shape judges a domain big. S9
+// counts the domains past it; this row shows how far past. Domains with no
+// Go package here (their code is in the console or another repository) are
+// not a spread to close and are left out of the value.
+func largestShareRow(st *Status) CapStandard {
+	r := CapStandard{ID: "S14", Title: "the largest domain's share of the Go packages, in percent", Target: 33}
+	if st == nil || st.Shape == nil || !st.Shape.Measured {
+		r.Why = "status.shape not measured this round"
+		return r
+	}
+	top, id := 0.0, ""
+	for _, d := range st.Shape.Domains {
+		if d.PackageShare > top {
+			top, id = d.PackageShare, d.ID
+		}
+	}
+	pct := int(math.Round(top * 100))
+	all := st.Shape.Packages
+	r.Value, r.Measured, r.Of, r.OfWhat = &pct, true, &all, "Go packages"
+	r.Why = fmt.Sprintf("status.shape package_share: %s %d%%", id, pct)
+	return r
+}
+
+func prefixWhy(ps []CapPrefix) string {
+	parts := make([]string, 0, len(ps))
+	for _, p := range ps {
+		parts = append(parts, fmt.Sprintf("%s %d domains", p.Prefix, len(p.Domains)))
+	}
+	return "prefix_spread: " + joinWhy(parts)
+}
+
+// prefixCount is the URL prefixes the contract routes sit under, spread or not.
+func prefixCount(c *Capabilities) int {
+	pres := map[string]bool{}
+	for _, l := range c.Lines {
+		for _, r := range l.Routes {
+			if pre, ok := apiPrefix(r.Path); ok {
+				pres[pre] = true
+			}
+		}
+	}
+	for _, p := range c.PrefixSpread {
+		pres[p.Prefix] = true
+	}
+	return len(pres)
 }
 
 // keepStandardBest sets each measured row's best from the kept bests and

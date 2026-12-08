@@ -1024,7 +1024,8 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	}
 	splits, splitsKept := toolRouteSplits(in.Domains, pathDomains)
 	c.ToolSplitsKept = splitsKept
-	c.Standard = standardRows(&c, splits, naming, in.Status)
+	of := standardOf{ToolRoutes: len(toolRoutes), LiveTools: len(in.Live), ContractTools: len(contractTools), ContractItems: len(contractTools) + len(contractPaths)}
+	c.Standard = standardRows(&c, splits, naming, in.Status, of)
 	return c
 }
 
@@ -1322,12 +1323,10 @@ func prefixSpread(domains []capDomain) []CapPrefix {
 	by := map[string]map[string]int{}
 	for _, d := range domains {
 		for _, r := range d.Contracts.RequestResponse {
-			rest, ok := strings.CutPrefix(r.Path, "/api/v1/")
+			pre, ok := apiPrefix(r.Path)
 			if !ok {
 				continue
 			}
-			pre, _, _ := strings.Cut(rest, "/")
-			pre = "/api/v1/" + pre
 			if by[pre] == nil {
 				by[pre] = map[string]int{}
 			}
@@ -1342,6 +1341,16 @@ func prefixSpread(domains []capDomain) []CapPrefix {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Prefix < out[j].Prefix })
 	return out
+}
+
+// apiPrefix is a path's first segment under /api/v1/ ("/api/v1/agentrt").
+func apiPrefix(path string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, "/api/v1/")
+	if !ok {
+		return "", false
+	}
+	pre, _, _ := strings.Cut(rest, "/")
+	return "/api/v1/" + pre, true
 }
 
 // wildcardOfClaimedTools: a tool route ending in "/*" (save_engine_reads reads

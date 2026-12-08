@@ -10,6 +10,36 @@ import (
 // a best that only moves toward its target, so a step back shows; record
 // only) and m_01M9BPTPWA (the MCP line: a tools.json entry may say no_route
 // with a reason, and such a tool is judged, not a gap).
+// Test source: m_01M9BXSJZ3 (the SDK map block: every 0 read as "the design
+// is done"; rows for how far the domain cut is from the ideal).
+func TestStandardDistanceRows(t *testing.T) {
+	c := &Capabilities{Measured: true,
+		Lines: []CapLine{
+			{Seat: "a", Domains: []string{"coordination", "plan"}, Routes: []CapRoute{{Method: "GET", Path: "/api/v1/agentrt/x"}}},
+			{Seat: "b", Domains: []string{"coordination"}, Routes: []CapRoute{{Method: "GET", Path: "/api/v1/catalog/y"}}},
+			{Seat: "c", Domains: []string{"coordination", "foundation"}},
+		},
+		PrefixSpread: []CapPrefix{{Prefix: "/api/v1/agentrt", Domains: map[string]int{"coordination": 2, "plan": 1}}},
+	}
+	st := &Status{Shape: &Shape{Measured: true, Packages: 10, Domains: []DomainShape{{ID: "foundation", PackageShare: 0.4}, {ID: "plan", PackageShare: 0.1}}}}
+	row := map[string]CapStandard{}
+	for _, r := range standardRows(c, []string{}, nil, st, standardOf{}) {
+		row[r.ID] = r
+	}
+	if r := row["S13"]; !r.Measured || *r.Value != 1 || *r.Of != 3 || r.Why != "lines[].domains: coordination 3 lines" {
+		t.Errorf("S13: %+v", r)
+	}
+	if r := row["S14"]; *r.Value != 40 || r.Target != 33 || *r.Of != 10 {
+		t.Errorf("S14: %+v", r)
+	}
+	if r := row["S15"]; *r.Value != 1 || *r.Of != 2 {
+		t.Errorf("S15: %+v", r)
+	}
+	if r := standardRows(c, nil, nil, nil, standardOf{}); r[len(r)-2].Measured {
+		t.Errorf("S14 without a shape is unknown, not 0: %+v", r[len(r)-2])
+	}
+}
+
 func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 	var domains []capDomain
 	if err := json.Unmarshal([]byte(`[
@@ -45,8 +75,8 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 	for _, r := range c.Standard {
 		row[r.ID] = r
 	}
-	if len(c.Standard) != 11 {
-		t.Fatalf("eleven rows (S8 is the block's, not structure): %d", len(c.Standard))
+	if len(c.Standard) != 14 {
+		t.Fatalf("fourteen rows (S8 is the block's, not structure): %d", len(c.Standard))
 	}
 	val := func(id string) int {
 		r := row[id]
@@ -61,6 +91,16 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 	// put_note (ui, tier 1) calls down to the base's route: layering, not a split
 	if val("S4") != 1 || val("S5") != 1 || val("S6") != 1 || val("S9") != 1 || val("S10") != 0 || val("S11") != 5 {
 		t.Fatalf("rows: %+v", c.Standard)
+	}
+	// m_01M9BXSJZ3: each measured row says how many it looked at
+	if r := row["S6"]; r.Of == nil || *r.Of != 2 || r.OfWhat == "" {
+		t.Errorf("S6 of the contract GET routes: %+v", r)
+	}
+	if r := row["S9"]; r.Of == nil || *r.Of != 2 {
+		t.Errorf("S9 of the shaped domains: %+v", r)
+	}
+	if val("S13") != 0 || val("S15") != 0 || *row["S15"].Of != 2 || row["S14"].Target != 33 {
+		t.Errorf("distance rows: %+v %+v %+v", row["S13"], row["S14"], row["S15"])
 	}
 	if r := row["S12"]; r.Measured || r.Value != nil || r.Why == "" {
 		t.Errorf("table reads are not measured, not 0: %+v", r)
