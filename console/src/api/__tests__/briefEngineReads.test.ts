@@ -5,7 +5,18 @@ vi.mock('@/api/serverContact', () => ({ serverFetch: (...a: unknown[]) => wire.r
 vi.mock('@/api/client', async original => ({ ...(await original<typeof import('@/api/client')>()), authedFetch: (_l: string, path: string, init?: RequestInit) => wire.read(path, init) }))
 
 import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
-import { fetchLineDebt, fetchLineage } from '@/api/briefReads'
+import { pageRead } from '@/api/briefReads'
+import { briefReadList } from '@/pages/brief/briefReadList'
+import { parseBriefHash } from '@/pages/brief/briefSpec'
+import { briefPlan } from '@/pages/brief/briefText'
+
+// 2026-12-07, widget contract point 3: the page's reads are briefReadList's entries; these are line-plan's two.
+const planRead = (line: string, key: 'lineage' | 'debt') => {
+  const spec = parseBriefHash(`#brief?b=line-plan&line=${line}`)
+  return briefReadList(spec, briefPlan(spec)).find(r => r.key === key)!
+}
+const fetchLineage = () => pageRead(planRead('10-cockpit', 'lineage'))
+const fetchLineDebt = (line: string) => pageRead(planRead(line, 'debt'))
 
 /*
  * 2026-12-05, 10-cockpit/I28 (ZONE-2): the plan block's lineage and debt reads were the last #brief reads that went to

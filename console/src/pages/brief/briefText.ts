@@ -1,17 +1,5 @@
 import { readLineTasks, tasksOf, tasksPath } from './handedOut'
-import { LINES_PATH, ledgerLinesOf } from './linesBlocks'
-import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
-import { seatsOf } from './briefCells'
-import { CARDS_PATH, ledgerOf, ledgerPath } from './lineBlocks'
-import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
-import { LINEAGE_PATH, lineageOf } from './liveActivity'
-import { DEBT_ALL_PATH, debtPath, lineDebtOf } from './lineDebt'
-import { guardHintsOf, guardHintsPath, rosterTasksPath, STATION_SEAT, stationAsksOf, stationAsksPath } from './stationBlocks'
-import { AUDIT_SEAT } from './auditBlocks'
-import { ciLineageDays, ciLineageOf, ciLineagePath } from './ciRhythm'
-import { ALL_IDLE_PATH, allIdleOf } from './teamIdle'
-import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
-import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
+import { type Block, type BriefSources, type Evaluation, type Read, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
@@ -20,10 +8,11 @@ import { itemsFull, itemsFullText } from './itemsFull'
 import { cardText } from './cards/cardTypes'
 import { seriesNames } from './briefViews'
 import { UI_PRESETS } from './blockRegistry'
-import { type Reach, readReach } from './reachBlock'
-import { CI_LINE, ciTargetsOf } from './ciGlance'
+import { CI_LINE } from './ciGlance'
+import { ciLineageDays } from './ciRhythm'
 import { CI_FLOW_READINGS, isCiPage } from './ciPage'
 import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
+import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './briefReadList'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -228,9 +217,6 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   return out.join('\n')
 }
 
-/** Who holds the release window now (line-plan). */
-export const RELEASE_WINDOW_PATH = '/api/v1/delivery/release-window'
-
 /** A platform GET (the MCP server's own client, with its token): the answer's body, or a throw. */
 export type PlatformGet = (path: string) => Promise<unknown>
 
@@ -243,110 +229,40 @@ async function readOne<T>(what: string, run: () => Promise<unknown>, check: (bod
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
-const fail = (what: string): never => {
-  throw new Error(`${what}: unexpected answer`)
-}
 
-function evaluationOf(body: unknown): Evaluation {
-  return isObj(body) && Array.isArray(body.readings) ? (body as Evaluation) : fail('evaluation readings')
+/** One read of the list from the platform directly: its path, or its requests' paths (reach). */
+function readFromPlatform<C, D>(r: ReadDef<C, D>, get: PlatformGet): Promise<Read<D>> {
+  const run = () => (r.unavailable ? Promise.reject(new Error(r.unavailable)) : r.run ? r.run((_read, _params, path) => get(path)) : get(r.path))
+  return readOne(r.label, run, b => (r.derive ? r.derive(r.parse(b)) : (r.parse(b) as unknown as D)))
 }
 
 /**
  * The recipe's sources from the platform API directly (the routes the engine reads stand in front of for the page):
- * GET /api/v1/readings/evaluation, /api/v1/mcp/tools, /api/v1/actions, /api/v1/agent/hosts/hooks,
- * /api/v1/mcp/overview, /api/v1/catalog/services-manifest, /api/v1/agent/sessions/manifests and /health, and every other
- * source briefPlan marks (the test briefSourcesPlan holds each mark to its field). A read that fails is that source's reason, never a 0.
+ * every read of briefReadList the plan marks, then /health, then the line's task letters once the roster names its
+ * session (the test briefSourcesPlan holds each mark to its field). A read that fails is that source's reason, never a 0.
  */
 export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promise<{ sources: BriefSources; evaluation?: Evaluation }> {
   const plan = briefPlan(spec)
-  const evalPath = (days: number, names: string[], compare: boolean) =>
-    `/api/v1/readings/evaluation?${new URLSearchParams({ days: String(days), name: names.join(','), ...(compare ? { compare: '1' } : {}) })}`
-  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines, lineage, debt, releaseWindow, debtAll, stationTasks, auditTasks, stationAsks, allIdle, guardHints, ciLineage, ciTargets] = await Promise.all([
-    plan.names.length === 0 ? Promise.resolve<Read<Evaluation>>({ ok: true, data: { readings: [] } }) : readOne('evaluation readings', () => get(evalPath(spec.days, plan.names, true)), evaluationOf),
-    plan.twoDays == null ? Promise.resolve(undefined) : readOne('evaluation readings', () => get(evalPath(plan.twoDays as number, plan.twoNames, false)), evaluationOf),
-    plan.tools
-      ? readOne('MCP tools', () => get('/api/v1/mcp/tools'), b => {
-          if (!isObj(b) || !Array.isArray(b.tools)) fail('MCP tools')
-          const o = b as { tools: { name: string; description: string; implemented?: boolean }[]; implemented_count?: number }
-          return { tools: o.tools.filter(t => typeof t?.name === 'string'), implemented_count: Number(o.implemented_count ?? 0) }
-        })
-      : Promise.resolve(undefined),
-    plan.actions
-      ? readOne('actions', () => get('/api/v1/actions'), b =>
-          Array.isArray(b) ? b.filter((a): a is { id: string; tier: string; domain?: string; description: string } => isObj(a) && typeof a.id === 'string' && typeof a.tier === 'string') : fail('actions'),
-        )
-      : Promise.resolve(undefined),
-    plan.hooks ? readOne('host hooks', () => get('/api/v1/agent/hosts/hooks'), b => (isObj(b) && Array.isArray(b.hosts) ? b : fail('host hooks'))) : Promise.resolve(undefined),
-    plan.overview ? readOne('MCP overview', () => get('/api/v1/mcp/overview'), b => (isObj(b) ? b : fail('MCP overview'))) : Promise.resolve(undefined),
-    plan.overview ? readOne('services manifest', () => get('/api/v1/catalog/services-manifest'), b => (isObj(b) ? (b as ServicesManifest) : fail('services manifest'))) : Promise.resolve(undefined),
-    plan.sessions
-      ? readOne('session manifests', () => get('/api/v1/agent/sessions/manifests'), b => (isObj(b) && Array.isArray(b.sessions) ? (b.sessions as SessionManifest[]) : fail('session manifests')))
-      : Promise.resolve(undefined),
+  const list = briefReadList(spec, plan)
+  const [reads, health] = await Promise.all([
+    Promise.all(list.map(r => (r.on ? readFromPlatform(r, get) : Promise.resolve(r.off)))),
     readOne('health', () => get('/health'), b => (isObj(b) && typeof b.namespace === 'string' ? b.namespace : null)),
-    plan.series.length === 0
-      ? Promise.resolve(undefined)
-      : readOne('per-day readings', () => get(`/api/v1/readings/evaluation?${new URLSearchParams({ series: 'day', days: String(spec.days), name: plan.series.join(',') })}`), evaluationOf),
-    plan.reach ? readOne('delivery', () => readReach((_read, _params, path) => get(path)), b => b as Reach) : Promise.resolve(undefined),
-    plan.seats ? readOne('seats', () => get('/api/v1/catalog/seats'), seatsOf) : Promise.resolve(undefined),
-    plan.ledger ? readOne('ledger', () => get(ledgerPath(plan.ledger as string)), ledgerOf) : Promise.resolve(undefined),
-    plan.owner ? readOne('requests', () => get(REQUESTS_PATH), requestsOf) : Promise.resolve(undefined),
-    plan.owner ? readOne('questions', () => get(QUESTIONS_PATH), questionsOf) : Promise.resolve(undefined),
-    plan.workforce ? readOne('workforce', () => get(WORKFORCE_PATH), aliveMapOf) : Promise.resolve(undefined),
-    plan.ledger ? readOne('cards', () => get(CARDS_PATH), requestsOf) : Promise.resolve(undefined),
-    plan.lines ? readOne('ledger', () => get(LINES_PATH), ledgerLinesOf) : Promise.resolve(undefined),
-    plan.lineage ? readOne('lineage', () => get(LINEAGE_PATH), lineageOf) : Promise.resolve(undefined),
-    plan.debt ? readOne('debt', () => get(debtPath(spec.line as string)), lineDebtOf) : Promise.resolve(undefined),
-    plan.releaseWindow ? readOne('release window', () => get(RELEASE_WINDOW_PATH), b => (isObj(b) && typeof b.open === 'boolean' ? (b as unknown as ReleaseWindowResponse) : fail('release window'))) : Promise.resolve(undefined),
-    // The owed page without a line, the station's and the audit's desks: the same reads the page makes through the engine.
-    plan.debtAll ? readOne('debt', () => get(DEBT_ALL_PATH), lineDebtOf) : Promise.resolve(undefined),
-    plan.stationTasks ? readOne('tasks', () => get(rosterTasksPath(STATION_SEAT)), tasksOf) : Promise.resolve(undefined),
-    plan.auditTasks
-      ? readOne('tasks', () => (AUDIT_SEAT ? get(rosterTasksPath(AUDIT_SEAT)) : Promise.reject(new Error('the verify preset names no audit seat'))), tasksOf)
-      : Promise.resolve(undefined),
-    plan.stationAsks ? readOne('asks', () => get(stationAsksPath()), stationAsksOf) : Promise.resolve(undefined),
-    plan.allIdle ? readOne('team idle', () => get(ALL_IDLE_PATH), allIdleOf) : Promise.resolve(undefined),
-    plan.hints ? readOne('guard hints', () => get(guardHintsPath(spec.days)), guardHintsOf) : Promise.resolve(undefined),
-    plan.ciLineage != null ? readOne('lineage', () => get(ciLineagePath(plan.ciLineage as number)), ciLineageOf) : Promise.resolve(undefined),
-    plan.ciTargets ? readOne('CI targets', () => get(`/api/v1/agentrt/ledger/lines/${CI_LINE}`), b => ciTargetsOf(ledgerOf(b))) : Promise.resolve(undefined),
   ])
+  const read: Partial<Record<string, Read<unknown>>> = {}
+  list.forEach((r, i) => { if (reads[i]) read[r.key] = reads[i] })
+  const seats = read.seats as BriefSources['seats']
+  const workforce = read.workforce as BriefSources['workforce']
   const session = seats?.ok ? seats.data.find(s => s.seat === spec.line)?.thread : undefined
   const tasks = plan.tasks && session && spec.line
-    ? await readOne('tasks', () => readLineTasks(spec.line!, session, async x => tasksOf(await get(tasksPath(x))), workforce?.ok ? async () => workforce.data : async () => aliveMapOf(await get(WORKFORCE_PATH))), b => b as Awaited<ReturnType<typeof readLineTasks>>)
+    ? await readOne('tasks', () => readLineTasks(spec.line!, session, async x => tasksOf(await get(tasksPath(x))), workforce?.ok ? async () => workforce.data : async () => WORKFORCE_READ.parse(await get(WORKFORCE_READ.path))), b => b as Awaited<ReturnType<typeof readLineTasks>>)
     : undefined
   const ns = health.ok ? health.data : null
-  const sources: BriefSources = {
-    evaluation,
-    ...(two ? { servicesTwoWindows: two } : {}),
-    ...(tools ? { mcpTools: tools } : {}),
-    ...(actions ? { actions } : {}),
-    ...(hooks ? { hooks } : {}),
-    ...(overview ? { mcpOverview: overview } : {}),
-    ...(series ? { series } : {}),
-    ...(mainLists ? { servicesManifest: mainLists } : {}),
-    ...(sessionLists ? { sessionManifests: sessionLists } : {}),
-    ...(reach ? { reach } : {}),
-    ...(seats ? { seats } : {}),
-    ...(ledger ? { ledger } : {}),
+  const sources = {
+    ...read,
     ...(tasks ? { tasks } : {}),
-    ...(ownerRequests ? { ownerRequests } : {}),
-    ...(ownerQuestions ? { ownerQuestions } : {}),
-    ...(workforce ? { workforce } : {}),
-    ...(lineage ? { lineage } : {}),
-    ...(debt ? { debt } : {}),
-    ...(cards ? { cards } : {}),
-    ...(ledgerLines ? { ledgerLines } : {}),
-    ...(releaseWindow ? { releaseWindow } : {}),
-    ...(debtAll ? { debtAll } : {}),
-    ...(stationTasks ? { stationTasks } : {}),
-    ...(auditTasks ? { auditTasks } : {}),
-    ...(stationAsks ? { stationAsks } : {}),
-    ...(allIdle ? { allIdle } : {}),
-    ...(guardHints ? { guardHints } : {}),
-    ...(ciLineage ? { ciLineage } : {}),
-    ...(ciTargets ? { ciTargets } : {}),
     prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
-  }
-  return { sources, ...(evaluation.ok ? { evaluation: evaluation.data } : {}) }
+  } as BriefSources
+  return { sources, ...(sources.evaluation.ok ? { evaluation: sources.evaluation.data } : {}) }
 }
 
 /** get_brief's whole answer: the recipe's blocks as the text face, read now from the platform. */
@@ -365,7 +281,7 @@ export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, n
   const placed = slot >= 0 ? notes[slot] : lineNote
   const plan = briefPlan(spec)
   const servesUse = plan.servesNames.length
-    ? await readOne('evaluation readings', () => get(`/api/v1/readings/evaluation?${new URLSearchParams({ days: String(spec.days), name: plan.servesNames.join(',') })}`), evaluationOf)
+    ? await readFromPlatform(evaluationRead(spec.days, plan.servesNames, false), get)
     : undefined
   return briefText(spec, buildBlocks(spec, placed ? { ...sources, lineNote: placed } : sources), headLine(spec, evaluation, now), false, notes.map((n, j) => (j === slot ? null : n)), headServes(spec, sources.guardHints, servesUse))
 }
