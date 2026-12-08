@@ -201,6 +201,10 @@ export type BlockFigure = { value: string; label: string; aside?: string; title?
 
 export type Block = {
   id: BlockId
+  /** The text face (as=text) keeps every row, not the first DIGEST_ROWS: a plan's sections, a per-domain table. */
+  wholeInText?: true
+  /** The text face keeps the first column's short second line too (a value's is kept for every block). */
+  nameSubInText?: true
   title: string
   columns: string[]
   rows: Cell[][]

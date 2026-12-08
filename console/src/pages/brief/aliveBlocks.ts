@@ -86,6 +86,7 @@ function mailCell(a: NonNullable<AliveMember['awake']>, now: number): Cell {
 export function lineAliveBlock(read: Read<AliveMap> | undefined, line: string | null, now = Date.now()): Block {
   const base = {
     id: 'line-alive' as const,
+    nameSubInText: true as const,
     title: line ? `Is ${line} working` : 'Is each line working',
     columns: ['Line', 'State', 'Mail', 'Doing'],
     // The state reads with its signs under it; the item it is doing reads in words and wraps.

@@ -100,6 +100,7 @@ function untilCell(at: string, now: number): Cell {
 export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | undefined, line: string | null, now = Date.now()): Block {
   const base = {
     id: 'needs-owner' as const,
+    nameSubInText: true as const,
     title: line ? `What waits on the Owner from ${line}` : 'What waits on the Owner',
     columns: ['What', 'Asked by', 'Waiting', 'Until'],
     // What is asked reads first and wraps; who asked is a seat id; the times stay on one line (they fold on a phone).

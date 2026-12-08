@@ -76,7 +76,7 @@ function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec, sources?: Brief
  */
 function highlightsBlock(ev: Evaluation, spec: BriefSpec, src?: BriefSources): Block {
   const g = ciGlance(ev, spec, src?.ciTargets)
-  const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Change', 'Target'], cols: [{ width: '52%', wrap: 'word' as const }], source: `evaluation readings, each against the window before; targets: the CI line's standards (GET /api/v1/agentrt/ledger/lines/${CI_LINE})` }
+  const base = { id: 'ci-highlights' as const, nameSubInText: true as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Change', 'Target'], cols: [{ width: '52%', wrap: 'word' as const }], source: `evaluation readings, each against the window before; targets: the CI line's standards (GET /api/v1/agentrt/ledger/lines/${CI_LINE})` }
   const rows: Block['rows'] = g.measures.map(m => [
     { text: m.label, sub: m.where },
     m.text == null ? { text: NOT_MEASURED, tone: 'muted' as const, ...(m.why ? { title: m.why } : {}) } : { text: m.text },

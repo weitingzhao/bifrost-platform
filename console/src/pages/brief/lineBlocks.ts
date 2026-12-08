@@ -314,6 +314,7 @@ const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 
 
 export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null, release: ReleaseRead = {}, tasks?: Read<TaskList>, part: PlanSectionId[] | null = null, round: string | null = null): Block {
   const base = {
+    wholeInText: true as const,
     id: 'line-plan' as const, title: line ? `${line}: plan and progress` : 'A line\'s plan and progress', columns: ['Item', 'State', 'Blocked on', 'Due', 'Changed'],
     // The item reads first; what it waits on is words, not a number; Work keys break at their hyphens.
     cols: [{ width: '38%', narrow: '34%', wrap: 'word' }, { width: '20%', narrow: '22%', role: 'text', wrap: 'any', clip: 'text' }, { width: '30%', role: 'text', wrap: 'word' }, { wrap: 'nowrap' }] as Block['cols'],

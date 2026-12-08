@@ -258,7 +258,7 @@ describe('line-capabilities, the three gaps and the line switch', () => {
 // The agent's face (as=text) of the same block: Owner 12-08 asked that it carry what the page shows, not a cut of it.
 describe('line-capabilities in the agent text', () => {
   it('keeps every row and says what each area heading means', () => {
-    const many = { id: 'line-capabilities', rows: [[{ text: 'Base', head: true, sub: 'the platform the other lines stand on · 30 lines' }], ...Array.from({ length: 30 }, (_, i) => [{ text: `line ${i}` }, { text: String(i) }])] }
+    const many = { wholeInText: true as const, rows: [[{ text: 'Base', head: true, sub: 'the platform the other lines stand on · 30 lines' }], ...Array.from({ length: 30 }, (_, i) => [{ text: `line ${i}` }, { text: String(i) }])] }
     const out = digestRows(many)
     expect(out).toHaveLength(31)
     expect(out[0]).toBe('Base (the platform the other lines stand on · 30 lines)')

@@ -3,6 +3,11 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCKS, MODULES, READINGS_FOR, isBlockId, isOwnCard } from '../blockModules'
 import { UI_BLOCKS } from '../blockRegistry'
+import { needsOwnerBlock } from '../ownerBlocks'
+import { lineAliveBlock } from '../aliveBlocks'
+import { linePlanBlock } from '../lineBlocks'
+import { lineCapabilitiesBlock } from '../capabilityBlocks'
+import { widgetBlock } from '../widgetBlocks'
 
 describe('block module table', () => {
   it('names each block once across modules', () => {
@@ -24,5 +29,16 @@ describe('block module table', () => {
     const plain = BLOCKS.filter(id => !isOwnCard(id))
     expect(plain.sort()).toEqual(['brief-use', 'ci-duration', 'ci-failures', 'ci-highlights', 'ci-queue', 'ci-runs', 'line-alive', 'line-plan', 'lines-plan', 'needs-owner'])
     expect(isBlockId('plan-items')).toBe(false)
+  })
+})
+
+// Provenance: the I6 review (12-08) found the text face naming blocks; each block now says its text-face rule itself.
+describe('text-face rules a block declares', () => {
+  it('keeps every row of the plan, capabilities and widget blocks, and the name line of needs-owner and line-alive', () => {
+    expect(linePlanBlock(null, undefined).wholeInText).toBe(true)
+    expect(lineCapabilitiesBlock(undefined, null).wholeInText).toBe(true)
+    expect(widgetBlock('widget-inventory', null).wholeInText).toBe(true)
+    expect(needsOwnerBlock({}, undefined, null).nameSubInText).toBe(true)
+    expect(lineAliveBlock(undefined, null).nameSubInText).toBe(true)
   })
 })

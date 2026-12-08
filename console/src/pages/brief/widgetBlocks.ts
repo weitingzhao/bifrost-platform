@@ -122,7 +122,7 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     exceptions, chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
     href: HREF, source: 'system', size: 'hero', notMeasured: NOT_SERVED,
   }
-  const base = { id: 'widget-inventory' as const, source: 'console/ui-blocks.json and widgetsOutsideRegistry.json, as this Console was built', figures, filters: lineFilters, notes, wide: true, card }
+  const base = { id: 'widget-inventory' as const, wholeInText: true as const, source: 'console/ui-blocks.json and widgetsOutsideRegistry.json, as this Console was built', figures, filters: lineFilters, notes, wide: true, card }
   if (line) {
     const mine = blocks.filter(b => b.line === line)
     return {

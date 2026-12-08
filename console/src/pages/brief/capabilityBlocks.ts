@@ -164,6 +164,7 @@ const BASE_SOURCE = `the map (GET ${CAPABILITIES_PATH}): each owner seat's domai
 export function lineCapabilitiesBlock(read: Read<Capabilities> | undefined, line: string | null, now = Date.now(), refs?: Read<CapRefs>): Block {
   const base = {
     id: 'line-capabilities' as const,
+    wholeInText: true as const,
     title: line ? `What ${line} opens` : 'What each line opens',
     source: BASE_SOURCE,
   }

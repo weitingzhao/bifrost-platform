@@ -102,18 +102,15 @@ export function withDefinitions(b: Block, src: BriefSources): Block {
 export const DIGEST_ROWS = 12
 
 /** Compact rows: all plan rows, and a per-block limit elsewhere. */
-/** Blocks whose text face keeps every row: the plan's sections, and the map's per-domain table (a row a domain, at
- *  most a few dozen; the map line, 12-07). */
-const WHOLE_IN_TEXT = new Set<string>(['line-plan', 'map-conclusion', 'line-capabilities', 'widget-inventory'])
 
-export function digestRows(b: Pick<Block, 'id' | 'rows'>, maxRows = DIGEST_ROWS): string[] {
+export function digestRows(b: Pick<Block, 'rows' | 'wholeInText' | 'nameSubInText'>, maxRows = DIGEST_ROWS): string[] {
   const out: string[] = []
-  const whole = WHOLE_IN_TEXT.has(b.id)
+  const whole = b.wholeInText === true
   // A value's short second line (the percentage under a count, a date) belongs to it, and so does what got worse
   // under a highlights place; a name's second line elsewhere (what a service is for) is the page's, not the digest's.
   for (const row of b.rows.slice(0, whole ? undefined : maxRows))
     // A heading row's second line says what the rows under it are (an area's meaning and size): the agent needs it whole.
-    out.push(row.map((c, i) => (c.head && c.sub ? `${c.text} (${c.sub})` : c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights' || b.id === 'needs-owner' || b.id === 'line-alive') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
+    out.push(row.map((c, i) => (c.head && c.sub ? `${c.text} (${c.sub})` : c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.nameSubInText) ? `${c.text} (${c.sub})` : c.text)).join(' | '))
   if (!whole && b.rows.length > maxRows) {
     const n = b.rows.length - maxRows
     out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)
@@ -123,7 +120,7 @@ export function digestRows(b: Pick<Block, 'id' | 'rows'>, maxRows = DIGEST_ROWS)
 
 /**
  * The agent's face of the same blocks: compact text with the window said once at the top, each block's lead, its
- * columns once and its rows as "a | b | c" (the first DIGEST_ROWS, except line-plan, map-conclusion and line-capabilities keep every row),
+ * columns once and its rows as "a | b | c" (the first DIGEST_ROWS, except a block that says wholeInText keeps every row),
  * then its notes. It is built from the very Block values the page draws, so both faces carry the same numbers; it
  * leaves out only what is there for a person's eye (hover text and the smaller second line).
  */

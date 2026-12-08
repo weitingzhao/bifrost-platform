@@ -257,7 +257,7 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
       if (i.noView && i.notes?.[0]) out.push(`note: ${i.notes[0]}`)
       for (const s of i.sections) {
         if (s.lead) out.push(s.lead)
-        if (s.rows.length) out.push(i.columns.join(' | '), ...digestRows({ id: i.id, rows: s.rows }))
+        if (s.rows.length) out.push(i.columns.join(' | '), ...digestRows({ ...i, rows: s.rows }))
         for (const n of s.notes) out.push(`note: ${n}`)
         for (const n of s.agentNotes ?? []) out.push('', noteSection(n, spec.days))
       }

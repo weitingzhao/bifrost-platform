@@ -163,7 +163,7 @@ export function mapBlock(id: MapBlockId, spec: BriefSpec, src: BriefSources, now
       ...(v.stale ? ['The domain lights are older than three scan rounds.'] : []),
     ],
   }
-  return { ...block, card: mapCard(id, v, now, countsOf(v, src), servicesOf(src), interfaceLine(src.capabilities, MAP_LINE)) }
+  return { ...block, wholeInText: true, card: mapCard(id, v, now, countsOf(v, src), servicesOf(src), interfaceLine(src.capabilities, MAP_LINE)) }
 }
 
 function mapCard(id: MapBlockId, v: MapView, now: number, counts: Counted[], services: AgentServices | null, iface: CardSide): CardSummary {
