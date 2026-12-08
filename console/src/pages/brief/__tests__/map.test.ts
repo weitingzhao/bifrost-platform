@@ -109,7 +109,9 @@ describe('map-conclusion', () => {
     expect(card.main.aside).toBe('1 unreviewed · oldest 6 d')
     expect(mapBlock('map-conclusion', spec, src({ mapPool: { ok: true, data: { ...POOL, oldest_days: undefined } } }), 0).card!.main.aside).toBe('1 unreviewed · oldest not measured')
     // The conclusion format v1: the Interface line first (unread here: the fixture serves no capabilities).
-    expect(card.side).toEqual(["Interface: not read", "foundation is the domain the map sits in: boundary problem is the domain's, not the map's."])
+    // The Interface line carries its link to the line's own capabilities (CardSide, 12-08).
+    expect(card.side).toEqual([{ text: 'Interface: not read', href: '#brief?b=line-capabilities&line=0-2-catalog' }, "foundation is the domain the map sits in: boundary problem is the domain's, not the map's."])
+    expect(card.exceptions.length).toBeLessThanOrEqual(3)
   })
 
   it('says unknown, never 0, when a read fails or did not measure', () => {

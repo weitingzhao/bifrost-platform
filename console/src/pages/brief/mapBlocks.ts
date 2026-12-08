@@ -10,7 +10,7 @@ import type { CatalogIndexResponse, ClassCheck, DomainStatusResponse, DomainStat
 import { defineBlocks, UI_BLOCKS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
-import type { CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
+import type { CardException, CardSide, CardSummary, ChartPart, Mark } from './cards/cardTypes'
 import { interfaceLine } from './capabilityBlocks'
 
 /** The map's page (preset=map, the map line for the Owner, 12-07): its conclusion and five detail blocks. */
@@ -163,10 +163,10 @@ export function mapBlock(id: MapBlockId, spec: BriefSpec, src: BriefSources, now
       ...(v.stale ? ['The domain lights are older than three scan rounds.'] : []),
     ],
   }
-  return { ...block, card: mapCard(id, v, now, countsOf(v, src), servicesOf(src), interfaceLine(src.capabilities, MAP_LINE).text) }
+  return { ...block, card: mapCard(id, v, now, countsOf(v, src), servicesOf(src), interfaceLine(src.capabilities, MAP_LINE)) }
 }
 
-function mapCard(id: MapBlockId, v: MapView, now: number, counts: Counted[], services: AgentServices | null, iface: string): CardSummary {
+function mapCard(id: MapBlockId, v: MapView, now: number, counts: Counted[], services: AgentServices | null, iface: CardSide): CardSummary {
   const href = `#brief?b=${id}&line=${MAP_LINE}`
   const base = { id, name: NAME.get(id) ?? id, scope: `${MAP_DOMAIN} · ${MAP_REPO}`, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'hero' as const, fit: true, legendTone: true }
   const unmeasured = [v.poolWhy, v.statusWhy, v.indexWhy].filter(x => x !== '')
@@ -201,7 +201,7 @@ function mapCard(id: MapBlockId, v: MapView, now: number, counts: Counted[], ser
     ...badLights.map(([k, label]) => ({ key: (v.row![k].value === 'bad' ? 'idle' : 'waiting') as Mark, text: `${DOMAIN_LABEL} ${label}: ${v.row![k].value}`, aside: v.row![k].why, href })),
     // What no domain owns, one line; the names on hover, the table per domain (map-agent-services) behind its link.
     ...(services && (services.unassigned.mcp_tools || services.unassigned.skills) ? [{ key: 'waiting' as const, text: `${plural(services.unassigned.mcp_tools, 'MCP tool')} and ${plural(services.unassigned.skills, 'skill')} belong to no domain`, aside: 'per domain ›', title: [...services.unassigned.mcp_tool_names, ...services.unassigned.skill_names].join(', '), href: `#brief?b=map-agent-services&line=${MAP_LINE}` }] : []),
-  ].slice(0, 4)
+  ].slice(0, 3)
   return {
     ...base,
     // The map charter's aim: every off-map entry reviewed, the oldest one's age only going down (oldest_days, the pool's own).

@@ -1981,7 +1981,7 @@
       "ask_source": "guessed",
       "url": "#brief?b=line-capabilities",
       "owner": "ui",
-      "line": "10-cockpit",
+      "line": "sdk-map-ui",
       "within": null,
       "reads": [
         "/api/v1/catalog/capabilities"
