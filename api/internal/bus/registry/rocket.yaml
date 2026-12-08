@@ -918,7 +918,7 @@ channels:
       replaces: []
       body:
         - {name: subject, kind: str}
-        - {name: scan, kind: str, pattern: '^(debt|origin|label|clause_refs|words|owner_law|ui_skill_ungenerated|ui_api_direct|ui_api_imports|ui_layer_inverted|ui_layer_unset|ui_layer_order|ui_hardcoded_ids)$'}
+        - {name: scan, kind: str, pattern: '^(debt|origin|label|clause_refs|words|owner_law|ui_skill_ungenerated|ui_api_direct|ui_api_imports|ui_layer_inverted|ui_layer_unset|ui_layer_order|ui_hardcoded_ids|ui_block_lacks|ui_block_asks_guessed)$'}
         - {name: rule, kind: str}
         - {name: repo, kind: str, pattern: '^[A-Za-z0-9_.-]{1,100}$'}
         - {name: commit, kind: str, pattern: '^[0-9a-f]{40}$'}

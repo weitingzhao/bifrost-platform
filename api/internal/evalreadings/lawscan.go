@@ -24,7 +24,7 @@ const LawScanDefinitionVersion = "3"
 // block of a lower data layer, blocks with no layer, and blocks drawn after
 // a block of a lower layer in a product's order. ui_hardcoded_ids counts code
 // lines naming a roster seat or ledger entry id in a string literal.
-var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids"}
+var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed"}
 
 // lawFlowScans count hits on the commits that entered main in a span (git
 // log --since/--until); the others count what main's head holds.
@@ -55,13 +55,15 @@ var infraScanWhat = map[string]string{
 // uiScanWhat says what each ZONE-2 count of scripts/ui-blocks/scan.py
 // counts; the unit is count for each.
 var uiScanWhat = map[string]string{
-	"ui_skill_ungenerated": "ZONE-2 s2 two: lines in bifrost-trade-infra agent-config/claude/skills naming a registered block (a table row or heading) in a file with no generated header.",
-	"ui_api_direct":        "ZONE-2 s1 one: lines that write /api/v1 in bifrost-platform console/src outside console/src/api/ and in bifrost-ui src, tests left out.",
-	"ui_layer_inverted":    "ZONE-2 layers one: blocks of bifrost-platform console/ui-blocks.json whose within names a block showing a lower data layer than theirs (a goal drawn inside an item, by the registry's layers table) or a block the registry does not have.",
-	"ui_layer_order":       "ZONE-2 layers three: in a product of bifrost-platform console/ui-blocks.json that shows a layer itself (plan), blocks drawn after a block of a lower data layer with the same within, in the product's order (rounds above their goal).",
-	"ui_layer_unset":       "ZONE-2 layers two: blocks of bifrost-platform console/ui-blocks.json with no shows, or a shows naming no layer of its layers table.",
-	"ui_hardcoded_ids":     "ZONE-2 views read data, not ids: code lines of bifrost-platform console/src and bifrost-ui src, tests left out, whose string literals name a seat of the roster (bifrost-trade-infra agent-config/charters/seats.yaml, the whole literal) or a ledger entry (<seat>/<G|S|I|N|D|R><n>); comments do not count. A page that writes which line it serves reads the wrong line once seats change; target 0.",
-	"ui_api_imports":       "ZONE-2 s1 two: imports, by bifrost-platform console/src files outside console/src/api/, of an api/ client other than engine.ts that requests /api/v1, tests left out.",
+	"ui_skill_ungenerated":  "ZONE-2 s2 two: lines in bifrost-trade-infra agent-config/claude/skills naming a registered block (a table row or heading) in a file with no generated header.",
+	"ui_api_direct":         "ZONE-2 s1 one: lines that write /api/v1 in bifrost-platform console/src outside console/src/api/ and in bifrost-ui src, tests left out.",
+	"ui_layer_inverted":     "ZONE-2 layers one: blocks of bifrost-platform console/ui-blocks.json whose within names a block showing a lower data layer than theirs (a goal drawn inside an item, by the registry's layers table) or a block the registry does not have.",
+	"ui_layer_order":        "ZONE-2 layers three: in a product of bifrost-platform console/ui-blocks.json that shows a layer itself (plan), blocks drawn after a block of a lower data layer with the same within, in the product's order (rounds above their goal).",
+	"ui_block_lacks":        "ZONE-2 block registry, Brief spec 1a have or lack: blocks of bifrost-platform console/ui-blocks.json lacking a part (S among families, a card summary, an ask, a line); target 0.",
+	"ui_block_asks_guessed": "ZONE-2 block registry, Brief spec 1a how good: blocks of bifrost-platform console/ui-blocks.json with every part whose ask_source is not said (the ask is not the Owner's words); lower is better.",
+	"ui_layer_unset":        "ZONE-2 layers two: blocks of bifrost-platform console/ui-blocks.json with no shows, or a shows naming no layer of its layers table.",
+	"ui_hardcoded_ids":      "ZONE-2 views read data, not ids: code lines of bifrost-platform console/src and bifrost-ui src, tests left out, whose string literals name a seat of the roster (bifrost-trade-infra agent-config/charters/seats.yaml, the whole literal) or a ledger entry (<seat>/<G|S|I|N|D|R><n>); comments do not count. A page that writes which line it serves reads the wrong line once seats change; target 0.",
+	"ui_api_imports":        "ZONE-2 s1 two: imports, by bifrost-platform console/src files outside console/src/api/, of an api/ client other than engine.ts that requests /api/v1, tests left out.",
 }
 
 // lawScanReadings: law_scan_<scan>, the places a law scanner found across

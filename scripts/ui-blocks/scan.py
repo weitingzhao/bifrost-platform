@@ -20,6 +20,9 @@ One on the code reading data instead of being handed it:
   hardcoded_ids    code lines in console/src and bifrost-ui/src (tests left out) whose string literals name a
                    seat of the roster (infra agent-config/charters/seats.yaml, as a whole literal) or a ledger
                    entry (<seat>/<G|S|I|N|D|R><n>); comments do not count (target 0)
+  block_lacks      registered blocks lacking a part: S, a card (summary), an ask, a line (Brief spec 1a, have or
+                   lack; target 0)
+  block_asks_guessed  blocks with every part whose ask is not the Owner's words (spec 1a, how good; lower is better)
 
 Usage: scan.py [--ui <bifrost-ui checkout>] [--skills <.claude/skills dir>] [--seats <seats.yaml>] [--json]
                [--records <out.json> [--rule N]]
@@ -30,7 +33,7 @@ measured, not as zero.
 
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
 repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
-ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids), each at
+ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids, ui_block_lacks, ui_block_asks_guessed), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 s2_unregistered is printed here and sent as no record: the map reconciles class ui-block with the declarations
 (status.checks), so it is not a reading.
@@ -291,6 +294,26 @@ def layer_faults(registry, path):
     return inverted, unset, order
 
 
+def block_parts(registry, path):
+    """(path, line, ref) of the blocks lacking a part, and of the blocks with every part whose ask is guessed
+    (Brief spec 1a: have or lack first, how good apart; the same rule as console widgetBlocks.ts lacks, weak)."""
+    text = read(path)
+
+    def where(i):
+        m = re.search(r'"id":\s*"' + re.escape(i) + '"', text)
+        return line_of(text, m.start()) if m else 1
+
+    lacks, guessed = [], []
+    for b in registry['blocks']:
+        miss = [w for w, ok in (('no S', 'S' in (b.get('families') or [])), ('no card', bool(b.get('summary'))),
+                                ('no ask', bool(b.get('ask'))), ('no line', bool(b.get('line')))) if not ok]
+        if miss:
+            lacks.append((path, where(b['id']), f"{b['id']}: {', '.join(miss)}"))
+        elif b.get('ask_source') != 'said':
+            guessed.append((path, where(b['id']), f"{b['id']}: asks guessed"))
+    return lacks, guessed
+
+
 def git_root(path):
     if os.path.isfile(path):
         path = os.path.dirname(path)
@@ -356,6 +379,7 @@ def main():
     direct_ui = direct_lines(ui_src, False) if has_ui else []
     imports = client_imports(console_src)
     inverted, unset, order = layer_faults(registry, registry_path)
+    lacking, guessed = block_parts(registry, registry_path)
     has_seats = os.path.isfile(a.seats)
     seats = seat_ids(a.seats) if has_seats else set()
     hard_console = hardcoded_ids([console_src], seats)
@@ -374,6 +398,8 @@ def main():
         'inverted': [r for _, _, r in inverted],
         'layer_unset': len(unset),
         'layer_order': len(order),
+        'block_lacks': len(lacking),
+        'block_asks_guessed': len(guessed),
         'out_of_order': [r for _, _, r in order],
         'hardcoded_ids': {'console': len(hard_console) if has_seats else None,
                           'bifrost-ui': len(hard_ui) if has_seats and has_ui else None},
@@ -397,6 +423,8 @@ def main():
             'ui_layer_inverted': ('layer-inverted', inverted, [registry_path]),
             'ui_layer_unset': ('layer-unset', unset, [registry_path]),
             'ui_layer_order': ('layer-order', order, [registry_path]),
+            'ui_block_lacks': ('block-lacks', lacking, [registry_path]),
+            'ui_block_asks_guessed': ('block-asks-guessed', guessed, [registry_path]),
             'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else []),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:
