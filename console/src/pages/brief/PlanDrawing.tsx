@@ -726,6 +726,20 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
     'idle': <Idle v={v} />,
     'push': <Push v={v} />,
     'candidates': v.rounds ? <Candidates r={v.rounds} /> : null,
+    'backlog': <Section id="backlog" name="Backlog" count={v.backlog ? v.backlog.count || undefined : 'not measured'}>
+      {!v.backlog ? <None text="the ledger serves no Backlog for this line" /> : v.backlog.items.length ? <Rows items={v.backlog.items} /> : <None />}
+      {v.backlog?.unread.length ? <p className="plan-aside">{v.backlog.unread.length} named by the ledger, not among the open items read: {v.backlog.unread.join(', ')}</p> : null}
+    </Section>,
+    'scorecard': <Section id="scorecard" name="Scorecard" count={v.scorecard ? `${v.scorecard.filter(r => r.met === true).length} of ${v.scorecard.length} met` : 'not measured'}>
+      {!v.scorecard ? <None text="the ledger serves no scorecard for this line" /> : v.scorecard.length ? (
+        <ul className="plan-asks">{v.scorecard.map(r => (
+          <li key={r.id} {...(r.met === false ? { 'data-tone': 'down' } : {})}>
+            <span className="plan-item-title">{r.id} {r.title}</span>
+            <span className="plan-aside">{[r.met === true ? 'met' : r.met === false ? 'not met' : 'no number yet', r.score == null ? null : `${r.score}${r.unit ? ` ${r.unit}` : ''}${r.target != null ? ` of ${r.target}${r.unit ? ` ${r.unit}` : ''}` : ''}`, r.source === 'self' ? "the line's word" : r.source].filter(Boolean).join(' · ')}</span>
+          </li>
+        ))}</ul>
+      ) : <None />}
+    </Section>,
     'verifying': <ObservationsList v={v} />,
     'stages': <Stages st={v.stages} done={{ percent: v.bar.percent, of: v.bar.percentOf }} />,
     'rhythm': <Rhythm r={v.rhythm} last24={v.stuck} days={v.changed.days} />,

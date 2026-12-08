@@ -128,7 +128,7 @@ export type PlanTiles = { scope: number; inProgress: number; overdue: number; wa
 export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string; /** The ledger reads it closed or archived: it goes under Earlier, never judged by the page. */ closed?: boolean; /** The audit's newest conclusion on it (its evidence of kind audit, 8-4-cadence/I8): the verdict word as the audit writes it (达到, 部分, 没达到, 没核), when, the conclusion's artifact; absent: never audited. */ audit?: { verdict: string; at: string | null; ref: string | null } }
 
 /** Addressable sections, always in the progress-page standard's order. */
-export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'verifying', 'done', 'handed-out', 'depends', 'debt', 'decisions', 'changed'] as const
+export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'backlog', 'scorecard', 'verifying', 'done', 'handed-out', 'depends', 'debt', 'decisions', 'changed'] as const
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
 
 /** One of the eight measures a plan is read by (UI chief of staff's plan-page layout, 2026-12-04 §一): a main number,
@@ -264,6 +264,8 @@ const PART_INFO: Partial<Record<PlanSectionId, { name: string; answers: string }
   'recent': { name: 'Recent', answers: 'What happened on the line in the last 24 hours' },
   'not-started': { name: 'Not started', answers: 'Items no commit names yet, and items with no Work key' },
   'done': { name: 'Done', answers: 'Items the system reads done' },
+  'backlog': { name: 'Backlog', answers: "The line's open items in no round, not delivered and not dropped, as the ledger serves them" },
+  'scorecard': { name: 'Scorecard', answers: "The line's standards, each score against its target and whether the ledger judges it met" },
 }
 const REGISTERED = sectionInfo('plan', PLAN_SECTIONS)
 export const SECTION_INFO = Object.fromEntries(PLAN_SECTIONS.map(s => [s, REGISTERED[s].answers ? REGISTERED[s] : PART_INFO[s] ?? REGISTERED[s]])) as typeof REGISTERED

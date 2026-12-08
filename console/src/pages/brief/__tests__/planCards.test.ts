@@ -7,7 +7,7 @@ import { briefPlan } from '../briefText'
 import { briefCards, fullAddress, planAddress } from '../briefCards'
 import { CardGrid } from '../cards/Cards'
 import { cardText, sizeOf } from '../cards/cardTypes'
-import { PLAN_CARD_BLOCKS, planCards } from '../planCards'
+import { FULL_FORM, PLAN_CARD_BLOCKS, planCards } from '../planCards'
 import { roundsOf } from '../planRounds'
 import { UI_BLOCKS, UI_PRESETS } from '../blockRegistry'
 
@@ -103,6 +103,19 @@ describe('plan cards', () => {
     expect(rows.find(r => r.id === 'score-S1')!.cells.slice(1)).toMatchObject([{ text: '30 min of 20 min', mark: 'you' }, { text: 'reading' }])
     expect(rows.find(r => r.id === 'score-S3')!.cells[1]).toMatchObject({ text: 'no target', muted: true })
     expect(rows.find(r => r.id === 'score-S2')!.under).toBe('g-met')
+  })
+
+  // The text face (get_brief as=text) reads the same Backlog and scorecard as the cards: their full forms are the
+  // line-plan sections backlog and scorecard, built from the same view.
+  it('gives the Backlog and the scorecard a text face of their own, the same numbers as the cards', () => {
+    const scorecard = [{ id: '5-approvals/S1', title: 'median wait', score: 30, source: 'reading', target: 20, unit: 'min', met: false }, { id: '5-approvals/S2', title: 'cards', score: 1, source: 'audit', target: 1, met: true }]
+    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, backlog: { count: 1, ids: ['5-approvals/I5'] }, scorecard } }, at)
+    const text = (id: string) => b.sections!.find(x => x.id === id)!.rows.map(r => r.map(c => c.text).join(' | '))
+    expect(text('backlog')[0]).toBe('— Backlog (1)')
+    expect(text('backlog')[1]).toMatch(/^item I5 \|/)
+    expect(text('scorecard')).toEqual(['— Scorecard (1 of 2 met)', 'median wait | not met | 30 min of 20 min | – | –', 'cards | met | 1 of 1 | – | –'])
+    expect(FULL_FORM['plan-backlog']).toEqual(['backlog'])
+    expect(FULL_FORM['plan-scorecard']).toEqual(['scorecard'])
   })
 
   it('registers every card block with its summary form, and the preset plan as a run of them', () => {

@@ -43,8 +43,8 @@ export const FULL_FORM: Record<PlanCardId, PlanSectionId[]> = {
   'plan-decisions': ['decisions'],
   'plan-goals': ['goal'],
   'plan-verify': ['verifying'],
-  'plan-backlog': ['in-progress', 'not-started'],
-  'plan-scorecard': ['goal'],
+  'plan-backlog': ['backlog'],
+  'plan-scorecard': ['scorecard'],
 }
 
 /** The audit's verdict words (audit.conclusion/v1) as a goal's group and word on the board (8-4-cadence/I8 (5)). */

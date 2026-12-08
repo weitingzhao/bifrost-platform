@@ -732,6 +732,15 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(noCard.length ? [head('Says it waits on the Owner, no card', noCard.length), ...noCard.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')])] : []),
     ],
     'in-progress': [head('In progress', inProgress.length ? partsText : 'none'), ...flowGroups(inProgress)],
+    // The Backlog and the scorecard as the ledger serves them (5-approvals/I41): plan-backlog's and plan-scorecard's full form and text face.
+    backlog: !backlog ? [[muted('Backlog: not measured (the ledger does not serve backlog for this line)')]] : [head('Backlog', backlog.count || 'none'), ...backlog.items.map(itemRow), ...(backlog.unread.length ? [[muted(`${backlog.unread.length} named by the ledger, not among the open items read: ${backlog.unread.join(', ')}`)]] : [])],
+    scorecard: !scorecard ? [[muted('Scorecard: not measured (the ledger does not serve a scorecard for this line)')]] : [head('Scorecard', scorecard.length ? `${scorecard.filter(r => r.met === true).length} of ${scorecard.length} met` : 'none'), ...scorecard.map(r => [
+      { text: r.title, sub: r.id },
+      r.met === true ? { text: 'met', tone: 'up' as const } : r.met === false ? { text: 'not met', tone: 'down' as const } : muted(r.score == null ? 'no number yet' : 'not judged'),
+      { text: r.score == null ? '–' : `${r.score}${r.unit ? ` ${r.unit}` : ''}${r.target != null ? ` of ${r.target}${r.unit ? ` ${r.unit}` : ''}` : ''}`, sub: r.source === 'self' ? "the line's word" : r.source },
+      muted(r.previous != null ? `previous ${r.previous}` : '–'),
+      r.at ? { text: day(r.at) } : muted('–'),
+    ] as Cell[])],
     'now': !round3 ? [] : [head('No reply yet', noReply.reduce((n, p) => n + p.rows.length, 0) || 'none'),
       ...noReply.flatMap(p => p.reason ? [[{ text: `${p.name}: ${p.reason}`, span: 5, tone: 'muted' as const }] as Cell[]] : p.rows.map(r => [{ text: r.what, sub: `${p.name} · ${r.id}` }, { text: r.read ? 'read' : 'not read' }, muted(r.to), muted('–'), { text: r.waitedMinutes != null ? `${r.waitedMinutes} min` : '–' }] as Cell[])),
       ...(closing.round ? [
@@ -869,6 +878,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'rounds': rounds ? [`Rounds of ${goalId ? short(goalId) : 'the goals together'}, from the ledger's rounds (GET /api/v1/agentrt/ledger/lines/${line}: each round's state from its start and end, the items that stayed in it and how they left: done, carried with where to, dropped, still open, taken out, in the round). A round's main number is how many of all its items are fully on PROD (every commit there), with the rest by part: partly on PROD, release nothing (on main is their end), no commit yet; the done share is the ledger's rule, said beside it. A past round: done of the items that stayed in it, and where the rest went. One round alone: round=R<n>; the candidates: round=next.`] : [],
     'verifying': [`Verifying: the ledger's delivered items with a bound reading short (verification verifying), by verify_due (delivered plus the standard's verify_after, else its expected_by; none last), the goal's whatever round is picked. Past verify_due with the standard unmet the ledger reads the verification overdue; the item stays done on its delivery. ${verifying == null ? 'Not served by this ledger yet: not measured.' : ''}`],
     'candidates': rounds ? [`Candidates: the ledger's open items in no round, under a goal some round lists (work under another goal is the line's standing work and stays where it is). Not counted in any round's numbers.`] : [],
+    'backlog': [`Backlog: the ledger's backlog for the whole line (its open items in no round, not delivered, not dropped), whatever round or goal the page shows; the page counts none itself.`],
+    'scorecard': [`Scorecard: one row per standard of the line, apart from its rounds; met is the ledger's judgement (a reading against its target, the audit's conclusion), never compared on the page.`],
     'goal': [
       ...(allRounds.length ? [`${scopeView.label}. Goal, then round: a goal run in rounds shows its rounds, and every section counts the picked round's items (round=R<n>, default the round going on); Whole line is every goal together, each with the round it is in now.`] : []),
       `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,
