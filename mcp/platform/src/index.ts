@@ -195,7 +195,7 @@ async function main() {
     ]
     const dir = toolDirectory((n) => n in CONSEQUENCES)
     // The naming probes' findings (naming.ts), so a view reads them instead of judging names again.
-    const naming = namingSection(servers, new Map(dir.map((t) => [t.name, t.level])))
+    const naming = namingSection(servers, dir)
     if (process.env.MCP_DUMP_TOOLS) writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ servers, tools: dir.map(toolStructure), naming }, null, 1) + '\n')
     if (process.env.MCP_DUMP_TOOL_TEXT) writeFileSync(process.env.MCP_DUMP_TOOL_TEXT, JSON.stringify({ servers, tools: dir, naming }, null, 1) + '\n')
     return

@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "doc": "mcp/README.md, section Naming",
  "probe_only": "Findings mark a name; nothing is refused for them (LAW-17). Renames are separate work.",
  "format": {
@@ -66,9 +66,22 @@
   "not_plural": ["status", "freshness", "logs", "readings", "capabilities", "news", "analysis"],
   "not_plural_why": "status and freshness are singular; logs, readings and capabilities name one document (a log text, a readings document, the caller's capability set)"
  },
+ "nouns": {
+  "rule": "The noun is the domain object the tool acts on, named as the platform names it: at least one word after the verb appears among the words of the tool's route (/api/v1/approvals -> approval). A qualifier after it (summary, status, log) is fine.",
+  "match": "words split on _ and - and compared singular (ies -> y, a trailing s dropped); route words leave out api, v1, {params} and *",
+  "unjudged": "a tool with no route, or a route that is only a wildcard, is counted in naming.unjudged.noun_route, not judged"
+ },
  "duplicates": {
-  "rule": "a tool name on two or more servers. across_slices: two or more focus slices or bridges carry it. slice_of_full: only the full server and one slice carry it; a session that mounts both sees it twice.",
-  "exempt": [{ "tool": "platform_mcp_health", "why": "each server's own health probe" }]
+  "rule": "One tool, one server. A name on two or more servers is a finding. The home is the full server (bifrost-platform) for every tool the platform registers; a slice repeats the full server's tools, and every session in the workspace mounts the full server, so the slice is the copy.",
+  "kinds": {
+   "across_slices": "two or more slices or bridges carry it (get_cluster_summary on kubernetes, redis, postgres)",
+   "slice_of_full": "the full server and one slice carry it"
+  },
+  "resolution": "Not renaming: the slice stops carrying it. Either the slice leaves the workspace mounts (.mcp.json, 11-station) and servers.json, or the slice is cut to the tools the full server does not have. Until then the finding stays.",
+  "not_duplicates": "bifrost-platform-stg runs the same code against STG: another environment, not another server for the name",
+  "exempt": [
+   { "tool": "platform_mcp_health", "why": "each server's own health probe: same name, a different answer per server" }
+  ]
  },
  "probes": [
   { "id": "format", "what": "the name is not lower_snake_case or is longer than max_length" },
@@ -76,7 +89,8 @@
   { "id": "verb_level", "what": "a read verb on a tool whose level is not read, or a write verb on a tool whose level is read" },
   { "id": "get_collection", "what": "get_ followed by a plural noun" },
   { "id": "list_single", "what": "list_ not followed by a plural noun" },
-  { "id": "duplicate", "what": "the same name on two or more servers (kind across_slices or slice_of_full); exempt names are left out" }
+  { "id": "noun_route", "what": "no word after the verb appears in the tool's route: the name does not use the domain object's name" },
+  { "id": "duplicate", "what": "the same name on two or more servers (kind across_slices or slice_of_full; home names the server that keeps it); exempt names are left out" }
  ],
  "outside": [
   { "server": "bifrost-trade-api", "why": "mcp/trade is its own package; its tools are not in tools.json, so they are not judged" }

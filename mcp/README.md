@@ -146,14 +146,25 @@ many of the same noun) are the intended pair, not a mix. A mix is a collection u
 `list_` with a word that is not a plural noun (`list_pending`). Plural means the last word ends in `s` and is not
 in `not_plural`: `status`, `freshness`, and `logs`, `readings`, `capabilities`, which name one document.
 
-**Same name on several servers.** A focus slice is a subset of the full server, so its tools carry the full
-server's names. `slice_of_full`: only the full server and one slice carry the name; a session that mounts both
-sees it twice. `across_slices`: two or more slices or bridges carry it (`get_cluster_summary` on kubernetes,
-redis and postgres). `platform_mcp_health` is exempt: each server answers for itself.
+**The noun is the domain object.** The words after the verb name the object the tool acts on, as the platform
+names it in the tool's route: at least one of them appears among the route's words, compared singular. A
+qualifier after it is fine (`get_cluster_summary` on `/api/v1/cluster/`). `get_request` on `/api/v1/approvals/{id}`
+is marked: the object is an approval. A tool with no route, or only a wildcard route, cannot be judged; it is
+listed in `naming.unjudged.noun_route`.
+
+**One tool, one server.** A name on two or more servers is a finding. The home is the full server
+(`bifrost-platform`) for every tool the platform registers: a focus slice repeats the full server's tools, and
+every session in the workspace mounts the full server, so the slice is the copy. The finding names it in `home`.
+`across_slices`: two or more slices carry it (`get_cluster_summary` on kubernetes, redis and postgres);
+`slice_of_full`: the full server and one slice. The fix is not a rename: the slice stops carrying the tool, either
+by leaving the workspace mounts (`.mcp.json`, 11-station) and `shared/servers.json`, or by being cut to the tools
+the full server does not have. `bifrost-platform-stg` is the same code against STG, another environment, not a
+duplicate. `platform_mcp_health` is exempt: same name, a different answer per server.
 
 The probes (`naming.findings[].probe`): `format`, `verb`, `verb_level`, `get_collection`, `list_single`,
-`duplicate` (with `kind` and `servers`). `naming.outside` names the servers not judged: `bifrost-trade-api`
-(`mcp/trade`, its own package) is not in `tools.json`.
+`noun_route`, `duplicate` (with `kind`, `servers` and `home`). Completeness: `naming.judged_tools` is how many
+tools were judged, `naming.unjudged` the tools a probe could not judge, and `naming.outside` the servers not
+judged: `bifrost-trade-api` (`mcp/trade`, its own package) is not in `tools.json`.
 
 The same platform route can be a tool on two servers under two names: the prometheus bridge's `list_alerts` and
 `list_targets` read the routes of the full server's `get_telemetry_alerts` and `get_telemetry_targets` with the

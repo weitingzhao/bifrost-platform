@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { judgeNaming, loadNamingRules, verbOf, type DumpServer } from './naming.js'
+import { judgeNaming, loadNamingRules, routeWords, verbOf, type DumpServer, type JudgedTool } from './naming.js'
 
 const rules = loadNamingRules()
-const judge = (levels: Record<string, string | null>, servers: DumpServer[] = []) =>
-  judgeNaming(servers, new Map(Object.entries(levels)), rules)
+const asTools = (levels: Record<string, string | null>, routes: Record<string, string> = {}): JudgedTool[] =>
+  Object.entries(levels).map(([name, level]) => ({ name, level, route: routes[name] ?? null }))
+const judge = (levels: Record<string, string | null>, servers: DumpServer[] = []) => judgeNaming(servers, asTools(levels), rules)
 const probes = (levels: Record<string, string | null>) => judge(levels).map((f) => `${f.probe}:${f.tool}`)
 
 test('naming.json: every verb is read or write, once', () => {
@@ -56,24 +57,40 @@ test('duplicates: across slices, slice of full, exempt', () => {
     { name: 'bifrost-kubernetes', role: 'slice', tools: ['a_x', 'b_x', 'platform_mcp_health'] },
     { name: 'bifrost-redis', role: 'slice', tools: ['a_x', 'platform_mcp_health'] },
   ]
-  const d = judgeNaming(servers, new Map(), rules).filter((f) => f.probe === 'duplicate')
+  const d = judgeNaming(servers, [], rules).filter((f) => f.probe === 'duplicate')
   assert.deepEqual(
-    d.map((f) => [f.tool, f.kind, f.servers?.length]),
+    d.map((f) => [f.tool, f.kind, f.servers?.length, f.home]),
     [
-      ['a_x', 'across_slices', 3],
-      ['b_x', 'slice_of_full', 2],
+      ['a_x', 'across_slices', 3, 'bifrost-platform'],
+      ['b_x', 'slice_of_full', 2, 'bifrost-platform'],
     ],
   )
+})
+
+test('noun_route: the name uses a word of its route, compared singular', () => {
+  const tools = asTools(
+    { get_request: 'read', list_approvals: 'read', get_cluster_summary: 'read', save_engine_reads: 'routine', get_thing: 'read' },
+    {
+      get_request: '/api/v1/approvals/{id}',
+      list_approvals: '/api/v1/approvals',
+      get_cluster_summary: '/api/v1/cluster/',
+      save_engine_reads: '/api/v1/*',
+    },
+  )
+  const marked = judgeNaming([], tools, rules).filter((f) => f.probe === 'noun_route').map((f) => f.tool)
+  assert.deepEqual(marked, ['get_request'])
+  assert.deepEqual([...routeWords('/api/v1/cluster/data-clone/{id}')], ['cluster', 'data', 'clone'])
+  assert.equal(routeWords('/api/v1/*').size, 0)
 })
 
 // The committed findings are what the rules say about the committed tools (toolsJson.test.ts keeps both fresh).
 test('tools.json naming holds the findings of naming.json over its tools', () => {
   const doc = JSON.parse(readFileSync(new URL('../../../api/internal/mcp/tools.json', import.meta.url), 'utf8')) as {
     servers: DumpServer[]
-    tools: { name: string; level: string | null }[]
+    tools: JudgedTool[]
     naming: { findings: unknown[]; judged_tools: number }
   }
-  const findings = judgeNaming(doc.servers, new Map(doc.tools.map((t) => [t.name, t.level])), rules)
+  const findings = judgeNaming(doc.servers, doc.tools, rules)
   assert.deepEqual(doc.naming.findings, findings)
   assert.equal(doc.naming.judged_tools, doc.tools.length)
 })

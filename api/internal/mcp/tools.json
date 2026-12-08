@@ -1496,8 +1496,96 @@
  ],
  "naming": {
   "rules": "mcp/platform/naming.json",
-  "version": 1,
+  "version": 2,
   "judged_tools": 157,
+  "unjudged": {
+   "noun_route": [
+    "ack_messages",
+    "approve_request",
+    "check_full_ci_landings",
+    "find_by_task",
+    "find_capability",
+    "get_agent_threads",
+    "get_artifact",
+    "get_brief",
+    "get_bus_states",
+    "get_catalog_index",
+    "get_catalog_repositories",
+    "get_ci_scorecard",
+    "get_commit_evidence",
+    "get_delivery",
+    "get_dev_session_logs",
+    "get_domain",
+    "get_domain_status",
+    "get_evaluation_readings",
+    "get_events",
+    "get_full_ci",
+    "get_law_brief",
+    "get_law_maintenance",
+    "get_laws",
+    "get_local_git_bridge",
+    "get_memories",
+    "get_memory_readings",
+    "get_overlap",
+    "get_owner",
+    "get_owner_issues",
+    "get_owner_said",
+    "get_package_users",
+    "get_plan",
+    "get_plan_view",
+    "get_release_context",
+    "get_release_window",
+    "get_repo_users",
+    "get_seat_card",
+    "get_seats",
+    "get_team_idle",
+    "get_ui_blocks",
+    "get_unit_config",
+    "get_unit_plan",
+    "get_unit_runs",
+    "get_unit_scope",
+    "get_unperceived",
+    "get_workforce",
+    "hold_release_window",
+    "judge_law_text",
+    "list_alerts",
+    "list_dev_sessions",
+    "list_pending",
+    "list_records",
+    "list_regressions",
+    "list_targets",
+    "list_tasks",
+    "maintain_law_text",
+    "mark_regression_fixed",
+    "platform_mcp_health",
+    "put_artifact",
+    "put_brief_note",
+    "query_prometheus",
+    "read_message",
+    "record_external_work_event",
+    "record_owner_issues",
+    "record_privilege_use",
+    "register_external_work",
+    "reject_request",
+    "release_release_window",
+    "report_local_memory_counts",
+    "report_regression",
+    "report_status",
+    "request_stop",
+    "request_unit_evidence",
+    "request_work",
+    "restart_dev_session",
+    "save_engine_reads",
+    "search_artifacts",
+    "send_message",
+    "wait_for_event",
+    "wait_for_messages",
+    "wait_for_pipeline_run",
+    "wait_for_shippable",
+    "whoami",
+    "write_memory"
+   ]
+  },
   "outside": [
    {
     "server": "bifrost-trade-api",
@@ -1505,12 +1593,23 @@
    }
   ],
   "counts": {
+   "noun_route": 9,
    "get_collection": 21,
    "verb": 4,
    "list_single": 1,
    "duplicate": 19
   },
   "findings": [
+   {
+    "probe": "noun_route",
+    "tool": "ack_answer",
+    "why": "no word of the name is in its route /api/v1/questions/{id}/ack"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "ask_owner",
+    "why": "no word of the name is in its route /api/v1/questions"
+   },
    {
     "probe": "get_collection",
     "tool": "get_agent_threads",
@@ -1582,6 +1681,11 @@
     "why": "get_ names one object; \"users\" is a collection (list_)"
    },
    {
+    "probe": "noun_route",
+    "tool": "get_request",
+    "why": "no word of the name is in its route /api/v1/approvals/{id}"
+   },
+   {
     "probe": "get_collection",
     "tool": "get_seats",
     "why": "get_ names one object; \"seats\" is a collection (list_)"
@@ -1632,6 +1736,11 @@
     "why": "list_ names a collection; \"pending\" is not a plural noun"
    },
    {
+    "probe": "noun_route",
+    "tool": "list_requests",
+    "why": "no word of the name is in its route /api/v1/approvals"
+   },
+   {
     "probe": "verb",
     "tool": "market_data_doctor",
     "why": "starts with \"market\", which is not a verb in naming.json"
@@ -1642,6 +1751,31 @@
     "why": "starts with \"market\", which is not a verb in naming.json"
    },
    {
+    "probe": "noun_route",
+    "tool": "request_action",
+    "why": "no word of the name is in its route /api/v1/approvals"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "scale_deployment",
+    "why": "no word of the name is in its route /api/v1/cluster/workloads/scale"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "wait_for_answer",
+    "why": "no word of the name is in its route /api/v1/questions/{id}"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "wait_for_request",
+    "why": "no word of the name is in its route /api/v1/approvals/{id}"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "withdraw_request",
+    "why": "no word of the name is in its route /api/v1/approvals/{id}/withdraw"
+   },
+   {
     "probe": "duplicate",
     "tool": "cordon_node",
     "kind": "slice_of_full",
@@ -1649,6 +1783,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1659,6 +1794,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1669,6 +1805,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1679,6 +1816,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1689,6 +1827,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1701,6 +1840,7 @@
      "bifrost-postgres",
      "bifrost-redis"
     ],
+    "home": "bifrost-platform",
     "why": "on 4 servers"
    },
    {
@@ -1713,6 +1853,7 @@
      "bifrost-postgres",
      "bifrost-redis"
     ],
+    "home": "bifrost-platform",
     "why": "on 4 servers"
    },
    {
@@ -1723,6 +1864,7 @@
      "bifrost-platform",
      "bifrost-postgres"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1733,6 +1875,7 @@
      "bifrost-platform",
      "bifrost-postgres"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1743,6 +1886,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1753,6 +1897,7 @@
      "bifrost-platform",
      "bifrost-postgres"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1763,6 +1908,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1773,6 +1919,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1783,6 +1930,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1793,6 +1941,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1803,6 +1952,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1813,6 +1963,7 @@
      "bifrost-platform",
      "bifrost-redis"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    },
    {
@@ -1824,6 +1975,7 @@
      "bifrost-postgres",
      "bifrost-redis"
     ],
+    "home": "bifrost-platform",
     "why": "on 3 servers"
    },
    {
@@ -1834,6 +1986,7 @@
      "bifrost-kubernetes",
      "bifrost-platform"
     ],
+    "home": "bifrost-platform",
     "why": "on 2 servers"
    }
   ]

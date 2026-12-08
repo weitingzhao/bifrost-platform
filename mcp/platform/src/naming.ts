@@ -16,11 +16,20 @@ export interface NamingRules {
 }
 
 export interface NamingFinding {
-  probe: 'format' | 'verb' | 'verb_level' | 'get_collection' | 'list_single' | 'duplicate'
+  probe: 'format' | 'verb' | 'verb_level' | 'get_collection' | 'list_single' | 'noun_route' | 'duplicate'
   tool: string
   why: string
   kind?: 'across_slices' | 'slice_of_full'
   servers?: string[]
+  /** duplicate: the server that keeps the tool (naming.json duplicates.rule). */
+  home?: string
+}
+
+/** A tool as tools.json carries it: what the judge reads. */
+export interface JudgedTool {
+  name: string
+  level: string | null
+  route: string | null
 }
 
 export interface DumpServer {
@@ -42,13 +51,34 @@ function isPlural(word: string, rules: NamingRules): boolean {
   return word.endsWith('s') && !rules.get_list.not_plural.includes(word)
 }
 
-/** Every finding for the tools of a dump (servers as gen:tools writes them, each tool's level by name). */
-export function judgeNaming(
-  servers: DumpServer[],
-  levels: Map<string, string | null>,
-  rules: NamingRules = loadNamingRules(),
-): NamingFinding[] {
+/** A word compared singular (naming.json nouns.match). */
+export function singular(w: string): string {
+  if (w.endsWith('ies')) return `${w.slice(0, -3)}y`
+  if (w.endsWith('ses') || w.endsWith('xes')) return w.slice(0, -2)
+  if (w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1)
+  return w
+}
+
+/** The words of a route that can name a domain object; empty for a wildcard route. */
+export function routeWords(route: string): Set<string> {
+  const out = new Set<string>()
+  for (const seg of route.split('/')) {
+    if (!seg || seg === 'api' || seg === 'v1' || seg === '*' || seg.startsWith('{')) continue
+    for (const w of seg.split(/[-_]/)) if (w) out.add(singular(w))
+  }
+  return out
+}
+
+/** The words after a name's verb. */
+function nounWords(name: string): string[] {
+  return name.split('_').slice(verbOf(name) === 'wait_for' ? 2 : 1)
+}
+
+/** Every finding for the tools of a dump (servers and tools as gen:tools writes them). */
+export function judgeNaming(servers: DumpServer[], tools: JudgedTool[], rules: NamingRules = loadNamingRules()): NamingFinding[] {
   const out: NamingFinding[] = []
+  const levels = new Map(tools.map((t) => [t.name, t.level]))
+  const routes = new Map(tools.map((t) => [t.name, t.route]))
   const format = new RegExp(rules.format.pattern)
   const nounFirst = rules.noun_first.map((n) => new RegExp(n.pattern))
   const kindOf = new Map(rules.verbs.map((v) => [v.verb, v.kind]))
@@ -74,6 +104,11 @@ export function judgeNaming(
     if (verb === 'list' && !isPlural(last, rules)) {
       out.push({ probe: 'list_single', tool: name, why: `list_ names a collection; "${last}" is not a plural noun` })
     }
+    const route = routes.get(name)
+    const words = route ? routeWords(route) : new Set<string>()
+    if (words.size > 0 && !nounWords(name).some((w) => words.has(singular(w)))) {
+      out.push({ probe: 'noun_route', tool: name, why: `no word of the name is in its route ${route}` })
+    }
   }
   const exempt = new Set(rules.duplicates.exempt.map((e) => e.tool))
   const on = new Map<string, DumpServer[]>()
@@ -82,21 +117,24 @@ export function judgeNaming(
     if (ss.length < 2 || exempt.has(name)) continue
     const others = ss.filter((s) => s.role !== 'full')
     const kind = others.length >= 2 ? 'across_slices' : 'slice_of_full'
-    out.push({ probe: 'duplicate', tool: name, kind, servers: ss.map((s) => s.name).sort(), why: `on ${ss.length} servers` })
+    const home = ss.find((s) => s.role === 'full')?.name ?? ss.map((s) => s.name).sort()[0]
+    out.push({ probe: 'duplicate', tool: name, kind, servers: ss.map((s) => s.name).sort(), home, why: `on ${ss.length} servers` })
   }
   return out
 }
 
 /** What gen:tools writes under naming in tools.json. */
-export function namingSection(servers: DumpServer[], levels: Map<string, string | null>) {
+export function namingSection(servers: DumpServer[], tools: JudgedTool[]) {
   const rules = loadNamingRules()
-  const findings = judgeNaming(servers, levels, rules)
+  const findings = judgeNaming(servers, tools, rules)
   const counts: Record<string, number> = {}
   for (const f of findings) counts[f.probe] = (counts[f.probe] ?? 0) + 1
   return {
     rules: 'mcp/platform/naming.json',
     version: rules.version,
-    judged_tools: levels.size,
+    judged_tools: tools.length,
+    // Tools a probe could not judge, by probe: noun_route needs a route.
+    unjudged: { noun_route: tools.filter((t) => !t.route || routeWords(t.route).size === 0).map((t) => t.name).sort() },
     outside: rules.outside,
     counts,
     findings,
