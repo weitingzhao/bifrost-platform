@@ -1445,6 +1445,7 @@
     {"seat": "8-3-metrics", "domain": "coordination", "paths": ["api/internal/evalreadings"], "source": "bifrost-trade-infra agent-config/charters/cards/8-3-metrics.yaml owns"},
     {"seat": "13-mcp", "domain": "foundation", "paths": ["mcp/platform", "mcp/unifi", "mcp/README.md"], "source": "bifrost-trade-infra agent-config/charters/cards/13-mcp.yaml owns (the routes behind each domain's tools are not its own: not_mine)"},
     {"seat": "8-5-ci-brief", "domain": "coordination", "source": "8-5-ci-brief letter m_01M9A55ARVJ073FW6NXEYEDGAJ: opens no API of its own, writes the console's ci-* blocks"},
+    {"seat": "8-6-station-brief", "domain": "coordination", "source": "8-6-station-brief letter m_01M9A55KCXV1XGEPJB011AYGQT: opens no API of its own, writes the console's station-* blocks"},
     {"seat": "8-4-cadence", "domain": "coordination", "source": "8-4-cadence letter m_01M9A118WX65E3CSQAX19GZBR1: planning opens no API of its own (its routes are approvals')"}
   ],
   "default": {
