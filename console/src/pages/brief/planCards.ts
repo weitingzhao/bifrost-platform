@@ -604,7 +604,13 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     },
     'plan-closing': () => {
       // Nothing to close folds into the foot row, not a medium card with a dash (design review 12-06 B5).
-      if (!v.now?.closing.round) return card('plan-closing', { size: 's', main: { value: '–', unit: '' }, say: 'no round going on here: nothing to close', chart: null, state: 'unmeasured' })
+      // A round going on with no closing standards (rounds hold items only since the goal layer went, 5-approvals/I41)
+      // says so, not that no round is going on (I20 check 12-08: the page read "R6 now" beside "no round going on").
+      if (!v.now?.closing.round) {
+        const going = v.rounds?.cards.find(c => c.when === 'now')
+        const say = going ? `${going.id.slice(going.id.lastIndexOf("/") + 1)} has no closing standards: it closes when its items are delivered` : 'no round going on here: nothing to close'
+        return card('plan-closing', { size: 's', main: { value: '–', unit: '' }, say, chart: null, state: 'unmeasured' })
+      }
       // The closing card reads Effect in closeWords' words (task m_01M9557W4D): the same set as Closes when.
       const effOf = (c: PlanCondition) => effectOf(c, ctx.now)
       const word = (c: PlanCondition) => { const x = effOf(c); return x.detail ? `${x.text} (${x.detail})` : x.text }

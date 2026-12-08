@@ -92,6 +92,15 @@ describe('plan cards', () => {
 
   // CoS m_01M96N1DDY (I37): the whole line's conclusion counts by delivery, the rollup's items_delivered of
   // items_total, in two parts; no done share, no six-colour bar, no commits chart of its own.
+  // I20 check 12-08: beside "R6 now" the card said no round was going on; rounds hold no standards since 5-approvals/I41.
+  it('says a round going on has no closing standards rather than that no round is going on', () => {
+    const v0 = view().v
+    const now = { id: '5-approvals/R6', when: 'now' as const, tag: 'R6 · now', title: 'r', href: '#', dates: null, main: null, bar: [], lines: [], step: { label: '', sub: null } }
+    const v = { ...v0, now: undefined, rounds: { cards: [now], links: [], picked: 'R6', pickedView: null, stages: null, candidates: [] } }
+    const c = planCards(v as typeof v0, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    expect(c.say).toBe('R6 has no closing standards: it closes when its items are delivered')
+    expect(c.state).toBe('unmeasured')
+  })
   it('counts the whole line by the rollup\'s delivery in two parts', () => {
     const saved = ledger.rollup
     Object.assign(ledger, { rollup: { ...saved, items_delivered: 3, percent_delivered: 37.5, left_ids: ['5-approvals/I3', '5-approvals/I4', '5-approvals/I5', '5-approvals/I8', '5-approvals/I9'] } })
