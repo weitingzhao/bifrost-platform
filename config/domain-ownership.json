@@ -1383,7 +1383,7 @@
         ],
         "commands": [
           {"kind": "mcp_tool", "name": "find_capability", "routes": ["/api/v1/agentrt/capability-misses"]},
-          {"kind": "mcp_tool", "name": "request_work", "routes": ["/api/v1/agentrt/messages"]},
+          {"kind": "mcp_tool", "name": "request_work", "routes": ["/api/v1/agentrt/messages"], "split_kept": "station's work-desk tool sends its task letters through coordination's open mailbox route: a contract call, one way; coordination does not depend on station (11-station, 2026-12-08)"},
           {"kind": "mcp_tool", "name": "register_external_work", "routes": ["/api/v1/agentrt/external-work"]},
           {"kind": "mcp_tool", "name": "record_external_work_event", "routes": ["/api/v1/agentrt/external-work/{id}/events"]},
           {"kind": "script", "name": "precheck", "path": "bifrost-trade-infra:scripts/station/precheck.py", "use": "Agent, before pushing ready/: runs the landing checks on its own checkout and prints the push command"},

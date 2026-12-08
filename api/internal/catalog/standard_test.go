@@ -17,7 +17,8 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
    "request_response":[{"method":"GET","path":"/api/v1/catalog/status"}],
    "commands":[{"kind":"mcp_tool","name":"get_status","routes":["/api/v1/catalog/status"]},
      {"kind":"mcp_tool","name":"get_context","routes":["/api/v1/context"]},
-     {"kind":"mcp_tool","name":"get_brief"}]}},
+     {"kind":"mcp_tool","name":"get_brief"},
+     {"kind":"mcp_tool","name":"send_it","routes":["/api/v1/context"],"split_kept":"sends through delivery's open route, one way"}]}},
  {"id":"delivery","contracts":{"request_response":[{"method":"GET","path":"/api/v1/context"}]}},
  {"id":"ui","tier":1,"contracts":{"commands":[{"kind":"mcp_tool","name":"put_note","routes":["/api/v1/catalog/status"]}]}}]`), &domains); err != nil {
 		t.Fatal(err)
@@ -53,6 +54,9 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 			t.Fatalf("%s not measured: %+v", id, r)
 		}
 		return *r.Value
+	}
+	if len(c.ToolSplitsKept) != 1 || c.ToolSplitsKept[0].Tool != "send_it" {
+		t.Fatalf("a split with a kept reason is listed apart, not counted: %+v", c.ToolSplitsKept)
 	}
 	// put_note (ui, tier 1) calls down to the base's route: layering, not a split
 	if val("S4") != 1 || val("S5") != 1 || val("S6") != 1 || val("S9") != 1 || val("S10") != 0 || val("S11") != 5 {

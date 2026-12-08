@@ -93,6 +93,9 @@ type Capabilities struct {
 	// Standard is the structure standard, one number per row toward its
 	// target, with the best reached (standard.go); record only.
 	Standard []CapStandard `json:"standard"`
+	// ToolSplitsKept is the tools S5 does not count: their contract row
+	// says why they stay apart from their route's domain (split_kept).
+	ToolSplitsKept []CapToolKept `json:"tool_splits_kept"`
 	// DuplicateTools is the MCP tools more than one contract row names,
 	// "name (domain, domain)": a tool belongs to one domain once. Each
 	// line lists such a tool once.
@@ -401,6 +404,9 @@ type capDomain struct {
 			Tier   string   `json:"tier"`
 			Route  string   `json:"route"`
 			Routes []string `json:"routes"`
+			// SplitKept says why a tool stays in this contract though its
+			// route is another domain's (S5): judged, so not counted.
+			SplitKept string `json:"split_kept"`
 		} `json:"commands"`
 		Events []struct {
 			Type      string   `json:"type"`
@@ -1016,7 +1022,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		n := len(in.Tools.Naming.Findings)
 		naming = &n
 	}
-	c.Standard = standardRows(&c, toolRouteSplits(in.Domains, pathDomains), naming, in.Status)
+	splits, splitsKept := toolRouteSplits(in.Domains, pathDomains)
+	c.ToolSplitsKept = splitsKept
+	c.Standard = standardRows(&c, splits, naming, in.Status)
 	return c
 }
 
@@ -1024,16 +1032,21 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 // contract names and theirs does not ("tool (domain) -> route (domains)"):
 // one capability read across two lines (S5). A tool calling down to a lower
 // tier (a UI tool writing through the base's artifact store) is layering,
-// not a split: only a route at the tool's tier or above counts. Never nil.
-func toolRouteSplits(domains []capDomain, pathDomains map[string][]string) []string {
+// not a split: only a route at the tool's tier or above counts. A tool whose
+// contract row says split_kept is listed apart with its reason. Never nil.
+func toolRouteSplits(domains []capDomain, pathDomains map[string][]string) ([]string, []CapToolKept) {
 	tier := map[string]int{}
 	for _, d := range domains {
 		tier[d.ID] = d.Tier
 	}
-	out := []string{}
+	out, kept := []string{}, []CapToolKept{}
 	for _, d := range domains {
 		for _, cmd := range d.Contracts.Commands {
 			if cmd.Kind != "mcp_tool" {
+				continue
+			}
+			if cmd.SplitKept != "" {
+				kept = append(kept, CapToolKept{Tool: cmd.Name, Why: cmd.SplitKept})
 				continue
 			}
 			for _, r := range cmd.Routes {
@@ -1044,7 +1057,8 @@ func toolRouteSplits(domains []capDomain, pathDomains map[string][]string) []str
 		}
 	}
 	sort.Strings(out)
-	return out
+	sort.Slice(kept, func(i, j int) bool { return kept[i].Tool < kept[j].Tool })
+	return out, kept
 }
 
 // routesAbsentNote: why claimed_absent.routes is not measured.
