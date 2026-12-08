@@ -67,6 +67,7 @@ type Capabilities struct {
 	// contract, or in the contract of a domain no line sits), as written;
 	// nil (null) when no naming section was kept.
 	MCPUnplaced *CapUnplaced `json:"mcp_unplaced"`
+	Gaps        CapGaps      `json:"gaps"`
 	// NamingUnjudged is tools.json's naming.unjudged as written (a rule ->
 	// the tool names it cannot judge); nil (null) without a naming section.
 	NamingUnjudged map[string][]string `json:"naming_unjudged"`
@@ -111,7 +112,8 @@ type CapLine struct {
 	Probes  CapProbes           `json:"probes"`
 	// Slices are the line_slices rows this line holds, as the table writes
 	// them (source names where each was taken from).
-	Slices []CapSlice `json:"slices"`
+	Slices []CapSlice  `json:"slices"`
+	Gaps   CapLineGaps `json:"gaps"`
 }
 
 // CapSlice is one row of the ownership table's line_slices: the part of a
@@ -224,6 +226,29 @@ type CapOffTool struct {
 	Route            string       `json:"route,omitempty"`
 	SuggestedDomains []string     `json:"suggested_domains"`
 	Findings         []CapFinding `json:"findings"`
+}
+
+// CapGaps is the three differences between the contracts and the code,
+// counted here so a page shows them without counting.
+type CapGaps struct {
+	// Unclaimed is in the code and in no domain's contract (off_map's tools
+	// and routes, the same numbers).
+	Unclaimed CapGapPair `json:"unclaimed"`
+	// ClaimedAbsent is in a contract and not in the code.
+	ClaimedAbsent CapGapPair `json:"claimed_absent"`
+	// NoRoute is the live MCP tools whose tools.json entry names no route.
+	NoRoute CapNames `json:"no_route"`
+}
+
+type CapGapPair struct {
+	Tools  CapNames `json:"tools"`
+	Routes CapNames `json:"routes"`
+}
+
+// CapLineGaps is a line's share of the gaps: what its contracts claim and
+// the code does not have.
+type CapLineGaps struct {
+	ClaimedAbsent CapGapPair `json:"claimed_absent"`
 }
 
 type CapNames struct {
@@ -534,7 +559,25 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	followSeats := func(dID string, routes []string) []string {
 		var out []string
 		for _, rt := range routes {
-			for _, st := range pathSeats[dID][routePath(rt)] {
+			p := routePath(rt)
+			seats, ok := pathSeats[dID][p]
+			if !ok {
+				// A route no contract of dID names: the slice whose routes it
+				// falls under, the longest prefix.
+				best := 0
+				for _, h := range slicesOf[dID] {
+					for _, pre := range h.routes {
+						switch n := len(pre); {
+						case !underPrefix(p, pre) || n < best:
+						case n > best:
+							seats, best = []string{h.seat}, n
+						case !slices.Contains(seats, h.seat):
+							seats = append(seats, h.seat)
+						}
+					}
+				}
+			}
+			for _, st := range seats {
 				if !slices.Contains(out, st) {
 					out = append(out, st)
 				}
@@ -718,10 +761,65 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	if !in.OffFilesOK {
 		c.OffMap.Files.Note = "no repository's scan is measured yet"
 	}
+	c.gaps(in, contractTools, routeOf)
 	if !c.Measured {
 		c.Note = "no scanned table names its domains yet"
 	}
 	return c
+}
+
+// routesAbsentNote: why claimed_absent.routes is not measured.
+const routesAbsentNote = "the routes the code registers are not kept by the map, so a contract route missing from the code cannot be told yet"
+
+// gaps fills the top-level and per-line gaps from what buildCapabilities read.
+func (c *Capabilities) gaps(in capInputs, contractTools map[string]bool, routeOf map[string]string) {
+	c.Gaps.Unclaimed = CapGapPair{Tools: c.OffMap.Tools, Routes: c.OffMap.Routes}
+	c.Gaps.ClaimedAbsent.Routes = CapNames{Names: []string{}, Note: routesAbsentNote}
+	c.Gaps.ClaimedAbsent.Tools = CapNames{Names: []string{}}
+	c.Gaps.NoRoute = CapNames{Names: []string{}}
+	if in.Live == nil {
+		c.Gaps.ClaimedAbsent.Tools.Note = "no scan has kept the MCP servers' tools yet"
+		c.Gaps.NoRoute.Note = "no scan has kept the MCP servers' tools yet"
+	} else {
+		c.Gaps.ClaimedAbsent.Tools.Measured = true
+		for name := range contractTools {
+			if _, ok := in.Live[name]; !ok {
+				c.Gaps.ClaimedAbsent.Tools.Names = append(c.Gaps.ClaimedAbsent.Tools.Names, name)
+			}
+		}
+		sort.Strings(c.Gaps.ClaimedAbsent.Tools.Names)
+		c.Gaps.ClaimedAbsent.Tools.Count = len(c.Gaps.ClaimedAbsent.Tools.Names)
+		c.Gaps.ClaimedAbsent.Tools.Note = "contract mcp_tool names no MCP server registers"
+		if in.Tools == nil {
+			c.Gaps.NoRoute.Note = "no scan has kept main's tools.json yet"
+		} else {
+			c.Gaps.NoRoute.Measured = true
+			for name := range in.Live {
+				if routeOf[name] == "" {
+					c.Gaps.NoRoute.Names = append(c.Gaps.NoRoute.Names, name)
+				}
+			}
+			sort.Strings(c.Gaps.NoRoute.Names)
+			c.Gaps.NoRoute.Count = len(c.Gaps.NoRoute.Names)
+			c.Gaps.NoRoute.Note = "live MCP tools whose tools.json entry names no route (or that have no entry)"
+		}
+	}
+	for i := range c.Lines {
+		l := &c.Lines[i]
+		g := CapGapPair{Tools: CapNames{Names: []string{}, Measured: in.Live != nil}, Routes: CapNames{Names: []string{}, Note: routesAbsentNote}}
+		if in.Live != nil {
+			for _, t := range l.Tools {
+				if !t.Live && !slices.Contains(g.Tools.Names, t.Name) {
+					g.Tools.Names = append(g.Tools.Names, t.Name)
+				}
+			}
+			sort.Strings(g.Tools.Names)
+			g.Tools.Count = len(g.Tools.Names)
+		} else {
+			g.Tools.Note = "no scan has kept the MCP servers' tools yet"
+		}
+		l.Gaps.ClaimedAbsent = g
+	}
 }
 
 // handlerPackage is the package path of a contract handler

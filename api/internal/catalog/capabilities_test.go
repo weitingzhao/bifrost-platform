@@ -79,6 +79,14 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if c.MCPUnplaced == nil || c.MCPUnplaced.Count != 0 {
 		t.Fatalf("unplaced, all findings on a line: %+v", c.MCPUnplaced)
 	}
+	g := c.Gaps
+	if !slices.Equal(g.Unclaimed.Tools.Names, []string{"get_hidden"}) || !slices.Equal(g.ClaimedAbsent.Tools.Names, []string{"bus_states"}) ||
+		!slices.Equal(g.NoRoute.Names, []string{"list_questions"}) || g.ClaimedAbsent.Routes.Measured || g.ClaimedAbsent.Routes.Note == "" {
+		t.Fatalf("gaps: %+v", g)
+	}
+	if lg := m.Gaps.ClaimedAbsent; !slices.Equal(lg.Tools.Names, []string{"bus_states"}) || lg.Tools.Count != 1 || lg.Routes.Measured {
+		t.Fatalf("line gaps: %+v", lg)
+	}
 	if m.Probes.MCP[0].Home != "bifrost-a" || len(c.NamingUnjudged["noun_route"]) != 1 {
 		t.Fatalf("home and unjudged copied as written: %+v %+v", m.Probes.MCP[0], c.NamingUnjudged)
 	}
@@ -172,6 +180,7 @@ func TestCapabilitiesSlices(t *testing.T) {
      {"method":"GET","path":"/api/v1/cluster/nodes","handler":"api/internal/cluster.Nodes"}],
    "commands":[{"kind":"mcp_tool","name":"get_domain_status","routes":["/api/v1/catalog/status"]},
      {"kind":"mcp_tool","name":"get_bus_states","routes":["/api/v1/bus/states"]},
+     {"kind":"mcp_tool","name":"get_bus_extra","routes":["/api/v1/bus/extra"]},
      {"kind":"mcp_tool","name":"get_cluster_nodes","routes":["/api/v1/cluster/nodes"]},
      {"kind":"action","id":"scan_now","tier":"B","route":"POST /api/v1/catalog/status"}],
    "events":[{"type":"catalog.users.changed"}]}},
@@ -192,7 +201,8 @@ func TestCapabilitiesSlices(t *testing.T) {
 	}
 	sl := []CapSlice{
 		{Seat: "0-2-catalog", Domain: "foundation", Buildings: []string{"map"}, Source: "cards/0-2-catalog.yaml owns"},
-		{Seat: "8-2-comm-desk", Domain: "foundation", Buildings: []string{"bus"}, Source: "cards/8-2-comm-desk.yaml owns"},
+		// A tool whose route no contract names follows the slice's routes.
+		{Seat: "8-2-comm-desk", Domain: "foundation", Buildings: []string{"bus"}, Routes: []string{"/api/v1/bus"}, Source: "cards/8-2-comm-desk.yaml owns"},
 		{Seat: "8-2-comm-desk", Domain: "coordination", Routes: []string{"/api/v1/agentrt/messages"}, Source: "cards/8-2-comm-desk.yaml owns"},
 		// A path slice under the route slice's handler package loses to the route slice.
 		{Seat: "8-3-metrics", Domain: "coordination", Paths: []string{"api/internal/evalreadings", "api/internal/agentrt"}, Source: "cards/8-3-metrics.yaml owns"},
@@ -224,7 +234,7 @@ func TestCapabilitiesSlices(t *testing.T) {
 		}
 	}
 	check("0-2-catalog", []string{"/api/v1/catalog/status"}, []string{"get_domain_status"}, 0)
-	check("8-2-comm-desk", []string{"/api/v1/agentrt/messages", "/api/v1/agentrt/messages/{id}", "/api/v1/said", "/api/v1/bus/states"}, []string{"get_bus_states"}, 0)
+	check("8-2-comm-desk", []string{"/api/v1/agentrt/messages", "/api/v1/agentrt/messages/{id}", "/api/v1/said", "/api/v1/bus/states"}, []string{"get_bus_states", "get_bus_extra"}, 0)
 	check("8-3-metrics", []string{"/api/v1/readings/evaluation", "/api/v1/team", "/api/v1/said"}, nil, 0)
 	check("0-foundation-decouple", []string{"/api/v1/cluster/nodes"}, []string{"get_cluster_nodes"}, 1)
 	// Every coordination seat holds a slice: the unsliced /said goes to them
@@ -240,7 +250,7 @@ func TestCapabilitiesSlices(t *testing.T) {
 		!strings.Contains(c.SliceProblems[1], "names no building") || !strings.Contains(c.SliceProblems[2], "not an owner seat") {
 		t.Errorf("slice problems: %q", c.SliceProblems)
 	}
-	if c.Totals.Routes != 8 || c.Totals.Tools != 3 {
+	if c.Totals.Routes != 8 || c.Totals.Tools != 4 {
 		t.Errorf("totals count each domain once whatever the slices: %+v", c.Totals)
 	}
 }
