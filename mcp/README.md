@@ -126,7 +126,7 @@ A tool's name says whether it reads or writes; `src/toolLevels.test.ts` holds th
 |---|---|
 | `get_` | one thing, or one reading |
 | `list_`, `search_`, `find_` | a collection, filtered |
-| `wait_for_` | blocks until a state or the timeout (capped at 280 s on stdio) |
+| `wait_for_` | blocks until a state or the timeout (capped at 280 s on every transport; call again until it settles) |
 | `verify_`, `check_`, `classify_`, `query_`, `read_` | computes an answer, changes nothing |
 | any other verb (`send_`, `put_`, `record_`, `request_`, `drain_`, …) | a write; `request_` asks for a card |
 

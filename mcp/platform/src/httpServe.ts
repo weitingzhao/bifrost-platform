@@ -16,8 +16,9 @@
  * rebinding, MCP transport spec "Security Warning").
  *
  * Every client numbers its requests from 0, so request ids are renumbered on the way in and restored on the way
- * out. A POST that carries requests is answered as an event stream that sends a comment every PING_MS, so a call
- * that waits long (wait_for_messages, wait_for_pipeline_run) never trips a client's idle timeout. A client that
+ * out. A POST that carries requests is answered as an event stream that sends a comment every PING_MS, which keeps
+ * the connection open; it is not an MCP message and does not reset Claude Code's per-call idle timer, so long
+ * waits are capped as on stdio (waitCap.ts). A client that
  * hangs up cancels its calls. The server starts no stream of its own (GET is 405): nothing here sends a
  * notification that is not part of a call.
  */
