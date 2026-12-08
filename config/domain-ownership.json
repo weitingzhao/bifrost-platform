@@ -882,7 +882,9 @@
           {"kind": "mcp_tool", "name": "save_ledger_snapshot", "routes": ["/api/v1/agentrt/ledger/snapshot"]},
           {"kind": "mcp_tool", "name": "wait_for_answer", "routes": ["/api/v1/questions/{id}"]},
           {"kind": "mcp_tool", "name": "wait_for_request", "routes": ["/api/v1/approvals/{id}"]},
-          {"kind": "mcp_tool", "name": "withdraw_question", "routes": ["/api/v1/questions/{id}/withdraw"]}
+          {"kind": "mcp_tool", "name": "withdraw_question", "routes": ["/api/v1/questions/{id}/withdraw"]},
+          {"kind": "mcp_tool", "name": "approve_request", "routes": ["/api/v1/approvals/{id}/approve"]},
+          {"kind": "mcp_tool", "name": "reject_request", "routes": ["/api/v1/approvals/{id}/reject"]}
         ],
         "go_surface": [
           {"name": "api/internal/ledger.Routes.Doings", "users": ["api/internal/server"], "why": "each line's newest open item from one ledger read, by the ledger's own judgement of open, for the workforce's doing column"},
