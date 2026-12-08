@@ -135,7 +135,7 @@ defineBlocks('compute-queue')
 | `say` | 一句话，说这个数意味着什么 |
 | `state` | 只用 `clear`、`watch`、`unmeasured` |
 | `exceptions` | 最多 3 条，每条 `href` 指到块里那一行 |
-| `side` 第一行 | **Interface 行**：`interfaceLine(src.capabilities, '<席位>')`（`capabilityBlocks.ts`），写这条线开了几条路由、几个工具、几个动作，探针标了几处，`href` 指到 `line-capabilities&line=<席位>`。各线措辞一样，不自己写 |
+| `side` 第一行 | **Interface 行**：`interfaceLine(src.capabilities, '<席位>')`（`capabilityBlocks.ts`），写这条线开了几条路由、几个工具、几个动作，探针标了几处，`href` 指到 `line-capabilities&line=<席位>`。整个对象原样放进 side（`side: [interfaceLine(...), ...]`，side 的一行可以是 `{text, href}`，卡上点得过去）。各线措辞一样，不自己写 |
 
 **线自己写的话**：本线在命名和布局上看到的问题（每条带出处：哪个工具、哪条路由），用 `put_brief_note` 写成
 brief note，挂在这个块上。页面画成虚线、标 LINE，文本版标「the line's own words」，不进 `main`、`say`，也不进

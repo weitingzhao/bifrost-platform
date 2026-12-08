@@ -4,7 +4,7 @@ import { LINES_PATH, ledgerLinesOf } from './linesBlocks'
 import { seatsOf } from './briefCells'
 import { CARDS_PATH, PLAN_DAYS, ledgerOf, ledgerPath } from './lineBlocks'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
-import { CAPABILITIES_PATH, capabilitiesOf } from './capabilityBlocks'
+import { CAP_REFS_PATH, CAPABILITIES_PATH, capabilitiesOf, capRefsOf } from './capabilityBlocks'
 import { LINEAGE_PATH, lineageOf } from './liveActivity'
 import { DEBT_ALL_PATH, debtPath, lineDebtOf } from './lineDebt'
 import { guardHintsOf, guardHintsPath, rosterTasksPath, STATION_SEAT, stationAsksOf, stationAsksPath } from './stationBlocks'
@@ -248,6 +248,10 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     entry({
       key: 'capabilities', on: plan.capabilities, label: 'capabilities', path: CAPABILITIES_PATH, engine: { group: 'catalog', name: 'capabilities', params: {} }, parse: capabilitiesOf,
       page: { key: ['brief', 'capabilities'], staleTime: 60_000, retry: false },
+    }),
+    entry({
+      key: 'capRefs', on: plan.capRefs, label: 'domain references', path: CAP_REFS_PATH, parse: capRefsOf,
+      page: { key: ['brief', 'cap-refs'], staleTime: 60_000, retry: false },
     }),
     entry({
       key: 'ledgerLines', on: plan.lines, label: 'ledger', path: LINES_PATH, engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf,

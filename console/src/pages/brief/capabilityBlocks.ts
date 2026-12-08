@@ -1,4 +1,4 @@
-import { type Block, type Cell, type Read, muted } from './briefCells'
+import { type Block, type BlockFigure, type Cell, type Read, muted } from './briefCells'
 import { defineBlocks } from './blockRegistry'
 import type { CardException, CardSummary } from './cards/cardTypes'
 
@@ -14,7 +14,8 @@ export const isCapabilityBlock = (id: string): id is CapabilityBlockId => (CAPAB
  * grouping, the counts, the probes and what is off the map. Two kinds of probe, both only marking (LAW-17 six):
  * unused routes (no call in the window; null when the calls were not read: unknown, not none) and the MCP naming
  * findings as the MCP line judges them once (mcp/platform/naming.json, the naming section of tools.json), each with
- * its probe: verb, get_collection, list_single, duplicate (kind across_slices or slice_of_full).
+ * its probe: verb, get_collection, list_single, noun_route, duplicate (kind across_slices or slice_of_full, both a
+ * problem since naming v2: one tool, one server; home is the server it stays on).
  * The block picks and lays out; it counts nothing of its own (widget contract 5, ZONE-2): a number the map does not
  * serve is said not served.
  * Task: the SDK visibility plan 2026-12-07 §2.1 (owner_said 1b2960fe, b38b05bc).
@@ -27,7 +28,7 @@ export type CapAction = { domain: string; id: string; tier?: string; route?: str
 export type CapEvent = { domain: string; type: string; guarantee?: string; consumers?: string[] }
 export type CapStorage = { domain: string; table: string; owner?: string }
 /** One MCP naming finding, as tools.json's naming section writes it. */
-export type CapFinding = { probe: string; tool: string; why: string; kind?: string; servers?: string[] }
+export type CapFinding = { probe: string; tool: string; why: string; kind?: string; servers?: string[]; home?: string }
 export type CapProbes = {
   /** null: the calls were not read. */
   unused_routes: string[] | null
@@ -49,8 +50,14 @@ export type CapLine = {
   storage?: CapStorage[]
   counts: CapCounts
   probes?: CapProbes
+  /** What this line's contracts claim that the code does not have, as the map counts it. */
+  gaps?: { claimed_absent?: { tools?: CapOff; routes?: CapOff } }
 }
 export type CapOff = { measured: boolean; count: number; names?: string[]; note?: string }
+/** The three gaps between the map and the code (Owner 2026-12-07: the top of line-capabilities), each as the map counts
+ *  it: in the code with no claim (unclaimed), claimed with nothing in the code (claimed_absent), MCP tools that call no
+ *  route (no_route). */
+export type CapGaps = { unclaimed?: { tools?: CapOff; routes?: CapOff }; claimed_absent?: { tools?: CapOff; routes?: CapOff }; no_route?: CapOff }
 /** The parts of GET /api/v1/catalog/capabilities this block reads. */
 export type Capabilities = {
   at?: string
@@ -67,10 +74,14 @@ export type Capabilities = {
   domains_without_line?: string[]
   off_map?: { tools?: CapOff; routes?: CapOff; files?: CapOff }
   /** MCP servers the naming judge did not judge (tools.json naming.outside). */
-  naming_outside?: string[]
+  /** As the map serves it ({server, why}); a bare name is read too. */
+  naming_outside?: (string | { server: string; why?: string })[]
+  /** Tool names the naming judge could not judge, per probe (tools.json naming.unjudged; noun_route: no route, no noun). */
+  naming_unjudged?: Record<string, string[] | number> | null
   naming_measured?: boolean
   /** The MCP naming findings on tools no line's contract names: off the map, counted by the map. null: no naming section. */
   mcp_unplaced?: { count: number; findings: CapFinding[] } | null
+  gaps?: CapGaps
 }
 
 export const CAPABILITIES_PATH = '/api/v1/catalog/capabilities'
@@ -84,12 +95,29 @@ export function capabilitiesOf(body: unknown): Capabilities {
   return c
 }
 
+/** Who imports whom between the domains above the base (GET /api/v1/catalog/status, references): production and test
+ *  imports, events, how many the contracts register; wrong_way, an import against the layers. references null: the
+ *  domain graph was not measured. references_to_base: imports of the base, which ask no contract. */
+export type CapReference = { kind: string; from: string; to: string; imports: number; prod_imports: number; test_imports: number; events: number; registered: number; unregistered: number; wrong_way: boolean; unregistered_pairs?: string[] }
+export type CapRefs = { references: CapReference[] | null; references_to_base?: number }
+export const CAP_REFS_PATH = '/api/v1/catalog/status?parts=references,references_to_base'
+export function capRefsOf(body: unknown): CapRefs {
+  const o = body as Partial<CapRefs> | null
+  if (!o || typeof o !== 'object' || !('references' in o)) throw new Error('domain references: the answer has no references')
+  return { references: o.references ?? null, ...(o.references_to_base != null ? { references_to_base: o.references_to_base } : {}) }
+}
+
 /** A finding's mark in a few words. */
 const PROBE_WORD: Record<string, string> = {
-  verb: 'naming: verb', get_collection: 'get_ of many', list_single: 'list_ of one', duplicate: 'on several servers',
+  verb: 'naming: verb', get_collection: 'get_ of many', list_single: 'list_ of one', noun_route: 'noun not its route',
+  duplicate: 'on several servers',
 }
-const findingWord = (f: CapFinding) => (f.probe === 'duplicate' && f.kind === 'slice_of_full' ? 'also in its slice (hint)' : PROBE_WORD[f.probe] ?? f.probe)
-const findingAside = (f: CapFinding) => (f.servers?.length ? `${f.why} (${f.servers.join(', ')})` : f.why)
+const findingWord = (f: CapFinding) => (f.probe === 'duplicate' && f.kind === 'slice_of_full' ? 'also in its slice' : PROBE_WORD[f.probe] ?? f.probe)
+const findingAside = (f: CapFinding) =>
+  `${f.servers?.length ? `${f.why} (${f.servers.join(', ')})` : f.why}${f.home ? `; stays on ${f.home}` : ''}`
+const serverName = (o: string | { server: string }) => (typeof o === 'string' ? o : o.server)
+const unjudgedText = (u: Capabilities['naming_unjudged']) =>
+  Object.entries(u ?? {}).map(([probe, v]) => `${probe} ${Array.isArray(v) ? v.length : v}`).join(', ')
 
 const flaggedText = (l: CapLine) => (l.counts.flagged == null ? NOT_SERVED : String(l.counts.flagged))
 
@@ -114,13 +142,14 @@ function marksOf(l: CapLine): { text: string; aside: string }[] {
 
 const offText = (o: CapOff | undefined, what: string) => (!o ? `${what} ${NOT_SERVED}` : !o.measured ? `${what} not measured${o.note ? ` (${o.note})` : ''}` : `${o.count} ${what}`)
 /** What the map has not registered: tools and routes no contract names, files no row covers (not on the map is not absent). */
-const offMapLine = (c: Capabilities) => `Off the map: ${offText(c.off_map?.tools, 'MCP tools')} · ${offText(c.off_map?.routes, 'routes')} · ${offText(c.off_map?.files, 'files')}${c.mcp_unplaced ? ` · ${c.mcp_unplaced.count} MCP name findings on no line` : c.mcp_unplaced === undefined ? ` · MCP name findings on no line ${NOT_SERVED}` : ''}${c.naming_outside?.length ? ` · names not judged on ${c.naming_outside.join(', ')}` : ''}. What is off the map is not seen here: nothing flagged does not mean nothing wrong.`
+const offMapLine = (c: Capabilities) => `Off the map: ${offText(c.off_map?.tools, 'MCP tools')} · ${offText(c.off_map?.routes, 'routes')} · ${offText(c.off_map?.files, 'files')}${c.mcp_unplaced ? ` · ${c.mcp_unplaced.count} MCP name findings on no line` : c.mcp_unplaced === undefined ? ` · MCP name findings on no line ${NOT_SERVED}` : ''}${c.naming_outside?.length ? ` · names not judged on ${c.naming_outside.map(serverName).join(', ')}` : ''}${unjudgedText(c.naming_unjudged) ? ` · tool names that cannot be judged: ${unjudgedText(c.naming_unjudged)}` : ''}. What is off the map is not seen here: nothing flagged does not mean nothing wrong.`
 
-const lineHref = (seat: string) => `#brief?b=line-capabilities&line=${encodeURIComponent(seat)}`
+// An area or the by-domain view is the block's own range (scope=), not a line: the head and Home read line= as a seat.
+const lineHref = (seat: string) => `#brief?b=line-capabilities&${seat === BY_DOMAIN || seat.startsWith(AREA) ? 'scope' : 'line'}=${encodeURIComponent(seat)}`
 const BASE_SOURCE = `the map (GET ${CAPABILITIES_PATH}): each owner seat's domains' contracts in config/domain-ownership.json; route calls from the platform's request counts; MCP naming findings from tools.json's naming section (mcp/platform/naming.json); what is off the map from the map's scans`
 
 /** line-capabilities, either face: the table (XL, as=page, as=text) and its card (S). */
-export function lineCapabilitiesBlock(read: Read<Capabilities> | undefined, line: string | null, now = Date.now()): Block {
+export function lineCapabilitiesBlock(read: Read<Capabilities> | undefined, line: string | null, now = Date.now(), refs?: Read<CapRefs>): Block {
   const base = {
     id: 'line-capabilities' as const,
     title: line ? `What ${line} opens` : 'What each line opens',
@@ -132,79 +161,357 @@ export function lineCapabilitiesBlock(read: Read<Capabilities> | undefined, line
     return { ...base, columns, rows: [], empty: why, card: unmeasuredCard(line, why, now) }
   }
   const c = read.data
+  if (line === BY_DOMAIN) {
+    const t = domainsTable(c, refs)
+    return { ...base, title: 'What each domain opens, and who uses whom', columns: DOMAINS_COLUMNS, cols: DOMAINS_COLS, ...t, notes: [...(t.notes ?? []), ...gapNotes(c)], figures: [...domainFigures(c, refs), ...gapFigures(c).filter(f => f.group === 'Gaps')], filters: lineFilters(c, line), wide: true, foldNotes: true, card: allLinesCard(c, now) }
+  }
+  let area = areaOf(line)
+  if (area != null) {
+    // One area: its lines only, the figures summed over them; the gaps stay the whole system's (the map counts no area).
+    const mine = c.lines.filter(l => nameOf(l).area.toLowerCase() === area)
+    if (!mine.length) return { ...base, title: `What the ${area} lines open`, columns: LINES_COLUMNS, rows: [], empty: `no line on the map sits in ${area}`, notes: [offMapLine(c)], filters: lineFilters(c, line), card: unmeasuredCard(line, `no line in ${area}`, now) }
+    const sub: Capabilities = { ...c, lines: mine }
+    area = nameOf(mine[0]!).area
+    const t = allLinesTable(sub)
+    return { ...base, title: `What the ${area} lines open`, columns: LINES_COLUMNS, cols: LINES_COLS, ...t, lead: `${area}: ${areaMeaning(area)}. ${mine.length} lines, one row each; pick one for what it opens item by item. ${HOW_TO_READ}`, notes: [...gapNotes(c), ...(t.notes ?? [])], figures: gapFigures(c, undefined, { area, lines: mine }), filters: lineFilters(c, line), wide: true, foldNotes: true, card: allLinesCard(sub, now) }
+  }
   if (line) {
     const l = c.lines.find(x => x.seat === line)
     if (!l) {
       const why = c.lines.length ? `${line} is not a line on the map (no owner seat of that id sits a domain)` : `the map has no lines yet${c.note ? ` (${c.note})` : ''}`
-      return { ...base, columns, rows: [], empty: why, notes: [offMapLine(c)], card: unmeasuredCard(line, why, now) }
+      return { ...base, columns, rows: [], empty: why, notes: [offMapLine(c)], filters: lineFilters(c, null), card: unmeasuredCard(line, why, now) }
     }
-    return { ...base, columns, cols: LINE_COLS, ...oneLineTable(l, c), card: oneLineCard(l, c, now) }
+    const t = oneLineTable(l, c)
+    const { area: a, name } = nameOf(l)
+    return { ...base, title: `What ${name} opens`, columns, cols: LINE_COLS, ...t, lead: `${name} is one line (seat ${l.seat}) in ${a}; it owns ${l.domains.length ? `the domain${l.domains.length > 1 ? 's' : ''} ${l.domains.join(', ')}` : 'no domain'}. Below, everything that opens, by kind, with the domain each item belongs to.`, notes: [...gapNotes(c, l), ...(t.notes ?? [])], figures: gapFigures(c, l), filters: lineFilters(c, line), wide: true, foldNotes: true, card: oneLineCard(l, c, now) }
   }
-  return { ...base, columns, cols: LINES_COLS, ...allLinesTable(c), card: allLinesCard(c, now) }
+  const t = allLinesTable(c)
+  return { ...base, columns, cols: LINES_COLS, ...t, lead: t.lead ?? HOW_TO_READ, notes: [...gapNotes(c), ...(t.notes ?? [])], figures: gapFigures(c), filters: lineFilters(c, null), wide: true, foldNotes: true, card: allLinesCard(c, now) }
+}
+
+// ── The top: the totals, the gaps and the line switch (Owner 2026-12-07) ───────────────────────────────────────────
+const ALL_HREF = '#brief?b=line-capabilities'
+/** A count the map serves as a figure: the number, "not measured" with why on hover, or not served (never 0). */
+function offFigure(label: string, o: CapOff | undefined, aside: string, group = 'Gaps'): BlockFigure {
+  if (!o) return { group, label, value: '–', aside: `${NOT_SERVED} by the map`, tone: 'muted' }
+  if (!o.measured) return { group, label, value: 'not measured', aside, tone: 'muted', ...(o.note ? { title: o.note } : {}) }
+  return { group, label, value: String(o.count), aside, ...(o.count > 0 ? { tone: 'down' as const } : {}), ...(o.names?.length ? { title: o.names.join(', ') } : {}) }
+}
+const countFigure = (group: string, label: string, n: number | undefined, tone?: 'down'): BlockFigure =>
+  n == null ? { group, label, value: '–', aside: NOT_SERVED, tone: 'muted' } : { group, label, value: String(n), ...(tone && n > 0 ? { tone } : {}) }
+
+/** What a set of lines opens, each thing once: lines sharing a domain list the same route or tool each, so a sum of
+ *  their counts counts it twice (18 rows summed 357 routes against the map's 275, 2026-12-08). unused: routes with no call
+ *  in the window; naming: the MCP line's findings; calls: requests to those routes in the window. undefined: not served. */
+type Scope = { routes?: number; tools?: number; actions?: number; events?: number; storage?: number; unused?: number; naming?: number; calls?: number }
+function scopeOf(ls: CapLine[]): Scope {
+  const distinct = (key: (l: CapLine) => string[] | undefined) => {
+    const all = ls.map(key)
+    return all.some(x => x == null) ? undefined : new Set(all.flat() as string[]).size
+  }
+  const list = <T,>(k: 'actions' | 'events' | 'storage') => (l: CapLine) => (l[k] as T[] | undefined)?.map(x => JSON.stringify(x))
+  const one = ls.length === 1 ? ls[0]!.counts : null
+  const routes = new Map<string, CapRoute>()
+  for (const l of ls) for (const r of l.routes ?? []) routes.set(`${r.method} ${r.path}`, r)
+  const callsKnown = ls.every(l => l.routes != null || l.counts.routes === 0) && [...routes.values()].every(r => r.calls_measured && r.calls != null)
+  return {
+    routes: one ? one.routes : distinct(l => l.routes?.map(r => `${r.method} ${r.path}`)),
+    tools: one ? one.tools : distinct(l => l.tools?.map(t => t.name)),
+    actions: one ? one.actions : distinct(list('actions')),
+    events: one ? one.events : distinct(list('events')),
+    storage: one ? one.storage : distinct(list('storage')),
+    unused: distinct(l => (l.probes?.unused_routes == null ? undefined : l.probes.unused_routes)),
+    naming: distinct(l => (l.probes?.mcp == null ? undefined : l.probes.mcp.map(f => `${f.probe} ${f.kind ?? ''} ${f.tool}`))),
+    calls: callsKnown ? [...routes.values()].reduce((n, r) => n + (r.calls ?? 0), 0) : undefined,
+  }
+}
+const num = (n: number | undefined) => (n == null ? '–' : String(n))
+/** 1234567 → 1.2M, for a count of calls in a narrow cell; the exact number on hover. */
+const shortNum = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : String(n))
+
+function gapFigures(c: Capabilities, l?: CapLine, area?: { area: string; lines: CapLine[] }): BlockFigure[] {
+  const g = c.gaps
+  // Unclaimed is the map's off-map tools and routes, the same counts whichever field serves them.
+  const unclaimed = g?.unclaimed ?? (c.off_map ? { tools: c.off_map.tools, routes: c.off_map.routes } : undefined)
+  const mine = l?.gaps?.claimed_absent
+  const t = c.totals
+  // The scope's own figures: the map's totals for every line, each thing once for an area, the line's own counts.
+  const ls = area?.lines ?? (l ? [l] : c.lines)
+  const sc = scopeOf(ls)
+  const group = area ? area.area : l ? 'This line' : 'Totals'
+  const hours = c.calls_window_hours ?? 24
+  const head = [
+    ...(l ? [] : [countFigure(group, 'Lines', area ? ls.length : t?.lines)]),
+    countFigure(group, 'API routes', area || l ? sc.routes : t?.routes),
+    { ...countFigure(group, `Unused ${hours}h`, sc.unused), aside: 'API routes no one called' },
+    { ...countFigure(group, `Calls ${hours}h`, sc.calls), ...(sc.calls != null ? { value: shortNum(sc.calls), title: String(sc.calls) } : {}) },
+    countFigure(group, 'MCP tools', area || l ? sc.tools : t?.tools),
+    { ...countFigure(group, 'Naming findings', sc.naming, 'down'), aside: 'MCP tool names to fix' },
+    countFigure(group, 'Actions', area || l ? sc.actions : t?.actions),
+  ]
+  const routesAbsent = g?.claimed_absent?.routes
+  const absentAside = `${routesAbsent && !routesAbsent.measured ? 'API routes not measured' : partText(routesAbsent, 'API routes')}${mine ? ` · ${l!.seat}: ${partText(mine.tools, 'MCP tools')}` : ''}`
+  return [
+    ...head,
+    offFigure('MCP tools no line claims', unclaimed?.tools, `${ofAll(unclaimed?.tools, t?.tools, 'MCP tools')}in the code, in no contract`),
+    offFigure('API routes no line claims', unclaimed?.routes, `${ofAll(unclaimed?.routes, t?.routes, 'API routes')}called by MCP tools, in no contract`),
+    { ...offFigure('Claimed, not in the code', g?.claimed_absent?.tools, absentAside), ...(partWhy(routesAbsent) ? { title: partWhy(routesAbsent)! } : {}) },
+    offFigure('MCP tools with no route', g?.no_route, 'registered, calling no route'),
+  ]
+}
+/** "of N MCP tools · ": the gap's share of all there are, claimed plus unclaimed (both the map's counts); '' when either
+ *  is not served, never a guess at the whole. */
+const ofAll = (o: CapOff | undefined, claimed: number | undefined, what: string) => (o?.measured && claimed != null ? `of ${claimed + o.count} ${what} · ` : '')
+/** One part of a gap as the map counts it: its number, "not measured", or not served. */
+const partText = (o: CapOff | undefined, what: string) => (!o ? `${what} ${NOT_SERVED}` : !o.measured ? `${what} not measured` : `${o.count} ${what}`)
+const partWhy = (o: CapOff | undefined) => (o && !o.measured && o.note ? o.note : undefined)
+
+/** The names behind each gap, one note each, as the map lists them. */
+function gapNotes(c: Capabilities, l?: CapLine): string[] {
+  const g = c.gaps
+  const named = (what: string, o: CapOff | undefined) => (o?.measured && o.names?.length ? [`${what}: ${o.names.join(', ')}.`] : [])
+  return [
+    ...named('Claimed, no MCP server registers it', g?.claimed_absent?.tools),
+    ...named('Claimed, no handler in the code', g?.claimed_absent?.routes),
+    ...(l ? [...named(`${l.seat} claims, no MCP server registers it`, l.gaps?.claimed_absent?.tools), ...named(`${l.seat} claims, no handler in the code`, l.gaps?.claimed_absent?.routes)] : []),
+    ...named('MCP tools with no route', g?.no_route),
+  ]
+}
+
+/** A line's name as people say it: its title's part after the area ("Base · Map 地图" → area Base, name "Map 地图"). */
+const GROUP_ORDER = ['Base', 'Agent', 'SDK', 'Govern', 'UI', 'Lead']
+function nameOf(l: CapLine): { area: string; name: string } {
+  const t = l.title?.trim()
+  const i = t ? t.indexOf(' · ') : -1
+  return t && i > 0 ? { area: t.slice(0, i), name: t.slice(i + 3) } : { area: 'Other', name: t || l.seat }
+}
+/** What each area of the roster is for (seats.yaml titles "<Area> · <name>"); the page's own words, one line each. */
+const AREA_MEANING: Record<string, string> = {
+  Base: 'the platform the other lines stand on',
+  Agent: "makes one line's work readable to agents and people",
+  SDK: 'the MCP service agents call',
+  Govern: 'the laws and their audit',
+  UI: 'the console itself',
+  Lead: 'coordination across lines',
+  Other: 'no area in its title',
+}
+const areaMeaning = (area: string) => AREA_MEANING[area] ?? 'an area of the roster'
+/** How the page reads, top down (Owner 2026-12-08: what a line, an area and a domain are was not said). */
+const HOW_TO_READ = 'Read top down: area › line › domain › what it opens. A line is one owner seat (an agent team); it owns domains of the system map, and each domain opens API routes (HTTP), MCP tools (what agents call), actions (writes, by approval tier), events (on the bus) and storage (tables). An area only groups lines. Under API routes, how many no one called in the window; under MCP tools, the names the MCP line asks to fix.'
+
+/** line=area-base picks an area, lower case as the address allows (briefSpec NAME; a seat id starts with its number);
+ *  null when line names a seat or nothing. */
+const AREA = 'area-'
+const areaOf = (line: string | null) => (line?.startsWith(AREA) ? line.slice(AREA.length) : null)
+const areaKey = (area: string) => `${AREA}${area.toLowerCase()}`
+const areaRank = (a: string) => (GROUP_ORDER.indexOf(a) < 0 ? GROUP_ORDER.length : GROUP_ORDER.indexOf(a))
+const byArea = (a: CapLine, b: CapLine) => areaRank(nameOf(a).area) - areaRank(nameOf(b).area) || nameOf(a).area.localeCompare(nameOf(b).area) || nameOf(a).name.localeCompare(nameOf(b).name)
+
+/** All lines, then each line the map serves by its area and name, the seat id on hover. */
+/** The scope: every line or one area, then the picked area's lines (the table lists every line, so the switch lists
+ *  none until an area is picked: each line once on the page, Owner 2026-12-08 on what repeats). */
+function lineFilters(c: Capabilities, line: string | null): NonNullable<Block['filters']> {
+  const sorted = [...c.lines].sort(byArea)
+  const areas = [...new Set(sorted.map(l => nameOf(l).area))]
+  const picked = areaOf(line) ?? (() => { const l = c.lines.find(x => x.seat === line); return l ? nameOf(l).area.toLowerCase() : null })()
+  const out: NonNullable<Block['filters']> = [
+    { label: `All ${c.lines.length} lines`, href: ALL_HREF, on: line == null, group: 'Scope' },
+    { label: 'By domain', href: lineHref(BY_DOMAIN), on: line === BY_DOMAIN, title: 'one row per domain: how big, how many lines own it', group: 'Scope' },
+  ]
+  for (const area of areas) {
+    const n = sorted.filter(x => nameOf(x).area === area).length
+    out.push({ label: `${area} · ${n}`, href: lineHref(areaKey(area)), on: line === areaKey(area), title: `${area}: ${areaMeaning(area)}`, group: 'Scope' })
+  }
+  if (picked != null) {
+    for (const l of sorted.filter(x => nameOf(x).area.toLowerCase() === picked)) {
+      out.push({ label: nameOf(l).name, href: lineHref(l.seat), on: l.seat === line, title: l.seat, group: nameOf(l).area })
+    }
+  }
+  return out
+}
+
+/** A mark in a word or two, for the table (the whole wording stays in the line view and on hover). */
+const SHORT: Record<string, string> = { verb: 'verb', get_collection: 'get_ plural', list_single: 'list_ single', noun_route: 'noun', duplicate: '2+ servers' }
+const shortWord = (f: CapFinding) => (f.probe === 'duplicate' && f.kind === 'slice_of_full' ? 'slice' : SHORT[f.probe] ?? f.probe)
+function namingKinds(l: CapLine): string[] {
+  const out: string[] = []
+  for (const f of l.probes?.mcp ?? []) if (!out.includes(shortWord(f))) out.push(shortWord(f))
+  return out
 }
 
 // ── XL: every line, one row each ──────────────────────────────────────────────────────────────────────────────────────
-const LINES_COLUMNS = ['Line', 'Domains', 'Routes', 'MCP tools', 'Actions', 'Events', 'Storage', 'Flagged']
-const LINES_COLS: Block['cols'] = [{ width: '22%', wrap: 'word' }, { role: 'text', wrap: 'word' }, undefined, undefined, undefined, undefined, undefined, { role: 'text', wrap: 'word' }]
+const LINES_COLUMNS = ['Line', 'Domains', 'API routes', 'Calls', 'MCP tools', 'Actions', 'Events · Storage']
+const HIDE = { hideNarrow: true }
+// A phone keeps the line, its API routes, its MCP tools and what is flagged; the line view has the rest.
+const LINES_COLS: Block['cols'] = [{ width: '24%', narrow: '40%', wrap: 'normal' }, { width: '18%', role: 'text', wrap: 'normal', ...HIDE }, { narrow: '30%' }, HIDE, { width: '18%', narrow: '30%' }, HIDE, HIDE]
 
 /** Most flagged first where the map counts them, then by seat. */
 const byFlagged = (a: CapLine, b: CapLine) => (b.counts.flagged ?? 0) - (a.counts.flagged ?? 0) || a.seat.localeCompare(b.seat)
 
 function allLinesTable(c: Capabilities): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes'> {
-  const rows: Cell[][] = [...c.lines].sort(byFlagged).map(l => {
-    const flags = flagsText(l)
-    return [
-      { text: l.seat, ...(l.title ? { sub: l.title } : {}) },
-      { text: l.domains.join(', ') || '–', ...(sharedNote(l) ? { sub: sharedNote(l)! } : {}) },
-      { text: String(l.counts.routes) },
-      { text: String(l.counts.tools) },
-      { text: String(l.counts.actions), ...(tierText(l) ? { sub: tierText(l)! } : {}) },
-      { text: String(l.counts.events) },
-      { text: String(l.counts.storage) },
-      flags === '–' ? muted(l.counts.flagged == null ? NOT_SERVED : '0', 'no probe marked anything') : { text: flaggedText(l), sub: flags, ...(marksOf(l).length ? { tone: 'down' as const } : {}) },
-    ]
+  const areas = [...new Set([...c.lines].sort(byArea).map(l => nameOf(l).area))]
+  const rows: Cell[][] = areas.flatMap(area => {
+    const ls = c.lines.filter(l => nameOf(l).area === area).sort(byFlagged)
+    const sc = scopeOf(ls)
+    // One area's head, its counts beside it (each thing once); a single area needs none (the page head says it).
+    const head: Cell[][] = areas.length > 1 ? [[{ text: area, head: true, href: lineHref(areaKey(area)), sub: `${areaMeaning(area)} · ${ls.length} line${ls.length > 1 ? 's' : ''} · ${num(sc.routes)} API routes · ${num(sc.tools)} MCP tools` }]] : []
+    return [...head, ...ls.map(l => lineRow(l, c))]
   })
   const t = c.totals
   return {
     rows,
-    ...(rows.length
-      ? { lead: t ? `${t.lines} lines · ${t.routes} routes · ${t.tools} MCP tools · ${t.actions} actions · ${t.flagged ?? NOT_SERVED} flagged` : `${c.lines.length} lines · totals ${NOT_SERVED}` }
-      : { empty: c.note ? `no line yet: ${c.note}` : 'no owner seat sits a domain on the map' }),
+    ...(rows.length ? {} : { empty: c.note ? `no line yet: ${c.note}` : 'no owner seat sits a domain on the map' }),
+    ...(rows.length && !t ? { lead: `${c.lines.length} lines · totals ${NOT_SERVED}` } : {}),
     notes: commonNotes(c),
   }
 }
 
-// ── XL: one line, one row per thing it opens ─────────────────────────────────────────────────────────────────────────
-const LINE_COLUMNS = ['Kind', 'Name', 'Domain', 'Detail', 'Flagged']
-const LINE_COLS: Block['cols'] = [{ width: '10%' }, { width: '34%', wrap: 'word' }, { width: '14%' }, { role: 'text', wrap: 'word' }, { role: 'text', wrap: 'word' }]
+/** One line's row: its name (seat beneath), domains, the five counts, what is flagged. */
+function lineRow(l: CapLine, c: Capabilities): Cell[] {
+  const { name } = nameOf(l)
+  const sc = scopeOf([l])
+  const hours = c.calls_window_hours ?? 24
+  const naming = namingKinds(l)
+  const shared = Object.values(l.shared ?? {}).flat()
+  return [
+    { text: name, href: lineHref(l.seat), sub: l.seat },
+    { text: l.domains.join(', ') || '–', ...(shared.length ? { sub: `shared with ${new Set(shared).size}`, title: sharedNote(l)! } : {}) },
+    // Unused is a fact of the window (a weekly route reads unused most days), so it sits under the count, not as a fault.
+    { text: String(l.counts.routes), ...(sc.unused ? { sub: `${sc.unused} unused ${hours}h`, title: `no call in ${hours}h: ${l.probes!.unused_routes!.join(', ')}` } : l.probes?.unused_routes === null ? { sub: 'unused not measured' } : {}) },
+    sc.calls == null ? muted('–', 'calls not read') : { text: shortNum(sc.calls), title: `${sc.calls} requests in ${hours}h` },
+    { text: String(l.counts.tools), ...(naming.length ? { sub: `${sc.naming} naming: ${naming.length > 2 ? `${naming.slice(0, 2).join(' · ')} +${naming.length - 2}` : naming.join(' · ')}`, title: flagsText(l), tone: 'down' as const } : {}) },
+    { text: String(l.counts.actions), ...(tierText(l) ? { sub: tierText(l)!, title: 'by approval tier: B runs at once, C and D become a card' } : {}) },
+    { text: `${l.counts.events} · ${l.counts.storage}` },
+  ]
+}
+
+// ── XL: one domain a row (Owner 2026-12-08: does the domain design keep high cohesion, low coupling) ──────────────────
+/** line=domains: the domains, not the lines (a seat id starts with its number). */
+const BY_DOMAIN = 'domains'
+const DOMAINS_COLUMNS = ['Domain', 'Lines', 'API routes', 'MCP tools', 'Uses', 'Used by']
+const DOMAINS_COLS: Block['cols'] = [{ width: '12%', narrow: '30%' }, { width: '20%', role: 'text', wrap: 'normal', ...HIDE }, { width: '9%', narrow: '20%' }, { width: '9%', ...HIDE }, { width: '25%', narrow: '25%', role: 'text', wrap: 'normal' }, { width: '25%', narrow: '25%', role: 'text', wrap: 'normal' }]
+
+/** The base: config/domain-ownership.json's default, the domain every other stands on (the map's ToBase edges). */
+const BASE_DOMAIN = 'foundation'
+/** The production imports between domains, each pair once (the map's references; test imports and events beside). */
+const prodPairs = (r: CapRefs) => (r.references ?? []).filter(x => x.prod_imports > 0 || x.events > 0)
+/** One side of a domain's links: each other domain with its production imports, the unregistered and wrong-way ones
+ *  marked (a link no contract registers is a door the map does not know of). */
+function linkCell(refs: Read<CapRefs> | undefined, d: string, side: 'from' | 'to'): Cell {
+  if (!refs) return muted('–', 'domain references not read')
+  if (!refs.ok) return muted('–', `domain references not read: ${refs.reason}`)
+  if (refs.data.references == null) return muted('not measured', 'the map did not measure the domain graph this round')
+  // The base is what every domain stands on: imports of it ask no contract, the map counts them apart.
+  if (d === BASE_DOMAIN) {
+    const n = refs.data.references_to_base
+    return side === 'from' ? muted('the base', 'the domain every other stands on; its own imports are not counted between domains')
+      : { text: `every domain${n == null ? '' : ` · ${n}`}`, title: `${n ?? 'an uncounted number of'} imports of the base, which ask no contract` }
+  }
+  const mine = prodPairs(refs.data).filter(x => x[side] === d).sort((a, b) => b.prod_imports - a.prod_imports)
+  if (!mine.length) return muted('none', side === 'from' ? 'imports no other domain above the base' : 'no other domain imports it')
+  const other = (x: CapReference) => (side === 'from' ? x.to : x.from)
+  const bad = mine.filter(x => x.unregistered > 0 || x.wrong_way)
+  const text = mine.map(x => `${other(x)}: ${[x.prod_imports ? `${x.prod_imports} imports` : '', x.events ? `${x.events} events` : ''].filter(Boolean).join(', ')}`).join(' · ')
+  return {
+    text,
+    ...(bad.length ? { sub: bad.map(x => `${other(x)}: ${[x.unregistered ? `${x.unregistered} unregistered` : '', x.wrong_way ? 'wrong way' : ''].filter(Boolean).join(', ')}`).join(' · '), tone: 'down' as const } : {}),
+    title: mine.map(x => `${x.from} → ${x.to}: ${x.prod_imports} production imports, ${x.test_imports} test, ${x.events} events; ${x.registered} registered, ${x.unregistered} not${x.wrong_way ? '; against the layers' : ''}${x.unregistered_pairs?.length ? ` (${x.unregistered_pairs.join('; ')})` : ''}`).join('\n'),
+  }
+}
+
+/** The domain view's own figures: how many domains, how many shared, and the links between them. */
+function domainFigures(c: Capabilities, refs: Read<CapRefs> | undefined): BlockFigure[] {
+  const names = [...new Set(c.lines.flatMap(l => l.domains))]
+  const shared = names.filter(d => c.lines.filter(l => l.domains.includes(d)).length > 1)
+  const g = 'Domains'
+  const head = [countFigure(g, 'Domains', names.length), { ...countFigure(g, 'Owned by 2+ lines', shared.length, 'down'), ...(shared.length ? { title: shared.join(', ') } : {}) }]
+  const notRead = (label: string, why: string): BlockFigure => ({ group: 'Links', label, value: '–', aside: why, tone: 'muted' })
+  if (!refs || !refs.ok || refs.data.references == null) {
+    const why = !refs ? 'not read' : !refs.ok ? refs.reason : 'domain graph not measured'
+    return [...head, notRead('Domain pairs', why), notRead('Unregistered imports', why)]
+  }
+  const pairs = prodPairs(refs.data)
+  const unreg = pairs.reduce((n, x) => n + x.unregistered, 0)
+  const wrong = pairs.filter(x => x.wrong_way)
+  return [
+    ...head,
+    { group: 'Links', label: 'Domain pairs linked', value: String(pairs.length), aside: 'by production imports or events' },
+    { group: 'Links', label: 'Unregistered imports', value: String(unreg), aside: 'no contract names them', ...(unreg ? { tone: 'down' as const } : {}) },
+    { group: 'Links', label: 'Against the layers', value: String(wrong.length), aside: 'a lower domain importing a higher one', ...(wrong.length ? { tone: 'down' as const, title: wrong.map(x => `${x.from} → ${x.to}`).join(', ') } : {}) },
+    { group: 'Links', label: 'Imports of the base', value: refs.data.references_to_base == null ? '–' : String(refs.data.references_to_base), aside: 'shared code every domain may use', tone: 'muted' },
+  ]
+}
+
+/** Each domain once: what every line that owns it lists of it, each thing once, and the lines that own it with their
+ *  part. A domain several lines own is one place several owners answer for: the table says so, it does not judge. */
+function domainsTable(c: Capabilities, refs?: Read<CapRefs>): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes'> {
+  const names = [...new Set(c.lines.flatMap(l => l.domains))]
+  const of = (d: string) => c.lines.map(l => ({
+    ...l,
+    routes: l.routes?.filter(x => x.domain === d), tools: l.tools?.filter(x => x.domain === d), actions: l.actions?.filter(x => x.domain === d),
+    events: l.events?.filter(x => x.domain === d), storage: l.storage?.filter(x => x.domain === d),
+    probes: l.probes && { ...l.probes, unused_routes: null, mcp: null },
+  })).filter(l => l.domains.includes(d))
+  const rows = names.map(d => {
+    const owners = of(d)
+    const listed = (k: 'routes' | 'tools' | 'actions' | 'events' | 'storage') => (owners.every(o => o[k] != null) ? new Set(owners.flatMap(o => (o[k] as object[]).map(x => JSON.stringify(k === 'routes' ? [(x as CapRoute).method, (x as CapRoute).path] : x)))).size : undefined)
+    const part = owners.map(o => `${nameOf(o).name} ${o.routes?.length ?? '–'}`).join(' · ')
+    return { d, owners, n: listed('routes'), row: [
+      { text: d },
+      { text: owners.map(o => nameOf(o).name).join(', '), ...(owners.length > 1 ? { sub: `${owners.length} lines · routes ${part}`, tone: 'down' as const } : {}) },
+      { text: num(listed('routes')), sub: `${num(listed('actions'))} actions · ${num(listed('events'))} events` },
+      { text: num(listed('tools')) },
+      linkCell(refs, d, 'from'),
+      linkCell(refs, d, 'to'),
+    ] as Cell[] }
+  }).sort((a, b) => (b.n ?? 0) - (a.n ?? 0) || a.d.localeCompare(b.d))
+  const shared = rows.filter(r => r.owners.length > 1)
+  return {
+    rows: rows.map(r => r.row),
+    ...(rows.length ? {} : { empty: 'no line owns a domain on the map' }),
+    lead: `${rows.length} domains, largest first. A domain is one part of the system map; a line owns one or more. Domains should talk only through what they register (API routes, MCP tools, events, a registered Go surface): Uses and Used by count the production imports between domains, and mark the ones no contract registers. ${shared.length ? `${shared.length} domain${shared.length > 1 ? 's are' : ' is'} owned by more than one line (${shared.map(r => `${r.d} ${r.owners.length}`).join(', ')}).` : 'Every domain has one owner.'}`,
+    notes: [`Links: GET ${CAP_REFS_PATH}, the map's import graph of the domains above the base (Go packages by domain-ownership.json paths); imports of the base ask no contract and are counted apart. A domain reading another's tables directly is not measured.`, ...commonNotes(c)],
+  }
+}
+
+// ── XL: one line, its rows by kind under a heading each ──────────────────────────────────────────────────────────────
+const LINE_COLUMNS = ['Name', 'Domain', 'Detail', 'Flagged']
+const LINE_COLS: Block['cols'] = [{ width: '38%', narrow: '55%', wrap: 'any' }, { width: '12%', role: 'text', wrap: 'keep', ...HIDE }, { role: 'text', wrap: 'normal' }, { width: '22%', narrow: '25%', role: 'text', wrap: 'normal' }]
 
 function oneLineTable(l: CapLine, c: Capabilities): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes'> {
   const unusedKnown = l.probes?.unused_routes != null
   const unused = new Set(l.probes?.unused_routes ?? [])
   const findings = new Map<string, CapFinding[]>()
   for (const f of l.probes?.mcp ?? []) findings.set(f.tool, [...(findings.get(f.tool) ?? []), f])
-  const flag = (marks: string[]): Cell => (marks.length ? { text: marks.join(' · '), tone: 'down' } : muted('–'))
+  const flag = (marks: string[], title?: string): Cell => (marks.length ? { text: marks.join(' · '), tone: 'down', ...(title ? { title } : {}) } : muted('–'))
   const win = c.calls_window_hours ? `${c.calls_window_hours} h` : 'the window'
+  const head = (text: string, n: number, sub?: string): Cell[] => [{ text, head: true, sub: `${n}${sub ? ` · ${sub}` : ''}` }]
+  const section = (text: string, rows: Cell[][], sub?: string): Cell[][] => (rows.length ? [head(text, rows.length, sub), ...rows] : [])
+  const routes = (l.routes ?? []).map(r => {
+    const key = `${r.method} ${r.path}`
+    const calls: Cell = !r.calls_measured || r.calls == null ? muted('calls not measured', c.calls_unmeasured ?? 'the platform\'s request counts were not read') : { text: `${r.calls} calls in ${win}` }
+    const mark = unusedKnown ? flag(unused.has(key) ? ['unused'] : []) : muted('unused not measured', c.calls_unmeasured ?? 'calls not read')
+    return [{ text: key, ...(r.handler ? { sub: r.handler } : {}) }, { text: r.domain }, { ...calls, ...(r.consumers?.length ? { sub: `used by ${r.consumers.join(', ')}` } : {}) }, mark]
+  })
+  const tools = (l.tools ?? []).map(t => {
+    const fs = findings.get(t.name) ?? []
+    const servers: Cell = t.live === false ? { text: 'no server registers it', tone: 'down' } : { text: t.servers?.join(', ') || '–' }
+    return [{ text: t.name }, { text: t.domain }, { ...servers, ...(t.routes?.length ? { sub: t.routes.join(', ') } : {}) }, flag(fs.map(shortWord), fs.map(f => `${findingWord(f)}: ${findingAside(f)}`).join('\n'))]
+  })
+  const actions = (l.actions ?? []).map(a => [{ text: a.id }, { text: a.domain }, { text: `tier ${a.tier ?? '?'}`, ...(a.route ? { sub: a.route } : {}) }, muted('–')])
+  const events = (l.events ?? []).map(e => [{ text: e.type }, { text: e.domain }, { text: e.guarantee ?? '–', ...(e.consumers?.length ? { sub: `to ${e.consumers.join(', ')}` } : {}) }, muted('–')])
+  const storage = (l.storage ?? []).map(s => [{ text: s.table }, { text: s.domain }, { text: s.owner ? `written by ${s.owner}` : '–' }, muted('–')])
+  const unusedN = l.probes?.unused_routes?.length
   const rows: Cell[][] = [
-    ...(l.routes ?? []).map(r => {
-      const key = `${r.method} ${r.path}`
-      const calls: Cell = !r.calls_measured || r.calls == null ? muted('calls not measured', c.calls_unmeasured ?? 'the platform\'s request counts were not read') : { text: `${r.calls} calls in ${win}` }
-      const mark = unusedKnown ? flag(unused.has(key) ? ['unused'] : []) : muted('unused not measured', c.calls_unmeasured ?? 'calls not read')
-      return [{ text: 'route' }, { text: key, ...(r.handler ? { sub: r.handler } : {}) }, { text: r.domain }, { ...calls, ...(r.consumers?.length ? { sub: `used by ${r.consumers.join(', ')}` } : {}) }, mark]
-    }),
-    ...(l.tools ?? []).map(t => {
-      const marks = (findings.get(t.name) ?? []).map(f => `${findingWord(f)}: ${findingAside(f)}`)
-      const servers: Cell = t.live === false ? { text: 'no server registers it', tone: 'down' } : { text: t.servers?.join(', ') || '–' }
-      return [{ text: 'MCP tool' }, { text: t.name }, { text: t.domain }, { ...servers, ...(t.routes?.length ? { sub: t.routes.join(', ') } : {}) }, flag(marks)]
-    }),
-    ...(l.actions ?? []).map(a => [{ text: 'action' }, { text: a.id }, { text: a.domain }, { text: `tier ${a.tier ?? '?'}`, ...(a.route ? { sub: a.route } : {}) }, muted('–')]),
-    ...(l.events ?? []).map(e => [{ text: 'event' }, { text: e.type }, { text: e.domain }, { text: e.guarantee ?? '–', ...(e.consumers?.length ? { sub: `to ${e.consumers.join(', ')}` } : {}) }, muted('–')]),
-    ...(l.storage ?? []).map(s => [{ text: 'storage' }, { text: s.table }, { text: s.domain }, { text: s.owner ? `written by ${s.owner}` : '–' }, muted('–')]),
+    ...section('API routes', routes, unusedKnown && unusedN ? `${unusedN} unused` : undefined),
+    ...section('MCP tools', tools, l.probes?.mcp?.length ? `${new Set(l.probes.mcp.map(f => f.tool)).size} with name marks` : undefined),
+    ...section('Actions', actions, tierText(l) ?? undefined),
+    ...section('Events', events),
+    ...section('Storage', storage),
   ]
-  const n = l.counts
   return {
     rows,
-    ...(rows.length ? { lead: `${n.routes} routes · ${n.tools} MCP tools · ${n.actions} actions · ${n.events} events · ${n.storage} storage · ${flaggedText(l)} flagged` } : { empty: `${l.seat}'s domains open nothing in their contracts` }),
+    ...(rows.length ? {} : { empty: `${l.seat}'s domains open nothing in their contracts` }),
     notes: [`Domains: ${l.domains.join(', ') || 'none'}.${sharedNote(l) ? ` ${sharedNote(l)}.` : ''}`, ...commonNotes(c)],
   }
 }
@@ -225,15 +532,16 @@ function commonNotes(c: Capabilities): string[] {
     ...(c.mcp_unplaced?.findings.length ? [`MCP name findings on no line: ${c.mcp_unplaced.findings.map(f => `${f.tool} (${findingWord(f)})`).join(', ')}.`] : []),
     ...(c.naming_measured === false ? ['MCP names not judged: tools.json has no naming section; no name mark is unknown, not none.'] : []),
     ...(c.calls_measured === false ? [`Route calls not measured: ${c.calls_unmeasured ?? 'no reason served'}; which routes are unused is unknown, not none.`] : []),
-    'Flagged marks and refuses nothing. Unused: a route with no call in the window. MCP names as the MCP line judges them: naming: verb, a name not starting with a listed verb; get_ of many, get_ before a plural noun; list_ of one, list_ before a singular one; on several servers, one name on two or more slices or bridges; also in its slice (hint), on the full server and its own slice.',
+    'Flagged marks and refuses nothing. Unused: a route with no call in the window. MCP names as the MCP line judges them: naming: verb, a name not starting with a listed verb; get_ of many, get_ before a plural noun; list_ of one, list_ before a singular one; noun not its route, no word after the verb names the domain object of its route; on several servers, one name on two or more slices or bridges; also in its slice, on the full server and its own slice. One tool stays on one server (its home); the others stop carrying it, it is not renamed.',
     ...Object.entries(c.rules ?? {}).map(([k, v]) => `Rule ${k}: ${v}`),
     ...(c.measured === false ? [`The map could not measure this round${c.note ? `: ${c.note}` : ''}.`] : []),
   ]
 }
 
 // ── S: the card ──────────────────────────────────────────────────────────────────────────────────────────────────────
-function card(line: string | null, now: number, rest: Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions'> & Partial<CardSummary>): CardSummary {
-  return { id: 'line-capabilities', name: line ? `What ${line} opens` : 'What each line opens', scope: line ?? 'every line', at: new Date(now).toISOString(), every: '60 s', chart: null, href: line ? lineHref(line) : '#brief?b=line-capabilities', source: 'system', size: 's', ...rest }
+/** said: the line as people say it (its name, not its seat id); the seat stays the card's scope and address. */
+function card(line: string | null, now: number, rest: Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions'> & Partial<CardSummary>, said?: string): CardSummary {
+  return { id: 'line-capabilities', name: line ? `What ${said ?? line} opens` : 'What each line opens', scope: line ?? 'every line', at: new Date(now).toISOString(), every: '60 s', chart: null, href: line ? lineHref(line) : '#brief?b=line-capabilities', source: 'system', size: 's', ...rest }
 }
 
 function unmeasuredCard(line: string | null, why: string, now: number): CardSummary {
@@ -252,7 +560,7 @@ function allLinesCard(c: Capabilities, now: number): CardSummary {
   const exceptions: CardException[] = most.map(l => ({ key: 'todo', text: l.seat, aside: flagsText(l), href: lineHref(l.seat) }))
   return card(null, now, {
     ...flaggedMain(t?.flagged),
-    say: t ? `${t.lines} lines open ${t.routes} routes, ${t.tools} MCP tools, ${t.actions} actions` : `${c.lines.length} lines; totals ${NOT_SERVED}`,
+    say: t ? `${t.lines} lines open ${t.routes} API routes, ${t.tools} MCP tools, ${t.actions} actions` : `${c.lines.length} lines; totals ${NOT_SERVED}`,
     exceptions,
     side: [offMapLine(c).split('. ')[0]!],
   })
@@ -261,10 +569,10 @@ function allLinesCard(c: Capabilities, now: number): CardSummary {
 function oneLineCard(l: CapLine, c: Capabilities, now: number): CardSummary {
   return card(l.seat, now, {
     ...flaggedMain(l.counts.flagged),
-    say: `${l.counts.routes} routes, ${l.counts.tools} MCP tools, ${l.counts.actions} actions in ${l.domains.join(', ') || 'no domain'}`,
+    say: `${l.counts.routes} API routes, ${l.counts.tools} MCP tools, ${l.counts.actions} actions in ${l.domains.join(', ') || 'no domain'}`,
     exceptions: marksOf(l).slice(0, 3).map(m => ({ key: 'todo', text: m.text, aside: m.aside, href: lineHref(l.seat) })),
     side: [offMapLine(c).split('. ')[0]!],
-  })
+  }, nameOf(l).name)
 }
 
 // ── The Interface line every <line>-conclusion carries (conclusion format v1, ADDING-A-BLOCK.md) ─────────────────────

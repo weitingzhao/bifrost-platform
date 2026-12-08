@@ -8,6 +8,7 @@ import { needsOwnerBlock } from './ownerBlocks'
 import { lineAliveBlock } from './aliveBlocks'
 import { FOUNDATION_READINGS, foundationBlock, isFoundationBlock } from './foundationBlocks'
 import { lineCapabilitiesBlock } from './capabilityBlocks'
+import { conclusionLine } from './conclusionFormat'
 import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 import { defineBlocks } from './blockRegistry'
 import { STATION_READINGS, isStationBlock, serviceCard, stationBlock } from './stationBlocks'
@@ -192,7 +193,7 @@ function withNotes(b: Block): Block {
 /** The blocks a recipe asks for, in its order. A failed evaluation read empties the CI blocks with its reason. */
 export function buildBlocks(spec: BriefSpec, src: BriefSources): Block[] {
   return spec.blocks.map(id => {
-    const b = drawn(withDefinitions(withNotes(buildBlock(id, spec, src)), src), spec, src)
+    const b = withLineNote(drawn(withDefinitions(withNotes(buildBlock(id, spec, src)), src), spec, src), src)
     // A services block the address asks for as a card (the station's page) works its card out from the table built.
     if (!b.card && spec.cards?.includes(id as never)) {
       const card = serviceCard(b, spec, src)
@@ -200,6 +201,15 @@ export function buildBlocks(spec: BriefSpec, src: BriefSources): Block[] {
     }
     return b
   })
+}
+
+/** A conclusion's card carries its line's newest note when one was found; none found adds nothing (the card's own
+ *  words stand alone, and the note is the line's, not the system's). */
+export function withLineNote(b: Block, src: Pick<BriefSources, 'conclusionNotes'>): Block {
+  const line = conclusionLine(b.id)
+  const n = line ? src.conclusionNotes?.get(line) : undefined
+  if (!b.card || !n || 'missing' in n) return b
+  return { ...b, card: { ...b.card, lineNote: { text: n.text, by: n.seat ?? n.by, at: n.at } } }
 }
 
 /** The definition version of each reading a block shows, after its source ("definitions: ci_failures v3"), so a reader
@@ -252,7 +262,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (isFoundationBlock(id)) return foundationBlock(id, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
-  if (id === 'line-capabilities') return lineCapabilitiesBlock(src.capabilities, spec.line)
+  if (id === 'line-capabilities') return lineCapabilitiesBlock(src.capabilities, spec.scope ?? spec.line, Date.now(), src.capRefs)
   if (id === 'brief-use') return briefUseBlock(src, spec.days)
   if (id === 'lines-plan') return linesPlanBlock(src.ledgerLines, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats)
   if (id === 'needs-owner') return needsOwnerBlock({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats, spec.line)
@@ -271,7 +281,7 @@ export const DIGEST_ROWS = 12
 /** Compact rows: all plan rows, and a per-block limit elsewhere. */
 /** Blocks whose text face keeps every row: the plan's sections, and the map's per-domain table (a row a domain, at
  *  most a few dozen; the map line, 12-07). */
-const WHOLE_IN_TEXT = new Set<string>(['line-plan', 'map-conclusion'])
+const WHOLE_IN_TEXT = new Set<string>(['line-plan', 'map-conclusion', 'line-capabilities'])
 
 export function digestRows(b: Pick<Block, 'id' | 'rows'>, maxRows = DIGEST_ROWS): string[] {
   const out: string[] = []
@@ -279,7 +289,8 @@ export function digestRows(b: Pick<Block, 'id' | 'rows'>, maxRows = DIGEST_ROWS)
   // A value's short second line (the percentage under a count, a date) belongs to it, and so does what got worse
   // under a highlights place; a name's second line elsewhere (what a service is for) is the page's, not the digest's.
   for (const row of b.rows.slice(0, whole ? undefined : maxRows))
-    out.push(row.map((c, i) => (c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights' || b.id === 'needs-owner' || b.id === 'line-alive') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
+    // A heading row's second line says what the rows under it are (an area's meaning and size): the agent needs it whole.
+    out.push(row.map((c, i) => (c.head && c.sub ? `${c.text} (${c.sub})` : c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights' || b.id === 'needs-owner' || b.id === 'line-alive') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
   if (!whole && b.rows.length > maxRows) {
     const n = b.rows.length - maxRows
     out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)
@@ -289,15 +300,29 @@ export function digestRows(b: Pick<Block, 'id' | 'rows'>, maxRows = DIGEST_ROWS)
 
 /**
  * The agent's face of the same blocks: compact text with the window said once at the top, each block's lead, its
- * columns once and its rows as "a | b | c" (the first DIGEST_ROWS, except line-plan keeps every section and handoff),
+ * columns once and its rows as "a | b | c" (the first DIGEST_ROWS, except line-plan, map-conclusion and line-capabilities keep every row),
  * then its notes. It is built from the very Block values the page draws, so both faces carry the same numbers; it
  * leaves out only what is there for a person's eye (hover text and the smaller second line).
  */
+/** The address part a filter adds to the block (its href's query without b=), as " (line=0-2-catalog)"; empty for none. */
+export function filterAsk(href: string): string {
+  const q = new URLSearchParams(href.split('?')[1] ?? '')
+  q.delete('b')
+  const s = decodeURIComponent(q.toString())
+  return s ? ` (${s})` : ''
+}
+
 export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS): string {
   const out = [head]
   for (const b of blocks) {
     out.push('', `## ${b.title}`)
     if (b.lead) out.push(b.lead)
+    // Figures one row per group, the group named first; filters as the address picks them (the on one in brackets).
+    const groups = [...new Set((b.figures ?? []).map(f => f.group ?? ''))]
+    for (const g of groups) out.push(`${g ? `${g}: ` : ''}${(b.figures ?? []).filter(f => (f.group ?? '') === g).map(f => `${f.label} ${f.value}${f.aside ? ` (${f.aside})` : ''}`).join(' · ')}`)
+    // Each filter with the address part that picks it, so an agent can ask for that view itself (Owner 12-08: the text
+    // face is a summary; the detail is one address away, and the agent has to be able to see which).
+    if (b.filters?.length) out.push(`by: ${b.filters.map(f => `${f.on ? `[${f.label}]` : f.label}${f.on ? '' : filterAsk(f.href)}`).join(' · ')}`)
     if (b.rows.length === 0) out.push(b.empty ?? 'no rows')
     else {
       out.push(b.columns.join(' | '))

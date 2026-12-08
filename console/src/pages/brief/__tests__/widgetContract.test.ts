@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { UI_BLOCKS, WIDGET_FAMILIES, type RegisteredBlock } from '../blockRegistry'
+import { UI_BLOCKS, UI_PRESETS, WIDGET_FAMILIES, type RegisteredBlock } from '../blockRegistry'
 import { parseBriefHash } from '../briefSpec'
 import { CONCLUSION_FORMAT } from '../conclusionFormat'
 import BASELINE from './widgetCssBaseline.json'
@@ -52,6 +52,7 @@ export function conclusionFault(b: Pick<RegisteredBlock, 'id' | 'families' | 'su
 const PAGE_CONCLUSIONS = ['owed-conclusion']
 // Line conclusions that do not draw the Interface line yet; each line adds its own to CONCLUSION_FORMAT when it does.
 // May only shrink.
+// One id a line (as CONCLUSION_FORMAT): two lines taking theirs out at once do not collide.
 const NOT_FORMAT_YET: string[] = []
 const LINE_CONCLUSIONS = UI_BLOCKS.filter(b => b.id.endsWith('-conclusion') && !PAGE_CONCLUSIONS.includes(b.id))
 
@@ -107,6 +108,13 @@ const IDS = UI_BLOCKS.map(b => b.id)
 const FILES = stylesheets(BRIEF).sort().map(p => ({ path: relative(BRIEF, p), css: readFileSync(p, 'utf8') }))
 
 describe('widget contract', () => {
+  // A summary page draws every block it lists: one the address drops is a widget its page never shows, and the page
+  // says only "1 part of the address not understood" (Owner 2026-12-08: line-capabilities was on Foundation's list and
+  // nowhere on its page).
+  it('every preset draws each block it lists', () => {
+    const dropped = UI_PRESETS.map(p => ({ id: p.id, spec: parseBriefHash(`#brief?preset=${p.id}`) })).filter(x => x.spec.ignored > 0).map(x => `${x.id}: ${x.spec.ignored} dropped`)
+    expect(dropped).toEqual([])
+  })
   it('every block declares its families, S among them', () => {
     expect(UI_BLOCKS.map(familiesFault).filter(Boolean)).toEqual([])
   })

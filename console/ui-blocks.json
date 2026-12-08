@@ -2004,6 +2004,7 @@
       "owner": "foundation",
       "line": "0-foundation-decouple",
       "reads": [
+        "/api/v1/agentrt/artifacts",
         "/api/v1/catalog/capabilities",
         "/api/v1/catalog/status",
         "/api/v1/readings/evaluation?name=server_assembly_bypass"
@@ -2177,6 +2178,7 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
+        "/api/v1/agentrt/artifacts",
         "/api/v1/agentrt/letters/asks",
         "/api/v1/agentrt/tasks",
         "/api/v1/agentrt/team-idle",
@@ -2402,6 +2404,7 @@
       "owner": "compute",
       "line": "6-compute",
       "reads": [
+        "/api/v1/agentrt/artifacts",
         "/api/v1/catalog/capabilities",
         "/api/v1/telemetry/overview"
       ],
@@ -2434,6 +2437,7 @@
       "owner": "foundation",
       "line": "0-2-catalog",
       "reads": [
+        "/api/v1/agentrt/artifacts",
         "/api/v1/catalog/capabilities",
         "/api/v1/catalog/index",
         "/api/v1/catalog/status",
@@ -2729,6 +2733,7 @@
       "owner": "audit",
       "line": "12-audit",
       "reads": [
+        "/api/v1/agentrt/artifacts",
         "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/approvals",
@@ -2942,6 +2947,7 @@
       "owner": "plan",
       "line": "1-plan",
       "reads": [
+        "/api/v1/agentrt/artifacts",
         "/api/v1/agentrt/owner-issues",
         "/api/v1/catalog/capabilities"
       ],
@@ -3005,6 +3011,7 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
+        "/api/v1/agentrt/artifacts",
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/catalog/capabilities",
         "/api/v1/readings/evaluation",
@@ -3152,6 +3159,7 @@
       "owner": "coordination",
       "line": "8-2-comm-desk",
       "reads": [
+        "/api/v1/agentrt/artifacts",
         "/api/v1/bus/observe",
         "/api/v1/catalog/capabilities",
         "/api/v1/catalog/workforce"

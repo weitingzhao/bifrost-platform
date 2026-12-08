@@ -66,6 +66,10 @@ export type CardSize = 'hero' | 'list' | 'm' | 's' | 'clear'
  *  has them at four and two. */
 export type Family = 'S' | 'M' | 'L' | 'XL'
 
+/** One line beside a card's number: text, or text with where it goes on a click. */
+export type CardSide = string | { text: string; href: string }
+export const sideText = (s: CardSide) => (typeof s === 'string' ? s : s.text)
+
 export type CardSummary = {
   /** The registered block id (plan-items). */
   id: string
@@ -102,7 +106,11 @@ export type CardSummary = {
   /** What keeps the foot row from reading All clear (task m_01M96ZKZWB: items not delivered); it leads that row instead. */
   notClear?: { text: string; title?: string; href?: string }
   /** Lines under the number: beside it on a hero or a list, under its sentence on a medium card. */
-  side?: string[]
+  /** A line may carry where it goes (a conclusion's Interface line → line-capabilities, conclusion format v1). */
+  side?: CardSide[]
+  /** The line's newest brief note (put_brief_note line=<seat>): its own words under the card's, drawn dashed and marked
+   *  LINE, never in main, say or the system's numbers (conclusion format v1). by: its seat, or the thread that wrote it. */
+  lineNote?: { text: string; by: string; at: string }
   legend?: ChartPart[]
   /** Each legend value drawn in its own state's colour (good green, problem yellow, bad red): a legend of states, not counts. */
   legendTone?: boolean
@@ -138,12 +146,13 @@ export function sizeOf(c: CardSummary): CardSize {
 export function cardText(c: CardSummary): string {
   const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
   // The lines the page draws beside the number carry numbers too (the CI conclusion's median main → PROD).
-  const side = c.side?.length ? `\n  ${c.side.join(' · ')}` : ''
+  const side = c.side?.length ? `\n  ${c.side.map(sideText).join(' · ')}` : ''
   const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
   const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
   // A board's groups as the page draws them: each heading, its rows shown, its "+N more"; rows under a fold stay folded.
   const table = c.table ? c.table.rows.filter(r => !r.under).map(r => (r.group ? `\n  [${r.group.mark ? `${r.group.mark}: ` : ''}${r.group.text}]` : `\n  ${r.cells.map(x => (x.owed ? `not measured · ${x.text}` : x.text)).join(' | ')}`)).join('') : ''
   const lines = (c.lines ?? []).map(l => `\n  ${l}`).join('')
   const owed = c.owed?.length ? `\n  not measured: ${c.owed.join('; ')}` : ''
-  return head + side + ex + table + lines + nm + owed
+  const note = c.lineNote ? `\n  the line's own words (${c.lineNote.by}${c.lineNote.at ? `, ${c.lineNote.at.slice(0, 16).replace('T', ' ')}Z` : ''}): ${c.lineNote.text}` : ''
+  return head + side + ex + table + lines + nm + owed + note
 }

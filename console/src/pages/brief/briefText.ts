@@ -12,9 +12,9 @@ import { UI_PRESETS } from './blockRegistry'
 import { CI_LINE } from './ciGlance'
 import { ciLineageDays } from './ciRhythm'
 import { CI_FLOW_READINGS, isCiPage } from './ciPage'
-import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
+import { type BriefNote, NOTE_CAVEAT, latestLineNote, latestLineNotes, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
 import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './briefReadList'
-import { CONCLUSION_FORMAT } from './conclusionFormat'
+import { CONCLUSION_FORMAT, conclusionLines } from './conclusionFormat'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -85,6 +85,8 @@ export type BriefPlan = {
   foundationStatus: boolean
   /** What each line opens, by the map (line-capabilities). */
   capabilities: boolean
+  /** The map's import graph between domains: line-capabilities by domain. */
+  capRefs: boolean
   /** The roster's seats: a session named by its line (services-current, services-reach, needs-owner). */
   seats: boolean
   /** The days of lineage commit graph to read (ci-rhythm, ci-merges: one read for both), else null. */
@@ -133,6 +135,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
     // A conclusion asked as a card (preset=plan puts plan-conclusion in cards, not blocks) or a full form reads it too.
     capabilities: needs(b, 'line-capabilities') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
+    capRefs: needs(b, 'line-capabilities') && (spec.scope ?? spec.line) === 'domains',
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk', 'station-lines'),
@@ -304,13 +307,15 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
   const lineNoteFor = spec.blocks.includes('line-plan') ? spec.line : null
   const ciNoteFor = briefPlan(spec).ciNote
-  const [{ sources: read, evaluation }, notes, lineNote, ciNote] = await Promise.all([
+  const noteLines = conclusionLines([...spec.blocks, ...(spec.cards ?? [])])
+  const [{ sources: read, evaluation }, notes, lineNote, ciNote, conclusionNotes] = await Promise.all([
     readBriefSources(spec, get),
     getText ? readNotes(spec.notes.map(n => n.id), get, getText, now) : Promise.resolve(spec.notes.map(n => ({ id: n.id, missing: 'notes are not read here' }))),
     lineNoteFor && getText ? latestLineNote(lineNoteFor, get, getText, now) : Promise.resolve(lineNoteFor ? { missing: 'notes are not read here' } : undefined),
     ciNoteFor && getText ? latestLineNote(CI_LINE, get, getText, now) : Promise.resolve(ciNoteFor ? { missing: 'notes are not read here' } : undefined),
+    noteLines.length && getText ? latestLineNotes(noteLines, get, getText, now) : Promise.resolve(undefined),
   ])
-  const sources = ciNote ? { ...read, ciNote } : read
+  const sources = { ...read, ...(ciNote ? { ciNote } : {}), ...(conclusionNotes ? { conclusionNotes } : {}) }
   // The address's own note for the plan's line takes the plan's note place, as on the page (slottedNote).
   const slot = slottedNote(spec, notes)
   const placed = slot >= 0 ? notes[slot] : lineNote

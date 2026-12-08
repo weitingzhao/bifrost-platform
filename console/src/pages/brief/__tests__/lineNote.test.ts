@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { latestLineNote, NOTE_DAYS, NOTE_MEDIA, NOTE_MAX, NOTE_PAGES, noteBody, noteText, readNotes, type NoteMeta, noteLines, slottedNote } from '../briefNotes'
+import { latestLineNote, latestLineNotes, NOTE_DAYS, NOTE_MEDIA, NOTE_MAX, NOTE_PAGES, noteBody, noteText, readNotes, type NoteMeta, noteLines, slottedNote } from '../briefNotes'
 
 // 2026-12-04 PROD: a line's page explanation lived only in chat (owner_said 64343f32-982a-41c1-bd7c-3b50d2f7da09).
 describe('a line’s latest brief note', () => {
@@ -19,6 +19,21 @@ describe('a line’s latest brief note', () => {
     expect(text).toHaveBeenCalledWith(`/api/v1/agentrt/artifacts/${m.artifact_id}`)
     const [byId] = await readNotes([m.artifact_id.slice(7, 19)], list, text, now)
     expect(byId).toHaveProperty('line', line)
+  })
+
+  // A summary of every line's conclusion asks for each line's newest note: one walk, the newest of each, then stop.
+  it('finds several lines\' newest notes in one walk, and says why for a line with none', async () => {
+    const list = vi.fn(async () => ({ artifacts: [meta(1), meta(2), meta(3)] }))
+    const text = vi.fn(async (path: string) => {
+      if (path.endsWith(meta(1).artifact_id)) return response('ci newest', '3-4-verify-release-ci')
+      if (path.endsWith(meta(2).artifact_id)) return response('cockpit', line)
+      return response('ci older', '3-4-verify-release-ci')
+    })
+    const got = await latestLineNotes(['3-4-verify-release-ci', line, '6-compute'], list, text, now)
+    expect(got.get('3-4-verify-release-ci')).toHaveProperty('text', 'ci newest')
+    expect(got.get(line)).toHaveProperty('text', 'cockpit')
+    expect(got.get('6-compute')).toEqual({ missing: `no note written for this line in the last ${NOTE_DAYS} days` })
+    expect(list).toHaveBeenCalledTimes(1)
   })
 
   it('picks the newest of two and stops reading bodies immediately', async () => {

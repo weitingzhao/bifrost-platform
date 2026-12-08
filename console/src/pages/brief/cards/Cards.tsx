@@ -1,11 +1,22 @@
 import type { ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { type CardChart, type CardSummary, type ChartPart, type Family, sizeOf } from './cardTypes'
+import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, sideText, sizeOf } from './cardTypes'
 import { type Columns, type Place, columnsAt, familyOf, layout } from './cardLayout'
 import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
 import { MergeGraph } from './MergeGraph'
+
+/** A line beside the number; one that names where it goes is a link (a conclusion's Interface line). */
+function SideLine({ s }: { s: CardSide }) {
+  return typeof s === 'string' ? <span>{s}</span> : <span><a href={s.href}>{s.text}</a></span>
+}
+
+/** The line's newest note under its card: its own words, dashed, marked LINE; whole on hover. */
+function LineNote({ n }: { n: CardSummary['lineNote'] }) {
+  if (!n) return null
+  return <p className="card-line-note" title={`${n.by}${n.at ? ` · ${n.at}` : ''}\n${n.text}`}><span className="card-src">line</span>{n.text}</p>
+}
 
 /*
  * The card faces every block's summary form uses (plan-page-story step 3, card standard 1-7; the widget standard,
@@ -476,7 +487,7 @@ function Hero({ c, tools }: { c: CardSummary; tools?: ReactNode }) {
       <div className="card-hero-top">
         <Big c={c} />
         <div className="card-hero-side">
-          {c.side?.map(s => <span key={s}>{s}</span>)}
+          {c.side?.map(s => <SideLine key={sideText(s)} s={s} />)}
           {c.filters?.length ? <nav className="card-filters" aria-label="Filters">{c.filters.map(f => <a key={f.label} href={f.href} {...(f.on ? { 'aria-current': 'true' as const } : {})}>{f.label}</a>)}</nav> : null}
           {c.beside ? <Chart chart={c.beside} /> : null}
           <Owed fields={c.owed} />
@@ -485,6 +496,7 @@ function Hero({ c, tools }: { c: CardSummary; tools?: ReactNode }) {
       </div>
       {c.table ? <Table t={c.table} opened={opened} toggle={toggle} /> : null}
       {c.lines?.length ? <div className="card-lines">{c.lines.map(l => <span key={l}>{l}</span>)}</div> : null}
+      <LineNote n={c.lineNote} />
       {flat || c.keyFirst ? null : body}
       {c.second ? (
         <div className="card-second">
@@ -545,10 +557,11 @@ function Medium({ c }: { c: CardSummary }) {
     <article ref={ref} className="card" data-size="m" data-card={c.id} {...openable} data-fit={c.fit ? '' : undefined} data-source={c.source} data-wide={c.wide ? '' : undefined} data-nochart={!beside && !c.chart ? '' : undefined}>
       <Head c={c} />
       <div className="card-m-body">
-        <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p>{c.side?.length ? <div className="card-m-side">{c.side.map(x => <span key={x}>{x}</span>)}</div> : null}<Owed fields={c.owed} /></div>
+        <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p>{c.side?.length ? <div className="card-m-side">{c.side.map(x => <SideLine key={sideText(x)} s={x} />)}</div> : null}<Owed fields={c.owed} /></div>
         <div className="card-m-chart">{beside ? <Exceptions c={c} /> : <Chart chart={c.chart} />}</div>
       </div>
       {beside ? null : <Exceptions c={c} />}
+      <LineNote n={c.lineNote} />
       <NotMeasured c={c} />
     </article>
   )

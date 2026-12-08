@@ -16,7 +16,8 @@ import type { PlanCardId } from './planCards'
 import { fetchHandedTasks, fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchAliveMap, fetchTeamIdle, fetchUnanswered } from '@/api/briefReads'
 import { readOf, useBriefSources } from './useBriefSources'
 import { LIVE_REFRESH_MS } from './liveActivity'
-import { type BriefNote, latestLineNote, readNotes, slottedNote, withSeat } from './briefNotes'
+import { type BriefNote, latestLineNote, latestLineNotes, readNotes, slottedNote, withSeat } from './briefNotes'
+import { conclusionLines } from './conclusionFormat'
 import { seatByThread } from './briefCells'
 import { reloadIfNewer } from './briefReload'
 import { readLineTasks } from './handedOut'
@@ -105,7 +106,7 @@ function CellText({ block, index, cell }: { block: BlockId; index: number; cell:
     return <span className="brief-share"><span className="brief-share-bar" style={{ width: `${Math.round(cell.share * 100)}%` }} /><span className="brief-share-text">{cell.text}</span></span>
   return (
     <>
-      <span data-tone={cell.tone}>{typeof text === 'string' ? <Breakable text={text} /> : text}</span>
+      <span data-tone={cell.tone}>{cell.href ? <a href={cell.href}>{typeof text === 'string' ? <Breakable text={text} /> : text}</a> : typeof text === 'string' ? <Breakable text={text} /> : text}</span>
       {cell.sub ? <span className="brief-cell-sub">{cell.sub}</span> : null}
     </>
   )
@@ -125,9 +126,54 @@ export function colAttrs(block: Block, i: number): { style?: CSSProperties } & {
   if (!c) return {}
   return {
     ...(c.width ? { 'data-w': '' } : {}), ...(c.narrow ? { 'data-wn': '' } : {}),
-    ...(c.wrap ? { 'data-wrap': c.wrap } : {}), ...(c.narrowWrap ? { 'data-wrap-n': c.narrowWrap } : {}), ...(c.clip ? { 'data-clip': c.clip } : {}),
+    ...(c.wrap ? { 'data-wrap': c.wrap } : {}), ...(c.narrowWrap ? { 'data-wrap-n': c.narrowWrap } : {}), ...(c.clip ? { 'data-clip': c.clip } : {}), ...(c.hideNarrow ? { 'data-hide-n': '' } : {}),
     ...(c.width || c.narrow ? { style: { ...(c.width ? { '--cw': c.width } : {}), ...(c.narrow ? { '--cwn': c.narrow } : {}) } as CSSProperties } : {}),
   }
+}
+
+/** A block's figures, row by row: a row's name once, then its numbers, each with what it counts. */
+function Figures({ figures }: { figures: NonNullable<Block['figures']> }) {
+  const groups: { name?: string; items: typeof figures }[] = []
+  for (const f of figures) {
+    const last = groups[groups.length - 1]
+    if (last && last.name === f.group) last.items.push(f)
+    else groups.push({ ...(f.group ? { name: f.group } : {}), items: [f] })
+  }
+  return (
+    <div className="brief-figure-rows">
+      {groups.map((g, gi) => (
+        <section key={g.name ?? gi} className="brief-figure-row" aria-label={g.name}>
+          {g.name ? <h3 className="brief-figure-head">{g.name}</h3> : null}
+          <dl className="brief-figures">
+            {g.items.map(f => {
+              const inner = <><dd data-tone={f.tone}>{f.value}</dd><dt>{f.label}</dt>{f.aside ? <dd className="brief-figure-aside">{f.aside}</dd> : null}</>
+              return <div key={f.label} className="brief-figure" {...(f.title ? { title: f.title } : {})}>{f.href ? <a href={f.href}>{inner}</a> : inner}</div>
+            })}
+          </dl>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/** A block's filters, run by run: a run's name once, then a pill each; the one the address keeps is filled. */
+function Filters({ filters }: { filters: NonNullable<Block['filters']> }) {
+  const runs: { name?: string; items: typeof filters }[] = []
+  for (const f of filters) {
+    const last = runs[runs.length - 1]
+    if (last && last.name === f.group) last.items.push(f)
+    else runs.push({ ...(f.group ? { name: f.group } : {}), items: [f] })
+  }
+  return (
+    <nav className="brief-filters" aria-label="Filters">
+      {runs.map((g, gi) => (
+        <span key={g.name ?? gi} className="brief-filter-run">
+          {g.name ? <span className="brief-filter-head">{g.name}</span> : null}
+          {g.items.map(f => <a key={f.href} href={f.href} {...(f.title ? { title: f.title } : {})} {...(f.on ? { 'aria-current': 'page' as const } : {})}>{f.label}</a>)}
+        </span>
+      ))}
+    </nav>
+  )
 }
 
 function BlockView({ block, days, named = true, fullHead }: { block: Block; days: number; /** false: the page head already says its name. */ named?: boolean; /** A plan block's full form head, above the plan's sections (they then draw no head of their own). */ fullHead?: ReactNode }) {
@@ -137,6 +183,8 @@ function BlockView({ block, days, named = true, fullHead }: { block: Block; days
       <h2 id={`brief-${block.id}`} {...(named ? {} : { className: 'brief-name-said' })}>{block.title}</h2>
       {/* A plan block's drawing says its lead in a bar; the lead stays for the text face. */}
       {block.lead && !block.plan ? <p className="brief-lead">{block.lead}</p> : null}
+      {block.figures?.length ? <Figures figures={block.figures} /> : null}
+      {block.filters?.length ? <Filters filters={block.filters} /> : null}
       {/* Why the asked view is not drawn, before the table it falls back to (STG walk 2026-12-04). */}
       {block.noView && block.notes?.[0] ? <p className="brief-source brief-view-note">{block.notes[0]}</p> : null}
       {block.rows.length === 0 && block.empty ? (
@@ -149,12 +197,18 @@ function BlockView({ block, days, named = true, fullHead }: { block: Block; days
         <DenseDataTable standard scrollX={false} stickyHeader={false}>
           <DenseTableHeader>
             <DenseTableHeadRow>
-              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block, i, c)} {...colAttrs(block, i)}>{c}{i === 1 && block.axis ? <span className="brief-cell-sub brief-axis">{block.axis}</span> : null}</DenseTableHead>)}
+              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block, i, c)} {...colAttrs(block, i)}>{/* The head cell passes no data attribute on, so a column left out on a phone is marked inside it (brief.css). */}{block.cols?.[i]?.hideNarrow ? <span data-head-hide-n="">{c}</span> : c}{i === 1 && block.axis ? <span className="brief-cell-sub brief-axis">{block.axis}</span> : null}</DenseTableHead>)}
             </DenseTableHeadRow>
           </DenseTableHeader>
           <DenseTableBody>
             {block.rows.map((row, r) => (
-              <DenseTableRow key={r}>
+              row[0]?.head ? (
+                <DenseTableRow key={r} className="brief-row-head">
+                  <DenseTableCell col="entity" colSpan={block.columns.length} {...(row[0].title ? { title: row[0].title } : {})}>
+                    {row[0].href ? <a href={row[0].href}>{row[0].text}</a> : <span>{row[0].text}</span>}{row[0].sub ? <span className="brief-row-head-sub">{row[0].sub}</span> : null}
+                  </DenseTableCell>
+                </DenseTableRow>
+              ) : <DenseTableRow key={r}>
                 {row.map((cell, i) => (
                   <DenseTableCell key={i} col={colOf(block, i, block.columns[i])} {...colAttrs(block, i)} {...(cell.title ? { title: cell.title } : {})} {...(cell.span ? { colSpan: cell.span } : {})}>
                     <CellText block={block.id} index={i} cell={cell} />
@@ -165,10 +219,11 @@ function BlockView({ block, days, named = true, fullHead }: { block: Block; days
           </DenseTableBody>
         </DenseDataTable>
       )}
-      {block.plan ? (
+      {block.plan || block.foldNotes ? (
         // A plan's method notes sit behind one fold under the drawing, not in the body (plan-page layout §三).
         <details className="brief-method"><summary>How it is measured · sources</summary>
           {block.notes?.map(n => <p key={n} className="brief-source">{n}</p>)}
+          {!block.plan && block.details?.length ? <RawErrors details={block.details} /> : null}
           <p className="brief-source">{block.source}</p>
         </details>
       ) : <>
@@ -198,6 +253,9 @@ export function BriefPage() {
   const noteIds = spec.notes.map(n => n.id)
   const lineNoteFor = spec.blocks.includes('line-plan') ? spec.line : null
   const lineNote = useQuery({ queryKey: ['brief', 'line-note', lineNoteFor], queryFn: ({ signal }) => latestLineNote(lineNoteFor as string, p => fetchArtifactList(p, signal), p => fetchArtifactText(p, signal)), enabled: lineNoteFor != null, staleTime: 60_000, retry: false, refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false })
+  // Each shown conclusion's line, its newest note under its card (conclusion format v1: the line's own words).
+  const noteLines = conclusionLines([...spec.blocks, ...(spec.cards ?? [])])
+  const conclusionNotes = useQuery({ queryKey: ['brief', 'conclusion-notes', noteLines.join(',')], queryFn: ({ signal }) => latestLineNotes(noteLines, p => fetchArtifactList(p, signal), p => fetchArtifactText(p, signal)), enabled: noteLines.length > 0, staleTime: 60_000, retry: false })
   const notes = useQuery({ queryKey: ['brief', 'notes', noteIds.join(',')], queryFn: ({ signal }) => readNotes(noteIds, p => fetchArtifactList(p, signal), p => fetchArtifactText(p, signal)), enabled: noteIds.length > 0, staleTime: 300_000, retry: false })
   const seats = reads.read('seats')
   const signers = seats?.ok ? seatByThread(seats.data) : null
@@ -242,6 +300,8 @@ export function BriefPage() {
   const sources: BriefSources | null = evaluation
     ? {
         ...reads.sources, evaluation,
+        // A note found late fills in on the next render; the cards never wait for one.
+        ...(conclusionNotes.data ? { conclusionNotes: new Map([...conclusionNotes.data].map(([l, n]) => [l, 'missing' in n ? n : withSeat(n, signers)])) } : {}),
         ...(plan.tasks && taskSession ? { teamIdle: readOf(teamIdle) ?? stillReading('the team'), unanswered: readOf(unanswered) ?? stillReading('the letters') } : {}),
         ...(slot >= 0 ? { lineNote: allNotes[slot] } : lineNoteFor != null && lineNote.data ? { lineNote: withSeat(lineNote.data, signers) } : lineNoteFor != null && lineNote.error ? { lineNote: { missing: `notes not read: ${String(lineNote.error)}` } } : {}),
         ...(plan.ledger != null ? { tasks: readOf({ ...tasks, data: tasks.isError ? undefined : tasks.data }) } : {}),
@@ -306,7 +366,7 @@ export function BriefPage() {
   }
 
   // A plan block uses the screen's width: two columns on a desktop (plan-page layout §二); other blocks stay one column.
-  const wide = (blocks?.some(b => b.plan) ?? false) || planCardsValue != null || spec.full.length > 0
+  const wide = (blocks?.some(b => b.plan || b.wide) ?? false) || planCardsValue != null || spec.full.length > 0
   const head = items ? headParts(spec, items, planCardsValue) : null
   const scopeWord = planView?.scope?.where ?? (planView?.goalShown ? planView.goalShown.id : 'Whole line')
   const fullHeadOf = (ids: PlanCardId[], order: string) => (

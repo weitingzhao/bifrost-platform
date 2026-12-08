@@ -7,7 +7,7 @@
 
 import { SERVICE_BLOCKS } from './servicesBlocks'
 import { LINE_BLOCKS } from './lineBlocks'
-import { CAPABILITY_BLOCKS } from './capabilityBlocks'
+import { CAPABILITY_BLOCKS, type CapabilityBlockId } from './capabilityBlocks'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
@@ -51,7 +51,7 @@ export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
 const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
-const isStationCard = (id: string): id is StationCardId | CiCardBlockId | CiReportBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId => (FOUNDATION_BLOCKS as readonly string[]).includes(id) || (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id) || (LAW_BLOCKS as readonly string[]).includes(id) || (CI_REPORT_BLOCKS as readonly string[]).includes(id) || (CI_CARD_BLOCKS as readonly string[]).includes(id) || (COMPUTE_BLOCKS as readonly string[]).includes(id) || (MAP_BLOCKS as readonly string[]).includes(id) || (MAIL_BLOCKS as readonly string[]).includes(id)
+const isStationCard = (id: string): id is StationCardId | CiCardBlockId | CiReportBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId | CapabilityBlockId => (FOUNDATION_BLOCKS as readonly string[]).includes(id) || (CAPABILITY_BLOCKS as readonly string[]).includes(id) || (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id) || (LAW_BLOCKS as readonly string[]).includes(id) || (CI_REPORT_BLOCKS as readonly string[]).includes(id) || (CI_CARD_BLOCKS as readonly string[]).includes(id) || (COMPUTE_BLOCKS as readonly string[]).includes(id) || (MAP_BLOCKS as readonly string[]).includes(id) || (MAIL_BLOCKS as readonly string[]).includes(id)
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
 export type CardBlockId = PlanCardId | StationCardId | OwedBlockId | AuditBlockId | LawBlockId | CiReportBlockId | CiCardBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId
 export const isCardBlock = (id: string): id is CardBlockId => isPlanCard(id) || isStationCard(id)

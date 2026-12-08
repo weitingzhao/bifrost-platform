@@ -77,7 +77,19 @@ export function slottedNote(spec: { blocks: readonly string[]; line: string | nu
 /** The latest note for a line, using the artifact list's newest-first order. Bound body reads independently of
  *  list pages: a page can contain many other lines' notes. A failed read must not pass an older note off as latest. */
 export async function latestLineNote(line: string, list: ListGet, text: TextGet, now = Date.now()): Promise<BriefNote | { missing: string }> {
+  return (await latestLineNotes([line], list, text, now)).get(line)!
+}
+
+/** The latest note of each line, in one walk down the list (a summary of every line's conclusion asks for nine: one
+ *  walk, not nine). The newest note of a line wins; a line none is found for says why. Body reads are capped at 20 for
+ *  one line and 20 more for each further line. */
+export async function latestLineNotes(lines: readonly string[], list: ListGet, text: TextGet, now = Date.now()): Promise<Map<string, BriefNote | { missing: string }>> {
+  const want = new Set(lines)
+  const out = new Map<string, BriefNote | { missing: string }>()
+  const rest = (why: string) => { for (const l of want) if (!out.has(l)) out.set(l, { missing: why }); return out }
+  if (want.size === 0) return out
   const since = new Date(now - NOTE_DAYS * 86_400_000).toISOString()
+  const cap = 20 * want.size
   let before = ''
   let reads = 0
   for (let page = 0; page < NOTE_PAGES; page++) {
@@ -85,27 +97,30 @@ export async function latestLineNote(line: string, list: ListGet, text: TextGet,
     try {
       body = await list(`${BASE}?${new URLSearchParams({ kind: 'brief', since, limit: '100', ...(before ? { before } : {}) })}`)
     } catch (e) {
-      return { missing: `notes not read: ${e instanceof Error ? e.message : String(e)}` }
+      return rest(`notes not read: ${e instanceof Error ? e.message : String(e)}`)
     }
     const o = (body ?? {}) as { artifacts?: NoteMeta[]; next?: string }
     for (const m of o.artifacts ?? []) {
       if (m.created_at && Date.parse(m.created_at) < Date.parse(since)) continue
       if (m.media_type && !m.media_type.startsWith(NOTE_MEDIA)) continue
-      if (reads === 20) return { missing: 'latest line note not found: cap of 20 body reads reached' }
+      if (reads === cap) return rest(`latest line note not found: cap of ${cap} body reads reached`)
       reads++
       try {
         const t = await text(`${BASE}/${m.artifact_id}`)
         const words = noteText(t.text)
-        if (words?.line === line) return storedNote(m, words)
+        if (words?.line && want.has(words.line) && !out.has(words.line)) {
+          out.set(words.line, storedNote(m, words))
+          if (out.size === want.size) return out
+        }
       } catch (e) {
-        return { missing: `note not read: ${e instanceof Error ? e.message : String(e)}` }
+        return rest(`note not read: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    if (!o.next) return { missing: `no note written for this line in the last ${NOTE_DAYS} days` }
-    if (reads === 20) return { missing: 'latest line note not found: cap of 20 body reads reached' }
+    if (!o.next) return rest(`no note written for this line in the last ${NOTE_DAYS} days`)
+    if (reads === cap) return rest(`latest line note not found: cap of ${cap} body reads reached`)
     before = o.next
   }
-  return { missing: `latest line note not found: cap of ${NOTE_PAGES} list pages reached` }
+  return rest(`latest line note not found: cap of ${NOTE_PAGES} list pages reached`)
 }
 
 /** The notes an address names, in its order: each with its words, author and time, or why it is not shown. */

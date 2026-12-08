@@ -15,7 +15,7 @@ import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
 import type { AliveMap } from './aliveBlocks'
-import type { Capabilities } from './capabilityBlocks'
+import type { Capabilities, CapRefs } from './capabilityBlocks'
 import type { BusObserve } from '../../domains/foundation/bus/busNerve'
 import type { BlockId } from './briefSpec'
 import type { CardSummary } from './cards/cardTypes'
@@ -118,6 +118,8 @@ export type BriefSources = {
   releaseWindow?: Read<ReleaseWindowResponse>
   /** The line's newest note (put_brief_note with line), shown on top of line-plan, or why none is. */
   lineNote?: BriefNote | { missing: string }
+  /** Each shown conclusion's line with its newest note, or why none is shown (conclusionLines). */
+  conclusionNotes?: ReadonlyMap<string, BriefNote | { missing: string }>
   /** The roster's seats with the thread that sits each (GET /api/v1/catalog/seats): a session named by its line. */
   seats?: Read<SeatEntry[]>
   /** The CI line's targets: its standards bound to a reading (ci-highlights and the CI page). */
@@ -137,6 +139,8 @@ export type BriefSources = {
   workforce?: Read<AliveMap>
   /** What each line opens, by the map (line-capabilities). */
   capabilities?: Read<Capabilities>
+  /** Who imports whom between the domains (line-capabilities, line=domains). */
+  capRefs?: Read<CapRefs>
   /** Two days of commits with their sessions, Work keys and where they reached (line-plan: activity and Recent). */
   lineage?: Read<Lineage>
   /** The line's tech debt from the register (line-plan's Debt). */
@@ -176,7 +180,10 @@ export function seatsOf(body: unknown): SeatEntry[] {
   return list.filter((s): s is SeatEntry => s != null && typeof (s as SeatEntry).seat === 'string')
 }
 
-export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The top of the bars' scale when the whole block shares one (counts); unset: the row's own largest. */ barsTop?: number; /** Days the readout judged too few to give a value (a row with too_few), drawn apart from a day with no record. */ barsFew?: boolean[]; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }
+export type Cell = { text: string; title?: string; /** Where the cell's text goes on a click (another block's address). */ href?: string; /** A heading row: its one cell spans the table and names the rows under it (a line's API routes, its MCP tools). */ head?: boolean; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The top of the bars' scale when the whole block shares one (counts); unset: the row's own largest. */ barsTop?: number; /** Days the readout judged too few to give a value (a row with too_few), drawn apart from a day with no record. */ barsFew?: boolean[]; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }
+/** One number over a block's table: the value as served, what it counts, and what lies behind it. */
+export type BlockFigure = { value: string; label: string; aside?: string; title?: string; tone?: 'up' | 'down' | 'muted'; href?: string; /** The row of figures it sits in, named once above them (Totals, Gaps). */ group?: string }
+
 export type Block = {
   id: BlockId
   title: string
@@ -188,6 +195,15 @@ export type Block = {
   lead?: string
   /** Where the numbers come from, one short line. */
   source: string
+  /** A row of numbers over the table, each as the read serves it (never summed here, widget contract 5): what the
+   *  reader looks at first (line-capabilities' three gaps). */
+  figures?: BlockFigure[]
+  /** Links that narrow the block to one of its parts (line-capabilities' lines); on: the one the address keeps. */
+  filters?: { label: string; href: string; on: boolean; /** Shown on hover (the seat id behind a line's name). */ title?: string; /** The run of filters it sits in, named once before them. */ group?: string }[]
+  /** The page draws this block wide (a table of many columns), not in the reading column. */
+  wide?: boolean
+  /** The notes sit behind one fold under the table ("How it is measured"); the text face keeps them whole. */
+  foldNotes?: boolean
   /** Why a cell says not measured or too few, one line each, so a phone (no hover) sees it too. */
   notes?: string[]
   /** The raw errors behind the notes or the empty line, as read: behind the i on the page, whole in the text face. */
@@ -214,7 +230,7 @@ export type Block = {
  *  inside a word only when one part is wider than the column, any anywhere, keep never inside a word (a domain whole),
  *  normal at spaces, nowrap on one line (narrowWrap: normal at 640px and under). clip: text drops the ellipsis, all
  *  lets the cell show whole. */
-export type ColSpec = { width?: string; narrow?: string; role?: 'text' | 'wrap'; wrap?: 'word' | 'any' | 'keep' | 'normal' | 'nowrap'; narrowWrap?: 'normal'; clip?: 'text' | 'all' }
+export type ColSpec = { width?: string; narrow?: string; role?: 'text' | 'wrap'; wrap?: 'word' | 'any' | 'keep' | 'normal' | 'nowrap'; narrowWrap?: 'normal'; clip?: 'text' | 'all'; /** Left out at 640px and under, where the table keeps only what answers its question. */ hideNarrow?: boolean }
 
 export const NOT_MEASURED = 'not measured'
 
