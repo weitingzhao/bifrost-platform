@@ -63,6 +63,22 @@ test('get_brief answers the page as a whole https address', () => {
   assert.equal(briefPageUrl('#brief', null, none), '#brief')
 })
 
+// 2026-12-08, ledger sdk-widget-shell/I2: an agent reads the brief's numbers as fields, not by parsing the text face;
+// the same reads give the same numbers in both.
+test('get_brief format=json gives the same blocks as fields', async () => {
+  const at = Date.parse('2026-12-04T19:00:00Z')
+  const data = JSON.parse(await briefText({ b: 'ci-runs,services-tools', format: 'json' }, fakeGet, at)) as {
+    head: string; page: string; blocks: { id: string; columns: string[]; rows: string[][]; source: string }[]
+  }
+  assert.match(data.head, /^Read Dec 4, 13:00 CT/)
+  assert.deepEqual(data.blocks.map(b => b.id), ['ci-runs', 'services-tools'])
+  const tools = data.blocks.find(b => b.id === 'services-tools')!
+  assert.deepEqual(tools.rows.find(r => r[0] === 'get_laws')?.[1], '12')
+  assert.ok(data.blocks.find(b => b.id === 'ci-runs')!.rows.flat().includes('90.0%'), 'the same reading as the text face')
+  assert.ok(tools.source.length > 0)
+  assert.equal(data.page, '#brief?b=ci-runs,services-tools')
+})
+
 test('get_brief assembles the Console blocks as text from platform reads', async () => {
   const text = await briefText({ b: 'ci-runs,services-tools' }, fakeGet, Date.parse('2026-12-04T19:00:00Z'))
   const lines = text.split('\n')

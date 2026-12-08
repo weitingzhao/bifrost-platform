@@ -14,7 +14,7 @@ export const GET_BRIEF_DESCRIPTION =
   'For your own work when you need the numbers (did your change help, debugging, deciding the next step) or for a "why" the blocks cannot answer; to answer a person\'s routine question, do not read this first: give them the page address and stop. The Console brief (#brief) as compact text, read now from the platform (read-only): the window said once, then per block its title, the line of what got worse than the window before, its columns once, its rows as "a | b | c" (the first 12, then how many are left), why a cell is not measured, and its source. The same blocks and numbers as the page, built by the same code; the last line, page:, is that page\'s whole address (https, this platform\'s own console): give a person that line as it is, never build one. For line-plan, part is a comma list of sections to keep, always in this order: rounds (the line\'s rounds of work, past, now and next, each with how many of all its items are fully on PROD and what it handed on; round=R<n> shows one past round\'s items by how they left it, round=next the candidates), tiles (tiles and bar), stages (items by release stage: how many have every commit on main, STG, PROD), rhythm (when each item\'s commits reached main, STG and PROD), needs-you, in-progress, recent (the last 24 hours on the line: commits, STG and PROD, task letters, ledger writes), not-started, candidates (open items in no round yet), done, handed-out, debt, decisions, changed; omit it for all. In b, note-<12 hex>@<section id> places a stored note just after that section of the preceding line-plan; a plain note-<id> stays between blocks. Notes beside omitted sections are omitted too. Name only the blocks you need in b; never pull raw readings instead. b is a comma list of blocks (default: all): services, services-current (has each session the current MCP code), services-reach (what landed on main and has not reached STG, PROD or the sessions: how many commits, how long), services-tools, services-skills, services-hooks, services-guard, services-can (what a domain may do itself, what needs a card), services-actions, services-outcomes, services-users, services-lines, services-gaps, lines-plan (every line\'s done share with its items by state, and the rollup over all lines), line-plan (one line\'s done share and ledger items with the state the platform computes from their Work trailers, grouped by state; each day\'s moves where the ledger serves them; in progress is split by the records into doing, waiting (on what, how long) and not moving, each item with who is on it, awake or asleep, and its newest sign: needs line=<seat id>, words=1 adds the line\'s own text per item), needs-owner (requests awaiting the Owner\'s decision and questions waiting for his answer, oldest first, by the line that asked: all lines, or one with line=<seat id>), line-alive (is each line working: awake or asleep with its last heartbeat, mail read and commit, unread mail, the item it is doing; all lines, or one with line=<seat id>), ci-highlights (the CI page\'s glance and what got worse, the same numbers as the page: "is anything wrong with CI"), ci-runs, ci-duration, ci-queue, ci-failures, ci-rhythm (per repository: STG and PROD releases in the window, how many main commits reached PROD and the median main→PROD time, how many are not on PROD yet, each beside the window before; by day in its notes), ci-merges (per repository: commits merged into main in the last 24 hours, commits still on open branches and how old the oldest is), brief-use (how much the brief is used: get_brief calls, and what no record measures yet: per block, as=text page, page views), line-capabilities (the whole system\'s structure from the map, to review it or to find what to fix: every line\'s API routes, MCP tools, actions, events and storage, with calls in the window, routes no one called and the MCP naming findings, and what is off the map; scope=domains gives one row per domain with the imports and events between domains, which ones no contract registers and which go against the layers (high cohesion, low coupling); scope=area-base, area-agent, area-sdk, area-govern or area-other one area; line=<seat id> one line item by item, each route with its calls and callers, each tool with its route and name marks; every row is kept). pipeline scopes the CI blocks (platform, infra, frontend...), domain scopes services-can and services-actions, days is the window (1 to 31, default 7). view draws the blocks another way: trend (one value per day, oldest first, from the per-day series of the readout: event-ledger readings only) or share (the part of the whole of each row, counts only); a block that cannot be drawn so keeps its table and its first note says view=<view>: why. "not measured" means no record (the note says which record is missing); "not read here" means this platform keeps no PROD record of it. preset names a run of blocks in their card form instead of b: preset=ci is the CI line\'s report (CI 你怎么样了, how is CI: what reached PROD and how fast against its target, releases each day against the window before, what got worse and what the CI line says of it, what is stuck, what waits on the Owner, the merges), each card one line with its exceptions under it; preset=plan with line, owed, verify, station likewise. For a person, write only what you already know (causes, what you did, advice), or nothing.'
 
 /** The address the arguments make (the page reads the same address); unknown parts are counted by the recipe parser. */
-export type BriefArgs = { preset?: string; b?: string; pipeline?: string; domain?: string; days?: number; view?: string; line?: string; scope?: string; round?: string; part?: string; words?: boolean }
+export type BriefArgs = { preset?: string; b?: string; pipeline?: string; domain?: string; days?: number; view?: string; line?: string; scope?: string; round?: string; part?: string; words?: boolean; /** json: the same blocks and cards as data (briefJson.ts), not text. */ format?: 'text' | 'json' }
 
 export function briefAddress(args: BriefArgs): string {
   const q = new URLSearchParams()
@@ -36,7 +36,10 @@ export function briefAddress(args: BriefArgs): string {
 type Spec = { blocks: string[] }
 type SpecModule = { parseBriefHash(hash: string): Spec }
 type GetText = (path: string) => Promise<{ media_type: string; text: string }>
-type TextModule = { briefTextFromPlatform(spec: Spec, get: (path: string) => Promise<unknown>, now?: number, getText?: GetText): Promise<string> }
+type TextModule = {
+  briefTextFromPlatform(spec: Spec, get: (path: string) => Promise<unknown>, now?: number, getText?: GetText): Promise<string>
+  briefJsonFromPlatform(spec: Spec, get: (path: string) => Promise<unknown>, now?: number, getText?: GetText): Promise<unknown>
+}
 
 /** Where the Console's brief modules are, from this file (mcp/platform/src → console/src/pages/brief). */
 export const BRIEF_MODULES = new URL('../../../console/src/pages/brief/', import.meta.url)
@@ -76,7 +79,7 @@ function briefModules(): Promise<SpecModule & TextModule> {
     const { tsImport } = await import('tsx/esm/api')
     const spec = (await tsImport(specUrl, import.meta.url)) as SpecModule
     const text = (await tsImport(textUrl, import.meta.url)) as TextModule
-    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform }
+    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform, briefJsonFromPlatform: text.briefJsonFromPlatform }
   })().catch((err) => {
     loaded = undefined
     throw err
@@ -92,11 +95,18 @@ export async function briefText(
   getViewed?: (path: string, view: string) => Promise<unknown>,
   git: Git = checkoutGit(),
 ): Promise<string> {
-  const { parseBriefHash, briefTextFromPlatform } = await briefModules()
+  const { parseBriefHash, briefTextFromPlatform, briefJsonFromPlatform } = await briefModules()
   const address = briefAddress(args)
   const spec = parseBriefHash(address)
-  // The one read that says this call viewed the brief as text, and which blocks (brief-use).
+  const json = args.format === 'json'
+  // The one read that says this call viewed the brief and which blocks (brief-use). json counts as the agent's face,
+  // format=text: the platform's view counter knows page and text only (api/internal/httpmetrics views.go).
   const health = (getViewed ? getViewed('/health', briefView(spec.blocks)) : get('/health')).catch(() => null)
+  if (json) {
+    const [data, h] = await Promise.all([briefJsonFromPlatform(spec, get, now, getText), health])
+    const drift = await briefCodeDrift(h, get, git)
+    return JSON.stringify({ ...(data as object), ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
+  }
   const [text, h] = await Promise.all([briefTextFromPlatform(spec, get, now, getText), health])
   const drift = await briefCodeDrift(h, get, git)
   return `${text}${drift ? `\n\n${drift}` : ''}\n\npage: ${briefPageUrl(address, h)}`

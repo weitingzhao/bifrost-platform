@@ -101,8 +101,9 @@ export function registerReadingsTools(reg: Reg): void {
       round: z.string().regex(/^(R[1-9][0-9]{0,4}|next)$/).optional().describe('line-plan: the round shown (R1), or next for the candidates; default the round going on'),
       part: z.string().regex(/^[a-z-]{1,40}(,[a-z-]{1,40}){0,19}$/).optional().describe('line-plan sections to keep, comma-separated: tiles, needs-you, in-progress, recent, not-started, done, handed-out, debt, decisions, changed; default all, standard order'),
       words: z.boolean().optional().describe('line-plan: add the line\'s own text per item'),
+      format: z.enum(['text', 'json']).optional().describe('text (default), or json: the same cards and blocks as fields (head, cards[], blocks[] with columns, rows, figures, notes, source; page)'),
     },
-    async ({ preset, b, pipeline, domain, days, view, line, scope, round, part, words }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}) }, platformGet, undefined, platformGetText, platformGetViewed) }] }),
+    async ({ preset, b, pipeline, domain, days, view, line, scope, round, part, words, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetText, platformGetViewed) }] }),
     { level: 'read', role: 'viewer', phase: 'Agent' },
   )
 

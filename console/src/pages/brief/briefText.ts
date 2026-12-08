@@ -15,6 +15,7 @@ import { CI_FLOW_READINGS, isCiPage } from './ciPage'
 import { type BriefNote, NOTE_CAVEAT, latestLineNote, latestLineNotes, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
 import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './briefReadList'
 import { CONCLUSION_FORMAT, conclusionLines } from './conclusionFormat'
+import { type BriefJson, briefJson } from './briefJson'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -311,6 +312,18 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 
 /** get_brief's whole answer: the recipe's blocks as the text face, read now from the platform. */
 export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
+  const r = await briefFromPlatform(spec, get, now, getText)
+  return briefText(spec, r.blocks, r.head, false, r.notes, r.serves)
+}
+
+/** get_brief format=json: the same blocks and cards as data (briefJson.ts). */
+export async function briefJsonFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<BriefJson> {
+  const r = await briefFromPlatform(spec, get, now, getText)
+  return briefJson(spec, r.blocks, r.head)
+}
+
+/** The recipe's blocks read now from the platform, with the head, the notes and what serves the page: both faces' input. */
+async function briefFromPlatform(spec: BriefSpec, get: PlatformGet, now: number, getText?: PlatformGetText): Promise<{ blocks: Block[]; head: string; notes: (BriefNote | null)[]; serves: HeadServes | null }> {
   const lineNoteFor = spec.blocks.includes('line-plan') ? spec.line : null
   const ciNoteFor = briefPlan(spec).ciNote
   const noteLines = conclusionLines([...spec.blocks, ...(spec.cards ?? [])])
@@ -329,7 +342,12 @@ export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, n
   const servesUse = plan.servesNames.length
     ? await readFromPlatform(evaluationRead(spec.days, plan.servesNames, false), get)
     : undefined
-  return briefText(spec, buildBlocks(spec, placed ? { ...sources, lineNote: placed } : sources), headLine(spec, evaluation, now), false, notes.map((n, j) => (j === slot ? null : n)), headServes(spec, sources.guardHints, servesUse))
+  return {
+    blocks: buildBlocks(spec, placed ? { ...sources, lineNote: placed } : sources),
+    head: headLine(spec, evaluation, now),
+    notes: notes.map((n, j) => (j === slot ? null : n)),
+    serves: headServes(spec, sources.guardHints, servesUse),
+  }
 }
 
 /** A platform GET of a body that is not JSON: its media type and text. */
