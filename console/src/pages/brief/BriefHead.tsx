@@ -97,7 +97,7 @@ export function BriefHead({ title, of, summary, scope, jumps, window, read, writ
         <HeadClock written={written ?? null} read={read ?? null} every={every ?? null} onRefresh={onRefresh} />
         {/* The source tags count the blocks by who wrote them; a board's summary strip already marks the line's own
             words (dashed), so the board leaves them out (Owner 12-07: what do 5 system and 1 line mean). */}
-        {text ? <a className="brief-as" href={text} title="The same view as an agent reads it (get_brief, as=text)">text</a> : null}
+        {text ? <span className="brief-as-switch" role="group" aria-label="View"><span className="brief-as" aria-current="page">Page</span><a className="brief-as" href={text} title="The same view as an agent reads it (get_brief, as=text)">Agent view</a></span> : null}
         {summary?.length ? null : tags?.map(t => <span key={t.label} className="brief-tag" {...(t.line ? { 'data-line': '' } : {})} title={t.title}>{t.label}</span>)}
         {/* Who is signed in, and the way in: a brief page has no Console shell, so signing in took a trip to the home
             page (Owner 12-06). The Console's own menu, so the token, role and sign-out are the shell's. */}

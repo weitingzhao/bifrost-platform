@@ -96,10 +96,14 @@
 .brief .brief-row-head .brief-row-head-sub { margin-left: 8px; font-weight: 400; font-size: 12px; color: var(--muted-foreground); }
 
 /* page ⇄ text: the same address for a person or an agent (task m_01M9A7DXAD). */
-.brief-as { font-size: 11.5px; font-weight: 600; color: var(--color-info); text-decoration: none; padding: 1px 7px; border-radius: 8px; border: 1px solid var(--table-rule); }
-.brief-as:hover { text-decoration: underline; }
+.brief-as-switch { display: inline-flex; flex: none; border: 1px solid var(--table-rule); border-radius: 8px; overflow: hidden; }
+.brief-as { font-size: 11.5px; font-weight: 600; color: var(--color-info); text-decoration: none; padding: 1px 8px; white-space: nowrap; }
+a.brief-as:hover { text-decoration: underline; }
+.brief-as[aria-current=page] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, transparent); }
 .brief-as-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 11.5px; color: var(--muted-foreground); }
-.brief-text { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; margin: 0; }
+/* The agent's text: monospace like the tool's answer, whole lines copyable, and wrapped so a phone never scrolls it
+   sideways (task m_01M979X5AQ). */
+.brief-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; line-height: 1.5; margin: 0; user-select: text; }
 
 /* A phone: every brief cell and heading may fold at a space, so a narrow column grows down rather than over its
    neighbour (design review 2026-12-04, 390px: "not read here" over "not measured", a signal over its count). */

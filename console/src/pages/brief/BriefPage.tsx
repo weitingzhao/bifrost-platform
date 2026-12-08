@@ -27,6 +27,7 @@ import { type BlockId, type BriefSpec, type CardId, briefHash, briefViewHeader, 
 import type { CardOpening } from './cards/Cards'
 import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
 import { headWhere, viewHref } from './headWhere'
+import { briefReadList } from './briefReadList'
 import { useBriefHead } from './useBriefHead'
 import { CI_LINE } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
@@ -311,7 +312,10 @@ export function BriefPage() {
     : null
   const denied = (['evaluation', 'mcpTools', 'actions', 'hooks'] as const).map(reads.query).some(q => q.isError && /\b40[13]\b|denied|token|sign/i.test(String(q.error)))
 
-  const sub = headLine(spec, ev.data, ev.dataUpdatedAt || undefined)
+  // When the page read, as get_brief says it: the newest answer of any of its reads, failed ones too (task m_01M979X5AQ:
+  // a page that reads no readings said no time where the agent's text did).
+  const answeredAt = Math.max(0, ...briefReadList(spec, plan).filter(r => r.on).map(r => { const q = reads.query(r.key); return Math.max(q.dataUpdatedAt, q.errorUpdatedAt) }))
+  const sub = headLine(spec, ev.data, ev.dataUpdatedAt || answeredAt || undefined)
   const built = waiting || !sources ? null : buildBlocks(spec, sources)
   // Cards (preset=plan, b=<block>@s): worked out from the line-plan block; its drawing stays only when the address shows it.
   // The cards are worked out as of the page's last read, so each card's time and countdown agree with the head's
@@ -344,7 +348,7 @@ export function BriefPage() {
     return (
       <main className="brief" data-testid="brief">
         {/* The agent's text keeps a way back to the page it was drawn from (task m_01M9A7DXAD). */}
-        <p className="brief-as-head" data-testid="brief-as-head"><a className="brief-as" href={viewHref(spec, 'page')} title="The same view drawn for a person">page</a><span>what an agent reads at this address</span></p>
+        <p className="brief-as-head" data-testid="brief-as-head"><span className="brief-as-switch" role="group" aria-label="View"><a className="brief-as" href={viewHref(spec, 'page')} title="The same view drawn for a person">Page</a><span className="brief-as" aria-current="page">Agent view</span></span><span>what get_brief as=text gives for this address</span></p>
         {built ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, built, sub, denied, noteList, headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined))}</pre> : <pre className="brief-text">reading the system…</pre>}
       </main>
     )
