@@ -90,6 +90,9 @@ type Capabilities struct {
 	// SliceProblems are the line_slices rows (or parts of them) this read
 	// could not use, each with why; empty when all were used.
 	SliceProblems []string `json:"slice_problems"`
+	// Standard is the structure standard, one number per row toward its
+	// target, with the best reached (standard.go); record only.
+	Standard []CapStandard `json:"standard"`
 	// DuplicateTools is the MCP tools more than one contract row names,
 	// "name (domain, domain)": a tool belongs to one domain once. Each
 	// line lists such a tool once.
@@ -249,6 +252,12 @@ type CapRouteKept struct {
 	Why   string `json:"why"`
 }
 
+// CapToolKept is a tool with the reason it is not flagged.
+type CapToolKept struct {
+	Tool string `json:"tool"`
+	Why  string `json:"why"`
+}
+
 // CapPrefix is one URL prefix and its contract routes per domain.
 type CapPrefix struct {
 	Prefix  string         `json:"prefix"`
@@ -336,6 +345,9 @@ type CapGaps struct {
 	// route though their contract does: routes the tools.json generator did
 	// not read from the tool's code (a shared helper), not tools without one.
 	RouteUnread CapNames `json:"route_unread"`
+	// NoRouteKept is the live tools whose tools.json entry says why they
+	// call no one route (no_route): judged, so not in NoRoute.
+	NoRouteKept []CapToolKept `json:"no_route_kept"`
 }
 
 type CapGapPair struct {
@@ -402,15 +414,21 @@ type capDomain struct {
 
 // capToolsDoc is the parts of main's api/internal/mcp/tools.json (written by
 // the MCP's gen:tools) this read takes: servers, tool routes, naming.
+// capToolEntry is one tools.json entry.
+type capToolEntry struct {
+	Name  string `json:"name"`
+	Route string `json:"route"`
+	// NoRoute says why a tool calls no one platform route (the MCP line's
+	// convention: route or no_route on every entry).
+	NoRoute string `json:"no_route,omitempty"`
+}
+
 type capToolsDoc struct {
 	Servers []struct {
 		Name  string   `json:"name"`
 		Tools []string `json:"tools"`
 	} `json:"servers"`
-	Tools []struct {
-		Name  string `json:"name"`
-		Route string `json:"route"`
-	} `json:"tools"`
+	Tools  []capToolEntry `json:"tools"`
 	Naming *struct {
 		Findings []CapFinding        `json:"findings"`
 		Outside  []CapOutside        `json:"outside"`
@@ -438,6 +456,9 @@ type capInputs struct {
 	Slices []CapSlice
 	// Blocks is the UI registry's blocks; nil: not kept.
 	Blocks []UIBlock
+	// Status is the status computed in the same round (the standard's
+	// shape and import rows); nil: those rows are not measured.
+	Status *Status
 }
 
 func buildCapabilities(in capInputs, now time.Time) Capabilities {
@@ -988,7 +1009,34 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	if !c.Measured {
 		c.Note = "no scanned table names its domains yet"
 	}
+	var naming *int
+	if in.Tools != nil && in.Tools.Naming != nil {
+		n := len(in.Tools.Naming.Findings)
+		naming = &n
+	}
+	c.Standard = standardRows(&c, toolRouteSplits(in.Domains, pathDomains), naming, in.Status)
 	return c
+}
+
+// toolRouteSplits is the contract MCP tools whose routes another domain's
+// contract names and theirs does not ("tool (domain) -> route (domains)"):
+// one capability read across two lines (S5). Never nil.
+func toolRouteSplits(domains []capDomain, pathDomains map[string][]string) []string {
+	out := []string{}
+	for _, d := range domains {
+		for _, cmd := range d.Contracts.Commands {
+			if cmd.Kind != "mcp_tool" {
+				continue
+			}
+			for _, r := range cmd.Routes {
+				if ds := pathDomains[r]; len(ds) > 0 && !slices.Contains(ds, d.ID) {
+					out = append(out, fmt.Sprintf("%s (%s) -> %s (%s)", cmd.Name, d.ID, r, strings.Join(ds, ", ")))
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // routesAbsentNote: why claimed_absent.routes is not measured.
@@ -1029,10 +1077,14 @@ func (c *Capabilities) gaps(in capInputs, contractTools map[string]bool, routeOf
 					}
 				}
 			}
-			inFile := map[string]bool{}
+			inFile, noRouteWhy := map[string]bool{}, map[string]string{}
 			for _, t := range in.Tools.Tools {
 				inFile[t.Name] = true
+				if t.NoRoute != "" {
+					noRouteWhy[t.Name] = t.NoRoute
+				}
 			}
+			c.Gaps.NoRouteKept = []CapToolKept{}
 			for name := range in.Live {
 				// A tool tools.json has no entry for (a server outside it,
 				// naming_outside) has a route nobody read, not none.
@@ -1040,11 +1092,14 @@ func (c *Capabilities) gaps(in capInputs, contractTools map[string]bool, routeOf
 				case !inFile[name] || routeOf[name] != "":
 				case contractRouted[name]:
 					c.Gaps.RouteUnread.Names = append(c.Gaps.RouteUnread.Names, name)
+				case noRouteWhy[name] != "":
+					c.Gaps.NoRouteKept = append(c.Gaps.NoRouteKept, CapToolKept{Tool: name, Why: noRouteWhy[name]})
 				default:
 					c.Gaps.NoRoute.Names = append(c.Gaps.NoRoute.Names, name)
 				}
 			}
 			sort.Strings(c.Gaps.NoRoute.Names)
+			sort.Slice(c.Gaps.NoRouteKept, func(i, j int) bool { return c.Gaps.NoRouteKept[i].Tool < c.Gaps.NoRouteKept[j].Tool })
 			c.Gaps.NoRoute.Count = len(c.Gaps.NoRoute.Names)
 			c.Gaps.NoRoute.Note = "live MCP tools whose tools.json entry names no route and whose contract names none; tools of servers tools.json does not cover (naming_outside) are left out"
 			sort.Strings(c.Gaps.RouteUnread.Names)
@@ -1124,7 +1179,8 @@ func (s *Scanner) keepMCPToolsJSON(t Tree) {
 
 // keepCapabilities computes the capabilities from the kept table, roster and
 // tools, the status's inventory and in's requests, and keeps them.
-func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, inventory []RepoCount) {
+func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Status) {
+	inventory := st.Inventory
 	k, ok := s.keptSections()
 	if !ok {
 		return
@@ -1184,7 +1240,9 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, invento
 			ci.OffFilesOK = true
 		}
 	}
+	ci.Status = st
 	c := buildCapabilities(ci, s.now())
+	s.keepStandardBest(c.Standard, c.At)
 	c.Commit = k.Commit
 	raw, err := json.Marshal(c)
 	if err != nil {

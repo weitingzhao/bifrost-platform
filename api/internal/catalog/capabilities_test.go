@@ -131,10 +131,7 @@ func TestCapabilitiesByLine(t *testing.T) {
 		t.Fatalf("tool entries: %+v", e)
 	}
 	in.Live["list_status"] = "platform"
-	tools.Tools = append(tools.Tools, struct {
-		Name  string `json:"name"`
-		Route string `json:"route"`
-	}{"list_status", "GET /api/v1/catalog/status"})
+	tools.Tools = append(tools.Tools, capToolEntry{Name: "list_status", Route: "GET /api/v1/catalog/status"})
 	tools.Naming.Findings = append(tools.Naming.Findings, CapFinding{Probe: "list_single", Tool: "list_status", Why: "status is one"})
 	if e := buildCapabilities(in, time.Unix(0, 0)).OffMap.ToolEntries; len(e) != 2 || e[1].Name != "list_status" || len(e[1].SuggestedDomains) != 1 || e[1].SuggestedDomains[0] != "foundation" || len(e[1].Findings) != 1 {
 		t.Fatalf("suggested by route: %+v", e)
@@ -155,17 +152,11 @@ func TestCapabilitiesByLine(t *testing.T) {
 	// a wildcard route of a tool the contracts claim is not an off-map route;
 	// the same wildcard called by an off-map tool still is
 	saved := tools.Tools
-	tools.Tools = append(slices.Clone(saved), struct {
-		Name  string `json:"name"`
-		Route string `json:"route"`
-	}{"bus_states", "GET /api/v1/*"})
+	tools.Tools = append(slices.Clone(saved), capToolEntry{Name: "bus_states", Route: "GET /api/v1/*"})
 	if r := buildCapabilities(in, time.Unix(0, 0)).OffMap.Routes; slices.Contains(r.Names, "/api/v1/*") {
 		t.Errorf("a claimed tool's wildcard is off the map: %+v", r.Names)
 	}
-	tools.Tools = append(tools.Tools, struct {
-		Name  string `json:"name"`
-		Route string `json:"route"`
-	}{"get_hidden2", "GET /api/v1/*"})
+	tools.Tools = append(tools.Tools, capToolEntry{Name: "get_hidden2", Route: "GET /api/v1/*"})
 	if r := buildCapabilities(in, time.Unix(0, 0)).OffMap.Routes; !slices.Contains(r.Names, "/api/v1/*") {
 		t.Errorf("an off-map tool's wildcard must stay off the map: %+v", r.Names)
 	}
