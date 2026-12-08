@@ -642,7 +642,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			for _, r := range routes {
 				want[r] = true
 			}
-			expr := fmt.Sprintf(`sum by (handler, status) (increase(http_requests_total{namespace=%q}[%dh]))`, ns, int(window.Hours()))
+			expr := catalog.RouteCallsExpr(ns, int(window.Hours()))
 			samples, err := prom(ctx, expr)
 			if err != nil {
 				return nil, err
