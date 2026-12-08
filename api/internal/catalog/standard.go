@@ -121,7 +121,30 @@ func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st 
 	// done"). Whether to recut a domain stays the Owner's; these only show it.
 	rows = append(rows, sharedDomainsRow(c), largestShareRow(st), ofN(row("S15", "URL prefixes whose contract routes sit in more than one domain",
 		count(c.Measured, len(c.PrefixSpread)), prefixWhy(c.PrefixSpread)), prefixCount(c), "URL prefixes under /api/v1/"))
+	rows = append(rows, noAboutRow(c))
 	return rows
+}
+
+// noAboutRow (S16): domains that have not written what they are (about).
+// Writing it is each domain's own (LAW-10 self description); the map only
+// counts (m_01M9BYB1SQ).
+func noAboutRow(c *Capabilities) CapStandard {
+	r := CapStandard{ID: "S16", Title: "domains that have not written what they are (about)"}
+	if c.Domains == nil {
+		r.Why = "the domain pages were not assembled this round"
+		return r
+	}
+	n, names := 0, []string{}
+	for _, d := range c.Domains {
+		if d.About == "" {
+			n++
+			names = append(names, d.ID)
+		}
+	}
+	all := len(c.Domains)
+	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &all, "domains"
+	r.Why = "domains[].about: " + joinWhy(names)
+	return r
 }
 
 // sharedDomainsRow (S13): domains more than one line sits; the ideal is one

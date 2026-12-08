@@ -63,6 +63,11 @@ type Capabilities struct {
 	Totals             CapTotals `json:"totals"`
 	Lines              []CapLine `json:"lines"`
 	DomainsWithoutLine []string  `json:"domains_without_line"`
+	// Domains is each domain's own account of its business (LAW-10 self
+	// description) and the lines that sit it, so one read shows domain ->
+	// meaning -> line (m_01M9BYB1SQ). Nil (null) when the domain pages were
+	// not assembled this round.
+	Domains []CapDomainSense `json:"domains"`
 	// PrefixSpread is the URL prefixes (the segment after /api/v1/) whose
 	// contract routes sit in more than one domain: a path that does not say
 	// its owner. Recorded only; no gate reads it.
@@ -146,6 +151,27 @@ type CapLine struct {
 	// them (source names where each was taken from).
 	Slices []CapSlice  `json:"slices"`
 	Gaps   CapLineGaps `json:"gaps"`
+	// Card is the business half of the seat's card as written
+	// (charters/cards/<seat>.yaml); nil when the seat has no card.
+	Card *CapCard `json:"card"`
+}
+
+// CapDomainSense is one domain's account of itself, as its page assembles it.
+type CapDomainSense struct {
+	ID    string `json:"id"`
+	Name  string `json:"name,omitempty"`
+	About string `json:"about"`
+	// TasksCount is how many things one comes to the domain for (its tasks).
+	TasksCount int `json:"tasks_count"`
+	// Self is whether the domain keeps its own self-description file.
+	Self  bool     `json:"self"`
+	Lines []string `json:"lines"`
+}
+
+// CapCard is what a seat's card promises the business, as written.
+type CapCard struct {
+	ForBusiness string `json:"for_business"`
+	Serves      string `json:"serves"`
 }
 
 // CapSlice is one row of the ownership table's line_slices: the part of a
@@ -379,7 +405,8 @@ type CapCount struct {
 
 // capDomain is the contract fields this read needs.
 type capDomain struct {
-	ID string `json:"id"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 	// Tier is the domain's layer (0 the base); S5 reads it.
 	Tier      int `json:"tier"`
 	Buildings []struct {
@@ -448,7 +475,11 @@ type capToolsDoc struct {
 // capInputs is what one computation reads; each nil or false is unmeasured.
 type capInputs struct {
 	Domains []capDomain
-	Seats   []Seat
+	// Senses is each domain's self account by id (nil: not assembled);
+	// Cards each seat's card by seat id (nil: the roster's cards not kept).
+	Senses map[string]CapDomainSense
+	Cards  map[string]CapCard
+	Seats  []Seat
 	// Live is the tools the MCP servers register (name -> server dir); nil: not kept.
 	Live map[string]string
 	// Tools is main's tools.json; nil: not kept.
@@ -764,6 +795,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		cl := CapLine{Seat: seat, Title: l.seat.Title, Domains: l.domains, Shared: map[string][]string{},
 			Routes: []CapRoute{}, Tools: []CapTool{}, Actions: []CapAction{}, Events: []CapEvent{}, Storage: []CapStorage{},
 			Slices: append([]CapSlice{}, lineSlices[seat]...)}
+		if card, ok := in.Cards[seat]; ok {
+			cl.Card = &card
+		}
 		cl.Counts.Tiers = map[string]int{}
 		if c.CallsMeasured {
 			cl.Probes.UnusedRoutes = []string{}
@@ -1014,6 +1048,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	}
 	c.gaps(in, contractTools, routeOf)
 	c.PrefixSpread = prefixSpread(in.Domains)
+	c.Domains = domainSenses(in, c.Lines)
 	if !c.Measured {
 		c.Note = "no scanned table names its domains yet"
 	}
@@ -1027,6 +1062,26 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	of := standardOf{ToolRoutes: len(toolRoutes), LiveTools: len(in.Live), ContractTools: len(contractTools), ContractItems: len(contractTools) + len(contractPaths)}
 	c.Standard = standardRows(&c, splits, naming, in.Status, of)
 	return c
+}
+
+// capCards reads the business half of each seat card the roster scan kept
+// (file <seat>.yaml); nil when no roster was kept.
+func (s *Scanner) capCards() map[string]CapCard {
+	raw, err := s.kept().Read(keptRosterRaw)
+	if err != nil || raw == nil {
+		return nil
+	}
+	var k rosterAsWritten
+	if json.Unmarshal(raw, &k) != nil {
+		return nil
+	}
+	out := map[string]CapCard{}
+	for file, v := range k.Cards {
+		m, _ := v.(map[string]any)
+		str := func(key string) string { x, _ := m[key].(string); return x }
+		out[strings.TrimSuffix(file, ".yaml")] = CapCard{ForBusiness: str("for_business"), Serves: str("serves")}
+	}
+	return out
 }
 
 // toolRouteSplits is the contract MCP tools whose routes another domain's
@@ -1213,6 +1268,16 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Sta
 		return
 	}
 	ci.Seats = s.seatsDoc().Seats
+	ci.Senses = map[string]CapDomainSense{}
+	for _, d := range ci.Domains {
+		if page, ok := s.assembleDomain(d.ID); ok {
+			ci.Senses[d.ID] = CapDomainSense{About: page.About, TasksCount: len(page.Tasks), Self: page.Self != nil}
+		}
+	}
+	if len(ci.Senses) == 0 {
+		ci.Senses = nil // no page assembled: S16 unknown, not every domain without about
+	}
+	ci.Cards = s.capCards()
 	if live, ok := s.liveMCPTools(); ok {
 		ci.Live = live
 	}
@@ -1340,6 +1405,29 @@ func prefixSpread(domains []capDomain) []CapPrefix {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Prefix < out[j].Prefix })
+	return out
+}
+
+// domainSenses lists every contract domain's self account in the table's
+// order, with the lines that sit it; nil when no page was assembled.
+func domainSenses(in capInputs, lines []CapLine) []CapDomainSense {
+	if in.Senses == nil {
+		return nil
+	}
+	seats := map[string][]string{}
+	for _, l := range lines {
+		for _, d := range l.Domains {
+			seats[d] = append(seats[d], l.Seat)
+		}
+	}
+	out := make([]CapDomainSense, 0, len(in.Domains))
+	for _, d := range in.Domains {
+		ds := in.Senses[d.ID]
+		ds.ID, ds.Name = d.ID, d.Name
+		ds.Lines = append([]string{}, seats[d.ID]...)
+		sort.Strings(ds.Lines)
+		out = append(out, ds)
+	}
 	return out
 }
 

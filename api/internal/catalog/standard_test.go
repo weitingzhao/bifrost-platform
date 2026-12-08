@@ -35,8 +35,41 @@ func TestStandardDistanceRows(t *testing.T) {
 	if r := row["S15"]; *r.Value != 1 || *r.Of != 2 {
 		t.Errorf("S15: %+v", r)
 	}
-	if r := standardRows(c, nil, nil, nil, standardOf{}); r[len(r)-2].Measured {
-		t.Errorf("S14 without a shape is unknown, not 0: %+v", r[len(r)-2])
+	byID := map[string]CapStandard{}
+	for _, r := range standardRows(c, nil, nil, nil, standardOf{}) {
+		byID[r.ID] = r
+	}
+	if byID["S14"].Measured || byID["S16"].Measured {
+		t.Errorf("without a shape or domain pages: unknown, not 0: %+v %+v", byID["S14"], byID["S16"])
+	}
+}
+
+// Test source: m_01M9BYB1SQ (the SDK map block: one read shows domain ->
+// meaning -> line -> the card's business promise; S16 counts the domains
+// with no about).
+func TestCapabilitiesDomainSensesAndCards(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[{"id":"foundation","name":"Foundation"},{"id":"delivery","name":"Delivery"}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	in := capInputs{Domains: domains,
+		Seats:  []Seat{{Seat: "0-2", Domain: "foundation", Kind: "owner"}, {Seat: "3-4", Domain: "delivery", Kind: "owner"}},
+		Senses: map[string]CapDomainSense{"delivery": {About: "ships", TasksCount: 2, Self: true}},
+		Cards:  map[string]CapCard{"0-2": {ForBusiness: "answers who owns X", Serves: "plan"}}}
+	c := buildCapabilities(in, time.Unix(0, 0))
+	if len(c.Domains) != 2 || c.Domains[0].ID != "foundation" || c.Domains[0].Name != "Foundation" || c.Domains[0].About != "" ||
+		c.Domains[1].About != "ships" || c.Domains[1].TasksCount != 2 || !c.Domains[1].Self || len(c.Domains[1].Lines) != 1 || c.Domains[1].Lines[0] != "3-4" {
+		t.Fatalf("domains: %+v", c.Domains)
+	}
+	for _, l := range c.Lines {
+		if (l.Seat == "0-2") != (l.Card != nil) {
+			t.Errorf("card of %s: %+v", l.Seat, l.Card)
+		}
+	}
+	for _, r := range c.Standard {
+		if r.ID == "S16" && (r.Value == nil || *r.Value != 1 || *r.Of != 2) {
+			t.Errorf("S16: %+v", r)
+		}
 	}
 }
 
@@ -75,8 +108,8 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 	for _, r := range c.Standard {
 		row[r.ID] = r
 	}
-	if len(c.Standard) != 14 {
-		t.Fatalf("fourteen rows (S8 is the block's, not structure): %d", len(c.Standard))
+	if len(c.Standard) != 15 {
+		t.Fatalf("fifteen rows (S8 is the block's, not structure): %d", len(c.Standard))
 	}
 	val := func(id string) int {
 		r := row[id]
