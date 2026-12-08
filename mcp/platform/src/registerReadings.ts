@@ -113,7 +113,7 @@ export function registerReadingsTools(reg: Reg): void {
     PUT_BRIEF_NOTE_DESCRIPTION,
     { text: z.string().min(1).max(4000).describe('The note, plain text'), days: z.number().int().min(1).max(31).optional().describe('The window the words are about (the address days), when they say better or worse'), line: z.string().regex(NOTE_LINE).optional().describe('The seat or line this note is for; lets its latest note be found without an id') },
     async ({ text, days, line }) => jsonResult(await putBriefNote(text, putArtifact, days, line)),
-    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/artifacts', phase: 'Agent' },
+    { level: 'routine', method: 'PUT', route: '/api/v1/agentrt/artifacts/{id}', phase: 'Agent' },
   )
 
   reg(

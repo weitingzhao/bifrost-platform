@@ -1063,16 +1063,16 @@
   {
    "name": "put_artifact",
    "level": "routine",
-   "method": "POST",
-   "route": "/api/v1/agentrt/artifacts",
+   "method": "PUT",
+   "route": "/api/v1/agentrt/artifacts/{id}",
    "role": null,
    "phase": "Agent"
   },
   {
    "name": "put_brief_note",
    "level": "routine",
-   "method": "POST",
-   "route": "/api/v1/agentrt/artifacts",
+   "method": "PUT",
+   "route": "/api/v1/agentrt/artifacts/{id}",
    "role": null,
    "phase": "Agent"
   },
@@ -1445,7 +1445,7 @@
    {
     "probe": "noun_route",
     "tool": "put_brief_note",
-    "why": "no word of the name is in its route /api/v1/agentrt/artifacts"
+    "why": "no word of the name is in its route /api/v1/agentrt/artifacts/{id}"
    }
   ],
   "kept_counts": {

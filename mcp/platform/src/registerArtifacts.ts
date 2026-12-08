@@ -15,7 +15,7 @@ export function registerArtifactTools(reg: Reg): void {
       media_type: z.string().optional().describe('Default text/markdown for content; for file, from its extension'),
     },
     async (input) => jsonResult(await putArtifact(input)),
-    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/artifacts', phase: 'Agent' },
+    { level: 'routine', method: 'PUT', route: '/api/v1/agentrt/artifacts/{id}', phase: 'Agent' },
   )
 
   reg(
