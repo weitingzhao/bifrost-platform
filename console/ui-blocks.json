@@ -66,6 +66,8 @@
         "plan-push-today",
         "plan-verifying",
         "plan-verify",
+        "plan-backlog",
+        "plan-scorecard",
         "plan-depends",
         "plan-candidates",
         "plan-handed-out",

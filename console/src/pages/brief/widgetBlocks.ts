@@ -24,7 +24,7 @@ export const WIDGET_STANDARD = [
   'how to add a block: console/src/pages/brief/ADDING-A-BLOCK.md (register, block file, wire, test, open four ways)',
   'checks: blockRegistry.test (every drawn block registered), widgetContract.test (families, faces open, no per-card CSS, conclusion format), registryReads.test (reads from code), briefSourcesPlan.test (text face reads what the page reads), widgetInventory.test (a probe: records sections outside the registry that grow; a ratchet needs the Owner, LAW-1.8)',
 ]
-const NOT_SERVED = ['the Trade frontend\'s widgets (bifrost-trade-frontend is not counted yet)']
+const NOT_SERVED = ['the Trade frontend\'s widgets on this page (this Console is built without bifrost-trade-frontend; the daily scan counts its <SectionPanel> panels as law_scan_ui_trade_widgets)']
 
 const enc = encodeURIComponent
 const HREF = '#brief?b=widget-inventory'
@@ -92,6 +92,7 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
   const figures: BlockFigure[] = [
     { value: String(blocks.length), label: 'blocks registered', aside: `${products.length} products · ${UI_PRESETS.length} presets`, title: products.map(p => `${p} ${blocks.filter(b => b.product === p).length}`).join(' · '), group: 'Registry' },
     { value: String(lines.length), label: 'lines keep blocks', group: 'Registry' },
+    { value: `${keeps}/${blocks.length + outsideN}`, label: 'of every widget drawn', aside: 'registered with every part', title: 'Brief spec 1a: have or lack counts every widget drawn; a section outside the registry lacks every part. The daily scan reports the outside ones as law_scan_ui_widgets_outside', ...(keeps < blocks.length + outsideN ? { tone: 'down' as const } : {}), group: 'Have' },
     { value: `${keeps}/${blocks.length}`, label: 'have every part', aside: 'S, a card, an ask, a line', ...(keeps < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
     { value: `${withCard}/${blocks.length}`, label: 'have a card (summary)', ...(withCard < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
     { value: `${said}/${keeps}`, label: 'asks from the Owner\'s words', aside: 'of those with every part; the rest guessed', ...(said < keeps ? { tone: 'down' as const } : {}), group: 'Good' },
@@ -113,7 +114,7 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
   const card: CardSummary = {
     id: 'widget-inventory', name: 'Widgets', scope: 'whole Console · as built', at: new Date(now).toISOString(), every: 'when built',
     main: { value: String(blocks.length + outsideN), unit: 'widgets', aside: `${blocks.length} registered · ${outsideN} outside` },
-    say: `${keeps} of ${blocks.length} registered have every part; ${outsideN} sections in ${outsideFiles} files no standard reaches`,
+    say: `${keeps} of ${blocks.length + outsideN} widgets drawn keep the standard (${keeps} of ${blocks.length} registered have every part); ${outsideN} sections in ${outsideFiles} files no standard reaches`,
     state: outsideN || keeps < blocks.length ? 'watch' : 'clear',
     exceptions, chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
     href: HREF, source: 'system', size: 'hero', notMeasured: NOT_SERVED,

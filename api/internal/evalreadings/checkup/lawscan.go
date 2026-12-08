@@ -31,7 +31,7 @@ const (
 // origin_scan, label_scan, clause_refs, residual_scan's words and
 // owner_law (its owner_law.drift); and the ZONE-2 counts of bifrost-platform
 // scripts/ui-blocks/scan.py.
-var LawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed"}
+var LawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_widgets_outside", "ui_trade_widgets"}
 
 // Limits of a law scan record.
 const (

@@ -1,4 +1,4 @@
-# Bifrost SDK · Brief 规范 v1.4（2026-12-08）
+# Bifrost SDK · Brief 规范 v1.5（2026-12-08）
 
 归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
 这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
@@ -85,6 +85,8 @@ agent 拼给人看时，按问题选最小的够用的那一种：
 | 被用上 | agent 遇到这类问题先读它，不去扫仓库（台账 I4 的找块命中率），这一条最终说明了价值 |
 
 两条账分开跟踪。widget-inventory 先列有无：每样原料缺几块，全齐的有几块。好坏单独成一组数。缺原料的积木，不进好坏的排名。
+
+**有无的分母是画出来的全部 widget，不只是登记过的（v1.5，sdk-widget-shell/R2）。** 没登记的 widget 标准够不着，算六样原料全缺。只在登记的里面算，会把「有无」算高：12-08 登记 93 块里 69 块原料齐全，可 Console 一共画了 242 块，守标准的其实是 69/242。widget-inventory 的 Have 组第一格就是这个数。每日扫描出两个读数：`law_scan_ui_widgets_outside`（Console 图外的 `<OpsSection>`，目标 0）、`law_scan_ui_trade_widgets`（Trade 前端的 `<SectionPanel>`，那边还没有块登记，全算图外）。
 
 **还没定，先跑一阵看：** 一条线要不要允许多块结论；分组之外，大厅还要不要再分一层。看到实际用的情况再改，不预先加层。
 
