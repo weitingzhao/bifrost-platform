@@ -21,8 +21,9 @@
 .card[data-fit] .card-ex li { grid-template-columns: 8px minmax(0, 1fr); row-gap: 1px; }
 .card[data-fit] .card-ex li a { white-space: normal; overflow-wrap: anywhere; }
 .card[data-fit] .card-ex li em { grid-column: 2; white-space: normal; overflow-wrap: anywhere; }
-.card[data-fit] .card-h { flex-wrap: wrap; row-gap: 0; }
 .card[data-fit] .card-nm, .card[data-fit] .card-scope { overflow: visible; }
+.card[data-fit] .card-h { flex-wrap: wrap; row-gap: 0; }
+.card[data-fit] .card-scope { flex: 0 1 auto; }
 .cards [data-s=you] { --c: var(--state-you); } .cards [data-s=idle] { --c: var(--state-idle); } .cards [data-s=waiting] { --c: var(--state-waiting); }
 .cards [data-s=doing] { --c: var(--state-doing); } .cards [data-s=todo] { --c: var(--state-todo); } .cards [data-s=done] { --c: var(--state-done); }
 .cards [data-s=grey-1] { --c: color-mix(in srgb, var(--foreground) 92%, transparent); }
@@ -42,10 +43,12 @@
 
 /* Head: name · scope ……… time ↻ every › */
 .card-h { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 11.5px; color: var(--muted-foreground); white-space: nowrap; }
-.card-nm { color: var(--foreground); font-weight: 650; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-.card-scope { overflow: hidden; text-overflow: ellipsis; }
-.card-t { margin-left: auto; color: var(--muted-foreground); }
-.card-hlink { margin-left: auto; color: var(--color-info, #6cb4ff); font-weight: 600; }
+/* The name keeps its width; the scope gives way first (it takes only the room left, basis 0), then the time (its whole
+   text is on hover). 12-audit on 10-cockpit/I20, task m_01M9A6EBDH: 'Con…', 'Push t…' at 390. */
+.card-nm { flex: none; max-width: 100%; color: var(--foreground); font-weight: 650; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.card-scope { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.card-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: auto; color: var(--muted-foreground); }
+.card-hlink { flex: none; margin-left: auto; color: var(--color-info, #6cb4ff); font-weight: 600; }
 .card-hlink:hover { text-decoration: underline; }
 .card-hlink + .card-t { margin-left: 8px; }
 /* The share beside a hero's unit (Delivered's 67%): as loud as the number reads, not the unit's grey. */

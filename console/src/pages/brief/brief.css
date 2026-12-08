@@ -555,7 +555,9 @@
 .brief-tile-main b { font-size: 20px; line-height: 1.1; font-weight: 650; color: var(--foreground); font-variant-numeric: tabular-nums; }
 .brief-tile-main b[data-tone=done] { color: var(--state-done); } .brief-tile-main b[data-tone=you] { color: var(--state-you); }
 .brief-tile-main b[data-tone=idle] { color: var(--state-idle); } .brief-tile-main b[data-tone=waiting] { color: var(--state-waiting); }
-.brief-tile-u { font-size: 11px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; }
+/* A unit that does not fit beside its number goes under it, whole ('38% deliv…' at 768, task m_01M9A6EBDH). */
+.brief-tile-main { flex-wrap: wrap; row-gap: 0; }
+.brief-tile-u { min-width: 0; font-size: 11px; color: var(--muted-foreground); white-space: normal; }
 .brief-tile-bar { display: flex; gap: 2px; height: 4px; margin-top: 2px; }
 .brief-tile-bar i { min-width: 3px; border-radius: 2px; background: var(--state-todo); }
 .brief-tile-bar i[data-s=you] { background: var(--state-you); } .brief-tile-bar i[data-s=idle] { background: var(--state-idle); }
