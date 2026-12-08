@@ -42,13 +42,14 @@ measured, not as zero.
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
 repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
 ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids, ui_block_lacks, ui_block_asks_guessed,
-ui_widgets_outside, ui_trade_widgets), each at
+ui_widgets_outside, ui_trade_widgets, ui_routes_no_block), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 s2_unregistered is printed here and sent as no record: the map reconciles class ui-block with the declarations
 (status.checks), so it is not a reading.
 """
 
 import argparse
+import collections
 import datetime
 import json
 import os
@@ -336,6 +337,30 @@ def drawn(root, tag):
     return out
 
 
+PARAM = re.compile(r'<[^>]+>|\{[^}]+\}')
+# Liveness probes answer the cluster, not a reader: no block is owed for them.
+PROBE_ROUTE = re.compile(r'/(health|healthz|readyz|livez)$')
+
+
+def route_key(path):
+    return PARAM.sub('*', path.split('?', 1)[0].rstrip('/'))
+
+
+def routes_no_block(ownership_path, registry):
+    """(path, line, ref) of every GET route in the domains' contracts that no registered block reads."""
+    text = read(ownership_path)
+    owned = json.loads(text)
+    read_by_blocks = {route_key(r) for b in registry['blocks'] for r in (b.get('reads') or [])}
+    out = []
+    for d in owned.get('domains', []):
+        for r in (d.get('contracts') or {}).get('request_response') or []:
+            if r.get('method') != 'GET' or PROBE_ROUTE.search(route_key(r['path'])) or route_key(r['path']) in read_by_blocks:
+                continue
+            m = re.search(r'"path":\s*"' + re.escape(r['path']) + '"', text)
+            out.append((ownership_path, line_of(text, m.start()) if m else 1, f"{d['id']}: GET {r['path']}"))
+    return out
+
+
 def git_root(path):
     if os.path.isfile(path):
         path = os.path.dirname(path)
@@ -370,8 +395,8 @@ def records(places_by_scan, now):
             if top is None:
                 continue
             repo = repo_name(top)
-            items = [{'file': os.path.relpath(p, top), 'line': n, 'clause': 'ZONE-2', 'kind': kind, 'ref': ref}
-                     for p, n, ref in places if os.path.abspath(p).startswith(top + os.sep)]
+            items = [{'file': os.path.relpath(os.path.realpath(p), os.path.realpath(top)), 'line': n, 'clause': 'ZONE-2', 'kind': kind, 'ref': ref}
+                     for p, n, ref in places if os.path.realpath(p).startswith(os.path.realpath(top) + os.sep)]
             out.append({'scan': scan, 'rule': RULE, 'repo': repo, 'commit': git_head(top), 'checked_at': now,
                         'count': len(items), 'records': items[:MAX_RECORDS], 'truncated': len(items) > MAX_RECORDS})
     return out
@@ -407,6 +432,8 @@ def main():
     lacking, guessed = block_parts(registry, registry_path)
     outside = drawn(console_src, 'OpsSection')
     trade = drawn(trade_src, 'SectionPanel') if has_trade else []
+    ownership_path = os.path.join(PLATFORM, 'config', 'domain-ownership.json')
+    unseen = routes_no_block(ownership_path, registry)
     has_seats = os.path.isfile(a.seats)
     seats = seat_ids(a.seats) if has_seats else set()
     hard_console = hardcoded_ids([console_src], seats)
@@ -429,6 +456,9 @@ def main():
         'block_asks_guessed': len(guessed),
         'widgets_outside': len(outside),
         'trade_widgets': len(trade) if has_trade else None,
+        'routes_no_block': len(unseen),
+        'routes_no_block_by_domain': dict(sorted(collections.Counter(r.split(':')[0] for _, _, r in unseen).items(),
+                                                 key=lambda kv: -kv[1])),
         'out_of_order': [r for _, _, r in order],
         'hardcoded_ids': {'console': len(hard_console) if has_seats else None,
                           'bifrost-ui': len(hard_ui) if has_seats and has_ui else None},
@@ -458,6 +488,7 @@ def main():
             'ui_block_asks_guessed': ('block-asks-guessed', guessed, [registry_path]),
             'ui_widgets_outside': ('widget-outside', outside, [console_src]),
             'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else []),
+            'ui_routes_no_block': ('route-no-block', unseen, [ownership_path]),
             'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else []),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:
@@ -479,6 +510,8 @@ def main():
         print(f'  {r}')
     print(f"widgets drawn outside the registry: console {out['widgets_outside']} (registered {out['registered']}), "
           f"trade frontend {out['trade_widgets'] if out['trade_widgets'] is not None else 'not measured'}")
+    print(f"GET routes no block reads: {out['routes_no_block']} "
+          f"({', '.join(f'{k} {v}' for k, v in out['routes_no_block_by_domain'].items())})")
     print(f"blocks with no layer (shows): {out['layer_unset']} of {out['registered']}")
     print(f"blocks drawn after a lower layer: {out['layer_order']}")
     for r in out['out_of_order']:
