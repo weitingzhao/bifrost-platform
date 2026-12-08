@@ -1,0 +1,129 @@
+# 怎么在框架里加块
+
+给五条汇报线（CI/CD、地图、计划、工坊、算力）。从 2026-12-07 起，**每条线自己写自己的块文件**；页面外壳、框架和
+widget 标准归 Widget 外壳线（席位见 `agent-config/charters/`，交接见共享笔记 `widget-shell-handover.md`）。
+
+标准原文：bifrost-ui `docs/VISUAL-LANGUAGE.md` 的 Widgets 一节（0.121.0 起）。这一页只讲在本仓库里怎么做。
+
+## 谁写哪里
+
+| 东西 | 归谁 | 文件 |
+|---|---|---|
+| 块的读数、算数（中位数、窗口、逾期……） | 业务线，在引擎或 API 侧 | `api/…`、`console/src/api/engine.ts` 背后的读 |
+| 块文件：把读到的数排成 `Block` 和 `CardSummary` | 业务线 | `console/src/pages/brief/<你的块>.ts`，一个模块一组块 |
+| 块的测试 | 业务线 | `console/src/pages/brief/__tests__/<你的块>.test.ts` |
+| 块在登记里的条目 | 业务线写条目，结构归外壳线 | `console/ui-blocks.json` 的 `blocks[]` |
+| 外框、尺寸档、断点、六色、卡片组件、样式表 | Widget 外壳线 | `cards/`、`brief.css`、`BriefPage.tsx`、`BriefHead.tsx` |
+| 取数编排、地址、文本版 | Widget 外壳线 | `briefSpec.ts`、`briefText.ts`、`briefCards.ts`、`briefModel.ts`、`briefCells.ts`、`api/briefReads.ts` |
+| 规范文字（尺寸表、场景、颜色） | ui-design | bifrost-ui `docs/VISUAL-LANGUAGE.md` |
+
+## 加一个块：五步
+
+### 1. 登记（`console/ui-blocks.json`）
+
+在 `blocks[]` 里加一条。必填：
+
+```json
+{
+  "id": "compute-queue",            // kebab-case，全登记唯一，前缀用你的产品
+  "product": "compute",
+  "kind": "block",
+  "families": ["S", "M", "XL"],     // 支持哪几档，必须有 S（检查守着）
+  "name": "Queue",
+  "answers": "一句英文：这块回答什么问题",
+  "ask": ["算力排队怎么样"],
+  "ask_source": "guessed",          // 从真实提问里抄的写 said
+  "url": "#brief?b=compute-queue",  // 单独打开它的地址
+  "owner": "<domain-ownership.json 的领域 id>",
+  "line": "<你的席位 id>",
+  "reads": ["/api/v1/…"]            // 和代码里真读的路径一字不差
+}
+```
+
+档怎么选（按格子，6 列栅格）：
+
+| 档 | 格 | 放得下 |
+|---|---|---|
+| S | 1×1 | 名字、大数、一行字或小条 |
+| M | 2×1 | 大数，旁边 ≤3 条例外或小图 |
+| L | 3×2 | 大数、图例、≤3 组行 |
+| XL | 6×2 | 整张表或整张图 |
+
+卡片高度固定，放不下的收进 `+N more` 或去单独打开的页面，不撑大卡片。
+
+块要进某个 summary 页（preset），在 `presets[]` 对应那条的 `blocks` 里加上 id；新开一页就加一条 preset。
+
+### 2. 块文件
+
+一个新文件，顶层声明它画哪些块：
+
+```ts
+import { defineBlocks } from './blockRegistry'
+defineBlocks('compute-queue')
+```
+
+这个文件只做一件事：**把已经算好的数排成块**。导出：
+
+- `COMPUTE_BLOCKS`：本文件的块 id 列表（`as const`）；
+- `isComputeBlock(id)`：类型守卫；
+- `computeBlock(id, spec, read)`：返回 `Block`（表格形，供 `as=page` 的全量和 `as=text`），并在 `card` 里带上
+  `CardSummary`（卡片形）。同一个函数产出这两样，页面和文本版就说同样的数。
+
+`CardSummary` 只填四格：`main`（大数和单位）、`say`（一句话）、`chart`（小图，从 `CardChart` 里挑形状）、
+`exceptions`/`groups`（行）。外框的东西（圆角、页头、问号、刷新时间、来源、空态、加载态、出错态）不要自己画。
+
+读不到时别拿 0 冒充：用 `briefCells.ts` 的 `NOT_MEASURED` / `NOT_READ_HERE` / `plainReason`，卡片 `state` 填
+`unmeasured`。
+
+### 3. 接进外壳（现在要碰的地方，外壳线会收拢）
+
+外壳还没收成「一处登记、两面共用」（标准第 3 条，外壳线第二轮的活）。在那之前，新块要在这几处各加一行，
+照 ci-rhythm 那次（731e27069）抄：
+
+1. `briefSpec.ts`：把 `COMPUTE_BLOCKS` 加进 `BLOCKS`。
+2. `briefModel.ts`：`READINGS_FOR` 加上它要的读数名；`buildBlocks` 的分派里加 `if (isComputeBlock(id)) return computeBlock(…)`。
+3. 读的是新源（不是 evaluation readings）时还要：
+   - `briefCells.ts` 的 `BriefSources` 加一个字段；
+   - `briefText.ts` 的 `briefPlan` 标记它、`readBriefSources` 读它（Agent 的 `as=text` / `get_brief` 走这里）；
+   - `api/briefReads.ts` 加 `fetchX`，`BriefPage.tsx` 加一个 `useQuery` 并进等待判断和 `sources`（页面走这里）；
+   - `__tests__/briefSourcesPlan.test.ts` 的 `FEEDS` 加一行。**漏了这行，页面有数、文本版说 not read**
+     （12-06 事故）。
+
+这几处是外壳线的文件：照上面加一行可以直接改；要改结构（加参数、换编排方式）先给外壳线写信。
+
+### 4. 测试
+
+- 你的块：喂一份假读数，断言 `Block` 的行和 `card` 的四格。
+- 跑 `cd console && npx vitest run src/pages/brief`，以下几个会自动替你查：
+  - `widgetContract.test.ts`：每块有 `families` 且含 S；样式表里没有只给一张卡的规则；
+  - `blockRegistry.test.ts`：`defineBlocks` 的 id 和登记对得上；
+  - `briefSourcesPlan.test.ts`：登记里的每个地址，文本版都读了它标记的源。
+- `get_brief` 的文本版：`cd mcp/platform && node --import tsx --test src/briefTool.test.ts`。块文件里的运行时
+  import 用相对路径，不用 `@/`（见本目录 `README.md`）。
+
+### 5. 打开看
+
+- `#brief?b=compute-queue`：单独打开（XL 或整页）；
+- `#brief?b=compute-queue@s`：S 卡；
+- `#brief?preset=<你的页>`：在 summary 里；
+- `#brief?b=compute-queue&as=text`：Agent 看到的文字。
+
+四个都对才算加完。
+
+## 不许做的（检查或评审会拦）
+
+1. **样式表里写只给自己这张卡的规则**：选择器里出现块 id、`[data-block=…]`、`[data-id=…]` 带值，
+   `widgetContract.test.ts` 直接失败。需要新样式就给外壳线写信，加成框架的通用能力，所有卡都能用。
+   旧的这类规则记在 `__tests__/widgetCssBaseline.json`，只降不升；你删掉一条就把基线里那条也删掉。
+2. **在块文件里算数**：中位数、前一窗口、逾期判断、正则解析英文 status、`measured_by` 抄写——这些在引擎或
+   API 里算好再给块（ZONE-2、LAW-8）。块文件只挑、排、说。
+3. **一个函数画所有档**：每档一个小函数，吃同一份装配好的数据。页面那么大的函数按档拆开。
+4. **在块里写断点**：宽度断点只在框架里一处（6/4/2 列）。
+5. **手抄登记**：`reads`、`url` 要和代码里一字不差；外壳线会把它们改成从代码生成或测试对照，在那之前抄错就是漂移。
+6. **不声明 S**：大厅和 summary 顶部的瓦片都读 S，没有 S 的块进不了这两处。
+
+## 找谁
+
+- 外框、档、地址、文本版、检查报错看不懂：Widget 外壳线。
+- 读数从哪来、引擎读法：UI 引擎线。
+- 规范本身（尺寸、颜色、场景）要改：ui-design。

@@ -1,5 +1,7 @@
 # brief
 
+Adding a block (a widget) for your line: [ADDING-A-BLOCK.md](ADDING-A-BLOCK.md).
+
 The Console's `#brief` page, and also the code behind the MCP tool `get_brief`:
 `mcp/platform` loads these modules with `tsx`. That loader does not know the
 Console's `@/` alias.
