@@ -84,6 +84,19 @@ func pipelineSeenBody(p PipelineRun) map[string]any {
 			b[k] = v
 		}
 	}
+	if p.Kind == "ci" {
+		// What the run tested, as the evidence ledger reads it (evidence.go
+		// RunEvidence: no api-scope result is full), and the modules it ran:
+		// the delivery strip's full_ci stage reads them (deliveryview).
+		scope := p.Scope
+		if scope == "" {
+			scope = "full"
+		}
+		b["scope"] = scope
+		if p.RunModules != "" {
+			b["run_modules"] = p.RunModules
+		}
+	}
 	if p.Kind == "ci" && p.Branched {
 		b["batch"] = p.Batch
 	}

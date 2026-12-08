@@ -24,7 +24,14 @@ func landRun(run, outcome, landed, refusalID string, start time.Time) deliveryvi
 
 func ciRun(run, result string, start time.Time) deliveryview.Run {
 	return deliveryview.Run{Run: run, Pipeline: "bifrost-ci-platform", Kind: "ci", Result: result, Revision: commitAsked,
-		CreatedAt: start, StartedAt: start, CompletedAt: start.Add(5 * time.Minute)}
+		CreatedAt: start, StartedAt: start, CompletedAt: start.Add(5 * time.Minute), Scope: "incremental"}
+}
+
+// fullRun is main's full CI run of the commit.
+func fullRun(run, result string, start time.Time) deliveryview.Run {
+	r := ciRun(run, result, start)
+	r.Scope = "full"
+	return r
 }
 
 func deliveryRun(run, pipeline, revision string, start time.Time) deliveryview.Run {
@@ -51,10 +58,11 @@ func TestFoldCommitDeliveryTheWholeWay(t *testing.T) {
 	at := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
 	ci := ciRun("ci-platform-a", "Succeeded", at)
 	land := landRun("bifrost-land-a", "landed", commitAsked, "", at.Add(6*time.Minute))
+	full := fullRun("ci-platform-main", "Succeeded", at.Add(9*time.Minute))
 	stg := deliveryRun("bifrost-deliver-platform-9", "bifrost-deliver-platform", "2b2b", at.Add(20*time.Minute))
 	prod := deliveryRun("bifrost-deliver-platform-prod-1", "bifrost-deliver-platform-prod", commitAsked, at.Add(60*time.Minute))
 	st, warnings := commitStages(t, deliveryview.CommitDelivery{Repo: "bifrost-platform", Commit: commitAsked,
-		Runs: []deliveryview.Run{ci, land, stg, prod},
+		Runs: []deliveryview.Run{ci, land, full, stg, prod},
 		Reach: reach(true,
 			deliveryview.Placement{Deliverable: "platform-stg", Has: true, Running: "3c3c", Run: "bifrost-deliver-platform-11", Brought: stg.Run},
 			deliveryview.Placement{Deliverable: "platform-prod", Prod: true, Has: true, Running: commitAsked, Run: prod.Run, Brought: prod.Run})})
@@ -74,6 +82,9 @@ func TestFoldCommitDeliveryTheWholeWay(t *testing.T) {
 	}
 	if s := st[onMain]; !s.EnteredAt.Equal(land.CompletedAt) || s.Source != "pipeline_seen" {
 		t.Errorf("on main %+v", s)
+	}
+	if s := st[deliveryview.StageFullCI]; !s.EnteredAt.Equal(full.StartedAt) || !s.LeftAt.Equal(full.CompletedAt) {
+		t.Errorf("full ci %+v; want main's full run, not the landing's", s)
 	}
 	if s := st[deliveryview.StageSTG]; !s.EnteredAt.Equal(stg.StartedAt) || !s.LeftAt.Equal(stg.CompletedAt) {
 		t.Errorf("stg %+v; want the delivery that brought it", s)
@@ -178,5 +189,66 @@ func TestFoldCommitDeliveryUnknownIsSaid(t *testing.T) {
 	joined := strings.Join(warnings, "\n")
 	if !strings.Contains(joined, "landed on main as 4d4d by bifrost-land-a") || !strings.Contains(joined, "the delivery that brought it is not kept") {
 		t.Errorf("warnings %v", warnings)
+	}
+}
+
+// full_ci is the run PROD is judged on: main's full run, or a run of the
+// commit that ran every module (question:296); a landing run that ran some
+// modules is not it. It runs beside the STG delivery, so it stays current
+// while STG is done and does not hold the stages after it. Runs recorded
+// before pipeline_seen kept their scope leave it unknown.
+//
+// I63(d) 2026-12-08：get_delivery 的进度条加完整 CI 这一步
+func TestFoldCommitDeliveryFullCI(t *testing.T) {
+	at := time.Date(2026, 12, 8, 6, 0, 0, 0, time.UTC)
+	ci := ciRun("ci-platform-a", "Succeeded", at)
+	land := landRun("bifrost-land-a", "landed", commitAsked, "", at.Add(6*time.Minute))
+	stg := deliveryRun("bifrost-deliver-platform-9", "bifrost-deliver-platform", commitAsked, at.Add(9*time.Minute))
+	onSTG := deliveryview.Placement{Deliverable: "platform-stg", Has: true, Running: commitAsked, Run: stg.Run, Brought: stg.Run}
+	notProd := deliveryview.Placement{Deliverable: "platform-prod", Prod: true, Running: "0000", Run: "bifrost-deliver-platform-prod-1"}
+	running := fullRun("ci-platform-main", "", at.Add(9*time.Minute))
+	running.CompletedAt = time.Time{}
+
+	st, _ := commitStages(t, deliveryview.CommitDelivery{Repo: "bifrost-platform", Commit: commitAsked,
+		Runs: []deliveryview.Run{ci, land, running, stg}, Reach: reach(true, onSTG, notProd)})
+	if s := st[deliveryview.StageFullCI]; s.State != deliveryview.StageCurrent || !s.EnteredAt.Equal(running.StartedAt) || s.WaitsOn != "full CI" {
+		t.Errorf("full ci running beside STG %+v", s)
+	}
+	if s := st[deliveryview.StageSTG]; s.State != deliveryview.StageDone {
+		t.Errorf("stg %+v", s)
+	}
+	if s := st[deliveryview.StageProdRelease]; s.State != deliveryview.StageCurrent {
+		t.Errorf("prod %+v; full ci does not hold it", s)
+	}
+
+	every := ci
+	every.RunModules = "*"
+	st, _ = commitStages(t, deliveryview.CommitDelivery{Repo: "bifrost-platform", Commit: commitAsked,
+		Runs: []deliveryview.Run{every, land, stg}, Reach: reach(true, onSTG, notProd)})
+	if s := st[deliveryview.StageFullCI]; s.State != deliveryview.StageDone || !s.LeftAt.Equal(every.CompletedAt) {
+		t.Errorf("a run of every module %+v; want it counted", s)
+	}
+
+	red := fullRun("ci-platform-red", "Failed", at.Add(9*time.Minute))
+	st, _ = commitStages(t, deliveryview.CommitDelivery{Repo: "bifrost-platform", Commit: commitAsked,
+		Runs: []deliveryview.Run{ci, land, red, stg}, Reach: reach(true, onSTG, notProd)})
+	if s := st[deliveryview.StageFullCI]; s.State != deliveryview.StageCurrent || s.Reason != "full CI failed: ci-platform-red" {
+		t.Errorf("full ci red %+v", s)
+	}
+
+	old := ci
+	old.Scope = ""
+	st, _ = commitStages(t, deliveryview.CommitDelivery{Repo: "bifrost-platform", Commit: commitAsked,
+		Runs: []deliveryview.Run{old, land, stg}, Reach: reach(true, onSTG, notProd)})
+	if s := st[deliveryview.StageFullCI]; s.State != deliveryview.StageUnknown || !strings.Contains(s.Reason, "before their scope was kept") {
+		t.Errorf("old records %+v", s)
+	}
+
+	// Landed as another commit: the full run is that commit's.
+	elsewhere := landRun("bifrost-land-b", "landed", "4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d", "", at.Add(6*time.Minute))
+	st, _ = commitStages(t, deliveryview.CommitDelivery{Repo: "bifrost-platform", Commit: commitAsked,
+		Runs: []deliveryview.Run{ci, elsewhere}, Reach: reach(false)})
+	if s := st[deliveryview.StageFullCI]; s.State != deliveryview.StageUnknown || !strings.Contains(s.Reason, "landed on main as 4d4d") {
+		t.Errorf("landed elsewhere %+v", s)
 	}
 }

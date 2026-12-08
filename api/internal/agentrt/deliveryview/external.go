@@ -11,12 +11,50 @@ type Run struct {
 	// landed, landed-not-as-tested or refused; the commit it put on main; the
 	// admission refusal it matched; the refusal's text.
 	Outcome, LandedCommit, RefusalID, Refusal string
+	// Scope and RunModules are a CI run's: what it tested (full,
+	// incremental, unknown; "" when it was recorded before pipeline_seen
+	// kept it) and the modules it ran ("*" every one).
+	Scope, RunModules string
+}
+
+// fullCI is what the commit's CI runs that the PROD release counts say: a
+// run of scope full, or one that ran every module (evidence.EveryModule, the
+// strict reader since question:296). why is the reason the stage is unknown:
+// the runs were not read, or every CI run of the commit was recorded before
+// its scope was kept; "" otherwise.
+func fullCI(runs []Run, commit string) (f externalRuns, why string) {
+	if runs == nil {
+		return f, "the recorded pipeline runs were not read"
+	}
+	seen, kept := false, false
+	for _, r := range runs {
+		if r.Kind != "ci" || r.Revision != commit {
+			continue
+		}
+		seen, kept = true, kept || r.Scope != ""
+		if r.Scope == "full" || r.RunModules == "*" {
+			f.add(r)
+		}
+	}
+	if seen && !kept {
+		why = "the CI runs of this commit were recorded before their scope was kept"
+	}
+	return f, why
+}
+
+// fullCIStage fills the full_ci stage s from f.
+func fullCIStage(s *DeliveryStage, f externalRuns) bool {
+	s.EnteredAt, s.LeftAt, s.WaitsOn, s.Source = f.started, f.green, "full CI", "pipeline_seen"
+	if f.green.IsZero() && f.failed != "" {
+		s.Reason = "full CI failed: " + f.failed
+	}
+	return !f.green.IsZero()
 }
 
 // External delivery: the delivery stages of a commit that no landing
 // operation or attempt names and an external work named (the commit_shas of
 // a heartbeat or of its submitted event; a work's commits are every one any
-// of its events named). The stages are the same seven. What the runtime
+// of its events named). The stages are the same eight. What the runtime
 // records of such a commit is the pipeline runs naming it as their revision
 // (pipeline_seen) and the current PROD release; the merge into main happens
 // in Gitea and is not recorded, so owner_wait and on_main are unknown, with
@@ -65,7 +103,7 @@ func (f *externalRuns) add(r Run) {
 	}
 }
 
-// FoldExternalDelivery gives the seven stages of in's commit, in order. It is
+// FoldExternalDelivery gives the eight stages of in's commit, in order. It is
 // pure. A run counts only when its revision is exactly the commit: a later
 // revision that carries the change is not recognised.
 func FoldExternalDelivery(in ExternalDelivery) []DeliveryStage {
@@ -110,15 +148,17 @@ func FoldExternalDelivery(in ExternalDelivery) []DeliveryStage {
 		}
 	}
 	run(1, ci, "CI", "CI failed")
-	run(4, stg, "STG release", "STG delivery failed")
-	run(5, prod, "PROD release", "PROD delivery failed")
-	q := &st[6]
+	full, fullWhy := fullCI(in.Runs, in.Commit)
+	reached[4], unknown[4] = fullCIStage(&st[4], full), fullWhy
+	run(5, stg, "STG release", "STG delivery failed")
+	run(6, prod, "PROD release", "PROD delivery failed")
+	q := &st[7]
 	q.EnteredAt, q.Source = prod.green, "pipeline_seen"
-	reached[6] = !prod.green.IsZero()
+	reached[7] = !prod.green.IsZero()
 
 	switch {
 	case in.Runs == nil:
-		for _, i := range []int{1, 4, 5, 6} {
+		for _, i := range []int{1, 5, 6, 7} {
 			unknown[i] = "the recorded pipeline runs were not read"
 		}
 	case ci.started.IsZero() && ci.green.IsZero() && ci.failed == "":
@@ -129,7 +169,7 @@ func FoldExternalDelivery(in ExternalDelivery) []DeliveryStage {
 		if in.Repo == "" {
 			why = "the repository of this commit is unknown"
 		}
-		for _, i := range []int{4, 5, 6} {
+		for _, i := range []int{5, 6, 7} {
 			unknown[i] = why
 		}
 	}
@@ -140,26 +180,33 @@ func FoldExternalDelivery(in ExternalDelivery) []DeliveryStage {
 	// recorded at the workers' next pass after it ends, within a minute): what PROD runs now tells waiting from
 	// unknown. Waiting is said only when that was read: the current release
 	// is another commit, or the workloads do not run this commit's build.
-	if p := in.Production; in.Runs != nil && in.Repo == externalDeliveryRepo && reached[4] && prod == (externalRuns{}) {
+	if p := in.Production; in.Runs != nil && in.Repo == externalDeliveryRepo && reached[5] && prod == (externalRuns{}) {
 		switch {
 		case p == nil:
-			unknown[5] = "the current PROD release was not read"
+			unknown[6] = "the current PROD release was not read"
 		case p.Reason == "", p.NotCommit == in.Commit:
 		default:
-			unknown[5] = "what PROD runs now is unknown: " + p.Reason
+			unknown[6] = "what PROD runs now is unknown: " + p.Reason
 		}
-		unknown[6] = unknown[5]
+		unknown[7] = unknown[6]
 	}
 
 	// The current PROD release, validated against live workloads, names this
 	// commit: on PROD even when its run is not recorded yet.
-	if p := in.Production; p != nil && !reached[6] && p.Reason == "" && p.Commit == in.Commit &&
+	if p := in.Production; p != nil && !reached[7] && p.Reason == "" && p.Commit == in.Commit &&
 		!p.StartedAt.IsZero() && !p.CompletedAt.IsZero() && !p.CompletedAt.Before(p.StartedAt) {
-		r := &st[5]
+		r := &st[6]
 		r.EnteredAt, r.LeftAt, r.Source, r.Reason = p.StartedAt, p.CompletedAt, "release_record", ""
 		q.EnteredAt, q.Source = p.CompletedAt, "release_record"
-		reached[5], reached[6] = true, true
-		unknown[5], unknown[6] = "", ""
+		reached[6], reached[7] = true, true
+		unknown[6], unknown[7] = "", ""
+	}
+
+	// full_ci with no CI run of the commit recorded, while an environment
+	// already runs it (a Trade commit whose runs are no longer kept): unknown,
+	// not a stage the walk waits on.
+	if !reached[4] && unknown[4] == "" && st[4].EnteredAt.IsZero() && st[4].Reason == "" && (reached[5] || reached[6]) {
+		unknown[4] = "no full CI run of this commit is recorded"
 	}
 
 	// handed_in ends when the next stage with a time begins.
@@ -181,6 +228,14 @@ func FoldExternalDelivery(in ExternalDelivery) []DeliveryStage {
 			x.State, x.WaitsOn = StageDone, ""
 		case unknown[i] != "":
 			*x = DeliveryStage{Stage: x.Stage, State: StageUnknown, Reason: unknown[i]}
+		case i == 4:
+			// full_ci runs beside the STG delivery: it is current once its
+			// CI passed and does not hold the stages after it.
+			if !reached[1] {
+				*x = DeliveryStage{Stage: x.Stage, State: StageNotReached}
+			} else {
+				x.State = StageCurrent
+			}
 		case current:
 			*x = DeliveryStage{Stage: x.Stage, State: StageNotReached}
 		default:

@@ -18,6 +18,10 @@ type Run struct {
 	// Outcome, LandedCommit, RefusalID and Refusal are a bifrost-land run's
 	// results.
 	Outcome, LandedCommit, RefusalID, Refusal string
+	// Scope and RunModules are a CI run's: what it tested (full,
+	// incremental, unknown; "" when recorded before pipeline_seen kept it)
+	// and the modules it ran ("*" every one).
+	Scope, RunModules string
 }
 
 // latestRuns is the latest record of each recorded run the condition (%s,
@@ -84,6 +88,8 @@ func readRuns(ctx context.Context, tx pgx.Tx, query string, args ...any) ([]Run,
 			Run, Pipeline, Kind, Result, Repo, Revision, Outcome string
 			LandedCommit                                         string    `json:"landed_commit"`
 			RefusalID                                            string    `json:"refusal_id"`
+			Scope                                                string    `json:"scope"`
+			RunModules                                           string    `json:"run_modules"`
 			Refusal                                              string    `json:"refusal"`
 			CreatedAt                                            time.Time `json:"created_at"`
 			StartedAt                                            time.Time `json:"started_at"`
@@ -98,7 +104,8 @@ func readRuns(ctx context.Context, tx pgx.Tx, query string, args ...any) ([]Run,
 		}
 		out = append(out, Run{Run: b.Run, Pipeline: b.Pipeline, Kind: b.Kind, Result: b.Result, Repo: b.Repo, Revision: b.Revision,
 			CreatedAt: b.CreatedAt, StartedAt: b.StartedAt, CompletedAt: b.CompletedAt,
-			Outcome: b.Outcome, LandedCommit: b.LandedCommit, RefusalID: b.RefusalID, Refusal: b.Refusal})
+			Outcome: b.Outcome, LandedCommit: b.LandedCommit, RefusalID: b.RefusalID, Refusal: b.Refusal,
+			Scope: b.Scope, RunModules: b.RunModules})
 	}
 	return out, rows.Err()
 }

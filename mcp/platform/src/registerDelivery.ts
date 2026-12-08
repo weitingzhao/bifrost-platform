@@ -116,7 +116,7 @@ export function registerDeliveryTools(reg: Reg): void {
 
   reg(
     'get_delivery',
-    'Read the delivery progress strip of one change (handed in → CI → on main → STG → PROD). Name exactly one of commit or task. ' +
+    'Read the delivery progress strip of one change (handed in → CI → on main → full CI beside STG → PROD; full_ci is the run the PROD release is judged on). Name exactly one of commit or task. ' +
       'A commit no work named is answered only with repo (its repository, e.g. bifrost-trade-api) and the full 40-character SHA: its stages are then read from its recorded CI and landing runs, main on Gitea, and what each environment runs (release records). ' +
       'Without repo such a commit is 404. Returns the server body: {schema, commit, task_id, attempt_id, plan_node_id, repo, operation, stages: [{stage, state, entered_at, left_at, actor, actor_role, waits_on, reason, source}], warnings, as_of}; warnings say which stages could not be read. Read-only.',
     {

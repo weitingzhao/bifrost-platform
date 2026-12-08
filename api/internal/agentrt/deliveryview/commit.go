@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Commit delivery: the seven stages of any commit of a named repository that
+// Commit delivery: the eight stages of any commit of a named repository that
 // no work named. They come from what the platform reads of it, each from its
 // own source:
 //
@@ -14,6 +14,7 @@ import (
 //     it is or that landed it;
 //   - on_main: whether main's history has it (Gitea), and when a recorded
 //     landing put it there;
+//   - full_ci: its recorded CI runs that the PROD release counts (fullCI);
 //   - stg, prod_release, on_prod: what each environment runs (the release
 //     records, the workloads' images, or the delivery runs of
 //     deliverables.yaml: headrelease.ReachOf), with the times of the
@@ -128,7 +129,7 @@ func shortCommit(c string) string {
 	return c
 }
 
-// FoldCommitDelivery gives the seven stages of in's commit, in order, and the
+// FoldCommitDelivery gives the eight stages of in's commit, in order, and the
 // warnings the answer carries. It is pure.
 func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 	st := make([]DeliveryStage, len(DeliveryStageOrder))
@@ -210,6 +211,14 @@ func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 		}
 	}
 
+	// full_ci: a ready/ commit landed as another is that commit's to run.
+	if land.elsewhere != "" && land.elsewhere != in.Commit {
+		unknown[4] = "landed on main as " + land.elsewhere + "; its full CI is that commit's"
+	} else {
+		full, why := fullCI(in.Runs, in.Commit)
+		reached[4], unknown[4] = fullCIStage(&st[4], full), why
+	}
+
 	// stg, prod_release, on_prod: what each environment runs.
 	env := func(prod bool) (Placement, bool, string) {
 		name := "STG"
@@ -258,9 +267,9 @@ func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 		return Run{}, "", false
 	}
 	for _, prod := range []bool{false, true} {
-		i, name := 4, "STG"
+		i, name := 5, "STG"
 		if prod {
-			i, name = 5, "PROD"
+			i, name = 6, "PROD"
 		}
 		s := &st[i]
 		s.WaitsOn = name + " release"
@@ -279,10 +288,17 @@ func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 			s.Reason = name + " delivery failed: " + p.Failed
 		}
 	}
-	q := &st[6]
-	reached[6], unknown[6] = reached[5], unknown[5]
-	if reached[6] && st[5].Source != "" {
-		q.EnteredAt, q.Source = st[5].LeftAt, st[5].Source
+	q := &st[7]
+	reached[7], unknown[7] = reached[6], unknown[6]
+	if reached[7] && st[6].Source != "" {
+		q.EnteredAt, q.Source = st[6].LeftAt, st[6].Source
+	}
+
+	// full_ci with no CI run of the commit recorded, while an environment
+	// already runs it (a Trade commit whose runs are no longer kept): unknown,
+	// not a stage the walk waits on.
+	if !reached[4] && unknown[4] == "" && st[4].EnteredAt.IsZero() && st[4].Reason == "" && (reached[5] || reached[6]) {
+		unknown[4] = "no full CI run of this commit is recorded"
 	}
 
 	// handed_in ends when the next stage with a time begins.
@@ -304,6 +320,14 @@ func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 			x.State, x.WaitsOn, x.Reason = StageDone, "", ""
 		case unknown[i] != "":
 			*x = DeliveryStage{Stage: x.Stage, State: StageUnknown, Reason: unknown[i]}
+		case i == 4:
+			// full_ci runs beside the STG delivery: it is current once its
+			// CI passed and does not hold the stages after it.
+			if !reached[1] {
+				*x = DeliveryStage{Stage: x.Stage, State: StageNotReached}
+			} else {
+				x.State = StageCurrent
+			}
 		case current:
 			*x = DeliveryStage{Stage: x.Stage, State: StageNotReached}
 		default:

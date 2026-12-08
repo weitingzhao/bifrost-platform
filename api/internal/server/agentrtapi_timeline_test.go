@@ -74,7 +74,7 @@ func TestDeliveryRouteCurrentEvidenceIsServerSupplied(t *testing.T) {
 	}
 }
 
-// Any commit of a named repository is answered: the seven stages from its
+// Any commit of a named repository is answered: the eight stages from its
 // recorded runs and the server's reach of main and the environments; without
 // the reach wired, those stages are unknown and say so.
 //
@@ -100,7 +100,7 @@ func TestDeliveryRouteAnswersAnyCommitOfARepository(t *testing.T) {
 		st := x.(map[string]any)
 		states[st["stage"].(string)] = st["state"].(string)
 	}
-	if states["on_main"] != "done" || states["stg"] != "done" || states["prod_release"] != "unknown" || len(states) != 7 {
+	if states["on_main"] != "done" || states["stg"] != "done" || states["prod_release"] != "unknown" || len(states) != 8 {
 		t.Errorf("states %v", states)
 	}
 	unwired := server(t, pool)

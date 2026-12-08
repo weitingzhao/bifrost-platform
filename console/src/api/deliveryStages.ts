@@ -3,7 +3,7 @@ import { responseThroughEngine } from './engineGroupRead'
 
 /**
  * GET /api/v1/agentrt/delivery?commit= (store/delivery_read.go, store/deliverystages.go, store/delivery_external.go): the
- * seven delivery stages of a commit an external work handed in, each with when it was entered and left. Closed like planSnapshotSchema.ts: a key Go does not write, a stage or state
+ * eight delivery stages of a commit an external work handed in, each with when it was entered and left. Closed like planSnapshotSchema.ts: a key Go does not write, a stage or state
  * it does not name, or the stages out of Go's order refuse the whole answer. Optional means omitted by Go.
  */
 type Parser<T> = (value: unknown, path: string) => T
@@ -20,8 +20,8 @@ const object = <S extends Record<string, Parser<unknown>>>(shape: S): Parser<{ [
 }
 const timestamp: Parser<string> = (v, p) => { const s = str(v, p); return Number.isFinite(Date.parse(s)) ? s : invalid(p) }
 
-/** store.DeliveryStageOrder: the seven stages, always all and in this order. */
-const DELIVERY_ORDER = ['handed_in', 'landing_ci', 'owner_wait', 'on_main', 'stg', 'prod_release', 'on_prod'] as const
+/** deliveryview.DeliveryStageOrder: the eight stages, always all and in this order (full_ci runs beside stg). */
+const DELIVERY_ORDER = ['handed_in', 'landing_ci', 'owner_wait', 'on_main', 'full_ci', 'stg', 'prod_release', 'on_prod'] as const
 const stage = object({
   stage: one(...DELIVERY_ORDER), state: one('done', 'current', 'not_reached', 'unknown'),
   entered_at: optional(timestamp), left_at: optional(timestamp), actor: optional(str), actor_role: optional(one('executor', 'approver', 'pusher', 'releaser')),

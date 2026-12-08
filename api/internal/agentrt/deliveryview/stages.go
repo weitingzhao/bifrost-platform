@@ -7,19 +7,22 @@ import "time"
 // fills them from recorded pipeline runs; what the platform does not record
 // is unknown with a reason, never inferred.
 
-// The seven stages, always in this order.
+// The eight stages, always in this order. full_ci is the run of the commit
+// the PROD release is judged on (evidence.LedgerCIStrict): it runs beside the
+// STG delivery, so it may still be current when stg is done.
 const (
 	StageHandedIn    = "handed_in"
 	StageLandingCI   = "landing_ci"
 	StageOwnerWait   = "owner_wait"
 	StageOnMain      = "on_main"
+	StageFullCI      = "full_ci"
 	StageSTG         = "stg"
 	StageProdRelease = "prod_release"
 	StageOnProd      = "on_prod"
 )
 
 // DeliveryStageOrder is the stages a delivery answer carries, in order.
-var DeliveryStageOrder = []string{StageHandedIn, StageLandingCI, StageOwnerWait, StageOnMain, StageSTG, StageProdRelease, StageOnProd}
+var DeliveryStageOrder = []string{StageHandedIn, StageLandingCI, StageOwnerWait, StageOnMain, StageFullCI, StageSTG, StageProdRelease, StageOnProd}
 
 // A stage's state.
 const (

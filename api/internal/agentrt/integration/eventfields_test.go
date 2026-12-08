@@ -100,6 +100,7 @@ func TestEventFieldValues(t *testing.T) {
 		{"pipeline_seen", "result", "Succeeded", "success"},
 		{"pipeline_seen", "reason", "Completed", "two words"},
 		{"pipeline_seen", "failed_tasks", "agentrt-schema,rollout", "reason:Failed"},
+		{"pipeline_seen", "scope", "incremental", "partial"},
 		{"question_seen", "answered_at", "2026-10-19T11:40:00Z", "now"},
 		{"owner_wait_closed", "outcome", "dropped", "skipped"},
 		{"ci_seen", "commit", "42bb2c9672b94b1178797d062df0e72dd789f200", "42bb2c9"},
