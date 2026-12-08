@@ -24,7 +24,7 @@ import { isCiPage } from './ciPage'
 import { CI_LINE, ciTargetsOf } from './ciGlance'
 import type { BriefSources, Evaluation, Read, ServicesManifest, SessionManifest } from './briefModel'
 import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
-import { OBSERVE_HOURS, busObserveOf, busObservePath } from './mailBlocks'
+import { MAILBOXES_PATH, OBSERVE_HOURS, busObserveOf, busObservePath, mailboxesOf } from './mailBlocks'
 import { MAP_REPO, mapIndexOf, mapIndexPath, mapPoolOf, mapPoolPath, mapStatusOf, mapStatusPath } from './mapBlocks'
 import { FOUNDATION_ACCEPTANCE_PATH, foundationAcceptanceOf, foundationStatusOf, foundationStatusPath } from './foundationBlocks'
 import type { BriefSpec } from './briefSpec'
@@ -321,6 +321,11 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     entry<'busObserve'>({
       key: 'busObserve', on: plan.busObserve, label: 'bus observe', path: busObservePath(), engine: { group: 'bus', name: 'observe', params: { hours: String(OBSERVE_HOURS) } },
       parse: busObserveOf, page: { key: ['brief', 'bus-observe'], staleTime: 60_000, retry: false },
+    }),
+    // Every mailbox's backlog: read from the platform by both faces (no engine read serves it yet).
+    entry<'mailboxes'>({
+      key: 'mailboxes', on: plan.mailboxes, label: 'mailboxes', path: MAILBOXES_PATH,
+      parse: mailboxesOf, page: { key: ['brief', 'mailboxes'], staleTime: 60_000, retry: false },
     }),
     // The compute line's conclusion: the same read and cache as the Infrastructure page's Compute readings.
     entry<'computeReadings'>({

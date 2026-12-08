@@ -77,6 +77,8 @@ export type BriefPlan = {
   scanPlaces: boolean
   /** The bus's picture of the team at work (mail-*, bus-traffic). */
   busObserve: boolean
+  /** Every mailbox's unread letters (mail-backlog, bus-conclusion). */
+  mailboxes: boolean
   /** The map's workforce (line-alive; mail-backlog's unread letters; mail-asks's seat names). */
   workforce: boolean
   /** The ledger's all-lines read (lines-plan). */
@@ -129,7 +131,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     debtAll: owed && spec.line == null,
     scanPlaces: needs(b, 'owed-list') && (spec.of == null || spec.of === 'scan'),
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan', 'ci-needs-owner'),
-    busObserve: needs(b, 'bus-conclusion', 'mail-backlog', 'mail-asks', 'bus-traffic'),
+    busObserve: needs(b, 'bus-conclusion', 'mail-asks', 'bus-traffic'),
+    mailboxes: needs(b, 'bus-conclusion', 'mail-backlog'),
     workforce: needs(b, 'line-alive', 'bus-conclusion', 'mail-backlog', 'mail-asks', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     foundationStatus: needs(b, 'foundation-conclusion', 'foundation-walls'),
     foundationAcceptance: needs(b, 'foundation-conclusion'),

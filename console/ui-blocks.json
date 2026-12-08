@@ -3162,16 +3162,18 @@
       "line": "8-2-comm-desk",
       "reads": [
         "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/mailboxes",
         "/api/v1/bus/observe",
         "/api/v1/catalog/capabilities",
         "/api/v1/catalog/workforce"
       ],
       "summary": {
-        "main": "unread letters across the roster's mailboxes (the map's workforce)",
+        "main": "unread letters in every mailbox, off the roster too (the platform's mailbox totals)",
         "say": "when the oldest unread letter arrived, and whose it is",
         "state": "watch with a letter unread, unmeasured when the workforce is not read, clear otherwise",
         "exceptions": "the three mailboxes whose oldest letter waited longest, each to its row in mail-backlog",
         "reads": [
+          "/api/v1/agentrt/mailboxes",
           "/api/v1/catalog/workforce",
           "/api/v1/bus/observe",
           "/api/v1/catalog/capabilities"
@@ -3201,17 +3203,17 @@
       "owner": "coordination",
       "line": "8-2-comm-desk",
       "reads": [
-        "/api/v1/bus/observe",
+        "/api/v1/agentrt/mailboxes",
         "/api/v1/catalog/workforce"
       ],
       "summary": {
-        "main": "unread letters across the roster's mailboxes",
+        "main": "unread letters in every mailbox, off the roster too (GET /api/v1/agentrt/mailboxes totals)",
         "say": "when the oldest unread letter arrived, and whose it is",
         "state": "watch with a letter unread, clear otherwise",
         "exceptions": "the three mailboxes whose oldest letter waited longest",
         "reads": [
-          "/api/v1/catalog/workforce",
-          "/api/v1/bus/observe"
+          "/api/v1/agentrt/mailboxes",
+          "/api/v1/catalog/workforce"
         ],
         "chart": "none",
         "size": "s"

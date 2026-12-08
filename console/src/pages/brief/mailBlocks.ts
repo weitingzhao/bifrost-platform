@@ -4,10 +4,11 @@
  * (mail-asks), and is the bus carrying events anyone hears (bus-traffic). bus-conclusion is the line's conclusion in the
  * conclusion format v1 (ADDING-A-BLOCK.md): the unread letters as its number, the Interface line first under it.
  *
- * Two reads: the map's workforce (each seat's unread letters and the oldest one, all time) and the bus's picture of
- * the team at work (GET /api/v1/bus/observe, letters of the last 7 days, events of the last hour and day). No letter's
+ * Three reads: every mailbox's unread letters (GET /api/v1/agentrt/mailboxes, all time, summed by the platform), the
+ * map's workforce (which seats a thread sits, awake or not) and the bus's picture of the team at work (GET
+ * /api/v1/bus/observe: the asks of the last 7 days, events of the last hour and day). No letter's
  * text or summary is read. The block adds only plain sums of one read's rows (a thread that sits several seats counts
- * once). Receivers the roster does not name are listed apart, from the 7-day read; what the platform does not record is
+ * once). Mailboxes the roster does not name are one row, summed by the platform; what the platform does not record is
  * named as not measured, never 0 (LAW-8).
  */
 
@@ -42,7 +43,6 @@ const ctText = (at: string) => `${CT.format(new Date(at))} CT`
 const when = (at: string | null | undefined, now: number): Cell => (at ? { text: ctText(at), sub: `${agoText(at, now)} ago` } : muted('–'))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const short = (actor: string) => actor.replace(/^(thread:local_)([0-9a-f]{8}).*/, '$1$2…')
-const earliest = (a: string | undefined, b: string | undefined) => (!a ? b : !b || a < b ? a : b)
 
 /** Who a mailbox is: the seats its thread sits, by the roster. */
 type Box = { thread: string; seats: string[]; m: AliveMember }
@@ -73,81 +73,90 @@ const cardBase = (id: MailBlockId, scope: string, now: number) => ({
 const unread = (id: MailBlockId, scope: string, reason: string, now: number): CardSummary =>
   ({ ...cardBase(id, scope, now), main: { value: '–', unit: '' }, say: reason, state: 'unmeasured', exceptions: [], notMeasured: [reason] })
 
+/** GET /api/v1/agentrt/mailboxes: every mailbox's unread letters, counts and times only (Base · Bus, task
+ *  m_01M99YTPXRASCJFYA33YVAZWAH). The totals cover every mailbox, off the roster too, summed by the platform. */
+export type MailboxBox = { actor: string; seat: string | null; title?: string; unread: number; oldest_unread_at: string | null; last_read_at: string | null }
+export type Mailboxes = {
+  read_at?: string
+  totals: { mailboxes_with_unread: number; unread: number; oldest_unread_at: string | null }
+  boxes: MailboxBox[]
+  off_roster: { mailboxes: number; unread: number; oldest_unread_at: string | null }
+  note?: string
+}
+export const MAILBOXES_PATH = '/api/v1/agentrt/mailboxes'
+export function mailboxesOf(body: unknown): Mailboxes {
+  const o = body as (Mailboxes & { data?: Mailboxes }) | null
+  const m = o && o.totals ? o : o?.data
+  if (!m || !m.totals || !m.off_roster) throw new Error('mailboxes: unexpected answer')
+  return { ...m, boxes: m.boxes ?? [] }
+}
+
 function backlog(spec: BriefSpec, src: BriefSources, now: number): Block {
   const id = 'mail-backlog' as const
   const base: Block = {
     id, title: NAME.get(id) ?? id, columns: ['Mailbox', 'Unread', 'Oldest arrived', 'Last read', 'State'], rows: [],
     cols: [{ width: '34%', wrap: 'word' }, undefined, undefined, undefined, undefined] as Block['cols'],
-    source: `unread letters: the map's workforce (GET /api/v1/catalog/workforce), all time; receivers not in the roster: the bus's picture (GET ${busObservePath()}), letters of the last 7 days`,
+    source: `every mailbox's unread letters (GET ${MAILBOXES_PATH}), summed by the platform; each seat's state from the map's workforce (GET /api/v1/catalog/workforce)`,
   }
   const scope = spec.line ?? 'every mailbox'
-  const w = src.workforce
-  if (!w?.ok) {
-    const { reason } = missOf(w, 'workforce')
+  const r = src.mailboxes
+  if (!r?.ok) {
+    const { reason } = missOf(r, 'mailboxes')
     return { ...base, empty: reason, card: unread(id, scope, reason, now) }
   }
-  const boxes = boxesOf(w.data)
-  const named = [...boxes.values()].filter(b => !spec.line || b.seats.includes(spec.line))
-  const waiting = named.filter(b => (b.m.awake?.unread ?? 0) > 0)
-    .sort((a, b) => (a.m.awake?.oldest_unread_at ?? '9').localeCompare(b.m.awake?.oldest_unread_at ?? '9'))
-  const notRead = named.filter(b => b.m.awake?.unread == null)
-  const total = waiting.reduce((n, b) => n + (b.m.awake?.unread ?? 0), 0)
-
-  // Outside the roster: only the 7-day read names them.
-  const o = src.busObserve
-  const outside = o?.ok && !spec.line
-    ? o.data.seats.filter(s => s.unacked > 0 && !boxes.has(s.id)).map(s => ({
-        id: s.id, unread: s.unacked,
-        oldest: o.data.links.filter(l => l.kind === 'letter' && l.to === s.id).reduce<string | undefined>((a, l) => earliest(a, l.oldest_open), undefined),
-      })).sort((a, b) => (a.oldest ?? '9').localeCompare(b.oldest ?? '9'))
-    : null
-  const outsideSay = spec.line ? null
-    : outside ? `Off the roster: ${plural(outside.length, 'mailbox', 'mailboxes')} with ${plural(outside.reduce((n, x) => n + x.unread, 0), 'unread letter')} from the last 7 days (a seat's earlier thread reads here too); older ones are not measured`
-    : `Off the roster: ${missOf(o, 'bus observe').reason}`
-
+  const m = r.data
+  // The seats a thread sits and its state, by the map; the mailbox read names one seat per thread.
+  const boxes = src.workforce?.ok ? boxesOf(src.workforce.data) : null
+  const seatsOf = (b: MailboxBox) => boxes?.get(b.actor)?.seats ?? (b.seat ? [b.seat] : [])
+  const nameOf = (b: MailboxBox) => seatsOf(b).join(', ') || b.title || short(b.actor)
+  const shown = m.boxes.filter(b => b.unread > 0 && (!spec.line || seatsOf(b).includes(spec.line)))
+    .sort((a, b) => (a.oldest_unread_at ?? '9').localeCompare(b.oldest_unread_at ?? '9'))
+  const off = m.off_roster
+  const offSay = `Off the roster: ${plural(off.mailboxes, 'mailbox', 'mailboxes')} with ${plural(off.unread, 'unread letter')}${off.oldest_unread_at ? `, the oldest from ${ctText(off.oldest_unread_at)}` : ''}`
+  const stateOf = (b: MailboxBox): Cell => {
+    if (!boxes) return muted('not read', 'the map\'s workforce was not read')
+    const v = boxes.get(b.actor)?.m.awake?.value
+    return v ? { text: v } : muted('–', 'the map names no seat for it')
+  }
   const rows: Cell[][] = [
-    ...waiting.map(b => {
-      const a = b.m.awake!
-      return [
-        { text: b.seats.join(', '), ...(b.m.display_name && !b.seats.includes(b.m.display_name) ? { sub: b.m.display_name } : {}), title: b.thread },
-        { text: String(a.unread), tone: 'down' as const },
-        when(a.oldest_unread_at, now),
-        when(a.last_read, now),
-        a.value ? { text: a.value } : muted('unknown'),
-      ]
-    }),
-    ...(outside ?? []).map(x => [
-      { text: short(x.id), sub: 'not in the roster', title: x.id },
-      { text: String(x.unread), sub: 'last 7 days', tone: 'down' as const },
-      when(x.oldest, now),
-      muted('not read', 'the 7-day read does not say when it last read'),
-      muted('not read', 'no seat, so no state'),
+    ...shown.map(b => [
+      { text: nameOf(b), ...(b.title && !seatsOf(b).includes(b.title) ? { sub: b.title } : {}), title: b.actor },
+      { text: String(b.unread), tone: 'down' as const },
+      when(b.oldest_unread_at, now),
+      when(b.last_read_at, now),
+      stateOf(b),
     ]),
+    ...(!spec.line && off.unread > 0 ? [[
+      { text: 'Off the roster', sub: plural(off.mailboxes, 'mailbox', 'mailboxes') },
+      { text: String(off.unread), tone: 'down' as const },
+      when(off.oldest_unread_at, now),
+      muted('–', 'a sum: no one mailbox'),
+      muted('–', 'no seat, so no state'),
+    ]] : []),
   ]
-  const first = waiting[0]
-  const say = first?.m.awake?.oldest_unread_at
-    ? `oldest arrived ${ctText(first.m.awake.oldest_unread_at)}: ${first.seats.join(', ')}`
-    : spec.line && !named.length ? `${spec.line} is not a seat in the roster` : 'nothing waits unread'
-  const exceptions: CardException[] = waiting.slice(0, 3).map(b => ({
-    key: b.m.awake?.value === 'awake' ? 'waiting' : 'idle', text: b.seats.join(', '),
-    aside: `${b.m.awake!.unread} · ${b.m.awake!.oldest_unread_at ? agoText(b.m.awake!.oldest_unread_at, now) : '–'}`, href: `#brief?b=${id}`,
+  const total = spec.line ? shown.reduce((n, b) => n + b.unread, 0) : m.totals.unread
+  const count = spec.line ? shown.length : m.totals.mailboxes_with_unread
+  const oldest = spec.line ? shown[0]?.oldest_unread_at ?? null : m.totals.oldest_unread_at
+  const whose = !oldest ? null : shown.find(b => b.oldest_unread_at === oldest) ? nameOf(shown.find(b => b.oldest_unread_at === oldest)!) : off.oldest_unread_at === oldest ? 'off the roster' : null
+  const say = oldest ? `oldest arrived ${ctText(oldest)}${whose ? `: ${whose}` : ''}` : spec.line && !shown.length ? `nothing waits unread for ${spec.line}` : 'nothing waits unread'
+  const exceptions: CardException[] = shown.slice(0, 3).map(b => ({
+    key: boxes?.get(b.actor)?.m.awake?.value === 'awake' ? 'waiting' : 'idle', text: nameOf(b),
+    aside: `${b.unread} · ${b.oldest_unread_at ? agoText(b.oldest_unread_at, now) : '–'}`, href: `#brief?b=${id}&row=${encodeURIComponent(seatsOf(b)[0] ?? b.actor)}`,
   }))
-  const notMeasured = [...(outsideSay && !outside ? [outsideSay] : []), ...(notRead.length ? [`mailbox not read: ${notRead.map(b => b.seats.join(', ')).join('; ')}`] : [])]
-  const lead = `${plural(total, 'unread letter')} in ${plural(waiting.length, 'mailbox', 'mailboxes')} of the roster${outside ? ` · ${outside.length} off the roster` : ''}`
   return {
-    ...base, rows, lead,
+    ...base, rows,
+    lead: `${plural(total, 'unread letter')} in ${plural(count, 'mailbox', 'mailboxes')}${spec.line ? '' : ` · ${off.mailboxes} off the roster`}`,
     ...(rows.length ? {} : { empty: say }),
     notes: [
-      'Unread: letters not acknowledged. Unread and Oldest arrived of a roster mailbox cover all time; a thread that sits several seats is one mailbox.',
-      ...(outsideSay ? [outsideSay + '.'] : []),
-      ...(notRead.length ? [notMeasured[notMeasured.length - 1]!] : []),
+      'Unread: letters not acknowledged, all time; the status board\'s reports are not mail. A seat\'s earlier threads count to the thread sitting it now; a thread that sits several seats is one mailbox.',
+      ...(spec.line ? [] : [`${offSay}: the roster seats them nowhere.`]),
+      ...(m.read_at ? [`Read ${agoText(m.read_at, now)} ago.`] : []),
     ],
     card: {
       ...cardBase(id, scope, now),
-      main: { value: String(total), unit: `unread in ${plural(waiting.length, 'mailbox', 'mailboxes')}`, tone: total ? 'waiting' : 'done' },
-      say, state: exceptions.length ? 'watch' : 'clear', exceptions,
-      ...(outsideSay && outside ? { side: [outsideSay] } : {}),
-      ...(notMeasured.length ? { notMeasured } : {}),
+      main: { value: String(total), unit: `unread in ${plural(count, 'mailbox', 'mailboxes')}`, tone: total ? 'waiting' : 'done' },
+      say, state: exceptions.length || (!spec.line && off.unread) ? 'watch' : 'clear', exceptions,
+      ...(spec.line ? {} : { side: [offSay] }),
     },
   }
 }

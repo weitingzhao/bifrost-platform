@@ -13,6 +13,15 @@ const sources = {
     // One thread sits two seats: its mail counts once.
     { domain: 'b', members: [member('7-payload', 'thread:local_bbbb', 1, '2026-12-08T02:00:00Z'), member('6-compute', 'thread:local_cccc', 0), member('11-station', 'thread:local_dddd', null)] },
   ] } },
+  mailboxes: { ok: true, data: {
+    read_at: '2026-12-08T05:00:00Z',
+    totals: { mailboxes_with_unread: 3, unread: 9, oldest_unread_at: '2026-12-06T12:00:00Z' },
+    boxes: [
+      { actor: 'thread:local_bbbb', seat: '2-lineage', title: 'Base · Lineage', unread: 1, oldest_unread_at: '2026-12-08T02:00:00Z', last_read_at: '2026-12-08T01:00:00Z' },
+      { actor: 'thread:local_aaaa', seat: '8-2-comm-desk', title: 'Base · Bus', unread: 4, oldest_unread_at: '2026-12-07T22:00:00Z', last_read_at: '2026-12-08T01:00:00Z' },
+    ],
+    off_roster: { mailboxes: 1, unread: 4, oldest_unread_at: '2026-12-06T12:00:00Z' },
+  } },
   busObserve: { ok: true, data: {
     hours: 168, generated_at: '2026-12-08T05:00:00Z',
     seats: [
@@ -38,26 +47,23 @@ const text = (b: ReturnType<typeof mailBlock>) => b.rows.map(r => r.map(c => c.t
 describe('mail-backlog', () => {
   const b = mailBlock('mail-backlog', spec('#brief?b=mail-backlog'), sources, now)
 
-  it('sums each mailbox once, oldest first, then the receivers off the roster', () => {
-    expect(b.card?.main).toMatchObject({ value: '5', unit: 'unread in 2 mailboxes' })
-    expect(b.card?.say).toBe('oldest arrived Dec 7, 16:00 CT: 8-2-comm-desk')
+  it('takes the platform\'s totals, lists each mailbox oldest first by its seats, then the mail off the roster', () => {
+    expect(b.card?.main).toMatchObject({ value: '9', unit: 'unread in 3 mailboxes' })
+    expect(b.card?.say).toBe('oldest arrived Dec 6, 06:00 CT: off the roster')
     expect(text(b).map(r => r.split(' | ').slice(0, 3))).toEqual([
       ['8-2-comm-desk', '4', 'Dec 7, 16:00 CT'],
       ['2-lineage, 7-payload', '1', 'Dec 7, 20:00 CT'],
-      ['thread:local_9999eeee…', '2', 'Dec 6, 06:00 CT'],
+      ['Off the roster', '4', 'Dec 6, 06:00 CT'],
     ])
-  })
-
-  it('says what is off the roster and what was not read', () => {
-    expect(b.card?.side?.[0]).toContain('1 mailbox with 2 unread letters')
-    expect(b.card?.notMeasured?.join()).toContain('11-station')
+    expect(b.card?.side?.[0]).toBe('Off the roster: 1 mailbox with 4 unread letters, the oldest from Dec 6, 06:00 CT')
   })
 
   it('never reads a failed source as zero', () => {
-    const failed = mailBlock('mail-backlog', spec('#brief?b=mail-backlog'), { ...sources, workforce: { ok: false, reason: 'HTTP 503' } }, now)
+    const failed = mailBlock('mail-backlog', spec('#brief?b=mail-backlog'), { ...sources, mailboxes: { ok: false, reason: 'HTTP 503' } }, now)
     expect(failed.card).toMatchObject({ state: 'unmeasured', main: { value: '–' } })
-    const noBus = mailBlock('mail-backlog', spec('#brief?b=mail-backlog'), { ...sources, busObserve: { ok: false, reason: 'HTTP 503' } }, now)
-    expect(noBus.card?.notMeasured?.join()).toContain('Off the roster')
+    const noMap = mailBlock('mail-backlog', spec('#brief?b=mail-backlog'), { ...sources, workforce: { ok: false, reason: 'HTTP 503' } }, now)
+    expect(noMap.card?.main.value).toBe('9')
+    expect(noMap.rows[0]?.[4]?.text).toBe('not read')
   })
 
   it('keeps one line with line=', () => {
@@ -90,7 +96,7 @@ describe('bus-conclusion', () => {
     const caps = { ok: true, data: { lines: [{ seat: '8-2-comm-desk', counts: { routes: 6, tools: 4, actions: 0, events: 0, storage: 0, flagged: 0, tiers: {} }, probes: {} }] } }
     const b = mailBlock('bus-conclusion', spec('#brief?b=bus-conclusion'), { ...sources, capabilities: caps } as unknown as BriefSources, now)
     expect(b.card?.size).toBe('hero')
-    expect(b.card?.main.value).toBe('5')
+    expect(b.card?.main.value).toBe('9')
     expect(b.card?.side?.[0]).toMatch(/^Interface: 6 routes · 4 MCP tools · 0 actions/)
     expect(b.card?.exceptions[0]?.href).toBe('#brief?b=mail-backlog&row=8-2-comm-desk')
     expect(b.rows).toHaveLength(3)
