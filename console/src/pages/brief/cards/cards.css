@@ -430,3 +430,9 @@
 /* Two columns: a card as tall as its content, up to its family's rows (rule 1). */
 .cards[data-cols="2"] { grid-auto-rows: auto; }
 .cards[data-cols="2"] > .cards-cell > .card { height: auto; max-height: calc(var(--cap, 1) * var(--row) + (var(--cap, 1) - 1) * var(--gap)); }
+/* A medium card with a chart stacks number, sentence and chart at two columns, which one row cannot hold: it may grow
+ * to two rows, still as tall as its content (station Hints and Doorbell cut to a sliver at 375, 12-07 ~23:50 CT). */
+.cards[data-cols="2"] > .cards-cell > .card[data-size=m]:not([data-nochart]) { --cap: 2; }
+/* At two columns a card is as tall as its content, so "+N more" gets its own line under it instead of sitting on the
+ * last row (ci-merges at 375, 12-07). */
+.cards[data-cols="2"] > .cards-cell > .card[data-more] { padding-bottom: 28px; }
