@@ -24,7 +24,7 @@ const LawScanDefinitionVersion = "3"
 // block of a lower data layer, blocks with no layer, and blocks drawn after
 // a block of a lower layer in a product's order. ui_hardcoded_ids counts code
 // lines naming a roster seat or ledger entry id in a string literal.
-var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block"}
+var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block", "ui_events_unseen", "ui_readings_no_block", "ui_routes_no_tool", "ui_blocks_no_summary", "ui_skills_dangling"}
 
 // lawFlowScans count hits on the commits that entered main in a span (git
 // log --since/--until); the others count what main's head holds.
@@ -64,6 +64,11 @@ var uiScanWhat = map[string]string{
 	"ui_widgets_outside":    "ZONE-2 block registry, Brief spec 1a have or lack over every widget drawn: <OpsSection> sections bifrost-platform console/src draws outside console/ui-blocks.json (tests left out); target 0.",
 	"ui_trade_widgets":      "ZONE-2 block registry, Brief spec 1a have or lack over every widget drawn: <SectionPanel> panels bifrost-trade-frontend src draws, none of them in a block registry yet (tests left out); lower is better.",
 	"ui_routes_no_block":    "ZONE-2 block registry, Brief spec 0 (an agent sees the whole system on the blocks): GET routes of bifrost-platform config/domain-ownership.json's contracts that no block of console/ui-blocks.json reads (liveness probes left out); each record's ref names the domain; lower is better.",
+	"ui_events_unseen":      "ZONE-2 block registry, Brief spec 5a (sources layer): event types of bifrost-platform api/internal/bus/registry/rocket.yaml whose ref route no block of console/ui-blocks.json reads; each record's ref names the domain; lower is better.",
+	"ui_readings_no_block":  "ZONE-2 block registry, Brief spec 5a (reads layer): evaluation reading names of bifrost-platform api/internal/evalreadings/evalreadings.go's list that no block of console/ui-blocks.json names in its reads; lower is better.",
+	"ui_routes_no_tool":     "ZONE-2 block registry, Brief spec 5a (reads layer, sideways): GET routes of bifrost-platform config/domain-ownership.json's contracts that no MCP tool of api/internal/mcp/tools.json calls (liveness probes left out); each record's ref names the domain; lower is better.",
+	"ui_blocks_no_summary":  "ZONE-2 block registry, Brief spec 5a (blocks layer): blocks of the brief product of bifrost-platform console/ui-blocks.json that no preset shows; lower is better.",
+	"ui_skills_dangling":    "ZONE-2 block registry, Brief spec 5a (assembly layer): b=<id> and preset=<id> addresses in bifrost-trade-infra agent-config/claude/skills naming no block or preset of console/ui-blocks.json; target 0.",
 	"ui_layer_unset":        "ZONE-2 layers two: blocks of bifrost-platform console/ui-blocks.json with no shows, or a shows naming no layer of its layers table.",
 	"ui_hardcoded_ids":      "ZONE-2 views read data, not ids: code lines of bifrost-platform console/src and bifrost-ui src, tests left out, whose string literals name a seat of the roster (bifrost-trade-infra agent-config/charters/seats.yaml, the whole literal) or a ledger entry (<seat>/<G|S|I|N|D|R><n>); comments do not count. A page that writes which line it serves reads the wrong line once seats change; target 0.",
 	"ui_api_imports":        "ZONE-2 s1 two: imports, by bifrost-platform console/src files outside console/src/api/, of an api/ client other than engine.ts that requests /api/v1, tests left out.",

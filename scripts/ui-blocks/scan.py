@@ -33,6 +33,22 @@ only the registered ones):
                    the titled panel its pages settled on (components/layout/SectionPanel.tsx); no Trade page
                    reports to a registry yet, so every one is outside it
 
+One on whether what the system serves can be seen (spec 0: the blocks are where an agent sees the whole system):
+  routes_no_block  GET routes of config/domain-ownership.json's contracts (request_response) that no registered
+                   block's reads names (liveness probes left out); a path parameter matches any value, the query
+                   is left out. The ref names the domain, so the reading splits by domain; lower is better
+
+Five more, one per layer of the SDK, each counting what is not wired to the layer above or beside it (spec 5a:
+sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
+  events_unseen    event types of api/internal/bus/registry/rocket.yaml whose ref (the route that reads them)
+                   no registered block reads (sources)
+  readings_no_block  evaluation reading names of api/internal/evalreadings/evalreadings.go's list that no block's
+                   reads names with ?name= (reads; the map's check names, added at run time, are not in it)
+  routes_no_tool   GET routes of the contracts that no MCP tool of api/internal/mcp/tools.json calls: an agent
+                   reaches that number only by building a request (reads, the sideways edge)
+  blocks_no_summary  blocks of the brief product that no preset (summary) shows (blocks)
+  skills_dangling  b=<id> and preset=<id> in the skills that name no registered block or preset (assembly)
+
 Usage: scan.py [--ui <bifrost-ui checkout>] [--trade <bifrost-trade-frontend checkout>] [--skills <.claude/skills dir>] [--seats <seats.yaml>] [--json]
                [--records <out.json> [--rule N]]
 Paths default to the workspace layout: the platform checkout this script sits in, ../bifrost-ui and
@@ -43,7 +59,8 @@ measured, not as zero.
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
 repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
 ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids, ui_block_lacks, ui_block_asks_guessed,
-ui_widgets_outside, ui_trade_widgets, ui_routes_no_block), each at
+ui_widgets_outside, ui_trade_widgets, ui_routes_no_block, ui_events_unseen, ui_readings_no_block,
+ui_routes_no_tool, ui_blocks_no_summary, ui_skills_dangling), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 s2_unregistered is printed here and sent as no record: the map reconciles class ui-block with the declarations
 (status.checks), so it is not a reading.
@@ -364,6 +381,105 @@ def routes_no_block(ownership_path, registry):
     return out
 
 
+def block_route_keys(registry):
+    return {route_key(r) for b in registry['blocks'] for r in (b.get('reads') or [])}
+
+
+def events_unseen(rocket_path, registry):
+    """(path, line, ref) of every event type whose ref no registered block reads. Read by indentation, not by a
+    YAML library: the CI step and the daily job run a bare python image (channels at two spaces, fields below)."""
+    text = read(rocket_path)
+    seen = block_route_keys(registry)
+    head = re.search(r'^channels:\s*$', text, re.M)
+    if not head:
+        return []
+    body = text[head.end() + 1:]
+    start = line_of(text, head.end() + 1)
+    out, name, at, ref, domain = [], None, 0, None, 'unknown'
+
+    def close():
+        if name and not (ref and route_key(ref) in seen):
+            out.append((rocket_path, at, f'{domain}: {name}'))
+
+    for n, line in enumerate(body.splitlines(), start):
+        m = re.match(r'^  ([A-Za-z0-9_.-]+):\s*$', line)
+        if m:
+            close()
+            name, at, ref, domain = m.group(1), n, None, 'unknown'
+        elif re.match(r'^\S', line):
+            close()
+            name = None
+            break
+        else:
+            f = re.match(r'^\s+(ref|domain):\s*"?([^"#]*?)"?\s*(?:#.*)?$', line)
+            if f and name:
+                if f.group(1) == 'ref':
+                    ref = f.group(2)
+                else:
+                    domain = f.group(2)
+    close()
+    return out
+
+
+def readings_no_block(evalreadings_path, registry):
+    """(path, line, ref) of every evaluation reading name of the readout's list that no block's reads names."""
+    text = read(evalreadings_path)
+    m = re.search(r'for _, name := range append\(\[\]string\{(.*?)\}', text, re.S)
+    if not m:
+        return []
+    named = {n for b in registry['blocks'] for r in (b.get('reads') or []) for n in re.findall(r'[?&]name=([a-z0-9_]+)', r)}
+    at = line_of(text, m.start())
+    return [(evalreadings_path, at, n) for n in re.findall(r'"([a-z0-9_]+)"', m.group(1)) if n not in named]
+
+
+def routes_no_tool(ownership_path, tools_path):
+    """(path, line, ref) of every GET route of the contracts no MCP tool calls."""
+    text = read(ownership_path)
+    called = {route_key(t.get('route') or '') for t in json.loads(read(tools_path)).get('tools', [])}
+    out = []
+    for d in json.loads(text).get('domains', []):
+        for r in (d.get('contracts') or {}).get('request_response') or []:
+            k = route_key(r['path'])
+            if r.get('method') != 'GET' or PROBE_ROUTE.search(k) or k in called:
+                continue
+            m = re.search(r'"path":\s*"' + re.escape(r['path']) + '"', text)
+            out.append((ownership_path, line_of(text, m.start()) if m else 1, f"{d['id']}: GET {r['path']}"))
+    return out
+
+
+def blocks_no_summary(registry, path):
+    """(path, line, ref) of every block of the brief product that no preset shows."""
+    text = read(path)
+    shown = {b for p in registry.get('presets', []) for b in p.get('blocks', [])}
+    out = []
+    for b in registry['blocks']:
+        if b.get('product') == 'brief' and b['id'] not in shown:
+            m = re.search(r'"id":\s*"' + re.escape(b['id']) + '"', text)
+            out.append((path, line_of(text, m.start()) if m else 1, f"{b.get('line') or 'no line'}: {b['id']}"))
+    return out
+
+
+ADDRESS = re.compile(r'\b(b|preset)=([a-z0-9][a-z0-9,-]*)')
+
+
+def skills_dangling(skills, registry):
+    """(path, line, ref) of every b=<id> or preset=<id> in the skills naming no registered block or preset."""
+    blocks = {b['id'] for b in registry['blocks']}
+    presets = {p['id'] for p in registry.get('presets', [])}
+    out = []
+    for d, _, files in os.walk(skills):
+        for f in sorted(files):
+            if not f.endswith('.md'):
+                continue
+            p = os.path.join(d, f)
+            for n, line in enumerate(read(p).splitlines(), 1):
+                for kind, ids in ADDRESS.findall(line):
+                    for i in ids.split(','):
+                        if i and not i.startswith('note-') and i not in (blocks if kind == 'b' else presets):
+                            out.append((p, n, f'{kind}={i}'))
+    return out
+
+
 def git_root(path):
     if os.path.isfile(path):
         path = os.path.dirname(path)
@@ -438,6 +554,15 @@ def main():
     trade = drawn(trade_src, 'SectionPanel') if has_trade else []
     ownership_path = os.path.join(PLATFORM, 'config', 'domain-ownership.json')
     unseen = routes_no_block(ownership_path, registry)
+    rocket_path = os.path.join(PLATFORM, 'api', 'internal', 'bus', 'registry', 'rocket.yaml')
+    evalreadings_path = os.path.join(PLATFORM, 'api', 'internal', 'evalreadings', 'evalreadings.go')
+    tools_path = os.path.join(PLATFORM, 'api', 'internal', 'mcp', 'tools.json')
+    events = events_unseen(rocket_path, registry)
+    readings = readings_no_block(evalreadings_path, registry)
+    no_tool = routes_no_tool(ownership_path, tools_path)
+    no_summary = blocks_no_summary(registry, registry_path)
+    has_skills_dir = os.path.isdir(a.skills)
+    dangling = skills_dangling(a.skills, registry) if has_skills_dir else []
     has_seats = os.path.isfile(a.seats)
     seats = seat_ids(a.seats) if has_seats else set()
     hard_console = hardcoded_ids([console_src], seats)
@@ -461,6 +586,13 @@ def main():
         'widgets_outside': len(outside),
         'trade_widgets': len(trade) if has_trade else None,
         'routes_no_block': len(unseen),
+        'events_unseen': len(events),
+        'readings_no_block': len(readings),
+        'routes_no_tool': len(no_tool),
+        'blocks_no_summary': len(no_summary),
+        'blocks_no_summary_ids': [r for _, _, r in no_summary],
+        'skills_dangling': len(dangling) if has_skills_dir else None,
+        'skills_dangling_refs': sorted({f'{os.path.basename(os.path.dirname(p))}: {r}' for p, _, r in dangling}),
         'routes_no_block_by_domain': dict(sorted(collections.Counter(r.split(':')[0] for _, _, r in unseen).items(),
                                                  key=lambda kv: -kv[1])),
         'out_of_order': [r for _, _, r in order],
@@ -493,6 +625,11 @@ def main():
             'ui_widgets_outside': ('widget-outside', outside, [console_src]),
             'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else []),
             'ui_routes_no_block': ('route-no-block', unseen, [ownership_path]),
+            'ui_events_unseen': ('event-unseen', events, [rocket_path]),
+            'ui_readings_no_block': ('reading-no-block', readings, [evalreadings_path]),
+            'ui_routes_no_tool': ('route-no-tool', no_tool, [ownership_path]),
+            'ui_blocks_no_summary': ('block-no-summary', no_summary, [registry_path]),
+            'ui_skills_dangling': ('skill-dangling', dangling, [a.skills] if has_skills_dir else []),
             'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else []),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:
@@ -516,6 +653,11 @@ def main():
           f"trade frontend {out['trade_widgets'] if out['trade_widgets'] is not None else 'not measured'}")
     print(f"GET routes no block reads: {out['routes_no_block']} "
           f"({', '.join(f'{k} {v}' for k, v in out['routes_no_block_by_domain'].items())})")
+    print(f"layers: events no block sees {out['events_unseen']}, readings no block names {out['readings_no_block']}, "
+          f"GET routes no MCP tool calls {out['routes_no_tool']}, brief blocks in no summary {out['blocks_no_summary']}, "
+          f"skill addresses naming nothing {out['skills_dangling'] if out['skills_dangling'] is not None else 'not measured'}")
+    for r in out['skills_dangling_refs']:
+        print(f'  {r}')
     print(f"blocks with no layer (shows): {out['layer_unset']} of {out['registered']}")
     print(f"blocks drawn after a lower layer: {out['layer_order']}")
     for r in out['out_of_order']:

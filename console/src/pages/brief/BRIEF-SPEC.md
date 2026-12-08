@@ -1,4 +1,4 @@
-# Bifrost SDK · Brief 规范 v1.5（2026-12-08）
+# Bifrost SDK · Brief 规范 v1.6（2026-12-08）
 
 归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
 这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
@@ -158,6 +158,38 @@ export const COMPUTE: BlockModule = { ids: COMPUTE_BLOCKS, readings: COMPUTE_REA
 | MCP 服务 | `api/internal/mcp/tools.json`（生成）、`mcp/platform/shared/servers.json`；MCP tools 块 | `mcp/platform/naming.json` v3、`mcp/README.md` |
 
 v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK summary，像 widget 这块一样一眼看得到。
+
+## 5a. 分层和依赖：按归属解耦，按清单连接（v1.6，Owner 12-08 下午）
+
+数从采到看分四层。每层按归属分开放，不按 widget 打包。层和层之间只靠登记清单连起来，由机器从两头去核。
+
+| 层 | 是什么 | 归谁 | 清单 |
+|---|---|---|---|
+| 1 采数 | 事件、扫描记录 | 产生它的领域 | `api/internal/bus/registry/rocket.yaml`、law-scan 记录 |
+| 2 读口 | 一个数一个口径，聚合在这一层做；同一个数也开成 MCP 工具 | 领域 | `config/domain-ownership.json` 的合约、readings 名表、`api/internal/mcp/tools.json` |
+| 3 积木 | 视图、卡片、文字版，自己不算数 | 提问的那条线 | `console/ui-blocks.json` |
+| 4 拼装 | summary、大厅；skill 指向这里 | 各线、SDK | `presets`、skill 里的地址 |
+
+**为什么不按 widget 打包。** 一个数有三个用的人：人看的页面、agent 读的文字版、agent 直接调的 MCP 工具。一个读口也常被几块积木共用。按 widget 打包，就会把读口抄几份、口径各说各的；agent 要拿数还得经过 widget；删一块积木时，也不知道它读的读口能不能一起删。别的成熟系统也是这么分：数据源、契约、呈现三层，中间那层是一份声明（Grafana 的 query、Home Assistant 的 entity、语义层的指标定义、Backstage 目录里的关系边），由机器去核。
+
+**唯一的耦合点是积木的登记。** 积木在登记里声明自己读哪些读口（`reads`），这相当于「消费方写下的契约」。两头都要核：
+- 积木这头：声明的和代码里真读的要一致（registryReads.test）。
+- 生产方这头：每个读口、每种事件有没有人在用（下面这组读数）。
+
+「一块积木连同它的全部依赖」，是从这几条连线算出来的一份视图，不是目录里的一个包。
+
+**孤儿：每层没接上上一层（或旁边一层）的东西。** 每日扫描（scan.py）出下面这组读数，SDK summary 按层各用一块积木来报：
+
+| 层 | 读数 | 12-08 |
+|---|---|---|
+| 1 采数 | `law_scan_ui_events_unseen`：事件的 ref 读口没有积木在读 | 54 种里 44 |
+| 2 读口 | `law_scan_ui_routes_no_block`：GET 读口没有积木读 | 183 个里 147 |
+| 2 读口 | `law_scan_ui_readings_no_block`：读数名没有积木读 | 107 个里 80 |
+| 2 读口（旁边） | `law_scan_ui_routes_no_tool`：GET 读口没有 MCP 工具调 | 98 |
+| 3 积木 | `law_scan_ui_widgets_outside`、`law_scan_ui_trade_widgets`、`law_scan_ui_block_lacks`；`law_scan_ui_blocks_no_summary`：brief 积木没进任何 summary | 146、51、23、16 |
+| 4 拼装 | `law_scan_ui_skills_dangling`：skill 里的 `b=`、`preset=` 指向不存在的块 | 0 |
+
+孤儿不一定就该删。没人读的读口，可能是该补积木，也可能是该删的 GET（LAW-2.4，删除候选交给领域定）。写口和应急动作不在这组读数里。
 
 ## 6. 欠账（v1 写下时）
 
