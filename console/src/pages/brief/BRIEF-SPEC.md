@@ -1,0 +1,82 @@
+# Bifrost SDK · Brief 规范 v1（2026-12-08）
+
+归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
+这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
+怎么在代码里加一块见同目录 `ADDING-A-BLOCK.md`；尺寸、颜色、卡片外观的原文在 bifrost-ui `docs/VISUAL-LANGUAGE.md` 的 Widgets 一节（ui-design 的）。
+
+## 0. Brief 是什么，为什么
+
+Brief 不是一张做好的 dashboard，是一盒登记过的积木（widget）。agent 按眼前的问题挑积木、拼给人看，方向是由下往上。
+
+- 比自由文字回答收得住：积木是登记过的，数直接从系统读，不由 agent 写，所以不漂移。
+- 比固定 dashboard 灵活：拼哪几块由 agent 按问题现场决定，不必有人事先画好每一页。
+- 同一块积木两个面：人看页面（`as=page`），agent 读文字（`as=text`、MCP `get_brief`），说同一套数。
+  agent 要知道系统怎么样，读积木就够，不扫代码、不翻仓库。**这是 Brief 的核心价值，下面每条都为它服务。**
+
+## 1. 三层，四种拼法
+
+| 层 | 是什么 | 地址 |
+|---|---|---|
+| 广场（lobby） | 所有 summary 的入口 | `#brief`（带 `line=` 时保留看的人是谁） |
+| summary（preset） | 事先拼好的一组积木，回答一类常问的问题 | `#brief?preset=<id>&line=<席位>` |
+| widget（block） | 一块积木，回答一个问题 | `#brief?b=<id>`，按档开：`b=<id>@S`/`@M`/`@L`/`@XL`，卡片形 `@s` |
+
+agent 拼给人看时，按问题选最小的够用的那一种：
+
+1. 一个问题一块答完：单块 `b=<id>`。
+2. 几个问题：临时拼 `b=<id>@s,<id>@s,…`，不为一次提问新建 summary。
+3. 常问的一组：已有的 summary `preset=<id>`；同一组被问三次以上，才登记成新 summary。
+4. 不知道问什么、要全局：广场。
+
+一块积木在哪一层出现都是同一个东西：卡片、整块、文字版是它的三种画法，数相同。
+
+## 2. 积木（widget）要守的
+
+| # | 要求 | 为什么 | 守它的检查 |
+|---|---|---|---|
+| W1 | 登记在 `console/ui-blocks.json`，id 全局唯一、kebab-case | 不登记，规范管不到，agent 也不知道它存在 | `blockRegistry.test`；登记外的老页面分区只许减：`widgetInventory.test` |
+| W2 | 声明档 `families`，必须有 S；声明的每一档都打得开 | 广场和 summary 顶部只放 S；打不开的档等于假登记 | `widgetContract.test`（契约 1、6、7） |
+| W3 | 有卡片形 `summary`：一个数、一句话、状态、≤3 条例外 | summary 和临时拼装都用卡片；没卡片只能退成默认 S 脸 | 未守：记在 widget-inventory（No card 列），只报 |
+| W4 | 数只从系统来；读不到写 not measured，不拿 0 冒充；块文件只挑、排、说，不算 | 不漂移（LAW-8、ZONE-2） | `briefSourcesPlan.test`、`registryReads.test`（reads 由代码生成） |
+| W5 | 文字版说同样的数；整表要给 agent 的块进 `WHOLE_IN_TEXT` | 人和 agent 看到的不能两样 | `brief.test`、`agentViewParity.test` |
+| W6 | `ask` 写人会怎么问它；`ask_source: said` 表示抄自 Owner 原话 | agent 按人的说法找积木；找不到就会退回去扫代码 | 未守：widget-inventory（Asks guessed 列），只报 |
+| W7 | `line` 写守这块文字的席位，`owner` 写它的领域 | 出了问题知道找谁 | `blockRegistry.test` |
+| W8 | 外框、档、颜色、断点只用框架的，不为一张卡写样式 | 每块长得像一家人 | `widgetContract.test`（契约 2，`widgetCssBaseline.json` 只减） |
+
+一条线的 conclusion 块另有格式 v1（`ADDING-A-BLOCK.md`「一条线的 conclusion」，`widgetContract.test` 守）。
+
+## 3. summary（preset）要守的
+
+- S1 登记在 `ui-blocks.json` 的 `presets[]`：`id`、`name`、`answers`、`url`、`owner`、`line`、`blocks`。
+- S2 一个 summary 只装一个主人的一类问题。不同领域的架构各有各的 summary，不合成一张「什么都有」的大页（Owner 12-08 约 11:20 CT，本会话；原话还没收进 owner_said，收进后换成编号）。
+- S3 里面的积木可以是别的线的；数仍由那块的主人出，summary 只负责拼。
+- S4 没有卡片的积木用 `plain: "S"` 画默认 S 脸，等它补 W3。
+- S5 `serves` 写清哪些 skill、MCP 工具、钩子会把 agent 送到这页。
+
+## 4. agent 怎么找到对的积木
+
+找不到对的积木，agent 就会退回去扫代码，Brief 的价值就没了。所以这一节和积木本身一样重要。
+
+1. **问法**：每块的 `ask`（W6）。目标是全部 `said`：从 owner_said 里抄 Owner 真问过的话。
+2. **skill**：`progress-blocks` 的块目录（`catalog.md`）由登记生成，「按线找块」表把一条线的问法指到它的块；
+   `system-structure` 等专题 skill 写明先读哪块，再决定要不要读代码。
+3. **MCP**：`get_ui_blocks ask=<人的话>` 找块，`get_brief` 读块的文字版，`put_brief_note` 让一条线在块上写自己的话（虚线、LINE，不混进系统的数）。
+4. **钩子**：发现 agent 想扫仓库回答「系统怎么样」时，提示它先读对应的块（station-hints 显示这些提示的采纳情况）。
+
+## 5. SDK 的其他件（同一条线管，v1 只列清单在哪）
+
+| 件 | 清单在哪 | 规范在哪 |
+|---|---|---|
+| widget | `console/ui-blocks.json`；SDK summary `#brief?preset=sdk&line=sdk-widget-shell` 的 Widgets 块 | 本页 |
+| skill | `bifrost-trade-infra/agent-config/claude/skills/`；Skills 块 | `claude/skills/README.md`（S1–S8），`check_skills.py` 只报 |
+| 钩子 | `agent-config/claude/hooks/`、`git-hooks/`；Hooks 块 | 待写（v2） |
+| MCP 服务 | `api/internal/mcp/tools.json`（生成）、`mcp/platform/shared/servers.json`；MCP tools 块 | `mcp/platform/naming.json` v3、`mcp/README.md` |
+
+v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK summary，像 widget 这块一样一眼看得到。
+
+## 6. 欠账（v1 写下时）
+
+- W3：91 块里 35 块没有卡片。
+- W6：91 块里 0 块的问法抄自 Owner 原话。先补：找块时用得最多的那些（brief-use 读数排序）。
+- W1：Console 老页面 149 个分区在登记外（87 个文件）；Trade 前端未数。
+- 钩子没有写成的规范，也没有 CI 里的测试。
