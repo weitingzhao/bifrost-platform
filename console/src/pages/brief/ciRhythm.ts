@@ -33,7 +33,7 @@ export function ciLineageDays(spec: Pick<BriefSpec, 'blocks' | 'days'>): number 
 }
 
 /*
- * The read's path and answer check, shared by the page (through the engine, briefReads.fetchCiLineage) and get_brief's
+ * The read's path and answer check, shared by the page (through the engine, briefReadList's ciLineage read) and get_brief's
  * text face (readBriefSources, straight from the platform), so both read the same thing and refuse the same answers.
  */
 export const ciLineagePath = (days: number) => `/api/v1/lineage?${new URLSearchParams({ days: String(days), graph: 'true' })}`
