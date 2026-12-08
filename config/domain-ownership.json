@@ -1437,7 +1437,9 @@
         "event_streams": [],
         "commands": [
           {"kind": "mcp_tool", "name": "get_ui_blocks", "routes": ["/api/v1/catalog/ui-blocks"]},
-          {"kind": "mcp_tool", "name": "save_engine_reads", "routes": ["/api/v1/*"]}
+          {"kind": "mcp_tool", "name": "save_engine_reads", "routes": ["/api/v1/*"]},
+          {"kind": "mcp_tool", "name": "get_brief"},
+          {"kind": "mcp_tool", "name": "put_brief_note"}
         ],
         "shared_storage": [],
         "package_exports": [
