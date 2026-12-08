@@ -195,7 +195,28 @@
           {"kind": "mcp_tool", "name": "query_prometheus", "routes": ["/api/v1/telemetry/promql"]},
           {"kind": "mcp_tool", "name": "verify_mission_snapshot", "routes": ["/api/v1/mission/verify-snapshot"]},
           {"kind": "mcp_tool", "name": "verify_payload", "routes": ["/api/v1/mission/verify-payload"]},
-          {"kind": "mcp_tool", "name": "wait_for_event", "routes": ["/api/v1/bus/events"]}
+          {"kind": "mcp_tool", "name": "wait_for_event", "routes": ["/api/v1/bus/events"]},
+          {"kind": "mcp_tool", "name": "apply_network_firewall"},
+          {"kind": "mcp_tool", "name": "audit_network_firewall"},
+          {"kind": "mcp_tool", "name": "get_network_anomalies"},
+          {"kind": "mcp_tool", "name": "get_network_bandwidth"},
+          {"kind": "mcp_tool", "name": "get_network_clients"},
+          {"kind": "mcp_tool", "name": "get_network_devices"},
+          {"kind": "mcp_tool", "name": "get_network_health"},
+          {"kind": "mcp_tool", "name": "get_network_policies"},
+          {"kind": "mcp_tool", "name": "get_network_sla"},
+          {"kind": "mcp_tool", "name": "get_network_status"},
+          {"kind": "mcp_tool", "name": "get_network_zones"},
+          {"kind": "mcp_tool", "name": "unifi_mcp_health"},
+          {"kind": "mcp_tool", "name": "get_cluster_summary", "routes": ["/api/v1/cluster/"]},
+          {"kind": "mcp_tool", "name": "get_cluster_nodes", "routes": ["/api/v1/cluster/nodes"]},
+          {"kind": "mcp_tool", "name": "delete_pod", "routes": ["/api/v1/cluster/workloads/pods/{ns}/{name}"]},
+          {"kind": "mcp_tool", "name": "get_artifact"},
+          {"kind": "mcp_tool", "name": "put_artifact"},
+          {"kind": "mcp_tool", "name": "search_artifacts"},
+          {"kind": "mcp_tool", "name": "list_records"},
+          {"kind": "mcp_tool", "name": "platform_mcp_health"},
+          {"kind": "mcp_tool", "name": "get_postgres_backup_status", "routes": ["/api/v1/cluster/postgres/backup-status"]}
         ],
         "shared_storage": [
           {
@@ -342,7 +363,10 @@
           {"type": "git.main.advanced", "version": 1, "guarantee": "ordered", "key": "repo", "retention": "30d", "address": "ev.rocket.{env}.git.main.advanced", "consumers": ["headrelease", "console", "unit-watch"]}
         ],
         "commands": [
-          {"kind": "mcp_tool", "name": "get_commit_lineage", "routes": ["/api/v1/lineage"]}
+          {"kind": "mcp_tool", "name": "get_commit_lineage", "routes": ["/api/v1/lineage"]},
+          {"kind": "mcp_tool", "name": "get_agent_threads"},
+          {"kind": "mcp_tool", "name": "get_agent_bridge", "routes": ["/api/v1/agent/bridge"]},
+          {"kind": "mcp_tool", "name": "get_local_git_bridge"}
         ],
         "shared_storage": []
       }
