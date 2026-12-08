@@ -123,6 +123,7 @@ export function registerReadingsTools(reg: Reg): void {
       client: z.string().regex(/^[\x21-\x7e]{1,40}$/).optional().describe('Who waits, for the receipts; default mcp'),
     },
     async (args) => jsonResult(await platformGet(busEventsPath(args))),
+    { level: 'read', method: 'GET', route: '/api/v1/bus/events', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -133,6 +134,7 @@ export function registerReadingsTools(reg: Reg): void {
       tenant: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('Default rocket'),
     },
     async (args) => jsonResult(await platformGet(busStatesPath(args))),
+    { level: 'read', method: 'GET', route: '/api/v1/bus/states', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -145,5 +147,6 @@ export function registerReadingsTools(reg: Reg): void {
       cause: z.enum(['contract', 'owner_undecided', 'tool']).optional().describe("Triage's judgement, when known"),
     },
     async (args) => jsonResult(await platformPost('/api/v1/bus/privilege', args)),
+    { level: 'routine', method: 'POST', route: '/api/v1/bus/privilege', phase: 'Agent' },
   )
 }

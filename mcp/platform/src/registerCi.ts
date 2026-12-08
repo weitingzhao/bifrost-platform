@@ -18,6 +18,7 @@ export function registerCiTools(reg: Reg): void {
       impact: z.string().min(1).max(200).describe('In a line, what is broken'),
     },
     async ({ repo, introduced, impact }) => jsonResult(await platformPost('/api/v1/bus/regressions', { repo, introduced, impact })),
+    { level: 'routine', method: 'POST', route: '/api/v1/bus/regressions', phase: 'Agent' },
   )
   reg(
     'mark_regression_fixed',
@@ -28,6 +29,7 @@ export function registerCiTools(reg: Reg): void {
       fixed: sha40.describe('The commit that fixed it'),
     },
     async ({ repo, introduced, fixed }) => jsonResult(await platformPost('/api/v1/bus/regressions/fixed', { repo, introduced, fixed })),
+    { level: 'routine', method: 'POST', route: '/api/v1/bus/regressions/fixed', phase: 'Agent' },
   )
   reg(
     'list_regressions',
@@ -37,6 +39,7 @@ export function registerCiTools(reg: Reg): void {
       open: z.boolean().optional().describe('Default true: only those with no fix'),
     },
     async (args) => jsonResult(await platformGet(regressionsPath(args))),
+    { level: 'read', method: 'GET', route: '/api/v1/bus/regressions', role: 'viewer', phase: 'Agent' },
   )
 
   reg(

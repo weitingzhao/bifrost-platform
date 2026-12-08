@@ -246,10 +246,10 @@
   {
    "name": "ack_messages",
    "level": "routine",
-   "method": null,
-   "route": null,
+   "method": "POST",
+   "route": "/api/v1/agentrt/messages/ack",
    "role": null,
-   "phase": null
+   "phase": "Agent"
   },
   {
    "name": "apply_manifest",
@@ -430,10 +430,10 @@
   {
    "name": "get_bus_states",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/bus/states",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_catalog_index",
@@ -598,10 +598,10 @@
   {
    "name": "get_events",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/events",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_full_ci",
@@ -838,10 +838,10 @@
   {
    "name": "get_team_idle",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/team-idle",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_telemetry_alerts",
@@ -1030,10 +1030,10 @@
   {
    "name": "list_regressions",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/bus/regressions",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "list_requests",
@@ -1046,10 +1046,10 @@
   {
    "name": "list_tasks",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/tasks",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "maintain_law_text",
@@ -1062,10 +1062,10 @@
   {
    "name": "mark_regression_fixed",
    "level": "routine",
-   "method": null,
-   "route": null,
+   "method": "POST",
+   "route": "/api/v1/bus/regressions/fixed",
    "role": null,
-   "phase": null
+   "phase": "Agent"
   },
   {
    "name": "market_data_doctor",
@@ -1150,10 +1150,10 @@
   {
    "name": "read_message",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/messages",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "record_external_work_event",
@@ -1174,10 +1174,10 @@
   {
    "name": "record_privilege_use",
    "level": "routine",
-   "method": null,
-   "route": null,
+   "method": "POST",
+   "route": "/api/v1/bus/privilege",
    "role": null,
-   "phase": null
+   "phase": "Agent"
   },
   {
    "name": "register_external_work",
@@ -1222,18 +1222,18 @@
   {
    "name": "report_regression",
    "level": "routine",
-   "method": null,
-   "route": null,
+   "method": "POST",
+   "route": "/api/v1/bus/regressions",
    "role": null,
-   "phase": null
+   "phase": "Agent"
   },
   {
    "name": "report_status",
    "level": "routine",
-   "method": null,
-   "route": null,
+   "method": "POST",
+   "route": "/api/v1/agentrt/messages",
    "role": null,
-   "phase": null
+   "phase": "Agent"
   },
   {
    "name": "request_action",
@@ -1334,10 +1334,10 @@
   {
    "name": "send_message",
    "level": "routine",
-   "method": null,
-   "route": null,
+   "method": "POST",
+   "route": "/api/v1/agentrt/messages",
    "role": null,
-   "phase": null
+   "phase": "Agent"
   },
   {
    "name": "start_pipeline_run",
@@ -1398,18 +1398,18 @@
   {
    "name": "wait_for_event",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/bus/events",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "wait_for_messages",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/messages",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "wait_for_pipeline_run",
@@ -1482,7 +1482,6 @@
   "judged_tools": 155,
   "unjudged": {
    "noun_route": [
-    "ack_messages",
     "approve_request",
     "check_full_ci_landings",
     "find_by_task",
@@ -1490,7 +1489,6 @@
     "get_agent_threads",
     "get_artifact",
     "get_brief",
-    "get_bus_states",
     "get_catalog_index",
     "get_catalog_repositories",
     "get_ci_scorecard",
@@ -1500,7 +1498,6 @@
     "get_domain",
     "get_domain_status",
     "get_evaluation_readings",
-    "get_events",
     "get_full_ci",
     "get_law_brief",
     "get_law_maintenance",
@@ -1520,7 +1517,6 @@
     "get_repo_users",
     "get_seat_card",
     "get_seats",
-    "get_team_idle",
     "get_ui_blocks",
     "get_unit_config",
     "get_unit_plan",
@@ -1533,33 +1529,23 @@
     "list_dev_sessions",
     "list_pending",
     "list_records",
-    "list_regressions",
-    "list_tasks",
     "maintain_law_text",
-    "mark_regression_fixed",
     "platform_mcp_health",
     "put_artifact",
     "put_brief_note",
     "query_prometheus",
-    "read_message",
     "record_external_work_event",
     "record_owner_issues",
-    "record_privilege_use",
     "register_external_work",
     "reject_request",
     "release_release_window",
     "report_local_memory_counts",
-    "report_regression",
-    "report_status",
     "request_stop",
     "request_unit_evidence",
     "request_work",
     "restart_dev_session",
     "save_engine_reads",
     "search_artifacts",
-    "send_message",
-    "wait_for_event",
-    "wait_for_messages",
     "wait_for_pipeline_run",
     "wait_for_shippable",
     "whoami",
@@ -1573,7 +1559,7 @@
    }
   ],
   "counts": {
-   "noun_route": 9,
+   "noun_route": 10,
    "get_collection": 21,
    "verb": 4,
    "list_single": 1,
@@ -1729,6 +1715,11 @@
     "probe": "verb",
     "tool": "market_data_heal",
     "why": "starts with \"market\", which is not a verb in naming.json"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "report_status",
+    "why": "no word of the name is in its route /api/v1/agentrt/messages"
    },
    {
     "probe": "noun_route",

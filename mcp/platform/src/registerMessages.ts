@@ -56,6 +56,7 @@ export function registerMessageTools(reg: Reg): void {
         .describe('Whose domain the matter is: a domain id from config/domain-ownership.json (plan, coordination, audit…) or unknown; it goes on the ledger so Audit can count asks about your own domain and hand-overs of the receiver\'s own'),
     },
     async (input) => compact(await send(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/messages', phase: 'Agent' },
   )
 
   reg(
@@ -63,6 +64,7 @@ export function registerMessageTools(reg: Reg): void {
     `Agent runtime: the task letters to or from an actor, each with its state read from the letters about it: queued (not read), claimed (read by its receiver), delivered (its receiver sent a letter with its task_id), accepted or returned (its sender's verdict, or one from a thread of the sender's line), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery), expired (past need_by, unread); with position in the receiver's queue (priority, then age), need_by, overdue, waited_seconds, executor (the thread its receiver named doing the work, or the receiver), cost and unverified (its receiver\'s first deliver letter\'s cost and unverified parts, when it says). for: an actor or roster:<seat>, this thread when left out; state: open (default: queued and claimed), stalled (the open tasks for sent whose taker has shown no sign of life — heartbeat, letter read or sent, commit — for stall_after_minutes, and no status letter of its about the task in the last 24 hours) or all. Each open task carries status_at (its receiver\'s newest status letter about it) and stall {working, stalled, waiting (a quiet taker within 24 hours of its status), taker_last_sign, quiet_minutes} when the signs were read (signs_read). ${MESSAGE_DATA_NOTE}`,
     { for: z.string().optional(), state: z.enum(['open', 'stalled', 'all']).optional() },
     async (input) => compact(await listTasks(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/tasks', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -70,6 +72,7 @@ export function registerMessageTools(reg: Reg): void {
     'Agent runtime: the side sessions an opener started in the last day, each with its last heartbeat, its open tasks, whether it is idle and why (reason: unread_task, quiet_on_task, working, waiting_owner or waiting_line on its own open ask, naming waits_on, waiting_ci while a CI run or landing of one of its commits is going, waiting_window while it holds the release window, or queue_empty; a side waiting is not idle), and the open ledger items of the opener\'s lines (read-only; GET /api/v1/agentrt/team-idle). A team whose sides are all idle while its opener\'s lines have open items reads alert: the case the team watch writes seat.team.idle for, a letter to the opener at most once an hour. unheard lists the threads (this one\'s own and its sides\') whose oldest unread letter has waited 30 minutes, listed busy when the thread showed a sign of life in the last 30 minutes (a long foreground wait: listed, not said); one with no sign that recent has its doorbell down, and the watch writes seat.mail.unheard to the opener (or the coordinator) to reach the session another way. for: a thread or roster:<seat>, this thread when left out; all: every opener\'s team.',
     { for: z.string().optional(), all: z.boolean().optional() },
     async (input) => compact(await getTeamIdle(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/team-idle', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -82,6 +85,7 @@ export function registerMessageTools(reg: Reg): void {
       after: z.string().optional(),
     },
     async (input) => compact(await getEvents(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/events', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -93,6 +97,7 @@ export function registerMessageTools(reg: Reg): void {
       detail: z.enum(['auto', 'summary', 'full']).optional(),
     },
     async (input) => compact(await waitDetailed(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/messages', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -100,6 +105,7 @@ export function registerMessageTools(reg: Reg): void {
     `Agent runtime: one of this thread's unread messages whole (m_…), when wait_for_messages left its body out. ${MESSAGE_DATA_NOTE}`,
     { message_id: z.string() },
     async (input) => compact(await readMessage(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/messages', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -121,6 +127,7 @@ export function registerMessageTools(reg: Reg): void {
       charter: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/).optional().describe('Your seat: the file name of your charter in agent-config/charters, without .md'),
     },
     async (input) => compact(await reportStatus(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/messages', phase: 'Agent' },
   )
 
   reg(
@@ -128,5 +135,6 @@ export function registerMessageTools(reg: Reg): void {
     'Agent runtime: acknowledge this thread\'s own messages (1 to 100 ids, m_…); acknowledging one twice changes nothing. Its body cannot be read afterwards. Or, in place of ids, older_than_days (1 to 90): archive this thread\'s unread letters older than that, up to 500 a call, oldest first; they are kept as read, not deleted.',
     { message_ids: z.array(z.string()).min(1).max(100).optional(), older_than_days: z.number().int().min(1).max(90).optional() },
     async (input) => compact(await ack(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/messages/ack', phase: 'Agent' },
   )
 }
