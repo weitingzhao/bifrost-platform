@@ -17,8 +17,9 @@ import (
 // readings read the record of the window's last day, as
 // ledger_shipped_verifying does: a state, not a count over the window.
 
-// BufferDefinitionVersion is the version of the buffer_* readings.
-const BufferDefinitionVersion = "1"
+// BufferDefinitionVersion is the version of the buffer_* readings. 2: a
+// record taken before bufferChecksSince reads buffer_verify_overdue unmeasured.
+const BufferDefinitionVersion = "2"
 
 // Backlog classes, as ledger.Buffers names them.
 var bufferClasses = []string{"verification_short", "audit", "other"}
@@ -57,6 +58,13 @@ func (b LineBuffer) body() map[string]any {
 // buffer_backlog_wait_max_hours (in all and labels.origin), from the record
 // of the window's last day. A record with no buffers (taken before they
 // were kept) or no record leaves them unmeasured.
+// bufferChecksSince: until 5-approvals 932e6ed17 reached PROD (run
+// bifrost-deliver-platform-prod-1796726198) Buffers looked for verifications
+// among the page's items, where none are, so every line's checks were empty;
+// buffer_verify_overdue of a record taken before then is unmeasured, not 0.
+// The Backlog readings were right throughout.
+var bufferChecksSince = time.Date(2026, 12, 8, 10, 38, 0, 0, time.UTC)
+
 func (s ledgerSource) bufferReadings(w Window) ([]Reading, error) {
 	d := def("event ledger "+LedgerVerifyType+" (one per Chicago day; each line's buffers as api/internal/ledger Buffers read them after the day ended)",
 		"state at the window's last day, not a count over it. buffer_verify_overdue: the verifications (kind verification, implicit <item>/V included, archived left out) whose check state is overdue, 24h past due with no conclusion. buffer_backlog_items: the items in a line's Backlog (in no round, not done, dropped or away) by origin: verification_short (a verification's fixed_by names it), audit (its refs cite an audit conclusion, sha256: or audit:), other; items a law card records (planstore RecordLaws) are in the plan tree, not the ledger, and are not counted until it retires. buffer_backlog_wait_*_hours: the record's taken_at less since, since being when the item last left a round, or its first write when it was never in one")
@@ -137,13 +145,18 @@ func (s ledgerSource) bufferReadings(w Window) ([]Reading, error) {
 		measuredZero(&r)
 		out = append(out, r)
 	}
-	row(0, nil, overdue, joinCounts(byLine))
-	for _, l := range sortedKeys(byLine) {
-		row(0, map[string]string{"line": l}, byLine[l], "")
-	}
-	for _, v := range sortedKeys(byVerifier) {
-		if byVerifier[v] > 0 {
-			row(0, map[string]string{"verifier": v}, byVerifier[v], "")
+	if taken.Before(bufferChecksSince) {
+		out = append(out, finish(Reading{Name: names[0], Unit: units[0], Window: w, Definition: d,
+			Note: note + "; taken before " + bufferChecksSince.Format(time.RFC3339) + ", when Buffers read no verification (5-approvals 932e6ed17): its 0 was not measured"}, false))
+	} else {
+		row(0, nil, overdue, joinCounts(byLine))
+		for _, l := range sortedKeys(byLine) {
+			row(0, map[string]string{"line": l}, byLine[l], "")
+		}
+		for _, v := range sortedKeys(byVerifier) {
+			if byVerifier[v] > 0 {
+				row(0, map[string]string{"verifier": v}, byVerifier[v], "")
+			}
 		}
 	}
 	total := 0

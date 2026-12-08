@@ -120,3 +120,44 @@ func TestLedgerVerifyBodyKeepsTheContract(t *testing.T) {
 		t.Fatal("a body with a line's buffer reads as holding none")
 	}
 }
+
+// Origin: 2026-12-08, 5-approvals' letter m_01M9AJ2MP7: until 932e6ed17 reached
+// PROD (10:38Z) Buffers found no verification, so the record of 12-07 says 0
+// overdue though nothing was looked at. A record taken before then reads
+// buffer_verify_overdue unmeasured; its Backlog readings stand.
+func TestBufferReadingsVerifyOverdueBeforeTheFix(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), 1)
+	taken := time.Date(2026, 12, 8, 6, 42, 0, 0, time.UTC)
+	rec := map[string]any{"day": "2026-12-07", "taken_at": taken.Format(time.RFC3339), "lines": map[string]any{
+		"a": map[string]any{"buffer": LineBuffer{Backlog: []BacklogItem{{ID: "a/I1", Class: "other", Since: taken.Add(-5 * time.Hour)}}}.body()},
+	}}
+	raw, _ := json.Marshal(rec)
+	var body map[string]any
+	if err := json.Unmarshal(raw, &body); err != nil {
+		t.Fatal(err)
+	}
+	src := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) {
+		return []eventlog.Row{{Type: LedgerVerifyType, Body: body}}, nil
+	}}
+	rs, err := src.bufferReadings(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overdue, items := 0, false
+	for _, r := range rs {
+		switch r.Name {
+		case "buffer_verify_overdue":
+			overdue++
+			if r.Status != StatusUnmeasured || r.Value != nil || !strings.Contains(r.Note, "932e6ed17") {
+				t.Fatalf("%+v", r)
+			}
+		case "buffer_backlog_items":
+			if r.Labels == nil {
+				items = r.Status == StatusOK && *r.Value == 1
+			}
+		}
+	}
+	if overdue != 1 || !items {
+		t.Fatalf("overdue rows %d, backlog ok %v: %+v", overdue, items, rs)
+	}
+}
