@@ -1922,6 +1922,17 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "PROD releases in the window, STG releases beside it",
+        "say": "the window before: its PROD and STG releases",
+        "state": "watch with a day that had no PROD release, clear otherwise",
+        "exceptions": "the last three days with no PROD release, newest first, each with its STG count",
+        "reads": [
+          "/api/v1/lineage"
+        ],
+        "chart": "PROD releases a day over the window's whole days; STG a day as the second chart",
+        "size": "m"
       }
     },
     {
@@ -1941,7 +1952,18 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/lineage"
-      ]
+      ],
+      "summary": {
+        "main": "commits merged to main in the last 24 hours",
+        "say": "how many are on open branches, and how old the oldest is",
+        "state": "watch with an open branch, clear otherwise",
+        "exceptions": "the oldest open branch: repository, branch, age and subject",
+        "reads": [
+          "/api/v1/lineage"
+        ],
+        "chart": "the merge graph of the last 24 hours",
+        "size": "m"
+      }
     },
     {
       "id": "lines-plan",
