@@ -1119,7 +1119,7 @@
           {"name": "api/internal/compute/assembly.SelfHealthHandler", "users": ["api/internal/server"], "why": "compute's entrance: the platform self-health routes and their Argo apps server mounts"},
           {"name": "api/internal/compute/assembly.SelfHealthNewHandler", "users": ["api/internal/server"], "why": "compute's entrance: the platform self-health routes and their Argo apps server mounts"}
         ],
-        "public_packages": ["api/internal/compute/assembly", "api/internal/computenodes", "api/internal/computereadings", "api/internal/devsession", "api/internal/elasticreadings", "api/internal/mcp", "api/internal/operatorplane", "api/internal/patrol", "api/internal/placement", "api/internal/selfhealth"],
+        "public_packages": ["api/internal/compute/assembly", "api/internal/computenodes", "api/internal/computereadings", "api/internal/devsession", "api/internal/elasticreadings", "api/internal/operatorplane", "api/internal/patrol", "api/internal/placement", "api/internal/selfhealth"],
         "measured_at": "2e93ae09",
         "request_response": [
           {"method": "GET", "path": "/api/v1/dev-sessions/", "handler": "api/internal/devsession.HandleList", "consumers": ["mcp"]},
@@ -2483,10 +2483,10 @@
     },
     "api/internal/mcp": {
       "domains": [
-        "compute"
+        "foundation"
       ],
       "status": "assigned",
-      "basis": "2026-11-20 decoupling line: moved from foundation to compute; its only users are operatorplane and patrol (compute), besides the assembly root api/internal/server (go list on main 2737a064). A module that serves one domain is part of it. Before: 2026-11-16 source and caller audit: Go cross-domain discovery catalog and HTTP transport; distinct from communication-owned TypeScript message tools; implementation, authorization, refusal and dispatch behavior unchanged"
+      "basis": "2026-12-08 back to foundation: its two routes (/mcp/tools, /mcp/overview) are in foundation's contract and 13-mcp keeps it from its foundation slice; 6-compute agreed m_01M9ABGPPC7J6KXDRW18MZXC8E. Before: 2026-11-20 decoupling line: moved from foundation to compute; its only users are operatorplane and patrol (compute), besides the assembly root api/internal/server (go list on main 2737a064). A module that serves one domain is part of it. Before: 2026-11-16 source and caller audit: Go cross-domain discovery catalog and HTTP transport; distinct from communication-owned TypeScript message tools; implementation, authorization, refusal and dispatch behavior unchanged"
     },
     "api/internal/agentrt/auditstore": {
       "domains": [
