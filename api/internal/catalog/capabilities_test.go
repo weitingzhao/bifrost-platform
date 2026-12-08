@@ -382,3 +382,24 @@ func TestCapabilitiesUncountedRoute(t *testing.T) {
 		t.Fatalf("/metrics %+v", m)
 	}
 }
+
+// TestCapabilitiesUnusedKept: lines kept quiet reads with a reason in their
+// contract, yet capabilities flagged them every round (structure check,
+// 12-08). A GET whose row says quiet_kept is listed with its reason, not
+// flagged; one without stays flagged.
+func TestCapabilitiesUnusedKept(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[{"id":"foundation","contracts":{"request_response":[
+	  {"method":"GET","path":"/api/v1/a"},{"method":"GET","path":"/api/v1/b","quiet_kept":"read on demand"}]}}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	seats := []Seat{{Seat: "0-2-catalog", Domain: "foundation", Kind: "owner"}}
+	c := buildCapabilities(capInputs{Domains: domains, Seats: seats, Calls: map[string]RouteCount{}}, time.Unix(0, 0))
+	l := c.Lines[0]
+	if !slices.Equal(l.Probes.UnusedRoutes, []string{"GET /api/v1/a"}) || l.Counts.Flagged != 1 {
+		t.Fatalf("unused %v flagged %d", l.Probes.UnusedRoutes, l.Counts.Flagged)
+	}
+	if len(l.Probes.UnusedKept) != 1 || l.Probes.UnusedKept[0] != (CapRouteKept{Route: "GET /api/v1/b", Why: "read on demand"}) {
+		t.Fatalf("kept %v", l.Probes.UnusedKept)
+	}
+}

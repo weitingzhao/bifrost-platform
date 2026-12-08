@@ -35,7 +35,7 @@ const CapabilitiesWindow = 7 * 24 * time.Hour
 
 // capabilitiesRules say how each probe and count is judged.
 var capabilitiesRules = CapRules{
-	UnusedRoute: "a contract GET route with 0 requests in the window (http_requests_total by chi pattern, every method); writes with 0 requests are quiet_writes, not flagged: emergency and rare writes are quiet by design; only when the requests were read",
+	UnusedRoute: "a contract GET route with 0 requests in the window (http_requests_total by chi pattern, every method); writes with 0 requests are quiet_writes, not flagged: emergency and rare writes are quiet by design; a read whose contract row says why it stays (quiet_kept) is listed under unused_kept, not flagged; only when the requests were read",
 	Naming:      "mcp/platform/naming.json (tools.json naming section): its findings as written, each on the line whose domains' contracts name the tool",
 	Calls:       "requests to the route's path over the window, every method together; calls_measured false with the reason when not read, never 0 by default (LAW-8)",
 	Lines:       "a line is an owner seat of the roster; its domains are its domain and also_domains; shared names the other seats that take the same domain's unsliced part",
@@ -224,9 +224,19 @@ type CapProbes struct {
 	// the window ("POST /path"): rare by design (cordon, rollback, reject),
 	// so not flagged; nil (null) when the calls were not read.
 	QuietWrites []string `json:"quiet_writes"`
+	// UnusedKept is the GET routes with 0 requests whose contract row says
+	// why they stay (quiet_kept); not flagged; nil (null) when the calls were
+	// not read.
+	UnusedKept []CapRouteKept `json:"unused_kept"`
 	// MCP is the naming findings on this line's tools; nil (null) when no
 	// naming section was kept.
 	MCP []CapFinding `json:"mcp"`
+}
+
+// CapRouteKept is a quiet read its domain keeps, with the reason.
+type CapRouteKept struct {
+	Route string `json:"route"`
+	Why   string `json:"why"`
 }
 
 // CapPrefix is one URL prefix and its contract routes per domain.
@@ -346,6 +356,10 @@ type capDomain struct {
 			Path      string   `json:"path"`
 			Handler   string   `json:"handler"`
 			Consumers []string `json:"consumers"`
+			// QuietKept is why a read with no calls is kept: rare by design
+			// (on demand, read where the counter does not see it). Such a
+			// route is listed under unused_kept, not flagged.
+			QuietKept string `json:"quiet_kept"`
 		} `json:"request_response"`
 		Commands []struct {
 			Kind   string   `json:"kind"`
@@ -703,6 +717,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		if c.CallsMeasured {
 			cl.Probes.UnusedRoutes = []string{}
 			cl.Probes.QuietWrites = []string{}
+			cl.Probes.UnusedKept = []CapRouteKept{}
 		}
 		if c.NamingMeasured {
 			cl.Probes.MCP = []CapFinding{}
@@ -747,6 +762,8 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 					key := r.Method + " " + r.Path
 					switch {
 					case n != 0:
+					case (r.Method == "GET" || r.Method == "") && r.QuietKept != "":
+						cl.Probes.UnusedKept = append(cl.Probes.UnusedKept, CapRouteKept{Route: key, Why: r.QuietKept})
 					case r.Method == "GET" || r.Method == "":
 						cl.Probes.UnusedRoutes = append(cl.Probes.UnusedRoutes, key)
 						flagged["route "+dID+" "+key] = true
