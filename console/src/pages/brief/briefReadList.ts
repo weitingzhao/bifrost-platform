@@ -26,7 +26,7 @@ import type { BriefSources, Evaluation, Read, ServicesManifest, SessionManifest 
 import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
 import { OBSERVE_HOURS, busObserveOf, busObservePath } from './mailBlocks'
 import { MAP_REPO, mapIndexOf, mapIndexPath, mapPoolOf, mapPoolPath, mapStatusOf, mapStatusPath } from './mapBlocks'
-import { foundationStatusOf, foundationStatusPath } from './foundationBlocks'
+import { FOUNDATION_ACCEPTANCE_PATH, foundationAcceptanceOf, foundationStatusOf, foundationStatusPath } from './foundationBlocks'
 import type { BriefSpec } from './briefSpec'
 import type { BriefPlan } from './briefText'
 
@@ -336,6 +336,10 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     entry<'foundationStatus'>({
       key: 'foundationStatus', on: plan.foundationStatus, label: 'domain status', path: foundationStatusPath(),
       parse: foundationStatusOf, page: { key: ['brief', 'foundation-status'], staleTime: 60_000, retry: false },
+    }),
+    entry<'foundationAcceptance'>({
+      key: 'foundationAcceptance', on: plan.foundationAcceptance, label: 'decoupling acceptance', path: FOUNDATION_ACCEPTANCE_PATH,
+      parse: foundationAcceptanceOf, page: { key: ['brief', 'foundation-acceptance'], staleTime: 60_000, retry: false },
     }),
     entry<'mapPool'>({
       key: 'mapPool', on: plan.map, label: 'off-map entries', path: mapPoolPath(), engine: { group: 'catalog', name: 'unperceived', params: { repo: MAP_REPO } },

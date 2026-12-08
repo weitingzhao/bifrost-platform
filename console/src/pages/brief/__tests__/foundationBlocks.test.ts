@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOUNDATION_DOMAINS, FOUNDATION_LINE, FOUNDATION_NOT_SERVED, foundationBlock } from '../foundationBlocks'
+import { FOUNDATION_DOMAINS, FOUNDATION_LINE, foundationAcceptanceOf, foundationBlock } from '../foundationBlocks'
 import type { BriefSources } from '../briefCells'
 import { parseBriefHash } from '../briefSpec'
 import { briefPlan } from '../briefText'
@@ -29,7 +29,10 @@ describe('foundation blocks', () => {
       const plan = briefPlan(parseBriefHash(hash))
       expect(plan.foundationStatus, hash).toBe(true)
     }
-    expect(briefPlan(parseBriefHash('#brief?b=foundation-conclusion')).capabilities).toBe(true)
+    const plan = briefPlan(parseBriefHash('#brief?b=foundation-conclusion'))
+    expect(plan.capabilities).toBe(true)
+    expect(plan.foundationAcceptance).toBe(true)
+    expect(briefPlan(parseBriefHash('#brief?b=foundation-walls')).foundationAcceptance).toBe(false)
   })
 
   it('counts only its own domains\' lights and the pairs that touch them', () => {
@@ -44,9 +47,9 @@ describe('foundation blocks', () => {
   it('says the same off-map numbers on the card and in the table, and lists what no read serves', () => {
     const b = foundationBlock('foundation-conclusion', src({ foundationStatus: status() }))
     const off = '2 files of bifrost-platform on no row · 3 off-map entries nobody claimed'
-    expect(b.card!.side).toEqual(['Interface: not read', `Off the map: ${off}.`])
+    expect(b.card!.side).toEqual(['Interface: not read', 'Acceptance: read failed.', `Off the map: ${off}.`])
     expect(b.rows.find(r => r[0]!.text === 'Off the map')![1]!.text).toBe(off)
-    expect(b.card!.owed).toEqual(FOUNDATION_NOT_SERVED.map(x => x.what))
+    expect(b.card!.owed).toBeUndefined()
     expect(b.rows.some(r => r[0]!.text === 'Opens')).toBe(false)
     const read = { ok: true as const, data: { lines: [{ seat: '0-foundation-decouple', domains: ['foundation'], counts: { routes: 85, tools: 32, actions: 5, events: 5, storage: 2, flagged: 4 } }] } }
     const withCaps = foundationBlock('foundation-conclusion', src({ foundationStatus: status(), capabilities: read }))
@@ -67,11 +70,24 @@ describe('foundation blocks', () => {
     expect(none.rows.find(r => r[0]!.text === 'Assembly bypass')![1]!).toMatchObject({ tone: 'muted', title: 'the map has kept no status yet' })
   })
 
+  it('shows the newest acceptance with its ruler and the items not passing; never measured is not 0', () => {
+    const items = ['pass', 'pass', 'fail', 'pass', 'pass', 'pass', 'unmeasured', 'pass', 'pass', 'pass']
+    const read = (reading: unknown) => ({ ok: true as const, data: foundationAcceptanceOf({ type: 'foundation.acceptance.measured', reading }) })
+    const cellOf = (a: unknown) => foundationBlock('foundation-conclusion', src({ foundationStatus: status(), foundationAcceptance: a })).rows.find(r => r[0]!.text === 'Decoupling acceptance')![1]!
+    expect(cellOf(read({ ruler: 3, score: '8/10', items, read_at: '2026-12-05T10:00:00Z' }))).toMatchObject({ text: '8/10 (ruler 3)', sub: 'measured 2026-12-05 · not passing: #3 fail, #7 unmeasured', tone: 'down' })
+    expect(cellOf(read({ ruler: 3, score: '10/10', items: items.map(() => 'pass').join(','), recorded_at: '2026-12-06T01:00:00Z' }))).toMatchObject({ text: '10/10 (ruler 3)', sub: 'measured 2026-12-06 · all items pass' })
+    expect(cellOf(read(null))).toMatchObject({ text: 'not measured', tone: 'muted' })
+    expect(cellOf({ ok: false, reason: 'HTTP 401' }).text).toBe('signed out · sign in to read')
+    const b = foundationBlock('foundation-conclusion', src({ foundationStatus: status(), foundationAcceptance: read({ ruler: 3, score: '8/10', items, read_at: '2026-12-05T10:00:00Z' }) }))
+    expect(b.card!.side![1]).toBe('Acceptance: 8/10 (ruler 3) · measured 2026-12-05 · not passing: #3 fail, #7 unmeasured.')
+    expect(() => foundationAcceptanceOf({})).toThrow()
+  })
+
   it('is unknown, never 0, when a read gave nothing', () => {
     const none = foundationBlock('foundation-conclusion', src({}))
     expect(none.card!.state).toBe('unmeasured')
     expect(none.card!.main.value).toBe('unknown')
-    expect(none.card!.side!).toEqual(['Interface: not read', expect.stringContaining('not measured')])
+    expect(none.card!.side!).toEqual(['Interface: not read', 'Acceptance: read failed.', expect.stringContaining('not measured')])
     const walls = foundationBlock('foundation-walls', src({ foundationStatus: status('good', null) }))
     expect(walls.card!.state).toBe('unmeasured')
     expect(walls.empty).toContain('domain graph was not measured')

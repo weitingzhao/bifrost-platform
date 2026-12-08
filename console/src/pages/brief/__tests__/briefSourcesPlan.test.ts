@@ -41,6 +41,7 @@ const FEEDS: Partial<Record<keyof BriefPlan, (keyof BriefSources)[]>> = {
   ciLineage: ['ciLineage'],
   workforce: ['workforce'],
   foundationStatus: ['foundationStatus'],
+  foundationAcceptance: ['foundationAcceptance'],
   capabilities: ['capabilities'],
   lines: ['ledgerLines'],
   seats: ['seats'],

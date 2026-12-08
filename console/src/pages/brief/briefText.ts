@@ -83,6 +83,8 @@ export type BriefPlan = {
   lines: boolean
   /** Foundation's lights, walls and coverage (foundation-conclusion, foundation-walls). */
   foundationStatus: boolean
+  /** Foundation's newest decoupling acceptance (foundation-conclusion). */
+  foundationAcceptance: boolean
   /** What each line opens, by the map (line-capabilities). */
   capabilities: boolean
   /** The map's import graph between domains: line-capabilities by domain. */
@@ -130,6 +132,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     busObserve: needs(b, 'bus-conclusion', 'mail-backlog', 'mail-asks', 'bus-traffic'),
     workforce: needs(b, 'line-alive', 'bus-conclusion', 'mail-backlog', 'mail-asks', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     foundationStatus: needs(b, 'foundation-conclusion', 'foundation-walls'),
+    foundationAcceptance: needs(b, 'foundation-conclusion'),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
     lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.

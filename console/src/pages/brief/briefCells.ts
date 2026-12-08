@@ -17,6 +17,7 @@ import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
 import type { AliveMap } from './aliveBlocks'
 import type { Capabilities, CapRefs } from './capabilityBlocks'
 import type { BusObserve } from '../../domains/foundation/bus/busNerve'
+import type { FoundationAcceptance } from './foundationBlocks'
 import type { BlockId } from './briefSpec'
 import type { CardSummary } from './cards/cardTypes'
 import type { GuardHints } from './stationBlocks'
@@ -103,6 +104,8 @@ export type BriefSources = {
   mapIndex?: Read<CatalogIndexResponse>
   /** Foundation's lights, uses between domains and coverage (foundation-conclusion, foundation-walls). */
   foundationStatus?: Read<DomainStatusResponse>
+  /** The newest decoupling acceptance however old, or reading null before the first (foundation-conclusion). */
+  foundationAcceptance?: Read<FoundationAcceptance>
   /** The off-map entries of the place the map's off-map block shows (map-off-map). */
   mapOffPool?: Read<PoolResponse>
   /** Every thread's mail waiting unread past 30 min (team-idle all=1's unheard): the doorbell and the station's own. */

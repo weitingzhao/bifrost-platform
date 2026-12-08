@@ -2005,6 +2005,7 @@
       "line": "0-foundation-decouple",
       "reads": [
         "/api/v1/agentrt/artifacts",
+        "/api/v1/bus/acceptance",
         "/api/v1/catalog/capabilities",
         "/api/v1/catalog/status",
         "/api/v1/readings/evaluation?name=server_assembly_bypass"

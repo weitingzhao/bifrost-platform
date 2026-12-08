@@ -1,7 +1,8 @@
 /*
  * Foundation's own blocks (#brief?preset=foundation&line=0-foundation-decouple; SDK visibility plan 2026-12-07 §2.2,
- * for Base · Foundation): does anything of the line's domains hurt, and do its walls hold. One read, the map's status
- * (GET /api/v1/catalog/status: lights, uses between domains, coverage). The line's API and MCP tools are drawn by
+ * for Base · Foundation): does anything of the line's domains hurt, and do its walls hold. The map's status
+ * (GET /api/v1/catalog/status: lights, uses between domains, coverage) and the newest decoupling acceptance
+ * (GET /api/v1/bus/acceptance). The line's API and MCP tools are drawn by
  * one template block for every line (line-capabilities, SDK capability alignment 2026-12-08 §三); the conclusion
  * carries only its Interface line (conclusion format v1, ADDING-A-BLOCK.md). The round and the waits stay the plan
  * blocks'. A read that failed or says it did not measure is
@@ -43,9 +44,41 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** The evaluation reading the conclusion shows (0-foundation-decouple's charter §6; evalreadings/serverbypass.go). */
 export const FOUNDATION_READINGS = ['server_assembly_bypass']
 /** What Foundation is asked about that no read serves yet; each is asked of the line, not worked out here. */
-export const FOUNDATION_NOT_SERVED: { what: string; why: string }[] = [
-  { what: 'Decoupling acceptance', why: 'foundation.acceptance.measured is on the bus, whose events read back 24 h only; no read gives the latest measurement' },
-]
+export const FOUNDATION_NOT_SERVED: { what: string; why: string }[] = []
+
+/** The newest foundation.acceptance.measured however old (GET /bus/acceptance; bus/acceptance/acceptance.go). */
+export const FOUNDATION_ACCEPTANCE_PATH = '/api/v1/bus/acceptance'
+export type AcceptanceReading = { recorded_at?: string; by?: string; ruler?: number; score?: string; items?: string[] | string; platform_commit?: string; read_at?: string }
+/** reading is null before the first measurement. */
+export type FoundationAcceptance = { reading: AcceptanceReading | null }
+
+export function foundationAcceptanceOf(body: unknown): FoundationAcceptance {
+  if (body == null || typeof body !== 'object' || !('reading' in body)) throw new Error('decoupling acceptance: incomplete answer')
+  const r = (body as { reading: unknown }).reading
+  if (r != null && typeof r !== 'object') throw new Error('decoupling acceptance: incomplete answer')
+  return { reading: (r as AcceptanceReading | null) ?? null }
+}
+
+/** The ten items' states, whether the reading lists them or joins them with commas. */
+const itemsOf = (x: AcceptanceReading['items']): string[] => (Array.isArray(x) ? x : typeof x === 'string' ? x.split(',') : []).map(i => String(i).trim()).filter(i => i)
+
+/**
+ * The score shows with its ruler: the ruler is Foundation's acceptance script, and scores of two versions do not
+ * compare (acceptance.go). Unread or never measured is not measured, never 0.
+ */
+function acceptanceCell(r: Read<FoundationAcceptance> | undefined): Cell {
+  if (!r || !r.ok) return missCell(r ? failKind(r.reason) : 'read-failed', r ? `decoupling acceptance: ${r.reason}` : 'decoupling acceptance not read')
+  const a = r.data.reading
+  if (!a || !a.score) return notMeasured('no acceptance measured yet')
+  const items = itemsOf(a.items)
+  const fail = items.map((x, i) => [x, i + 1] as const).filter(([x]) => x !== 'pass')
+  const when = (a.read_at ?? a.recorded_at ?? '').slice(0, 10)
+  return {
+    text: `${a.score}${a.ruler != null ? ` (ruler ${a.ruler})` : ''}`,
+    sub: [when && `measured ${when}`, fail.length ? `not passing: ${fail.map(([x, i]) => `#${i} ${x}`).join(', ')}` : items.length ? 'all items pass' : ''].filter(x => x).join(' · '),
+    ...(fail.length ? { tone: 'down' as const } : {}),
+  }
+}
 
 type Miss = { kind: ReadMiss; why: string }
 const missOf = (r: Read<unknown> | undefined, what: string): Miss =>
@@ -111,6 +144,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   const notGood = v.rows.flatMap(d => LIGHTS.filter(k => d[k].value !== 'good').map(k => ({ domain: d.id, k, light: d[k] })))
   const bad = v.pairs?.filter(broken) ?? []
   const lightsRead = v.rows.length > 0
+  const acceptance = acceptanceCell(src.foundationAcceptance)
 
   const rows: Cell[][] = [
     ...(lightsRead
@@ -120,6 +154,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
       ? { text: bad.length ? `${plural(bad.length, 'pair')} broken of ${v.pairs.length}` : `all ${v.pairs.length} pairs hold`, ...(bad.length ? { tone: 'down' as const, sub: bad.map(r => `${r.from} → ${r.to}`).join(', ') } : {}) }
       : missCell(v.pairsMiss.kind, v.pairsMiss.why)],
     [{ text: 'Assembly bypass' }, bypassCell(bypassOf(src), src)],
+    [{ text: 'Decoupling acceptance' }, acceptance],
     [{ text: 'Off the map' }, { text: offMapOf(v) }],
     ...FOUNDATION_NOT_SERVED.map((x): Cell[] => [{ text: x.what }, notMeasured(x.why)]),
   ]
@@ -145,13 +180,13 @@ function conclusionBlock(src: BriefSources, now: number): Block {
     say: known ? (wrong ? `${plural(notGood.length, 'light')} not good, ${plural(bad.length, 'wall pair')} broken.` : 'Lights good and walls hold.') : `${READ_MISS_TEXT[(lightsRead ? v.pairsMiss : v.statusMiss).kind]}.`,
     state: !known ? 'unmeasured' : wrong ? 'watch' : 'clear',
     exceptions, legend,
-    side: [interfaceLine(src.capabilities, FOUNDATION_LINE).text, `Off the map: ${offMapOf(v)}.`],
-    owed: FOUNDATION_NOT_SERVED.map(x => x.what),
+    side: [interfaceLine(src.capabilities, FOUNDATION_LINE).text, `Acceptance: ${acceptance.text}${acceptance.sub ? ` · ${acceptance.sub}` : ''}.`, `Off the map: ${offMapOf(v)}.`],
+    ...(FOUNDATION_NOT_SERVED.length ? { owed: FOUNDATION_NOT_SERVED.map(x => x.what) } : {}),
     ...(unread.length ? { notMeasured: unread } : {}),
   }
   return {
     id, title: NAME.get(id) ?? id, columns: ['What', 'Reading'], cols: [{ width: '28%', wrap: 'word' }, { role: 'text', wrap: 'word' }], rows, lead,
-    source: `the map: lights and uses between domains (GET ${foundationStatusPath()})`,
+    source: `the map: lights and uses between domains (GET ${foundationStatusPath()}); the decoupling acceptance (GET ${FOUNDATION_ACCEPTANCE_PATH})`,
     notes: [`Off the map: ${offMapOf(v)}. What is off the map is not seen here.`, ...(v.status?.stale ? ['The domain lights are older than three scan rounds.'] : [])],
     card,
   }
