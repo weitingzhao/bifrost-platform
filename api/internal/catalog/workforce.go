@@ -988,9 +988,20 @@ func (s *Scanner) sidesOf(ctx context.Context, in WorkforceInputs, doc SeatsDoc,
 		domainOfSeat[st.Seat] = st.Domain
 	}
 	seatOf := map[string]Seat{}
+	// endedSeat: the thread of a seat the roster has ended. It is no member,
+	// not even as the side session of the seat that opened it: listed as one,
+	// an ended temporary seat stayed on Crew and line-alive while the
+	// mailboxes counted it off the roster (ui-pm-r6, Bus interface line,
+	// 12-08).
+	endedSeat := map[string]bool{}
 	for _, st := range doc.Seats {
-		if st.Ended == "" && st.Thread != "" && st.Via == "" {
-			seatOf[strings.TrimPrefix(st.Thread, "thread:")] = st
+		th := strings.TrimPrefix(st.Thread, "thread:")
+		switch {
+		case th == "" || st.Via != "":
+		case st.Ended == "":
+			seatOf[th] = st
+		default:
+			endedSeat[th] = true
 		}
 	}
 	openedBy := map[string]SideSession{}
@@ -1002,7 +1013,7 @@ func (s *Scanner) sidesOf(ctx context.Context, in WorkforceInputs, doc SeatsDoc,
 	var placed []side
 	unplaced := 0
 	for _, sd := range lent {
-		if _, isSeat := seatOf[sd.Thread]; isSeat || openedBy[sd.Thread].Thread == "" {
+		if _, isSeat := seatOf[sd.Thread]; isSeat || endedSeat[sd.Thread] || openedBy[sd.Thread].Thread == "" {
 			continue
 		}
 		at, root, found := sd.OpenedBy, Seat{}, false

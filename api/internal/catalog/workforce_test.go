@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -218,5 +219,45 @@ accounts:
 	}
 	if !noted {
 		t.Errorf("notes %v", got.Notes)
+	}
+}
+
+// Origin: 2026-12-08, Bus interface line: the roster ended the temporary seat
+// ui-pm-r6, yet workforce still listed its thread, as a side session of the
+// seat that opened it, while the mailboxes counted it off the roster. A
+// thread whose roster row is ended is not listed. Control: a live side
+// session of the same seat still is.
+func TestAnEndedSeatsThreadIsNotListedAsASideSession(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return now }}
+	sec, _ := json.Marshal(map[string]any{"domains": []map[string]any{{"id": "ui", "name": "UI", "tier": 1}}})
+	_ = s.kept().Write(keptWorkloads, sec)
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	tree := Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+		return []byte(`seats:
+  - {id: 10-cockpit, charter: a.md, domain_id: ui, kind: owner, harness: claude, account: claude@macpro, session: local_lead}
+  - {id: ui-pm-r6, domain_id: ui, kind: temporary, harness: claude, account: claude@macpro, session: local_pm, invited_by: 10-cockpit, ended: "2026-12-08"}
+accounts:
+  - {id: claude@macpro, host: macpro, harness: claude}
+`), true, nil
+	}}
+	s.keepSeats("infra", tree)
+	in := WorkforceInputs{
+		Sides: func(context.Context) ([]SideSession, error) {
+			return []SideSession{
+				{Thread: "local_pm", OpenedBy: "local_lead", Title: "pm"},
+				{Thread: "local_kid", OpenedBy: "local_lead", Title: "ui-console"},
+			}, nil
+		},
+	}
+	got := s.Workforce(context.Background(), in)
+	ui := got.Domains[0]
+	seats := []string{}
+	for _, m := range ui.Members {
+		seats = append(seats, m.Seat)
+	}
+	if len(seats) != 2 || slices.Contains(seats, "local_pm") || slices.Contains(seats, "ui-pm-r6") || !slices.Contains(seats, "local_kid") {
+		t.Fatalf("members %v", seats)
 	}
 }
