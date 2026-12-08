@@ -7,7 +7,8 @@
  *   scan  a law scan that counts a stock (its definition says "A stock") and reads above 0. A flow (hits on the
  *         commits of a window) is no standing debt and is left out.
  * Every number is a count of a list the platform served or a reading's own value (LAW-8). What the reads do not serve
- * (file:line of a scan, a scan's target, which line a scan or a domain's debt belongs to) is said, never guessed.
+ * (which line a scan or a domain's debt belongs to) is said, never guessed. A scan row lists the places behind it, as
+ * repo/file:line, from GET /readings/law-scan/places (10-cockpit/I113); a scan whose places were not read says unknown.
  */
 
 import { defineBlocks, UI_BLOCKS } from './blockRegistry'
@@ -18,6 +19,7 @@ import type { CardException, CardSummary, CardTable, CardTableCell, Mark } from 
 import { EFFECT_WORDS, observeOf } from './closeWords'
 import type { DebtEntry } from './lineDebt'
 import type { LinePlanView, PlanCondition } from './planView'
+import { placeText, type ScanPlace } from './scanPlaces'
 
 export const OWED_BLOCKS = defineBlocks('owed-conclusion', 'owed-list')
 export type OwedBlockId = (typeof OWED_BLOCKS)[number]
@@ -61,6 +63,8 @@ export type OwedRow = {
   count: number
   href: string | null
   title: string
+  /** A scan row's places (owed-list only): the places the route listed, or why they were not read. */
+  places?: { list: ScanPlace[]; count: number; truncated: boolean } | { why: string }
 }
 
 const DAY_MS = 86_400_000
@@ -112,7 +116,18 @@ export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView 
     const domainOf = (name: string) => domains.find(d => name.startsWith(`law_scan_${d}_`)) ?? null
     const read = (ev.data.readings ?? []).filter(r => OWED_SCANS.includes(r.name) && !/A flow/.test(r.definition?.rule ?? '') && (!line || domainOf(r.name)))
     const unread = read.filter(r => r.status !== 'ok' || r.value == null).map(r => r.name)
-    for (const r of read.filter(r => r.status === 'ok' && (r.value ?? 0) > 0)) rows.push(scanRow(r, line ?? domainOf(r.name)))
+    // The places behind each row, when the page asked for them (owed-list): a scan not read says why, never none.
+    const pl = src.scanPlaces
+    const placesOf = (name: string): OwedRow['places'] => {
+      if (!pl) return undefined
+      if (!pl.ok) return { why: pl.reason }
+      const one = pl.data[name]
+      return !one ? { why: 'not read' } : one.ok ? { list: one.places, count: one.count, truncated: one.truncated } : { why: one.why }
+    }
+    for (const r of read.filter(r => r.status === 'ok' && (r.value ?? 0) > 0)) {
+      const places = placesOf(r.name)
+      rows.push({ ...scanRow(r, line ?? domainOf(r.name)), ...(places ? { places } : {}) })
+    }
     if (line && !debt?.ok) missing.push({ source: 'scan', why: 'whose scans these are is read from the line\'s domains (the debt read), which was not read', short: 'scan: domains not read' })
     if (unread.length) missing.push({ source: 'scan', why: `no reading in the window: ${unread.map(n => n.replace(/^law_scan_/, '')).join(', ')}`, short: `scan: ${unread.length} without a reading` })
   }
@@ -162,6 +177,15 @@ export function owedHref(spec: BriefSpec, change: { of?: OwedSource | null; due?
   return `#brief?${q.toString()}`
 }
 
+/** A scan row's places for the text face: the first few, then how many more, or unknown. */
+const placesWord = (r: OwedRow) => {
+  const p = r.places
+  if (!p) return ''
+  if ('why' in p) return ' · places: unknown'
+  const more = Math.max(p.count, p.list.length) - Math.min(p.list.length, PLACES_SHOWN)
+  return p.list.length ? ` · at ${p.list.slice(0, PLACES_SHOWN).map(placeText).join(', ')}${more > 0 ? ` +${more} more` : ''}` : ''
+}
+
 const SOURCE_WORD: Record<OwedSource, string> = { plan: 'plan', debt: 'debt', scan: 'scan' }
 const total = (rows: OwedRow[]) => rows.reduce((n, r) => n + r.count, 0)
 
@@ -173,7 +197,7 @@ export function owedBlock(id: OwedBlockId, spec: BriefSpec, src: BriefSources, p
     { text: r.what ? `${r.id} ${clip(r.what, 70)}` : r.id, title: r.title },
     r.line ? { text: r.line } : muted('no owner', 'no domain claims it: its name starts with no domain the debt read serves'),
     r.due || r.since ? { text: whenText(r, now), ...(r.overdue ? { tone: 'down' as const } : {}) } : muted('–', 'no date served'),
-    { text: r.now },
+    { text: r.now + placesWord(r) },
   ])
   const base: Block = {
     id, title: NAME.get(id) ?? id, columns: ['Source', 'Owed', 'Line', 'Due / owed for', 'Now vs target'], rows,
@@ -218,6 +242,29 @@ function conclusionCard(spec: BriefSpec, v: OwedView, now: number): CardSummary 
 /** A source's group folds at first when it holds more rows than this. */
 const FOLD_OVER = 8
 
+/** The places a scan row lists under it (PLACES_SHOWN of them, then how many more), or unknown with why. */
+const PLACES_SHOWN = 5
+function placeRows(r: OwedRow): CardTable['rows'] {
+  const p = r.places
+  if (!p) return []
+  const id = (k: string) => `scan-${r.id}-${k}`
+  if ('why' in p) return [{ id: id('unknown'), cells: [{ text: '' }, { text: 'places: unknown', muted: true, title: `GET /readings/law-scan/places: ${p.why}` }, { text: '' }, { text: '' }, { text: '' }] }]
+  const shown = p.list.slice(0, PLACES_SHOWN)
+  const rows: CardTable['rows'] = shown.map((x, i) => ({
+    id: id(String(i)),
+    cells: [
+      { text: '' },
+      { text: `↳ ${placeText(x)}`, title: [placeText(x), x.target && `breaks ${x.target}`, x.commit && `added in ${x.commit.slice(0, 9)}`].filter(Boolean).join(' · ') },
+      x.owner && x.owner !== 'unknown' ? { text: x.owner, muted: true } : { text: 'unknown', muted: true, title: 'no row of the map covers this path' },
+      { text: '' },
+      { text: x.target || '–', muted: !x.target },
+    ],
+  }))
+  const more = Math.max(p.count, p.list.length) - shown.length
+  if (more > 0) rows.push({ id: id('more'), cells: [{ text: '' }, { text: `+${more} more place${more === 1 ? '' : 's'}${p.truncated ? ' (the record lists at most 2000)' : ''}`, muted: true }, { text: '' }, { text: '' }, { text: '' }] })
+  return rows
+}
+
 function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): CardSummary {
   const cell = (r: OwedRow): CardTableCell[] => [
     { text: r.overdue ? '!' : '○', mark: r.overdue ? 'idle' : r.mark, title: r.overdue ? 'overdue' : 'owed', tick: true },
@@ -234,7 +281,11 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
     const fold = rs.length > FOLD_OVER && !spec.of
     tableRows.push({ id: `g-${s}`, cells: [], group: { text: s, aside: why && !rs.length ? 'not read' : String(total(rs)), title: why?.why ?? `${s}: ${rs.length} row${rs.length === 1 ? '' : 's'}`, href: owedHref(spec, { of: s }), link: spec.of === s ? '' : `only ${s} ›`, ...(fold ? { fold: true } : {}) } })
     if (!rs.length) tableRows.push({ id: `${s}-none`, cells: [{ text: '' }, { text: why!.why, muted: true }, { text: '' }, { text: '' }, { text: '' }] })
-    else tableRows.push(...rs.map(r => ({ id: `${s}-${r.id}`, ...(fold ? { under: `g-${s}` } : {}), cells: cell(r) })))
+    else
+      for (const r of rs) {
+        tableRows.push({ id: `${s}-${r.id}`, ...(fold ? { under: `g-${s}` } : {}), cells: cell(r) })
+        tableRows.push(...placeRows(r).map(p => ({ ...p, ...(fold ? { under: `g-${s}` } : {}) })))
+      }
   }
   const filters = [
     ...OWED_SOURCES.map(s => ({ label: s, href: owedHref(spec, { of: spec.of === s ? null : s }), on: spec.of === s })),

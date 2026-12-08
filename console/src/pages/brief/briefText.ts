@@ -73,6 +73,8 @@ export type BriefPlan = {
   servesNames: string[]
   /** Every line's debt, counted per domain (the owed page without a line). */
   debtAll: boolean
+  /** The places behind the owed page's scan rows (owed-list, unless the page keeps another source). */
+  scanPlaces: boolean
   /** The bus's picture of the team at work (mail-*, bus-traffic). */
   busObserve: boolean
   /** The map's workforce (line-alive; mail-backlog's unread letters; mail-asks's seat names). */
@@ -121,6 +123,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     lineage: needs(b, 'line-plan') && spec.line != null && shows(spec, 'in-progress', 'recent', 'stages', 'rhythm'),
     debt: (needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt')) || (owed && spec.line != null),
     debtAll: owed && spec.line == null,
+    scanPlaces: needs(b, 'owed-list') && (spec.of == null || spec.of === 'scan'),
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan', 'ci-needs-owner'),
     busObserve: needs(b, 'bus-conclusion', 'mail-backlog', 'mail-asks', 'bus-traffic'),
     workforce: needs(b, 'line-alive', 'bus-conclusion', 'mail-backlog', 'mail-asks', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),

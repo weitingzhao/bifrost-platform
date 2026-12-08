@@ -25,6 +25,7 @@ const FEEDS: Partial<Record<keyof BriefPlan, (keyof BriefSources)[]>> = {
   lineage: ['lineage'],
   debt: ['debt'],
   debtAll: ['debtAll'],
+  scanPlaces: ['scanPlaces'],
   owner: ['ownerRequests', 'ownerQuestions'],
   stationTasks: ['stationTasks'],
   stationAsks: ['stationAsks'],

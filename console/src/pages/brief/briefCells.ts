@@ -1,3 +1,4 @@
+import type { ScanPlaces } from './scanPlaces'
 import type { IssuesRead } from './lawBlocks'
 import type { CatalogIndexResponse, DomainStatusResponse, PoolResponse } from '@/domains/foundation/catalog/api/domainStatus'
 import type { TelemetryOverviewResponse } from '@/api/clusterTypes'
@@ -142,6 +143,8 @@ export type BriefSources = {
   debt?: Read<LineDebt>
   /** The debt of every line: the count per domain (the owed page without line=). */
   debtAll?: Read<LineDebt>
+  /** The places behind each law scan the owed page counts (owed-list's scan rows). */
+  scanPlaces?: Read<ScanPlaces>
   /** The line's team, each side session's reason (line-plan's Who is idle). */
   teamIdle?: Read<TeamIdleRead>
   /** The line's asks with no letter back (line-plan's No reply yet). */

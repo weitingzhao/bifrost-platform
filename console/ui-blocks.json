@@ -2690,7 +2690,8 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_order",
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_unset",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
-        "/api/v1/readings/evaluation?name=law_scan_words"
+        "/api/v1/readings/evaluation?name=law_scan_words",
+        "/api/v1/readings/law-scan/places"
       ],
       "params": {
         "line": "optional: without it every line",

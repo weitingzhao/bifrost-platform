@@ -31,9 +31,14 @@ export async function askInTurn<T>(asks: Record<string, string>[], ask: (params:
 export async function pageRead<C, D>(r: ReadDef<C, D>, signal?: AbortSignal, parse: (body: unknown) => C = r.parse): Promise<C> {
   if (r.unavailable) throw new Error(r.unavailable)
   if (!r.engine) {
-    const res = await authedFetch(r.label, r.path, { signal })
-    if (!res.ok) throw await parseError(r.label, res)
-    return parse(await res.json())
+    const fetchPath = async (path: string) => {
+      const res = await authedFetch(r.label, path, { signal })
+      if (!res.ok) throw await parseError(r.label, res)
+      return res.json() as Promise<unknown>
+    }
+    // A read of several requests that no engine read serves: each request goes to the platform by its path.
+    if (r.run) return parse(await r.run((_read, _params, path) => fetchPath(path)))
+    return parse(await fetchPath(r.path))
   }
   const { group, name, params, older, headers } = r.engine
   if (r.run) return parse(await r.run((read, p) => readThroughEngine<unknown>(group, read, p, signal)))

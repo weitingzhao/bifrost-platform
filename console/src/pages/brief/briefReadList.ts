@@ -13,7 +13,13 @@ import { ISSUES_PATH, issuesOf } from './lawBlocks'
 import { ciLineageOf, ciLineagePath } from './ciRhythm'
 import { ALL_IDLE_PATH, allIdleOf } from './teamIdle'
 import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
-import { type Reach, type ReachGet, readReach } from './reachBlock'
+import { type Reach, readReach } from './reachBlock'
+import { readScanPlaces, type ScanPlaces as ScanPlacesRead, scanPlacesPath } from './scanPlaces'
+import { OWED_SCANS } from './owedBlocks'
+
+/** A run's getter: each face answers it its own way (the page through the engine, or the path itself for a read no
+ *  engine read serves; the text face always the path). */
+export type RunGet = (read: string, params: Record<string, string>, path: string) => Promise<unknown>
 import { isCiPage } from './ciPage'
 import { CI_LINE, ciTargetsOf } from './ciGlance'
 import type { BriefSources, Evaluation, Read, ServicesManifest, SessionManifest } from './briefModel'
@@ -68,7 +74,7 @@ export type ReadDef<C = unknown, D = C> = {
   /** From what is cached to what the source holds, when the cache is shared with another read (the CI line's ledger). */
   derive?: (cached: C) => D
   /** A read made of several requests: run with a getter that each face answers its own way. */
-  run?: (get: ReachGet) => Promise<unknown>
+  run?: (get: RunGet) => Promise<unknown>
   /** Why the read cannot be made at all; it then fails with this as its reason. */
   unavailable?: string
 }
@@ -260,6 +266,12 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     entry({
       key: 'debtAll', on: plan.debtAll, label: 'debt', path: DEBT_ALL_PATH, engine: { group: 'agents', name: 'ledger-debt', params: {} }, parse: lineDebtOf,
       page: { key: ['brief', 'debt-all'], staleTime: 300_000, retry: false },
+    }),
+    entry({
+      // One request per scan (the route takes one); no engine read serves them yet, so both faces ask the platform.
+      key: 'scanPlaces', on: plan.scanPlaces, label: 'law-scan places', path: scanPlacesPath(OWED_SCANS[0]!, spec.days),
+      run: get => readScanPlaces(OWED_SCANS, spec.days, path => get('law-scan-places', {}, path)), parse: b => b as ScanPlacesRead,
+      page: { key: ['brief', 'scan-places', spec.days], staleTime: 300_000, retry: false, holds: false, meanwhile: 'the scans\' places' },
     }),
     entry({
       key: 'releaseWindow', on: plan.releaseWindow, label: 'release window', path: RELEASE_WINDOW_PATH, engine: { group: 'delivery', name: 'release-window', params: {} },
