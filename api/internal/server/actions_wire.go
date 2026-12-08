@@ -466,6 +466,11 @@ func (s *Server) bindActionExecutors() {
 			return "/api/v1/cluster/nodes/" + url.PathEscape(text(p["name"])) + "/poweroff"
 		},
 		path("name"), nil, s.cluster.HandlePowerOffNode)
+	reg("restart_k3s_service", http.MethodPost,
+		func(p map[string]any) string {
+			return "/api/v1/cluster/nodes/" + url.PathEscape(text(p["name"])) + "/restart-k3s"
+		},
+		path("name"), nil, s.cluster.HandleRestartK3sNode)
 	reg("wake_compute_node", http.MethodPost,
 		func(p map[string]any) string {
 			return "/api/v1/cluster/nodes/" + url.PathEscape(text(p["name"])) + "/wake"

@@ -40,6 +40,7 @@ func (n *Nodes) ClusterPort() cluster.ComputeNodes {
 		},
 		WakeNode:     WakeNode,
 		PowerOffNode: PowerOffNode,
+		RestartK3s:   RestartK3s,
 	}
 }
 

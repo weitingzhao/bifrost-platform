@@ -86,6 +86,7 @@
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/cordon", "handler": "api/internal/cluster.HandleCordonNode", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/drain", "handler": "api/internal/cluster.HandleDrainNode", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/poweroff", "handler": "api/internal/cluster.HandlePowerOffNode", "consumers": ["console", "mcp"]},
+          {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/restart-k3s", "handler": "api/internal/cluster.HandleRestartK3sNode", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/uncordon", "handler": "api/internal/cluster.HandleUncordonNode", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/wake", "handler": "api/internal/cluster.HandleWakeNode", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/cluster/postgres/backup", "handler": "api/internal/cluster.HandleTriggerPostgresBackup", "consumers": ["mcp"]},
@@ -1096,7 +1097,8 @@
           {"kind": "mcp_tool", "name": "list_dev_sessions", "routes": ["/api/v1/dev-sessions/"]},
           {"kind": "mcp_tool", "name": "restart_dev_session", "routes": ["/api/v1/dev-sessions/{name}/control"]},
           {"kind": "action", "id": "wake_compute_node", "tier": "B", "route": "POST /api/v1/cluster/nodes/{name}/wake"},
-          {"kind": "action", "id": "poweroff_compute_node", "tier": "D", "route": "POST /api/v1/cluster/nodes/{name}/poweroff"}
+          {"kind": "action", "id": "poweroff_compute_node", "tier": "D", "route": "POST /api/v1/cluster/nodes/{name}/poweroff"},
+          {"kind": "action", "id": "restart_k3s_service", "tier": "B", "route": "POST /api/v1/cluster/nodes/{name}/restart-k3s"}
         ],
         "shared_storage": [
           {"table": "prometheus:bifrost_node:home_info", "owner": "infra k8s/monitoring/bifrost-compute-module-readout.yaml (the metrics line keeps the rule file; compute defines what it means)", "write": "the recording rule only; a node's home changes by a rule change", "read": "anyone through Prometheus: placement, the reclaim runbook (compute/reclaim-runbook.md), the compute readings; labels instance and home (control-plane, database-primary, database-standby, general, ci)", "held_by": "none yet in code; the map's prometheus-rule class compares the declared groups with what Prometheus loaded (catalog TestRuleGroupsAreComparedWithWhatPrometheusLoaded)"},

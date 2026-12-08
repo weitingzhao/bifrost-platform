@@ -49,6 +49,8 @@ func (s *Server) mountCluster(r chi.Router) {
 			// into "approval required" for any caller. The local runner idles the 4090
 			// off with an operator token (6-compute/I44, ISSUE-133); under admin it got 401.
 			r.Post("/nodes/{name}/poweroff", s.guard("poweroff_compute_node", s.cluster.HandlePowerOffNode))
+			// One node's k3s / k3s-agent service, after land and deliver runs finish (question:296, 6-compute/I52).
+			r.Post("/nodes/{name}/restart-k3s", s.guard("restart_k3s_service", s.cluster.HandleRestartK3sNode))
 			r.Post("/nodes/{name}/cordon", s.guard("cordon_node", s.cluster.HandleCordonNode))
 			r.Post("/nodes/{name}/uncordon", s.guard("uncordon_node", s.cluster.HandleUncordonNode))
 			r.Post("/nodes/{name}/labels", s.guard("label_node", s.cluster.HandleLabelNode))

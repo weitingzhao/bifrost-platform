@@ -20,6 +20,7 @@ import (
 var NodesNew = computenodes.New
 var NodesPowerOffTarget = computenodes.PowerOffTarget
 var NodesStartDeadNodeReclaim = computenodes.StartDeadNodeReclaim
+var NodesBindLandDeliverRuns = computenodes.BindLandDeliverRuns
 
 // From computereadings.
 const ReadingsGroup = computereadings.Group

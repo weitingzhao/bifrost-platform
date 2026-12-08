@@ -30,6 +30,8 @@ type ComputeNodes struct {
 	WakeNode func(ctx context.Context, s *Service, name string) (ActuationResponse, error)
 	// PowerOffNode drains the node and powers it off.
 	PowerOffNode func(ctx context.Context, s *Service, name string) (ActuationResponse, error)
+	// RestartK3s restarts the node's k3s or k3s-agent service (question:296).
+	RestartK3s func(ctx context.Context, s *Service, name string) (ActuationResponse, error)
 }
 
 // computeNodes is bound once, at start-up, as appReadings is.
@@ -77,4 +79,14 @@ func (s *Service) PowerOffNode(ctx context.Context, nodeName string) (ActuationR
 		return ActuationResponse{}, notManagedComputeNode(nodeName)
 	}
 	return computeNodes.PowerOffNode(ctx, s, nodeName)
+}
+
+// RestartK3s forwards to compute's k3s service restart of a node
+// (restart_k3s_service, question:296). The action wiring
+// (server/actions_wire.go, trust-anchored) names HandleRestartK3sNode.
+func (s *Service) RestartK3s(ctx context.Context, nodeName string) (ActuationResponse, error) {
+	if computeNodes.RestartK3s == nil {
+		return ActuationResponse{}, fmt.Errorf("k3s restart is not wired on this platform")
+	}
+	return computeNodes.RestartK3s(ctx, s, nodeName)
 }

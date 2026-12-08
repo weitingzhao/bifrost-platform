@@ -227,6 +227,15 @@ func (h *Handler) HandlePowerOffNode(w http.ResponseWriter, r *http.Request) {
 	writeActuationResponse(w, resp, err)
 }
 
+// HandleRestartK3sNode restarts the node's k3s or k3s-agent service
+// (restart_k3s_service, question:296).
+func (h *Handler) HandleRestartK3sNode(w http.ResponseWriter, r *http.Request) {
+	name := chi.URLParam(r, "name")
+	resp, err := h.svc.RestartK3s(r.Context(), name)
+	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
+	writeActuationResponse(w, resp, err)
+}
+
 func (h *Handler) HandleCordonNode(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	resp, err := h.svc.CordonNode(r.Context(), name)

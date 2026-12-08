@@ -288,6 +288,8 @@ func New(cfg *config.Config) (*Server, error) {
 		releasesSvc.SetRunReader(srv.delivery.GateRuns)
 		srv.delivery.SetNodeMetricsReader(deliveryNodeMetrics(srv.buildNodeMetrics))
 		srv.delivery.SetProdPrepare(srv.migrateBeforeProd)
+		// restart_k3s_service waits on running land/deliver runs (question:296).
+		computeassembly.NodesBindLandDeliverRuns(srv.delivery.LandOrDeliverRunsInFlight)
 	}
 	titleStore := lineageassembly.NewTitleStore(releasesSvc.Status().Namespace, func() (kubernetes.Interface, error) {
 		core, _, err := clusterH.Service().KubernetesClient()

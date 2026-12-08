@@ -126,6 +126,7 @@ deny	POST /api/v1/cluster/nodes/{name}/cordon
 deny	POST /api/v1/cluster/nodes/{name}/drain
 deny	GET /api/v1/cluster/nodes/{name}/power
 deny	POST /api/v1/cluster/nodes/{name}/poweroff
+deny	POST /api/v1/cluster/nodes/{name}/restart-k3s
 deny	POST /api/v1/cluster/nodes/{name}/uncordon
 deny	POST /api/v1/cluster/nodes/{name}/labels
 deny	POST /api/v1/cluster/nodes/{name}/wake

@@ -46,6 +46,9 @@ var intendedRouteAdditions = map[string][]string{
 	// on-demand node (gpu-server) and D for every other, which guard refuses as
 	// "approval required"; the local runner idles the 4090 off with an operator token.
 	"POST /api/v1/cluster/nodes/{name}/poweroff": {"operator", "trade-satellite"},
+	// 2026-12-07 (question:296, 6-compute/I52): restart_k3s_service, in the
+	// operator group next to poweroff; guard refuses it unless its tier allows.
+	"POST /api/v1/cluster/nodes/{name}/restart-k3s": {"operator", "admin", "trade-satellite"},
 	// 决定 2026-12-03 (notify channel): the Console home-screen app registers
 	// itself for web push; a subscribed device gets every Owner page, so admin only.
 	"GET /api/v1/notify/webpush":                  {"admin"},

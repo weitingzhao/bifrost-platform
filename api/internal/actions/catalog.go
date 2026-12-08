@@ -405,6 +405,13 @@ var catalog = []Action{
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
+		// question:296: minimal entry so the route is catalogued; the owner line sets its final shape.
+		ID: "restart_k3s_service", Tier: TierB, Domain: "foundation",
+		Description: "Restart the k3s (control plane) or k3s-agent (worker) service of one node: one node at a time, after no land or deliver run is running (bounded wait), then verify the service is active and, on a control-plane node, the apiserver /readyz within 60 s.",
+		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/restart-k3s",
+		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
+	},
+	{
 		ID: "wake_compute_node", Tier: TierB, Domain: "foundation",
 		Description: "Wake a compute node (Wake-on-LAN). Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/wake",
