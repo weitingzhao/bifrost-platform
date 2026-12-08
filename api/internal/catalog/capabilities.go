@@ -58,7 +58,11 @@ type Capabilities struct {
 	// NamingOutside is its outside list as written (servers not judged).
 	NamingMeasured bool         `json:"naming_measured"`
 	NamingOutside  []CapOutside `json:"naming_outside"`
-	OffMap         CapOffMap    `json:"off_map"`
+	// MCPUnplaced is the naming findings on tools no line carries (in no
+	// contract, or in the contract of a domain no line sits), as written;
+	// nil (null) when no naming section was kept.
+	MCPUnplaced *CapUnplaced `json:"mcp_unplaced"`
+	OffMap      CapOffMap    `json:"off_map"`
 }
 
 type CapRules struct {
@@ -161,6 +165,12 @@ type CapFinding struct {
 	Why     string   `json:"why"`
 	Kind    string   `json:"kind,omitempty"`
 	Servers []string `json:"servers,omitempty"`
+}
+
+// CapUnplaced is the findings no line shows.
+type CapUnplaced struct {
+	Count    int          `json:"count"`
+	Findings []CapFinding `json:"findings"`
 }
 
 // CapOutside is a server the naming rules do not judge, as written.
@@ -447,6 +457,22 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	sort.Slice(c.Lines, func(i, j int) bool { return c.Lines[i].Seat < c.Lines[j].Seat })
 	c.Totals.Lines = len(c.Lines)
 	c.Totals.Flagged = len(flagged)
+	if c.NamingMeasured {
+		onLine := map[string]bool{}
+		for _, l := range c.Lines {
+			for _, t := range l.Tools {
+				onLine[t.Name] = true
+			}
+		}
+		u := &CapUnplaced{Findings: []CapFinding{}}
+		for _, f := range in.Tools.Naming.Findings {
+			if !onLine[f.Tool] {
+				u.Findings = append(u.Findings, f)
+			}
+		}
+		u.Count = len(u.Findings)
+		c.MCPUnplaced = u
+	}
 
 	// Off the map.
 	c.OffMap.Tools = CapNames{Names: []string{}}

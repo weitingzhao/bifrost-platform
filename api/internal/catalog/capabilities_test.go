@@ -74,6 +74,9 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if c.Totals != (CapTotals{Lines: 2, Routes: 2, Tools: 3, Actions: 1, Events: 1, Storage: 1, Flagged: 3}) {
 		t.Fatalf("totals: %+v", c.Totals)
 	}
+	if c.MCPUnplaced == nil || c.MCPUnplaced.Count != 0 {
+		t.Fatalf("unplaced, all findings on a line: %+v", c.MCPUnplaced)
+	}
 	if !c.NamingMeasured || len(c.NamingOutside) != 1 {
 		t.Fatalf("naming outside: %+v", c.NamingOutside)
 	}
@@ -94,6 +97,9 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if e := buildCapabilities(in, time.Unix(0, 0)).OffMap.ToolEntries; len(e) != 2 || e[1].Name != "list_status" || len(e[1].SuggestedDomains) != 1 || e[1].SuggestedDomains[0] != "foundation" || len(e[1].Findings) != 1 {
 		t.Fatalf("suggested by route: %+v", e)
 	}
+	if u := buildCapabilities(in, time.Unix(0, 0)).MCPUnplaced; u == nil || u.Count != 1 || u.Findings[0].Tool != "list_status" {
+		t.Fatalf("a finding on a tool no line carries: %+v", u)
+	}
 	delete(in.Live, "list_status")
 	if len(c.DomainsWithoutLine) != 1 || c.DomainsWithoutLine[0] != "owner" {
 		t.Fatalf("domains without line: %+v", c.DomainsWithoutLine)
@@ -106,7 +112,7 @@ func TestCapabilitiesByLine(t *testing.T) {
 	noNaming := tools
 	noNaming.Naming = nil
 	n := buildCapabilities(capInputs{Domains: domains, Seats: seats, Tools: &noNaming, Calls: in.Calls}, time.Unix(0, 0))
-	if n.NamingMeasured || n.Lines[0].Probes.MCP != nil {
+	if n.NamingMeasured || n.Lines[0].Probes.MCP != nil || n.MCPUnplaced != nil {
 		t.Fatalf("no naming section: %+v", n.Lines[0].Probes)
 	}
 	in.Calls, in.CallsWhy = nil, "prometheus down"
