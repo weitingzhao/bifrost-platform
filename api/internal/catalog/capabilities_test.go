@@ -38,7 +38,8 @@ func TestCapabilitiesByLine(t *testing.T) {
    {"name":"bifrost-a","tools":["get_question"]},{"name":"bifrost-b","tools":["get_question"]}],
  "tools":[{"name":"get_hidden","route":"GET /api/v1/hidden?x=1"},{"name":"get_question","route":"/api/v1/catalog/status"}],
  "naming":{"findings":[{"probe":"verb","tool":"bus_states","why":"bus is not a verb"},
-   {"probe":"duplicate","tool":"get_question","why":"two slices","kind":"across_slices","servers":["bifrost-a","bifrost-b"]}],
+   {"probe":"duplicate","tool":"get_question","why":"two slices","kind":"across_slices","servers":["bifrost-a","bifrost-b"],"home":"bifrost-a"}],
+  "unjudged":{"noun_route":["get_question"]},
   "outside":[{"server":"bifrost-trade-api","why":"not judged"}]}}`), &tools); err != nil {
 		t.Fatal(err)
 	}
@@ -78,6 +79,9 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if c.MCPUnplaced == nil || c.MCPUnplaced.Count != 0 {
 		t.Fatalf("unplaced, all findings on a line: %+v", c.MCPUnplaced)
 	}
+	if m.Probes.MCP[0].Home != "bifrost-a" || len(c.NamingUnjudged["noun_route"]) != 1 {
+		t.Fatalf("home and unjudged copied as written: %+v %+v", m.Probes.MCP[0], c.NamingUnjudged)
+	}
 	if !c.NamingMeasured || len(c.NamingOutside) != 1 {
 		t.Fatalf("naming outside: %+v", c.NamingOutside)
 	}
@@ -113,7 +117,7 @@ func TestCapabilitiesByLine(t *testing.T) {
 	noNaming := tools
 	noNaming.Naming = nil
 	n := buildCapabilities(capInputs{Domains: domains, Seats: seats, Tools: &noNaming, Calls: in.Calls}, time.Unix(0, 0))
-	if n.NamingMeasured || n.Lines[0].Probes.MCP != nil || n.MCPUnplaced != nil {
+	if n.NamingMeasured || n.Lines[0].Probes.MCP != nil || n.MCPUnplaced != nil || n.NamingUnjudged != nil {
 		t.Fatalf("no naming section: %+v", n.Lines[0].Probes)
 	}
 	in.Calls, in.CallsWhy = nil, "prometheus down"

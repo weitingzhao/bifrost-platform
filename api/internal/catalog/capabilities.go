@@ -67,6 +67,9 @@ type Capabilities struct {
 	// contract, or in the contract of a domain no line sits), as written;
 	// nil (null) when no naming section was kept.
 	MCPUnplaced *CapUnplaced `json:"mcp_unplaced"`
+	// NamingUnjudged is tools.json's naming.unjudged as written (a rule ->
+	// the tool names it cannot judge); nil (null) without a naming section.
+	NamingUnjudged map[string][]string `json:"naming_unjudged"`
 	// SliceProblems are the line_slices rows (or parts of them) this read
 	// could not use, each with why; empty when all were used.
 	SliceProblems []string  `json:"slice_problems"`
@@ -188,6 +191,8 @@ type CapFinding struct {
 	Why     string   `json:"why"`
 	Kind    string   `json:"kind,omitempty"`
 	Servers []string `json:"servers,omitempty"`
+	// Home is the server a duplicate tool should stay on, when the finding names one.
+	Home string `json:"home,omitempty"`
 }
 
 // CapUnplaced is the findings no line shows.
@@ -280,8 +285,9 @@ type capToolsDoc struct {
 		Route string `json:"route"`
 	} `json:"tools"`
 	Naming *struct {
-		Findings []CapFinding `json:"findings"`
-		Outside  []CapOutside `json:"outside"`
+		Findings []CapFinding        `json:"findings"`
+		Outside  []CapOutside        `json:"outside"`
+		Unjudged map[string][]string `json:"unjudged"`
 	} `json:"naming"`
 }
 
@@ -342,6 +348,10 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			}
 			if in.Tools.Naming.Outside != nil {
 				c.NamingOutside = in.Tools.Naming.Outside
+			}
+			c.NamingUnjudged = in.Tools.Naming.Unjudged
+			if c.NamingUnjudged == nil {
+				c.NamingUnjudged = map[string][]string{}
 			}
 		}
 	}
