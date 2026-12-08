@@ -49,3 +49,20 @@ test('judge_law_text is not announced as read-only', () => {
   assert.equal(tools().find((t) => t.name === 'judge_law_text')?.level, 'routine')
   assert.equal(annotationsFor('judge_law_text').readOnlyHint, false)
 })
+
+// The naming rule (mcp/README.md, Naming): a read is named with a read verb, so the name alone tells a read from
+// a write; a write never is. Three reads predate the rule and keep their names.
+const READ_PREFIXES = ['get_', 'list_', 'wait_for_', 'find_', 'search_', 'verify_', 'check_', 'query_', 'read_', 'classify_']
+const READS_NAMED_OTHERWISE = new Set(['market_data_doctor', 'platform_mcp_health', 'whoami'])
+
+test('a read is named with a read verb', () => {
+  const wrong = tools()
+    .filter((t) => t.level === 'read' && !READ_PREFIXES.some((p) => t.name.startsWith(p)) && !READS_NAMED_OTHERWISE.has(t.name))
+    .map((t) => t.name)
+  assert.deepEqual(wrong, [])
+})
+
+test('a write is never named with a read verb', () => {
+  const wrong = tools().filter((t) => t.level !== 'read' && READ_PREFIXES.some((p) => t.name.startsWith(p))).map((t) => t.name)
+  assert.deepEqual(wrong, [])
+})

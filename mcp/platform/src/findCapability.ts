@@ -7,19 +7,37 @@ import { fileURLToPath } from 'node:url'
  * registered (every tool's name and description, recorded as it registers) and from the capability directory
  * rows in infra (agent-config/CAPABILITIES.md, Chinese task names), so a search in either language finds it.
  */
-import { registeredTools } from './toolRegistry.js'
+import { levelOf, registeredTools } from './toolRegistry.js'
 import { platformSend } from './platformClient.js'
 import { bifrostSessionId } from './sessionId.js'
 import { harnessOf } from './toolContext.js'
 
 export const FIND_CAPABILITY_DESCRIPTION =
-  'Find the tool for a task: words in English or Chinese (e.g. "send letter", "发信", "drain node", "建卡"). Returns this server\'s matching tools (name, first sentence, where its tier comes from) and matching rows of the capability directory (who owns the task, how to do it). The order of common flows (start, send and hand over, land and release, record) is in bifrost-trade-infra/docs/AGENT_FLOWS.md.'
+  'Find the tool for a task: words in English or Chinese (e.g. "send letter", "发信", "drain node", "建卡"). Returns this server\'s matching tools (name, first sentence, level), tools by those words on the other Bifrost MCP servers (elsewhere: which server carries them), and matching rows of the capability directory (who owns the task, how to do it). The order of common flows (start, send and hand over, land and release, record) is in bifrost-trade-infra/docs/AGENT_FLOWS.md.'
 
 // The workspace's infra checkout: BIFROST_WORKSPACE when set (the supervisor runs this file from a runtime copy), else beside this repository.
 const CAPABILITIES = process.env.BIFROST_WORKSPACE?.trim()
   ? join(process.env.BIFROST_WORKSPACE.trim(), 'bifrost-trade-infra/agent-config/CAPABILITIES.md')
   : fileURLToPath(new URL('../../../../bifrost-trade-infra/agent-config/CAPABILITIES.md', import.meta.url))
 const TIER = 'tier per action, namespace and environment: GET /api/v1/actions (B runs, C/D become a card); reads have no tier'
+
+// Which server carries which tool, as npm run gen:tools writes it from the registrations (in this repository).
+const TOOLS_JSON = fileURLToPath(new URL('../../../api/internal/mcp/tools.json', import.meta.url))
+
+/** The servers .mcp.json starts from this code and the tools each carries (tools.json's servers). */
+export type ServerTools = { name: string; tools: string[] }[]
+
+function readServers(): ServerTools {
+  try {
+    const d = JSON.parse(readFileSync(TOOLS_JSON, 'utf8')) as { servers?: ServerTools }
+    return Array.isArray(d.servers) ? d.servers : []
+  } catch {
+    return []
+  }
+}
+
+/** A name match counts twice a description match: a tool named for the task is the likelier answer. */
+const NAME_WEIGHT = 2
 
 function terms(q: string): string[] {
   return q.toLowerCase().split(/[\s,，、/]+/).map((t) => t.trim()).filter((t) => t.length > 0)
@@ -35,16 +53,29 @@ function firstSentence(d: string): string {
   return (m ? m[0] : d).trim().slice(0, 240)
 }
 
-export function findCapability(query: string, capabilitiesText?: string): unknown {
+const nameText = (name: string) => name.replace(/_/g, ' ') + ' ' + name
+
+export function findCapability(query: string, capabilitiesText?: string, servers: ServerTools = readServers()): unknown {
   const ts = terms(query)
   if (ts.length === 0) return { error: 'give one or more words' }
-  const tools = [...registeredTools().entries()].map(([n, t]) => [n, t.description] as [string, string])
+  const here = registeredTools()
+  const tools = [...here.entries()]
     .filter(([name]) => name !== 'find_capability')
-    .map(([name, d]) => ({ name, s: score(name.replace(/_/g, ' ') + ' ' + name + ' ' + d, ts), d }))
+    .map(([name, t]) => ({ name, s: NAME_WEIGHT * score(nameText(name), ts) + score(t.description, ts), d: t.description, meta: t.meta }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || a.name.localeCompare(b.name))
     .slice(0, 8)
-    .map((x) => ({ tool: x.name, what: firstSentence(x.d), tier: TIER }))
+    .map((x) => ({ tool: x.name, what: firstSentence(x.d), level: levelOf(x.name, x.meta) ?? null }))
+  // Tools this server does not carry (a bridge's query_prometheus, the laptop's restart_dev_session), matched
+  // by name only: their text is on the server that registers them.
+  const carriers = new Map<string, string[]>()
+  for (const s of servers) for (const name of s.tools) if (!here.has(name)) carriers.set(name, [...(carriers.get(name) ?? []), s.name])
+  const elsewhere = [...carriers.entries()]
+    .map(([name, on]) => ({ tool: name, servers: on, s: score(nameText(name), ts) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s || a.tool.localeCompare(b.tool))
+    .slice(0, 5)
+    .map(({ tool, servers: on }) => ({ tool, servers: on }))
   let text = capabilitiesText
   if (text === undefined) {
     try {
@@ -64,16 +95,19 @@ export function findCapability(query: string, capabilitiesText?: string): unknow
   return {
     query,
     tools,
+    ...(elsewhere.length ? { elsewhere } : {}),
+    tiers: TIER,
     directory_rows: rows,
     flows: 'bifrost-trade-infra/docs/AGENT_FLOWS.md',
-    note: tools.length || rows.length ? undefined : 'nothing matched: try other words, or ask Station (roster:11-station)',
+    note: tools.length || rows.length || elsewhere.length ? undefined : 'nothing matched: try other words, or ask Station (roster:11-station)',
   }
 }
 
 /** Whether a findCapability answer matched nothing (no tool, no directory row). */
 export function isMiss(answer: unknown): answer is { query: string; tools: unknown[]; directory_rows: unknown[] } {
-  const a = answer as { query?: unknown; tools?: unknown[]; directory_rows?: unknown[] }
-  return typeof a?.query === 'string' && Array.isArray(a.tools) && a.tools.length === 0 && Array.isArray(a.directory_rows) && a.directory_rows.length === 0
+  const a = answer as { query?: unknown; tools?: unknown[]; elsewhere?: unknown[]; directory_rows?: unknown[] }
+  return typeof a?.query === 'string' && Array.isArray(a.tools) && a.tools.length === 0 && !a.elsewhere?.length &&
+    Array.isArray(a.directory_rows) && a.directory_rows.length === 0
 }
 
 /**

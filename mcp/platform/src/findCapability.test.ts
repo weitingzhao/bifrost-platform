@@ -45,3 +45,45 @@ test('an answer carrying an error is not a report, and the default sender does n
   const src = readFileSync(fileURLToPath(new URL('./findCapability.ts', import.meta.url)), 'utf8')
   assert.ok(!/\bplatformPost\b/.test(src), 'reportMiss must not send through platformPost (the write gate)')
 })
+
+// MCP line review 2026-12-07: every hit carried the same tier sentence, a tool on another server (a bridge's
+// query_prometheus, the laptop's restart_dev_session) could not be found from the full server, and a tool named
+// for the task ranked no higher than one that only mentions the words.
+test('each hit carries its own level; the tier rule is said once', () => {
+  recordTool('get_cluster_nodes', 'Cluster nodes.')
+  const r = findCapability('cluster nodes', '', []) as { tools: { tool: string; level: unknown }[]; tiers: string }
+  const hit = r.tools.find((t) => t.tool === 'get_cluster_nodes')
+  assert.ok(hit)
+  assert.ok('level' in hit)
+  assert.equal('tier' in hit, false)
+  assert.match(r.tiers, /api\/v1\/actions/)
+})
+
+test('a tool on another server is named with the servers that carry it', () => {
+  const servers = [
+    { name: 'bifrost-prometheus', tools: ['query_prometheus', 'list_alerts'] },
+    { name: 'bifrost-local', tools: ['restart_dev_session'] },
+  ]
+  const r = findCapability('query prometheus', '', servers) as { elsewhere?: { tool: string; servers: string[] }[] }
+  assert.deepEqual(r.elsewhere?.[0], { tool: 'query_prometheus', servers: ['bifrost-prometheus'] })
+  assert.ok(!isMiss(r))
+})
+
+test('a tool this server carries is not listed as elsewhere', () => {
+  recordTool('send_message', 'Send a letter.')
+  const r = findCapability('send message', '', [{ name: 'bifrost-platform', tools: ['send_message'] }]) as { elsewhere?: unknown[] }
+  assert.equal(r.elsewhere, undefined)
+})
+
+test('a tool named for the words ranks above one whose text only mentions them', () => {
+  recordTool('drain_node', 'Drain a node.')
+  recordTool('get_overlap', 'Who else is editing; drain node mentioned here, node and drain again.')
+  const r = findCapability('drain node', '', []) as { tools: { tool: string }[] }
+  assert.equal(r.tools[0].tool, 'drain_node')
+})
+
+test('the real tools.json lists servers for find_capability', () => {
+  const r = findCapability('restart dev session', '') as { tools: { tool: string }[]; elsewhere?: { tool: string; servers: string[] }[] }
+  const found = r.tools.some((t) => t.tool === 'restart_dev_session') || r.elsewhere?.some((t) => t.tool === 'restart_dev_session' && t.servers.includes('bifrost-local'))
+  assert.ok(found)
+})

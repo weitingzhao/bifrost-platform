@@ -118,6 +118,27 @@ npm run gen:tools        # after adding or changing a tool: rewrites api/interna
 A new tool lands on `main` through `ready/<name>` like any platform change; shared servers pick it up within
 `CHECK_MS`, and a session sees it after `/mcp` reconnect.
 
+### Naming
+
+A tool's name says whether it reads or writes; `src/toolLevels.test.ts` holds the rule against `tools.json`.
+
+| Prefix | Meaning |
+|---|---|
+| `get_` | one thing, or one reading |
+| `list_`, `search_`, `find_` | a collection, filtered |
+| `wait_for_` | blocks until a state or the timeout (capped at 280 s on stdio) |
+| `verify_`, `check_`, `classify_`, `query_`, `read_` | computes an answer, changes nothing |
+| any other verb (`send_`, `put_`, `record_`, `request_`, `drain_`, …) | a write; `request_` asks for a card |
+
+A read never takes a write verb and a write never takes a read verb. `market_data_doctor`,
+`platform_mcp_health` and `whoami` are reads named before the rule. Every tool has a level
+(`read`, `routine`, `confirm`); it gives the protocol annotations a client reads (`readOnlyHint`,
+`destructiveHint`).
+
+The same platform route can be a tool on two servers: the prometheus bridge's `list_alerts` and
+`list_targets` read the routes of the full server's `get_telemetry_alerts` and `get_telemetry_targets`
+with the viewer token. They keep their names (the ownership map and the capability directory cite them).
+
 ### Catalog
 
 | Endpoint | Purpose |
@@ -126,7 +147,8 @@ A new tool lands on `main` through `ready/<name>` like any platform change; shar
 | `GET /api/v1/mcp/status` | which servers exist and how they are reached |
 
 The Console's MCP Contract page (`#mcp-contract`) reads both. `find_capability` searches the tools of the
-server it runs on.
+server it runs on, names the other servers' tools that match (from `tools.json`), and the capability directory
+(`bifrost-trade-infra/agent-config/CAPABILITIES.md`).
 
 ## mcp/trade — bifrost-trade-api
 
