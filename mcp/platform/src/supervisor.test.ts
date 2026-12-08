@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, symlinkSync, utimesSync, writeFileS
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LIST_CHANGED, Relay, buildServer, serverArgs, serverBundle, startCommit, wantedCommit, type Git } from './supervisor.js'
+import { LIST_CHANGED, Notices, Relay, buildServer, serverArgs, serverBundle, startCommit, wantedCommit, type Git } from './supervisor.js'
 
 const A = 'a'.repeat(40)
 const B = 'b'.repeat(40)
@@ -106,4 +106,35 @@ test('a runtime copy runs its server prebuilt, and from the sources when the bui
   const args = serverArgs(bad)
   assert.equal(args[0], '--import')
   assert.match(args[2], /src[/\\]index\.ts$/)
+})
+
+// 2026-12-08, handover to sdk-widget-shell: in shared mode an open session kept its old tools after the server moved
+// to new code, because nothing could tell it list_changed. The supervisor now holds the client's GET stream.
+test('Notices: an open GET stream is told list_changed; a stream without the key or from a page is refused', async () => {
+  const { createServer, get } = await import('node:http')
+  const notices = new Notices('k1')
+  const srv = createServer((req, res) => notices.open(req, res))
+  await new Promise<void>(r => srv.listen(0, '127.0.0.1', r))
+  const port = (srv.address() as { port: number }).port
+  const open = (headers: Record<string, string>) =>
+    new Promise<import('node:http').IncomingMessage>(r => get({ host: '127.0.0.1', port, headers }, r))
+  try {
+    assert.equal((await open({})).statusCode, 401)
+    assert.equal((await open({ authorization: 'Bearer k1', origin: 'http://evil.example' })).statusCode, 403)
+    const res = await open({ authorization: 'Bearer k1' })
+    assert.equal(res.statusCode, 200)
+    assert.match(String(res.headers['content-type']), /text\/event-stream/)
+    let got = ''
+    res.on('data', (c: Buffer) => { got += c.toString() })
+    await new Promise(r => setTimeout(r, 50))
+    assert.equal(notices.listChanged(), 1)
+    await new Promise(r => setTimeout(r, 50))
+    assert.match(got, /event: message\ndata: \{"jsonrpc":"2.0","method":"notifications\/tools\/list_changed"\}/)
+    res.destroy()
+    await new Promise(r => setTimeout(r, 50))
+    assert.equal(notices.listChanged(), 0)
+  } finally {
+    srv.closeAllConnections()
+    srv.close()
+  }
 })

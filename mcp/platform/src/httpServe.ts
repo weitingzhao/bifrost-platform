@@ -19,8 +19,8 @@
  * out. A POST that carries requests is answered as an event stream that sends a comment every PING_MS, which keeps
  * the connection open; it is not an MCP message and does not reset Claude Code's per-call idle timer, so long
  * waits are capped as on stdio (waitCap.ts). A client that
- * hangs up cancels its calls. The server starts no stream of its own (GET is 405): nothing here sends a
- * notification that is not part of a call.
+ * hangs up cancels its calls. The server starts no stream of its own (GET is 405): the client's GET stream is held
+ * by the supervisor in front (supervisor.ts Notices), which tells it list_changed when it moves to new code.
  */
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'

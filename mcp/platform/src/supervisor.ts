@@ -23,7 +23,7 @@
  * how long it waits for quiet, and where the runtime copies go.
  */
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, statSync, readdirSync, writeFileSync, utimesSync, rmdirSync, renameSync, chmodSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
@@ -490,10 +490,65 @@ export function proxyTo(up: Upstream, req: IncomingMessage, res: ServerResponse)
  * kept up by launchd (shared/launchd.py), in place of one stdio supervisor per session. It listens on
  * 127.0.0.1:<port>, proxies to a child that serves MCP over HTTP on a Unix socket (index.ts MCP_HTTP,
  * httpServe.ts), and moves to new MCP code the same way the stdio mode does: the new child is started, new
- * requests go to it, and the old one is stopped once its last call ended (at most RETIRE_MAX_MS). Clients keep
- * their tool list until they reconnect: this mode sends no list_changed.
+ * requests go to it, and the old one is stopped once its last call ended (at most RETIRE_MAX_MS).
+ * The client's own stream (GET, MCP Streamable HTTP "Listening for Messages") is held here, not in the child, so
+ * it outlives a move to new code; on every move it carries list_changed, and open sessions read the new tools
+ * without reconnecting (handover 2026-12-08: an open session kept 144 old tools after
+ * 8801 moved to 6c32dd075).
  */
 export const RETIRE_MAX_MS = 30 * 60_000
+export const NOTICE_PING_MS = 15_000
+
+/**
+ * The clients' GET streams. They carry nothing but list_changed: no data, no call. Checked as the child checks a
+ * POST (httpServe.ts refusal, keyCheck), written out here because the supervisor runs as plain Node type stripping
+ * and cannot import a module that imports others by .js.
+ */
+export class Notices {
+  private readonly streams = new Set<ServerResponse>()
+  private readonly want: Buffer | undefined
+  private readonly pingMs: number
+  constructor(key?: string, pingMs = NOTICE_PING_MS) {
+    this.want = key ? Buffer.from(`Bearer ${key}`) : undefined
+    this.pingMs = pingMs
+  }
+
+  /** Why req may not open a stream (status, text), or undefined. */
+  refused(req: Pick<IncomingMessage, 'headers'>): [number, string] | undefined {
+    if (req.headers.origin !== undefined) return [403, 'browser requests are not served']
+    const host = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase()
+    if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(host)) return [403, 'loopback only']
+    if (this.want) {
+      const given = Buffer.from(req.headers.authorization ?? '')
+      if (given.length !== this.want.length || !timingSafeEqual(given, this.want)) return [401, 'connection key required (shared/headers.sh)']
+    }
+    return undefined
+  }
+
+  open(req: IncomingMessage, res: ServerResponse): void {
+    const no = this.refused(req)
+    if (no) {
+      res.writeHead(no[0], { 'Content-Type': 'text/plain' })
+      res.end(no[1])
+      return
+    }
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
+    res.flushHeaders()
+    this.streams.add(res)
+    const ping = setInterval(() => res.write(': ping\n\n'), this.pingMs)
+    ping.unref()
+    res.on('close', () => {
+      clearInterval(ping)
+      this.streams.delete(res)
+    })
+  }
+
+  /** Tells every open stream the tool and prompt lists changed; returns how many it told. */
+  listChanged(): number {
+    for (const res of this.streams) if (!res.writableEnded) for (const m of LIST_CHANGED) res.write(`event: message\ndata: ${m}\n\n`)
+    return this.streams.size
+  }
+}
 
 async function mainHttp(port: number): Promise<void> {
   const repo = repoOfThisFile()
@@ -555,6 +610,7 @@ async function mainHttp(port: number): Promise<void> {
       if (prev) {
         prev.retired = Date.now()
         retiring.push(prev)
+        if (prev.sha !== sha) log(`told ${notices.listChanged()} open session(s) the tools changed`)
       }
     } catch (e) {
       log(`start failed: ${e instanceof Error ? e.message : String(e)}`)
@@ -562,7 +618,9 @@ async function mainHttp(port: number): Promise<void> {
     }
   }
 
+  const notices = new Notices(key)
   const server = createHttpServer((req, res) => {
+    if (req.method === 'GET') return notices.open(req, res)
     if (!live) {
       res.writeHead(503, { 'Content-Type': 'text/plain', 'Retry-After': '2' })
       res.end('starting')
