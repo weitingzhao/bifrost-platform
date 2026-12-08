@@ -868,7 +868,20 @@
           {"kind": "mcp_tool", "name": "plan_manifest", "routes": ["/api/v1/actuation/manifests/plan"]},
           {"kind": "mcp_tool", "name": "request_action", "routes": ["/api/v1/approvals"]},
           {"kind": "mcp_tool", "name": "run_probe_pod", "routes": ["/api/v1/actuation/probes"]},
-          {"kind": "mcp_tool", "name": "withdraw_request", "routes": ["/api/v1/approvals/{id}/withdraw"]}
+          {"kind": "mcp_tool", "name": "withdraw_request", "routes": ["/api/v1/approvals/{id}/withdraw"]},
+          {"kind": "mcp_tool", "name": "ack_answer", "routes": ["/api/v1/questions/{id}/ack"]},
+          {"kind": "mcp_tool", "name": "ask_owner", "routes": ["/api/v1/questions"]},
+          {"kind": "mcp_tool", "name": "get_ledger", "routes": ["/api/v1/agentrt/ledger/lines"]},
+          {"kind": "mcp_tool", "name": "get_ledger_debt", "routes": ["/api/v1/agentrt/ledger/debt"]},
+          {"kind": "mcp_tool", "name": "get_ledger_entry", "routes": ["/api/v1/agentrt/ledger/entry"]},
+          {"kind": "mcp_tool", "name": "get_waits", "routes": ["/api/v1/readings/waits"]},
+          {"kind": "mcp_tool", "name": "get_wall_blocks", "routes": ["/api/v1/readings/wall-blocks"]},
+          {"kind": "mcp_tool", "name": "move_ledger_items", "routes": ["/api/v1/agentrt/ledger/move"]},
+          {"kind": "mcp_tool", "name": "put_ledger_entry", "routes": ["/api/v1/agentrt/ledger/entry"]},
+          {"kind": "mcp_tool", "name": "save_ledger_snapshot", "routes": ["/api/v1/agentrt/ledger/snapshot"]},
+          {"kind": "mcp_tool", "name": "wait_for_answer", "routes": ["/api/v1/questions/{id}"]},
+          {"kind": "mcp_tool", "name": "wait_for_request", "routes": ["/api/v1/approvals/{id}"]},
+          {"kind": "mcp_tool", "name": "withdraw_question", "routes": ["/api/v1/questions/{id}/withdraw"]}
         ],
         "go_surface": [
           {"name": "api/internal/ledger.Routes.Doings", "users": ["api/internal/server"], "why": "each line's newest open item from one ledger read, by the ledger's own judgement of open, for the workforce's doing column"},
