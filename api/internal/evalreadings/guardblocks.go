@@ -119,7 +119,7 @@ func (s ledgerSource) guardBlocks(w Window) ([]guardBlock, error) {
 func (s ledgerSource) lineGuardBlockReadings(w Window) ([]Reading, error) {
 	const name = "line_guard_blocks"
 	d := lineDef("guard_blocks' refusals (guard.block.recorded) and owner_said's transcript-to-thread pairs",
-		"refusals counted as guard_blocks counts them, by the roster domain of the refused transcript's thread; unknown when the transcript names no thread in owner_said or the thread no domain")
+		"refusals counted as guard_blocks counts them, by the roster domain of the refused transcript's thread; domain unknown (line no_seat) when the transcript names no thread in owner_said or the thread no domain")
 	if guardBlockedSince.IsZero() || w.From.Before(guardBlockedSince) {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
 			Note: "the ledger keeps refusal times only since " + guardBlockedSince.Format(time.RFC3339) + "; this window starts earlier"}, false)}, nil
@@ -150,7 +150,7 @@ func (s ledgerSource) lineGuardBlockReadings(w Window) ([]Reading, error) {
 	}
 	note := ""
 	if noThread > 0 {
-		note = fmt.Sprintf("%d refusals name a transcript owner_said never paired with a thread; they are under unknown", noThread)
+		note = fmt.Sprintf("%d refusals name a transcript owner_said never paired with a thread; they are counted in the domain=unknown (line=no_seat) row", noThread)
 	}
 	out := make([]Reading, 0, len(by))
 	for _, dom := range sortedKeys(by) {
