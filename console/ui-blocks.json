@@ -2223,7 +2223,18 @@
       "within": null,
       "reads": [
         "/api/v1/catalog/capabilities"
-      ]
+      ],
+      "summary": {
+        "main": "what the probes flagged (unused routes and MCP naming findings), every line's or the picked line's, as the map counts it",
+        "say": "how many API routes, MCP tools and actions the lines open (one line: in which domains)",
+        "state": "watch with anything flagged, clear at 0, unmeasured when the map serves no flagged count",
+        "exceptions": "the three lines with the most marks (one line: its first three marks)",
+        "reads": [
+          "/api/v1/catalog/capabilities"
+        ],
+        "chart": "none; side: what is off the map (MCP tools, routes, files)",
+        "size": "s"
+      }
     },
     {
       "id": "widget-inventory",
