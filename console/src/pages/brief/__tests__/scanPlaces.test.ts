@@ -27,7 +27,8 @@ describe('the places behind a scan row', () => {
     const data = { law_scan_ui_hardcoded_ids: { ok: true as const, places: [0, 1, 2, 3, 4, 5].map(place), count: 7, truncated: false } }
     const b = owedBlock('owed-list', parseBriefHash('#brief?preset=owed&line=10-cockpit'), src({ scanPlaces: { ok: true, data } }), null, NOW)
     const rows = cells(b)
-    expect(rows).toContain('|↳ bifrost-platform/console/src/a0.ts:10|ui||hardcoded-id')
+    // File and line come first, so a narrow cell that cuts from the end keeps them (390, 12-08).
+    expect(rows).toContain('|↳ a0.ts:10 · bifrost-platform/console/src|ui||hardcoded-id')
     expect(rows.some(r => r.includes('a5.ts'))).toBe(false)
     expect(rows).toContain('|+2 more places|||')
     expect(String(b.rows[b.rows.length - 1]![4]!.text)).toContain('at bifrost-platform/console/src/a0.ts:10')

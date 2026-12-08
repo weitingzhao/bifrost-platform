@@ -439,6 +439,8 @@
 /* At two columns a card is as tall as its content, so "+N more" gets its own line under it instead of sitting on the
  * last row (ci-merges at 375, 12-07). */
 .cards[data-cols="2"] > .cards-cell > .card[data-more] { padding-bottom: 28px; }
+/* A card with a foot keeps its "open the full form ›" clear of "+N more" at any width (owed list, 12-08). */
+.card[data-more]:has(> .card-foot) { padding-bottom: 28px; }
 
 /* A line's own note under its card (conclusion format v1): dashed, apart from the system's words, two lines at most. */
 .card-line-note { margin: 6px 0 0; padding: 4px 8px; border: 1px dashed var(--cs-line-2); border-radius: 6px; font-size: 12px; color: var(--muted-foreground);

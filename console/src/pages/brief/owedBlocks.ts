@@ -19,7 +19,7 @@ import type { CardException, CardSummary, CardTable, CardTableCell, Mark } from 
 import { EFFECT_WORDS, observeOf } from './closeWords'
 import type { DebtEntry } from './lineDebt'
 import type { LinePlanView, PlanCondition } from './planView'
-import { placeText, type ScanPlace } from './scanPlaces'
+import { placeCellText, placeText, type ScanPlace } from './scanPlaces'
 
 export const OWED_BLOCKS = defineBlocks('owed-conclusion', 'owed-list')
 export type OwedBlockId = (typeof OWED_BLOCKS)[number]
@@ -254,7 +254,7 @@ function placeRows(r: OwedRow): CardTable['rows'] {
     id: id(String(i)),
     cells: [
       { text: '' },
-      { text: `↳ ${placeText(x)}`, title: [placeText(x), x.target && `breaks ${x.target}`, x.commit && `added in ${x.commit.slice(0, 9)}`].filter(Boolean).join(' · ') },
+      { text: `↳ ${placeCellText(x)}`, title: [placeText(x), x.target && `breaks ${x.target}`, x.commit && `added in ${x.commit.slice(0, 9)}`].filter(Boolean).join(' · ') },
       x.owner && x.owner !== 'unknown' ? { text: x.owner, muted: true } : { text: 'unknown', muted: true, title: 'no row of the map covers this path' },
       { text: '' },
       { text: x.target || '–', muted: !x.target },

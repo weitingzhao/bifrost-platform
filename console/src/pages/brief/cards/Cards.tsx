@@ -88,6 +88,21 @@ function useOver(ref: { current: HTMLElement | null }) {
         const b = r.getBoundingClientRect()
         if (b.height && b.bottom > foot) { r.setAttribute('data-cut', ''); cut++ }
       }
+      // What the card draws after its rows (a table's legend, its note, the foot's link) stays inside it: rows go from
+      // the end until it does (owed list at 375: the note ran past the card under "+12 more", 12-08).
+      const kids = el.children
+      const tail = kids[kids.length - 1]
+      if (tail && !tail.matches(ROWS) && !tail.querySelector(ROWS)) {
+        // Marked first, so the room "+N more" takes under the foot is counted while fitting.
+        if (cut) el.setAttribute('data-more', '')
+        for (let i = rows.length - 1; i >= 0 && el.scrollHeight > el.clientHeight + 1; i--) {
+          const r = rows[i]!
+          if (r.hasAttribute('data-cut') || !r.getBoundingClientRect().height) continue
+          r.setAttribute('data-cut', '')
+          el.setAttribute('data-more', '')
+          cut++
+        }
+      }
       if (cut) el.setAttribute('data-more', `+${cut} more`)
       else el.removeAttribute('data-more')
       el.toggleAttribute('data-over', !cut && el.scrollHeight > el.clientHeight + 2)
