@@ -152,6 +152,24 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if len(c.OffMap.RouteEntries) != 1 || c.OffMap.RouteEntries[0].Route != "/api/v1/hidden" || len(c.OffMap.RouteEntries[0].Tools) != 1 {
 		t.Errorf("route entries name the tools that call the off-map route: %+v", c.OffMap.RouteEntries)
 	}
+	// a wildcard route of a tool the contracts claim is not an off-map route;
+	// the same wildcard called by an off-map tool still is
+	saved := tools.Tools
+	tools.Tools = append(slices.Clone(saved), struct {
+		Name  string `json:"name"`
+		Route string `json:"route"`
+	}{"bus_states", "GET /api/v1/*"})
+	if r := buildCapabilities(in, time.Unix(0, 0)).OffMap.Routes; slices.Contains(r.Names, "/api/v1/*") {
+		t.Errorf("a claimed tool's wildcard is off the map: %+v", r.Names)
+	}
+	tools.Tools = append(tools.Tools, struct {
+		Name  string `json:"name"`
+		Route string `json:"route"`
+	}{"get_hidden2", "GET /api/v1/*"})
+	if r := buildCapabilities(in, time.Unix(0, 0)).OffMap.Routes; !slices.Contains(r.Names, "/api/v1/*") {
+		t.Errorf("an off-map tool's wildcard must stay off the map: %+v", r.Names)
+	}
+	tools.Tools = saved
 
 	// control: calls not read are unknown, not 0; no naming section: mcp probes unknown
 	noNaming := tools

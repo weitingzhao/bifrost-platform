@@ -926,7 +926,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	if in.Tools != nil {
 		c.OffMap.Routes.Measured = true
 		for p := range toolRoutes {
-			if !contractPaths[p] {
+			if !contractPaths[p] && !wildcardOfClaimedTools(p, routeOf, contractTools) {
 				c.OffMap.Routes.Names = append(c.OffMap.Routes.Names, p)
 			}
 		}
@@ -1229,4 +1229,19 @@ func prefixSpread(domains []capDomain) []CapPrefix {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Prefix < out[j].Prefix })
 	return out
+}
+
+// wildcardOfClaimedTools: a tool route ending in "/*" (save_engine_reads reads
+// any GET route) is not one route a contract could name; it counts as off the
+// map only while a tool calling it is itself off the map (m_01M9BCRAJK).
+func wildcardOfClaimedTools(p string, routeOf map[string]string, contractTools map[string]bool) bool {
+	if !strings.HasSuffix(p, "/*") {
+		return false
+	}
+	for t, r := range routeOf {
+		if r == p && !contractTools[t] {
+			return false
+		}
+	}
+	return true
 }
