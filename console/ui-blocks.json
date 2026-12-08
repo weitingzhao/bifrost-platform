@@ -2302,7 +2302,8 @@
       "reads": [
         "/api/v1/bus/guard-hints",
         "/api/v1/readings/evaluation",
-        "/api/v1/readings/evaluation?name=guard_blocks"
+        "/api/v1/readings/evaluation?name=guard_blocks",
+        "/api/v1/readings/evaluation?name=guard_hint_adoption_ratio"
       ],
       "params": {
         "days": 7

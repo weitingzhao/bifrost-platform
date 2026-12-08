@@ -164,6 +164,22 @@ describe('the station page', () => {
     expect(h.say).toBe('owner refused 31 times')
   })
 
+  // 12-07 8-3 (platform cc58f4ff4): guard_hint_adoption_ratio says whether a hint was followed; a too_few row has no
+  // value and its counts in the note, and is still counted.
+  it('hints say how many were followed, too_few rows counted from the note', () => {
+    const row = (hint: string, line: string, value: number | null, a: number, n: number) => ({ name: 'guard_hint_adoption_ratio', labels: { hint, line }, value, samples: n, status: value == null ? 'too_few' : 'ok', window: { from: '2026-12-01T06:00:00Z', to: '2026-12-08T06:00:00Z', days: 7 }, note: `${a} of ${n} hints adopted within 60 minutes` })
+    const src = sources({ evaluation: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 63, labels: { by_rule: 'owner 31, approval 10, push-main 10' } }, row('ledger-wait-overdue', 'ui', 0.889, 8, 9), row('ledger-wait-overdue', 'compute', null, 1, 1), row('ledger-work-unmatched', 'station', 1, 24, 24)] } } })
+    const h = cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!
+    expect(h.side).toEqual(['33/34 ledger hints followed'])
+    expect(h.notMeasured ?? []).not.toContainEqual(expect.stringContaining('followed'))
+  })
+
+  it('hints without the adoption reading say it was not read', () => {
+    const h = cardsOf('#brief?b=station-hints@s&line=11-station').cards!.cards[0]!
+    expect(h.side).toBeUndefined()
+    expect(h.notMeasured).toContain('whether a hint was followed: guard_hint_adoption_ratio not read')
+  })
+
   // 12-05 PROD 19:29 CT: the two-window read held fewer refusals than this window, and every rule read "was 0, doubled".
   it('says no rule doubled when the window before cannot be worked out', () => {
     const src = sources({ servicesTwoWindows: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 5, labels: { by_rule: 'owner 5' } }] } } })

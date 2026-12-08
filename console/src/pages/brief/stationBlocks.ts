@@ -38,7 +38,7 @@ export const STATION_READINGS: Record<StationBlockId, string[]> = {
   'station-conclusion': [LAW_TEXT_READING],
   'station-desk': [],
   'station-doorbell': [],
-  'station-hints': ['guard_blocks'],
+  'station-hints': ['guard_blocks', 'guard_hint_adoption_ratio'],
   // 8-3's per-line readings (12-07): where each line was stopped; capability_misses for what it looked for in vain.
   'station-lines': ['line_guard_blocks', 'line_wall_blocks', 'capability_misses'],
   'station-law-text': [LAW_TEXT_READING],
@@ -201,6 +201,36 @@ function hintsOf(c: StationCtx): Hints {
   }
 }
 
+/** Hints followed: guard_hint_adoption_ratio (8-3, platform cc58f4ff4), a row per hint kind and line, over 7 closed CT
+ *  days. A row under 5 hints reads too_few with no value; its count is in the note ("4 of 4 hints adopted ..."), so the
+ *  sums take every row and the ratio is said only as counts. Null when the readout does not serve the reading. */
+type Adoption = { adopted: number; hints: number; byKind: Map<string, [number, number]>; days: number | null } | null
+function adoptionOf(c: StationCtx): Adoption {
+  const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
+  if (!ev || c.src.prodRecords === false) return null
+  const rs = rowsOf(ev, 'guard_hint_adoption_ratio')
+  let adopted = 0, hints = 0
+  const byKind = new Map<string, [number, number]>()
+  for (const r of rs) {
+    const m = /^(\d+) of (\d+) hints adopted/.exec(r.note ?? '')
+    const n = m ? Number(m[2]) : r.samples ?? 0
+    const a = m ? Number(m[1]) : r.value != null ? Math.round(r.value * n) : null
+    if (a == null || !n) continue
+    adopted += a; hints += n
+    const k = r.labels?.hint ?? '?', was = byKind.get(k) ?? [0, 0]
+    byKind.set(k, [was[0] + a, was[1] + n])
+  }
+  if (!hints) return null
+  const w = rs.find(r => r.window?.days)?.window?.days
+  return { adopted, hints, byKind, days: w ?? null }
+}
+// The reading counts the ledger hints only (12-08 PROD: ledger-work-unmatched, ledger-wait-overdue, ledger-round-stranded);
+// the card says which, so 99/101 is not read against every hint in the window.
+const kindsWord = (a: NonNullable<Adoption>) => [...a.byKind.keys()].every(k => k.startsWith('ledger-')) ? 'ledger ' : ''
+const followed = (a: NonNullable<Adoption>) => `${a.adopted} of ${a.hints} hints followed within 60 min (${[...a.byKind.keys()].sort().join(', ')})${a.days ? `, ${a.days} closed days` : ''}`
+// The card's side line is one short line at 1280 (12-08: the long form was cut after "60 min:").
+const followedShort = (a: NonNullable<Adoption>) => `${a.adopted}/${a.hints} ${kindsWord(a)}hints followed`
+
 /** One line's count from a per-line reading (labels.line). no_seat is not a line: sessions the roster seats nowhere,
  *  said apart as an upper bound, never dropped. Null when the readout does not serve the reading. */
 type PerLine = { by: Map<string, number>; top: Map<string, string>; total: number; unseated: number; note?: string } | null
@@ -287,13 +317,15 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
   }
   if (id === 'station-hints') {
     const h = hintsOf(c)
-    const base = { id, title: NAME.get(id) ?? id, columns: ['Kind', 'Name', 'Count', 'Before', 'Sessions'], source: 'refusals: guard_blocks by rule, before = the two windows less this one · hints: GET /api/v1/bus/guard-hints?days=N' }
+    const ad = adoptionOf(c)
+    const base = { id, title: NAME.get(id) ?? id, columns: ['Kind', 'Name', 'Count', 'Before', 'Sessions', 'Followed'], source: 'refusals: guard_blocks by rule, before = the two windows less this one · hints: GET /api/v1/bus/guard-hints?days=N · followed: guard_hint_adoption_ratio (7 closed CT days)' }
+    const took = (k: string): Cell => { const t = ad?.byKind.get(k); return t ? { text: `${t[0]} of ${t[1]}` } : muted('–', ad ? 'guard_hint_adoption_ratio does not count this kind, or none in the 7 closed days' : 'guard_hint_adoption_ratio not read') }
     const rows: Cell[][] = []
-    if (h.refusals) for (const [k, n] of [...h.refusals].sort((a, b) => b[1] - a[1])) rows.push([{ text: 'refusal' }, { text: k }, { text: String(n) }, h.before ? { text: String(h.before.get(k) ?? 0) } : muted('–'), muted('–', 'the guard ledger counts refusals, not sessions')])
-    else rows.push([{ text: 'refusal' }, { text: 'all rules' }, notMeasured(h.refusalsReason ?? 'guard_blocks not read'), muted('–'), muted('–')])
-    if (h.hints) for (const k of [...h.hints.kinds].sort((a, b) => b.count - a.count)) rows.push([{ text: 'hint' }, { text: k.hint }, { text: String(k.count) }, muted('–', 'the hints read has no window before'), { text: String(k.sessions) }])
-    else rows.push([{ text: 'hint' }, { text: 'all hints' }, notMeasured(h.hintsReason ?? 'not read'), muted('–'), muted('–')])
-    return { ...base, rows, notes: ['Taken up after a hint (the session wrote its ledger or pushed a Work commit within N minutes): not measured — no reading joins the hints to the ledger writes yet (page spec gap 3).', ...(h.hints?.note ? [h.hints.note] : [])] }
+    if (h.refusals) for (const [k, n] of [...h.refusals].sort((a, b) => b[1] - a[1])) rows.push([{ text: 'refusal' }, { text: k }, { text: String(n) }, h.before ? { text: String(h.before.get(k) ?? 0) } : muted('–'), muted('–', 'the guard ledger counts refusals, not sessions'), muted('–')])
+    else rows.push([{ text: 'refusal' }, { text: 'all rules' }, notMeasured(h.refusalsReason ?? 'guard_blocks not read'), muted('–'), muted('–'), muted('–')])
+    if (h.hints) for (const k of [...h.hints.kinds].sort((a, b) => b.count - a.count)) rows.push([{ text: 'hint' }, { text: k.hint }, { text: String(k.count) }, muted('–', 'the hints read has no window before'), { text: String(k.sessions) }, took(k.hint)])
+    else rows.push([{ text: 'hint' }, { text: 'all hints' }, notMeasured(h.hintsReason ?? 'not read'), muted('–'), muted('–'), muted('–')])
+    return { ...base, rows, notes: [ad ? `Followed: the session wrote its ledger or made a Work commit within 60 minutes of the hint. ${followed(ad)}. A kind × line under 5 hints reads too_few and is still counted here.` : 'Followed after a hint: guard_hint_adoption_ratio not read.', ...(h.hints?.note ? [h.hints.note] : [])] }
   }
   if (id === 'station-lines') {
     const L = linesOf(c)
@@ -393,12 +425,14 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     }
     const hintRows = [...(h.hints?.kinds ?? [])].sort((a, b) => b.count - a.count).map(k => [k.hint.replace(/^(ledger|progress)-/, ''), k.count] as [string, number])
     const parts: ChartPart[] = [...rest(ranked, 3, 'grey-2', 'refused'), ...rest(hintRows, 1, 'doing', 'hint')]
-    const notMeasuredParts = [h.refusals ? null : `refusals: ${h.refusalsReason ?? 'not read'}`, h.hints ? null : h.hintsReason, 'whether a hint was taken up: no reading joins hints to ledger writes yet'].filter((x): x is string => !!x)
+    const ad = adoptionOf(c)
+    const notMeasuredParts = [h.refusals ? null : `refusals: ${h.refusalsReason ?? 'not read'}`, h.hints ? null : h.hintsReason, ad ? null : 'whether a hint was followed: guard_hint_adoption_ratio not read'].filter((x): x is string => !!x)
     return base(id, c, {
       size: 'm',
       main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason && !h.hintsReason.startsWith('hints not read') ? `hints: ${h.hintsReason}` : 'hints not read') : `${hintTotal} hint${hintTotal === 1 ? '' : 's'}${h.hintsSince ? ` · ${h.hintsSince}` : ''}`}` },
       say: ranked[0] ? `${ranked[0][0]} refused ${ranked[0][1]} times` : h.refusals ? 'no refusal in the window' : 'refusals not read',
       exceptions: grew.slice(0, 2).map(([k, n]) => ({ key: 'idle' as const, text: `${k}: ${n}, was ${h.before!.get(k) ?? 0}`, aside: 'doubled', href: c.href(id) })),
+      ...(ad ? { side: [followedShort(ad)] } : {}),
       chart: parts.length ? { kind: 'columns', parts } : null,
       notMeasured: notMeasuredParts,
       ...(h.total == null && hintTotal == null ? { state: 'unmeasured' as const } : {}),
