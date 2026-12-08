@@ -642,23 +642,29 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			for _, r := range routes {
 				want[r] = true
 			}
-			expr := catalog.RouteCallsExpr(ns, int(window.Hours()))
-			samples, err := prom(ctx, expr)
-			if err != nil {
-				return nil, err
-			}
 			out := map[string]catalog.RouteCount{}
-			for _, sm := range samples {
-				h := sm.Labels["handler"]
-				if !want[h] {
-					continue
+			// The last values add, the window's start values subtract.
+			for i, expr := range catalog.RouteCallsExprs(ns, int(window.Hours())) {
+				samples, err := prom(ctx, expr)
+				if err != nil {
+					return nil, err
 				}
-				c := out[h]
-				c.Total += sm.Value
-				if sm.Labels["status"] == "5xx" {
-					c.Errors += sm.Value
+				sign := 1.0
+				if i == 1 {
+					sign = -1
 				}
-				out[h] = c
+				for _, sm := range samples {
+					h := sm.Labels["handler"]
+					if !want[h] {
+						continue
+					}
+					c := out[h]
+					c.Total += sign * sm.Value
+					if sm.Labels["status"] == "5xx" {
+						c.Errors += sign * sm.Value
+					}
+					out[h] = c
+				}
 			}
 			return out, nil
 		}
