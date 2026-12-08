@@ -107,6 +107,13 @@ type Acceptance struct {
 	VerifyOverdueIDs      []string   `json:"verify_overdue_ids"`
 	ShippedUnrequested    int        `json:"shipped_unrequested"`
 	ShippedUnrequestedIDs []string   `json:"shipped_unrequested_ids"`
+	// PartlyUnfixed names the line's verifications the audit (or the line,
+	// for self) concluded 部分 on, with no newer conclusion, whose fixed_by
+	// is not all delivered or names nothing: check state short, "concluded
+	// 部分", as GET /ledger/lines/{line} reads it (12-audit's measure,
+	// m_01M9AHY1FFTHWNHA9TXNSVHNDP).
+	PartlyUnfixed    int      `json:"partly_unfixed"`
+	PartlyUnfixedIDs []string `json:"partly_unfixed_ids"`
 	// DeliveredAt is when each item in the lists above was delivered, by id
 	// (10-cockpit, m_01M96RADP974864MYHB1JSEGS6); an item not delivered yet
 	// is not in it.
@@ -115,7 +122,7 @@ type Acceptance struct {
 
 func newAcceptance() Acceptance {
 	return Acceptance{AcceptedIDs: []string{}, ShippedVerifyingIDs: []string{}, VerifyOverdueIDs: []string{}, ShippedUnrequestedIDs: []string{},
-		DeliveredAt: map[string]time.Time{}}
+		PartlyUnfixedIDs: []string{}, DeliveredAt: map[string]time.Time{}}
 }
 
 // add counts one item. A note is not counted.
@@ -172,6 +179,7 @@ func (a *Acceptance) merge(o Acceptance) {
 	a.ShippedVerifying += o.ShippedVerifying
 	a.VerifyOverdue += o.VerifyOverdue
 	a.ShippedUnrequested += o.ShippedUnrequested
+	a.PartlyUnfixed += o.PartlyUnfixed
 	if d := o.NextVerifyDue; d != nil && (a.NextVerifyDue == nil || d.Before(*a.NextVerifyDue)) {
 		a.NextVerifyDue = d
 	}
@@ -1138,6 +1146,42 @@ func latestEvidence(iv ItemView) time.Time {
 	return t
 }
 
+// deliveredItems is every line's delivered items by id, as the pages read
+// them.
+func deliveredItems(details []LineDetail) map[string]bool {
+	out := map[string]bool{}
+	for _, d := range details {
+		for _, iv := range append(append([]ItemView{}, d.Items...), d.Done.every...) {
+			if iv.Kind == KindItem && iv.Delivery != nil && iv.Delivery.Delivered {
+				out[iv.ID] = true
+			}
+		}
+	}
+	return out
+}
+
+// partlyUnfixed names a line's verifications (implicit <item>/V included,
+// archived ones left out) concluded 部分 whose fixed_by is not all
+// delivered (or names nothing), ordered by id.
+func partlyUnfixed(d LineDetail, delivered map[string]bool) []string {
+	out := []string{}
+	for _, iv := range d.Verifications {
+		c := iv.Check
+		if c == nil || iv.Archived != "" || c.State != CheckShort || !slices.Contains(c.ShortOf, "concluded "+auditPartly) {
+			continue
+		}
+		fixed := len(c.FixedBy) > 0
+		for _, id := range c.FixedBy {
+			fixed = fixed && delivered[id]
+		}
+		if !fixed {
+			out = append(out, iv.ID)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return idLess(out[i], out[j]) })
+	return out
+}
+
 // HandleLines is GET /ledger/lines.
 func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	r = rt.withReadingWait(r)
@@ -1152,6 +1196,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	out := []LineView{}
 	sum := newRollup()
 	acc := Acceptance{}
+	delivered := deliveredItems(details)
 	for i, line := range names {
 		d := details[i]
 		lv := LineView{ID: line, Goal: d.Goal, CurrentRound: d.CurrentRound, Backlog: d.Backlog, Scorecard: d.Scorecard, Notices: d.Notices, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup, Debt: debt.count(line),
@@ -1159,6 +1204,8 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 		for _, it := range d.Done.every {
 			lv.Acceptance.add(it)
 		}
+		lv.Acceptance.PartlyUnfixedIDs = partlyUnfixed(d, delivered)
+		lv.Acceptance.PartlyUnfixed = len(lv.Acceptance.PartlyUnfixedIDs)
 		for _, it := range d.Items {
 			lv.Acceptance.add(it)
 			lv.Counts[it.Status]++

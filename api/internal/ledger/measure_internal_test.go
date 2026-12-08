@@ -457,7 +457,7 @@ func TestAcceptanceCountsWhereEachShippedItemStands(t *testing.T) {
 		acc.add(iv)
 	}
 	want := Acceptance{Accepted: 2, AcceptedIDs: []string{"l/I1", "l/I9"}, ShippedVerifying: 3, ShippedVerifyingIDs: []string{"l/I9", "l/I2", "l/I3"}, NextVerifyDue: &due2,
-		VerifyOverdue: 1, VerifyOverdueIDs: []string{"l/I4"}, ShippedUnrequested: 1, ShippedUnrequestedIDs: []string{"l/I5"},
+		VerifyOverdue: 1, VerifyOverdueIDs: []string{"l/I4"}, ShippedUnrequested: 1, ShippedUnrequestedIDs: []string{"l/I5"}, PartlyUnfixedIDs: []string{},
 		// Delivered at, by id, for the ids listed only (l/I8 is delivered and in no list: 10-cockpit, m_01M96RADP974864MYHB1JSEGS6).
 		DeliveredAt: map[string]time.Time{"l/I5": due1}}
 	if !reflect.DeepEqual(acc, want) {

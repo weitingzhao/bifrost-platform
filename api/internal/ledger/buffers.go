@@ -70,12 +70,12 @@ func (rt Routes) Buffers(ctx context.Context) (BufferReading, error) {
 
 func bufferOf(line string, d LineDetail, latest map[string]Version, all map[string][]Version, now time.Time) LineBuffer {
 	lb := LineBuffer{Line: line, Checks: map[string]int{}, Overdue: []string{}, OverdueBy: map[string]int{}, Backlog: []BacklogWait{}}
-	seen := map[string]bool{}
-	for _, iv := range append(append([]ItemView{}, d.Items...), d.Done.every...) {
-		if iv.Kind != KindVerification || iv.Check == nil || iv.Archived != "" || seen[iv.ID] {
+	// A line's verifications are on its page's Verifications, not among its
+	// items (12-08: read off Items, every count was 0).
+	for _, iv := range d.Verifications {
+		if iv.Check == nil || iv.Archived != "" {
 			continue
 		}
-		seen[iv.ID] = true
 		lb.Checks[iv.Check.State]++
 		if iv.Check.State == CheckOverdue {
 			lb.Overdue = append(lb.Overdue, iv.ID)
