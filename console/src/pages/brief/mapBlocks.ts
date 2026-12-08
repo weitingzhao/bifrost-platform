@@ -11,6 +11,7 @@ import { defineBlocks, UI_BLOCKS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
+import { interfaceLine } from './capabilityBlocks'
 
 /** The map's page (preset=map, the map line for the Owner, 12-07): its conclusion and five detail blocks. */
 export const MAP_BLOCKS = defineBlocks('map-conclusion', 'map-off-map', 'map-domains', 'map-agent-services', 'map-checks', 'map-inventory')
@@ -162,10 +163,10 @@ export function mapBlock(id: MapBlockId, spec: BriefSpec, src: BriefSources, now
       ...(v.stale ? ['The domain lights are older than three scan rounds.'] : []),
     ],
   }
-  return { ...block, card: mapCard(id, v, now, countsOf(v, src), servicesOf(src)) }
+  return { ...block, card: mapCard(id, v, now, countsOf(v, src), servicesOf(src), interfaceLine(src.capabilities, MAP_LINE).text) }
 }
 
-function mapCard(id: MapBlockId, v: MapView, now: number, counts: Counted[], services: AgentServices | null): CardSummary {
+function mapCard(id: MapBlockId, v: MapView, now: number, counts: Counted[], services: AgentServices | null, iface: string): CardSummary {
   const href = `#brief?b=${id}&line=${MAP_LINE}`
   const base = { id, name: NAME.get(id) ?? id, scope: `${MAP_DOMAIN} · ${MAP_REPO}`, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'hero' as const, fit: true, legendTone: true }
   const unmeasured = [v.poolWhy, v.statusWhy, v.indexWhy].filter(x => x !== '')
@@ -185,8 +186,10 @@ function mapCard(id: MapBlockId, v: MapView, now: number, counts: Counted[], ser
     ...counts.map((c): ChartPart => (c.got ? { key: c.got.key, label: c.got.label, value: 1, shown: c.got.value, title: c.got.detail, href } : unknownPart(c.label.toLowerCase(), c.kind, c.why))),
   ]
   const badLights = v.row ? LIGHTS.filter(([k]) => v.row![k].value !== 'good') : []
-  // Short sentences, one thing each; the text face keeps the one-line lead (leadOf).
+  // Short sentences, one thing each; the text face keeps the one-line lead (leadOf). The conclusion format v1's
+  // Interface line comes first, the same words on every line's conclusion (capabilityBlocks).
   const side = [
+    iface,
     v.row && badLights.length ? `${MAP_DOMAIN} is the domain the map sits in: ${badLights.map(([k, label]) => `${label} ${v.row![k].value}`).join(', ')} is the domain's, not the map's.` : null,
     eq && eq.gap ? `The scan misses or double-counts ${eq.gap} file${eq.gap === 1 ? '' : 's'}.` : null,
   ].filter((x): x is string => x != null)

@@ -108,7 +108,8 @@ describe('CI report (preset=ci)', () => {
   it('concludes with the changes that reached PROD, the median beside it against the week before, and a missed target', () => {
     const c = cards(src())['ci-conclusion']
     expect(c.main).toMatchObject({ value: '263', unit: 'changes main → PROD', tone: 'doing' })
-    expect(c.side).toEqual(['median 15m 6s main → PROD', 'target 20m', '−18s against the week before'])
+    // The conclusion format v1: the Interface line first (unread here: the fixture serves no capabilities).
+    expect(c.side).toEqual(['Interface: not read', 'median 15m 6s main → PROD', 'target 20m', '−18s against the week before'])
     expect(c.say).toBe('1 target missed')
     expect(c.state).toBe('watch')
     expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Success · platform 93.8% | target 95.0% · −1.9 pts'])

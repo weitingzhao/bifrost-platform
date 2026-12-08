@@ -2329,6 +2329,7 @@
       "owner": "compute",
       "line": "6-compute",
       "reads": [
+        "/api/v1/catalog/capabilities",
         "/api/v1/telemetry/overview"
       ],
       "summary": {
@@ -2360,9 +2361,10 @@
       "owner": "foundation",
       "line": "0-2-catalog",
       "reads": [
+        "/api/v1/catalog/capabilities",
+        "/api/v1/catalog/index",
         "/api/v1/catalog/status",
-        "/api/v1/catalog/unperceived",
-        "/api/v1/catalog/index"
+        "/api/v1/catalog/unperceived"
       ],
       "params": {
         "repo": "bifrost-platform"
@@ -2930,6 +2932,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/catalog/capabilities",
         "/api/v1/readings/evaluation",
         "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",

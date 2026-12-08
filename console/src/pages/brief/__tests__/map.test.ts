@@ -108,7 +108,8 @@ describe('map-conclusion', () => {
     // 2026-12-07, the map line's second review: the number's line says the charter's aim, unreviewed and the oldest's age.
     expect(card.main.aside).toBe('1 unreviewed · oldest 6 d')
     expect(mapBlock('map-conclusion', spec, src({ mapPool: { ok: true, data: { ...POOL, oldest_days: undefined } } }), 0).card!.main.aside).toBe('1 unreviewed · oldest not measured')
-    expect(card.side).toEqual(["foundation is the domain the map sits in: boundary problem is the domain's, not the map's."])
+    // The conclusion format v1: the Interface line first (unread here: the fixture serves no capabilities).
+    expect(card.side).toEqual(["Interface: not read", "foundation is the domain the map sits in: boundary problem is the domain's, not the map's."])
   })
 
   it('says unknown, never 0, when a read fails or did not measure', () => {

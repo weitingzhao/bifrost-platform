@@ -9,6 +9,7 @@ import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
 import { behindOf, waitText } from './reachBlock'
 import { type BoardGroup, boardChart, boardRows } from './planCards'
+import { interfaceLine } from './capabilityBlocks'
 
 /** Board rules 2 and 5 (planCards BOARD_RULES): groups ordered worst state first, and the big number in the colour of
  *  the worst group that has rows, done when none has. */
@@ -39,6 +40,8 @@ export const CI_CARD_READINGS: Record<CiCardBlockId, string[]> = { 'ci-conclusio
 /** The CI page's address, one section of it alone: where a card's › goes. */
 export const CI_PAGE = '#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page'
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
+/** The seat ci-conclusion is registered to: its Interface line counts that seat's routes, tools and actions. */
+const CONCLUSION_SEAT = UI_BLOCKS.find(b => b.id === 'ci-conclusion')?.line ?? ''
 const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const count = (n: number) => Math.round(n).toLocaleString('en-US')
 const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
@@ -59,7 +62,7 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
   const ev = src.evaluation.ok ? src.evaluation.data : null
   const evWhy = src.evaluation.ok ? null : plainReason(src.evaluation.reason).text
   const glance = ev ? ciGlance(ev, spec, src.ciTargets) : null
-  if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now)
+  if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now, interfaceLine(src.capabilities, CONCLUSION_SEAT).text)
   // Fixed needs the two-window read; unread or failed, the group is left out rather than shown empty.
   const two = src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null
   if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev && two ? fixedSteps(ev, two, spec) : null)
@@ -68,10 +71,10 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
 }
 
 /** How many changes reached PROD and how fast; a target missed is the exception. */
-function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, why: string | null, now: number): Block {
+function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, why: string | null, now: number, iface: string): Block {
   const src = 'evaluation readings (main_to_prod_p50_seconds and the CI readings), each against the window before; targets: the CI line\'s standards'
   if (!g || !ev) {
-    const c = card('ci-conclusion', spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: `readings not read: ${why ?? 'no answer'}`, state: 'unmeasured', href: page('glance') })
+    const c = card('ci-conclusion', spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: `readings not read: ${why ?? 'no answer'}`, state: 'unmeasured', side: [iface], href: page('glance') })
     return blockOf('ci-conclusion', c, src)
   }
   const prod = g.measures.find(m => m.key === 'prod')!
@@ -82,11 +85,12 @@ function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, 
   }))
   // The report's one main → PROD time sits beside the number (CI line m_01M97E4F, 12-06 23:02 CT: the card lacked it and
   // its last line was cut by the card's edge).
-  const side = prod.text == null ? [`main → PROD: ${prod.why ?? NOT_MEASURED}`] : [
+  // The conclusion format v1's Interface line comes first, the same words on every line's conclusion (capabilityBlocks).
+  const side = [iface, ...(prod.text == null ? [`main → PROD: ${prod.why ?? NOT_MEASURED}`] : [
     `median ${prod.text} main → PROD`,
     ...(prod.target ? [`target ${prod.target.text}${prod.target.missed ? ', missed' : ''}`] : []),
     ...(prod.change ? [prod.change.text === 'same' ? `same as ${before(spec.days)}` : `${prod.change.text} against ${before(spec.days)}`] : []),
-  ]
+  ])]
   const c = card('ci-conclusion', spec, now, {
     main: commits == null ? { value: NOT_MEASURED, unit: '' } : { value: count(commits), unit: 'changes main → PROD', aside: span(spec.days), tone: missed.length ? 'doing' : 'done' },
     say: missed.length ? `${missed.length} target${missed.length === 1 ? '' : 's'} missed` : g.measures.some(m => m.target) ? 'every target met' : (g.targetsWhy ?? 'no target set'),

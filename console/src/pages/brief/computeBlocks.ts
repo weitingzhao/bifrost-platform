@@ -16,6 +16,7 @@ import { defineBlocks, UI_BLOCKS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, ChartPart } from './cards/cardTypes'
+import { interfaceLine } from './capabilityBlocks'
 
 export const COMPUTE_BLOCKS = defineBlocks('compute-conclusion')
 export type ComputeBlockId = (typeof COMPUTE_BLOCKS)[number]
@@ -129,13 +130,13 @@ export function computeBlock(id: ComputeBlockId, spec: BriefSpec, src: BriefSour
     ],
     notes: [`Every reading with its note: the Infrastructure page's Compute readings. The compute line's plan: #brief?preset=plan&line=${COMPUTE_LINE}.`],
   }
-  return { ...block, card: computeCard(id, c, now) }
+  return { ...block, card: computeCard(id, c, now, interfaceLine(src.capabilities, COMPUTE_LINE).text) }
 }
 
-function computeCard(id: ComputeBlockId, c: Conclusion, now: number): CardSummary {
+function computeCard(id: ComputeBlockId, c: Conclusion, now: number, iface: string): CardSummary {
   const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
   const base = { id, name: NAME.get(id) ?? id, scope: COMPUTE_LINE, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'hero' as const }
-  if (!has(c.pain)) return { ...base, main: { value: '–', unit: '' }, say: `${missOf(c.pain)}: ${reasonOf(c.pain)}`, state: 'unmeasured', exceptions: [], notMeasured: [reasonOf(c.pain)] }
+  if (!has(c.pain)) return { ...base, main: { value: '–', unit: '' }, say: `${missOf(c.pain)}: ${reasonOf(c.pain)}`, state: 'unmeasured', exceptions: [], side: [iface], notMeasured: [reasonOf(c.pain)] }
   const part = (label: string, g: Got, rid: string, value: (g: Extract<Got, { points: unknown }>) => number, bad: (n: number) => boolean): ChartPart =>
     has(g)
       ? { key: bad(value(g)) ? 'idle' : 'done', label, value: Math.round(value(g) * 10) / 10, title: `${label}: ${formatReading(value(g), g.m.unit)} (${rid})`, href }
@@ -159,7 +160,9 @@ function computeCard(id: ComputeBlockId, c: Conclusion, now: number): CardSummar
     state: exceptions.length ? 'watch' : 'clear',
     exceptions,
     legend,
+    // The conclusion format v1's Interface line comes first, the same words on every line's conclusion (capabilityBlocks).
     side: [
+      iface,
       edge(c.cpuRoom, 'compute_cpu_headroom_cores', 'CPU headroom, least', true),
       edge(c.memRoom, 'compute_memory_headroom_gib', 'memory headroom, least', true),
       edge(c.diskP99, 'compute_disk_write_ms_p99', 'disk write p99, worst', false),
