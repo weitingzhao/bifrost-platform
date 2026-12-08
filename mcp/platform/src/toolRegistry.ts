@@ -69,16 +69,20 @@ export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {
   get_overlap: 'read', get_package_users: 'read', get_plan: 'read', get_plan_view: 'read', get_release_context: 'read',
   get_release_window: 'read', get_repo_users: 'read', get_seats: 'read', get_ui_blocks: 'read', get_unit_config: 'read',
   get_unit_plan: 'read', get_unit_runs: 'read', get_unit_scope: 'read', get_unperceived: 'read',
-  judge_law_text: 'read', list_alerts: 'read', list_dev_sessions: 'read', list_records: 'read',
+  list_alerts: 'read', list_dev_sessions: 'read', list_records: 'read',
   list_regressions: 'read', list_targets: 'read', query_prometheus: 'read', read_message: 'read',
   search_artifacts: 'read', wait_for_event: 'read', wait_for_messages: 'read', wait_for_pipeline_run: 'read',
   wait_for_shippable: 'read', whoami: 'read',
+  get_agent_threads: 'read', get_events: 'read', get_seat_card: 'read', get_team_idle: 'read', get_workforce: 'read',
+  list_tasks: 'read',
   ack_messages: 'routine', hold_release_window: 'routine', release_release_window: 'routine',
   maintain_law_text: 'routine', mark_regression_fixed: 'routine', put_artifact: 'routine',
   record_external_work_event: 'routine', record_owner_issues: 'routine', record_privilege_use: 'routine',
   register_external_work: 'routine', report_local_memory_counts: 'routine', report_regression: 'routine',
   report_status: 'routine', request_unit_evidence: 'routine', request_work: 'routine',
   restart_dev_session: 'routine', send_message: 'routine', write_memory: 'routine',
+  // judge_law_text writes: meaning_changed on the law in force reverts it (a text_revert version).
+  judge_law_text: 'routine', put_brief_note: 'routine',
   request_stop: 'confirm',
 }
 

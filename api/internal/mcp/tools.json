@@ -365,7 +365,7 @@
   },
   {
    "name": "get_agent_threads",
-   "level": null,
+   "level": "read",
    "method": null,
    "route": null,
    "role": null,
@@ -581,7 +581,7 @@
   },
   {
    "name": "get_events",
-   "level": null,
+   "level": "read",
    "method": null,
    "route": null,
    "role": null,
@@ -797,7 +797,7 @@
   },
   {
    "name": "get_seat_card",
-   "level": null,
+   "level": "read",
    "method": null,
    "route": null,
    "role": null,
@@ -821,7 +821,7 @@
   },
   {
    "name": "get_team_idle",
-   "level": null,
+   "level": "read",
    "method": null,
    "route": null,
    "role": null,
@@ -925,7 +925,7 @@
   },
   {
    "name": "get_workforce",
-   "level": null,
+   "level": "read",
    "method": null,
    "route": null,
    "role": null,
@@ -957,7 +957,7 @@
   },
   {
    "name": "judge_law_text",
-   "level": "read",
+   "level": "routine",
    "method": null,
    "route": null,
    "role": null,
@@ -1037,7 +1037,7 @@
   },
   {
    "name": "list_tasks",
-   "level": null,
+   "level": "read",
    "method": null,
    "route": null,
    "role": null,
@@ -1117,7 +1117,7 @@
   },
   {
    "name": "put_brief_note",
-   "level": null,
+   "level": "routine",
    "method": null,
    "route": null,
    "role": null,
@@ -1285,7 +1285,7 @@
   },
   {
    "name": "save_engine_reads",
-   "level": "read",
+   "level": "routine",
    "method": "GET",
    "route": "/api/v1/*",
    "role": "viewer",
@@ -1293,7 +1293,7 @@
   },
   {
    "name": "save_ledger_snapshot",
-   "level": "read",
+   "level": "routine",
    "method": "GET",
    "route": "/api/v1/agentrt/ledger/snapshot",
    "role": "viewer",
