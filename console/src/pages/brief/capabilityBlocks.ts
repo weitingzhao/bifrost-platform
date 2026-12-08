@@ -69,6 +69,8 @@ export type Capabilities = {
   /** MCP servers the naming judge did not judge (tools.json naming.outside). */
   naming_outside?: string[]
   naming_measured?: boolean
+  /** The MCP naming findings on tools no line's contract names: off the map, counted by the map. null: no naming section. */
+  mcp_unplaced?: { count: number; findings: CapFinding[] } | null
 }
 
 export const CAPABILITIES_PATH = '/api/v1/catalog/capabilities'
@@ -112,7 +114,7 @@ function marksOf(l: CapLine): { text: string; aside: string }[] {
 
 const offText = (o: CapOff | undefined, what: string) => (!o ? `${what} ${NOT_SERVED}` : !o.measured ? `${what} not measured${o.note ? ` (${o.note})` : ''}` : `${o.count} ${what}`)
 /** What the map has not registered: tools and routes no contract names, files no row covers (not on the map is not absent). */
-const offMapLine = (c: Capabilities) => `Off the map: ${offText(c.off_map?.tools, 'MCP tools')} · ${offText(c.off_map?.routes, 'routes')} · ${offText(c.off_map?.files, 'files')}${c.naming_outside?.length ? ` · names not judged on ${c.naming_outside.join(', ')}` : ''}. What is off the map is not seen here: nothing flagged does not mean nothing wrong.`
+const offMapLine = (c: Capabilities) => `Off the map: ${offText(c.off_map?.tools, 'MCP tools')} · ${offText(c.off_map?.routes, 'routes')} · ${offText(c.off_map?.files, 'files')}${c.mcp_unplaced ? ` · ${c.mcp_unplaced.count} MCP name findings on no line` : c.mcp_unplaced === undefined ? ` · MCP name findings on no line ${NOT_SERVED}` : ''}${c.naming_outside?.length ? ` · names not judged on ${c.naming_outside.join(', ')}` : ''}. What is off the map is not seen here: nothing flagged does not mean nothing wrong.`
 
 const lineHref = (seat: string) => `#brief?b=line-capabilities&line=${encodeURIComponent(seat)}`
 const BASE_SOURCE = `the map (GET ${CAPABILITIES_PATH}): each owner seat's domains' contracts in config/domain-ownership.json; route calls from the platform's request counts; MCP naming findings from tools.json's naming section (mcp/platform/naming.json); what is off the map from the map's scans`
@@ -220,6 +222,7 @@ function commonNotes(c: Capabilities): string[] {
   return [
     offMapLine(c),
     ...(c.domains_without_line?.length ? [`Domains no line sits: ${c.domains_without_line.join(', ')}.`] : []),
+    ...(c.mcp_unplaced?.findings.length ? [`MCP name findings on no line: ${c.mcp_unplaced.findings.map(f => `${f.tool} (${findingWord(f)})`).join(', ')}.`] : []),
     ...(c.naming_measured === false ? ['MCP names not judged: tools.json has no naming section; no name mark is unknown, not none.'] : []),
     ...(c.calls_measured === false ? [`Route calls not measured: ${c.calls_unmeasured ?? 'no reason served'}; which routes are unused is unknown, not none.`] : []),
     'Flagged marks and refuses nothing. Unused: a route with no call in the window. MCP names as the MCP line judges them: naming: verb, a name not starting with a listed verb; get_ of many, get_ before a plural noun; list_ of one, list_ before a singular one; on several servers, one name on two or more slices or bridges; also in its slice (hint), on the full server and its own slice.',

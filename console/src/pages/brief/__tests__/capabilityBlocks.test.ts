@@ -47,6 +47,7 @@ const answer: Capabilities = {
   domains_without_line: ['owner'],
   off_map: { tools: { measured: true, count: 66 }, routes: { measured: true, count: 8 }, files: { measured: false, count: 0, note: 'not scanned yet' } },
   naming_outside: ['bifrost-trade-api'],
+  mcp_unplaced: { count: 1, findings: [{ probe: 'get_collection', tool: 'get_events', why: 'get_ before a plural noun' }] },
 }
 const read = { ok: true as const, data: answer }
 const now = Date.parse('2026-12-08T04:01:00Z')
@@ -74,14 +75,15 @@ describe('line-capabilities, every line', () => {
 
   it('leads with the map\'s totals and says what is off the map, a count not measured as such', () => {
     expect(b.lead).toBe('2 lines · 2 routes · 5 MCP tools · 1 actions · 5 flagged')
-    expect(b.notes![0]).toBe('Off the map: 66 MCP tools · 8 routes · files not measured (not scanned yet) · names not judged on bifrost-trade-api. What is off the map is not seen here: nothing flagged does not mean nothing wrong.')
+    expect(b.notes![0]).toBe('Off the map: 66 MCP tools · 8 routes · files not measured (not scanned yet) · 1 MCP name findings on no line · names not judged on bifrost-trade-api. What is off the map is not seen here: nothing flagged does not mean nothing wrong.')
     expect(b.notes).toContain('Domains no line sits: owner.')
+    expect(b.notes).toContain('MCP name findings on no line: get_events (get_ of many).')
   })
 
   it('S card: the flagged total, the lines with marks as exceptions, the off-map counts under it', () => {
     expect(b.card).toMatchObject({ id: 'line-capabilities', size: 's', state: 'watch', main: { value: '5', unit: 'flagged' }, say: '2 lines open 2 routes, 5 MCP tools, 1 actions' })
     expect(b.card!.exceptions.map(e => [e.text, e.href])).toEqual([['0-2-catalog', '#brief?b=line-capabilities&line=0-2-catalog'], ['1-plan', '#brief?b=line-capabilities&line=1-plan']])
-    expect(b.card!.side).toEqual(['Off the map: 66 MCP tools · 8 routes · files not measured (not scanned yet) · names not judged on bifrost-trade-api'])
+    expect(b.card!.side).toEqual(['Off the map: 66 MCP tools · 8 routes · files not measured (not scanned yet) · 1 MCP name findings on no line · names not judged on bifrost-trade-api'])
   })
 
   it('totals and flagged the map does not serve read not served, never a sum of the block\'s own', () => {
