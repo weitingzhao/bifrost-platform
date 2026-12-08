@@ -20,6 +20,7 @@ import { UI_BLOCKS, UI_PRESETS, defineBlocks } from './blockRegistry'
 import type { Block, BriefSources, Cell, Read } from './briefCells'
 import { muted, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
+import { interfaceLine } from './capabilityBlocks'
 import type { CardException, CardSummary, CardTable, CardTableCell, ChartPart, Mark } from './cards/cardTypes'
 import type { TaskList } from './handedOut'
 import type { LedgerEntry, LedgerLine } from './lineBlocks'
@@ -189,12 +190,17 @@ export function auditBlock(id: AuditBlockId, spec: BriefSpec, src: BriefSources,
     const late = sorted(overdueRows(v), 'due').map((r): Cell[] => [{ text: r.title ? `${r.id} ${clip(r.title, 70)}` : r.id }, { text: r.line }, r.what ? { text: r.what } : muted('–', 'not served'), r.at ? { text: day(r.at) } : muted('–', 'no date served')])
     return { ...base, columns: ['Item', 'Line', 'Waits for / missing', 'Due'], rows: late, ...(v.reason || late.length ? {} : { empty: 'none past due' }), notes: [`outside the count: ${v.unasked.length} on PROD nobody asked to check`, ...v.missing], card: overdueCard(spec, v, now) }
   }
-  const card = id === 'audit-conclusion' ? conclusionCard(spec, v, now)
+  const card = id === 'audit-conclusion' ? withInterface(conclusionCard(spec, v, now), src)
     : id === 'audit-verdicts' ? verdictsCard(spec, v, now)
     : id === 'audit-unasked' ? unaskedCard(spec, v, now)
     : id === 'audit-desk' ? deskCard(spec, src.auditTasks, now)
     : refusedCard(spec, src, now)
   return { ...base, card }
+}
+
+/** The conclusion format v1: the Interface line first under the number (capabilityBlocks.interfaceLine). */
+function withInterface(c: CardSummary, src: BriefSources): CardSummary {
+  return { ...c, side: [interfaceLine(src.capabilities, AUDIT_SEAT).text, ...(c.side ?? [])] }
 }
 
 function cardBase(id: AuditBlockId, spec: BriefSpec, now: number, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'size'>): CardSummary {

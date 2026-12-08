@@ -134,6 +134,7 @@
         "audit-unasked",
         "audit-desk",
         "audit-refused",
+        "law-conclusion",
         "law-issues",
         "ci-conclusion",
         "ci-issues",
@@ -2651,7 +2652,8 @@
       "reads": [
         "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
-        "/api/v1/approvals"
+        "/api/v1/approvals",
+        "/api/v1/catalog/capabilities"
       ],
       "params": {
         "line": "optional: without it every line",
@@ -2842,6 +2844,38 @@
         ],
         "chart": "none",
         "size": "s"
+      }
+    },
+    {
+      "id": "law-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "XL"],
+      "name": "Legislation",
+      "answers": "The legislation line at a glance: how many of the Owner's open issues have no destination, with the line's Interface (routes, MCP tools, flagged) under it",
+      "ask": [
+        "立法怎么样",
+        "立法线怎么样了",
+        "议题处理得怎么样"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=law-conclusion",
+      "owner": "plan",
+      "line": "1-plan",
+      "reads": [
+        "/api/v1/agentrt/owner-issues",
+        "/api/v1/catalog/capabilities"
+      ],
+      "summary": {
+        "main": "open issues with no destination",
+        "say": "open, routed, waiting on the Owner (conflict), came back after their law",
+        "state": "watch above 0; unmeasured when the issues are not read",
+        "exceptions": "three with no destination, else three conflicts, each to its row in law-issues",
+        "reads": [
+          "/api/v1/agentrt/owner-issues"
+        ],
+        "chart": "segments: open, watching, solved, dropped",
+        "size": "hero"
       }
     },
     {

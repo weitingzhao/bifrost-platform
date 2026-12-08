@@ -134,7 +134,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     mapStatus: needs(b, ...MAP_BLOCKS),
     mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
     auditTasks: needs(b, 'audit-desk'),
-    issues: needs(b, 'law-issues'),
+    issues: needs(b, 'law-conclusion', 'law-issues'),
     allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
     ciLineage: ciLineageDays(spec),
     // A preset whose pairing names hint kinds reads the hints for its Served-by row (registry serves).

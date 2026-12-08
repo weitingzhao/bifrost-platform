@@ -30,3 +30,21 @@ describe('law-issues', () => {
     expect(() => issuesOf({ error: 'x' })).toThrow()
   })
 })
+
+// Conclusion format v1 (SDK · Widget, 0db5e0692): law-conclusion carries the same number, the Interface line first
+// under it, and each exception leads to its row in law-issues.
+describe('law-conclusion', () => {
+  const caps = { ok: true as const, data: { lines: [{ seat: '1-plan', counts: { routes: 10, tools: 2, actions: 0, events: 0, storage: 0, flagged: 6, tiers: {} }, probes: { unused_routes: [], mcp: [] } }] } }
+  const conclusion = (ownerIssues: BriefSources['ownerIssues']) => lawBlock('law-conclusion', parseBriefHash('#brief?b=law-conclusion'), { evaluation: { ok: false, reason: 'not asked' }, ownerIssues, capabilities: caps as never }, Date.parse('2026-12-07T00:00:00Z')).card!
+  it('draws the Interface line first and links each exception to its row', () => {
+    const c = conclusion({ ok: true, data: issuesOf(answer) })
+    expect(c.main.value).toBe('1')
+    expect(c.side![0]).toMatch(/^Interface: 10 routes · 2 MCP tools · 0 actions · /)
+    expect(c.exceptions.map(e => e.href)).toEqual(['#brief?b=law-issues&row=ISSUE-2'])
+    expect(c.table).toBeUndefined()
+  })
+  it('keeps the Interface line when the issues are not read', () => {
+    const c = conclusion({ ok: false, reason: 'HTTP 503' })
+    expect([c.state, c.side![0].startsWith('Interface: ')]).toEqual(['unmeasured', true])
+  })
+})

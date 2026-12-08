@@ -52,7 +52,7 @@ export function conclusionFault(b: Pick<RegisteredBlock, 'id' | 'families' | 'su
 const PAGE_CONCLUSIONS = ['owed-conclusion']
 // Line conclusions that do not draw the Interface line yet; each line adds its own to CONCLUSION_FORMAT when it does.
 // May only shrink.
-const NOT_FORMAT_YET = ['plan-conclusion', 'station-conclusion', 'compute-conclusion', 'map-conclusion', 'audit-conclusion', 'ci-conclusion']
+const NOT_FORMAT_YET = ['plan-conclusion', 'station-conclusion', 'compute-conclusion', 'map-conclusion', 'ci-conclusion']
 const LINE_CONCLUSIONS = UI_BLOCKS.filter(b => b.id.endsWith('-conclusion') && !PAGE_CONCLUSIONS.includes(b.id))
 
 const BRIEF = fileURLToPath(new URL('..', import.meta.url))
