@@ -12,9 +12,9 @@ document.documentElement.dataset.opsTheme = new URLSearchParams(window.location.
 
 const A = '/engine/v1/agents'
 const step = (n: number, title: string, grade: string, attribution?: LawStep['attribution']): LawStep =>
-  ({ plan_node_id: `R6:6.11-${n}`, title, grade, version: 'appr_648987184f28813a', ...(attribution ? { attribution } : {}) })
+  ({ standard_id: `s${n}`, title, grade, version: 'appr_648987184f28813a', ...(attribution ? { attribution } : {}) })
 const laws: RegisterLaw[] = [{
-  law: '83', version: 2, op: 'amend', text: '代码的结构跟着需求变（样例）', status: '已批', source: 'card', at: '2026-11-24T00:00:00Z', plan_item: 'R6:6.11',
+  law: '83', version: 2, op: 'amend', text: '代码的结构跟着需求变（样例）', status: '已批', source: 'card', at: '2026-11-24T00:00:00Z',
   counts: { reached: 2, missed: 4, unmeasured: 1 },
   steps: [
     step(1, 's1：加新的：载荷和试验层交一页需求当天能用｜量法：提交时间到第一次 ci-* Succeeded。现在：领域级量得了', '达到'),

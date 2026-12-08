@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { engineQueryKey } from '@/api/engine'
 import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, stepId, type RegisterLaw } from '@/api/lawRegister'
 import { useHashParam } from '@/lib/shell/useHashSection'
-import { lawHref, lawName, LAWS_HREF, planNodeHref, gradeTone } from '@/pages/shell/owner/lawRegisterModel'
+import { lawHref, lawName, LAWS_HREF, gradeTone } from '@/pages/shell/owner/lawRegisterModel'
 import { filterGroups, gradeAge, gradeSign, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { useEngineLive } from '@/api/engineLive'
@@ -103,12 +103,12 @@ function Standards({ law }: { law: RegisterLaw }) {
       {!!c.legacy && <span className="text-muted-foreground">{c.legacy} of these graded on an older text</span>}
     </p>
     {law.steps && law.steps.length > 0 && <ul className="m-0 flex list-none flex-col gap-1 p-0">
-      {law.steps.map(s => <li key={stepId(s)}><a href={s.plan_node_id ? planNodeHref(s.plan_node_id) : undefined} className="flex min-h-10 flex-wrap items-baseline gap-x-2 text-sm text-foreground no-underline hover:underline">
+      {law.steps.map(s => <li key={stepId(s)}><div className="flex min-h-10 flex-wrap items-baseline gap-x-2 text-sm text-foreground">
         {/* 390 px: a legacy grade's age squeezed the title to 55 px (STG 2a0df3630 review); the title wraps the extras under it. */}
         <span className="font-mono text-xs text-muted-foreground">{stepId(s)}</span><span className="min-w-0 flex-[1_1_10rem]">{s.title}</span>
         <span className="text-xs" style={{ color: GRADE_COLOR[gradeTone(s.grade)] }}>{s.grade || 'not judged'}</span>
         {s.grade_from === 'legacy' ? <span className="text-xs text-muted-foreground">{gradeAge(s)}</span>
-          : gradeSign(s) && <span className="text-xs text-muted-foreground">{gradeSign(s)}</span>}</a></li>)}
+          : gradeSign(s) && <span className="text-xs text-muted-foreground">{gradeSign(s)}</span>}</div></li>)}
     </ul>}
   </div>
 }

@@ -54,9 +54,6 @@ export const LAWS_HREF = formatShellHash('command', 'section=laws')
 /** A law's address on Command: the register, that law picked. */
 export const lawHref = (law: string) => formatShellHash('command', new URLSearchParams({ section: 'laws', law }).toString())
 
-/** A plan node on Work's plan (the audit conclusions page links its legacy plan steps here). */
-export const planNodeHref = (node: string) => formatShellHash('work', new URLSearchParams({ node }).toString())
-
 const count = (n: number | undefined, tone: 'ok' | 'warn' | 'unknown', has: boolean): Word =>
   !has ? { text: '—', title: 'This law has no standards of its own yet: nothing to count' }
     : { text: n ?? 0, ...(n ? { tone } : {}) }

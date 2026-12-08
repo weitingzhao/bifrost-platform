@@ -22,7 +22,7 @@ const answer: Instruments = {
 const clients: QueryClient[] = []
 // The register of laws (GET /api/v1/agentrt/laws): laws 1 and 2 only, so 3 and H1 are in the governance files alone.
 const register = { laws: [
-  { law: '1', version: 1, op: 'transcribed', text: 'Enforced law', status: '已落', source: 'OWNER_LAW.md', at: '2026-11-24T00:00:00Z', plan_item: 'item-1', counts: { reached: 2, missed: 0, unmeasured: 0 } },
+  { law: '1', version: 1, op: 'transcribed', text: 'Enforced law', status: '已落', source: 'OWNER_LAW.md', at: '2026-11-24T00:00:00Z', counts: { reached: 2, missed: 0, unmeasured: 0 } },
   { law: '2', version: 1, op: 'transcribed', text: 'Open text law', status: '未落', source: 'OWNER_LAW.md', at: '2026-11-24T00:00:00Z' },
 ] }
 function show(body: unknown, status = 200) {

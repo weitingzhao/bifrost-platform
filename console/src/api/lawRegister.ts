@@ -8,8 +8,6 @@ import { notServedText, readThroughEngine } from '@/api/engineGroupRead'
  * are reached, missed and unmeasured, and each standard with its grade. Read-only.
  */
 export type LawStep = {
-  /** Legacy: the plan step a law card made; the platform stopped sending it with the plan tree's retirement (2026-12-07). */
-  plan_node_id?: string
   /** The standard's id when the step is one of the law's own standards, graded by law_standard conclusions (lawstore lawstandards.go). */
   standard_id?: string
   title: string
@@ -27,8 +25,8 @@ export type LawStep = {
   attribution?: { category: string; cause?: string; destination?: string; version?: string; by?: string; at?: string }
 }
 
-/** A step's id: its plan step, else its standard's id. */
-export const stepId = (s: LawStep): string => s.plan_node_id || s.standard_id || s.title
+/** A step's id: its standard's id, else its title. */
+export const stepId = (s: LawStep): string => s.standard_id || s.title
 
 /** legacy: how many of reached and missed rest on a legacy grade, judged on an older text (absent from an older platform). */
 export type LawCounts = { reached: number; missed: number; unmeasured: number; legacy?: number }
@@ -46,8 +44,6 @@ export type RegisterLaw = {
   source: string
   approval_id?: string
   at: string
-  /** Legacy: the plan item a law card made; no longer sent since 2026-12-07 (see plan_node_id). */
-  plan_item?: string
   counts?: LawCounts
   steps?: LawStep[]
   /** 现行 under the framework (lawstore lawsview.go; the register holds laws only, LAW-1 四, and the view leaves out 废止); absent from an older platform. */
