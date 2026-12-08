@@ -565,18 +565,18 @@
   {
    "name": "get_law_brief",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/laws",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_law_maintenance",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/laws/maintenance",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_laws",
@@ -661,18 +661,18 @@
   {
    "name": "get_owner_issues",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/owner-issues",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_owner_said",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/owner-said",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_package_users",
@@ -917,10 +917,10 @@
   {
    "name": "judge_law_text",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/laws/{code}/text/{version}/verdict",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "label_node",
@@ -997,10 +997,10 @@
   {
    "name": "maintain_law_text",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/laws/{code}/text",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "mark_regression_fixed",
@@ -1428,14 +1428,8 @@
     "get_agent_threads",
     "get_artifact",
     "get_brief",
-    "get_law_brief",
-    "get_law_maintenance",
     "get_local_git_bridge",
-    "get_owner_issues",
-    "get_owner_said",
-    "judge_law_text",
     "list_records",
-    "maintain_law_text",
     "platform_mcp_health",
     "put_artifact",
     "put_brief_note",

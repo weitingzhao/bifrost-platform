@@ -31,14 +31,18 @@ export function registerRuntimeTools(reg: Reg): void {
     {}, async () => {
       const r = (await platformGet('/api/v1/agentrt/laws')) as { laws?: Parameters<typeof lawBrief>[0] }
       return jsonResult({ brief: lawBrief(r?.laws ?? []) })
-    })
+    },
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/laws', role: 'viewer', phase: 'Agent' },
+  )
   reg('get_laws', `The register of laws (read-only): every law by number as it stands (version, text, status, the law_amend card that last changed it), and for each law how many of its standards are reached, missed and unmeasured (达到 reached; 部分 and 没达到 missed; 没核 or no conclusion unmeasured). Each law has domains: the domain ids of the places citing it, by the newest citers index (domains_as_of; null before the first index). An amend or repeal card must quote a law's text as it stands here. Pass clause (LAW-6.5, CORE-1.2 or LAW-6 五) for one clause instead: its text, its law's version, and where it lands as the map reads it (kinds and where, or exempt; null when it lands nowhere). Pass domain (a domain id such as plan or approvals) for the laws a seat of that domain works under: every DAO, CORE and LAW, and the ZONE laws a place in that domain cites. ${RUNTIME_DATA_NOTE}`,
     { clause: z.string().optional(), domain: z.string().optional() }, async (input) => jsonResult(await getLaws(input)),
     { level: 'read', method: 'GET', route: '/api/v1/agentrt/laws', role: 'viewer', phase: 'Agent' },
   )
   reg('get_owner_issues', `The Owner's complaints, pains and needs as issues (read-only; one place every line reads; ISSUE-新): each issue is one thing he keeps saying, with his own words, how many times, first and last said, the owner_said message ids, where it goes (law-new, law-amend, enforce: the law is there and not enforced, rule: a domain's own rule, conflict: he decides, drop), the line or domain that acts on it (to), the law that answers it and, once that law is in force, said_after_law: how many times he said it again afterwards. Each issue has a stage: open (no law answers it, or he said it again after the law), watching (the law in force under 7 days, not said since), solved (7 days or more, not said since) or dropped; stage_since says when it entered that stage. An issue solved or dropped 30 days is archived and left out unless archived is true; nothing is deleted, and one said again is open again. Pass to (a domain id such as plan, approvals, audit, delivery, verification, compute, or ui) for your own business. Read your domain's issues before planning work in it. The list is brief: each issue's issue (its id, ISSUE-n), title, stage, action, status, to, times, first_at, last_at and laws, with the counts (total before limit, returned); sort last_at, first_at (newest first) or times (most first), and limit, cut it (the newest: sort last_at, limit 1). issue (ISSUE-n) answers that one issue whole, archived or not: his words (quotes), evidence ids, detail, gap; read it so before record_owner_issues. full true answers every issue whole with by_law. ${RUNTIME_DATA_NOTE}`,
     { to: z.string().optional(), archived: z.boolean().optional(), issue: z.string().optional(), sort: z.enum(['last_at', 'first_at', 'times']).optional(),
-      limit: z.number().int().min(1).max(500).optional(), full: z.boolean().optional() }, async (input) => jsonResult(await getOwnerIssues(input)))
+      limit: z.number().int().min(1).max(500).optional(), full: z.boolean().optional() }, async (input) => jsonResult(await getOwnerIssues(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/owner-issues', role: 'viewer', phase: 'Agent' },
+  )
   reg('write_memory', `Write what you learned or judged to the platform's memory store, the one home for agents' memory (LAW-18 一、六); a file in your machine's own memory is a cache, not a record. Each entry belongs to one domain (a domain id such as coordination, plan, approvals, delivery, audit) and one layer: domain (your domain's own judgements and lessons), between (what other domains need to know too: write it into a contract on the map and name it in contract), all (what every agent must keep: give it to the legislation line). Write your own domain's entries; reading another domain's is fine, writing it is recorded as cross_domain. Leave id out for a new entry; pass source (<harness>:<file>, for example claude:feedback_x.md) when you keep a local copy, and the same source finds the same entry again. Change an entry by writing it with its id; retire it with status retired. An interpretation or a precedent of a clause of the register of laws (LAW-20 四) names it in clause (LAW-<n> or LAW-<n>.<k>) with kind interpretation or precedent. An entry posted as it stands records nothing. Title is one line (at most 200 bytes), text at most 8000 bytes, 1 to 200 entries a call.`,
     { memories: z.array(z.object({ id: z.string().optional(), domain: z.string(), layer: z.enum(['all', 'between', 'domain']), title: z.string(), text: z.string(),
       source: z.string().optional(), contract: z.string().optional(), status: z.enum(['active', 'retired']).optional(),
@@ -102,12 +106,19 @@ export function registerRuntimeTools(reg: Reg): void {
   reg('maintain_law_text', `Keep a law's text without a law ticket (LAW-20 三), one version: the legislation line only (a plan seat; others are refused). before is the law's text as it stands (get_laws); after its whole new text; measures (standard id to new measure text) change a measure, never the standard. table has the eight items of LAW-20 二 (scope, modality, condition, executor, enforcement, numbers, standard, frame), each saying 不变 and how: a version that changes any of them is a law ticket instead. The 道 and the fundamental law are refused. The answer says whether the version must be checked one by one (a number, a clause count, a reference or a measure moved); the audit line judges every version after the fact, and meaning_changed reverts it.`,
     { code: z.string(), before: z.string(), after: z.string(), measures: z.record(z.string(), z.string()).optional(),
       table: z.record(z.string(), z.string()), kinds: z.array(z.enum(['wording', 'cross_ref', 'split_merge', 'head', 'numbering', 'measure_impl'])).optional(), batch: z.string() },
-    async (input) => jsonResult(await maintainLawText(input)))
+    async (input) => jsonResult(await maintainLawText(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/laws/{code}/text', role: 'operator', phase: 'Agent' },
+  )
+  // judge_law_text writes: meaning_changed on the law in force reverts it (a text_revert version).
   reg('judge_law_text', `The audit line's verdict on one text version of a law (LAW-20 三): ok, or meaning_changed with a note saying which of the eight items changed; an audit seat only. meaning_changed on the law as it stands reverts it (a text_revert version) and the legislation line brings a law ticket; with later versions on top it is recorded and later is set. One verdict per version.`,
     { code: z.string(), version: z.number().int().min(1), verdict: z.enum(['ok', 'meaning_changed']), note: z.string().optional() },
-    async (input) => jsonResult(await judgeLawText(input)))
+    async (input) => jsonResult(await judgeLawText(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/laws/{code}/text/{version}/verdict', role: 'operator', phase: 'Agent' },
+  )
   reg('get_law_maintenance', `LAW-20's readings (s-living), computed from the ledger now: every text version (must_check and why, verdict and when), versions per ISO week, reverts, versions with no verdict two working days on (overdue_open) and verdicts that came later than that (checked_late), whether sampling is on (two weeks in a row over ten versions), and the count over LAW-20's first 30 days. ${RUNTIME_DATA_NOTE}`,
-    {}, async () => jsonResult(await getLawMaintenance()))
+    {}, async () => jsonResult(await getLawMaintenance()),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/laws/maintenance', role: 'viewer', phase: 'Agent' },
+  )
   reg('record_owner_issues', `Record issues in the Owner's issue book (the legislation line files them; the audit line too): each issue is a whole replacement, not a patch, so read it first with get_owner_issues issue=<ISSUE-n> (or full true for every one) and send it back with your change; a field left out is cleared. Leave out the read-only fields (version, by, at, said_after_law, stage, stage_since, archived). An issue sent as it stands records nothing. 1 to 500 a call; each version names its writer.`,
     { issues: z.array(z.object({
       issue: z.string(), title: z.string(), kinds: z.array(z.string()).optional(), action: z.string(), detail: z.string().optional(),
@@ -120,5 +131,7 @@ export function registerRuntimeTools(reg: Reg): void {
     { level: 'routine', method: 'POST', route: '/api/v1/agentrt/owner-issues', role: 'operator', phase: 'Agent' },
   )
   reg('get_owner_said', `What the Owner said in the agent threads, as the session transcripts hold it (read-only): his own typed messages, collected automatically by the session hook and recorded once, secrets replaced before they left the machine. since is RFC 3339 (default the last 7 days), limit at most 1000, oldest first. The issues (get_owner_issues) are drawn from these. ${RUNTIME_DATA_NOTE}`,
-    { since: z.string().optional(), limit: z.number().int().min(1).max(1000).optional() }, async (input) => jsonResult(await getOwnerSaid(input)))
+    { since: z.string().optional(), limit: z.number().int().min(1).max(1000).optional() }, async (input) => jsonResult(await getOwnerSaid(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/owner-said', role: 'viewer', phase: 'Agent' },
+  )
 }

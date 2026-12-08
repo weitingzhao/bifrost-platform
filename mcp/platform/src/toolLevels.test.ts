@@ -46,7 +46,7 @@ test('a tool named for a write is not read', () => {
 
 test('judge_law_text is not announced as read-only', () => {
   assert.equal(tools().find((t) => t.name === 'judge_law_text')?.level, 'routine')
-  assert.equal(annotationsFor('judge_law_text').readOnlyHint, false)
+  assert.equal(annotationsFor('judge_law_text', 'routine').readOnlyHint, false)
 })
 
 // The naming rule (mcp/README.md, Naming): a read is named with a read verb, so the name alone tells a read from

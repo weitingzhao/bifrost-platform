@@ -61,15 +61,12 @@ export type Reg = McpServer['tool'] & ((name: string, description: string, schem
  */
 export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {
   get_artifact: 'read',
-  get_law_brief: 'read',
-  get_law_maintenance: 'read', get_local_git_bridge: 'read',
-  get_owner_issues: 'read', get_owner_said: 'read',
+  get_local_git_bridge: 'read',
   list_records: 'read',
   search_artifacts: 'read',
   get_agent_threads: 'read',
-  maintain_law_text: 'routine', put_artifact: 'routine',
-  // judge_law_text writes: meaning_changed on the law in force reverts it (a text_revert version).
-  judge_law_text: 'routine', put_brief_note: 'routine',
+  put_artifact: 'routine',
+  put_brief_note: 'routine',
 }
 
 /** A tool's level: its registration's, else the table's. */
