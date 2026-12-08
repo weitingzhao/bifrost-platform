@@ -103,6 +103,10 @@
           {"method": "GET", "path": "/api/v1/catalog/overlap", "handler": "api/internal/catalog.OverlapRoute.ServeHTTP", "consumers": ["mcp", "console"]},
           {"method": "GET", "path": "/api/v1/catalog/capabilities", "handler": "api/internal/catalog.CapabilitiesRoute.ServeHTTP", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/catalog/repo-users", "handler": "api/internal/catalog.RepoUsersRoute.ServeHTTP", "consumers": ["mcp"], "quiet_kept": "repository-level who-still-uses-it reader the decoupling line checks before removing a repository (0-foundation-decouple charter s5, get_repo_users); called on demand"},
+          {"method": "GET", "path": "/api/v1/agentrt/artifacts", "handler": "api/internal/agentrt/recordsapi.Routes.HandleSearchArtifacts", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/artifacts/{id}", "handler": "api/internal/agentrt/recordsapi.Routes.HandleGetArtifact", "consumers": ["mcp"]},
+          {"method": "PUT", "path": "/api/v1/agentrt/artifacts/{id}", "handler": "api/internal/agentrt/recordsapi.Routes.HandlePutArtifact", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/records", "handler": "api/internal/agentrt/actionrecord.ListHandler", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/catalog/universe", "handler": "api/internal/catalog.UniverseRoute.ServeHTTP", "consumers": ["checkups"]},
           {"method": "GET", "path": "/api/v1/catalog/repositories", "handler": "api/internal/catalog.RepositoriesRoute.ServeHTTP", "consumers": ["verification"]},
           {"method": "GET", "path": "/api/v1/catalog/owner", "handler": "api/internal/catalog.OwnerRoute.ServeHTTP", "consumers": ["mcp"]},
@@ -191,10 +195,10 @@
           {"kind": "mcp_tool", "name": "unifi_mcp_health"},
           {"kind": "mcp_tool", "name": "get_cluster_summary", "routes": ["/api/v1/cluster/"]},
           {"kind": "mcp_tool", "name": "get_cluster_nodes", "routes": ["/api/v1/cluster/nodes"]},
-          {"kind": "mcp_tool", "name": "get_artifact"},
-          {"kind": "mcp_tool", "name": "put_artifact"},
-          {"kind": "mcp_tool", "name": "search_artifacts"},
-          {"kind": "mcp_tool", "name": "list_records"},
+          {"kind": "mcp_tool", "name": "get_artifact", "routes": ["/api/v1/agentrt/artifacts/{id}"]},
+          {"kind": "mcp_tool", "name": "put_artifact", "routes": ["/api/v1/agentrt/artifacts/{id}"]},
+          {"kind": "mcp_tool", "name": "search_artifacts", "routes": ["/api/v1/agentrt/artifacts"]},
+          {"kind": "mcp_tool", "name": "list_records", "routes": ["/api/v1/records"]},
           {"kind": "mcp_tool", "name": "platform_mcp_health"},
           {"kind": "mcp_tool", "name": "get_postgres_backup_status", "routes": ["/api/v1/cluster/postgres/backup-status"]}
         ],
@@ -336,6 +340,7 @@
         "measured_at": "2e93ae09",
         "request_response": [
           {"method": "GET", "path": "/api/v1/lineage", "handler": "api/internal/lineage.HandleGet", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/agent/threads", "handler": "api/internal/agentthreads.Handler.HandleList", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/agent/hosts/hooks", "handler": "api/internal/agentthreads.HandleHooks", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agent/sessions/manifests", "handler": "api/internal/agentthreads.HandleManifests", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/lineage/branches", "handler": "api/internal/lineage.HandleBranches", "consumers": ["console"]},
@@ -350,7 +355,7 @@
         ],
         "commands": [
           {"kind": "mcp_tool", "name": "get_commit_lineage", "routes": ["/api/v1/lineage"]},
-          {"kind": "mcp_tool", "name": "get_agent_threads"},
+          {"kind": "mcp_tool", "name": "get_agent_threads", "routes": ["/api/v1/agent/threads"]},
           {"kind": "mcp_tool", "name": "get_agent_bridge", "routes": ["/api/v1/agent/bridge"]},
           {"kind": "mcp_tool", "name": "get_local_git_bridge"}
         ],
@@ -900,6 +905,7 @@
           {"kind": "mcp_tool", "name": "reject_request", "routes": ["/api/v1/approvals/{id}/reject"]}
         ],
         "go_surface": [
+          {"name": "api/internal/agentrt/ownercard.Ask", "users": ["api/internal/server"], "why": "the server lends the Owner-card asker to the agent runtime routes it mounts (agentrtapi host); ownercard moved to approvals 2026-12-08"},
           {"name": "api/internal/ledger.Routes.Doings", "users": ["api/internal/server"], "why": "each line's newest open item from one ledger read, by the ledger's own judgement of open, for the workforce's doing column"},
           {"name": "api/internal/ledger.Routes.StructureAt", "users": ["api/internal/server"], "why": "the ledger's structure as it stood at an instant, for the evaluation readings ledger_wait_cycles and ledger_waits_unowned at a window's end"},
           {"name": "api/internal/ledger.Routes.LineRollups", "users": ["api/internal/server"], "why": "each line's rollup now, kept once per Chicago day (event ledger.verify.daily) for the evaluation readings ledger_shipped_verifying and ledger_verify_overdue, which cannot be recomputed for a past day; and kept after each platform PROD release (event release.drift.snapshot) for verification's drift probe"},
