@@ -76,6 +76,9 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if c.Totals != (CapTotals{Lines: 2, Routes: 2, Tools: 3, Actions: 1, Events: 1, Storage: 1, Flagged: 3}) {
 		t.Fatalf("totals: %+v", c.Totals)
 	}
+	if b := c.ByServer["platform"]; b == nil || b.Live != 3 || b.OnLines != 2 {
+		t.Fatalf("by server: %+v", c.ByServer)
+	}
 	if c.MCPUnplaced == nil || c.MCPUnplaced.Count != 0 {
 		t.Fatalf("unplaced, all findings on a line: %+v", c.MCPUnplaced)
 	}
@@ -293,5 +296,22 @@ func TestCapabilitiesSlices(t *testing.T) {
 	}
 	if c.Totals.Routes != 8 || c.Totals.Tools != 4 {
 		t.Errorf("totals count each domain once whatever the slices: %+v", c.Totals)
+	}
+}
+
+// TestCapabilitiesQuietWrites: a write with no requests is quiet by design
+// (cordon, rollback, reject), so only reads are flagged unused (Widget's
+// structure check, 12-08).
+func TestCapabilitiesQuietWrites(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[{"id":"foundation","contracts":{"request_response":[
+	  {"method":"GET","path":"/api/v1/a"},{"method":"POST","path":"/api/v1/b"},{"method":"GET","path":"/api/v1/c"}]}}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	seats := []Seat{{Seat: "0-2-catalog", Domain: "foundation", Kind: "owner"}}
+	c := buildCapabilities(capInputs{Domains: domains, Seats: seats, Calls: map[string]RouteCount{"/api/v1/c": {Total: 3}}}, time.Unix(0, 0))
+	p := c.Lines[0].Probes
+	if !slices.Equal(p.UnusedRoutes, []string{"GET /api/v1/a"}) || !slices.Equal(p.QuietWrites, []string{"POST /api/v1/b"}) || c.Lines[0].Counts.Flagged != 1 {
+		t.Fatalf("unused %v quiet %v flagged %d", p.UnusedRoutes, p.QuietWrites, c.Lines[0].Counts.Flagged)
 	}
 }

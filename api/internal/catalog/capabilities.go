@@ -35,7 +35,7 @@ const CapabilitiesWindow = 7 * 24 * time.Hour
 
 // capabilitiesRules say how each probe and count is judged.
 var capabilitiesRules = CapRules{
-	UnusedRoute: "a contract route with 0 requests in the window (http_requests_total by chi pattern, every method); only when the requests were read",
+	UnusedRoute: "a contract GET route with 0 requests in the window (http_requests_total by chi pattern, every method); writes with 0 requests are quiet_writes, not flagged: emergency and rare writes are quiet by design; only when the requests were read",
 	Naming:      "mcp/platform/naming.json (tools.json naming section): its findings as written, each on the line whose domains' contracts name the tool",
 	Calls:       "requests to the route's path over the window, every method together; calls_measured false with the reason when not read, never 0 by default (LAW-8)",
 	Lines:       "a line is an owner seat of the roster; its domains are its domain and also_domains; shared names the other seats that take the same domain's unsliced part",
@@ -70,7 +70,11 @@ type Capabilities struct {
 	// contract, or in the contract of a domain no line sits), as written;
 	// nil (null) when no naming section was kept.
 	MCPUnplaced *CapUnplaced `json:"mcp_unplaced"`
-	Gaps        CapGaps      `json:"gaps"`
+	// ByServer is the live MCP tools by the server that hosts them, beside
+	// the lines they belong to by route: live, how many of them some line
+	// holds, and which lines. Nil (null) when no scan kept the servers.
+	ByServer map[string]*CapServer `json:"by_server"`
+	Gaps     CapGaps               `json:"gaps"`
 	// NamingUnjudged is tools.json's naming.unjudged as written (a rule ->
 	// the tool names it cannot judge); nil (null) without a naming section.
 	NamingUnjudged map[string][]string `json:"naming_unjudged"`
@@ -190,9 +194,20 @@ type CapCounts struct {
 type CapProbes struct {
 	// UnusedRoutes is nil (null) when the calls were not read: unknown, not none.
 	UnusedRoutes []string `json:"unused_routes"`
+	// QuietWrites is the contract routes other than GET with 0 requests in
+	// the window ("POST /path"): rare by design (cordon, rollback, reject),
+	// so not flagged; nil (null) when the calls were not read.
+	QuietWrites []string `json:"quiet_writes"`
 	// MCP is the naming findings on this line's tools; nil (null) when no
 	// naming section was kept.
 	MCP []CapFinding `json:"mcp"`
+}
+
+// CapServer is one MCP server's live tools and the lines that hold them.
+type CapServer struct {
+	Live    int            `json:"live"`
+	OnLines int            `json:"on_lines"`
+	Lines   map[string]int `json:"lines"`
 }
 
 // CapFinding is one finding of tools.json's naming section, as written.
@@ -632,6 +647,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		cl.Counts.Tiers = map[string]int{}
 		if c.CallsMeasured {
 			cl.Probes.UnusedRoutes = []string{}
+			cl.Probes.QuietWrites = []string{}
 		}
 		if c.NamingMeasured {
 			cl.Probes.MCP = []CapFinding{}
@@ -670,10 +686,14 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				if c.CallsMeasured {
 					n := int(in.Calls[r.Path].Total)
 					cr.Calls = &n
-					if n == 0 {
-						key := r.Method + " " + r.Path
+					key := r.Method + " " + r.Path
+					switch {
+					case n != 0:
+					case r.Method == "GET" || r.Method == "":
 						cl.Probes.UnusedRoutes = append(cl.Probes.UnusedRoutes, key)
 						flagged["route "+dID+" "+key] = true
+					default:
+						cl.Probes.QuietWrites = append(cl.Probes.QuietWrites, key)
 					}
 				}
 				cl.Routes = append(cl.Routes, cr)
@@ -755,6 +775,32 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		}
 		u.Count = len(u.Findings)
 		c.MCPUnplaced = u
+	}
+
+	if in.Live != nil {
+		holders := map[string][]string{}
+		for _, l := range c.Lines {
+			for _, t := range l.Tools {
+				if !slices.Contains(holders[t.Name], l.Seat) {
+					holders[t.Name] = append(holders[t.Name], l.Seat)
+				}
+			}
+		}
+		c.ByServer = map[string]*CapServer{}
+		for name, srv := range in.Live {
+			b := c.ByServer[srv]
+			if b == nil {
+				b = &CapServer{Lines: map[string]int{}}
+				c.ByServer[srv] = b
+			}
+			b.Live++
+			if len(holders[name]) > 0 {
+				b.OnLines++
+			}
+			for _, st := range holders[name] {
+				b.Lines[st]++
+			}
+		}
 	}
 
 	// Off the map.
