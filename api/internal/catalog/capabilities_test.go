@@ -257,6 +257,15 @@ func TestCapabilitiesSlices(t *testing.T) {
 			t.Errorf("rest: %s has /said %v", l.Seat, has)
 		}
 	}
+	// A slice naming a tool takes it by name, past its route's slice.
+	in3 := capInputs{Domains: domains, Seats: seats, Slices: append(append([]CapSlice{}, sl...), CapSlice{Seat: "8-3-metrics", Domain: "foundation", Tools: []string{"get_cluster_nodes"}, Source: "letter"})}
+	c3 := buildCapabilities(in3, time.Unix(0, 0))
+	for _, l := range c3.Lines {
+		has := slices.ContainsFunc(l.Tools, func(x CapTool) bool { return x.Name == "get_cluster_nodes" })
+		if has != (l.Seat == "8-3-metrics") {
+			t.Errorf("tools: %s has get_cluster_nodes %v", l.Seat, has)
+		}
+	}
 	if a := by["0-2-catalog"].Actions; len(a) != 1 || a[0].ID != "scan_now" {
 		t.Errorf("an action follows its route to the slice: %+v", a)
 	}

@@ -42,7 +42,7 @@ var capabilitiesRules = CapRules{
 	Slices: "line_slices in the platform's ownership table: a route belongs to the slice its handler's package (buildings, paths) or its own path (routes) falls under, " +
 		"the most specific one (a routes match before a paths match, then the longer prefix; a tie goes to each); a tool or an action follows its routes in that domain; " +
 		"a line holding a slice of a domain takes only what its slice matches; the rest of the domain (unmatched routes, events, storage) goes to the seats sitting it without a slice, " +
-		"to all its seats but those with an empty slice when each holds one; a row with rest true takes the rest in their place; a row naming no building, path or route is an empty slice: that line takes nothing of the domain",
+		"to all its seats but those with an empty slice when each holds one; a row with rest true takes the rest in their place; a row's tools take those MCP tools by name, before any route; a row naming no building, path, route or tool is an empty slice: that line takes nothing of the domain",
 	Totals: "over the lines' domains, each domain once however many lines sit it; flagged counts each unused route and each MCP finding once",
 }
 
@@ -127,6 +127,9 @@ type CapSlice struct {
 	Buildings []string `json:"buildings,omitempty"`
 	Paths     []string `json:"paths,omitempty"`
 	Routes    []string `json:"routes,omitempty"`
+	// Tools names MCP tools of the domain's contract this line holds by
+	// name, whatever their routes: for tools with no platform route.
+	Tools []string `json:"tools,omitempty"`
 	// Rest: this line takes the domain's unsliced rest (what no slice
 	// matches), in place of the seats sitting it without a slice.
 	Rest   bool   `json:"rest,omitempty"`
@@ -447,11 +450,12 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		seat          string
 		paths, routes []string
 	}
-	slicesOf := map[string][]held{}       // domain -> its slices
-	holds := map[string]map[string]bool{} // domain -> seats holding a slice of it
-	lineSlices := map[string][]CapSlice{} // seat -> its rows
-	empty := map[string]map[string]bool{} // domain -> seats holding an empty slice of it
-	rests := map[string][]string{}        // domain -> seats whose slice takes its rest
+	slicesOf := map[string][]held{}               // domain -> its slices
+	holds := map[string]map[string]bool{}         // domain -> seats holding a slice of it
+	lineSlices := map[string][]CapSlice{}         // seat -> its rows
+	empty := map[string]map[string]bool{}         // domain -> seats holding an empty slice of it
+	rests := map[string][]string{}                // domain -> seats whose slice takes its rest
+	toolSeats := map[string]map[string][]string{} // domain -> tool named by a slice -> seats
 	for i, sl := range in.Slices {
 		at := fmt.Sprintf("line_slices[%d] (%s, %s)", i, sl.Seat, sl.Domain)
 		d, ok := byID[sl.Domain]
@@ -477,6 +481,14 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				c.SliceProblems = append(c.SliceProblems, at+": the domain declares no building "+b)
 			}
 		}
+		for _, t := range sl.Tools {
+			if toolSeats[sl.Domain] == nil {
+				toolSeats[sl.Domain] = map[string][]string{}
+			}
+			if !slices.Contains(toolSeats[sl.Domain][t], sl.Seat) {
+				toolSeats[sl.Domain][t] = append(toolSeats[sl.Domain][t], sl.Seat)
+			}
+		}
 		if sl.Rest && !slices.Contains(rests[sl.Domain], sl.Seat) {
 			rests[sl.Domain] = append(rests[sl.Domain], sl.Seat)
 		}
@@ -486,7 +498,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		}
 		// A row naming nothing is an empty slice: the line holds no part of
 		// the domain, so it does not take the unsliced rest either.
-		if len(h.paths)+len(h.routes) == 0 && !sl.Rest {
+		if len(h.paths)+len(h.routes)+len(sl.Tools) == 0 && !sl.Rest {
 			if empty[sl.Domain] == nil {
 				empty[sl.Domain] = map[string]bool{}
 			}
@@ -664,7 +676,11 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			for _, cmd := range d.Contracts.Commands {
 				switch cmd.Kind {
 				case "mcp_tool":
-					if cmd.Name == "" || !slices.Contains(followSeats(dID, cmd.Routes), seat) {
+					owners, named := toolSeats[dID][cmd.Name]
+					if !named {
+						owners = followSeats(dID, cmd.Routes)
+					}
+					if cmd.Name == "" || !slices.Contains(owners, seat) {
 						continue
 					}
 					_, live := in.Live[cmd.Name]
