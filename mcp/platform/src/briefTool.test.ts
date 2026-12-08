@@ -27,6 +27,9 @@ test('get_brief writes the address the page reads', () => {
   assert.equal(briefAddress({ b: 'ci-runs,services-tools', days: 1 }), '#brief?b=ci-runs,services-tools&days=1')
   assert.equal(briefAddress({}), '#brief')
   assert.equal(briefAddress({ b: 'line-plan', line: '3-4-verify-release-ci', words: true }), '#brief?b=line-plan&line=3-4-verify-release-ci&words=1')
+  // I19: rules=1 asks the text face for each block's rules whole (console 8078942a3); left out, the address is unchanged.
+  assert.equal(briefAddress({ preset: 'map', rules: true }), '#brief?preset=map&rules=1')
+  assert.equal(briefAddress({ preset: 'map' }), '#brief?preset=map')
 })
 
 // Task m_01M979QGHS (CI line m_01M97D3T4H, 12-06): asked "CI 你怎么样了", get_brief answers with the CI report's six cards,
