@@ -355,9 +355,7 @@
         ],
         "commands": [
           {"kind": "mcp_tool", "name": "get_commit_lineage", "routes": ["/api/v1/lineage"]},
-          {"kind": "mcp_tool", "name": "get_agent_threads", "routes": ["/api/v1/agent/threads"]},
-          {"kind": "mcp_tool", "name": "get_agent_bridge", "routes": ["/api/v1/agent/bridge"]},
-          {"kind": "mcp_tool", "name": "get_local_git_bridge"}
+          {"kind": "mcp_tool", "name": "get_agent_threads", "routes": ["/api/v1/agent/threads"]}
         ],
         "shared_storage": []
       }
@@ -1125,6 +1123,7 @@
         "public_packages": ["api/internal/compute/assembly", "api/internal/computenodes", "api/internal/computereadings", "api/internal/devsession", "api/internal/elasticreadings", "api/internal/operatorplane", "api/internal/patrol", "api/internal/placement", "api/internal/selfhealth"],
         "measured_at": "2e93ae09",
         "request_response": [
+          {"method": "GET", "path": "/api/v1/agent/bridge", "handler": "api/internal/operatorplane.(*AgentBridgeHandler).HandleBridge", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/dev-sessions/", "handler": "api/internal/devsession.HandleList", "consumers": ["mcp"], "quiet_kept": "read by bifrost-local MCP on the local platform-api (same binary); 0 on PROD by design (6-compute, m_01M9B9XYFY)"},
           {"method": "POST", "path": "/api/v1/dev-sessions/{name}/control", "handler": "api/internal/devsession.HandleControl", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/dev-sessions/{name}/logs", "handler": "api/internal/devsession.HandleLogs", "consumers": ["mcp"], "quiet_kept": "read by bifrost-local MCP on the local platform-api (same binary); 0 on PROD by design (6-compute, m_01M9B9XYFY)"},
@@ -1152,6 +1151,8 @@
         ],
         "event_streams": [],
         "commands": [
+          {"kind": "mcp_tool", "name": "get_agent_bridge", "routes": ["/api/v1/agent/bridge"]},
+          {"kind": "mcp_tool", "name": "get_local_git_bridge"},
           {"kind": "mcp_tool", "name": "get_dev_session_logs", "routes": ["/api/v1/dev-sessions/{name}/logs"]},
           {"kind": "mcp_tool", "name": "list_dev_sessions", "routes": ["/api/v1/dev-sessions/"]},
           {"kind": "mcp_tool", "name": "restart_dev_session", "routes": ["/api/v1/dev-sessions/{name}/control"]},
