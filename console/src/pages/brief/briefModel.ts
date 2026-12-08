@@ -40,6 +40,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...CI_REPORT_READINGS,
   ...CI_CARD_READINGS,
   ...COMPUTE_READINGS,
+  'bus-conclusion': [],
   'mail-backlog': [],
   'mail-asks': [],
   'bus-traffic': [],

@@ -142,7 +142,8 @@
         "ci-needs-owner",
         "mail-backlog",
         "mail-asks",
-        "bus-traffic"
+        "bus-traffic",
+        "bus-conclusion"
       ]
     },
     {
@@ -3053,6 +3054,44 @@
       }
     },
     {
+      "id": "bus-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "L"
+      ],
+      "name": "Bus",
+      "answers": "Do letters wait unread or unanswered, is the bus carrying events anyone hears, and what the Bus line opens",
+      "ask": [
+        "信箱怎么样",
+        "总线怎么样",
+        "有没有信积着"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=bus-conclusion",
+      "owner": "coordination",
+      "line": "8-2-comm-desk",
+      "reads": [
+        "/api/v1/bus/observe",
+        "/api/v1/catalog/capabilities",
+        "/api/v1/catalog/workforce"
+      ],
+      "summary": {
+        "main": "unread letters across the roster's mailboxes (the map's workforce)",
+        "say": "when the oldest unread letter arrived, and whose it is",
+        "state": "watch with a letter unread, unmeasured when the workforce is not read, clear otherwise",
+        "exceptions": "the three mailboxes whose oldest letter waited longest, each to its row in mail-backlog",
+        "reads": [
+          "/api/v1/catalog/workforce",
+          "/api/v1/bus/observe",
+          "/api/v1/catalog/capabilities"
+        ],
+        "chart": "none",
+        "size": "hero"
+      }
+    },
+    {
       "id": "mail-backlog",
       "product": "brief",
       "kind": "block",
@@ -3326,6 +3365,7 @@
       "owner": "coordination",
       "line": "8-2-comm-desk",
       "blocks": [
+        "bus-conclusion",
         "mail-backlog",
         "mail-asks",
         "bus-traffic"

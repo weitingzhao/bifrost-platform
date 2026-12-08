@@ -1,7 +1,8 @@
 /*
  * The mailbox and the bus (#brief?preset=bus; SDK visibility brief 2026-12-07, the Agent · Bus interface line, whose
  * customer is Base · Bus): who has letters waiting and since when (mail-backlog), whose question got no letter back
- * (mail-asks), and is the bus carrying events anyone hears (bus-traffic).
+ * (mail-asks), and is the bus carrying events anyone hears (bus-traffic). bus-conclusion is the line's conclusion in the
+ * conclusion format v1 (ADDING-A-BLOCK.md): the unread letters as its number, the Interface line first under it.
  *
  * Two reads: the map's workforce (each seat's unread letters and the oldest one, all time) and the bus's picture of
  * the team at work (GET /api/v1/bus/observe, letters of the last 7 days, events of the last hour and day). No letter's
@@ -18,8 +19,9 @@ import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, fai
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { agoText } from './lineBlocks'
+import { interfaceLine } from './capabilityBlocks'
 
-export const MAIL_BLOCKS = defineBlocks('mail-backlog', 'mail-asks', 'bus-traffic')
+export const MAIL_BLOCKS = defineBlocks('bus-conclusion', 'mail-backlog', 'mail-asks', 'bus-traffic')
 export type MailBlockId = (typeof MAIL_BLOCKS)[number]
 export const isMailBlock = (id: string): id is MailBlockId => (MAIL_BLOCKS as readonly string[]).includes(id)
 
@@ -248,7 +250,43 @@ function traffic(src: BriefSources, now: number): Block {
   }
 }
 
+/** The line the conclusion reports on: its registry entry's. */
+export const BUS_LINE = UI_BLOCKS.find(b => b.id === 'bus-conclusion')?.line ?? ''
+
+/** The Bus line's conclusion: the three blocks' answers in one hero card, built from the same blocks. */
+function conclusion(spec: BriefSpec, src: BriefSources, now: number): Block {
+  const id = 'bus-conclusion' as const
+  const all = { ...spec, line: null }
+  const mail = backlog(all, src, now), ask = asks(all, src, now), bus = traffic(src, now)
+  const face = (b: Block) => (b.card ? `${b.card.main.value} ${b.card.main.unit}`.trim() : '–')
+  const rows: Cell[][] = [mail, ask, bus].map(b => [
+    { text: b.title, href: `#brief?b=${b.id}` } as Cell,
+    b.card?.state === 'unmeasured' ? muted('not measured', b.card.say) : { text: face(b) },
+    { text: b.card?.say ?? '–' },
+  ])
+  const iface = interfaceLine(src.capabilities, BUS_LINE)
+  const m = mail.card!
+  const block: Block = {
+    id, title: NAME.get(id) ?? id, columns: ['Block', 'Number', 'Says'], rows,
+    cols: [{ width: '22%' }, { width: '26%' }, { role: 'text', wrap: 'word' }] as Block['cols'],
+    lead: iface.text,
+    source: `${mail.source}; ${ask.source}; the map's capabilities for the Interface line`,
+    notes: [...(mail.notes ?? []).slice(1), ...(bus.notes ?? []).slice(1)],
+  }
+  const side = [iface.text, `${face(ask)} (7 d)`, bus.card?.state === 'unmeasured' ? 'bus events: not measured' : `bus: ${face(bus)} · ${bus.card?.say ?? ''}`]
+  return {
+    ...block,
+    card: {
+      ...cardBase(id, BUS_LINE, now), href: `#brief?b=${id}`, size: 'hero', main: m.main, say: m.say, state: m.state,
+      exceptions: m.exceptions.map(e => ({ ...e, href: `#brief?b=mail-backlog&row=${encodeURIComponent(e.text.split(', ')[0]!)}` })),
+      side, ...(m.notMeasured ? { notMeasured: [...m.notMeasured, ...(bus.card?.notMeasured ?? [])] } : bus.card?.notMeasured ? { notMeasured: bus.card.notMeasured } : {}),
+      link: { text: 'interface ›', href: iface.href },
+    },
+  }
+}
+
 export function mailBlock(id: MailBlockId, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
+  if (id === 'bus-conclusion') return conclusion(spec, src, now)
   if (id === 'mail-backlog') return backlog(spec, src, now)
   if (id === 'mail-asks') return asks(spec, src, now)
   return traffic(src, now)

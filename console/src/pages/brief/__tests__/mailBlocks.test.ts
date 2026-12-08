@@ -84,3 +84,20 @@ describe('bus-traffic', () => {
     expect(b.card?.side?.[0]).toContain('backlog per subscription')
   })
 })
+
+describe('bus-conclusion', () => {
+  it('keeps the format: unread as its number, the Interface line first, exceptions to their rows', () => {
+    const caps = { ok: true, data: { lines: [{ seat: '8-2-comm-desk', counts: { routes: 6, tools: 4, actions: 0, events: 0, storage: 0, flagged: 0, tiers: {} }, probes: {} }] } }
+    const b = mailBlock('bus-conclusion', spec('#brief?b=bus-conclusion'), { ...sources, capabilities: caps } as unknown as BriefSources, now)
+    expect(b.card?.size).toBe('hero')
+    expect(b.card?.main.value).toBe('5')
+    expect(b.card?.side?.[0]).toMatch(/^Interface: 6 routes · 4 MCP tools · 0 actions/)
+    expect(b.card?.exceptions[0]?.href).toBe('#brief?b=mail-backlog&row=8-2-comm-desk')
+    expect(b.rows).toHaveLength(3)
+  })
+
+  it('says the Interface line is not read when the map is not', () => {
+    const b = mailBlock('bus-conclusion', spec('#brief?b=bus-conclusion'), sources, now)
+    expect(b.card?.side?.[0]).toBe('Interface: not read')
+  })
+})
