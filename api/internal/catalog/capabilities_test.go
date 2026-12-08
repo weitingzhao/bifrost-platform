@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -150,5 +151,84 @@ func TestCapabilitiesRoute(t *testing.T) {
 	}
 	if code, _ := get("?line=zz"); code != http.StatusNotFound {
 		t.Fatalf("unknown line: %d", code)
+	}
+}
+
+// TestCapabilitiesSlices: line_slices split a shared domain by building,
+// path and route; the most specific slice wins, the rest goes to the seats
+// sitting the domain without one.
+func TestCapabilitiesSlices(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[
+ {"id":"foundation","buildings":[{"id":"map","paths":["api/internal/catalog"]},{"id":"bus","paths":["api/internal/bus"]}],
+  "contracts":{
+   "request_response":[
+     {"method":"GET","path":"/api/v1/catalog/status","handler":"api/internal/catalog.StatusRoute"},
+     {"method":"GET","path":"/api/v1/bus/states","handler":"api/internal/bus/states.Handle"},
+     {"method":"GET","path":"/api/v1/cluster/nodes","handler":"api/internal/cluster.Nodes"}],
+   "commands":[{"kind":"mcp_tool","name":"get_domain_status","routes":["/api/v1/catalog/status"]},
+     {"kind":"mcp_tool","name":"get_bus_states","routes":["/api/v1/bus/states"]},
+     {"kind":"mcp_tool","name":"get_cluster_nodes","routes":["/api/v1/cluster/nodes"]},
+     {"kind":"action","id":"scan_now","tier":"B","route":"POST /api/v1/catalog/status"}],
+   "events":[{"type":"catalog.users.changed"}]}},
+ {"id":"coordination","contracts":{"request_response":[
+     {"method":"GET","path":"/api/v1/agentrt/messages","handler":"api/internal/agentrt.Messages"},
+     {"method":"GET","path":"/api/v1/agentrt/messages/{id}","handler":"api/internal/agentrt.Message"},
+     {"method":"GET","path":"/api/v1/readings/evaluation","handler":"api/internal/evalreadings.Handle"},
+     {"method":"GET","path":"/api/v1/team","handler":"api/internal/agentrt.Team"}]}}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	seats := []Seat{
+		{Seat: "0-foundation-decouple", Domain: "foundation", Kind: "owner"},
+		{Seat: "0-2-catalog", Domain: "foundation", Kind: "owner"},
+		{Seat: "8-2-comm-desk", Domain: "coordination", Kind: "owner"},
+		{Seat: "8-3-metrics", Domain: "coordination", Kind: "owner"},
+	}
+	sl := []CapSlice{
+		{Seat: "0-2-catalog", Domain: "foundation", Buildings: []string{"map"}, Source: "cards/0-2-catalog.yaml owns"},
+		{Seat: "8-2-comm-desk", Domain: "foundation", Buildings: []string{"bus"}, Source: "cards/8-2-comm-desk.yaml owns"},
+		{Seat: "8-2-comm-desk", Domain: "coordination", Routes: []string{"/api/v1/agentrt/messages"}, Source: "cards/8-2-comm-desk.yaml owns"},
+		// A path slice under the route slice's handler package loses to the route slice.
+		{Seat: "8-3-metrics", Domain: "coordination", Paths: []string{"api/internal/evalreadings", "api/internal/agentrt"}, Source: "cards/8-3-metrics.yaml owns"},
+		{Seat: "8-3-metrics", Domain: "foundation", Buildings: []string{"nowhere"}, Source: "x"},
+		{Seat: "visit-1", Domain: "foundation", Paths: []string{"api"}, Source: "x"},
+	}
+	c := buildCapabilities(capInputs{Domains: domains, Seats: seats, Slices: sl}, time.Unix(0, 0))
+	by := map[string]CapLine{}
+	for _, l := range c.Lines {
+		by[l.Seat] = l
+	}
+	names := func(l CapLine) (routes, tools []string) {
+		for _, r := range l.Routes {
+			routes = append(routes, r.Path)
+		}
+		for _, t := range l.Tools {
+			tools = append(tools, t.Name)
+		}
+		return
+	}
+	check := func(seat string, wantRoutes, wantTools []string, events int) {
+		t.Helper()
+		r, tl := names(by[seat])
+		if !slices.Equal(r, wantRoutes) || !slices.Equal(tl, wantTools) || len(by[seat].Events) != events {
+			t.Errorf("%s: routes %v tools %v events %d, want %v %v %d", seat, r, tl, len(by[seat].Events), wantRoutes, wantTools, events)
+		}
+	}
+	check("0-2-catalog", []string{"/api/v1/catalog/status"}, []string{"get_domain_status"}, 0)
+	check("8-2-comm-desk", []string{"/api/v1/agentrt/messages", "/api/v1/agentrt/messages/{id}", "/api/v1/bus/states"}, []string{"get_bus_states"}, 0)
+	check("8-3-metrics", []string{"/api/v1/readings/evaluation", "/api/v1/team"}, nil, 0)
+	check("0-foundation-decouple", []string{"/api/v1/cluster/nodes"}, []string{"get_cluster_nodes"}, 1)
+	if a := by["0-2-catalog"].Actions; len(a) != 1 || a[0].ID != "scan_now" {
+		t.Errorf("an action follows its route to the slice: %+v", a)
+	}
+	if len(by["0-2-catalog"].Slices) != 1 || by["0-2-catalog"].Slices[0].Source == "" || len(by["0-2-catalog"].Shared) != 0 {
+		t.Errorf("a slice holder names its slice and shares nothing: %+v %+v", by["0-2-catalog"].Slices, by["0-2-catalog"].Shared)
+	}
+	if len(c.SliceProblems) != 3 || !strings.Contains(c.SliceProblems[0], "no building nowhere") ||
+		!strings.Contains(c.SliceProblems[1], "names no building") || !strings.Contains(c.SliceProblems[2], "not an owner seat") {
+		t.Errorf("slice problems: %q", c.SliceProblems)
+	}
+	if c.Totals.Routes != 7 || c.Totals.Tools != 3 {
+		t.Errorf("totals count each domain once whatever the slices: %+v", c.Totals)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -34,8 +35,12 @@ var capabilitiesRules = CapRules{
 	UnusedRoute: "a contract route with 0 requests in the window (http_requests_total by chi pattern, every method); only when the requests were read",
 	Naming:      "mcp/platform/naming.json (tools.json naming section): its findings as written, each on the line whose domains' contracts name the tool",
 	Calls:       "requests to the route's path over the window, every method together; calls_measured false with the reason when not read, never 0 by default (LAW-8)",
-	Lines:       "a line is an owner seat of the roster; its domains are its domain and also_domains; shared names the other owner seats sitting the same domain",
-	Totals:      "over the lines' domains, each domain once however many lines sit it; flagged counts each unused route and each MCP finding once",
+	Lines:       "a line is an owner seat of the roster; its domains are its domain and also_domains; shared names the other seats that take the same domain's unsliced part",
+	Slices: "line_slices in the platform's ownership table: a route belongs to the slice its handler's package (buildings, paths) or its own path (routes) falls under, " +
+		"the most specific one (a routes match before a paths match, then the longer prefix; a tie goes to each); a tool or an action follows its routes in that domain; " +
+		"a line holding a slice of a domain takes only what its slice matches; the rest of the domain (unmatched routes, events, storage) goes to the seats sitting it without a slice, " +
+		"to all its seats when each holds one",
+	Totals: "over the lines' domains, each domain once however many lines sit it; flagged counts each unused route and each MCP finding once",
 }
 
 // Capabilities is GET /catalog/capabilities.
@@ -62,7 +67,10 @@ type Capabilities struct {
 	// contract, or in the contract of a domain no line sits), as written;
 	// nil (null) when no naming section was kept.
 	MCPUnplaced *CapUnplaced `json:"mcp_unplaced"`
-	OffMap      CapOffMap    `json:"off_map"`
+	// SliceProblems are the line_slices rows (or parts of them) this read
+	// could not use, each with why; empty when all were used.
+	SliceProblems []string  `json:"slice_problems"`
+	OffMap        CapOffMap `json:"off_map"`
 }
 
 type CapRules struct {
@@ -70,6 +78,7 @@ type CapRules struct {
 	Naming      string `json:"naming"`
 	Calls       string `json:"calls"`
 	Lines       string `json:"lines"`
+	Slices      string `json:"slices"`
 	Totals      string `json:"totals"`
 }
 
@@ -97,6 +106,20 @@ type CapLine struct {
 	Storage []CapStorage        `json:"storage"`
 	Counts  CapCounts           `json:"counts"`
 	Probes  CapProbes           `json:"probes"`
+	// Slices are the line_slices rows this line holds, as the table writes
+	// them (source names where each was taken from).
+	Slices []CapSlice `json:"slices"`
+}
+
+// CapSlice is one row of the ownership table's line_slices: the part of a
+// domain one line holds when several lines share it.
+type CapSlice struct {
+	Seat      string   `json:"seat"`
+	Domain    string   `json:"domain"`
+	Buildings []string `json:"buildings,omitempty"`
+	Paths     []string `json:"paths,omitempty"`
+	Routes    []string `json:"routes,omitempty"`
+	Source    string   `json:"source"`
 }
 
 type CapRoute struct {
@@ -214,6 +237,10 @@ type CapCount struct {
 // capDomain is the contract fields this read needs.
 type capDomain struct {
 	ID        string `json:"id"`
+	Buildings []struct {
+		ID    string   `json:"id"`
+		Paths []string `json:"paths"`
+	} `json:"buildings"`
 	Contracts struct {
 		RequestResponse []struct {
 			Method    string   `json:"method"`
@@ -273,6 +300,8 @@ type capInputs struct {
 	// measured repositories; OffFilesOK false when none was measured.
 	OffFiles   int
 	OffFilesOK bool
+	// Slices is the table's line_slices (nil: none).
+	Slices []CapSlice
 }
 
 func buildCapabilities(in capInputs, now time.Time) Capabilities {
@@ -366,11 +395,141 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		}
 	}
 
+	// Slices: each row's buildings resolved to paths; a row this read cannot
+	// use is named in slice_problems.
+	c.SliceProblems = []string{}
+	isLine := map[string]bool{}
+	for _, l := range lines {
+		isLine[l.seat.Seat] = true
+	}
+	type held struct {
+		seat          string
+		paths, routes []string
+	}
+	slicesOf := map[string][]held{}       // domain -> its slices
+	holds := map[string]map[string]bool{} // domain -> seats holding a slice of it
+	lineSlices := map[string][]CapSlice{} // seat -> its rows
+	for i, sl := range in.Slices {
+		at := fmt.Sprintf("line_slices[%d] (%s, %s)", i, sl.Seat, sl.Domain)
+		d, ok := byID[sl.Domain]
+		if !isLine[sl.Seat] {
+			c.SliceProblems = append(c.SliceProblems, at+": not an owner seat of the roster with a domain")
+			continue
+		}
+		if !ok {
+			c.SliceProblems = append(c.SliceProblems, at+": no such domain in the table")
+			continue
+		}
+		h := held{seat: sl.Seat, routes: sl.Routes}
+		h.paths = append(h.paths, sl.Paths...)
+		for _, b := range sl.Buildings {
+			found := false
+			for _, db := range d.Buildings {
+				if db.ID == b {
+					h.paths = append(h.paths, db.Paths...)
+					found = true
+				}
+			}
+			if !found {
+				c.SliceProblems = append(c.SliceProblems, at+": the domain declares no building "+b)
+			}
+		}
+		if len(h.paths)+len(h.routes) == 0 {
+			c.SliceProblems = append(c.SliceProblems, at+": names no building, path or route to match")
+			continue
+		}
+		if sl.Source == "" {
+			c.SliceProblems = append(c.SliceProblems, at+": no source")
+		}
+		slicesOf[sl.Domain] = append(slicesOf[sl.Domain], h)
+		if holds[sl.Domain] == nil {
+			holds[sl.Domain] = map[string]bool{}
+		}
+		holds[sl.Domain][sl.Seat] = true
+		lineSlices[sl.Seat] = append(lineSlices[sl.Seat], sl)
+	}
+	// whole: the seats taking a domain's unsliced part.
+	whole := map[string][]string{}
+	for dID, seats := range sitting {
+		for _, st := range seats {
+			if !holds[dID][st] {
+				whole[dID] = append(whole[dID], st)
+			}
+		}
+		if len(whole[dID]) == 0 {
+			whole[dID] = seats
+		}
+	}
+	// routeSeats: the seats a contract route of dID goes to.
+	routeSeats := func(dID, path, handler string) []string {
+		pkg := handlerPackage(handler)
+		var best []string
+		bestRank := 0
+		for _, h := range slicesOf[dID] {
+			rank := 0
+			for _, p := range h.routes {
+				if underPrefix(path, p) && 1<<16+len(p) > rank {
+					rank = 1<<16 + len(p)
+				}
+			}
+			for _, p := range h.paths {
+				if pkg != "" && underPrefix(pkg, p) && len(p) > rank {
+					rank = len(p)
+				}
+			}
+			switch {
+			case rank == 0:
+			case rank > bestRank:
+				best, bestRank = []string{h.seat}, rank
+			case rank == bestRank && !slices.Contains(best, h.seat):
+				best = append(best, h.seat)
+			}
+		}
+		if best == nil {
+			return whole[dID]
+		}
+		return best
+	}
+	// pathSeats: per domain, each contract path's seats over its methods.
+	pathSeats := map[string]map[string][]string{}
+	routeSeatsAt := map[string][][]string{} // domain -> by request_response index
+	for _, d := range in.Domains {
+		ps := map[string][]string{}
+		for _, r := range d.Contracts.RequestResponse {
+			seats := routeSeats(d.ID, r.Path, r.Handler)
+			routeSeatsAt[d.ID] = append(routeSeatsAt[d.ID], seats)
+			for _, st := range seats {
+				if !slices.Contains(ps[r.Path], st) {
+					ps[r.Path] = append(ps[r.Path], st)
+				}
+			}
+		}
+		pathSeats[d.ID] = ps
+	}
+	// followSeats: a tool or an action goes where its routes in dID go; none
+	// of them in dID's contract, to the domain's unsliced part.
+	followSeats := func(dID string, routes []string) []string {
+		var out []string
+		for _, rt := range routes {
+			for _, st := range pathSeats[dID][routePath(rt)] {
+				if !slices.Contains(out, st) {
+					out = append(out, st)
+				}
+			}
+		}
+		if out == nil {
+			return whole[dID]
+		}
+		return out
+	}
+
 	counted := map[string]bool{} // domains already in the totals
 	flagged := map[string]bool{} // unused routes and findings already in the totals
 	for _, l := range lines {
-		cl := CapLine{Seat: l.seat.Seat, Title: l.seat.Title, Domains: l.domains, Shared: map[string][]string{},
-			Routes: []CapRoute{}, Tools: []CapTool{}, Actions: []CapAction{}, Events: []CapEvent{}, Storage: []CapStorage{}}
+		seat := l.seat.Seat
+		cl := CapLine{Seat: seat, Title: l.seat.Title, Domains: l.domains, Shared: map[string][]string{},
+			Routes: []CapRoute{}, Tools: []CapTool{}, Actions: []CapAction{}, Events: []CapEvent{}, Storage: []CapStorage{},
+			Slices: append([]CapSlice{}, lineSlices[seat]...)}
 		cl.Counts.Tiers = map[string]int{}
 		if c.CallsMeasured {
 			cl.Probes.UnusedRoutes = []string{}
@@ -378,16 +537,25 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		if c.NamingMeasured {
 			cl.Probes.MCP = []CapFinding{}
 		}
-		for _, dID := range l.domains {
-			var others []string
-			for _, s := range sitting[dID] {
-				if s != l.seat.Seat {
-					others = append(others, s)
-				}
+		domains := append([]string{}, l.domains...)
+		for _, sl := range lineSlices[seat] {
+			if !slices.Contains(domains, sl.Domain) {
+				domains = append(domains, sl.Domain)
 			}
-			if len(others) > 0 {
-				sort.Strings(others)
-				cl.Shared[dID] = others
+		}
+		for _, dID := range domains {
+			rest := slices.Contains(whole[dID], seat) // takes the unsliced part
+			if rest {
+				var others []string
+				for _, s := range whole[dID] {
+					if s != seat {
+						others = append(others, s)
+					}
+				}
+				if len(others) > 0 {
+					sort.Strings(others)
+					cl.Shared[dID] = others
+				}
 			}
 			d, ok := byID[dID]
 			if !ok {
@@ -395,7 +563,10 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			}
 			first := !counted[dID]
 			counted[dID] = true
-			for _, r := range d.Contracts.RequestResponse {
+			for i, r := range d.Contracts.RequestResponse {
+				if !slices.Contains(routeSeatsAt[dID][i], seat) {
+					continue
+				}
 				cr := CapRoute{Domain: dID, Method: r.Method, Path: r.Path, Handler: r.Handler, Consumers: nonNil(r.Consumers), CallsMeasured: c.CallsMeasured}
 				if c.CallsMeasured {
 					n := int(in.Calls[r.Path].Total)
@@ -411,7 +582,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			for _, cmd := range d.Contracts.Commands {
 				switch cmd.Kind {
 				case "mcp_tool":
-					if cmd.Name == "" {
+					if cmd.Name == "" || !slices.Contains(followSeats(dID, cmd.Routes), seat) {
 						continue
 					}
 					_, live := in.Live[cmd.Name]
@@ -421,6 +592,13 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 						flagged["mcp "+f.Probe+" "+f.Tool+" "+f.Kind] = true
 					}
 				case "action":
+					var routes []string
+					if cmd.Route != "" {
+						routes = []string{cmd.Route}
+					}
+					if !slices.Contains(followSeats(dID, routes), seat) {
+						continue
+					}
 					id := cmd.ID
 					if id == "" {
 						id = cmd.Name
@@ -429,11 +607,13 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 					cl.Counts.Tiers[cmd.Tier]++
 				}
 			}
-			for _, e := range d.Contracts.Events {
-				cl.Events = append(cl.Events, CapEvent{Domain: dID, Type: e.Type, Guarantee: e.Guarantee, Consumers: nonNil(e.Consumers)})
-			}
-			for _, s := range d.Contracts.SharedStorage {
-				cl.Storage = append(cl.Storage, CapStorage{Domain: dID, Table: s.Table, Owner: s.Owner})
+			if rest {
+				for _, e := range d.Contracts.Events {
+					cl.Events = append(cl.Events, CapEvent{Domain: dID, Type: e.Type, Guarantee: e.Guarantee, Consumers: nonNil(e.Consumers)})
+				}
+				for _, s := range d.Contracts.SharedStorage {
+					cl.Storage = append(cl.Storage, CapStorage{Domain: dID, Table: s.Table, Owner: s.Owner})
+				}
 			}
 			if first {
 				c.Totals.Routes += len(d.Contracts.RequestResponse)
@@ -521,6 +701,22 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	return c
 }
 
+// handlerPackage is the package path of a contract handler
+// ("api/internal/bus/hostdeploy.HandleDesired" -> "api/internal/bus/hostdeploy").
+func handlerPackage(h string) string {
+	i := strings.LastIndex(h, "/")
+	if j := strings.Index(h[i+1:], "."); j >= 0 {
+		return h[:i+1+j]
+	}
+	return h
+}
+
+// underPrefix: s is p or lies under it ("a/b" is under "a", "ab" is not).
+func underPrefix(s, p string) bool {
+	p = strings.TrimSuffix(p, "/")
+	return p != "" && (s == p || strings.HasPrefix(s, p+"/"))
+}
+
 // routePath is a tool route's path: a method, a query and a trailing space
 // left off ("GET /api/v1/x?y=1" -> "/api/v1/x").
 func routePath(r string) string {
@@ -578,6 +774,11 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, invento
 			ci.Tools = &doc
 		} else {
 			slog.Warn("catalog: capabilities: the kept tools.json does not read", "err", err)
+		}
+	}
+	if len(k.LineSlices) > 0 {
+		if err := json.Unmarshal(k.LineSlices, &ci.Slices); err != nil {
+			slog.Warn("catalog: capabilities: the table's line_slices do not read", "err", err)
 		}
 	}
 	var paths []string

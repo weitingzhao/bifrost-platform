@@ -53,6 +53,9 @@ type keptRows struct {
 	Rows    json.RawMessage `json:"rows"`
 	Domains json.RawMessage `json:"domains,omitempty"`
 	Tables  json.RawMessage `json:"tables,omitempty"`
+	// LineSlices is the table's line_slices (capabilities splits shared
+	// domains by them).
+	LineSlices json.RawMessage `json:"line_slices,omitempty"`
 }
 
 // keepWorkloads keeps the "workloads" section of own (a no-op without one),
@@ -62,11 +65,12 @@ func (s *Scanner) keepWorkloads(repo, commit string, own []byte) {
 		Workloads json.RawMessage `json:"workloads"`
 		Domains   json.RawMessage `json:"domains"`
 		Tables    json.RawMessage `json:"tables"`
+		Slices    json.RawMessage `json:"line_slices"`
 	}
 	if json.Unmarshal(own, &o) != nil || len(o.Workloads) == 0 {
 		return
 	}
-	if raw, err := json.Marshal(keptRows{Repo: repo, Commit: commit, Rows: o.Workloads, Domains: o.Domains, Tables: o.Tables}); err == nil {
+	if raw, err := json.Marshal(keptRows{Repo: repo, Commit: commit, Rows: o.Workloads, Domains: o.Domains, Tables: o.Tables, LineSlices: o.Slices}); err == nil {
 		_ = s.kept().Write(keptWorkloads, raw)
 	}
 }

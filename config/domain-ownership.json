@@ -1412,6 +1412,12 @@
       }
     }
   ],
+  "line_slices": [
+    {"seat": "0-2-catalog", "domain": "foundation", "buildings": ["map"], "source": "bifrost-trade-infra agent-config/charters/cards/0-2-catalog.yaml owns"},
+    {"seat": "8-2-comm-desk", "domain": "foundation", "buildings": ["bus"], "paths": ["api/internal/opsagent", "api/internal/agentrt/eventlog"], "source": "bifrost-trade-infra agent-config/charters/cards/8-2-comm-desk.yaml owns"},
+    {"seat": "8-2-comm-desk", "domain": "coordination", "routes": ["/api/v1/agentrt/messages", "/api/v1/bus"], "source": "bifrost-trade-infra agent-config/charters/cards/8-2-comm-desk.yaml owns (mailbox, /bus/* reads)"},
+    {"seat": "8-3-metrics", "domain": "coordination", "paths": ["api/internal/evalreadings"], "source": "bifrost-trade-infra agent-config/charters/cards/8-3-metrics.yaml owns"}
+  ],
   "default": {
     "domains": [
       "foundation"
