@@ -323,3 +323,18 @@ func TestCapabilitiesQuietWrites(t *testing.T) {
 		t.Fatalf("blocks: %v %d", l.Blocks, l.Counts.Blocks)
 	}
 }
+
+// TestPrefixSpread: a prefix whose routes sit in two domains is listed, one
+// domain's prefix is not.
+func TestPrefixSpread(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[
+	  {"id":"foundation","contracts":{"request_response":[{"path":"/api/v1/agentrt/a"},{"path":"/api/v1/bus/x"},{"path":"/health"}]}},
+	  {"id":"coordination","contracts":{"request_response":[{"path":"/api/v1/agentrt/b"},{"path":"/api/v1/agentrt/c"}]}}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	got := prefixSpread(domains)
+	if len(got) != 1 || got[0].Prefix != "/api/v1/agentrt" || got[0].Domains["foundation"] != 1 || got[0].Domains["coordination"] != 2 {
+		t.Fatalf("prefix spread: %+v", got)
+	}
+}

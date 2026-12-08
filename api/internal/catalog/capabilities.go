@@ -62,6 +62,10 @@ type Capabilities struct {
 	Totals             CapTotals `json:"totals"`
 	Lines              []CapLine `json:"lines"`
 	DomainsWithoutLine []string  `json:"domains_without_line"`
+	// PrefixSpread is the URL prefixes (the segment after /api/v1/) whose
+	// contract routes sit in more than one domain: a path that does not say
+	// its owner. Recorded only; no gate reads it.
+	PrefixSpread []CapPrefix `json:"prefix_spread"`
 	// NamingMeasured is false when no tools.json naming section was kept;
 	// NamingOutside is its outside list as written (servers not judged).
 	NamingMeasured bool         `json:"naming_measured"`
@@ -206,6 +210,12 @@ type CapProbes struct {
 	// MCP is the naming findings on this line's tools; nil (null) when no
 	// naming section was kept.
 	MCP []CapFinding `json:"mcp"`
+}
+
+// CapPrefix is one URL prefix and its contract routes per domain.
+type CapPrefix struct {
+	Prefix  string         `json:"prefix"`
+	Domains map[string]int `json:"domains"`
 }
 
 // CapServer is one MCP server's live tools and the lines that hold them.
@@ -862,6 +872,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		c.OffMap.Files.Note = "no repository's scan is measured yet"
 	}
 	c.gaps(in, contractTools, routeOf)
+	c.PrefixSpread = prefixSpread(in.Domains)
 	if !c.Measured {
 		c.Note = "no scanned table names its domains yet"
 	}
@@ -1111,4 +1122,32 @@ func (rt CapabilitiesRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	c.Lines = keep
 	writeJSON(w, http.StatusOK, c)
+}
+
+// prefixSpread counts each domain's contract routes under each /api/v1/<x>
+// prefix and keeps the prefixes more than one domain holds, by prefix.
+func prefixSpread(domains []capDomain) []CapPrefix {
+	by := map[string]map[string]int{}
+	for _, d := range domains {
+		for _, r := range d.Contracts.RequestResponse {
+			rest, ok := strings.CutPrefix(r.Path, "/api/v1/")
+			if !ok {
+				continue
+			}
+			pre, _, _ := strings.Cut(rest, "/")
+			pre = "/api/v1/" + pre
+			if by[pre] == nil {
+				by[pre] = map[string]int{}
+			}
+			by[pre][d.ID]++
+		}
+	}
+	out := []CapPrefix{}
+	for pre, ds := range by {
+		if len(ds) > 1 {
+			out = append(out, CapPrefix{Prefix: pre, Domains: ds})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Prefix < out[j].Prefix })
+	return out
 }
