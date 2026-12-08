@@ -217,7 +217,7 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
     ...(fixed ? [{ id: 'fixed', label: 'Fixed: failed before, not now', mark: 'done' as const, fold: true, rows: fixed.map(f => ({ id: `fixed-${f.key}`, cells: [
       { text: `${f.where} · ${f.name}`, href: page('worse'), wrap: true },
       ...(anySaid ? [{ text: '' }] : []),
-      { text: `−${count(f.before)}`, title: `0 failed runs, ${count(f.before)} ${before(spec.days)}` },
+      { text: `−${count(f.before)}`, title: `no failed runs now, ${count(f.before)} ${before(spec.days)}` },
     ] })) }] : []),
   ]
   const top = g.worse.slice(0, 3)

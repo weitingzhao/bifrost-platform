@@ -31,7 +31,7 @@ export function MergeGraph({ chart }: { chart: Graph }) {
     return s.length ? { first: Math.min(...s.map(v => v.first)), last: Math.max(...s.map(v => v.last)) } : null
   }
   // A merge's dot is not a state: chart series one, not a state colour (widget standard 0.122.0, rule 4).
-  const hue = (_g: number) => 'var(--chart-1, #338ced)'
+  const hue = (_g: number) => 'var(--chart-1)'
   return (
     <div className="card-graph">
       <div className="card-graph-body" style={{ gridTemplateColumns: `${width}px minmax(0, 1fr)` }}>

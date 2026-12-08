@@ -401,7 +401,7 @@
 /* A card opened in place (open=, Foundation 地图's design 12-07): the card is ringed; its detail is XL under the card's
  * band (cardLayout.layout), its table cut to what XL holds and the rest under +N more beside "Open in a new page". */
 .card[data-openable] { cursor: pointer; }
-.card[data-openable]:focus-visible { outline: 2px solid var(--ring, #4da3ff); outline-offset: 1px; }
+.card[data-openable]:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .card[data-open] { box-shadow: 0 0 0 2px var(--state-doing); }
 .card-detail { min-width: 0; min-height: 0; height: 100%; overflow: hidden; display: flex; flex-direction: column; border: 1px solid var(--cs-line-2); border-radius: var(--card-radius, 18px); padding: 8px 12px 10px; background: var(--card-fill, var(--card)); }
 .card-detail-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
@@ -419,8 +419,8 @@
 .card[data-notread] .card-notread:hover span { text-decoration: underline; }
 .card-notread-mark { flex: none; width: 22px; height: 10px; border: 1.5px dashed color-mix(in srgb, var(--muted-foreground) 70%, transparent); border-radius: 3px; }
 
-/* Charts that do not show states take a chart series (widget standard 0.122.0, rule 4); the fallback is ops-look's dark. */
-.cards [data-series="1"] { --c: var(--chart-1, #338ced); }
+/* Charts that do not show states take a chart series (widget standard 0.122.0, rule 4); ops-look defines it. */
+.cards [data-series="1"] { --c: var(--chart-1); }
 /* A small card's chart is too small for words (they drew at about 4px): its key carries them (frame rule 6). */
 .card[data-size=s] .card-s-chart .card-svg text { display: none; }
 /* A row that does not fit is dropped whole, and the card says how many (rule 3). */
