@@ -111,6 +111,7 @@
         "line-plan",
         "needs-owner",
         "line-alive",
+        "line-capabilities",
         "brief-use",
         "station-conclusion",
         "station-desk",
@@ -1957,6 +1958,27 @@
       ]
     },
     {
+      "id": "line-capabilities",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "XL"],
+      "name": "What each line opens",
+      "answers": "Each line's API routes, MCP tools, actions with their tier, events and storage, from the map's contracts, with what the probes flag and how much is off the map",
+      "ask": [
+        "这条线有哪些 API 和 MCP",
+        "各线的能力",
+        "哪些工具命名不对"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-capabilities",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/catalog/capabilities"
+      ]
+    },
+    {
       "id": "brief-use",
       "product": "brief",
       "kind": "block",
@@ -3135,6 +3157,7 @@
       "owner": "ui",
       "line": "10-cockpit",
       "blocks": [
+        "line-capabilities",
         "map-off-map",
         "map-checks",
         "map-domains",

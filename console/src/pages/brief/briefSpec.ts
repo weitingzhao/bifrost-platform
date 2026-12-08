@@ -7,6 +7,7 @@
 
 import { SERVICE_BLOCKS } from './servicesBlocks'
 import { LINE_BLOCKS } from './lineBlocks'
+import { CAPABILITY_BLOCKS } from './capabilityBlocks'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
@@ -30,7 +31,7 @@ export type CiSectionId = (typeof CI_SECTIONS)[number]
 /** Blocks about the brief itself, only when named. */
 export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...CI_REPORT_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS, ...LAW_BLOCKS, ...CI_CARD_BLOCKS, ...COMPUTE_BLOCKS, ...MAP_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...CI_REPORT_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS, ...LAW_BLOCKS, ...CI_CARD_BLOCKS, ...COMPUTE_BLOCKS, ...MAP_BLOCKS, ...CAPABILITY_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]

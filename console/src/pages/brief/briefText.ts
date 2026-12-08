@@ -76,6 +76,8 @@ export type BriefPlan = {
   workforce: boolean
   /** The ledger's all-lines read (lines-plan). */
   lines: boolean
+  /** What each line opens, by the map (line-capabilities). */
+  capabilities: boolean
   /** The roster's seats: a session named by its line (services-current, services-reach, needs-owner). */
   seats: boolean
   /** The days of lineage commit graph to read (ci-rhythm, ci-merges: one read for both), else null. */
@@ -118,6 +120,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     workforce: needs(b, 'line-alive', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
     lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
+    capabilities: needs(b, 'line-capabilities'),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk'),

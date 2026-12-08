@@ -14,6 +14,7 @@ import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
 import type { AliveMap } from './aliveBlocks'
+import type { Capabilities } from './capabilityBlocks'
 import type { BlockId } from './briefSpec'
 import type { CardSummary } from './cards/cardTypes'
 import type { GuardHints } from './stationBlocks'
@@ -128,6 +129,8 @@ export type BriefSources = {
   ledgerLines?: Read<LedgerLines>
   /** The map's workforce: each seat's signs of work (line-alive; line-plan: whether an item's doer is awake). */
   workforce?: Read<AliveMap>
+  /** What each line opens, by the map (line-capabilities). */
+  capabilities?: Read<Capabilities>
   /** Two days of commits with their sessions, Work keys and where they reached (line-plan: activity and Recent). */
   lineage?: Read<Lineage>
   /** The line's tech debt from the register (line-plan's Debt). */

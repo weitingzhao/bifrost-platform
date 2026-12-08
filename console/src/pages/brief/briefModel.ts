@@ -6,6 +6,7 @@ import { drawn } from './briefViews'
 import { linePlanBlock } from './lineBlocks'
 import { needsOwnerBlock } from './ownerBlocks'
 import { lineAliveBlock } from './aliveBlocks'
+import { lineCapabilitiesBlock } from './capabilityBlocks'
 import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 import { defineBlocks } from './blockRegistry'
 import { STATION_READINGS, isStationBlock, serviceCard, stationBlock } from './stationBlocks'
@@ -43,6 +44,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   'line-plan': [],
   'needs-owner': [],
   'line-alive': [],
+  'line-capabilities': [],
   'brief-use': BRIEF_USE_READINGS,
   'ci-runs': ['ci_success_ratio'],
   'ci-duration': ['ci_run_p50_seconds'],
@@ -233,6 +235,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
+  if (id === 'line-capabilities') return lineCapabilitiesBlock(src.capabilities, spec.line)
   if (id === 'brief-use') return briefUseBlock(src, spec.days)
   if (id === 'lines-plan') return linesPlanBlock(src.ledgerLines, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats)
   if (id === 'needs-owner') return needsOwnerBlock({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats, spec.line)
