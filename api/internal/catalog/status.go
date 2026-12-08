@@ -198,6 +198,9 @@ type Status struct {
 	Checks []ClassCheck `json:"checks"`
 	// AgentServices counts each domain's MCP tools and skills (agent_services.go).
 	AgentServices *AgentServices `json:"agent_services,omitempty"`
+	// Shape is each domain's size and cohesion and the map line's verdict
+	// on it (shape.go).
+	Shape *Shape `json:"shape,omitempty"`
 	// Daily are the kept days, oldest first (DailyPoint): the readings the
 	// plan's completion criteria ask to hold from day to day.
 	Daily []DailyPoint `json:"daily"`
@@ -338,20 +341,21 @@ func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 			fresh.Why = joinWhy([]string{fresh.Why, fmt.Sprintf("%s: the equation is off by %d (total %d, on map %d, off map %d): the scan misses or double-counts", c.Repo, c.Gap, c.Total, c.OnMap, c.OffMap)})
 		}
 	}
+	var uses *Uses
+	if in.Uses != nil {
+		if u, ok, err := in.Uses(ctx, k.Repo); ok && err == nil {
+			uses = &u
+		}
+	}
 	if in.Boundary != nil {
 		// one read of the graph for the boundary lights and the references
 		edges, measured, err := in.Boundary(ctx, k.Repo)
 		in.Boundary = func(context.Context, string) ([]Edge, bool, error) { return edges, measured, err }
 		if measured {
-			var uses *Uses
-			if in.Uses != nil {
-				if u, ok, err := in.Uses(ctx, k.Repo); ok && err == nil {
-					uses = &u
-				}
-			}
 			st.References, st.ToBase = references(edges, domains, uses)
 		}
 	}
+	st.Shape = domainShapes(domains, uses, s.workloadsByDomain(in))
 	st.Checks = []ClassCheck{s.nodeCheck(ctx, in.ClusterNodes), s.seatCheck(domains), s.mcpToolCheck(domains), s.ruleCheck(ctx, in.RuleGroups), eventCheck(ctx, in.EventTypes)}
 	st.Checks = append(st.Checks, s.placeChecks(ctx, in.Namespaces)...)
 	st.Checks = append(st.Checks, s.releaseTargetCheck(), s.releaseRuleCheck(ctx, in.Pipelines), s.tradeDomainCheck(ctx, in.TradeRoutes), s.actionCheck(in.Actions), s.domainCheck(domains), s.repositoryCheck(domains))
@@ -410,6 +414,22 @@ func (s *Scanner) freshLight(repo string, now time.Time) Light {
 		}
 	}
 	return Light{Value: value, Why: joinWhy(parts)}
+}
+
+// workloadsByDomain counts the cluster workloads the map places in one
+// domain; nil when the workloads are not read on this platform.
+func (s *Scanner) workloadsByDomain(in StatusInputs) map[string]int {
+	if in.Health == nil {
+		return nil
+	}
+	owners, _ := s.lastOwners(ClusterRepo)
+	out := map[string]int{}
+	for key := range in.Health() {
+		if o := OwnerOf(owners, nil, key); o.Perceived && len(o.Domains) == 1 {
+			out[o.Domains[0]]++
+		}
+	}
+	return out
 }
 
 func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusInputs) map[string]Light {
