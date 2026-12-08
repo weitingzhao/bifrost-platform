@@ -424,3 +424,52 @@ func TestCapabilitiesUnusedKept(t *testing.T) {
 		t.Fatalf("kept %v", l.Probes.UnusedKept)
 	}
 }
+
+// Test source: m_01M9BKQQGP (the SDK map block: per route, the blocks that
+// read it; per line and in all, the contract GET routes no block reads, by
+// scripts/ui-blocks/scan.py's route_key: query and trailing slash off, path
+// parameters as *, liveness probes not owed). A domain two lines share counts
+// once in the totals. Control: no registry kept leaves both null.
+func TestCapabilitiesRouteBlocks(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[
+ {"id":"foundation","contracts":{"request_response":[
+   {"method":"GET","path":"/api/v1/catalog/status"},
+   {"method":"GET","path":"/api/v1/catalog/domain/{id}/"},
+   {"method":"GET","path":"/api/v1/catalog/quiet"},
+   {"method":"GET","path":"/healthz"},
+   {"method":"POST","path":"/api/v1/catalog/scan"}]}}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	seats := []Seat{
+		{Seat: "0-2-catalog", Domain: "foundation", Kind: "owner"},
+		{Seat: "11-station", Domain: "station", AlsoDomains: []string{"foundation"}, Kind: "owner"},
+	}
+	blocks := []UIBlock{
+		{ID: "map-status", Reads: []string{"/api/v1/catalog/status?parts=domains", "/api/v1/catalog/domain/<id>"}},
+		{ID: "map-lights", Reads: []string{"/api/v1/catalog/status"}},
+	}
+	c := buildCapabilities(capInputs{Domains: domains, Seats: seats, Blocks: blocks}, time.Unix(0, 0))
+	l := c.Lines[0]
+	got := map[string][]string{}
+	for _, r := range l.Routes {
+		got[r.Method+" "+r.Path] = r.Blocks
+	}
+	if !slices.Equal(got["GET /api/v1/catalog/status"], []string{"map-lights", "map-status"}) ||
+		!slices.Equal(got["GET /api/v1/catalog/domain/{id}/"], []string{"map-status"}) ||
+		got["GET /api/v1/catalog/quiet"] == nil || len(got["GET /api/v1/catalog/quiet"]) != 0 {
+		t.Fatalf("route blocks: %+v", got)
+	}
+	// quiet only: the probe and the POST are not owed
+	if n := l.Counts.GetRoutesNoBlock; n == nil || *n != 1 {
+		t.Fatalf("line no-block: %v", n)
+	}
+	if n := c.Totals.GetRoutesNoBlock; n == nil || *n != 1 {
+		t.Fatalf("totals count a shared domain once: %v", n)
+	}
+
+	n := buildCapabilities(capInputs{Domains: domains, Seats: seats}, time.Unix(0, 0))
+	if n.Lines[0].Routes[0].Blocks != nil || n.Lines[0].Counts.GetRoutesNoBlock != nil || n.Totals.GetRoutesNoBlock != nil {
+		t.Fatalf("no registry is unknown, not 0: %+v", n.Lines[0])
+	}
+}

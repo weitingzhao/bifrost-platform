@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -114,6 +115,8 @@ type CapTotals struct {
 	Events  int `json:"events"`
 	Storage int `json:"storage"`
 	Flagged int `json:"flagged"`
+	// GetRoutesNoBlock counts each contract GET route once (CapCounts).
+	GetRoutesNoBlock *int `json:"get_routes_no_block"`
 }
 
 // CapLine is one line: an owner seat and what its domains open.
@@ -166,6 +169,9 @@ type CapRoute struct {
 	CallsMeasured bool     `json:"calls_measured"`
 	// CallsWhy says why calls is not measured when the others are.
 	CallsWhy string `json:"calls_why,omitempty"`
+	// Blocks is the registered UI blocks whose reads name the route, by
+	// blockRouteKey; [] when none, null when the registry is not kept.
+	Blocks []string `json:"blocks"`
 }
 
 // uncountedRoutes are routes the request counter does not record, so their
@@ -215,6 +221,10 @@ type CapCounts struct {
 	Blocks  int            `json:"blocks"`
 	Flagged int            `json:"flagged"`
 	Tiers   map[string]int `json:"tiers"`
+	// GetRoutesNoBlock is its contract GET routes no registered block reads
+	// (health checks out), scripts/ui-blocks/scan.py's routes_no_block;
+	// null when the registry is not kept.
+	GetRoutesNoBlock *int `json:"get_routes_no_block"`
 }
 
 type CapProbes struct {
@@ -717,8 +727,11 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 
 	counted := map[string]bool{} // domains already in the totals
 	flagged := map[string]bool{} // unused routes and findings already in the totals
+	blocksByKey := blocksByRouteKey(in.Blocks)
+	totalNoBlock := 0
 	for _, l := range lines {
 		seat := l.seat.Seat
+		noBlock := 0
 		cl := CapLine{Seat: seat, Title: l.seat.Title, Domains: l.domains, Shared: map[string][]string{},
 			Routes: []CapRoute{}, Tools: []CapTool{}, Actions: []CapAction{}, Events: []CapEvent{}, Storage: []CapStorage{},
 			Slices: append([]CapSlice{}, lineSlices[seat]...)}
@@ -780,6 +793,12 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 						cl.Probes.QuietWrites = append(cl.Probes.QuietWrites, key)
 					}
 				}
+				if blocksByKey != nil {
+					cr.Blocks = nonNil(blocksByKey[blockRouteKey(r.Path)])
+					if blockOwed(r.Method, r.Path) && len(cr.Blocks) == 0 {
+						noBlock++
+					}
+				}
 				cl.Routes = append(cl.Routes, cr)
 			}
 			for _, cmd := range d.Contracts.Commands {
@@ -825,6 +844,13 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			}
 			if first {
 				c.Totals.Routes += len(d.Contracts.RequestResponse)
+				if blocksByKey != nil {
+					for _, r := range d.Contracts.RequestResponse {
+						if blockOwed(r.Method, r.Path) && len(blocksByKey[blockRouteKey(r.Path)]) == 0 {
+							totalNoBlock++
+						}
+					}
+				}
 				c.Totals.Events += len(d.Contracts.Events)
 				c.Totals.Storage += len(d.Contracts.SharedStorage)
 				for _, cmd := range d.Contracts.Commands {
@@ -840,6 +866,10 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		cl.Counts.Routes, cl.Counts.Tools, cl.Counts.Actions = len(cl.Routes), len(cl.Tools), len(cl.Actions)
 		cl.Counts.Events, cl.Counts.Storage = len(cl.Events), len(cl.Storage)
 		cl.Counts.Flagged = len(cl.Probes.UnusedRoutes) + len(cl.Probes.MCP)
+		if blocksByKey != nil {
+			n := noBlock
+			cl.Counts.GetRoutesNoBlock = &n
+		}
 		if in.Blocks != nil {
 			cl.Blocks = []string{}
 			for _, b := range in.Blocks {
@@ -854,6 +884,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	}
 	sort.Slice(c.Lines, func(i, j int) bool { return c.Lines[i].Seat < c.Lines[j].Seat })
 	c.Totals.Lines = len(c.Lines)
+	if blocksByKey != nil {
+		c.Totals.GetRoutesNoBlock = &totalNoBlock
+	}
 	c.Totals.Flagged = len(flagged)
 	if c.NamingMeasured {
 		onLine := map[string]bool{}
@@ -1244,4 +1277,45 @@ func wildcardOfClaimedTools(p string, routeOf map[string]string, contractTools m
 		}
 	}
 	return true
+}
+
+// blockParam and blockProbe are scripts/ui-blocks/scan.py's PARAM and
+// PROBE_ROUTE: one rule for which routes a block reads (m_01M9BKQQGP).
+var (
+	blockParam = regexp.MustCompile(`<[^>]+>|\{[^}]+\}`)
+	blockProbe = regexp.MustCompile(`/(health|healthz|readyz|livez)$`)
+)
+
+// blockRouteKey is scan.py's route_key: no query, no trailing slash, path
+// parameters as *.
+func blockRouteKey(path string) string {
+	path, _, _ = strings.Cut(path, "?")
+	return blockParam.ReplaceAllString(strings.TrimRight(path, "/"), "*")
+}
+
+// blockOwed: a contract GET route other than a liveness probe, the routes
+// scan.py's routes_no_block counts.
+func blockOwed(method, path string) bool {
+	return method == "GET" && !blockProbe.MatchString(blockRouteKey(path))
+}
+
+// blocksByRouteKey maps each route key the blocks read to their ids, sorted;
+// nil when the registry is not kept.
+func blocksByRouteKey(blocks []UIBlock) map[string][]string {
+	if blocks == nil {
+		return nil
+	}
+	out := map[string][]string{}
+	for _, b := range blocks {
+		for _, r := range b.Reads {
+			k := blockRouteKey(r)
+			if !slices.Contains(out[k], b.ID) {
+				out[k] = append(out[k], b.ID)
+			}
+		}
+	}
+	for _, ids := range out {
+		sort.Strings(ids)
+	}
+	return out
 }
