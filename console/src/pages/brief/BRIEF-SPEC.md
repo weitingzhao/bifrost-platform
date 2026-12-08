@@ -1,4 +1,4 @@
-# Bifrost SDK · Brief 规范 v1（2026-12-08）
+# Bifrost SDK · Brief 规范 v1.1（2026-12-08）
 
 归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
 这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
@@ -52,6 +52,27 @@ agent 拼给人看时，按问题选最小的够用的那一种：
 - S3 里面的积木可以是别的线的；数仍由那块的主人出，summary 只负责拼。
 - S4 没有卡片的积木用 `plain: "S"` 画默认 S 脸，等它补 W3。
 - S5 `serves` 写清哪些 skill、MCP 工具、钩子会把 agent 送到这页。
+- S6（v1.1）`group` 写它在大厅里归哪一组：`domain`（一个业务领域的页）、`interface`（接口线：地图、算力、工坊、审计、信箱、底座）、`cross`（横向：SDK、欠账、验收）、`whole`（全局：计划、架构）。
+- S7（v1.1）大厅的瓦片带这页结论的灯：取 summary 里第一块 `*-conclusion` 卡片的 `state`；没有结论块的写「没有结论」，不自己算。
+
+## 3a. 大厅（v1.1）
+
+大厅不是菜单，是总览：先按 S6 分组，每组里的瓦片带 S7 的灯，红的排前。
+大厅顶上有一个「问一句」框：人打的话交给 `get_ui_blocks ask=`（和 agent 找块同一条路），命中就打开那块，没命中记一次 `capability_misses`（services-gaps 显示），用来补 W6 的问法。
+画法归 ui-console；分组和灯从哪来归本规范。
+
+## 3b. 框架怎么接一块积木（v1.1）
+
+一块积木只在两处出现：它自己的块文件，和 `ui-blocks.json` 里它的一条。框架不认识具体的块。
+每个块文件导出一个模块：
+
+```ts
+export const COMPUTE: BlockModule = { ids: COMPUTE_BLOCKS, readings: COMPUTE_READINGS, build: computeBlock }
+```
+
+框架（`briefSpec.ts`、`briefModel.ts`）只遍历一张模块表：`BLOCKS`、卡片判定、读数清单、分派都从表里来，类型从表推，不手写联合、不写 if 链。
+块文件里常用的小工具（芝加哥日期、截断、地址编码）只有一份公共模块，不各抄一份。
+现状和欠账：加一块要改框架四处（`sdk-widget-shell/I6`，ui-console 做）。
 
 ## 4. agent 怎么找到对的积木
 
@@ -80,3 +101,5 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 - W6：91 块里 0 块的问法抄自 Owner 原话。先补：找块时用得最多的那些（brief-use 读数排序）。
 - W1：Console 老页面 149 个分区在登记外（87 个文件）；Trade 前端未数。
 - 钩子没有写成的规范，也没有 CI 里的测试。
+- S6、S7、3a（v1.1）：presets 还没有 `group`，大厅平铺、不带灯（I5）。
+- 3b（v1.1）：框架四处接线、小工具抄 13 份（I6）。
