@@ -1,0 +1,89 @@
+"""Origin: 2026-12-08, the Owner: set the rules before the lines build on them (sdk-widget-shell/I16 item 2): a block is
+made by one command from its id, line and readings, so no line lays its wiring out by hand. These hold that the command
+writes the four places a block lives in, each still well formed, and that a refusal writes nothing.
+Run: python3 scripts/ui-blocks/test_new_block.py (the console's vitest run checks the made block itself)."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import new_block  # noqa: E402
+
+PLATFORM = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ARGS = ['--id', 'try-queue', '--line', 'seat-a', '--owner', 'ui', '--name', 'Queue', '--answers', 'How long work waits',
+        '--ask', '排队怎么样', '--readings', 'brief_block_reads,law_scan_ui_widgets_outside', '--preset', 'sdk', '--made', '2026-12-08']
+
+
+class NewBlock(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        for rel in ('console/ui-blocks.json', 'console/src/pages/brief/blockModules.ts', 'config/domain-ownership.json'):
+            os.makedirs(os.path.dirname(os.path.join(self.root, rel)), exist_ok=True)
+            shutil.copy(os.path.join(PLATFORM, rel), os.path.join(self.root, rel))
+        os.makedirs(os.path.join(self.root, 'console/src/pages/brief/__tests__'))
+        shutil.copytree(os.path.join(PLATFORM, 'api/internal/evalreadings'), os.path.join(self.root, 'api/internal/evalreadings'))
+
+    def tearDown(self):
+        shutil.rmtree(self.root)
+
+    def read(self, rel):
+        with open(os.path.join(self.root, rel)) as f:
+            return f.read()
+
+    def run_it(self, extra=()):
+        return new_block.main([*ARGS, *extra, '--root', self.root])
+
+    def test_writes_the_four_places(self):
+        before = json.loads(self.read('console/ui-blocks.json'))
+        self.assertEqual(self.run_it(), 0)
+        reg = json.loads(self.read('console/ui-blocks.json'))
+        self.assertEqual(len(reg['blocks']), len(before['blocks']) + 1)
+        b = reg['blocks'][-1]
+        self.assertEqual((b['id'], b['line'], b['families'], b['url']), ('try-queue', 'seat-a', ['S', 'XL'], '#brief?b=try-queue'))
+        self.assertEqual(b['reads'], ['/api/v1/readings/evaluation?name=brief_block_reads', '/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside'])
+        self.assertEqual(set(b['summary']), {'main', 'say', 'state', 'exceptions', 'reads', 'chart', 'size'})
+        self.assertIn('try-queue', next(p for p in reg['presets'] if p['id'] == 'sdk')['blocks'])
+        mod = self.read('console/src/pages/brief/blockModules.ts')
+        self.assertIn("import { TRY_QUEUE } from './tryQueueBlock'\n", mod)
+        self.assertRegex(mod, r'export const MODULES = \[[^\]]*, TRY_QUEUE\] as const')
+        block = self.read('console/src/pages/brief/tryQueueBlock.ts')
+        self.assertIn("defineBlocks('try-queue')", block)
+        self.assertIn("{ 'try-queue': ['brief_block_reads', 'law_scan_ui_widgets_outside'] }", block)
+        self.assertIn('2026-12-08, seat-a', self.read('console/src/pages/brief/__tests__/tryQueueBlock.test.ts'))
+
+    def test_the_registry_keeps_its_layout(self):
+        # Rewriting the file through json.dumps would re-indent every inline families list (2,000 lines of noise in
+        # one diff); the command inserts text instead. Every line of the file as it was stays, a comma at most added.
+        before = self.read('console/ui-blocks.json').splitlines()
+        self.run_it()
+        after = self.read('console/ui-blocks.json').splitlines()
+        rest = iter(l.rstrip(',') for l in after)
+        self.assertTrue(all(l.rstrip(',') in rest for l in before), 'a line of the file as it was is gone or moved')
+        self.assertEqual(len(after) - len(before), len(json.dumps(json.loads('\n'.join(after))['blocks'][-1], indent=2).splitlines()) + 1)
+        # Positive control: a rewrite through json.dumps fails the same check.
+        rewritten = json.dumps(json.loads('\n'.join(before)), ensure_ascii=False, indent=2).splitlines()
+        rest = iter(rewritten)
+        self.assertFalse(all(l in rest for l in before))
+
+    def test_a_refusal_writes_nothing(self):
+        before = {rel: self.read(rel) for rel in ('console/ui-blocks.json', 'console/src/pages/brief/blockModules.ts')}
+        bad = ['--id', 'widget-inventory', '--line', 'x', '--owner', 'no-such-domain', '--name', 'n', '--answers', 'a',
+               '--ask', 'q', '--readings', 'no_such_reading_anywhere']
+        self.assertEqual(new_block.main([*bad, '--root', self.root]), 2)
+        for rel, text in before.items():
+            self.assertEqual(self.read(rel), text)
+        self.assertFalse(os.path.exists(os.path.join(self.root, 'console/src/pages/brief/widgetInventoryBlock.ts')))
+        # Positive control: the same arguments with a free id, a known domain and a served reading are written.
+        good = ['--id', 'try-other', '--line', 'x', '--owner', 'ui', '--name', 'n', '--answers', 'a', '--ask', 'q', '--readings', 'brief_block_reads']
+        self.assertEqual(new_block.main([*good, '--root', self.root]), 0)
+
+    def test_the_same_id_twice_is_refused(self):
+        self.assertEqual(self.run_it(), 0)
+        self.assertEqual(self.run_it(), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

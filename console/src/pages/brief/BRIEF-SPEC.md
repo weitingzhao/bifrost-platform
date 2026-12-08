@@ -1,4 +1,4 @@
-# Bifrost SDK · Brief 规范 v1.6（2026-12-08）
+# Bifrost SDK · Brief 规范 v1.7（2026-12-08）
 
 归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
 这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
@@ -137,6 +137,10 @@ export const COMPUTE: BlockModule = { ids: COMPUTE_BLOCKS, readings: COMPUTE_REA
 框架（`briefSpec.ts`、`briefModel.ts`）只遍历一张模块表：`BLOCKS`、卡片判定、读数清单、分派都从表里来，类型从表推，不手写联合、不写 if 链。
 块文件里常用的小工具（芝加哥日期、截断、地址编码）只有一份公共模块，不各抄一份。
 现状（I6，12-08 落）：模块表在 `blockModules.ts`，小工具在 `briefKit.ts`。往已有块文件加块只改块文件和登记；新开块文件在表里加一行。新数据源的接线（`BriefSources`、`briefText`、`briefReads`）不在本条，见 `ADDING-A-BLOCK.md` 第 3 步。
+
+**读 evaluation 读数的块，由命令生成（v1.7）。** `python3 scripts/ui-blocks/new_block.py --id … --line … --owner … --readings …`
+一次写好四处：登记条目、块文件、测试、模块表里的一行。生成出来的骨架就能过全部契约检查，线只填它要说的话。
+这样同一种积木在各线长得一样，评审只用看 TODO 那几处。命令拒绝时，一个文件都不写。
 
 ## 4. agent 怎么找到对的积木
 

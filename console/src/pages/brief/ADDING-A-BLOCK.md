@@ -1,11 +1,12 @@
 # 怎么在框架里加块（先读规范：`BRIEF-SPEC.md`）
 
-给五条汇报线（CI/CD、地图、计划、工坊、算力）。从 2026-12-07 起，**每条线自己写自己的块文件**；页面外壳、框架和
-widget 标准的落地分两家（ui-chief 12-07 定）：卡片外框和取数地址归 ui-console；登记结构、检查、文本版和本页归
-Widget 外壳线。交接见共享笔记 `widget-shell-handover.md`。
+每条线自己写自己的块文件（2026-12-07 起）。卡片外框和取数地址归 ui-console；登记结构、检查、文本版和本页归
+SDK · Architecture（席位 sdk-widget-shell）。
 
 标准原文：bifrost-ui `docs/VISUAL-LANGUAGE.md` 的 Widgets 一节（0.121.0 起）。这一页只讲在本仓库里怎么做。
 
+**最短的路**：块读的是 evaluation 读数，就用一条命令生成骨架（下面「0. 一条命令」），填完 TODO、跑测试、打开四个地址。
+读别的路由的块按第 1–3 步手写。
 ## 谁写哪里
 
 | 东西 | 归谁 | 文件 |
@@ -16,10 +17,39 @@ Widget 外壳线。交接见共享笔记 `widget-shell-handover.md`。
 | 块在登记里的条目 | 业务线写条目，结构归外壳线 | `console/ui-blocks.json` 的 `blocks[]` |
 | 外框、尺寸档、断点、六色、卡片组件、样式表 | ui-console | `cards/`、`brief.css`、`BriefPage.tsx`、`BriefHead.tsx` |
 | 取数编排合成一套、地址（合约第 3、7 条） | ui-console | `BriefPage.tsx`、`briefSpec.ts`、`briefCards.ts`、`briefModel.ts`、`briefCells.ts`、`api/briefReads.ts` |
-| 文本版、登记结构、`blockRegistry.ts`、契约检查 | Widget 外壳线 | `briefText.ts`、`ui-blocks.json`、`__tests__/widgetContract.test.ts`、`__tests__/registryReads.test.ts` |
+| 文本版、登记结构、`blockRegistry.ts`、契约检查、生成骨架的命令 | SDK · Architecture | `briefText.ts`、`ui-blocks.json`、`__tests__/widgetContract.test.ts`、`__tests__/registryReads.test.ts` |
 | 规范文字（尺寸表、场景、颜色） | ui-design | bifrost-ui `docs/VISUAL-LANGUAGE.md` |
 
-## 加一个块：五步
+## 加一个块
+
+### 0. 一条命令（读 evaluation 读数的块）
+
+```sh
+python3 scripts/ui-blocks/new_block.py --id compute-queue --line 6-compute --owner compute \
+  --name Queue --answers "How long work waits for a node" --ask "算力排队怎么样" \
+  --readings compute_queue_p50_seconds,compute_pods_pending_avg [--preset <summary 页>] [--dry-run]
+```
+
+它一次写四处，下面第 1–3 步就不用手做了：
+
+| 写到哪 | 写了什么 |
+|---|---|
+| `console/ui-blocks.json` | 登记条目：families S、XL，ask_source guessed，`reads` 按读数名生成，`summary` 七格（带 TODO）；给了 `--preset` 就加进那页 |
+| `console/src/pages/brief/<驼峰>Block.ts` | `defineBlocks`、读数表、`build`（整表一行一个读数行；S 卡取第一个读数的和）、模块 `blockModule({... card: true})` |
+| `console/src/pages/brief/__tests__/<驼峰>Block.test.ts` | 三种情况：读到、读数没值（not measured，不是 0）、读失败 |
+| `console/src/pages/brief/blockModules.ts` | import 和 `MODULES` 里的一项（排在最后，就是页面不点名时的位置） |
+
+id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数名 readout 里没有，它就拒绝，**一个文件都不写**。
+
+生成完要做的：
+1. 填 TODO：卡的 `scope`、`say` 怎么说、什么时候算 `watch`、`exceptions` 列哪几行；登记里 `summary` 的同名几格写成同样的意思。
+2. 把测试里的假读数换成和 readout 一样形状的，断言你要的行和卡。
+3. 跑第 4 步的测试，打开第 5 步的四个地址。
+
+骨架生成出来就能过 tsc 和 `src/pages/brief` 的全部测试（12-08 实测：59 个文件、726 条），所以跑红了，就是你填的内容出了问题。
+
+读的不是 evaluation 读数（要新开一个源），命令帮不上，照下面第 1–3 步手写，从一个现成的块文件抄起（`approvalsBlocks.ts`）。
+
 
 ### 1. 登记（`console/ui-blocks.json`）
 
@@ -164,6 +194,6 @@ conclusion 一上来就要在 `CONCLUSION_FORMAT` 里。
 ## 找谁
 
 - 外框、档、地址：ui-console。
-- 登记、文本版、检查报错看不懂：Widget 外壳线。
+- 登记、文本版、生成骨架的命令、检查报错看不懂：SDK · Architecture（roster:sdk-widget-shell）。
 - 读数从哪来、引擎读法：UI 引擎线。
 - 规范本身（尺寸、颜色、场景）要改：ui-design。
