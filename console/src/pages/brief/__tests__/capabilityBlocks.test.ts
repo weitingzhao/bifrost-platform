@@ -25,7 +25,7 @@ const answer: Capabilities = {
       ],
       actions: [{ domain: 'foundation', id: 'unifi_firewall_apply', tier: 'D', route: 'POST /api/v1/network/firewall/apply' }],
       events: [{ domain: 'foundation', type: 'audit.action.recorded', guarantee: 'durable', consumers: ['console'] }],
-      storage: [{ domain: 'foundation', table: 'agentrt.event', owner: 'api/internal/agentrt/eventlog' }],
+      storage: [{ domain: 'foundation', table: 'agentrt.event', owner: 'the eventlog package' }],
       counts: { routes: 2, tools: 4, actions: 1, events: 1, storage: 1, flagged: 4, tiers: { D: 1 } },
       probes: {
         unused_routes: ['GET /api/v1/catalog/universe'],
@@ -108,7 +108,7 @@ describe('line-capabilities, one line', () => {
     expect(by.get('get_gone')![3]).toMatchObject({ text: 'no server registers it', tone: 'down' })
     expect(by.get('unifi_firewall_apply')![3]).toMatchObject({ text: 'tier D', sub: 'POST /api/v1/network/firewall/apply' })
     expect(by.get('audit.action.recorded')![0]!.text).toBe('event')
-    expect(by.get('agentrt.event')![3]!.text).toBe('written by api/internal/agentrt/eventlog')
+    expect(by.get('agentrt.event')![3]!.text).toBe('written by the eventlog package')
     expect(b.rows).toHaveLength(9)
   })
 
