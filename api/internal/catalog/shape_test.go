@@ -65,6 +65,25 @@ func TestDomainShapesCountSizeCohesionAndJudge(t *testing.T) {
 		t.Errorf("largest first: %+v", sh.Domains[0])
 	}
 
+	// the composition root imports the others by design: not loose
+	root := append([]contractDomain{}, domains...)
+	root[2].ID = "assembly"
+	for i := range uses.Packages {
+		if uses.Packages[i].Domain == "loose" {
+			uses.Packages[i].Domain = "assembly"
+		}
+	}
+	for _, d := range domainShapes(root, uses, nil).Domains {
+		if d.ID == "assembly" && (d.Verdict != "ok" || d.ImportsOut != 8) {
+			t.Errorf("assembly: %+v", d)
+		}
+	}
+	for i := range uses.Packages {
+		if uses.Packages[i].Domain == "assembly" {
+			uses.Packages[i].Domain = "loose"
+		}
+	}
+
 	// control: no package graph kept, no workloads read
 	n := domainShapes(domains, nil, nil)
 	if n.Measured || n.Why == "" || len(n.Domains) != 0 {

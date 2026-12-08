@@ -57,10 +57,18 @@ const (
 	shapeSmallMaxPkgs = 1
 )
 
+// shapeCompositionRoots are domains whose job is to import the others:
+// their cohesion is not judged (the server's assembly wires every domain's
+// handlers; PROD 12-08 read it 1 in, 19 out).
+var shapeCompositionRoots = map[string]string{
+	"assembly": "the composition root: it wires every domain's handlers into one server, so its imports leave by design",
+}
+
 var shapeRules = []string{
 	fmt.Sprintf("big: holds more than %.0f%% of the repository's Go packages", shapeBigShare*100),
 	fmt.Sprintf("loose: at least %d production imports leave its packages for itself or another domain above the base, and fewer than %.0f%% of them stay inside (cohesion < %.2f)", shapeLooseMin, shapeLooseBelow*100, shapeLooseBelow),
 	fmt.Sprintf("small: %d Go package or fewer and no route, while it does have code; a domain with no package that opens through storage or is held by the Owner is ok", shapeSmallMaxPkgs),
+	"a composition root (assembly) is not judged loose",
 	"judged by 0-2-catalog (owner_said 4be473e9); a verdict is a finding handed to the domain's line, never a gate",
 }
 
@@ -126,6 +134,8 @@ func shapeVerdict(d contractDomain, s DomainShape) (string, string) {
 	switch {
 	case s.PackageShare > shapeBigShare:
 		return "big", fmt.Sprintf("%d Go packages, %.0f%% of the repository's", s.Packages, s.PackageShare*100)
+	case shapeCompositionRoots[d.ID] != "":
+		return "ok", shapeCompositionRoots[d.ID]
 	case s.Cohesion != nil && s.ImportsIn+s.ImportsOut >= shapeLooseMin && *s.Cohesion < shapeLooseBelow:
 		return "loose", fmt.Sprintf("%d of %d production imports stay inside (cohesion %.2f)", s.ImportsIn, s.ImportsIn+s.ImportsOut, *s.Cohesion)
 	case s.Packages > 0 && s.Packages <= shapeSmallMaxPkgs && s.Routes == 0:
