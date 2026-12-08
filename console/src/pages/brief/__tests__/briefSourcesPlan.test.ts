@@ -29,6 +29,7 @@ const FEEDS: Partial<Record<keyof BriefPlan, (keyof BriefSources)[]>> = {
   stationTasks: ['stationTasks'],
   stationAsks: ['stationAsks'],
   compute: ['computeReadings'],
+  busObserve: ['busObserve'],
   map: ['mapPool', 'mapIndex'],
   mapStatus: ['mapStatus'],
   mapOff: ['mapOffPool'],

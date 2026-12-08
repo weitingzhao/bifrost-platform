@@ -18,6 +18,7 @@ import { isCiPage } from './ciPage'
 import { CI_LINE, ciTargetsOf } from './ciGlance'
 import type { BriefSources, Evaluation, Read, ServicesManifest, SessionManifest } from './briefModel'
 import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
+import { OBSERVE_HOURS, busObserveOf, busObservePath } from './mailBlocks'
 import { MAP_REPO, mapIndexOf, mapIndexPath, mapPoolOf, mapPoolPath, mapStatusOf, mapStatusPath } from './mapBlocks'
 import type { BriefSpec } from './briefSpec'
 import type { BriefPlan } from './briefText'
@@ -298,6 +299,11 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       key: 'ciTargets', on: plan.ciTargets, label: 'CI targets', path: `/api/v1/agentrt/ledger/lines/${CI_LINE}`, engine: ledgerEngine(CI_LINE),
       parse: ledgerOf, derive: ciTargetsOf,
       page: { key: ['brief', 'ledger', CI_LINE], staleTime: 60_000, retry: false },
+    }),
+    // The mailbox and bus blocks: letters of the last week, events of the last hour and day.
+    entry<'busObserve'>({
+      key: 'busObserve', on: plan.busObserve, label: 'bus observe', path: busObservePath(), engine: { group: 'bus', name: 'observe', params: { hours: String(OBSERVE_HOURS) } },
+      parse: busObserveOf, page: { key: ['brief', 'bus-observe'], staleTime: 60_000, retry: false },
     }),
     // The compute line's conclusion: the same read and cache as the Infrastructure page's Compute readings.
     entry<'computeReadings'>({

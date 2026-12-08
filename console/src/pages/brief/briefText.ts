@@ -73,7 +73,9 @@ export type BriefPlan = {
   servesNames: string[]
   /** Every line's debt, counted per domain (the owed page without a line). */
   debtAll: boolean
-  /** The map's workforce (line-alive). */
+  /** The bus's picture of the team at work (mail-*, bus-traffic). */
+  busObserve: boolean
+  /** The map's workforce (line-alive; mail-backlog's unread letters; mail-asks's seat names). */
   workforce: boolean
   /** The ledger's all-lines read (lines-plan). */
   lines: boolean
@@ -118,7 +120,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     debt: (needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt')) || (owed && spec.line != null),
     debtAll: owed && spec.line == null,
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan', 'ci-needs-owner'),
-    workforce: needs(b, 'line-alive', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
+    busObserve: needs(b, 'mail-backlog', 'mail-asks', 'bus-traffic'),
+    workforce: needs(b, 'line-alive', 'mail-backlog', 'mail-asks', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
     lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.

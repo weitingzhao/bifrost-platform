@@ -15,6 +15,7 @@ import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
 import type { AliveMap } from './aliveBlocks'
 import type { Capabilities } from './capabilityBlocks'
+import type { BusObserve } from '../../domains/foundation/bus/busNerve'
 import type { BlockId } from './briefSpec'
 import type { CardSummary } from './cards/cardTypes'
 import type { GuardHints } from './stationBlocks'
@@ -91,6 +92,8 @@ export type BriefSources = {
   ownerIssues?: Read<IssuesRead>
   /** The asks sent to the station, the last week: counts and waits (letters-asks). */
   stationAsks?: Read<StationAsks>
+  /** The bus's picture of the team at work: letters, unanswered asks, who hears each topic (mail-*, bus-traffic). */
+  busObserve?: Read<BusObserve>
   /** The compute readings (GET /api/v1/telemetry/overview?group=compute; compute-conclusion). */
   computeReadings?: Read<TelemetryOverviewResponse>
   /** The map's conclusion: the domain lights, the off-map entries of one repository, the classes of things. */

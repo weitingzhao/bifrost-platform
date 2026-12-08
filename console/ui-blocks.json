@@ -138,7 +138,10 @@
         "ci-conclusion",
         "ci-issues",
         "ci-stuck",
-        "ci-needs-owner"
+        "ci-needs-owner",
+        "mail-backlog",
+        "mail-asks",
+        "bus-traffic"
       ]
     },
     {
@@ -3014,6 +3017,113 @@
         "chart": "none",
         "size": "s"
       }
+    },
+    {
+      "id": "mail-backlog",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "M",
+        "XL"
+      ],
+      "name": "Unread mail",
+      "answers": "Which mailboxes hold unread letters, how many, and when the oldest arrived",
+      "ask": [
+        "谁没读信",
+        "信积了多少",
+        "最早一封未读是什么时候"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=mail-backlog",
+      "owner": "coordination",
+      "line": "8-2-comm-desk",
+      "reads": [
+        "/api/v1/bus/observe",
+        "/api/v1/catalog/workforce"
+      ],
+      "summary": {
+        "main": "unread letters across the roster's mailboxes",
+        "say": "when the oldest unread letter arrived, and whose it is",
+        "state": "watch with a letter unread, clear otherwise",
+        "exceptions": "the three mailboxes whose oldest letter waited longest",
+        "reads": [
+          "/api/v1/catalog/workforce",
+          "/api/v1/bus/observe"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "mail-asks",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "M",
+        "XL"
+      ],
+      "name": "Asks with no answer",
+      "answers": "Who asked another line and got no letter back, and since when",
+      "ask": [
+        "谁在等回话",
+        "问了没人回的有哪些"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=mail-asks",
+      "owner": "coordination",
+      "line": "8-2-comm-desk",
+      "reads": [
+        "/api/v1/bus/observe",
+        "/api/v1/catalog/workforce"
+      ],
+      "summary": {
+        "main": "asks of the last 7 days with no letter back",
+        "say": "the oldest of them, from whom to whom",
+        "state": "watch with an open ask, clear otherwise",
+        "exceptions": "the three oldest pairs",
+        "reads": [
+          "/api/v1/bus/observe"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "bus-traffic",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "M",
+        "XL"
+      ],
+      "name": "Bus traffic",
+      "answers": "How many events the bus carries now, and which topics were published and heard by nobody",
+      "ask": [
+        "总线忙不忙",
+        "总线在不在动",
+        "有没有发了没人听的事件"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=bus-traffic",
+      "owner": "coordination",
+      "line": "8-2-comm-desk",
+      "reads": [
+        "/api/v1/bus/observe"
+      ],
+      "summary": {
+        "main": "bus events in the last hour",
+        "say": "topics published in the last day that nobody heard",
+        "state": "watch with an unheard topic, unmeasured without a rate, clear otherwise",
+        "exceptions": "up to three unheard topics",
+        "reads": [
+          "/api/v1/bus/observe"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     }
   ],
   "presets": [
@@ -3172,6 +3282,20 @@
         "map-conclusion"
       ],
       "plain": "S"
+    },
+    {
+      "id": "bus",
+      "name": "Bus",
+      "answers": "Do letters wait unread or unanswered, and is the bus carrying events anyone hears, one card per block",
+      "url": "#brief?preset=bus",
+      "about_line": "8-2-comm-desk",
+      "owner": "coordination",
+      "line": "8-2-comm-desk",
+      "blocks": [
+        "mail-backlog",
+        "mail-asks",
+        "bus-traffic"
+      ]
     }
   ]
 }

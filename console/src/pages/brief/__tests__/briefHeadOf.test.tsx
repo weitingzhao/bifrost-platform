@@ -26,8 +26,8 @@ vi.mock('@/api/agentThreads', () => ({
 vi.mock('@/components/UserMenu', () => ({ UserMenu: () => <span data-testid="account" /> }))
 
 const LINE = '8-5-ci-brief'
-/** Every seat an address below names: a line put in for <line>, a preset's own line=, the CI line. */
-const SEATS = () => [CI_LINE, LINE, ...UI_PRESETS.map(p => /[?&]line=([^&<]+)/.exec(p.url)?.[1]).filter((x): x is string => !!x)]
+/** Every seat an address below names: a line put in for <line>, a preset's own line= or about_line, the CI line. */
+const SEATS = () => [CI_LINE, LINE, ...UI_PRESETS.map(p => /[?&]line=([^&<]+)/.exec(p.url)?.[1]).filter((x): x is string => !!x), ...UI_PRESETS.flatMap(p => (p.about_line ? [p.about_line] : []))]
 
 function Head({ spec }: { spec: BriefSpec }) {
   return <BriefHead title="t" of={useBriefHead(headWhere(spec))} />

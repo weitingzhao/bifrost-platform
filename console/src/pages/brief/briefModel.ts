@@ -18,6 +18,7 @@ import type { LinePlanView } from './planView'
 import { CI_LINE, WORSE_ROWS, ciGlance, shortPipeline, stepName } from './ciGlance'
 import { CI_CARD_READINGS, ciCardBlock, isCiCardBlock, lineageCard } from './ciReport'
 import { COMPUTE_READINGS, computeBlock, isComputeBlock } from './computeBlocks'
+import { isMailBlock, mailBlock } from './mailBlocks'
 import { MAP_READINGS, isMapBlock, mapBlock } from './mapBlocks'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
@@ -39,6 +40,9 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...CI_REPORT_READINGS,
   ...CI_CARD_READINGS,
   ...COMPUTE_READINGS,
+  'mail-backlog': [],
+  'mail-asks': [],
+  'bus-traffic': [],
   ...MAP_READINGS,
   'lines-plan': [],
   'line-plan': [],
@@ -232,6 +236,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isCiCardBlock(id)) return ciCardBlock(id, spec, src)
   if (isComputeBlock(id)) return computeBlock(id, spec, src)
   if (isMapBlock(id)) return mapBlock(id, spec, src)
+  if (isMailBlock(id)) return mailBlock(id, spec, src)
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { mailBlock } from '../mailBlocks'
+import { parseBriefHash } from '../briefSpec'
+import type { BriefSources } from '../briefCells'
+
+const now = Date.parse('2026-12-08T05:00:00Z')
+const member = (seat: string, thread: string, unread: number | null, oldest: string | null = null) =>
+  ({ seat, thread, kind: 'owner', awake: { value: 'asleep', unread, oldest_unread_at: oldest, last_read: '2026-12-08T01:00:00Z' } })
+
+const sources = {
+  workforce: { ok: true, data: { domains: [
+    { domain: 'a', members: [member('8-2-comm-desk', 'thread:local_aaaa', 4, '2026-12-07T22:00:00Z'), member('2-lineage', 'thread:local_bbbb', 1, '2026-12-08T02:00:00Z')] },
+    // One thread sits two seats: its mail counts once.
+    { domain: 'b', members: [member('7-payload', 'thread:local_bbbb', 1, '2026-12-08T02:00:00Z'), member('6-compute', 'thread:local_cccc', 0), member('11-station', 'thread:local_dddd', null)] },
+  ] } },
+  busObserve: { ok: true, data: {
+    hours: 168, generated_at: '2026-12-08T05:00:00Z',
+    seats: [
+      { id: 'thread:local_aaaa', letters_in: 5, letters_out: 1, unacked: 4 },
+      { id: 'thread:local_9999eeee-1', letters_in: 2, letters_out: 0, unacked: 2 },
+    ],
+    links: [
+      { from: 'thread:local_cccc', to: 'thread:local_aaaa', kind: 'letter', count: 3, unacked: 3, open_asks: 2, oldest_ask: '2026-12-07T23:00:00Z' },
+      { from: 'thread:local_aaaa', to: 'thread:local_9999eeee-1', kind: 'letter', count: 2, unacked: 2, oldest_open: '2026-12-06T12:00:00Z' },
+    ],
+    unmeasured: [{ what: 'backlog per subscription', why: 'in Prometheus only' }],
+    rate: { minutes: 60, events: 120, per_minute: 2, by_type: {} },
+    listening: { hours: 24, heard_share: 0.9, topics: [
+      { type: 'a.b.c', published: 5, readers: [], heard: 0, followed: 0 },
+      { type: 'd.e.f', published: 50, readers: ['x'], heard: 50, followed: 1 },
+    ] },
+  } },
+} as unknown as BriefSources
+
+const spec = (hash: string) => parseBriefHash(hash)
+const text = (b: ReturnType<typeof mailBlock>) => b.rows.map(r => r.map(c => c.text).join(' | '))
+
+describe('mail-backlog', () => {
+  const b = mailBlock('mail-backlog', spec('#brief?b=mail-backlog'), sources, now)
+
+  it('sums each mailbox once, oldest first, then the receivers off the roster', () => {
+    expect(b.card?.main).toMatchObject({ value: '5', unit: 'unread in 2 mailboxes' })
+    expect(b.card?.say).toBe('oldest arrived Dec 7, 16:00 CT: 8-2-comm-desk')
+    expect(text(b).map(r => r.split(' | ').slice(0, 3))).toEqual([
+      ['8-2-comm-desk', '4', 'Dec 7, 16:00 CT'],
+      ['2-lineage, 7-payload', '1', 'Dec 7, 20:00 CT'],
+      ['thread:local_9999eeee…', '2', 'Dec 6, 06:00 CT'],
+    ])
+  })
+
+  it('says what is off the roster and what was not read', () => {
+    expect(b.card?.side?.[0]).toContain('1 mailbox with 2 unread letters')
+    expect(b.card?.notMeasured?.join()).toContain('11-station')
+  })
+
+  it('never reads a failed source as zero', () => {
+    const failed = mailBlock('mail-backlog', spec('#brief?b=mail-backlog'), { ...sources, workforce: { ok: false, reason: 'HTTP 503' } }, now)
+    expect(failed.card).toMatchObject({ state: 'unmeasured', main: { value: '–' } })
+    const noBus = mailBlock('mail-backlog', spec('#brief?b=mail-backlog'), { ...sources, busObserve: { ok: false, reason: 'HTTP 503' } }, now)
+    expect(noBus.card?.notMeasured?.join()).toContain('Off the roster')
+  })
+
+  it('keeps one line with line=', () => {
+    const one = mailBlock('mail-backlog', spec('#brief?b=mail-backlog&line=7-payload'), sources, now)
+    expect(one.rows).toHaveLength(1)
+    expect(one.card?.main.value).toBe('1')
+  })
+})
+
+describe('mail-asks', () => {
+  it('names both ends by seat and counts the asks', () => {
+    const b = mailBlock('mail-asks', spec('#brief?b=mail-asks'), sources, now)
+    expect(text(b)).toEqual(['6-compute | 8-2-comm-desk | 2 | Dec 7, 17:00 CT'])
+    expect(b.card?.main.value).toBe('2')
+  })
+})
+
+describe('bus-traffic', () => {
+  it('lists the unheard topic first and names what is not measured', () => {
+    const b = mailBlock('bus-traffic', spec('#brief?b=bus-traffic'), sources, now)
+    expect(text(b)[0]).toContain('a.b.c')
+    expect(b.card?.main.value).toBe('120')
+    expect(b.card?.say).toBe('1 topic published and nobody heard')
+    expect(b.card?.side?.[0]).toContain('backlog per subscription')
+  })
+})
