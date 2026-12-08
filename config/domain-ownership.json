@@ -280,7 +280,13 @@
         "event_streams": [],
         "commands": [
           {"kind": "mcp_tool", "name": "get_laws", "routes": ["/api/v1/agentrt/laws"]},
-          {"kind": "mcp_tool", "name": "record_owner_issues", "routes": ["/api/v1/agentrt/owner-issues"]}
+          {"kind": "mcp_tool", "name": "record_owner_issues", "routes": ["/api/v1/agentrt/owner-issues"]},
+          {"kind": "mcp_tool", "name": "get_law_brief", "routes": ["/api/v1/agentrt/laws"]},
+          {"kind": "mcp_tool", "name": "get_law_maintenance", "routes": ["/api/v1/agentrt/laws/maintenance"]},
+          {"kind": "mcp_tool", "name": "maintain_law_text", "routes": ["/api/v1/agentrt/laws/{code}/text"]},
+          {"kind": "mcp_tool", "name": "judge_law_text", "routes": ["/api/v1/agentrt/laws/{code}/text/{version}/verdict"]},
+          {"kind": "mcp_tool", "name": "get_owner_issues", "routes": ["/api/v1/agentrt/owner-issues"]},
+          {"kind": "mcp_tool", "name": "get_owner_said", "routes": ["/api/v1/agentrt/owner-said"]}
         ],
         "shared_storage": []
       }
