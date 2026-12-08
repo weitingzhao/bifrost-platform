@@ -18,7 +18,7 @@ import type { UnheardThread } from './teamIdle'
 import { peopleOf, unnamed } from './liveActivity'
 import { MISSING, byRule, currentSummary, missesSummary } from './servicesBlocks'
 
-export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-law-text')
+export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'station-law-text')
 export type StationBlockId = (typeof STATION_BLOCKS)[number]
 /** The services blocks the station's page shows in their summary form. */
 export const STATION_SERVICE_CARDS = ['services', 'services-current', 'services-reach', 'services-guard', 'services-gaps'] as const
@@ -38,6 +38,8 @@ export const STATION_READINGS: Record<StationBlockId, string[]> = {
   'station-desk': [],
   'station-doorbell': [],
   'station-hints': ['guard_blocks'],
+  // 8-3's per-line readings (12-07): where each line was stopped; capability_misses for what it looked for in vain.
+  'station-lines': ['line_guard_blocks', 'line_wall_blocks', 'capability_misses'],
   'station-law-text': [LAW_TEXT_READING],
 }
 
@@ -196,6 +198,40 @@ function hintsOf(c: StationCtx): Hints {
   }
 }
 
+/** One line's count from a per-line reading (labels.line). no_seat is not a line: sessions the roster seats nowhere,
+ *  said apart as an upper bound, never dropped. Null when the readout does not serve the reading. */
+type PerLine = { by: Map<string, number>; top: Map<string, string>; total: number; unseated: number; note?: string } | null
+function perLine(c: StationCtx, name: string): PerLine {
+  const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
+  if (!ev || c.src.prodRecords === false) return null
+  const rs = rowsOf(ev, name).filter(r => r.value != null)
+  if (!rs.length) return null
+  const by = new Map<string, number>(), top = new Map<string, string>()
+  let total = 0, unseated = 0
+  for (const r of rs) {
+    const line = r.labels?.line ?? '?', n = Math.round(r.value!)
+    total += n
+    if (line === 'no_seat') { unseated += n; continue }
+    by.set(line, (by.get(line) ?? 0) + n)
+    if (r.labels?.top_wall) top.set(line, r.labels.top_wall)
+  }
+  const note = rs.find(r => r.note)?.note
+  return { by, top, total, unseated, ...(note ? { note } : {}) }
+}
+type Lines = { refused: PerLine; walls: PerLine; misses: PerLine; misses_note?: string; rows: { line: string; refused: number | null; walls: number | null; top?: string; misses: number | null; sum: number }[] }
+function linesOf(c: StationCtx): Lines {
+  const refused = perLine(c, 'line_guard_blocks'), walls = perLine(c, 'line_wall_blocks'), misses = perLine(c, 'capability_misses')
+  const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
+  const missesNote = misses ? undefined : ev ? rowsOf(ev, 'capability_misses').find(r => r.note)?.note : undefined
+  const names = new Set([...(refused?.by.keys() ?? []), ...(walls?.by.keys() ?? []), ...(misses?.by.keys() ?? [])])
+  const at = (p: PerLine, l: string) => (p ? p.by.get(l) ?? 0 : null)
+  const rows = [...names].map(line => {
+    const r = at(refused, line), w = at(walls, line), m = at(misses, line)
+    return { line, refused: r, walls: w, ...(walls?.top.get(line) ? { top: walls.top.get(line)! } : {}), misses: m, sum: (r ?? 0) + (w ?? 0) + (m ?? 0) }
+  }).sort((a, b) => b.sum - a.sum || a.line.localeCompare(b.line))
+  return { refused, walls, misses, ...(missesNote ? { misses_note: missesNote } : {}), rows }
+}
+
 // ---- the tables (full forms) ----
 
 export function stationBlock(id: StationBlockId, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
@@ -250,6 +286,20 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
     if (h.hints) for (const k of [...h.hints.kinds].sort((a, b) => b.count - a.count)) rows.push([{ text: 'hint' }, { text: k.hint }, { text: String(k.count) }, muted('–', 'the hints read has no window before'), { text: String(k.sessions) }])
     else rows.push([{ text: 'hint' }, { text: 'all hints' }, notMeasured(h.hintsReason ?? 'not read'), muted('–'), muted('–')])
     return { ...base, rows, notes: ['Taken up after a hint (the session wrote its ledger or pushed a Work commit within N minutes): not measured — no reading joins the hints to the ledger writes yet (page spec gap 3).', ...(h.hints?.note ? [h.hints.note] : [])] }
+  }
+  if (id === 'station-lines') {
+    const L = linesOf(c)
+    const base = { id, title: NAME.get(id) ?? id, columns: ['Line', 'Refused', 'Walls', 'Wall hit most', 'Searches found nothing'], source: 'line_guard_blocks, line_wall_blocks, capability_misses by labels.line (the roster domain of the session); no_seat said apart, an upper bound' }
+    const cell = (p: PerLine, n: number | null, why: string): Cell => (p && n != null ? { text: String(n) } : notMeasured(why))
+    const rows: Cell[][] = L.rows.map(r => [{ text: r.line }, cell(L.refused, r.refused, 'line_guard_blocks not read'), cell(L.walls, r.walls, 'line_wall_blocks not read'), r.top ? { text: r.top } : muted('–'), cell(L.misses, r.misses, L.misses_note ?? 'capability_misses not read')])
+    const unseated = [L.refused?.unseated, L.walls?.unseated, L.misses?.unseated]
+    if (unseated.some(n => n)) rows.push([muted('no seat', 'sessions the roster seats nowhere: an upper bound, not a line'), ...unseated.map(n => (n == null ? muted('–') : { text: String(n) })).slice(0, 2), muted('–'), unseated[2] == null ? muted('–') : { text: String(unseated[2]) }])
+    const notes = [
+      L.walls ? `Walls: ${L.walls.unseated} of ${L.walls.total} sit no seat${L.walls.note ? `; ${L.walls.note}` : ''}.` : null,
+      L.refused?.note ? `Refused: ${L.refused.note}.` : null,
+      L.misses ? null : `Searches found nothing: ${L.misses_note ?? 'capability_misses not read'}.`,
+    ].filter((x): x is string => !!x)
+    return { ...base, rows, notes, ...(rows.length ? {} : { empty: 'no per-line reading was read' }) }
   }
   if (id === 'station-law-text') {
     const l = lawOf(c)
@@ -342,6 +392,24 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
       chart: parts.length ? { kind: 'columns', parts } : null,
       notMeasured: notMeasuredParts,
       ...(h.total == null && hintTotal == null ? { state: 'unmeasured' as const } : {}),
+    })
+  }
+  if (id === 'station-lines') {
+    const L = linesOf(c)
+    if (!L.refused && !L.walls) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: 'the per-line readings were not read', state: 'unmeasured' })
+    const stopped = L.rows.filter(r => (r.refused ?? 0) + (r.walls ?? 0) > 0)
+    const head = stopped[0]
+    const part = (r: Lines['rows'][number]) => [r.refused ? `${r.refused} refused` : null, r.walls ? `${r.walls} walls` : null, r.misses ? `${r.misses} not found` : null].filter(Boolean).join(', ')
+    return base(id, c, {
+      size: 'm', scope: `every line · ${c.spec.days} d`,
+      main: { value: String(stopped.length), unit: stopped.length === 1 ? 'line stopped' : 'lines stopped' },
+      say: head ? `${head.line} most: ${part(head)}` : 'no line was stopped in the window',
+      chart: stopped.length ? { kind: 'columns', parts: stopped.slice(0, 6).map(r => ({ key: 'idle' as const, label: r.line, value: (r.refused ?? 0) + (r.walls ?? 0), title: `${r.line}: ${part(r)}` })) } : null,
+      notMeasured: [
+        ...(L.walls?.unseated ? [`walls of no seat: ${L.walls.unseated} of ${L.walls.total}`] : []),
+        ...(L.misses ? [] : [`searches found nothing: ${L.misses_note ?? 'not read'}`]),
+      ],
+      zero: stopped.length === 0,
     })
   }
   if (id === 'station-law-text') {
@@ -449,8 +517,9 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
       return base(id, c, { size: 's', scope: `every agent · ${spec.days} d`, name: "Agents' misses", main: { value: 'not measured', unit: '' }, say: note ?? 'no record yet of what agents looked for and did not find', state: 'unmeasured', notMeasured: why })
     }
     const lineLabel = (l: string) => (l === 'no_seat' ? 'no seat' : l)
+    // Medium once counted: a small card draws no exceptions, and the lines are the point (cards/Cards.tsx Small).
     return base(id, c, {
-      size: 's', scope: `every agent · ${spec.days} d`, name: "Agents' misses",
+      size: m.byLine.length ? 'm' : 's', scope: `every agent · ${spec.days} d`, name: "Agents' misses",
       main: { value: String(m.total), unit: m.total === 1 ? 'search found nothing' : 'searches found nothing' },
       say: m.byHarness.length ? m.byHarness.map(([h, n]) => `${h} ${n}`).join(' · ') : 'no search came back empty',
       exceptions: m.byLine.slice(0, 3).map(([l, n]) => ({ key: 'idle' as const, text: `${lineLabel(l)}: ${n}`, aside: l === 'no_seat' ? 'upper bound' : '', href: c.href(id) })),

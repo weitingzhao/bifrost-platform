@@ -41,7 +41,7 @@ describe('the station page', () => {
 
   it('preset=station asks for its nine cards and draws no table', () => {
     const { spec, built, cards } = cardsOf('#brief?preset=station&line=11-station')
-    expect(spec.cards).toEqual(['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'services-current', 'services-reach', 'services-gaps', 'station-law-text'])
+    expect(spec.cards).toEqual(['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'services-current', 'services-reach', 'services-gaps', 'station-law-text'])
     expect(spec.blocks).not.toContain('line-plan')
     expect(blocksBesideCards(spec, built)).toEqual([])
     expect(cards?.cards.map(c => c.id)).toEqual(spec.cards)
@@ -109,12 +109,38 @@ describe('the station page', () => {
     const src = sources({ evaluation: { ok: true, data: { readings: [miss('claude', 'ui', 3), miss('claude', 'no_seat', 2), miss('codex', 'ui', 1)] } } })
     const m = cardsOf('#brief?b=services-gaps@s&line=11-station', src).cards!.cards[0]!
     expect(m.main).toEqual({ value: '6', unit: 'searches found nothing' })
+    expect(m.size).toBe('m')
     expect(m.say).toBe('claude 5 · codex 1')
     expect(m.exceptions?.map(e => [e.text, e.aside])).toEqual([['ui: 4', ''], ['no seat: 2', 'upper bound']])
     const early = sources({ evaluation: { ok: true, data: { readings: [{ name: 'capability_misses', value: null, unit: 'count', status: 'unmeasured', note: 'misses are recorded from 2026-12-08T06:00:00Z; this window starts earlier' }] } } })
     const e = cardsOf('#brief?b=services-gaps@s&line=11-station', early).cards!.cards[0]!
     expect(e.state).toBe('unmeasured')
     expect(e.say).toBe('misses are recorded from Dec 8, 00:00 CT; this window starts earlier')
+  })
+
+  // 2026-12-07: 8-3's per-line readings (line_guard_blocks, line_wall_blocks) and capability_misses say where each line
+  // was stopped. no_seat is never a line: it is said apart, an upper bound, never dropped.
+  it('station-lines says where each line was stopped, with what sits no seat apart', () => {
+    const g = (line: string, value: number) => ({ name: 'line_guard_blocks', labels: { line, domain: line }, value, unit: 'count' })
+    const w = (line: string, value: number, top_wall: string) => ({ name: 'line_wall_blocks', labels: { line, top_wall, share: '0' }, value, unit: 'count', note: 'the sessions of 560 commits were not read in time' })
+    const src = sources({ evaluation: { ok: true, data: { readings: [
+      g('station', 22), g('coordination', 11), g('ui', 9), g('no_seat', 4),
+      w('ui', 39, 'ci_strict'), w('coordination', 9, 'ci_strict'), w('no_seat', 922, 'policy_covers'),
+      { name: 'capability_misses', value: null, unit: 'count', status: 'unmeasured', note: 'misses are recorded from 2026-12-08T06:00:00Z; this window starts earlier' },
+    ] } } })
+    const card = cardsOf('#brief?b=station-lines@s&line=11-station', src).cards!.cards[0]!
+    expect(card.main).toEqual({ value: '3', unit: 'lines stopped' })
+    expect(card.say).toBe('ui most: 9 refused, 39 walls')
+    expect(card.notMeasured).toContain('walls of no seat: 922 of 970')
+    const [t] = buildBlocks(parseBriefHash('#brief?b=station-lines&line=11-station'), src)
+    expect(t.rows.map(r => r.map(x => x.text))).toEqual([
+      ['ui', '9', '39', 'ci_strict', 'not measured'],
+      ['station', '22', '0', '–', 'not measured'],
+      ['coordination', '11', '9', 'ci_strict', 'not measured'],
+      ['no seat', '4', '922', '–', '–'],
+    ])
+    expect(t.notes?.join(' ')).toContain('922 of 970 sit no seat; the sessions of 560 commits were not read in time')
+    expect(t.notes?.join(' ')).toContain('misses are recorded from 2026-12-08T06:00:00Z')
   })
 
   it('law text says not measured until its reading comes, and counts it when it does', () => {

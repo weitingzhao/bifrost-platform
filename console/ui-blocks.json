@@ -116,6 +116,7 @@
         "station-desk",
         "station-doorbell",
         "station-hints",
+        "station-lines",
         "station-law-text",
         "compute-conclusion",
         "map-conclusion",
@@ -2216,6 +2217,40 @@
       }
     },
     {
+      "id": "station-lines",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M"],
+      "name": "Where lines were stopped",
+      "answers": "Which lines were stopped in the window, and where: refused by a hook, held by a wall (CI red, landing or PROD refused, delivery failed), searched for a capability in vain",
+      "ask": [
+        "各线卡在哪",
+        "哪条线被拦得最多"
+      ],
+      "ask_source": "station-page-spec v1 (11-station, 12-05); 8-3's per-line readings (12-07)",
+      "url": "#brief?b=station-lines&line=11-station",
+      "owner": "station",
+      "line": "11-station",
+      "reads": [
+        "/api/v1/readings/evaluation?name=line_guard_blocks",
+        "/api/v1/readings/evaluation?name=line_wall_blocks",
+        "/api/v1/readings/evaluation?name=capability_misses"
+      ],
+      "params": {
+        "days": 7
+      },
+      "summary": {
+        "main": "lines refused or walled in the window",
+        "say": "the line stopped most, and how",
+        "state": "reported, not judged; what sits no seat is said apart, never dropped",
+        "reads": [
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "columns: refusals and walls by line, the six most",
+        "size": "m"
+      }
+    },
+    {
       "id": "station-law-text",
       "product": "brief",
       "kind": "block",
@@ -3008,6 +3043,7 @@
         "station-desk",
         "station-doorbell",
         "station-hints",
+        "station-lines",
         "services-current",
         "services-reach",
         "services-gaps",
