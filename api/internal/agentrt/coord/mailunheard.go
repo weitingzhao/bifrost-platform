@@ -178,8 +178,11 @@ func MailUnheardBody(u Unheard) map[string]any {
 
 // FlagUnheardMail writes seat.mail.unheard for each unheard thread not Busy, once per
 // oldest unread letter and at most once an hour per thread, as the
-// controller; it returns how many it wrote.
-func FlagUnheardMail(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, succ Successors, now time.Time) (int, error) {
+// controller; it returns how many it wrote. A thread in ended sat only seats
+// the roster has ended and is not said: its session is gone and nobody will
+// read it (12-08, temporary seat ui-pm-r6 ended in the roster still rang the
+// coordinator twice, letter m_01M9AJFQDBS8VPRPKKBWAEXR4T).
+func FlagUnheardMail(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, succ Successors, ended map[string]bool, now time.Time) (int, error) {
 	unheard, read, err := ReadUnheard(ctx, db, sides, activity, succ, now)
 	if err != nil || !read || len(unheard) == 0 {
 		return 0, err
@@ -188,7 +191,7 @@ func FlagUnheardMail(ctx context.Context, db eventlog.DB, sides Sides, activity 
 	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		n = 0
 		for _, u := range unheard {
-			if u.Busy {
+			if u.Busy || ended[u.Thread] {
 				continue
 			}
 			stream := "mailunheard:" + u.Thread
@@ -214,8 +217,8 @@ func FlagUnheardMail(ctx context.Context, db eventlog.DB, sides Sides, activity 
 }
 
 // flagUnheardMail is the team watch's tick of the mail watch.
-func flagUnheardMail(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, succ Successors) {
-	if n, err := FlagUnheardMail(ctx, db, sides, activity, succ, time.Now()); err != nil {
+func flagUnheardMail(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, succ Successors, ended map[string]bool) {
+	if n, err := FlagUnheardMail(ctx, db, sides, activity, succ, ended, time.Now()); err != nil {
 		slog.Warn("bus mail watch: not read", "error", err)
 	} else if n > 0 {
 		slog.Info("bus mail watch: threads said unheard", "count", n)

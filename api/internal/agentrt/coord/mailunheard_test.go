@@ -64,7 +64,8 @@ func TestAThreadIsUnheardWhenItsLettersWaitWithNoSignOfLife(t *testing.T) {
 // Origin: as TestAThreadIsUnheardWhenItsLettersWaitWithNoSignOfLife. The mail
 // watch says an unheard thread to its opener once per oldest unread letter,
 // not again within the hour; nothing once the letter is read, nothing with
-// the signs of life unread.
+// the signs of life unread, nothing for a thread of an ended seat (12-08,
+// letter m_01M9AJFQDBS8VPRPKKBWAEXR4T).
 func TestAnUnheardThreadIsSaidToItsOpenerOncePG(t *testing.T) {
 	t.Parallel()
 	_, db, a := conclusionDB(t)
@@ -89,28 +90,31 @@ func TestAnUnheardThreadIsSaidToItsOpenerOncePG(t *testing.T) {
 		return n
 	}
 	now := time.Now()
-	if n, err := coord.FlagUnheardMail(ctx, db, sides, activity, nil, now); err != nil || n != 0 {
+	if n, err := coord.FlagUnheardMail(ctx, db, sides, activity, nil, nil, now); err != nil || n != 0 {
 		t.Fatalf("a letter just sent: wrote %d, %v", n, err)
 	}
-	if n, err := coord.FlagUnheardMail(ctx, db, sides, activity, nil, now.Add(40*time.Minute)); err != nil || n != 1 || said() != 1 {
+	if n, err := coord.FlagUnheardMail(ctx, db, sides, activity, nil, map[string]bool{a.Actor: true}, now.Add(40*time.Minute)); err != nil || n != 0 || said() != 0 {
+		t.Fatalf("a thread of an ended seat: wrote %d, %d said, %v", n, said(), err)
+	}
+	if n, err := coord.FlagUnheardMail(ctx, db, sides, activity, nil, nil, now.Add(40*time.Minute)); err != nil || n != 1 || said() != 1 {
 		t.Fatalf("40 minutes unheard: wrote %d, %d said, %v", n, said(), err)
 	}
-	if n, _ := coord.FlagUnheardMail(ctx, db, sides, activity, nil, now.Add(50*time.Minute)); n != 0 {
+	if n, _ := coord.FlagUnheardMail(ctx, db, sides, activity, nil, nil, now.Add(50*time.Minute)); n != 0 {
 		t.Fatal("said twice for one letter")
 	}
 	signsRead = false
-	if n, _ := coord.FlagUnheardMail(ctx, db, sides, activity, nil, now.Add(3*time.Hour)); n != 0 {
+	if n, _ := coord.FlagUnheardMail(ctx, db, sides, activity, nil, nil, now.Add(3*time.Hour)); n != 0 {
 		t.Fatal("said with the signs of life unread")
 	}
 	signsRead = true
 	busy := func(_ context.Context, threads []string) (map[string]time.Time, bool) {
 		return map[string]time.Time{a.Actor: now.Add(3*time.Hour - time.Minute)}, true
 	}
-	if n, _ := coord.FlagUnheardMail(ctx, db, sides, busy, nil, now.Add(3*time.Hour)); n != 0 {
+	if n, _ := coord.FlagUnheardMail(ctx, db, sides, busy, nil, nil, now.Add(3*time.Hour)); n != 0 {
 		t.Fatal("said a busy thread")
 	}
 	ok(t, eventlog.InTx(ctx, db, func(tx pgx.Tx) error { return coord.AckMessage(ctx, tx, a.Actor, id) }))
-	if n, _ := coord.FlagUnheardMail(ctx, db, sides, activity, nil, now.Add(3*time.Hour)); n != 0 {
+	if n, _ := coord.FlagUnheardMail(ctx, db, sides, activity, nil, nil, now.Add(3*time.Hour)); n != 0 {
 		t.Fatal("said after the letter was read")
 	}
 }

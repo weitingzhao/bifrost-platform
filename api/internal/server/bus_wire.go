@@ -303,7 +303,20 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	}
 	if a := s.agentRuntime; a != nil && a.api != nil {
 		coordassembly.CoordStartStallWatch(ctx, s.bus.db, a.api.Activity, a.api.Commits, succ, mates)
-		coordassembly.CoordStartTeamWatch(ctx, s.bus.db, a.api.Sides, a.api.Activity, a.api.Commits, a.api.LinesOpen, succ, mates)
+		// The threads the roster lists only on ended rows: their sessions are
+		// gone, so their mail wakes no one (coord.FlagUnheardMail).
+		ended := func() map[string]bool {
+			doc := s.catalogScanner().Seats()
+			_, sitting := doc.SittingNow()
+			out := map[string]bool{}
+			for _, st := range doc.Seats {
+				if st.Ended != "" && st.Thread != "" && !sitting[st.Thread] {
+					out[st.Thread] = true
+				}
+			}
+			return out
+		}
+		coordassembly.CoordStartTeamWatch(ctx, s.bus.db, a.api.Sides, a.api.Activity, a.api.Commits, a.api.LinesOpen, succ, mates, ended)
 	}
 	var commitMessage coordassembly.EvalCommitMessage
 	if s.delivery != nil {
