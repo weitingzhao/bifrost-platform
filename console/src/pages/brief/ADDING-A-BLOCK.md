@@ -1,7 +1,8 @@
 # 怎么在框架里加块
 
 给五条汇报线（CI/CD、地图、计划、工坊、算力）。从 2026-12-07 起，**每条线自己写自己的块文件**；页面外壳、框架和
-widget 标准归 Widget 外壳线（席位见 `agent-config/charters/`，交接见共享笔记 `widget-shell-handover.md`）。
+widget 标准的落地分两家（ui-chief 12-07 定）：卡片外框和取数地址归 ui-console；登记结构、检查、文本版和本页归
+Widget 外壳线。交接见共享笔记 `widget-shell-handover.md`。
 
 标准原文：bifrost-ui `docs/VISUAL-LANGUAGE.md` 的 Widgets 一节（0.121.0 起）。这一页只讲在本仓库里怎么做。
 
@@ -13,8 +14,9 @@ widget 标准归 Widget 外壳线（席位见 `agent-config/charters/`，交接�
 | 块文件：把读到的数排成 `Block` 和 `CardSummary` | 业务线 | `console/src/pages/brief/<你的块>.ts`，一个模块一组块 |
 | 块的测试 | 业务线 | `console/src/pages/brief/__tests__/<你的块>.test.ts` |
 | 块在登记里的条目 | 业务线写条目，结构归外壳线 | `console/ui-blocks.json` 的 `blocks[]` |
-| 外框、尺寸档、断点、六色、卡片组件、样式表 | Widget 外壳线 | `cards/`、`brief.css`、`BriefPage.tsx`、`BriefHead.tsx` |
-| 取数编排、地址、文本版 | Widget 外壳线 | `briefSpec.ts`、`briefText.ts`、`briefCards.ts`、`briefModel.ts`、`briefCells.ts`、`api/briefReads.ts` |
+| 外框、尺寸档、断点、六色、卡片组件、样式表 | ui-console | `cards/`、`brief.css`、`BriefPage.tsx`、`BriefHead.tsx` |
+| 取数编排合成一套、地址（合约第 3、7 条） | ui-console | `BriefPage.tsx`、`briefSpec.ts`、`briefCards.ts`、`briefModel.ts`、`briefCells.ts`、`api/briefReads.ts` |
+| 文本版、登记结构、`blockRegistry.ts`、契约检查 | Widget 外壳线 | `briefText.ts`、`ui-blocks.json`、`__tests__/widgetContract.test.ts`、`__tests__/registryReads.test.ts` |
 | 规范文字（尺寸表、场景、颜色） | ui-design | bifrost-ui `docs/VISUAL-LANGUAGE.md` |
 
 ## 加一个块：五步
@@ -75,9 +77,9 @@ defineBlocks('compute-queue')
 读不到时别拿 0 冒充：用 `briefCells.ts` 的 `NOT_MEASURED` / `NOT_READ_HERE` / `plainReason`，卡片 `state` 填
 `unmeasured`。
 
-### 3. 接进外壳（现在要碰的地方，外壳线会收拢）
+### 3. 接进外壳（现在要碰的地方，以后会收拢）
 
-外壳还没收成「一处登记、两面共用」（标准第 3 条，外壳线第二轮的活）。在那之前，新块要在这几处各加一行，
+外壳还没收成「一处登记、两面共用」（标准第 3 条，ui-console 的活）。在那之前，新块要在这几处各加一行，
 照 ci-rhythm 那次（731e27069）抄：
 
 1. `briefSpec.ts`：把 `COMPUTE_BLOCKS` 加进 `BLOCKS`。
@@ -89,7 +91,7 @@ defineBlocks('compute-queue')
    - `__tests__/briefSourcesPlan.test.ts` 的 `FEEDS` 加一行。**漏了这行，页面有数、文本版说 not read**
      （12-06 事故）。
 
-这几处是外壳线的文件：照上面加一行可以直接改；要改结构（加参数、换编排方式）先给外壳线写信。
+这几处照上面加一行可以直接改；要改结构（加参数、换编排方式），先写信给这个文件的主人（见上表）。
 
 ### 4. 测试
 
@@ -115,18 +117,19 @@ defineBlocks('compute-queue')
 ## 不许做的（检查或评审会拦）
 
 1. **样式表里写只给自己这张卡的规则**：选择器里出现块 id、`[data-block=…]`、`[data-id=…]` 带值，
-   `widgetContract.test.ts` 直接失败。需要新样式就给外壳线写信，加成框架的通用能力，所有卡都能用。
+   `widgetContract.test.ts` 直接失败。需要新样式就给 ui-console 写信，加成框架的通用能力，所有卡都能用。
    旧的这类规则记在 `__tests__/widgetCssBaseline.json`，只降不升；你删掉一条就把基线里那条也删掉。
 2. **在块文件里算数**：中位数、前一窗口、逾期判断、正则解析英文 status、`measured_by` 抄写——这些在引擎或
    API 里算好再给块（ZONE-2、LAW-8）。块文件只挑、排、说。
 3. **一个函数画所有档**：每档一个小函数，吃同一份装配好的数据。页面那么大的函数按档拆开。
 4. **在块里写断点**：宽度断点只在框架里一处（6/4/2 列）。
 5. **手抄登记**：`reads` 写代码真读的路径，`registryReads.test.ts` 对账；`url` 的对账（每块都能 `b=<id>` 单独打开）
-   是外壳线的下一步。
+   归 ui-console（合约第 7 条）。
 6. **不声明 S**：大厅和 summary 顶部的瓦片都读 S，没有 S 的块进不了这两处。
 
 ## 找谁
 
-- 外框、档、地址、文本版、检查报错看不懂：Widget 外壳线。
+- 外框、档、地址：ui-console。
+- 登记、文本版、检查报错看不懂：Widget 外壳线。
 - 读数从哪来、引擎读法：UI 引擎线。
 - 规范本身（尺寸、颜色、场景）要改：ui-design。
