@@ -1226,6 +1226,96 @@
       }
     },
     {
+      "id": "plan-backlog",
+      "product": "plan",
+      "kind": "block",
+      "families": ["S", "L", "XL"],
+      "name": "Backlog",
+      "answers": "The line's Backlog: its open items in no round, not delivered and not dropped, as the ledger serves them; the ones waiting on someone first, then the ones ready to pull into a round",
+      "ask": [
+        "Backlog 里有什么",
+        "还有哪些没排进轮"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-backlog@s&line=<line>",
+      "owner": "coordination",
+      "line": "8-4-cadence",
+      "within": null,
+      "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "summary": {
+        "main": "how many items are in the Backlog",
+        "say": "how many are ready to pull and how many wait on someone",
+        "state": "clear; watch when the ledger names items it did not serve; unmeasured when it serves no Backlog",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "segments: waits on you, waits on someone, ready to pull; a table, one item a row (item, state, changed)",
+        "size": "list"
+      }
+    },
+    {
+      "id": "plan-scorecard",
+      "product": "plan",
+      "kind": "block",
+      "families": ["S", "L", "XL"],
+      "name": "Scorecard",
+      "answers": "The line's scorecard: one row per standard, apart from its rounds, its score against the target from a reading, the audit or the line's own word, and whether the ledger judges it met",
+      "ask": [
+        "打分卡怎么样",
+        "指标达到没有"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-scorecard@s&line=<line>",
+      "owner": "coordination",
+      "line": "8-4-cadence",
+      "within": null,
+      "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "summary": {
+        "main": "how many standards are met, of all",
+        "say": "how many are not met and how many have no number yet",
+        "state": "watch when one is not met; clear otherwise (no number yet is a row's state); unmeasured when the ledger serves no scorecard",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "segments: not met, no number yet, met (folded); a table, one standard a row (standard, score of target, from)",
+        "size": "list"
+      }
+    },
+    {
       "id": "plan-verify",
       "product": "plan",
       "kind": "block",
@@ -3362,7 +3452,8 @@
         "plan-conclusion",
         "plan-push-today",
         "plan-verify",
-        "plan-goals",
+        "plan-backlog",
+        "plan-scorecard",
         "plan-needs-you",
         "plan-note"
       ],

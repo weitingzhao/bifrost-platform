@@ -1,4 +1,4 @@
-import type { LedgerDelivery, LedgerVerification } from './lineBlocks'
+import type { LedgerDelivery, LedgerScoreRow, LedgerVerification } from './lineBlocks'
 import type { PlanWaits } from './waitGraph'
 import type { NoReplyPart } from './noReply'
 import type { IdleView } from './teamIdle'
@@ -246,6 +246,10 @@ export type LinePlanView = {
   waits?: PlanWaits | null
   stages: PlanStages
   rhythm: PlanRhythm
+  /** The line's Backlog as the ledger serves it (count, its items as rows, ids not among the open items read); null: not served. */
+  backlog?: { count: number; items: PlanItem[]; unread: string[] } | null
+  /** The line's scorecard as the ledger serves it, ids short; null: not served. */
+  scorecard?: LedgerScoreRow[] | null
 }
 
 /** Each section's name and what it answers: the head of a section shown alone and its "only this" link. Kept in the

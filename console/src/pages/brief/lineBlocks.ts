@@ -112,6 +112,10 @@ export type LedgerVerification = { state: 'none' | 'waiting_delivery' | 'verifyi
 
 export type LedgerStandard = { id: string; title: string; parent?: string; expected_by?: string; deferred_to?: string; verify_after?: string; reading?: { source?: string; name?: string; labels?: Record<string, string>; better?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
 
+/** One row of a line's scorecard as the ledger serves it: a standard's score against its target, from a reading, the
+ *  audit or the line's own word, and whether it is met (null: no score to judge). */
+export type LedgerScoreRow = { id: string; title: string; score: number | null; previous?: number | null; source: string; target?: number | null; better?: string; unit?: string; at?: string | null; met?: boolean | null }
+
 /** GET /api/v1/agentrt/ledger/lines/{line}: one line's goal, standards, items, done items and decisions. */
 export type LedgerLine = {
   id: string
@@ -136,6 +140,10 @@ export type LedgerLine = {
    *  for a line that writes no round. */
   rounds?: LedgerRound[]
   candidates?: LedgerCandidate[]
+  /** The line's Backlog: its open items in no round, not delivered, not dropped (5-approvals/I41); absent: not served. */
+  backlog?: { count?: number; ids?: string[] }
+  /** The line's scorecard: one row per standard, apart from its rounds (5-approvals/I41); absent: not served. */
+  scorecard?: LedgerScoreRow[]
   /** The line's shipped items waiting on a reading, by verify_due (no due last); absent: the ledger does not serve it yet. */
   verifying?: { id: string; title: string; round?: string; shipped_at?: string | null; verify_due?: string | null; reason: string }[]
   /** The line's verifications (kind verification), written while planning, each with its check as the ledger computes it. */
@@ -645,6 +653,11 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     items => stagesOf(items as LedgerEntry[], measureOf, hasKey, release.lineage, { served: 0, total: 0 }), now,
     id => { const e = entryOf.get(id); return e ? aheadText(e, lineTasks, tasks?.ok === true) : null })
   const donePair = /(\d+) of (\d+)/.exec(bar.percentOf ?? '')
+  // The Backlog and the scorecard are the whole line's, whatever round or goal the page shows: read from the line, not the cut.
+  const openById = new Map((read.data.items ?? []).map(e => [e.id, e]))
+  const backlogIds = read.data.backlog ? read.data.backlog.ids ?? [] : null
+  const backlog = backlogIds ? { count: read.data.backlog?.count ?? backlogIds.length, items: backlogIds.flatMap(id => { const e = openById.get(id); return e ? [planItem(e)] : [] }), unread: backlogIds.filter(id => !openById.has(id)).map(short) } : null
+  const scorecard = Array.isArray(read.data.scorecard) ? read.data.scorecard.map(r => ({ ...r, id: short(r.id) })) : null
   const standardList = (l.standards ?? []).map(s => ({ id: short(s.id), title: s.title, text: s.reading?.reason ?? 'no reading', status: s.reading?.status ?? null }))
   const doneTotal = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
   // What the page counts, in words, on every view of a line with rounds.
@@ -917,7 +930,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, verifications: Array.isArray(read.data.verifications) ? read.data.verifications.map(x => ({ id: x.id.startsWith(`${line}/`) ? x.id.slice(line.length + 1) : x.id, title: x.title, verifies: (x.verifies ?? []).map(short), how: x.how ?? null, after: x.after ?? null, verifier: x.check?.verifier ?? x.owner ?? null, state: x.check?.state ?? null, due: x.check?.due ?? null, shortOf: (x.check?.short_of ?? []).map(short), waitingOn: (x.check?.waiting_on_delivery ?? []).map(short), implicit: !!x.implicit })) : null, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, verifying, observations, waits, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
+    plan: { kind: 'line', part, line, lastWrite, verifications: Array.isArray(read.data.verifications) ? read.data.verifications.map(x => ({ id: x.id.startsWith(`${line}/`) ? x.id.slice(line.length + 1) : x.id, title: x.title, verifies: (x.verifies ?? []).map(short), how: x.how ?? null, after: x.after ?? null, verifier: x.check?.verifier ?? x.owner ?? null, state: x.check?.state ?? null, due: x.check?.due ?? null, shortOf: (x.check?.short_of ?? []).map(short), waitingOn: (x.check?.waiting_on_delivery ?? []).map(short), implicit: !!x.implicit })) : null, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, verifying, observations, waits, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems, backlog, scorecard },
     notes: sections.flatMap(s => s.notes),
   }
 }

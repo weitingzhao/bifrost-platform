@@ -19,6 +19,7 @@ import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, delivery
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
   'plan-depends', 'plan-debt', 'plan-note', 'plan-needs-you', 'plan-unanswered', 'plan-decisions', 'plan-goals', 'plan-verify',
+  'plan-backlog', 'plan-scorecard',
 )
 export type PlanCardId = (typeof PLAN_CARD_BLOCKS)[number]
 
@@ -42,6 +43,8 @@ export const FULL_FORM: Record<PlanCardId, PlanSectionId[]> = {
   'plan-decisions': ['decisions'],
   'plan-goals': ['goal'],
   'plan-verify': ['verifying'],
+  'plan-backlog': ['in-progress', 'not-started'],
+  'plan-scorecard': ['goal'],
 }
 
 /** The audit's verdict words (audit.conclusion/v1) as a goal's group and word on the board (8-4-cadence/I8 (5)). */
@@ -786,6 +789,64 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         state: v.goals.length ? 'clear' : 'unmeasured',
         ...(v.goals.length ? { table: { columns: ['Goal', 'Audit', 'When'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
         owed: ['round set in'],
+      })
+    },
+    // The line's Backlog (8-4-cadence/I1, mockup v4): its open items in no round, not delivered, not dropped, as the
+    // ledger serves them (5-approvals/I41); the page counts nothing of its own. The ones that wait on someone first,
+    // the Owner's in red; then the ones ready to pull into a round.
+    'plan-backlog': () => {
+      const b = v.backlog
+      if (!b) return card('plan-backlog', { size: 's', scope: 'whole line', main: { value: '–', unit: '' }, say: 'the ledger serves no Backlog for this line', chart: null, state: 'unmeasured' })
+      const rowOf = (i: PlanItem, mark: CardState): BoardRow => ({ id: `backlog-${i.id}`, cells: [
+        { text: `${i.id} ${i.title}`, title: i.where ?? i.title, wrap: true },
+        i.blocked ? { text: `waits on ${clip(i.waitingOn ?? i.blocked, 60)}`, mark, wrap: true, title: i.blockedSub ?? i.blocked } : { text: i.state, muted: true, title: i.stateWhy ?? undefined },
+        { text: i.changed ?? '–', ...(i.changed ? {} : { muted: true }), title: i.changedTitle ?? undefined },
+      ] })
+      const groups: BoardGroup[] = [
+        { id: 'you', label: 'Waits on you', mark: 'you', rows: b.items.filter(i => i.blocked && i.red).map(i => rowOf(i, 'you')) },
+        { id: 'waiting', label: 'Waits on someone', mark: 'waiting', rows: b.items.filter(i => i.blocked && !i.red).map(i => rowOf(i, 'waiting')) },
+        { id: 'ready', label: 'Ready to pull', mark: 'todo', rows: b.items.filter(i => !i.blocked).map(i => rowOf(i, 'todo')) },
+      ]
+      const [you, waiting, ready] = groups.map(g => g.rows.length)
+      return card('plan-backlog', {
+        size: b.count ? 'hero' : 's', scope: 'whole line',
+        main: { value: String(b.count), unit: 'in Backlog', tone: you ? 'you' : b.count ? 'todo' : 'done' },
+        say: b.count ? `${ready} ready to pull · ${waiting + you} wait on someone${you ? ` (${you} on you)` : ''}` : 'every open item is in a round',
+        ...boardChart(groups),
+        // Unmeasured only when the Backlog is not served (it folds the card); an id the items read lacks is owed, not hidden.
+        state: b.unread.length ? 'watch' : 'clear',
+        ...(b.count ? { table: { columns: ['Item', 'State', 'Changed'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
+        ...(b.unread.length ? { owed: [`${b.unread.length} not among the open items read (${b.unread.slice(0, 3).join(', ')})`] } : {}),
+      })
+    },
+    // The line's scorecard (8-4-cadence/I1, mockup v4): one row per standard, apart from its rounds, its score against
+    // the target from a reading, the audit or the line's own word, and met as the ledger judges it (ScoreRow.met); the
+    // page compares nothing itself. Words are closeWords' (met, not met, no number yet); met folds.
+    'plan-scorecard': () => {
+      const rows = v.scorecard
+      if (!rows) return card('plan-scorecard', { size: 's', scope: 'whole line', main: { value: '–', unit: '' }, say: 'the ledger serves no scorecard for this line', chart: null, state: 'unmeasured' })
+      const SOURCE: Record<string, string> = { reading: 'reading', audit: 'audit', self: "line's word" }
+      const num = (n: number | null | undefined, unit?: string) => (n == null ? '–' : `${n}${unit ? ` ${unit}` : ''}`)
+      const rowOf = (r: (typeof rows)[number], mark: CardState | null): BoardRow => ({ id: `score-${r.id}`, cells: [
+        { text: `${r.id} ${r.title}`, title: r.title, wrap: true },
+        r.score == null ? { text: r.target == null ? 'no target' : `– of ${num(r.target, r.unit)}`, muted: true }
+          : { text: `${num(r.score, r.unit)}${r.target != null ? ` of ${num(r.target, r.unit)}` : ''}`, ...(mark ? { mark } : {}), title: `${r.better ? `${r.better} is better` : ''}${r.previous != null ? ` · previous ${num(r.previous, r.unit)}` : ''}${r.at ? ` · ${TIME_CT.format(new Date(r.at))} CT` : ''}` },
+        { text: SOURCE[r.source] ?? r.source, muted: true },
+      ] })
+      const groups: BoardGroup[] = [
+        { id: 'not-met', label: 'Not met', mark: 'you', rows: rows.filter(r => r.met === false).map(r => rowOf(r, 'you')) },
+        { id: 'no-number', label: 'No number yet', mark: 'todo', rows: rows.filter(r => r.met == null).map(r => rowOf(r, null)) },
+        { id: 'met', label: 'Met', mark: 'done', fold: true, rows: rows.filter(r => r.met === true).map(r => rowOf(r, 'done')) },
+      ]
+      const [miss, none, met] = groups.map(g => g.rows.length)
+      return card('plan-scorecard', {
+        size: rows.length ? 'hero' : 's', scope: 'whole line',
+        main: { value: String(met), unit: `of ${rows.length} met`, tone: miss ? 'you' : none ? 'todo' : 'done' },
+        say: rows.length ? `${miss} not met · ${none} no number yet · ${met} met` : 'the line has written no standards',
+        ...boardChart(groups),
+        // A row with no number yet is that row's state, not the card's: unmeasured would fold the whole scorecard away.
+        state: miss ? 'watch' : 'clear',
+        ...(rows.length ? { table: { columns: ['Standard', 'Score', 'From'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
       })
     },
     // The line's verifications, a block of their own beside Delivered (Owner 12-06): written while planning, concrete

@@ -68,6 +68,43 @@ describe('plan cards', () => {
     expect(rows.find(r => r.id === 'goal-G3')!.under).toBe('g-met')
   })
 
+  // 8-4-cadence/I1 (mockup v4): the Backlog card lists the ledger's backlog ids as served (5-approvals/I41), waiting
+  // ones first; an id the line's open items do not hold reads unmeasured, never counted away.
+  it("draws the ledger's Backlog, the ones waiting on someone first", () => {
+    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, backlog: { count: 3, ids: ['5-approvals/I5', '5-approvals/I9', '5-approvals/I99'] } } }, at)
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const c = planCards(b.plan, ['plan-backlog'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    expect(c.main).toMatchObject({ value: '3', unit: 'in Backlog' })
+    expect(c.say).toBe('1 ready to pull · 1 wait on someone')
+    expect(c.state).toBe('watch')
+    expect(c.owed).toEqual(['1 not among the open items read (I99)'])
+    const rows = c.table!.rows
+    expect(rows.filter(r => r.group).map(r => r.group!.text)).toEqual(['Waits on someone · 1', 'Ready to pull · 1'])
+    expect(rows.find(r => r.id === 'backlog-I9')!.cells[1]!.text).toMatch(/^waits on /)
+    const none = linePlanBlock('5-approvals', { ok: true, data: ledger }, at)
+    if (none.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(planCards(none.plan, ['plan-backlog'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!.state).toBe('unmeasured')
+  })
+  // 8-4-cadence/I1 (mockup v4): the scorecard takes met from the ledger (ScoreRow.met, m_01M97XT3WJ), never compares
+  // score and target itself; not met first, no number next, met folded.
+  it("draws the ledger's scorecard with met as the ledger judges it", () => {
+    const scorecard = [
+      { id: '5-approvals/S1', title: 'median wait', score: 30, previous: 45, source: 'reading', target: 20, better: 'lower', unit: 'min', at: '2026-12-05T05:00:00Z', met: false },
+      { id: '5-approvals/S2', title: 'cards on phone', score: 1, source: 'audit', target: 1, met: true },
+      { id: '5-approvals/S3', title: 'by hand', score: null, source: 'self', target: null, met: null },
+    ]
+    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, scorecard } }, at)
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const c = planCards(b.plan, ['plan-scorecard'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    expect(c.main).toMatchObject({ value: '1', unit: 'of 3 met', tone: 'you' })
+    expect(c.say).toBe('1 not met · 1 no number yet · 1 met')
+    expect(c.state).toBe('watch')
+    const rows = c.table!.rows
+    expect(rows.find(r => r.id === 'score-S1')!.cells.slice(1)).toMatchObject([{ text: '30 min of 20 min', mark: 'you' }, { text: 'reading' }])
+    expect(rows.find(r => r.id === 'score-S3')!.cells[1]).toMatchObject({ text: 'no target', muted: true })
+    expect(rows.find(r => r.id === 'score-S2')!.under).toBe('g-met')
+  })
+
   it('registers every card block with its summary form, and the preset plan as a run of them', () => {
     for (const id of PLAN_CARD_BLOCKS) {
       const b = UI_BLOCKS.find(x => x.id === id)
@@ -229,10 +266,12 @@ describe('plan card addresses', () => {
   // order; task m_01M963PTXW took Owed off it (Delivered's verify link opens the owed page). The blocks it dropped stay
   // registered and open on their own with b=.
   // Owner 12-06: the plan page is the Board, with Verify and Goals as widgets of their own beside Delivered.
-  it('runs the Board preset as six widgets, and keeps the dropped blocks registered', () => {
+  // 8-4-cadence/I1 (mockup v4, 12-08): the ledger has no goal layer (5-approvals/I41), so Goals gives its place to the
+  // Backlog and the scorecard; plan-goals stays registered.
+  it('runs the Board preset as seven widgets, and keeps the dropped blocks registered', () => {
     expect(UI_PRESETS.find(p => p.id === 'plan')!.name).toBe('Board')
-    expect(UI_PRESETS.find(p => p.id === 'plan')!.blocks).toEqual(['plan-conclusion', 'plan-push-today', 'plan-verify', 'plan-goals', 'plan-needs-you', 'plan-note'])
-    for (const id of ['plan-verifying', 'plan-items', 'plan-idle', 'plan-rhythm', 'plan-happening', 'plan-decisions', 'plan-handed-out', 'plan-depends', 'plan-debt']) expect(UI_BLOCKS.some(x => x.id === id), id).toBe(true)
+    expect(UI_PRESETS.find(p => p.id === 'plan')!.blocks).toEqual(['plan-conclusion', 'plan-push-today', 'plan-verify', 'plan-backlog', 'plan-scorecard', 'plan-needs-you', 'plan-note'])
+    for (const id of ['plan-goals', 'plan-verifying', 'plan-items', 'plan-idle', 'plan-rhythm', 'plan-happening', 'plan-decisions', 'plan-handed-out', 'plan-depends', 'plan-debt']) expect(UI_BLOCKS.some(x => x.id === id), id).toBe(true)
   })
   it('works out the cards from the built blocks, the items cut to one group with group=', () => {
     const { b } = view()
