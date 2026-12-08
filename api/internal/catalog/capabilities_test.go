@@ -91,6 +91,21 @@ func TestCapabilitiesByLine(t *testing.T) {
 		t.Fatalf("no_route with a tool outside tools.json: %+v", nr)
 	}
 	delete(in.Live, "outside_tool")
+	// A tool whose contract names a route tools.json lacks: the generator did
+	// not read it, so it is route_unread, not no_route.
+	if !slices.Equal(g.RouteUnread.Names, []string{}) || !g.RouteUnread.Measured {
+		t.Fatalf("route_unread with no contract route: %+v", g.RouteUnread)
+	}
+	for i := range in.Domains {
+		for j := range in.Domains[i].Contracts.Commands {
+			if in.Domains[i].Contracts.Commands[j].Name == "list_questions" {
+				in.Domains[i].Contracts.Commands[j].Routes = []string{"/api/v1/questions"}
+			}
+		}
+	}
+	if g2 := buildCapabilities(in, time.Unix(0, 0)).Gaps; len(g2.NoRoute.Names) != 0 || !slices.Equal(g2.RouteUnread.Names, []string{"list_questions"}) {
+		t.Fatalf("route_unread: %+v %+v", g2.NoRoute, g2.RouteUnread)
+	}
 	if lg := m.Gaps.ClaimedAbsent; !slices.Equal(lg.Tools.Names, []string{"bus_states"}) || lg.Tools.Count != 1 || lg.Routes.Measured {
 		t.Fatalf("line gaps: %+v", lg)
 	}

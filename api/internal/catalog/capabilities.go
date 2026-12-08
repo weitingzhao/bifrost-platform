@@ -245,8 +245,13 @@ type CapGaps struct {
 	Unclaimed CapGapPair `json:"unclaimed"`
 	// ClaimedAbsent is in a contract and not in the code.
 	ClaimedAbsent CapGapPair `json:"claimed_absent"`
-	// NoRoute is the live MCP tools whose tools.json entry names no route.
+	// NoRoute is the live MCP tools whose tools.json entry names no route
+	// and whose contract names none either.
 	NoRoute CapNames `json:"no_route"`
+	// RouteUnread is the live MCP tools whose tools.json entry names no
+	// route though their contract does: routes the tools.json generator did
+	// not read from the tool's code (a shared helper), not tools without one.
+	RouteUnread CapNames `json:"route_unread"`
 }
 
 type CapGapPair struct {
@@ -809,9 +814,11 @@ func (c *Capabilities) gaps(in capInputs, contractTools map[string]bool, routeOf
 	c.Gaps.ClaimedAbsent.Routes = CapNames{Names: []string{}, Note: routesAbsentNote}
 	c.Gaps.ClaimedAbsent.Tools = CapNames{Names: []string{}}
 	c.Gaps.NoRoute = CapNames{Names: []string{}}
+	c.Gaps.RouteUnread = CapNames{Names: []string{}}
 	if in.Live == nil {
 		c.Gaps.ClaimedAbsent.Tools.Note = "no scan has kept the MCP servers' tools yet"
 		c.Gaps.NoRoute.Note = "no scan has kept the MCP servers' tools yet"
+		c.Gaps.RouteUnread.Note = c.Gaps.NoRoute.Note
 	} else {
 		c.Gaps.ClaimedAbsent.Tools.Measured = true
 		for name := range contractTools {
@@ -824,8 +831,18 @@ func (c *Capabilities) gaps(in capInputs, contractTools map[string]bool, routeOf
 		c.Gaps.ClaimedAbsent.Tools.Note = "contract mcp_tool names no MCP server registers"
 		if in.Tools == nil {
 			c.Gaps.NoRoute.Note = "no scan has kept main's tools.json yet"
+			c.Gaps.RouteUnread.Note = c.Gaps.NoRoute.Note
 		} else {
 			c.Gaps.NoRoute.Measured = true
+			c.Gaps.RouteUnread.Measured = true
+			contractRouted := map[string]bool{}
+			for _, d := range in.Domains {
+				for _, cmd := range d.Contracts.Commands {
+					if cmd.Kind == "mcp_tool" && len(cmd.Routes) > 0 {
+						contractRouted[cmd.Name] = true
+					}
+				}
+			}
 			inFile := map[string]bool{}
 			for _, t := range in.Tools.Tools {
 				inFile[t.Name] = true
@@ -833,13 +850,20 @@ func (c *Capabilities) gaps(in capInputs, contractTools map[string]bool, routeOf
 			for name := range in.Live {
 				// A tool tools.json has no entry for (a server outside it,
 				// naming_outside) has a route nobody read, not none.
-				if inFile[name] && routeOf[name] == "" {
+				switch {
+				case !inFile[name] || routeOf[name] != "":
+				case contractRouted[name]:
+					c.Gaps.RouteUnread.Names = append(c.Gaps.RouteUnread.Names, name)
+				default:
 					c.Gaps.NoRoute.Names = append(c.Gaps.NoRoute.Names, name)
 				}
 			}
 			sort.Strings(c.Gaps.NoRoute.Names)
 			c.Gaps.NoRoute.Count = len(c.Gaps.NoRoute.Names)
-			c.Gaps.NoRoute.Note = "live MCP tools whose tools.json entry names no route; tools of servers tools.json does not cover (naming_outside) are left out"
+			c.Gaps.NoRoute.Note = "live MCP tools whose tools.json entry names no route and whose contract names none; tools of servers tools.json does not cover (naming_outside) are left out"
+			sort.Strings(c.Gaps.RouteUnread.Names)
+			c.Gaps.RouteUnread.Count = len(c.Gaps.RouteUnread.Names)
+			c.Gaps.RouteUnread.Note = "live MCP tools whose contract names a route that their tools.json entry lacks: the generator did not read it"
 		}
 	}
 	for i := range c.Lines {
