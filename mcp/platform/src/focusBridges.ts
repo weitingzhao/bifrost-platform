@@ -88,7 +88,7 @@ export function focusAllowList(focus: string): Set<string> | null {
   const list = FOCUS_TOOLS[focus]
   if (!list) {
     throw new Error(
-      `unknown MCP_BRIDGE_FOCUS "${focus}" (expected one of: ${[...SUPPORTED_FOCUS, 'prometheus'].join(', ')}, or empty for the full server)`,
+      `unknown MCP_BRIDGE_FOCUS "${focus}" (expected one of: ${[...SUPPORTED_FOCUS, 'prometheus', 'local', 'approve'].join(', ')}, or empty for the full server)`,
     )
   }
   return new Set<string>([...ALWAYS, ...list])

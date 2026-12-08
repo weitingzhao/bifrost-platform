@@ -487,7 +487,7 @@ export function proxyTo(up: Upstream, req: IncomingMessage, res: ServerResponse)
 
 /**
  * Shared mode (MCP_SUPERVISOR_HTTP=<port>): one supervisor per .mcp.json entry for every session on the machine,
- * kept up by launchd (scripts/shared-mcp.py), in place of one stdio supervisor per session. It listens on
+ * kept up by launchd (shared/launchd.py), in place of one stdio supervisor per session. It listens on
  * 127.0.0.1:<port>, proxies to a child that serves MCP over HTTP on a Unix socket (index.ts MCP_HTTP,
  * httpServe.ts), and moves to new MCP code the same way the stdio mode does: the new child is started, new
  * requests go to it, and the old one is stopped once its last call ended (at most RETIRE_MAX_MS). Clients keep
