@@ -22,7 +22,7 @@ import { interfaceLine } from './capabilityBlocks'
 export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'station-law-text')
 export type StationBlockId = (typeof STATION_BLOCKS)[number]
 /** The services blocks the station's page shows in their summary form. */
-export const STATION_SERVICE_CARDS = ['services', 'services-current', 'services-reach', 'services-guard', 'services-gaps'] as const
+export const STATION_SERVICE_CARDS = ['services', 'services-current', 'services-reach', 'services-guard', 'services-gaps', 'services-tools', 'services-skills', 'services-hooks', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines'] as const
 export type StationCardId = StationBlockId | (typeof STATION_SERVICE_CARDS)[number]
 export const STATION_CARD_BLOCKS: readonly StationCardId[] = [...STATION_BLOCKS, ...STATION_SERVICE_CARDS]
 
@@ -573,7 +573,101 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
       zero: m.total === 0,
     })
   }
+  if ((KIND_CARDS as readonly string[]).includes(b.id)) return kindCard(b as Block & { id: KindCardId }, spec, c)
   return null
+}
+
+// ---- the kind blocks' cards (Brief spec v1.3 §1a, part C): each worked out from the table its block built, so card,
+// table and text face say one count; a block that read nothing says why and is unmeasured, never 0 (LAW-8).
+
+const KIND_CARDS = ['services-tools', 'services-skills', 'services-hooks', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines'] as const
+type KindCardId = (typeof KIND_CARDS)[number]
+
+/** A count cell's number; null for a dash, a share or "not measured". */
+const countOf = (x: Cell | undefined): number | null => (x && /^\d+$/.test(x.text) ? Number(x.text) : null)
+const sumCol = (rows: Cell[][], i: number): number => rows.reduce((a, r) => a + (countOf(r[i]) ?? 0), 0)
+const unread = (x: Cell | undefined): boolean => !!x && x.tone === 'muted' && x.text === 'not measured'
+
+function kindCard(b: Block & { id: KindCardId }, spec: BriefSpec, c: StationCtx): CardSummary {
+  const id = b.id
+  const scope = `every agent · ${spec.days} d`
+  const one = (rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say'>) => base(id, c, { size: 's', scope, ...rest })
+  if (!b.rows.length) {
+    const why = b.empty ?? 'nothing read'
+    // "no X in the window" is a measured zero; anything not read or not measured is not.
+    return /not (read|measured)/.test(why) ? one({ main: { value: '–', unit: '' }, say: why, state: 'unmeasured' }) : one({ main: { value: '0', unit: '' }, say: why, zero: true })
+  }
+  const href = c.href(id)
+  if (id === 'services-tools') {
+    const named = b.rows.filter(r => r.length > 1)
+    if (named.some(r => unread(r[1]))) return one({ main: { value: '–', unit: '' }, say: b.notes?.[0] ?? 'calls not measured', state: 'unmeasured' })
+    const idle = b.rows.find(r => r.length === 1)
+    const idleN = idle ? Number(idle[0]!.text.split(' ')[0]) || 0 : 0
+    return one({
+      main: { value: String(sumCol(named, 1)), unit: 'MCP calls' },
+      say: `${named.length} of ${named.length + idleN} tools called; most: ${named.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
+      exceptions: idle ? [{ key: 'idle', text: `${idleN} tools not called`, aside: '', title: idle[0]!.sub ?? '', href }] : [],
+    })
+  }
+  if (id === 'services-skills') {
+    const runsRead = !b.rows.some(r => unread(r[1]))
+    const notRun = b.rows.filter(r => countOf(r[1]) === 0)
+    return one({
+      main: { value: String(b.rows.length), unit: 'skills' },
+      say: runsRead ? `${sumCol(b.rows, 1)} runs, ${b.rows.length - notRun.length} skills run` : 'runs not measured',
+      exceptions: runsRead && notRun.length ? [{ key: 'idle', text: `${notRun.length} not run`, aside: '', title: notRun.map(r => r[0]!.text).join(', '), href }] : [],
+      ...(runsRead ? {} : { notMeasured: ['runs per skill'] }),
+    })
+  }
+  if (id === 'services-hooks') {
+    const hosts = Math.max(...b.rows.map(r => countOf(r[1]) ?? 0))
+    return one({ main: { value: String(b.rows.length), unit: 'hooks' }, say: `reported by up to ${hosts} host${hosts === 1 ? '' : 's'}`, notMeasured: ['runs per hook'] })
+  }
+  if (id === 'services-can') {
+    const how = (t: string) => b.rows.filter(r => r[1]?.text === t).length
+    const yours = b.rows.filter(r => r[2]?.text === 'yours').length
+    return one({
+      main: { value: `${how('direct')}/${b.rows.length}`, unit: 'run at once' },
+      say: `${how('card')} become a card · ${how('Owner card')} an Owner card${yours ? ` · ${yours} yours` : ''}`,
+    })
+  }
+  if (id === 'services-actions') {
+    const tiers = new Map<string, number>()
+    for (const r of b.rows) tiers.set(r[1]?.text ?? '?', (tiers.get(r[1]?.text ?? '?') ?? 0) + 1)
+    const uses = b.columns.includes('Uses')
+    return one({
+      main: { value: String(b.rows.length), unit: 'platform actions' },
+      say: [...tiers].sort().map(([t, n]) => `${t} ${n}`).join(' · '),
+      ...(uses ? { side: [`${sumCol(b.rows, 3)} records this window`] } : { notMeasured: ['uses per action'] }),
+    })
+  }
+  if (id === 'services-outcomes') {
+    const done = sumCol(b.rows, 1), failed = sumCol(b.rows, 2), refused = sumCol(b.rows, 3)
+    const parts: ChartPart[] = [
+      { key: 'done', label: 'done', value: done, title: `${done} done` },
+      ...(failed ? [{ key: 'you' as const, label: 'failed', value: failed, title: `${failed} failed` }] : []),
+      ...(refused ? [{ key: 'idle' as const, label: 'refused', value: refused, title: `${refused} refused` }] : []),
+    ]
+    return one({
+      main: { value: String(done + failed + refused), unit: 'action records' },
+      say: `${done} done · ${failed} failed · ${refused} refused`,
+      chart: { kind: 'segments', parts },
+      exceptions: b.rows.filter(r => (countOf(r[2]) ?? 0) > 0).slice(0, 3).map(r => ({ key: 'you' as const, text: `${r[0]!.text}: ${r[2]!.text} failed`, aside: '', href })),
+    })
+  }
+  if (id === 'services-users') {
+    return one({
+      main: { value: String(sumCol(b.rows, 2)), unit: 'MCP calls' },
+      say: b.rows.filter(r => (countOf(r[2]) ?? 0) > 0).map(r => `${r[0]!.text} ${r[3]!.text}`).join(' · '),
+    })
+  }
+  // services-lines
+  const unknown = b.rows.find(r => r[0]?.text === 'unknown')
+  return one({
+    main: { value: String(sumCol(b.rows, 1)), unit: 'MCP calls' },
+    say: `${b.rows.length} lines; most: ${b.rows.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
+    exceptions: unknown ? [{ key: 'idle', text: `no seat: ${unknown[1]!.text} calls`, aside: 'sessions that sit no seat', href }] : [],
+  })
 }
 
 /** Each kind's own block, where its row in the services card goes. */

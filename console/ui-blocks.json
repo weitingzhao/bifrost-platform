@@ -1440,6 +1440,28 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "services listed for agents: MCP tools, skills, hooks and platform actions together",
+        "say": "how many of each kind",
+        "state": "watch when most of a kind went unused in the window; unmeasured when no list was read",
+        "exceptions": "the kinds most of whose items nobody used",
+        "reads": [
+          "/api/v1/actions",
+          "/api/v1/agent/hosts/hooks",
+          "/api/v1/agent/sessions/manifests",
+          "/api/v1/catalog/seats",
+          "/api/v1/catalog/services-manifest",
+          "/api/v1/mcp/overview",
+          "/api/v1/mcp/tools",
+          "/api/v1/readings/evaluation?name=agent_actions",
+          "/api/v1/readings/evaluation?name=agent_actions_by_action",
+          "/api/v1/readings/evaluation?name=guard_blocks",
+          "/api/v1/readings/evaluation?name=mcp_tool_calls",
+          "/api/v1/readings/evaluation?name=skill_calls"
+        ],
+        "chart": "none; a table of the kinds: listed, in use, uses, before",
+        "size": "hero"
       }
     },
     {
@@ -1548,7 +1570,23 @@
       },
       "views": [
         "share"
-      ]
+      ],
+      "summary": {
+        "main": "MCP tool calls in the window",
+        "say": "how many tools were called, of the catalog, and the three most called",
+        "state": "watch when some tool was not called; unmeasured when calls were not measured",
+        "exceptions": "the tools not called, named on hover",
+        "reads": [
+          "/api/v1/mcp/tools",
+          "/api/v1/readings/evaluation?name=mcp_tool_calls",
+          "/api/v1/readings/evaluation?name=mcp_tool_duration_p50",
+          "/api/v1/readings/evaluation?name=mcp_tool_failure_ratio",
+          "/api/v1/readings/evaluation?name=mcp_tool_last_called",
+          "/api/v1/readings/evaluation?name=mcp_tool_response_bytes"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     },
     {
       "id": "services-skills",
@@ -1570,6 +1608,18 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "skills the hosts report or ran",
+        "say": "runs in the window and how many skills ran",
+        "state": "watch when a skill was not run; runs not measured said under it",
+        "exceptions": "the skills not run, named on hover",
+        "reads": [
+          "/api/v1/agent/hosts/hooks",
+          "/api/v1/readings/evaluation?name=skill_calls"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -1591,6 +1641,17 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "hooks the hosts report",
+        "say": "on how many hosts at most",
+        "state": "clear; runs per hook not measured, said under it",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agent/hosts/hooks"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -1647,6 +1708,17 @@
       "params": {
         "days": 7,
         "domain": "yours"
+      },
+      "summary": {
+        "main": "actions that run at once (tier B), of all in the catalog",
+        "say": "how many become a card, how many an Owner card, how many are the domain's own",
+        "state": "clear; unmeasured when the catalog was not read",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/actions"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -1673,7 +1745,19 @@
       },
       "views": [
         "share"
-      ]
+      ],
+      "summary": {
+        "main": "platform actions in the catalog",
+        "say": "how many at each tier",
+        "state": "clear; uses per action not measured said under it",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/actions",
+          "/api/v1/readings/evaluation?name=agent_actions_by_action"
+        ],
+        "chart": "none; records this window beside the number",
+        "size": "s"
+      }
     },
     {
       "id": "services-outcomes",
@@ -1695,6 +1779,17 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "action records in the window",
+        "say": "done, failed, refused",
+        "state": "watch when an action failed; 0 when none was recorded",
+        "exceptions": "the laws with failed actions, three most",
+        "reads": [
+          "/api/v1/readings/evaluation?name=agent_actions"
+        ],
+        "chart": "segments: done, failed, refused; a zero part not drawn",
+        "size": "s"
       }
     },
     {
@@ -1719,7 +1814,18 @@
       },
       "views": [
         "share"
-      ]
+      ],
+      "summary": {
+        "main": "MCP tool calls in the window",
+        "say": "each harness's share of the calls",
+        "state": "clear; unmeasured when calls were not measured",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/readings/evaluation?name=mcp_tool_calls"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     },
     {
       "id": "services-lines",
@@ -1742,6 +1848,19 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "MCP tool calls by line in the window",
+        "say": "how many lines called, the three that called most",
+        "state": "watch when sessions that sit no seat called; unmeasured when mcp_line_calls was not read",
+        "exceptions": "calls by sessions that sit no seat",
+        "reads": [
+          "/api/v1/readings/evaluation?name=mcp_line_calls",
+          "/api/v1/readings/evaluation?name=mcp_line_response_bytes",
+          "/api/v1/readings/evaluation?name=mcp_line_duration_seconds"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {

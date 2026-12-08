@@ -20,12 +20,12 @@ describe('b=<id>@<family>', () => {
     expect([spec.cards, spec.drawIn, spec.ignored]).toEqual([['map-off-map'], undefined, 1])
   })
   it('opens a block with no summary form as its default S face, or its table at XL', () => {
-    const s = parseBriefHash('#brief?b=services-users@S')
-    expect([s.cards, s.cardOnly, s.blocks]).toEqual([['services-users'], ['services-users'], ['services-users']])
-    const block: Block = { id: 'services-users', title: 'Who calls the MCP tools', columns: ['Harness'], rows: [[{ text: 'codex' }]], source: '' }
-    expect(briefCards(s, [block])?.cards.map(c => [c.id, c.family])).toEqual([['services-users', 'S']])
-    const xl = parseBriefHash('#brief?b=services-users@XL')
-    expect([xl.cards, xl.blocks]).toEqual([null, ['services-users']])
+    const s = parseBriefHash('#brief?b=brief-use@S')
+    expect([s.cards, s.cardOnly, s.blocks]).toEqual([['brief-use'], ['brief-use'], ['brief-use']])
+    const block: Block = { id: 'brief-use', title: 'How much the brief is used, by block and face', columns: ['Block'], rows: [[{ text: 'ci-runs' }]], source: '' }
+    expect(briefCards(s, [block])?.cards.map(c => [c.id, c.family])).toEqual([['brief-use', 'S']])
+    const xl = parseBriefHash('#brief?b=brief-use@XL')
+    expect([xl.cards, xl.blocks]).toEqual([null, ['brief-use']])
   })
   it('sets the named family on the card the block worked out', () => {
     const spec = parseBriefHash('#brief?b=compute-conclusion@L')
