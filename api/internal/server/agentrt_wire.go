@@ -859,7 +859,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				}
 				out := make(map[string]coordassembly.EvalLineVerify, len(rs))
 				for l, r := range rs {
-					out[l] = coordassembly.EvalLineVerify{ShippedVerifying: r.ItemsShippedVerifying, VerifyOverdue: r.ItemsVerifyOverdue}
+					out[l] = coordassembly.EvalLineVerify{ShippedVerifying: r.ItemsShippedVerifying, VerifyOverdue: r.ItemsVerifyOverdue, ItemsDelivered: r.ItemsDelivered}
 				}
 				// The buffers (5-approvals/I48): a failed read keeps the
 				// verify counts and leaves the day's buffers unmeasured.

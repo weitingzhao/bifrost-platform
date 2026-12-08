@@ -32,22 +32,7 @@ func (s ledgerSource) fixReadings(ctx context.Context, runs []eventlog.Row, w Wi
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
 			Note: "commits carry the Fixes trailer from " + fixesSince.Format(time.RFC3339) + "; this window starts earlier"}, false)}
 	}
-	commits := map[[2]string]bool{}
-	for _, r := range runs {
-		b := r.Body
-		if str(b, "pipeline") != landPipeline || str(b, "outcome") != "landed" {
-			continue
-		}
-		done, ok := instant(b, "completed_at")
-		if !ok || !in(done, w) {
-			continue
-		}
-		commit := str(b, "landed_commit")
-		if commit == "" {
-			commit = str(b, "revision")
-		}
-		commits[[2]string{str(b, "repo"), commit}] = true
-	}
+	commits := landedCommits(runs, w)
 	tr, unread := trailersOf(ctx, s.read, commits)
 	by := map[string]int{}
 	var named []string
@@ -75,6 +60,28 @@ func (s ledgerSource) fixReadings(ctx context.Context, runs []eventlog.Row, w Wi
 			Samples: by[dom], Window: w, Definition: d, Note: note}, false))
 	}
 	return out
+}
+
+// landedCommits are the (repo, commit) pairs the landing pipeline landed in
+// w: post_release_fixes reads their trailers.
+func landedCommits(runs []eventlog.Row, w Window) map[[2]string]bool {
+	commits := map[[2]string]bool{}
+	for _, r := range runs {
+		b := r.Body
+		if str(b, "pipeline") != landPipeline || str(b, "outcome") != "landed" {
+			continue
+		}
+		done, ok := instant(b, "completed_at")
+		if !ok || !in(done, w) {
+			continue
+		}
+		commit := str(b, "landed_commit")
+		if commit == "" {
+			commit = str(b, "revision")
+		}
+		commits[[2]string{str(b, "repo"), commit}] = true
+	}
+	return commits
 }
 
 func sortedUnique(xs []string) []string {

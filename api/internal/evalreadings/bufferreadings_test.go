@@ -108,10 +108,14 @@ func TestLedgerVerifyBodyKeepsTheContract(t *testing.T) {
 	body := ledgerVerifyBody("2026-12-07", now, map[string]LineVerify{
 		"a": {ShippedVerifying: 1, Buffer: &LineBuffer{Overdue: 1, OverdueBy: map[string]int{"12-audit": 1},
 			Backlog: []BacklogItem{{ID: "a/I1", Class: "audit", Since: now.Add(-time.Hour)}}}},
-		"b": {VerifyOverdue: 2},
+		"b": {VerifyOverdue: 2, ItemsDelivered: 3},
 	})
 	if err := eventlog.CheckBody(LedgerVerifyType, body); err != nil {
 		t.Fatal(err)
+	}
+	// items_delivered (maturity_level's M1) rides inside lines, not on top.
+	if b, _ := body["lines"].(map[string]any)["b"].(map[string]any); b["items_delivered"] != 3 {
+		t.Fatalf("line b = %v", b)
 	}
 	if err := registry.Agree(LedgerVerifyType); err != nil {
 		t.Fatal(err)

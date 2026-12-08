@@ -14,18 +14,23 @@ import (
 // runs only the Gitea steps that make a reading it names.
 func TestRunsStep(t *testing.T) {
 	bg := context.Background()
-	for _, step := range []string{"wall_blocks", "line_ci", "lane", "fixes", "out_of_domain"} {
+	for _, step := range []string{"wall_blocks", "line_ci", "lane", "fixes", "maturity", "out_of_domain"} {
 		if !runsStep(bg, step) || !runsStep(withWanted(bg, nil), step) {
 			t.Fatalf("%s: a request naming nothing runs every step", step)
 		}
 	}
 	ci := withWanted(bg, map[string]bool{"ci_run_p50_seconds": true})
-	if got := skippedSteps(ci); got != "wall_blocks,line_ci,lane,fixes,out_of_domain" {
+	if got := skippedSteps(ci); got != "wall_blocks,line_ci,lane,fixes,maturity,out_of_domain" {
 		t.Fatalf("skipped = %q", got)
 	}
 	page := withWanted(bg, map[string]bool{"wall_blocks": true, "post_release_fixes": true, "line_rollbacks": true})
-	if got := skippedSteps(page); got != "line_ci,lane,out_of_domain" {
+	if got := skippedSteps(page); got != "line_ci,lane,maturity,out_of_domain" {
 		t.Fatalf("skipped = %q", got)
+	}
+	// maturity_level reads post_release_fixes, so it keeps that step too.
+	ml := withWanted(bg, map[string]bool{"maturity_level": true})
+	if !runsStep(ml, "maturity") || !runsStep(ml, "fixes") {
+		t.Fatal("maturity_level needs maturity and fixes")
 	}
 	// line_unknown_share is computed from line_ci_*, so it keeps that step.
 	if !runsStep(withWanted(bg, map[string]bool{"line_unknown_share": true}), "line_ci") {

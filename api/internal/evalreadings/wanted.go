@@ -15,7 +15,8 @@ import (
 // giteaSteps is each Gitea-reading step and the name prefixes of the
 // readings it makes (line_unknown_share is computed from line_ci_*;
 // wall_blocks of kind refusal come from another step, which always runs;
-// line_wall_blocks is summed from this step's wall_blocks).
+// line_wall_blocks is summed from this step's wall_blocks; maturity_level
+// reads post_release_fixes of the window and of each of its last 14 days).
 var giteaSteps = []struct {
 	step     string
 	prefixes []string
@@ -23,7 +24,8 @@ var giteaSteps = []struct {
 	{"wall_blocks", []string{"wall_blocks", "line_wall_blocks"}},
 	{"line_ci", []string{"line_ci_", "line_unknown_share"}},
 	{"lane", []string{"lane_"}},
-	{"fixes", []string{"post_release_fixes"}},
+	{"fixes", []string{"post_release_fixes", "maturity_level"}},
+	{"maturity", []string{"maturity_level"}},
 	{"out_of_domain", []string{"line_out_of_domain"}},
 }
 

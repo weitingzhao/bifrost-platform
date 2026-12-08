@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
@@ -49,6 +50,10 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.agentCommits, src.commitFiles, src.pathOwner, src.seatDomains = lk.Commits, lk.Files, lk.PathOwner, lk.SeatDomains
 	src.ledgerWaits = lk.LedgerWaits
 	src.auditors = lk.Auditors
+	src.actions = func(ctx context.Context, f actionrecord.Filter) ([]actionrecord.Record, bool, error) {
+		return actionrecord.List(ctx, db, f)
+	}
+	src.d10 = lk.D10
 	src.auditConclusions = func(who []string, to time.Time) ([]auditConclusionRow, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) ([]auditConclusionRow, error) { return readAuditConclusions(ctx, tx, who, to) })
 	}
@@ -120,6 +125,11 @@ type ledgerSource struct {
 	// is, and the conclusions they stored before an instant.
 	auditors         Auditors
 	auditConclusions func(who []string, to time.Time) ([]auditConclusionRow, error)
+	// actions reads the action records (action_rollback_declared_ratio) and
+	// d10 the D10 status, for maturity_level; nil leaves those conditions
+	// unmeasured.
+	actions actionLister
+	d10     D10Read
 }
 
 func (s ledgerSource) readings(w Window) ([]Reading, error) {
@@ -328,7 +338,16 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	t.mark("deploys")
-	return append(out, deploys...), nil
+	out = append(out, deploys...)
+	if runsStep(ctx, "maturity") {
+		maturity, err := s.maturityReadings(ctx, out, w)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, maturity...)
+	}
+	t.mark("maturity")
+	return out, nil
 }
 
 func str(b map[string]any, k string) string {

@@ -43,10 +43,13 @@ const (
 const ledgerVerifyEvery = 10 * time.Minute
 
 // LineVerify is one line's verify counts, as the ledger rollup has them,
-// and its buffers (nil: not read; the record then holds none).
+// its delivered items (ledger rollup ItemsDelivered, what GET /ledger/lines
+// reports as items_delivered; maturity_level's M1) and its buffers (nil: not
+// read; the record then holds none).
 type LineVerify struct {
 	ShippedVerifying int
 	VerifyOverdue    int
+	ItemsDelivered   int
 	Buffer           *LineBuffer
 }
 
@@ -108,7 +111,7 @@ func RecordLedgerVerifyDaily(ctx context.Context, db eventlog.DB, read LineVerif
 func ledgerVerifyBody(day string, now time.Time, counts map[string]LineVerify) map[string]any {
 	lines := map[string]any{}
 	for l, c := range counts {
-		line := map[string]any{"shipped_verifying": c.ShippedVerifying, "verify_overdue": c.VerifyOverdue}
+		line := map[string]any{"shipped_verifying": c.ShippedVerifying, "verify_overdue": c.VerifyOverdue, "items_delivered": c.ItemsDelivered}
 		if c.Buffer != nil {
 			line["buffer"] = c.Buffer.body()
 		}

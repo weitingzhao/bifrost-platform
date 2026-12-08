@@ -116,6 +116,12 @@ func (s *Server) mountCoordination(r chi.Router) {
 	}, time.Now)
 	lookups := coordassembly.EvalLookups{Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
 		Commits: agentCommits, Files: commitFiles, PathOwner: pathOwner, SeatDomains: seatDomains,
+		D10: func() (string, error) {
+			if s.cfg == nil {
+				return "", errors.New("no platform config")
+			}
+			return coordassembly.EvalReadD10(s.cfg.OpsContextPath)
+		},
 		LedgerWaits: func(ctx context.Context, at time.Time) (coordassembly.EvalLedgerWaitState, error) {
 			if s.agentRuntime == nil || s.agentRuntime.api == nil {
 				return coordassembly.EvalLedgerWaitState{}, errors.New("agent runtime not wired")
