@@ -1325,6 +1325,8 @@
         "commands": [
           {"kind": "mcp_tool", "name": "find_capability", "routes": ["/api/v1/agentrt/capability-misses"]},
           {"kind": "mcp_tool", "name": "request_work", "routes": ["/api/v1/agentrt/messages"]},
+          {"kind": "mcp_tool", "name": "register_external_work", "routes": ["/api/v1/agentrt/external-work"]},
+          {"kind": "mcp_tool", "name": "record_external_work_event", "routes": ["/api/v1/agentrt/external-work/{id}/events"]},
           {"kind": "script", "name": "precheck", "path": "bifrost-trade-infra:scripts/station/precheck.py", "use": "Agent, before pushing ready/: runs the landing checks on its own checkout and prints the push command"},
           {"kind": "script", "name": "howto", "path": "bifrost-trade-infra:scripts/station/howto.py", "use": "Agent, before a task: looks up the capability directory by task, or what a task needs"},
           {"kind": "script", "name": "pick", "path": "bifrost-trade-infra:scripts/station/pick.py", "use": "a dispatching seat: picks machine, account and hand-back thread by harness"},
