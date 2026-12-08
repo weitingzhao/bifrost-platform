@@ -1,19 +1,93 @@
 import type { ReactNode } from 'react'
-import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from 'react'
-import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
-import { clearSpan, fillRow, sevenRow } from './cardLayout'
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type CardChart, type CardSummary, type ChartPart, type Family, sizeOf } from './cardTypes'
+import { type Columns, type Place, columnsAt, familyOf, layout } from './cardLayout'
 import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
 import { MergeGraph } from './MergeGraph'
 
 /*
- * The card faces every block's summary form uses (plan-page-story step 3, card standard 1-7): one 6-column grid, four
- * sizes (hero 3×2, list 3×2, medium 2×1, small 1×1) and the All clear row; the same places on every card (name and
+ * The card faces every block's summary form uses (plan-page-story step 3, card standard 1-7; the widget standard,
+ * bifrost-ui VISUAL-LANGUAGE.md Widgets): the frame's grid (cardLayout: families S, M, L, XL at 6, 4 or 2 columns) and
+ * the All clear row; the same places on every card (name and
  * scope top left, time top right with › to the full form, the number under the name, the chart right or under, the
  * exceptions at the foot); colour only for state and only in marks, every mark with its word and a hover text. The
  * cards draw what the block worked out; they count nothing themselves.
  */
+
+/** Cards that open in place (open=): which are open, oldest first, and the click that opens or closes one. null: this
+ *  page's cards do not open (a board, or a card outside a page of cards). */
+export type CardOpening = { open: readonly string[]; toggle: (id: string) => void; detail: (id: string) => ReactNode }
+const Opening = createContext<CardOpening | null>(null)
+
+/** What a click inside a card means for itself: its links, buttons and folds keep theirs; a selection is not a click. */
+function ownClick(t: EventTarget | null, card: Element): boolean {
+  const el = t instanceof Element ? t.closest('a, button, summary, details, input, select, textarea, label') : null
+  return el != null && card.contains(el)
+}
+
+/** A card's props for opening in place: a click (or Enter, Space) anywhere but its own controls opens or closes its
+ *  detail under its row; the open one is marked (data-open). Nothing on a page whose cards do not open. */
+function useOpenable(id: string) {
+  const o = useContext(Opening)
+  if (!o) return {}
+  const on = o.open.includes(id)
+  return {
+    'data-openable': '', 'data-open': on ? '' : undefined, tabIndex: 0, 'aria-expanded': on, 'aria-controls': `card-detail-${id}`,
+    onClick: (e: MouseEvent<HTMLElement>) => {
+      // A link of the card into the brief (its number, its lines, its time) opens it here too: a click anywhere on the
+      // card does the same (map line 12-07: the off-map card's line jumped to b=map-off-map). Cmd/Ctrl/Shift keep the
+      // link's own page; leaving the brief stays a link.
+      const a = e.target instanceof Element ? e.target.closest('a') : null
+      if (a && e.currentTarget.contains(a) && (a.getAttribute('href') ?? '').startsWith('#brief') && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+        e.preventDefault()
+        o.toggle(id)
+        return
+      }
+      if (ownClick(e.target, e.currentTarget) || (window.getSelection?.()?.toString() ?? '') !== '') return
+      o.toggle(id)
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+      e.preventDefault()
+      o.toggle(id)
+    },
+  }
+}
+
+/** A card that holds more than its cells: marked data-over, so the frame draws its fade and "more ›" (a card never
+ *  grows to its content; the rest is the widget alone). Measured after each draw and when the card's size changes. */
+/** Rows a card may drop when they do not fit: its exceptions, its table rows, its groups, its lines. */
+const ROWS = '.card-ex > li, .card-table tbody > tr, .card-group, .card-lines > span, .card-graph-rows > li, .card-detail-body > *'
+
+/** The frame cuts what does not fit its family's cells: a row that does not fit whole is dropped whole (hidden, never
+ *  faded) and the card says "+N more" with the count (widget standard 0.122.0, rule 3); anything else that runs past
+ *  the foot still marks the card data-over. */
+function useOver(ref: { current: HTMLElement | null }) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const mark = () => {
+      const rows = [...el.querySelectorAll<HTMLElement>(ROWS)]
+      rows.forEach(r => r.removeAttribute('data-cut'))
+      const foot = el.getBoundingClientRect().bottom - 22
+      let cut = 0
+      for (const r of rows) {
+        const b = r.getBoundingClientRect()
+        if (b.height && b.bottom > foot) { r.setAttribute('data-cut', ''); cut++ }
+      }
+      if (cut) el.setAttribute('data-more', `+${cut} more`)
+      else el.removeAttribute('data-more')
+      el.toggleAttribute('data-over', !cut && el.scrollHeight > el.clientHeight + 2)
+    }
+    mark()
+    if (typeof ResizeObserver !== 'function') return
+    const ro = new ResizeObserver(mark)
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
+}
 
 const AT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })
 const timeOf = (at: string | null) => (at ? AT.format(new Date(at)) : '–')
@@ -77,7 +151,7 @@ function Exceptions({ c }: { c: CardSummary }) {
       {c.exceptions.map(e => (
         <li key={e.href + e.text} data-s={e.key}>
           <i className="card-dot" aria-hidden="true" />
-          <a href={e.href} title={`${e.text}${e.aside ? ` · ${e.aside}` : ''}`}>{e.text}</a>
+          <a href={e.href} title={e.title ?? `${e.text}${e.aside ? ` · ${e.aside}` : ''}`}>{e.text}</a>
           <em>{e.aside}</em>
         </li>
       ))}
@@ -193,7 +267,7 @@ function Days({ parts, w = 220, h = 46 }: { parts: Extract<CardChart, { kind: 'd
         const bh = p.value ? Math.max(3, (p.value / max) * (h - 14)) : 0
         const x = i * (bw + gap)
         return (
-          <g key={p.label} data-s="doing">
+          <g key={p.label} data-series="1">
             <title>{p.title}</title>
             <rect x={x} y={h - bh} width={bw} height={bh} rx={4} className="card-fill" />
             <rect x={x} y={0} width={bw} height={h + 16} className="card-hit" />
@@ -377,41 +451,23 @@ function Hero({ c, tools }: { c: CardSummary; tools?: ReactNode }) {
   const flat = !c.second && !c.table
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (id: string) => setOpened(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const tall = (c.table?.rows.length ?? 0) > 3 || (c.table?.rows.length ?? 0) + (c.side?.length ?? 0) + (c.lines?.length ?? 0) > 8
-  // A table takes as many grid rows as its drawn rows need, so none is cut (PROD 12-06 02:34 CT, 10-cockpit R3: twelve
-  // rows and the legend ran 662 px into a 488 px card). Head, number and side about 200 px, a row 24, a grid row 166;
-  // a wrapped cell 20 more per 30 characters past its first line (PROD 12-06 14:22 and 14:58 CT, R2: wrapped rows ran
-  // 19 and 72 px past the card);
-  // a bar under it 44, its legend 46, a second bar 60 (PROD 12-06 13:55 CT, Whole line: goal table and both bars ran 90 px
-  // past a two-row card).
-  // A board card (keyFirst: grouped rows, three a group, the key beside the number) starts at two rows and takes more
-  // only as it overflows: the estimate below counts group headings and CJK titles as full rows and left Push today
-  // half empty (local 12-06, two rows in a three-row card).
-  const span = c.table && c.keyFirst ? 2 : c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + 20 * shownRows(c.table, opened).reduce((n, r) => n + Math.min(r.under ? 1 : Infinity, Math.max(0, ...r.cells.filter(x => x.wrap).map(x => Math.ceil(x.text.length / 30) - 1))), 0) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
-  // What the estimate misses (wrapped CJK text runs three lines a row: PROD 12-06 14:58 CT, the audit's Verified ran
-  // 88 px past four rows) is measured once drawn: while the card overflows, it takes another grid row. Only where the
-  // grid gives a table hero its rows (min-width 1101 px), and at most eight more.
+  // The card keeps its family's cells (the frame's grid): what does not fit is cut and marked (useOver), and the
+  // whole is the widget alone.
   const ref = useRef<HTMLElement>(null)
-  const [more, setMore] = useState(0)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el || !c.table || more >= 8 || typeof window.matchMedia !== 'function' || !window.matchMedia('(min-width: 1101px)').matches) return
-    const over = el.scrollHeight - el.clientHeight
-    if (over > 2) setMore(m => Math.min(8, m + Math.ceil(over / 166)))
-  }, [c, opened, more])
-  const rowsNow = span + more
+  useOver(ref)
   const body = (
     <>
       <Chart chart={c.chart} />
       {c.legend ? (
-        <div className="card-legend">
+        <div className="card-legend" {...(c.legendTone ? { 'data-tone': '' } : {})}>
           {c.legend.map(p => <a key={p.label} href={p.href} data-s={p.key} title={p.title} {...(p.value ? {} : { 'data-zero': '' })}><i className="card-dot" aria-hidden="true" />{p.label} <b>{p.shown ?? p.value}</b></a>)}
         </div>
       ) : null}
     </>
   )
+  const openable = useOpenable(c.id)
   return (
-    <article ref={ref} className="card" data-size="hero" data-card={c.id} data-fit={c.fit ? '' : undefined} data-flat={flat ? '' : undefined} data-tall={rowsNow > 2 || (tall && !c.keyFirst) ? '' : undefined} data-table={c.table ? '' : undefined} {...(rowsNow > 3 || (c.keyFirst && rowsNow > 2) ? { 'data-rows': '', style: { '--hero-rows': `span ${rowsNow}` } as CSSProperties } : {})}>
+    <article ref={ref} className="card" data-size="hero" data-card={c.id} {...openable} data-fit={c.fit ? '' : undefined} data-flat={flat ? '' : undefined} data-table={c.table ? '' : undefined} data-keyfirst={c.keyFirst ? '' : undefined}>
       <Head c={c} />
       {tools ? <div className="card-tools" data-testid="card-tools">{tools}</div> : null}
       <div className="card-hero-top">
@@ -421,7 +477,7 @@ function Hero({ c, tools }: { c: CardSummary; tools?: ReactNode }) {
           {c.filters?.length ? <nav className="card-filters" aria-label="Filters">{c.filters.map(f => <a key={f.label} href={f.href} {...(f.on ? { 'aria-current': 'true' as const } : {})}>{f.label}</a>)}</nav> : null}
           {c.beside ? <Chart chart={c.beside} /> : null}
           <Owed fields={c.owed} />
-          {flat ? <>{body}<Exceptions c={c} /><NotMeasured c={c} /></> : c.keyFirst ? body : null}
+          {flat ? body : c.keyFirst ? body : null}
         </div>
       </div>
       {c.table ? <Table t={c.table} opened={opened} toggle={toggle} /> : null}
@@ -433,15 +489,20 @@ function Hero({ c, tools }: { c: CardSummary; tools?: ReactNode }) {
           <Chart chart={c.second.chart} />
         </div>
       ) : null}
-      {flat ? null : <><Exceptions c={c} /><NotMeasured c={c} /></>}
+      {/* A flat hero's exceptions run the card's width under its number and side, not only beside the number, so its
+          lower half is not left empty (frame review of the fixture shots, Rounds at 1280). */}
+      <Exceptions c={c} /><NotMeasured c={c} />
       {c.foot?.length ? <div className="card-foot">{c.foot.map(f => <span key={f}>{f}</span>)}<a href={c.href}>open the full form ›</a></div> : null}
     </article>
   )
 }
 
 function List({ c }: { c: CardSummary }) {
+  const openable = useOpenable(c.id)
+  const ref = useRef<HTMLElement>(null)
+  useOver(ref)
   return (
-    <article className="card" data-size="list" data-card={c.id} data-fit={c.fit ? '' : undefined}>
+    <article ref={ref} className="card" data-size="list" data-card={c.id} {...openable} data-fit={c.fit ? '' : undefined}>
       <Head c={c} />
       <div className="card-list-top">
         <div><Big c={c} /><p className="card-say">{c.say}</p></div>
@@ -474,8 +535,11 @@ function Medium({ c }: { c: CardSummary }) {
   // A wide card's exceptions are its body: they sit beside the number, where a chart would (pm-view v6: Push today,
   // Verifying).
   const beside = c.wide && !c.chart
+  const openable = useOpenable(c.id)
+  const ref = useRef<HTMLElement>(null)
+  useOver(ref)
   return (
-    <article className="card" data-size="m" data-card={c.id} data-fit={c.fit ? '' : undefined} data-source={c.source} data-wide={c.wide ? '' : undefined}>
+    <article ref={ref} className="card" data-size="m" data-card={c.id} {...openable} data-fit={c.fit ? '' : undefined} data-source={c.source} data-wide={c.wide ? '' : undefined} data-nochart={!beside && !c.chart ? '' : undefined}>
       <Head c={c} />
       <div className="card-m-body">
         <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p>{c.side?.length ? <div className="card-m-side">{c.side.map(x => <span key={x}>{x}</span>)}</div> : null}<Owed fields={c.owed} /></div>
@@ -488,14 +552,17 @@ function Medium({ c }: { c: CardSummary }) {
 }
 
 function Small({ c }: { c: CardSummary }) {
+  const openable = useOpenable(c.id)
+  const ref = useRef<HTMLElement>(null)
+  useOver(ref)
   return (
-    <article className="card" data-size="s" data-card={c.id} data-fit={c.fit ? '' : undefined} data-source={c.source}>
-      <Head c={c} small />
+    <article ref={ref} className="card" data-size="s" data-card={c.id} {...openable} data-fit={c.fit ? '' : undefined} data-source={c.source}>
+      {/* Scope and time sit in the head only, the same on every card (widget standard, frame rule 5). */}
+      <Head c={c} />
       <Big c={c} />
       <div className="card-s-chart"><Chart chart={c.chart} /></div>
       <p className="card-say" title={c.say}>{c.say}</p>
       <NotMeasured c={c} />
-      <div className="card-h card-s-foot"><span className="card-scope">{c.scope}</span><CardTime c={c} /></div>
     </article>
   )
 }
@@ -515,32 +582,72 @@ function AllClear({ cards, lead }: { cards: CardSummary[]; lead: CardSummary['no
   )
 }
 
-function cardOf(c: CardSummary, size: ReturnType<typeof sizeOf>, seven: Set<string>, sevenCards: CardSummary[], fill: CardSummary[], tools?: ReactNode) {
-  if (seven.has(c.id)) return c.id === sevenCards[0].id ? <div key="row7" className="cards-row7" data-testid="cards-row7">{sevenCards.map(s => <Small key={s.id} c={s} />)}</div> : null
-  // The last row's medium and small cards split it (fillRow), each as drawn on its own.
-  if (fill.some(f => f.id === c.id)) return c.id === fill[0]!.id ? <div key="fill" className="cards-fill" data-testid="cards-fill" style={{ '--fill': fill.length } as CSSProperties}>{fill.map(f => (sizeOf(f) === 'm' ? <Medium key={f.id} c={f} /> : <Small key={f.id} c={f} />))}</div> : null
-  if (size === 'hero') return <Hero key={c.id} c={c} tools={tools} />
-  if (size === 'list') return <List key={c.id} c={c} />
-  if (size === 'm') return <Medium key={c.id} c={c} />
-  return <Small key={c.id} c={c} />
+/** A card whose reads did not come back, in any family: the frame draws it, not the block (widget standard, the
+ *  not-read state): a dashed grey mark and the reason in one line, no big number, so a signed-out page is not a wall
+ *  of "unknown" (ui-design review of the frame, m_01M99N40TF). */
+function NotRead({ c }: { c: CardSummary }) {
+  const openable = useOpenable(c.id)
+  const reasons = [c.say, ...(c.notMeasured ?? [])].filter(Boolean)
+  return (
+    <article className="card" data-size={sizeOf(c)} data-card={c.id} data-notread="" {...openable}>
+      <Head c={c} />
+      <a className="card-notread" href={c.href} title={reasons.join('\n')}>
+        <i className="card-notread-mark" aria-hidden="true" />
+        <span>{reasons[0] ?? 'not read'}</span>
+      </a>
+    </article>
+  )
 }
 
-/** The cards in their order, sized by what each has to say; the zeros fold into one All clear row at the foot. */
-/** tools: controls a card owns, by card id (a hero draws them under its head). */
-export function CardGrid({ cards, tools, one }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean }) {
-  const clear = cards.filter(c => sizeOf(c) === 'clear')
-  const seven = new Set(sevenRow(cards))
-  const sevenCards = cards.filter(c => seven.has(c.id))
-  const fillIds = new Set(fillRow(cards))
-  const fill = cards.filter(c => fillIds.has(c.id))
+/** One card in its view: the hero, the list, the medium or the small one; not read, the frame's own face. */
+function cardOf(c: CardSummary, tools?: ReactNode) {
+  if (c.state === 'unmeasured') return <NotRead c={c} />
+  const size = sizeOf(c)
+  if (size === 'hero') return <Hero c={c} tools={tools} />
+  if (size === 'list') return <List c={c} />
+  if (size === 'm') return <Medium c={c} />
+  return <Small c={c} />
+}
+
+/** The frame's column count at this width (cardLayout.BREAKPOINTS), again whenever the width crosses a breakpoint. */
+function useColumns(): Columns {
+  const at = () => (typeof window === 'undefined' ? 6 : columnsAt(window.innerWidth))
+  const [n, setN] = useState<Columns>(at)
+  useEffect(() => {
+    const on = () => setN(at())
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return n
+}
+
+/** The cards in their order, each in its family's cells (cardLayout.layout); the zeros fold into one All-clear row
+ *  under the grid. tools: controls a card owns, by card id (a hero draws them under its head). one: one card picked
+ *  alone, drawn XL. opening: cards that open in place (open=): each open card's detail is XL, under its card's band. */
+export function CardGrid({ cards, tools, one, opening }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null }) {
+  const n = useColumns()
+  const clear = cards.filter(c => familyOf(c) === 'clear')
+  const drawn = cards.filter(c => familyOf(c) !== 'clear')
+  const open = (opening?.open ?? []).filter(id => drawn.some(c => c.id === id))
+  // In reading order: by row, then from the left, so a detail follows the cards of its band.
+  const places = layout(drawn.map(c => ({ id: c.id, family: one && drawn.length === 1 ? 'XL' : familyOf(c) as Family, short: c.state === 'unmeasured' })), n, open.map(id => [id, `detail:${id}`] as const)).sort((a, b) => a.row - b.row || a.x - b.x)
+  // At two columns a card is as tall as its content, up to its family's height (widget standard 0.122.0, rule 1): each
+  // start row becomes one auto row and the family's height is the card's cap (--cap, in rows).
+  const rank = new Map([...new Set(places.map(p => p.row))].map((r, i) => [r, i]))
+  const at = (p: Place): CSSProperties => (n === 2
+    ? { gridColumn: `${p.x + 1} / span ${p.span}`, gridRow: `${rank.get(p.row)! + 1}`, '--cap': p.rows } as CSSProperties
+    : { gridColumn: `${p.x + 1} / span ${p.span}`, gridRow: `${p.row + 1} / span ${p.rows}` })
+  const byId = new Map(drawn.map(c => [c.id, c]))
   return (
-    <div className="cards" data-testid="cards" {...(one ? { 'data-one': '' } : {})} style={{ '--clear-span': clearSpan(cards) } as CSSProperties}>
-      {cards.map(c => {
-        const size = sizeOf(c)
-        if (size === 'clear') return null
-        return cardOf(c, size, seven, sevenCards, fill, tools?.[c.id])
-      })}
+    <Opening.Provider value={opening ?? null}>
+      <div className="cards" data-testid="cards" data-cols={n} {...(one ? { 'data-one': '' } : {})} {...(open.length ? { 'data-has-open': '' } : {})}>
+        {places.map(p => (
+          <div key={p.id} className="cards-cell" data-family={p.family} style={at(p)} {...(p.detail ? { 'data-detail-cell': '' } : {})}>
+            {p.detail ? opening?.detail(p.id.slice('detail:'.length)) : cardOf(byId.get(p.id)!, tools?.[p.id])}
+          </div>
+        ))}
+      </div>
       <AllClear cards={clear} lead={cards.find(c => c.notClear)?.notClear} />
-    </div>
+    </Opening.Provider>
   )
 }

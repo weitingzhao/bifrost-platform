@@ -1,3 +1,4 @@
+import { authedFetch, parseError } from '@/api/client'
 import { type TaskList, tasksOf } from '@/pages/brief/handedOut'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import type { AliveMap } from '@/pages/brief/aliveBlocks'
@@ -29,6 +30,11 @@ export async function askInTurn<T>(asks: Record<string, string>[], ask: (params:
  *  checked by its parser or by `parse` when the page holds a stricter one. What it returns is what the page caches. */
 export async function pageRead<C, D>(r: ReadDef<C, D>, signal?: AbortSignal, parse: (body: unknown) => C = r.parse): Promise<C> {
   if (r.unavailable) throw new Error(r.unavailable)
+  if (!r.engine) {
+    const res = await authedFetch(r.label, r.path, { signal })
+    if (!res.ok) throw await parseError(r.label, res)
+    return parse(await res.json())
+  }
   const { group, name, params, older, headers } = r.engine
   if (r.run) return parse(await r.run((read, p) => readThroughEngine<unknown>(group, read, p, signal)))
   const ask = (p: Record<string, string>) => readThroughEngine<unknown>(group, name, p, signal, headers)

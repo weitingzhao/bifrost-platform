@@ -1,5 +1,6 @@
 import { readLineTasks, tasksOf, tasksPath } from './handedOut'
 import { type Block, type BriefSources, type Evaluation, type Read, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
+import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
@@ -53,6 +54,14 @@ export type BriefPlan = {
   /** The station's page: the tasks to the station, every thread's unread mail, the hook hints. */
   stationTasks: boolean
   stationAsks: boolean
+  /** The compute line's conclusion: the compute readings. */
+  compute: boolean
+  /** The map's conclusion: bifrost-platform's off-map entries and the classes of things. */
+  map: boolean
+  /** Any map block: the catalog status (lights, checks, MCP tools and skills by domain, coverage). */
+  mapStatus: boolean
+  /** The off-map block: the place whose off-map entries it shows. */
+  mapOff: string | null
   /** The tasks to the audit seat (audit-desk). */
   auditTasks: boolean
   allIdle: boolean
@@ -110,6 +119,10 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk'),
+    compute: needs(b, 'compute-conclusion'),
+    map: needs(b, 'map-conclusion'),
+    mapStatus: needs(b, ...MAP_BLOCKS),
+    mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
     auditTasks: needs(b, 'audit-desk'),
     allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
     ciLineage: ciLineageDays(spec),
@@ -189,11 +202,15 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const windowPart = h.usesDays ? head.replace(/^Read [^·]+ · /, '') : null
   const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
   const cardPart = cards ? `\n\n## ${[cards.view?.line ?? spec.line, cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`, `${spec.preset ? `preset ${spec.preset}, ` : ''}summary form`].filter(Boolean).join(' · ')}\n${cards.cards.map(cardText).join('\n')}` : ''
+  // The cards open in place (open=), each its block's table, in the order opened: what the page draws under their rows.
+  // Whole: an opened table is the one asked for, not cut at the digest's rows (map line 12-07: domain lights lost 2).
+  const opened = (spec.open ?? []).flatMap(id => all.filter(b => b.id === id))
+  const openPart = opened.length ? `\n\n## Opened under the cards\n${briefDigest('', opened, Infinity).replace(/^\n+/, '')}` : ''
   const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group, spec.order), view.scope?.where ?? 'Whole line')}` : ''
   // The head's Ask row (10-cockpit/I39): each block and how to ask for it, from the block registry.
   const askLine = h.asks.length ? `\nask: ${h.asks.map(a => `${a.name} — ${a.ask.join(' · ')}`).join('; ')}` : ''
   const servesLine = serves ? `\nserved by: ${servesText(serves)}` : ''
-  const top = `${line1}${extra}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${fullPart}`
+  const top = `${line1}${extra}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${openPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]

@@ -28,6 +28,18 @@ export function headAsks(ids: readonly string[]): HeadAsk[] {
   })
 }
 
+/** A preset's questions as one row: its registered ask, else each block's first question not asked yet, in the
+ *  preset's order (map line 12-07: the map page's head said only the last block's ask, "Coverage by place"). */
+export function presetAsk(p: { blocks: readonly string[]; ask?: readonly string[] }): string[] {
+  if (p.ask?.length) return [...p.ask]
+  const out: string[] = []
+  for (const id of p.blocks) {
+    const q = UI_BLOCKS.find(b => b.id === id)?.ask.find(a => !out.includes(a))
+    if (q) out.push(q)
+  }
+  return out
+}
+
 export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: BriefCards | null): HeadParts {
   const blocks = items.flatMap(i => ('note' in i ? [] : [i]))
   const notes = items.length - blocks.length
@@ -68,7 +80,8 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
     // A card carries its own ask in its head (Owner 12-06: each widget brings its words, the head does not list them
     // all). The head keeps the asks of what draws no card head: a zero folded into the All clear row, the full forms
     // and the blocks drawn as themselves, in the order the page shows them.
-    asks: headAsks((cards?.cards.filter(c => sizeOf(c) === 'clear') ?? []).map(c => c.id).concat(spec.full, drawn.map(b => b.id))),
+    // A preset page asks as one: the questions of the whole group, under the preset's name.
+    asks: preset && presetAsk(preset).length ? [{ id: preset.id, name: preset.name, ask: presetAsk(preset) }] : headAsks((cards?.cards.filter(c => sizeOf(c) === 'clear') ?? []).map(c => c.id).concat(spec.full, drawn.map(b => b.id))),
   }
 }
 

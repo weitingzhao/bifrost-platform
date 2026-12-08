@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { linePlanBlock, type LedgerLine } from '../lineBlocks'
 import { parseBriefHash } from '../briefSpec'
 import { briefCards } from '../briefCards'
-import { clearSpan, fillRow, sevenRow } from '../cards/cardLayout'
 import { type CardSummary, sizeOf } from '../cards/cardTypes'
 import { headAsks, headParts } from '../headParts'
 import { UI_BLOCKS } from '../blockRegistry'
@@ -46,7 +45,8 @@ describe('Ask row', () => {
   it('leaves out the cards drawn with a head and keeps the ones folded into All clear, with the registry\'s words', () => {
     const s = parseBriefHash('#brief?preset=plan&line=5-approvals')
     const cards = briefCards(s, [plan()], at)!
-    const h = headParts(s, [], cards)
+    // A preset page asks as one group (map line 12-07); the per-block row holds for cards the address names itself.
+    const h = headParts({ ...s, preset: null }, [], cards)
     const folded = cards.cards.filter(c => sizeOf(c) === 'clear')
     expect(h.asks.map(a => a.id)).toEqual([...new Set(folded.map(c => c.id))].filter(id => UI_BLOCKS.find(b => b.id === id)?.ask.length))
     for (const a of h.asks) expect(a.ask).toEqual(UI_BLOCKS.find(b => b.id === a.id)!.ask)
@@ -57,7 +57,7 @@ describe('Ask row', () => {
     const card = (id: string, over: Partial<CardSummary> = {}): CardSummary => ({ id, name: id, scope: '', at: null, every: '', main: { value: '1', unit: '' }, say: '', state: 'clear', exceptions: [], chart: null, href: '', source: 'system', size: 'm', ...over })
     const s = parseBriefHash('#brief?preset=plan&line=10-cockpit')
     const cards = { cards: [card('plan-needs-you', { size: 's', zero: true }), card('plan-note', { source: 'line' })], view: null }
-    expect(headParts(s, [], cards).asks.map(a => a.id).filter(id => id === 'plan-needs-you' || id === 'plan-note')).toEqual(['plan-needs-you'])
+    expect(headParts({ ...s, preset: null }, [], cards).asks.map(a => a.id).filter(id => id === 'plan-needs-you' || id === 'plan-note')).toEqual(['plan-needs-you'])
   })
 
   it('follows the registry and leaves out what it does not know', () => {
@@ -66,31 +66,3 @@ describe('Ask row', () => {
   })
 })
 
-describe('All clear placement', () => {
-  const card = (size: CardSummary['size'], over: Partial<CardSummary> = {}): CardSummary => ({ id: 'x', name: 'x', scope: '', at: null, every: '', main: { value: '1', unit: '' }, say: '', state: 'clear', exceptions: [], chart: null, href: '', source: 'system', size, ...over })
-  it('takes the free columns of the last row, or a row of its own', () => {
-    // The preset plan on PROD: hero, list, three medium, seven small (one row of six plus one).
-    // Design review 12-06 B6: the seven small cards share one row, so All clear takes a row of its own.
-    const preset = [card('hero'), card('list'), card('m'), card('m'), card('m'), ...Array.from({ length: 7 }, (_, i) => card('s', { id: `s${i}` }))]
-    expect(sevenRow(preset)).toEqual(['s0', 's1', 's2', 's3', 's4', 's5', 's6'])
-    expect(clearSpan(preset)).toBe('1 / -1')
-    expect(clearSpan(preset.slice(0, 11))).toBe('1 / -1')
-    expect(sevenRow(preset.slice(0, 11))).toEqual([])
-    // Eight small cards: one row of six and two, All clear beside them.
-    expect(clearSpan([...preset, card('s', { id: 's7' })])).toBe('span 4')
-    expect(clearSpan([...preset.slice(0, 11), card('s'), card('s', { zero: true })])).toBe('1 / -1')
-  })
-
-  // 2026-12-07, CI line m_01M98NGYQ6: on the CI report rhythm sat under issues and merges stood alone in its row, four
-  // columns empty, because the rows grow with their cards and dense packing no longer lines them up.
-  it('splits the last row between the medium and small cards that leave part of it empty', () => {
-    const ci = [card('m', { id: 'conclusion', wide: true }), card('hero', { id: 'issues' }), card('hero', { id: 'stuck' }), card('m', { id: 'rhythm' }), card('m', { id: 'merges' }), card('s', { id: 'needs', zero: true })]
-    expect(fillRow(ci)).toEqual(['rhythm', 'merges'])
-    // Whole rows are left as they are, and so is a row All clear fills or the seven small cards share.
-    expect(fillRow([card('hero'), card('m', { id: 'a' }), card('m', { id: 'b' }), card('m', { id: 'c' })])).toEqual([])
-    expect(fillRow([card('hero'), card('m', { id: 'a' }), card('m', { id: 'b' }), card('m', { id: 'c' }), card('m', { id: 'd' })])).toEqual(['d'])
-    const preset = [card('hero'), card('list'), card('m'), card('m'), card('m'), ...Array.from({ length: 7 }, (_, i) => card('s', { id: `s${i}` }))]
-    expect(fillRow(preset)).toEqual([])
-    expect(fillRow([...preset, card('s', { id: 's7' }), card('s', { id: 'z', zero: true })])).toEqual([])
-  })
-})

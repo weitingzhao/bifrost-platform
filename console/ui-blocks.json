@@ -117,6 +117,13 @@
         "station-doorbell",
         "station-hints",
         "station-law-text",
+        "compute-conclusion",
+        "map-conclusion",
+        "map-off-map",
+        "map-domains",
+        "map-agent-services",
+        "map-checks",
+        "map-inventory",
         "owed-conclusion",
         "owed-list",
         "audit-conclusion",
@@ -166,10 +173,17 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
-        "/api/v1/readings/evaluation?name=ci_success_ratio",
-        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
-        "/api/v1/readings/evaluation?name=ci_failures"
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
+        "/api/v1/readings/evaluation?name=main_to_stg_p50_seconds",
+        "/api/v1/readings/evaluation?name=ready_queue_length",
+        "/api/v1/readings/evaluation?name=ready_queue_oldest_seconds",
+        "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
+        "/api/v1/readings/evaluation?name=stg_deploys"
       ],
       "params": {
         "days": 7,
@@ -192,10 +206,17 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
-        "/api/v1/readings/evaluation?name=ci_success_ratio",
-        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
-        "/api/v1/readings/evaluation?name=ci_failures"
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
+        "/api/v1/readings/evaluation?name=main_to_stg_p50_seconds",
+        "/api/v1/readings/evaluation?name=ready_queue_length",
+        "/api/v1/readings/evaluation?name=ready_queue_oldest_seconds",
+        "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
+        "/api/v1/readings/evaluation?name=stg_deploys"
       ],
       "params": {
         "days": 7,
@@ -221,10 +242,17 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
-        "/api/v1/readings/evaluation?name=ci_success_ratio",
-        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
-        "/api/v1/readings/evaluation?name=ci_failures"
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
+        "/api/v1/readings/evaluation?name=main_to_stg_p50_seconds",
+        "/api/v1/readings/evaluation?name=ready_queue_length",
+        "/api/v1/readings/evaluation?name=ready_queue_oldest_seconds",
+        "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
+        "/api/v1/readings/evaluation?name=stg_deploys"
       ],
       "params": {
         "days": 7,
@@ -248,10 +276,17 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
-        "/api/v1/readings/evaluation?name=ci_success_ratio",
-        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
-        "/api/v1/readings/evaluation?name=ci_failures"
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
+        "/api/v1/readings/evaluation?name=main_to_stg_p50_seconds",
+        "/api/v1/readings/evaluation?name=ready_queue_length",
+        "/api/v1/readings/evaluation?name=ready_queue_oldest_seconds",
+        "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
+        "/api/v1/readings/evaluation?name=stg_deploys"
       ],
       "params": {
         "days": 7,
@@ -277,8 +312,19 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/delivery/released",
-        "/api/v1/delivery/unreleased"
+        "/api/v1/delivery/unreleased",
+        "/api/v1/readings/evaluation?name=ci_failures",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
+        "/api/v1/readings/evaluation?name=main_to_stg_p50_seconds",
+        "/api/v1/readings/evaluation?name=ready_queue_length",
+        "/api/v1/readings/evaluation?name=ready_queue_oldest_seconds",
+        "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
+        "/api/v1/readings/evaluation?name=stg_deploys"
       ],
       "params": {
         "days": 7,
@@ -305,7 +351,17 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
-        "/api/v1/readings/evaluation?name=ci_failures"
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failures",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
+        "/api/v1/readings/evaluation?name=main_to_stg_p50_seconds",
+        "/api/v1/readings/evaluation?name=ready_queue_length",
+        "/api/v1/readings/evaluation?name=ready_queue_oldest_seconds",
+        "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
+        "/api/v1/readings/evaluation?name=stg_deploys"
       ],
       "params": {
         "days": 7,
@@ -329,7 +385,14 @@
       "shows": "ledger.goal",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -587,7 +650,14 @@
       "shows": "ledger.item",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -744,7 +814,14 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -2170,6 +2247,229 @@
       }
     },
     {
+      "id": "compute-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Compute",
+      "answers": "Does anything hurt the compute now, does work wait for a node, and how much room is left",
+      "ask": [
+        "算力够不够",
+        "集群紧不紧",
+        "有没有要我管的"
+      ],
+      "ask_source": "compute-conclusion-spec (compute report line, 12-07)",
+      "url": "#brief?b=compute-conclusion&line=6-compute",
+      "owner": "compute",
+      "line": "6-compute",
+      "reads": [
+        "/api/v1/telemetry/overview"
+      ],
+      "summary": {
+        "main": "pain lines firing now that wake the compute seat (compute_pain_lines_now, GuestLoad left out: information only)",
+        "say": "which pain lines fire, or that none does",
+        "state": "watch with a pain line firing or a node missing from the home register, clear otherwise",
+        "exceptions": "the firing pain lines, then the nodes without a home",
+        "reads": [
+          "/api/v1/telemetry/overview"
+        ],
+        "chart": "none; legend: pain lines, pods pending, CI guests on the database homes, nodes without a home; side: least CPU and memory headroom, worst disk write p99, fastest root disk growth, the 4090's hours on",
+        "size": "hero"
+      }
+    },
+    {
+      "id": "map-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "L", "XL"],
+      "name": "Map",
+      "answers": "Is everything on the map, and how do the lights of the domain the map sits in stand",
+      "ask": [
+        "地图怎么样",
+        "图外有什么",
+        "有哪些类"
+      ],
+      "ask_source": "foundation map line, 12-07 (draft-map-skill)",
+      "url": "#brief?b=map-conclusion&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": [
+        "/api/v1/catalog/status",
+        "/api/v1/catalog/unperceived",
+        "/api/v1/catalog/index"
+      ],
+      "params": {
+        "repo": "bifrost-platform"
+      },
+      "summary": {
+        "main": "things the map cannot perceive in bifrost-platform (GET /catalog/unperceived entries)",
+        "say": "how many cannot be placed and how many are unreviewed",
+        "state": "watch with an unreviewed off-map entry or a foundation light not good, clear otherwise",
+        "exceptions": "the unreviewed off-map entries, then the lights not good",
+        "reads": [
+          "/api/v1/catalog/status",
+          "/api/v1/catalog/unperceived",
+          "/api/v1/catalog/index"
+        ],
+        "chart": "none; tiles (legend, each value in its state's colour): on the map on_map/total, classes and scanned, foundation overall, foundation's four lights; side: a light not good is the domain's, not the map's",
+        "size": "hero"
+      }
+    },
+    {
+      "id": "map-off-map",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M"],
+      "name": "Off the map",
+      "answers": "What the map cannot place in one place, each entry with its kind, files, first seen and review",
+      "ask": [
+        "图外有什么",
+        "哪些还没评审"
+      ],
+      "ask_source": "foundation map line, 12-07 (preset=map, for the Owner)",
+      "url": "#brief?b=map-off-map&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": [
+        "/api/v1/catalog/status",
+        "/api/v1/catalog/unperceived"
+      ],
+      "params": {
+        "repos": "bifrost-platform,bifrost-trade-infra,cluster,platform-db"
+      },
+      "summary": {
+        "main": "off-map entries nobody reviewed, in the place shown",
+        "say": "how many unreviewed, of how many off the map, the oldest's age",
+        "state": "watch with an unreviewed entry, clear otherwise",
+        "exceptions": "the oldest unreviewed three",
+        "reads": [
+          "/api/v1/catalog/unperceived"
+        ],
+        "chart": "none; filters: the places",
+        "size": "m"
+      }
+    },
+    {
+      "id": "map-domains",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "XL"],
+      "name": "Domain lights",
+      "answers": "Every domain's four lights (alive, interfaces, boundary, fresh) and why",
+      "ask": [
+        "哪个领域不健康",
+        "各领域的灯"
+      ],
+      "ask_source": "foundation map line, 12-07 (preset=map, for the Owner)",
+      "url": "#brief?b=map-domains&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": [
+        "/api/v1/catalog/status"
+      ],
+      "summary": {
+        "main": "domains whose overall is good, of all",
+        "say": "which domains are not good",
+        "state": "watch with a domain not good",
+        "exceptions": "the domains not good, each with its first light not good",
+        "reads": [
+          "/api/v1/catalog/status"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "map-agent-services",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "XL"],
+      "name": "MCP tools and skills by domain",
+      "answers": "How many MCP tools and skills each domain owns, and how many no domain owns",
+      "ask": [
+        "哪个领域的工具多",
+        "哪些工具没人认领"
+      ],
+      "ask_source": "foundation map line, 12-07 (preset=map, for the Owner)",
+      "url": "#brief?b=map-agent-services&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": [
+        "/api/v1/catalog/status"
+      ],
+      "summary": {
+        "main": "MCP tools in no domain (and skills beside)",
+        "say": "how many of the live tools and the skills belong to no domain",
+        "state": "watch with any in no domain",
+        "exceptions": "the three domains with the most MCP tools",
+        "reads": [
+          "/api/v1/catalog/status"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "map-checks",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "XL"],
+      "name": "Class checks",
+      "answers": "Each class of things against the running system: registered, live, not registered, not live",
+      "ask": [
+        "哪类对不上",
+        "注册和实际差多少"
+      ],
+      "ask_source": "foundation map line, 12-07 (preset=map, for the Owner)",
+      "url": "#brief?b=map-checks&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": [
+        "/api/v1/catalog/status"
+      ],
+      "summary": {
+        "main": "classes that differ from the running system",
+        "say": "which classes differ",
+        "state": "watch with a class that differs",
+        "exceptions": "the classes that differ, with what differs",
+        "reads": [
+          "/api/v1/catalog/status"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "map-inventory",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "XL"],
+      "name": "Coverage by place",
+      "answers": "Each repository's, the platform database's and the cluster's total, on map, off map, gap and stale rows",
+      "ask": [
+        "哪个仓库没上图",
+        "覆盖率"
+      ],
+      "ask_source": "foundation map line, 12-07 (preset=map, for the Owner)",
+      "url": "#brief?b=map-inventory&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": [
+        "/api/v1/catalog/status"
+      ],
+      "summary": {
+        "main": "places whose gap is not 0",
+        "say": "which places do not add up",
+        "state": "watch with a gap or stale rows",
+        "exceptions": "the places with a gap, then with stale rows",
+        "reads": [
+          "/api/v1/catalog/status"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
       "id": "owed-conclusion",
       "product": "brief",
       "kind": "block",
@@ -2688,6 +2988,45 @@
         "ci-needs-owner"
       ],
       "about_line": "3-4-verify-release-ci"
+    },
+    {
+      "id": "map",
+      "name": "Map",
+      "answers": "Is everything on the map, how the domains stand, what each owns, which classes and places do not add up, one card per block",
+      "url": "#brief?preset=map&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "blocks": [
+        "map-conclusion",
+        "map-off-map",
+        "map-domains",
+        "map-agent-services",
+        "map-checks",
+        "map-inventory"
+      ]
+    },
+    {
+      "id": "architecture",
+      "name": "Architecture",
+      "answers": "Each domain's API, MCP tools and widgets in one review window: what the map holds and what it cannot place, how each kind checks against the running system, each domain's lights, its tools and skills, the platform's actions and tool use, what agents could not find, and each line's conclusion",
+      "url": "#brief?preset=architecture&line=10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "blocks": [
+        "map-off-map",
+        "map-checks",
+        "map-domains",
+        "map-agent-services",
+        "services-actions",
+        "services-tools",
+        "services-gaps",
+        "lines-plan",
+        "ci-conclusion",
+        "station-conclusion",
+        "compute-conclusion",
+        "map-conclusion"
+      ],
+      "plain": "S"
     }
   ]
 }

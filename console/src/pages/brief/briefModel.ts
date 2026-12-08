@@ -15,6 +15,8 @@ import { CI_REPORT_READINGS, ciReportBlock, isCiReportBlock } from './ciRhythm'
 import type { LinePlanView } from './planView'
 import { CI_LINE, WORSE_ROWS, ciGlance, shortPipeline, stepName } from './ciGlance'
 import { CI_CARD_READINGS, ciCardBlock, isCiCardBlock, lineageCard } from './ciReport'
+import { COMPUTE_READINGS, computeBlock, isComputeBlock } from './computeBlocks'
+import { MAP_READINGS, isMapBlock, mapBlock } from './mapBlocks'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures')
@@ -33,6 +35,8 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...AUDIT_READINGS,
   ...CI_REPORT_READINGS,
   ...CI_CARD_READINGS,
+  ...COMPUTE_READINGS,
+  ...MAP_READINGS,
   'lines-plan': [],
   'line-plan': [],
   'needs-owner': [],
@@ -221,6 +225,8 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
     return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now(), src.evaluation.ok ? src.evaluation.data.window?.to : undefined) }
   }
   if (isCiCardBlock(id)) return ciCardBlock(id, spec, src)
+  if (isComputeBlock(id)) return computeBlock(id, spec, src)
+  if (isMapBlock(id)) return mapBlock(id, spec, src)
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
@@ -240,13 +246,18 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
 export const DIGEST_ROWS = 12
 
 /** Compact rows: all plan rows, and a per-block limit elsewhere. */
+/** Blocks whose text face keeps every row: the plan's sections, and the map's per-domain table (a row a domain, at
+ *  most a few dozen; the map line, 12-07). */
+const WHOLE_IN_TEXT = new Set<string>(['line-plan', 'map-conclusion'])
+
 export function digestRows(b: Pick<Block, 'id' | 'rows'>, maxRows = DIGEST_ROWS): string[] {
   const out: string[] = []
+  const whole = WHOLE_IN_TEXT.has(b.id)
   // A value's short second line (the percentage under a count, a date) belongs to it, and so does what got worse
   // under a highlights place; a name's second line elsewhere (what a service is for) is the page's, not the digest's.
-  for (const row of b.rows.slice(0, b.id === 'line-plan' ? undefined : maxRows))
+  for (const row of b.rows.slice(0, whole ? undefined : maxRows))
     out.push(row.map((c, i) => (c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights' || b.id === 'needs-owner' || b.id === 'line-alive') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
-  if (b.id !== 'line-plan' && b.rows.length > maxRows) {
+  if (!whole && b.rows.length > maxRows) {
     const n = b.rows.length - maxRows
     out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)
   }

@@ -41,7 +41,7 @@ export type CardChart =
    *  commit newest first, a branch's commits hollow; `more` rows past the drawn ones, said under it as +N. */
   | { kind: 'graph'; lanes: { key: string; group: number; branch: boolean; title: string }[]; rows: { lane: number; text: string; repo: string; aside: string; title: string }[]; more: number; href: string }
 
-export type CardException = { key: Mark; text: string; aside: string; href: string }
+export type CardException = { key: Mark; text: string; aside: string; href: string; /** What shows on hover instead of text and aside (the names a count stands for). */ title?: string }
 
 /** A group of the block's rows, named on the card (the items card lists every open item, by group). */
 export type CardGroup = { /** Unique within its section (two mixed groups may share a key). */ id?: string; key: CardState; label: string; /** The label in full, when it is cut. */ title?: string; count: number; href: string; /** The part of the card it sits in (Holds closing R3); a new section starts with its heading. */ section?: string; sectionNote?: { text: string; owed?: string }; /** The group mixes states (the page's order is not by state): its heading draws no dot, each chip draws its own. */ mixed?: boolean; chips: { id: string; text: string; aside: string; other: boolean; title: string; /** Its row in the full form. */ href?: string; /** Its own state, in a mixed group. */ key?: CardState }[] }
@@ -62,6 +62,9 @@ export type CardTable = {
 }
 
 export type CardSize = 'hero' | 'list' | 'm' | 's' | 'clear'
+/** The widget families (VISUAL-LANGUAGE.md, Widgets): S 1×1, M 2×1, L 3×2, XL 6×2 at six columns; cardLayout.CELLS
+ *  has them at four and two. */
+export type Family = 'S' | 'M' | 'L' | 'XL'
 
 export type CardSummary = {
   /** The registered block id (plan-items). */
@@ -92,6 +95,8 @@ export type CardSummary = {
   fit?: boolean
   /** The size the block asks for when it has no exceptions; exceptions make a small card medium. */
   size: CardSize
+  /** The family the block draws this card in; left out, the frame takes it from size (cardLayout.familyOf). */
+  family?: Family
   /** A number that is 0 with nothing else to say folds into the All clear row. */
   zero?: boolean
   /** What keeps the foot row from reading All clear (task m_01M96ZKZWB: items not delivered); it leads that row instead. */
@@ -99,6 +104,8 @@ export type CardSummary = {
   /** Lines under the number: beside it on a hero or a list, under its sentence on a medium card. */
   side?: string[]
   legend?: ChartPart[]
+  /** Each legend value drawn in its own state's colour (good green, problem yellow, bad red): a legend of states, not counts. */
+  legendTone?: boolean
   /** The bar and its legend sit beside the number, over the table, so the colours are read before the rows (board card rules). */
   keyFirst?: boolean
   second?: { name: string; aside: string; chart: CardChart; legend: string[] }

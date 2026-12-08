@@ -10,12 +10,14 @@ import { LINE_BLOCKS } from './lineBlocks'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
-import { UI_PRESETS } from './blockRegistry'
+import { UI_BLOCKS, UI_PRESETS, type WidgetFamily } from './blockRegistry'
 import { STATION_BLOCKS, STATION_CARD_BLOCKS, type StationCardId } from './stationBlocks'
 import { OWED_BLOCKS, OWED_DUES, OWED_SOURCES, type OwedBlockId, type OwedDue, type OwedSource } from './owedBlocks'
 import { AUDIT_BLOCKS, AUDIT_STATES, type AuditBlockId, type AuditOrder, type AuditState } from './auditBlocks'
 import { CI_REPORT_BLOCKS, type CiReportBlockId } from './ciRhythm'
 import { CI_CARD_BLOCKS, type CiCardBlockId } from './ciReport'
+import { COMPUTE_BLOCKS, type ComputeBlockId } from './computeBlocks'
+import { MAP_BLOCKS, type MapBlockId } from './mapBlocks'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
@@ -27,7 +29,7 @@ export type CiSectionId = (typeof CI_SECTIONS)[number]
 /** Blocks about the brief itself, only when named. */
 export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...CI_REPORT_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS, ...CI_CARD_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...CI_REPORT_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS, ...CI_CARD_BLOCKS, ...COMPUTE_BLOCKS, ...MAP_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]
@@ -43,12 +45,24 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
-const isStationCard = (id: string): id is StationCardId | CiCardBlockId | CiReportBlockId => (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id) || (CI_REPORT_BLOCKS as readonly string[]).includes(id) || (CI_CARD_BLOCKS as readonly string[]).includes(id)
+const isStationCard = (id: string): id is StationCardId | CiCardBlockId | CiReportBlockId | ComputeBlockId | MapBlockId => (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id) || (CI_REPORT_BLOCKS as readonly string[]).includes(id) || (CI_CARD_BLOCKS as readonly string[]).includes(id) || (COMPUTE_BLOCKS as readonly string[]).includes(id) || (MAP_BLOCKS as readonly string[]).includes(id)
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
-export type CardBlockId = PlanCardId | StationCardId | OwedBlockId | AuditBlockId | CiReportBlockId | CiCardBlockId
+export type CardBlockId = PlanCardId | StationCardId | OwedBlockId | AuditBlockId | CiReportBlockId | CiCardBlockId | ComputeBlockId | MapBlockId
 export const isCardBlock = (id: string): id is CardBlockId => isPlanCard(id) || isStationCard(id)
+/** A card on the page: a block with a summary form, or any other block drawn in the frame's default S face (b=<id>@S). */
+export type CardId = CardBlockId | BlockId
+const FAMILY_OF = new Map(UI_BLOCKS.map(b => [b.id, b.families] as const))
+/** The sections drawn inside a page (CI report, line-plan): the blocks and part= of the url each is registered with. */
+const SECTION_AT = new Map(UI_BLOCKS.flatMap(b => {
+  const m = /^#brief\?(.*)$/.exec(b.url)
+  if (!m || (BLOCKS as readonly string[]).includes(b.id) || isPlanCard(b.id)) return []
+  const u = new URLSearchParams(m[1])
+  const blocks = (u.get('b') ?? '').split(',').filter(Boolean)
+  const part = u.get('part')
+  return part && blocks.length && !part.includes(',') ? [[b.id, { blocks, part }] as const] : []
+}))
 /** How a block is drawn: its table, one bar per day (trend) or each row's part of the whole (share). The same few for every block. */
 export const VIEWS = ['table', 'trend', 'share'] as const
 export type BriefView = (typeof VIEWS)[number]
@@ -59,6 +73,8 @@ export type BriefSpec = {
   pipeline: string | null
   /** One domain by its id (the action catalog's domains), or every domain. */
   domain: string | null
+  /** The place the map's off-map block shows (map-off-map; repo=bifrost-trade-infra), or its first. */
+  repo?: string | null
   /** One line by its seat id (3-4-verify-release-ci), for the line blocks. */
   line: string | null
   /** One goal of that line by its id in the ledger (G2), for line-plan: only the items under it. */
@@ -82,11 +98,17 @@ export type BriefSpec = {
   notes: { id: string; at: number; section?: PlanSectionId }[]
   /** Plan blocks in their summary form (cards), in the address's order: a preset's (preset=plan), b=<block>@s, or every
    *  plan block b names with form=summary. null: no cards. The cards are worked out from the line-plan block. */
-  cards: CardBlockId[] | null
+  cards: CardId[] | null
+  /** The family the address named for a card (b=<id>@M, widget contract 7): the card is drawn in it. Left out: the card's
+   *  own. Only a family the block declares (ui-blocks.json families); written only when some are named. */
+  drawIn?: Partial<Record<CardId, WidgetFamily>>
   /** Blocks built only to work a card out (a station block named @s): not drawn as tables, not written back. */
   cardOnly: BlockId[]
   /** The preset the address named (preset=plan), kept on the links the page makes. */
   preset: string | null
+  /** Cards opened in place, oldest first, at most OPEN_MAX (open=map-domains,map-checks): each card's block table under
+   *  its row. Only on a page of cards that are not a board (OPEN_BOARDS); written only when some are open. */
+  open?: CardId[]
   /** Plan blocks in their full form (b=plan-items, no @s), in the address's order. plan-items draws its own full form
    *  (ItemsFull); the others are the line-plan drawing cut to their sections. */
   full: PlanCardId[]
@@ -106,6 +128,21 @@ export type BriefSpec = {
   ignored: number
 }
 
+/** Cards open in place at once; opening one more closes the oldest (Foundation 地图's design for card pages, 12-07). */
+export const OPEN_MAX = 2
+/** The presets that are boards: their cards do not open in place (决定 2026-12-06: plan and ci are boards). */
+export const OPEN_BOARDS: readonly string[] = ['plan', 'ci']
+
+/** Whether this page's cards open in place: a page of cards, not a board's. */
+export function opensInPlace(spec: Pick<BriefSpec, 'cards' | 'preset'>): boolean {
+  return spec.cards != null && !(spec.preset != null && OPEN_BOARDS.includes(spec.preset)) && !spec.cards.some(isPlanCard)
+}
+
+/** The open cards after a click on id: open again closes it; a third closes the oldest. */
+export function toggleOpen(open: readonly CardId[], id: CardId): CardId[] {
+  return open.includes(id) ? open.filter(x => x !== id) : [...open, id].slice(-OPEN_MAX)
+}
+
 /** Whether a location hash opens the brief (#brief or #brief?…). */
 export function isBriefHash(hash: string): boolean {
   const h = hash.replace(/^#/, '')
@@ -116,12 +153,30 @@ export function parseBriefHash(hash: string): BriefSpec {
   const h = hash.replace(/^#/, '')
   const q = new URLSearchParams(h.includes('?') ? h.slice(h.indexOf('?') + 1) : '')
   let ignored = 0
+  // A section (ci-worse, plan-goal) is opened by its page's blocks and part= (its registered url): b=<section> or
+  // b=<section>@XL reads as that address, the way it is written back (widget contract 7). It has no S face yet.
+  const b0 = q.get('b')
+  if (b0 != null) {
+    const kept: string[] = []
+    const parts = (q.get('part') ?? '').split(',').filter(Boolean)
+    for (const tok of b0.split(',').map(t => t.trim())) {
+      const m = /^([a-z][a-z-]+?)(?:@(s|S|M|L|XL))?$/.exec(tok)
+      const at = m ? SECTION_AT.get(m[1]) : undefined
+      if (!m || !at) { kept.push(tok); continue }
+      if (m[2] != null && m[2] !== 'XL') ignored++
+      for (const b of at.blocks) if (!kept.includes(b)) kept.push(b)
+      if (!parts.includes(at.part)) parts.push(at.part)
+    }
+    q.set('b', kept.join(','))
+    if (parts.length) q.set('part', parts.join(','))
+  }
   for (const k of new Set(q.keys())) if (!KEYS.has(k)) ignored++
   const blocks: BlockId[] = []
   const notes: BriefSpec['notes'] = []
   const summaryAll = q.get('form') === 'summary'
   if (q.get('form') != null && q.get('form') !== '' && !summaryAll && q.get('form') !== 'full') ignored++
-  const cards: CardBlockId[] = []
+  const cards: CardId[] = []
+  const drawIn: Partial<Record<CardId, WidgetFamily>> = {}
   const full: PlanCardId[] = []
   let preset: string | null = null
   const pr = q.get('preset')
@@ -129,8 +184,12 @@ export function parseBriefHash(hash: string): BriefSpec {
     const p = UI_PRESETS.find(x => x.id === pr)
     if (p) {
       preset = p.id
-      for (const b of p.blocks) if (isCardBlock(b) && !cards.includes(b)) cards.push(b)
-      else if (!isCardBlock(b)) ignored++
+      // A preset with plain: S draws its blocks that work out no summary in the frame's default S face; others leave them out.
+      for (const b of p.blocks) {
+        if (cards.includes(b as CardId)) continue
+        if (isCardBlock(b) || (p.plain === 'S' && (BLOCKS as readonly string[]).includes(b))) cards.push(b as CardId)
+        else ignored++
+      }
     } else ignored++
   }
   let raw = q.get('b')
@@ -149,13 +208,25 @@ export function parseBriefHash(hash: string): BriefSpec {
     for (const part of raw.split(',')) {
       const id = part.trim()
       const note = /^note-([0-9a-f]{12})(?:@([a-z-]+))?$/.exec(id)
-      const plan = /^(plan-[a-z-]+?)(@s)?$/.exec(id)
-      const own = /^([a-z][a-z-]+?)@s$/.exec(id)
+      const plan = /^(plan-[a-z-]+?)(?:@(s|S|M|L|XL))?$/.exec(id)
+      const own = /^([a-z][a-z-]+?)@(s|S|M|L|XL)$/.exec(id)
+      // @s: the card in its own family; @S|@M|@L|@XL: in that one, when the block declares it (widget contract 7).
+      const asCard = (card: CardId, f: string | undefined) => {
+        if (!cards.includes(card)) cards.push(card)
+        if (f == null || f === 's') return
+        if ((FAMILY_OF.get(card) ?? ['S']).includes(f as WidgetFamily)) drawIn[card] = f as WidgetFamily
+        else ignored++
+      }
       if (plan && isPlanCard(plan[1])) {
         const card = plan[1]
-        if (plan[2] || summaryAll) { if (!cards.includes(card)) cards.push(card) } else if (!full.includes(card)) full.push(card)
+        if (plan[2] || summaryAll) asCard(card, plan[2]); else if (!full.includes(card)) full.push(card)
       } else if (own && isStationCard(own[1])) {
-        if (!cards.includes(own[1])) cards.push(own[1])
+        asCard(own[1], own[2])
+      } else if (own && (BLOCKS as readonly string[]).includes(own[1])) {
+        // A block with no summary form: S is the frame's default face, XL its table; it has no M or L face yet.
+        const b = own[1] as BlockId
+        if (own[2] === 'XL') { if (!blocks.includes(b)) blocks.push(b) } else if (own[2] === 's' || own[2] === 'S') asCard(b, undefined)
+        else { ignored++; asCard(b, undefined) }
       } else if (summaryAll && isStationCard(id)) {
         if (!cards.includes(id)) cards.push(id)
       } else if (note) {
@@ -175,6 +246,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   }
   const pipeline = named('pipeline')
   const domain = named('domain')
+  const repo = named('repo')
   const line = named('line')
   const p = q.get('part')
   const requested = p == null ? null : p.split(',').map(id => id.trim()).filter(Boolean)
@@ -209,7 +281,18 @@ export function parseBriefHash(hash: string): BriefSpec {
   if ((full.length || cards.some(isPlanCard)) && !namedPlan) blocks.push('line-plan')
   // A station card is worked out from its block: build it, and draw its table only when the address names it.
   const cardOnly: BlockId[] = []
-  for (const c of cards) if (isStationCard(c) && !blocks.includes(c)) { blocks.push(c); cardOnly.push(c) }
+  for (const c of cards) if (!isPlanCard(c) && !blocks.includes(c as BlockId)) { blocks.push(c as BlockId); cardOnly.push(c as BlockId) }
+  // open=: cards of this page, in the order opened; an unknown one, or any on a board, is left out and counted.
+  const open: CardId[] = []
+  const op = q.get('open')
+  if (op != null && op !== '') {
+    const canOpen = opensInPlace({ cards: cards.length ? cards : null, preset })
+    for (const id of op.split(',').map(x => x.trim()).filter(Boolean)) {
+      if (canOpen && cards.includes(id as CardId) && !open.includes(id as CardId)) open.push(id as CardId)
+      else ignored++
+    }
+  }
+  const opened = open.slice(-OPEN_MAX)
   let goal: string | null = null
   const g = q.get('goal')
   if (g != null && g !== '') {
@@ -269,17 +352,17 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, cardOnly, preset, full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
+  return { ...(repo ? { repo } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
   const presetCards = new Set(spec.preset ? UI_PRESETS.find(p => p.id === spec.preset)?.blocks ?? [] : [])
   if (spec.preset) q.set('preset', spec.preset)
-  for (const c of spec.cards ?? []) if (!presetCards.has(c)) items.push(`${c}@s`)
+  for (const c of spec.cards ?? []) if (!presetCards.has(c) || spec.drawIn?.[c]) items.push(`${c}@${spec.drawIn?.[c] ?? 's'}`)
   for (const f of spec.full ?? []) items.push(f)
   // line-plan added only to build the cards or a full form is not written: the address names what it shows.
   const onlyToBuild = ((spec.cards ?? []).some(isPlanCard) || (spec.full?.length ?? 0) > 0) && spec.planFull === false
@@ -295,6 +378,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (items.length || !spec.preset) q.set('b', items.join(','))
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
   if (spec.domain) q.set('domain', spec.domain)
+  if (spec.repo) q.set('repo', spec.repo)
   if (spec.line) q.set('line', spec.line)
   if (spec.goal) q.set('goal', spec.goal)
   if (spec.round) q.set('round', spec.round)
@@ -307,6 +391,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.row) q.set('row', spec.row)
   if (spec.of) q.set('of', spec.of)
   if (spec.due) q.set('due', spec.due)
+  if (spec.open?.length) q.set('open', spec.open.join(','))
   if (spec.as === 'text') q.set('as', 'text')
   // The whole drawing alone says form=full: its bare old address opens the preset plan now (plan page step 6).
   if (q.get('b') === 'line-plan' && !spec.preset && !q.has('part') && !q.has('round')) q.set('form', 'full')

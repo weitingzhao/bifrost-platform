@@ -15,6 +15,8 @@ import { type Reach, type ReachGet, readReach } from './reachBlock'
 import { isCiPage } from './ciPage'
 import { CI_LINE, ciTargetsOf } from './ciGlance'
 import type { BriefSources, Evaluation, Read, ServicesManifest, SessionManifest } from './briefModel'
+import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
+import { MAP_REPO, mapIndexOf, mapIndexPath, mapPoolOf, mapPoolPath, mapStatusOf, mapStatusPath } from './mapBlocks'
 import type { BriefSpec } from './briefSpec'
 import type { BriefPlan } from './briefText'
 
@@ -54,7 +56,9 @@ export type ReadDef<C = unknown, D = C> = {
   label: string
   /** The platform path the text face asks. */
   path: string
-  engine: EngineRead
+  /** Left out: the page reads `path` from the platform itself, as the text face does (no engine read serves it whole:
+   *  the map's status with its checks, agent services and inventory). */
+  engine?: EngineRead
   /** The check on the answer: throws on one the blocks cannot use, so a failed read is a reason, never a 0. */
   parse: (body: unknown) => C
   /** From what is cached to what the source holds, when the cache is shared with another read (the CI line's ledger). */
@@ -284,6 +288,29 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       key: 'ciTargets', on: plan.ciTargets, label: 'CI targets', path: `/api/v1/agentrt/ledger/lines/${CI_LINE}`, engine: ledgerEngine(CI_LINE),
       parse: ledgerOf, derive: ciTargetsOf,
       page: { key: ['brief', 'ledger', CI_LINE], staleTime: 60_000, retry: false },
+    }),
+    // The compute line's conclusion: the same read and cache as the Infrastructure page's Compute readings.
+    entry<'computeReadings'>({
+      key: 'computeReadings', on: plan.compute, label: 'compute readings', path: computeReadingsPath(), engine: { group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } },
+      parse: computeReadingsOf, page: { key: ['telemetry', 'compute'], staleTime: 60_000, retry: false },
+    }),
+    // The map's blocks: the same reads as the foundation pages. The status (lights, the classes' checks, agent services,
+    // inventory) is read from the platform by both faces.
+    entry<'mapStatus'>({
+      key: 'mapStatus', on: plan.mapStatus, label: 'domain status', path: mapStatusPath(),
+      parse: mapStatusOf, page: { key: ['brief', 'map-status'], staleTime: 60_000, retry: false },
+    }),
+    entry<'mapPool'>({
+      key: 'mapPool', on: plan.map, label: 'off-map entries', path: mapPoolPath(), engine: { group: 'catalog', name: 'unperceived', params: { repo: MAP_REPO } },
+      parse: mapPoolOf, page: { key: ['brief', 'map-pool', MAP_REPO], staleTime: 60_000, retry: false },
+    }),
+    entry<'mapIndex'>({
+      key: 'mapIndex', on: plan.map, label: 'catalog index', path: mapIndexPath(), engine: { group: 'catalog', name: 'index', params: {} },
+      parse: mapIndexOf, page: { key: ['brief', 'map-index'], staleTime: 60_000, retry: false },
+    }),
+    entry<'mapOffPool'>({
+      key: 'mapOffPool', on: plan.mapOff != null, label: 'off-map entries', path: mapPoolPath(plan.mapOff ?? MAP_REPO), engine: { group: 'catalog', name: 'unperceived', params: { repo: plan.mapOff ?? MAP_REPO } },
+      parse: mapPoolOf, page: { key: ['brief', 'map-pool', plan.mapOff], staleTime: 60_000, retry: false },
     }),
   ]
 }

@@ -1,10 +1,15 @@
+/* The six state colours (@bifrost/ui ops-look, VISUAL-LANGUAGE.md Widgets) come from ops-look's
+ * :root[data-ops-theme][data-ops-style] rules. A ui pin older than 0.121.0 (a delivery run builds against the pinned
+ * ui, not ui main) has none, and every card mark drew black (fixture shots 12-07). These are the same values at a lower
+ * specificity, so ops-look wins whenever it has them. Remove once the stable ui pin is 0.121.0 or later. */
 :root {
-  --cs-you: var(--cs-you);
-  --cs-idle: var(--cs-idle);
-  --cs-waiting: var(--cs-waiting);
-  --cs-doing: var(--cs-doing);
-  --cs-todo: var(--cs-todo);
-  --cs-done: var(--cs-done);
+  --state-you: #ff6b61; --state-idle: #e5b13a; --state-waiting: #e26fd0; --state-doing: #4da3ff; --state-todo: #6b7280; --state-done: #3dd07a;
+}
+:root[data-ops-theme='light'] {
+  --state-you: #d92e24; --state-idle: #b88a00; --state-waiting: #b23fc0; --state-doing: #2f80ed; --state-todo: #6b7280; --state-done: #188f4d;
+}
+
+:root {
   --brief-lift: 0 2px 10px rgb(0 0 0 / 0.35);
   --brief-lift-lg: 0 6px 18px rgb(0 0 0 / 0.35);
   --agent-claude: #d97757;
@@ -30,8 +35,8 @@
 .brief-kind { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; margin-right: 8px; border-radius: 6px; vertical-align: 2px; color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
 .brief-seat-sub { font-size: 11.5px; color: var(--muted-foreground); white-space: nowrap; }
 .brief-seat-awake i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 4px 1px 0; background: var(--muted-foreground); }
-.brief-seat-awake[data-awake=awake] i { background: var(--cs-done); }
-.brief-seat-awake[data-awake=asleep] i { background: var(--cs-idle); }
+.brief-seat-awake[data-awake=awake] i { background: var(--state-done); }
+.brief-seat-awake[data-awake=asleep] i { background: var(--state-idle); }
 .brief-head-right { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; white-space: nowrap; font-size: 11.5px; color: var(--muted-foreground); }
 .brief-head .brief-note { flex-basis: 100%; margin: 0; }
 /* The Ask row (10-cockpit/I39): its own line under the head; each block's name and asks stay together and wrap as a unit. */
@@ -424,10 +429,10 @@
 
 /* A plan block's full form (FullForm.tsx): one head for every block, then its rows; plan-items' rows grouped by
    state with the state chips above (plan-page-story blocks b). State colours are the cards' (cards.css). */
-/* The state palette (--cs-*) is defined once at :root, top of this file. */
+/* The state palette (--state-*) comes from ops-look, with a fallback at the top of this file. */
 .full-form { background: var(--card-fill, var(--card)); border: 1px solid var(--card-border, transparent); border-radius: 16px; padding: 14px 16px 10px; margin: 0 0 14px; }
-.full-form [data-s=you] { --c: var(--cs-you); } .full-form [data-s=idle] { --c: var(--cs-idle); } .full-form [data-s=waiting] { --c: var(--cs-waiting); }
-.full-form [data-s=doing] { --c: var(--cs-doing); } .full-form [data-s=todo] { --c: var(--cs-todo); } .full-form [data-s=done] { --c: var(--cs-done); }
+.full-form [data-s=you] { --c: var(--state-you); } .full-form [data-s=idle] { --c: var(--state-idle); } .full-form [data-s=waiting] { --c: var(--state-waiting); }
+.full-form [data-s=doing] { --c: var(--state-doing); } .full-form [data-s=todo] { --c: var(--state-todo); } .full-form [data-s=done] { --c: var(--state-done); }
 .full-head { display: grid; gap: 3px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); }
 .full-head-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .full-head-top h2 { margin: 0; font-size: 15px; font-weight: 650; }
@@ -467,7 +472,7 @@
 .full-reach-cells i[data-fill=some] { background: linear-gradient(90deg, color-mix(in srgb, var(--foreground) 88%, transparent) 50%, color-mix(in srgb, var(--foreground) 14%, transparent) 50%); }
 .full-reach-cells i[data-fill=none] { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--foreground) 14%, transparent) 0 3px, transparent 3px 6px); }
 .full-due { grid-column: 1; justify-self: start; font-size: 11px; padding: 0 6px; border-radius: 6px; color: var(--muted-foreground); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); }
-.full-due[data-late] { color: var(--cs-waiting, #e5b13a); border-color: color-mix(in srgb, var(--cs-waiting, #e5b13a) 60%, transparent); }
+.full-due[data-late] { color: var(--state-waiting); border-color: color-mix(in srgb, var(--state-waiting) 60%, transparent); }
 .full-more { grid-column: 1 / -1; font-size: 12px; color: var(--muted-foreground); }
 .full-more summary { cursor: pointer; width: max-content; }
 .full-more dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 16px; margin: 4px 0 0; }
@@ -548,20 +553,20 @@
 .brief-tile-nm { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brief-tile-main { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
 .brief-tile-main b { font-size: 20px; line-height: 1.1; font-weight: 650; color: var(--foreground); font-variant-numeric: tabular-nums; }
-.brief-tile-main b[data-tone=done] { color: var(--cs-done); } .brief-tile-main b[data-tone=you] { color: var(--cs-you); }
-.brief-tile-main b[data-tone=idle] { color: var(--cs-idle); } .brief-tile-main b[data-tone=waiting] { color: var(--cs-waiting); }
+.brief-tile-main b[data-tone=done] { color: var(--state-done); } .brief-tile-main b[data-tone=you] { color: var(--state-you); }
+.brief-tile-main b[data-tone=idle] { color: var(--state-idle); } .brief-tile-main b[data-tone=waiting] { color: var(--state-waiting); }
 .brief-tile-u { font-size: 11px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; }
 .brief-tile-bar { display: flex; gap: 2px; height: 4px; margin-top: 2px; }
-.brief-tile-bar i { min-width: 3px; border-radius: 2px; background: var(--cs-todo); }
-.brief-tile-bar i[data-s=you] { background: var(--cs-you); } .brief-tile-bar i[data-s=idle] { background: var(--cs-idle); }
-.brief-tile-bar i[data-s=waiting] { background: var(--cs-waiting); } .brief-tile-bar i[data-s=doing] { background: var(--cs-doing); }
-.brief-tile-bar i[data-s=done] { background: var(--cs-done); }
+.brief-tile-bar i { min-width: 3px; border-radius: 2px; background: var(--state-todo); }
+.brief-tile-bar i[data-s=you] { background: var(--state-you); } .brief-tile-bar i[data-s=idle] { background: var(--state-idle); }
+.brief-tile-bar i[data-s=waiting] { background: var(--state-waiting); } .brief-tile-bar i[data-s=doing] { background: var(--state-doing); }
+.brief-tile-bar i[data-s=done] { background: var(--state-done); }
 /* All: a small switch beside the tiles, on while every widget shows. */
 .brief-all { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted-foreground); cursor: pointer; user-select: none; }
 .brief-all input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .brief-all-track { position: relative; width: 28px; height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--foreground) 18%, transparent); transition: background 0.15s; }
 .brief-all-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--foreground); transition: transform 0.15s; }
-.brief-all input:checked + .brief-all-track { background: var(--cs-done); }
+.brief-all input:checked + .brief-all-track { background: var(--state-done); }
 .brief-all input:checked + .brief-all-track .brief-all-thumb { transform: translateX(12px); }
 .brief-all input:focus-visible + .brief-all-track { outline: 2px solid color-mix(in srgb, var(--foreground) 45%, transparent); outline-offset: 2px; }
 /* A phone: the tiles in one row that scrolls sideways, snapping; the switch stays at the end of the row. */
@@ -596,7 +601,7 @@ a.brief-lobby-tile:hover { border-color: color-mix(in srgb, var(--foreground) 35
 .brief-lobby-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .brief-lobby-top b { font-size: 17px; font-weight: 650; }
 .brief-lobby-chip { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--table-rule); color: var(--muted-foreground); }
-.brief-lobby-chip[data-new] { color: var(--cs-done); border-color: color-mix(in srgb, var(--cs-done) 45%, transparent); }
+.brief-lobby-chip[data-new] { color: var(--state-done); border-color: color-mix(in srgb, var(--state-done) 45%, transparent); }
 .brief-lobby-answers { flex: 1; font-size: 12.5px; line-height: 1.45; color: var(--muted-foreground); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .brief-lobby-foot { display: flex; gap: 10px; font-size: 11px; color: var(--muted-foreground); }
 .brief-lobby-go { margin-left: auto; color: var(--foreground); }
@@ -619,7 +624,7 @@ a.brief-lobby-tile:hover { border-color: color-mix(in srgb, var(--foreground) 35
 .brief-kind { display: inline-flex; align-items: center; gap: 5px; text-transform: none; letter-spacing: 0; font-size: 12px; padding: 2px 8px 2px 6px; }
 .brief-kind svg { width: 13px; height: 13px; flex: none; }
 .brief-kind[data-level=lobby] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, transparent); }
-.brief-kind[data-level=widget] { color: var(--cs-done); background: color-mix(in srgb, var(--cs-done) 14%, transparent); }
+.brief-kind[data-level=widget] { color: var(--state-done); background: color-mix(in srgb, var(--state-done) 14%, transparent); }
 .brief-kind[data-level=page] { color: var(--muted-foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 .brief-title-line { display: flex; align-items: center; }
 /* The Served-by row (registry serves): counts in the foreground, a name not measured as a muted dash, and the outcome

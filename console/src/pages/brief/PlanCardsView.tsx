@@ -1,5 +1,5 @@
 import type { SyntheticEvent } from 'react'
-import { CardGrid } from './cards/Cards'
+import { type CardOpening, CardGrid } from './cards/Cards'
 import type { BriefCards } from './briefCards'
 import { type BriefSpec, PLAN_ORDERS, briefHash } from './briefSpec'
 import type { LinePlanView } from './planView'
@@ -86,12 +86,13 @@ export function AuditScope({ spec, lines }: { spec: BriefSpec; lines: string[] }
 /** The cards; the rounds and the order are Delivered's own controls (Owner 12-06: they choose what it counts and how it
  *  lists), so a page with Delivered draws them inside it, and a page without it keeps them in the head. */
 /** only: one widget's id when the summary strip picked it; the grid then draws that card alone, across the row. */
-export function PlanCardsView({ value, spec, only = null }: { value: BriefCards; spec?: BriefSpec; only?: string | null }) {
+/** opening: the page's cards open in place (open=); see CardGrid. */
+export function PlanCardsView({ value, spec, only = null, opening = null }: { value: BriefCards; spec?: BriefSpec; only?: string | null; opening?: CardOpening | null }) {
   const cards = only ? value.cards.filter(c => c.id === only) : value.cards
   const tools = spec && value.view && value.cards.some(c => c.id === 'plan-conclusion') ? { 'plan-conclusion': <PlanScope spec={spec} view={value.view} /> } : undefined
   return (
     <section className="plan-cards" aria-label={`${value.view?.line ?? 'page'}: one card per block`} data-testid="plan-cards">
-      <CardGrid cards={cards.length ? cards : value.cards} tools={tools} one={!!only && cards.length === 1} />
+      <CardGrid cards={cards.length ? cards : value.cards} tools={tools} one={!!only && cards.length === 1} opening={opening} />
     </section>
   )
 }

@@ -4,7 +4,7 @@
  */
 
 import type { Block } from './briefModel'
-import { type BriefSpec, briefHash } from './briefSpec'
+import { type BriefSpec, type CardId, briefHash } from './briefSpec'
 import type { CardSummary } from './cards/cardTypes'
 import { type PlanCardId, planCards } from './planCards'
 import type { CardState } from './cards/cardTypes'
@@ -32,10 +32,35 @@ export function briefCards(spec: BriefSpec, blocks: readonly Block[], now = Date
   if (planIds.length && (!view || !spec.line)) return null
   const planned = view && spec.line ? planCards(view, planIds, { line: spec.line, now, order: spec.order, full: (id, group, row) => fullAddress(spec, id, group, row) }) : []
   const own = new Map(blocks.filter(b => b.card).map(b => [b.id as string, b.card!]))
-  const cards = spec.cards.flatMap(id => (id.startsWith('plan-') ? planned.filter(c => c.id === id) : own.has(id) ? [own.get(id)!] : []))
+  // A block asked for as a card that works out no summary of its own gets the frame's default S face (widget contract:
+  // every block has an S view). For a card the address names (b=<id>@S) or a preset with plain: S lists.
+  const plain = new Map<string, Block>(blocks.filter(b => !b.card && !b.plan).map(b => [b.id as string, b]))
+  const faces = spec.cards.flatMap(id => (id.startsWith('plan-') ? planned.filter(c => c.id === id) : own.has(id) ? [own.get(id)!] : plain.has(id) ? [defaultS(plain.get(id)!)] : []))
+  // b=<id>@M: the card is drawn in the family the address named (widget contract 7).
+  const cards = spec.drawIn ? faces.map(c => { const f = spec.drawIn?.[c.id as CardId]; return f ? { ...c, family: f } : c }) : faces
   // group=: the items card lists only that group (its column and count stay whole).
   const cut = spec.group ? cards.map(c => (c.groups ? { ...c, groups: c.groups.filter(g => g.key === spec.group) } : c)) : cards
   return { cards: cut, view }
+}
+
+/** The frame's default S face for a block with no summary of its own: its name, how many rows it has (in its first
+ *  column's word), its lead or its first row, and the shares of its first three rows as a small bar when it has them.
+ *  A block with no rows and a reason says it as not read. Nothing is summed: the number is the rows the block built. */
+export function defaultS(b: Block): CardSummary {
+  const n = b.rows.length
+  const word = (b.columns[0] ?? 'row').toLowerCase()
+  const unit = n === 1 ? word : /(s|x|sh|ch)$/.test(word) ? `${word}es` : `${word}s`
+  const href = `#brief?b=${b.id}`
+  const base = { id: b.id, name: b.title, scope: '', at: null, every: '', href, source: 'system' as const, size: 's' as const, family: 'S' as const, exceptions: [] }
+  if (!n) return { ...base, main: { value: '–', unit: '' }, say: b.empty ?? 'nothing to show', state: b.empty ? 'unmeasured' : 'clear', chart: null }
+  const GREYS = ['grey-1', 'grey-2', 'grey-3'] as const
+  const shares = b.rows.slice(0, 3).flatMap((r, i) => {
+    const share = r.find(c => typeof c.share === 'number')?.share
+    if (share == null) return []
+    const pct = Math.round(share * 100)
+    return [{ key: GREYS[i]!, label: r[0]?.text ?? '', value: pct, title: `${r[0]?.text ?? ''} ${pct}%` }]
+  })
+  return { ...base, main: { value: String(n), unit }, say: b.lead ?? `first: ${b.rows[0]?.[0]?.text ?? ''}`, state: 'clear', chart: shares.length ? { kind: 'segments', parts: shares } : null }
 }
 
 /** The blocks the page draws besides the cards: the line-plan drawing only when the address shows it (it is also

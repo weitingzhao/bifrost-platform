@@ -41,7 +41,7 @@ export function aloneAddresses(b: Pick<RegisteredBlock, 'id' | 'url' | 'families
 
 /** Sections opened only with their page's part= (contract 7 not there yet for them): the test reads nothing for them,
  *  and fails when one opens alone, so the list only shrinks. */
-const NOT_ALONE = ['ci-glance', 'ci-worse', 'ci-pipelines', 'ci-trend', 'ci-flow', 'ci-failed-steps', 'plan-goal', 'plan-candidates', 'plan-changed']
+const NOT_ALONE: string[] = []
 
 /** What opening the block alone asks the platform for, in the registry's form, sorted; null when no address opens it. */
 async function readsOf(b: RegisteredBlock): Promise<string[] | null> {

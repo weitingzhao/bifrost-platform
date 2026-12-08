@@ -1,3 +1,5 @@
+import type { CatalogIndexResponse, DomainStatusResponse, PoolResponse } from '@/domains/foundation/catalog/api/domainStatus'
+import type { TelemetryOverviewResponse } from '@/api/clusterTypes'
 import type { TeamIdleRead } from './teamIdle'
 import type { LettersRead } from './noReply'
 import type { Lineage } from './liveActivity'
@@ -85,6 +87,14 @@ export type BriefSources = {
   auditTasks?: Read<TaskList>
   /** The asks sent to the station, the last week: counts and waits (letters-asks). */
   stationAsks?: Read<StationAsks>
+  /** The compute readings (GET /api/v1/telemetry/overview?group=compute; compute-conclusion). */
+  computeReadings?: Read<TelemetryOverviewResponse>
+  /** The map's conclusion: the domain lights, the off-map entries of one repository, the classes of things. */
+  mapStatus?: Read<DomainStatusResponse>
+  mapPool?: Read<PoolResponse>
+  mapIndex?: Read<CatalogIndexResponse>
+  /** The off-map entries of the place the map's off-map block shows (map-off-map). */
+  mapOffPool?: Read<PoolResponse>
   /** Every thread's mail waiting unread past 30 min (team-idle all=1's unheard): the doorbell and the station's own. */
   allIdle?: Read<TeamIdleRead>
   /** The hook hints given in the window (station-hints). */
@@ -258,4 +268,17 @@ export const sumOf = (rows: Reading[]): number | null => {
 
 export const muted = (text: string, title?: string): Cell => ({ text, tone: 'muted', ...(title ? { title } : {}) })
 export const notMeasured = (why?: string): Cell => muted(NOT_MEASURED, why)
+
+/*
+ * Why a summary block's number is missing, in three words a reader can act on (UI chief of staff, letter of 12-07 on
+ * map-conclusion): not signed in, read but not measured by the platform, or the read itself failed. None is 0. The
+ * page and get_brief's text write the same words.
+ */
+export type ReadMiss = 'signed-out' | 'not-measured' | 'read-failed'
+export const READ_MISS_TEXT: Record<ReadMiss, string> = { 'signed-out': 'signed out · sign in to read', 'not-measured': 'not measured', 'read-failed': 'read failed' }
+/** A failed read's reason: signed out when the platform asked for a sign-in (the engine's "sign in to read (HTTP 401)",
+ *  a direct read's "viewer token required"), else the read failed. */
+export const failKind = (reason: string): ReadMiss => (/\b401\b|sign[ -]?in|token required|unauthori[sz]ed/i.test(reason) ? 'signed-out' : 'read-failed')
+/** The Detail cell of a missing number: the kind as text, the reason in its title. */
+export const missCell = (kind: ReadMiss, reason: string): Cell => muted(READ_MISS_TEXT[kind], reason)
 export const notReadHere = (): Cell => muted(NOT_READ_HERE, NOT_READ_HERE_WHY)

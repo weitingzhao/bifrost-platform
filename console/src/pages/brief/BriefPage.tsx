@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
 import {
@@ -22,7 +22,8 @@ import { reloadIfNewer } from './briefReload'
 import { readLineTasks } from './handedOut'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Evaluation, type Read, buildBlocks } from './briefModel'
-import { type BlockId, type BriefSpec, briefHash, briefViewHeader, parseBriefHash } from './briefSpec'
+import { type BlockId, type BriefSpec, type CardId, briefHash, briefViewHeader, opensInPlace, parseBriefHash, toggleOpen } from './briefSpec'
+import type { CardOpening } from './cards/Cards'
 import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
 import { headWhere } from './headWhere'
 import { useBriefHead } from './useBriefHead'
@@ -258,6 +259,7 @@ export function BriefPage() {
   // The widget the board's summary strip shows alone; another address starts again from All.
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => { setPicked(null) }, [spec.line, spec.preset])
+  useEscCloses(spec.as === 'page' && opensInPlace(spec) ? spec.open ?? [] : [], id => { window.location.hash = briefHash({ ...spec, open: (spec.open ?? []).filter(x => x !== id) }) })
   const readAt = Math.max(ev.dataUpdatedAt, ledger.dataUpdatedAt) || null
   const planCardsValue = built ? briefCards(spec, built, readAt ?? undefined) : null
   const blocks = built ? blocksBesideCards(spec, built) : null
@@ -315,6 +317,15 @@ export function BriefPage() {
   const nowFull: Partial<Record<PlanCardId, NowPartId>> = { 'plan-note': 'note', 'plan-closing': 'closing', 'plan-unanswered': 'unanswered' }
   const nowAsked = drawnFull.map(f => nowFull[f]).filter((x): x is NowPartId => x != null)
   const nowOnly = nowAsked.length ? new Set(nowAsked) : null
+  // Cards that open in place (open=, Foundation 地图's design 12-07): the block's own table under the card's row, from
+  // the reads the page already made for the card; the address keeps which are open.
+  const canOpen = opensInPlace(spec)
+  const setOpen = (open: CardId[]) => { window.location.hash = briefHash({ ...spec, open }) }
+  const opening: CardOpening | null = canOpen && built ? {
+    open: spec.open ?? [],
+    toggle: id => setOpen(toggleOpen(spec.open ?? [], id as CardId)),
+    detail: id => <CardDetail key={id} id={id} block={built.find(b => b.id === id)} days={spec.days} href={briefHash({ blocks: [id as BlockId], pipeline: spec.pipeline, days: spec.days, domain: spec.domain, repo: spec.repo ?? null, line: spec.line })} onClose={() => setOpen((spec.open ?? []).filter(x => x !== id))} />,
+  } : null
   return (
     <main className="brief" data-testid="brief" {...(wide ? { 'data-wide': '' } : {})}>
       {/* Every level draws the same head (Owner 12-07): a widget alone too, its own name and faces under it. */}
@@ -339,7 +350,7 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
-      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} /> : null}
+      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />
@@ -352,6 +363,61 @@ export function BriefPage() {
       </NowOnly.Provider>
     </main>
   )
+}
+
+/** One card opened in place: a whole row under the card's row, the block's own table (what b=<block> draws), its way
+ *  to a page of its own, and × to close. Esc closes the one with the focus, else the newest. */
+function CardDetail({ id, block, days, href, onClose }: { id: string; block: Block | undefined; days: number; href: string; onClose: () => void }) {
+  // The detail is XL: its table keeps the rows XL holds, the rest under +N more beside the way to the whole (the widget
+  // standard: a card never grows to its content). Measured once drawn, again when the cell or the block changes.
+  const body = useRef<HTMLDivElement>(null)
+  const all = block?.rows.length ?? 0
+  const [shown, setShown] = useState(all)
+  const [size, setSize] = useState(0)
+  useEffect(() => { setShown(all) }, [block, all, size])
+  useEffect(() => {
+    const el = body.current
+    if (!el || typeof ResizeObserver !== 'function') return
+    const ro = new ResizeObserver(() => setSize(el.clientHeight * 10000 + el.clientWidth))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    const el = body.current
+    const over = el ? el.scrollHeight - el.clientHeight : 0
+    if (!el || over <= 1 || shown <= 1) return
+    const trs = el.querySelectorAll('tbody tr')
+    const h = trs.length ? (trs[trs.length - 1]!.getBoundingClientRect().bottom - trs[0]!.getBoundingClientRect().top) / trs.length : 24
+    setShown(n => Math.max(1, n - Math.max(1, Math.ceil(over / Math.max(h, 1)))))
+  })
+  const more = all - shown
+  return (
+    <section className="card-detail" id={`card-detail-${id}`} data-detail={id} aria-label={`${block?.title ?? id}: detail`}>
+      <div className="card-detail-bar">
+        {more > 0 ? <span className="card-detail-more">+{more} more</span> : null}
+        <a className="card-detail-new" href={href} target="_blank" rel="noopener">Open in a new page ↗</a>
+        <button type="button" className="card-detail-x" aria-label="Close" title="Close (Esc)" onClick={onClose}>×</button>
+      </div>
+      <div className="card-detail-body" ref={body}>
+        {block ? <BlockView block={more > 0 ? { ...block, rows: block.rows.slice(0, shown) } : block} days={days} /> : <p className="brief-empty">This block was not built on this page.</p>}
+      </div>
+    </section>
+  )
+}
+
+/** Esc closes an open card's detail: the one holding the focus (or whose card does), else the newest. */
+function useEscCloses(open: readonly string[], close: (id: string) => void) {
+  useEffect(() => {
+    if (!open.length) return
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const at = document.activeElement
+      const held = at?.closest('[data-detail]')?.getAttribute('data-detail') ?? at?.closest('[data-open]')?.getAttribute('data-card')
+      close(held && open.includes(held) ? held : open[open.length - 1]!)
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  })
 }
 
 const READ_AT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
