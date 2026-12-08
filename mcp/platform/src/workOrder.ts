@@ -74,5 +74,6 @@ export function registerWorkOrder(reg: Reg, post: typeof send = send): void {
       const out = 'error' in letter ? letter : await post({ to: WORK_DESK, type: 'task', summary: letter.summary, task: letter.task, matter: 'station' })
       return { content: [{ type: 'text' as const, text: JSON.stringify(out) }] }
     },
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/messages', role: 'operator', phase: 'Agent' },
   )
 }

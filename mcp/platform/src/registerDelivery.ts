@@ -99,6 +99,7 @@ export function registerDeliveryTools(reg: Reg): void {
       poll_seconds: z.number().int().min(SHIPPABLE_POLL_MIN_SECONDS).max(120).optional(),
     },
     async (input) => jsonResult(await waitForShippable(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/delivery/shippable', role: 'viewer', phase: 'P3' },
   )
 
   reg(
@@ -112,6 +113,7 @@ export function registerDeliveryTools(reg: Reg): void {
       poll_seconds: z.number().int().min(RUN_POLL_MIN_SECONDS).max(60).optional().describe(`Default ${RUN_POLL_DEFAULT_SECONDS}, min ${RUN_POLL_MIN_SECONDS}`),
     },
     async (input) => jsonResult(await waitForPipelineRun(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/delivery/pipelines/{name}/runs', role: 'viewer', phase: 'P3' },
   )
 
   reg(
@@ -125,6 +127,7 @@ export function registerDeliveryTools(reg: Reg): void {
       repo: z.string().optional().describe('With commit only: the repository the commit is in, to read a commit no work named'),
     },
     async (input) => jsonResult(await getDelivery(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/delivery', role: 'viewer', phase: 'P3' },
   )
 
   reg(

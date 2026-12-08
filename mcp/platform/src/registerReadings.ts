@@ -13,6 +13,7 @@ export function registerReadingsTools(reg: Reg): void {
     GET_REPO_USERS_DESCRIPTION,
     { repo: z.string().min(1).max(100).optional().describe('A repository name as Gitea has it; leave out for every repository') },
     async ({ repo }) => jsonResult(await platformGet(repoUsersPath(repo))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/repo-users', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -82,6 +83,7 @@ export function registerReadingsTools(reg: Reg): void {
       const qs = q.toString()
       return jsonResult(await platformGet('/api/v1/readings/evaluation' + (qs ? '?' + qs : '')))
     },
+    { level: 'read', method: 'GET', route: '/api/v1/readings/evaluation', role: 'viewer', phase: 'Agent' },
   )
 
   reg(

@@ -11,6 +11,7 @@ export function registerRuntimeTools(reg: Reg): void {
   // this thread; see runtimeTools.ts.
   reg('whoami', 'Agent runtime: who this caller is, who its writes are recorded as and what it may do; and the roster seat its thread sits (seat, domain), what that seat decides alone and its walls, from its identity card (seat null: not seated; source: the roster and card read). Check this before asking anyone about a thing in your own seat', {}, async () =>
     jsonResult(await whoami()),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/whoami', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -18,18 +19,23 @@ export function registerRuntimeTools(reg: Reg): void {
     `Agent runtime plan: the roots; with root, that subtree (each step's state and the event it came from); with node, one node in full. ${RUNTIME_DATA_NOTE}`,
     { root: z.string().optional(), node: z.string().optional() },
     async (input) => jsonResult(await getPlan(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/plan', role: 'viewer', phase: 'Agent' },
   )
 
 
   reg('get_plan_view', `One read-only plan snapshot, including external work freshness. Answers { note, body }: body is the platform's plan-view answer as it is. ${RUNTIME_DATA_NOTE}`,
-    { root: z.string(), recent_cursor: z.string().optional() }, async (input) => jsonResult(await getPlanView(input)))
+    { root: z.string(), recent_cursor: z.string().optional() }, async (input) => jsonResult(await getPlanView(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/plan-view', role: 'viewer', phase: 'Agent' },
+  )
   reg('get_law_brief', `The register of laws in brief, the same text the full server sends as its instructions when a session starts: one line a law (道 DAO, 根本法 CORE, 基本法 LAW, 领域法 ZONE), CORE-1's classes and DAO-2's beliefs item by item, and where to read more. A harness that does not show a server's instructions reads it here; call it when you start work. Read live from the register; get_laws has every law whole. ${RUNTIME_DATA_NOTE}`,
     {}, async () => {
       const r = (await platformGet('/api/v1/agentrt/laws')) as { laws?: Parameters<typeof lawBrief>[0] }
       return jsonResult({ brief: lawBrief(r?.laws ?? []) })
     })
   reg('get_laws', `The register of laws (read-only): every law by number as it stands (version, text, status, the law_amend card that last changed it), and for each law how many of its standards are reached, missed and unmeasured (达到 reached; 部分 and 没达到 missed; 没核 or no conclusion unmeasured). Each law has domains: the domain ids of the places citing it, by the newest citers index (domains_as_of; null before the first index). An amend or repeal card must quote a law's text as it stands here. Pass clause (LAW-6.5, CORE-1.2 or LAW-6 五) for one clause instead: its text, its law's version, and where it lands as the map reads it (kinds and where, or exempt; null when it lands nowhere). Pass domain (a domain id such as plan or approvals) for the laws a seat of that domain works under: every DAO, CORE and LAW, and the ZONE laws a place in that domain cites. ${RUNTIME_DATA_NOTE}`,
-    { clause: z.string().optional(), domain: z.string().optional() }, async (input) => jsonResult(await getLaws(input)))
+    { clause: z.string().optional(), domain: z.string().optional() }, async (input) => jsonResult(await getLaws(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/laws', role: 'viewer', phase: 'Agent' },
+  )
   reg('get_owner_issues', `The Owner's complaints, pains and needs as issues (read-only; one place every line reads; ISSUE-新): each issue is one thing he keeps saying, with his own words, how many times, first and last said, the owner_said message ids, where it goes (law-new, law-amend, enforce: the law is there and not enforced, rule: a domain's own rule, conflict: he decides, drop), the line or domain that acts on it (to), the law that answers it and, once that law is in force, said_after_law: how many times he said it again afterwards. Each issue has a stage: open (no law answers it, or he said it again after the law), watching (the law in force under 7 days, not said since), solved (7 days or more, not said since) or dropped; stage_since says when it entered that stage. An issue solved or dropped 30 days is archived and left out unless archived is true; nothing is deleted, and one said again is open again. Pass to (a domain id such as plan, approvals, audit, delivery, verification, compute, or ui) for your own business. Read your domain's issues before planning work in it. The list is brief: each issue's issue (its id, ISSUE-n), title, stage, action, status, to, times, first_at, last_at and laws, with the counts (total before limit, returned); sort last_at, first_at (newest first) or times (most first), and limit, cut it (the newest: sort last_at, limit 1). issue (ISSUE-n) answers that one issue whole, archived or not: his words (quotes), evidence ids, detail, gap; read it so before record_owner_issues. full true answers every issue whole with by_law. ${RUNTIME_DATA_NOTE}`,
     { to: z.string().optional(), archived: z.boolean().optional(), issue: z.string().optional(), sort: z.enum(['last_at', 'first_at', 'times']).optional(),
       limit: z.number().int().min(1).max(500).optional(), full: z.boolean().optional() }, async (input) => jsonResult(await getOwnerIssues(input)))
@@ -37,7 +43,9 @@ export function registerRuntimeTools(reg: Reg): void {
     { memories: z.array(z.object({ id: z.string().optional(), domain: z.string(), layer: z.enum(['all', 'between', 'domain']), title: z.string(), text: z.string(),
       source: z.string().optional(), contract: z.string().optional(), status: z.enum(['active', 'retired']).optional(),
       clause: z.string().optional(), kind: z.enum(['interpretation', 'precedent']).optional() }).strict()).min(1).max(200) },
-    async (input) => jsonResult(await writeMemories(input)))
+    async (input) => jsonResult(await writeMemories(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/memories', role: 'operator', phase: 'Agent' },
+  )
   reg('get_ledger', `The lines' ledgers (goals, standards, items, rounds, verifications). A goal is standalone (5-approvals/I45): no rollup, nothing hangs under it; goals lists the line's goals {id, title, text, state open|archived|dropped, noted_in, superseded_by}. Without line: every line counted by state, and structure (entries that do not fit the hierarchy; wait_cycles, seat_wait_pairs). With line (a seat id): its entries with computed status (ok, pending, warn, fail, unknown, boundary, info; never written), each item's delivery {delivered, delivered_at, why} from its commits alone and verification {state, verify_due, short_of} apart; rollups (line, round) give items_delivered of items_total, percent_delivered and left_ids; a round reads ready_to_close once every item in it is delivered; current_round {id, title, items_delivered, items_total, left_ids} is the line's one current round (notices name any other that also reads current), backlog {count, ids} its items in no round not delivered, scorecard a row per standard {id, title, score, previous, source reading|audit|self, target, better, unit, at, met (true, false or null when unknown)}. A whole line runs past 100,000 characters, so narrow it: summary (the numbers alone, to report progress), brief (each entry thinned to id, title, state, work, standards and 200 characters of text, to choose by), open_only, undelivered, done (all or a round id: adds done.all). Archived and past entries are left out and counted under archived; archived true reads them too. Every field and parameter in full: bifrost-trade-infra/agent-config/claude/skills/progress-blocks/ledger-tools.md (skill progress-blocks); read it before using one not named here. ${RUNTIME_DATA_NOTE}`,
     { line: z.string().optional(), archived: z.boolean().optional().describe('With line: also list what is archived or past (left out by default, counted under archived)'), open_only: z.boolean().optional(), brief: z.boolean().optional().describe('With line: each entry thinned to id, title, state, work, standards and the first 200 characters of its text'), summary: z.boolean().optional().describe('With line: the numbers alone, to report progress: rollup (items_delivered, items_total, percent_delivered, left_ids), each round\'s, current_round, backlog, scorecard and liveness; no entries'), done: z.string().optional().describe('With line: all, or a round id (<line>/R<n>); adds done.all'),
       undelivered: z.boolean().optional().describe('With line: items keeps only what is not delivered (commits not all live), done ones included') },
@@ -79,12 +87,18 @@ export function registerRuntimeTools(reg: Reg): void {
     { level: 'routine', method: 'POST', route: '/api/v1/agentrt/ledger/move', role: 'operator', phase: 'Agent' })
   reg('get_memories', `Read the platform's memory store (LAW-18 六). Pass domain for a domain's entries with their text (read your own domain's before working in it), or id for one entry; another domain's entries are read when you need them and the read is recorded. Without domain or id the answer is an index (id, domain, layer, title, source, version) without text. layer narrows (all, between, domain); source finds the entry of a local copy; clause (LAW-<n> or LAW-<n>.<k>) gives that clause's entries with their text, kind narrows them to interpretation or precedent; retired true includes retired entries. titles_only true answers only each entry\'s id, layer and title, even with domain (list your domain's titles at start, then read the entries you need by id); q keeps the entries whose title or text holds it, case ignored (with domain they come with text, without it as an index). ${RUNTIME_DATA_NOTE}`,
     { id: z.string().optional(), domain: z.string().optional(), layer: z.enum(['all', 'between', 'domain']).optional(), source: z.string().optional(), clause: z.string().optional(), kind: z.enum(['interpretation', 'precedent']).optional(), q: z.string().max(200).optional(), titles_only: z.boolean().optional(), retired: z.boolean().optional() },
-    async (input) => jsonResult(await getMemories(input)))
+    async (input) => jsonResult(await getMemories(input)),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/memories', role: 'viewer', phase: 'Agent' },
+  )
   reg('report_local_memory_counts', `Report, for one machine and harness, how many of its own memory files there are and how many name no entry of the memory store by source (LAW-18 s4; a file counts once, index files such as MEMORY.md do not). One record per report; get_memory_readings shows each machine's latest in by_host. host is the machine's name, harness claude, codex or the like; at (RFC 3339) defaults to now. 1 to 50 counts a call.`,
     { counts: z.array(z.object({ host: z.string(), harness: z.string(), files: z.number().int().min(0), without_entry: z.number().int().min(0), at: z.string().optional() }).strict()).min(1).max(50) },
-    async (input) => jsonResult(await reportLocalMemoryCounts(input)))
+    async (input) => jsonResult(await reportLocalMemoryCounts(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/memories/local-counts', role: 'operator', phase: 'Agent' },
+  )
   reg('get_memory_readings', `The memory store's readings for LAW-18, computed from the ledger now (not archived): entries by domain and layer, entries with a local source (s4), entries whose domain is not in the ownership table, writes into another domain and by writers the roster does not seat (s6), and of the entries another domain read, how many became contracts (s7); and by_clause, the active entries about each clause of the register of laws by kind (interpretation, precedent). ${RUNTIME_DATA_NOTE}`,
-    {}, async () => jsonResult(await getMemoryReadings()))
+    {}, async () => jsonResult(await getMemoryReadings()),
+    { level: 'read', method: 'GET', route: '/api/v1/agentrt/memories/readings', role: 'viewer', phase: 'Agent' },
+  )
   reg('maintain_law_text', `Keep a law's text without a law ticket (LAW-20 三), one version: the legislation line only (a plan seat; others are refused). before is the law's text as it stands (get_laws); after its whole new text; measures (standard id to new measure text) change a measure, never the standard. table has the eight items of LAW-20 二 (scope, modality, condition, executor, enforcement, numbers, standard, frame), each saying 不变 and how: a version that changes any of them is a law ticket instead. The 道 and the fundamental law are refused. The answer says whether the version must be checked one by one (a number, a clause count, a reference or a measure moved); the audit line judges every version after the fact, and meaning_changed reverts it.`,
     { code: z.string(), before: z.string(), after: z.string(), measures: z.record(z.string(), z.string()).optional(),
       table: z.record(z.string(), z.string()), kinds: z.array(z.enum(['wording', 'cross_ref', 'split_merge', 'head', 'numbering', 'measure_impl'])).optional(), batch: z.string() },
@@ -102,7 +116,9 @@ export function registerRuntimeTools(reg: Reg): void {
       first_at: z.string(), last_at: z.string(), laws: z.array(z.string()).optional(), law_in_force_at: z.string().optional(),
       round: z.number().int().optional(), lower_fixed_at: z.string().optional(), lower_fix: z.string().optional(),
     }).strict()).min(1).max(500) },
-    async (input) => jsonResult(await recordOwnerIssues(input)))
+    async (input) => jsonResult(await recordOwnerIssues(input)),
+    { level: 'routine', method: 'POST', route: '/api/v1/agentrt/owner-issues', role: 'operator', phase: 'Agent' },
+  )
   reg('get_owner_said', `What the Owner said in the agent threads, as the session transcripts hold it (read-only): his own typed messages, collected automatically by the session hook and recorded once, secrets replaced before they left the machine. since is RFC 3339 (default the last 7 days), limit at most 1000, oldest first. The issues (get_owner_issues) are drawn from these. ${RUNTIME_DATA_NOTE}`,
     { since: z.string().optional(), limit: z.number().int().min(1).max(1000).optional() }, async (input) => jsonResult(await getOwnerSaid(input)))
 }

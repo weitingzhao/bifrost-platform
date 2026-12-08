@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { jsonResult, platformGet, platformSend } from './platformClient.js'
+import { recordMeta } from './toolRegistry.js'
 
 /** Laptop-only. Not registered on the PROD-facing server. */
 export const LOCAL_TOOL_NAMES = [
@@ -14,6 +15,10 @@ export const LOCAL_TOOL_NAMES = [
 const SERVER_NAME = 'mcp-server-platform'
 
 export function registerLocalBridge(server: McpServer): void {
+  // Directory metadata for tools.json (toolRegistry.ts): a bridge registers on its own server, not through reg.
+  recordMeta('list_dev_sessions', { level: 'read', method: 'GET', route: '/api/v1/dev-sessions/', role: 'viewer', phase: 'Agent' })
+  recordMeta('get_dev_session_logs', { level: 'read', method: 'GET', route: '/api/v1/dev-sessions/{name}/logs', role: 'viewer', phase: 'Agent' })
+  recordMeta('restart_dev_session', { level: 'routine', method: 'POST', route: '/api/v1/dev-sessions/{name}/control', role: 'operator', phase: 'Agent' })
   server.tool('platform_mcp_health', 'Local MCP server health (laptop platform-api)', {}, async () =>
     jsonResult({
       ok: true,

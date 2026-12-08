@@ -73,9 +73,10 @@
   "aliases": {
    "approval": ["request", "action"],
    "question": ["answer"],
-   "workload": ["deployment"]
+   "workload": ["deployment"],
+   "control": ["stop"]
   },
-  "aliases_why": "a route word and the words that name the same object in the tools: an approval is a request for an action (/api/v1/approvals), a question is answered (/api/v1/questions), a deployment is a workload (/api/v1/cluster/workloads)"
+  "aliases_why": "a route word and the words that name the same object in the tools: an approval is a request for an action (/api/v1/approvals), a question is answered (/api/v1/questions), a deployment is a workload (/api/v1/cluster/workloads), a stop is a control (/api/v1/agentrt/controls)"
  },
  "duplicates": {
   "rule": "One tool, one server. A name on two or more servers is a finding. The home is the full server (bifrost-platform) for every tool the platform registers; every session in the workspace mounts the full server, so another server carrying the name is the copy. The kubernetes, redis and postgres slices were retired 2026-12-08 (Foundation D32).",
@@ -128,6 +129,10 @@
   {"tool": "market_data_heal", "probe": "verb", "reason": "the market-data plugin's own name for its tool, called as market_data_*; 226 files name it"},
   {"tool": "list_pending", "probe": "list_single", "reason": "the Owner's approve tool (bifrost-approve): the items are the pending approval requests; 68 files name it, his approval skill among them"},
   {"tool": "ask_owner", "probe": "noun_route", "reason": "names the one it asks (the Owner) rather than the object (a question on /api/v1/questions); 133 files name it"},
+  {"tool": "find_by_task", "probe": "noun_route", "reason": "names what it searches by (a task) rather than the object it finds (a domain on /api/v1/catalog/domain); 67 files name it"},
+  {"tool": "list_pending", "probe": "noun_route", "reason": "the Owner's approve tool: pending approval requests on /api/v1/approvals, named for their state; 68 files name it, his approval skill among them"},
+  {"tool": "query_prometheus", "probe": "noun_route", "reason": "names the store it queries (Prometheus) rather than the proxy route /api/v1/telemetry/promql; 56 files name it"},
+  {"tool": "request_work", "probe": "noun_route", "reason": "a work order sent as a letter through /api/v1/agentrt/messages; the object is the work, the route is the mailbox; 19 files name it"},
   {"tool": "report_status", "probe": "noun_route", "reason": "sends a status letter through /api/v1/agentrt/messages; the object is the status, the route is the mailbox; 108 files name it"}
   ]
  },

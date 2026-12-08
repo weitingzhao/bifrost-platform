@@ -50,5 +50,6 @@ export function registerArtifactTools(reg: Reg): void {
       idempotency_key: z.string().min(1).describe('One key per stop; see the description'),
     },
     async (input) => jsonResult(await requestStop(input)),
+    { level: 'confirm', method: 'POST', route: '/api/v1/agentrt/controls', role: 'operator', phase: 'Agent' },
   )
 }

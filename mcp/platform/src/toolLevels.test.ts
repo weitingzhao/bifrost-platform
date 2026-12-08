@@ -24,7 +24,8 @@ test('every tool has a level', () => {
 })
 
 /** POSTs that create and change nothing (the classify route only answers what a request would get). */
-const READ_POSTS = new Set(['classify_action'])
+// find_capability reads the tool directory; its POST only records a query that found nothing (capability-misses).
+const READ_POSTS = new Set(['classify_action', 'find_capability'])
 
 test('a tool that sends a write method is not read', () => {
   const wrong = tools()

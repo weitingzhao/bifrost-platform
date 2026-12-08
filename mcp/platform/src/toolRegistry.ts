@@ -60,32 +60,16 @@ export type Reg = McpServer['tool'] & ((name: string, description: string, schem
  * that carries a level wins; take the tool out of this table when it gains one.
  */
 export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {
-  check_full_ci_landings: 'read', find_by_task: 'read', find_capability: 'read', get_artifact: 'read',
-  get_catalog_index: 'read', get_catalog_repositories: 'read', get_ci_scorecard: 'read',
-  get_commit_evidence: 'read', get_delivery: 'read', get_dev_session_logs: 'read', get_domain: 'read',
-  get_domain_status: 'read', get_evaluation_readings: 'read', get_full_ci: 'read', get_law_brief: 'read',
-  get_law_maintenance: 'read', get_laws: 'read', get_local_git_bridge: 'read', get_memories: 'read',
-  get_memory_readings: 'read', get_owner: 'read', get_owner_issues: 'read', get_owner_said: 'read',
-  get_overlap: 'read', get_package_users: 'read', get_plan: 'read', get_plan_view: 'read', get_release_context: 'read',
-  get_release_window: 'read', get_repo_users: 'read', get_seats: 'read', get_ui_blocks: 'read', get_unit_config: 'read',
-  get_unit_plan: 'read', get_unit_runs: 'read', get_unit_scope: 'read', get_unperceived: 'read',
-  list_dev_sessions: 'read', list_records: 'read',
-  query_prometheus: 'read',
-  search_artifacts: 'read', wait_for_pipeline_run: 'read',
-  wait_for_shippable: 'read', whoami: 'read',
-  get_agent_threads: 'read', get_seat_card: 'read', get_workforce: 'read',
-  list_pending: 'read',
-  hold_release_window: 'routine', release_release_window: 'routine',
+  get_artifact: 'read',
+  get_law_brief: 'read',
+  get_law_maintenance: 'read', get_local_git_bridge: 'read',
+  get_owner_issues: 'read', get_owner_said: 'read',
+  list_records: 'read',
+  search_artifacts: 'read',
+  get_agent_threads: 'read',
   maintain_law_text: 'routine', put_artifact: 'routine',
-  record_external_work_event: 'routine', record_owner_issues: 'routine',
-  register_external_work: 'routine', report_local_memory_counts: 'routine',
-  request_unit_evidence: 'routine', request_work: 'routine',
-  restart_dev_session: 'routine', write_memory: 'routine',
   // judge_law_text writes: meaning_changed on the law in force reverts it (a text_revert version).
   judge_law_text: 'routine', put_brief_note: 'routine',
-  request_stop: 'confirm',
-  // bifrost-approve, the Owner's stdio server: each call is his decision on a card.
-  approve_request: 'confirm', reject_request: 'confirm',
 }
 
 /** A tool's level: its registration's, else the table's. */

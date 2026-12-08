@@ -47,6 +47,7 @@ export function registerCiTools(reg: Reg): void {
     'What the daily full CI recorded: its last 20 notes, newest first (read-only). The daily full run of main is the run that catches a module wrongly left out of a landing\'s own CI. Returns {runs: [{at, text, full_ci}]}. text is the note as written. full_ci.started: the runs a day started (a note that says only that). full_ci.run: a RED full run, of full_ci.commit, with failed_tasks (the pipeline tasks that failed; absent when none could be read), failed_key (the failed Go tests, space separated, when known), suspects: [{commit, subject, run, modules}] (the commits landed since the last green full run whose own CI run left a module out: run is that run, modules its run-modules as written, see get_unit_runs), unread (how many landed commits\' own run could not be read: these are not cleared, they are unknown), unreconciled (why the landings could not be looked at, or not all of them; when it is set an empty suspects list does not mean "none"). A red run with no suspects, no unread and no unreconciled: no landed commit left a module out. Notes written before 2026-11-14 may carry other keys (mission, open_mission, deviation); ignore them. An empty runs list means nothing has been recorded on this platform (the loop runs on PROD only).',
     {},
     async () => jsonResult(await platformGet(FULL_CI_PATH)),
+    { level: 'read', method: 'GET', route: '/api/v1/units/full-ci', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -55,6 +56,7 @@ export function registerCiTools(reg: Reg): void {
     { repo: REPO, green: SHA, red: SHA, run: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/).optional().describe('A CI run whose failed tasks to name') },
     async ({ repo, green, red, run }) =>
       jsonResult(await platformGet(fullCICheckPath(repo, green, red, run))),
+    { level: 'read', method: 'GET', route: '/api/v1/units/full-ci/check', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -65,6 +67,7 @@ export function registerCiTools(reg: Reg): void {
       commit: z.string().regex(/^[0-9a-f]{40}$/, 'a 40-character lowercase git SHA'),
     },
     async ({ repo, commit }) => jsonResult(await platformPost('/api/v1/units/evidence', { repo, commit })),
+    { level: 'routine', method: 'POST', route: '/api/v1/units/evidence', role: 'operator', phase: 'Agent' },
   )
 
   reg(

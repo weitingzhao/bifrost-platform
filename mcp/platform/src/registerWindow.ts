@@ -10,6 +10,7 @@ export function registerWindowTools(reg: Reg): void {
     'Release window: who holds it, until when, and who is queued behind (position, waited, until).',
     {},
     async () => jsonResult(await getReleaseWindow()),
+    { level: 'read', method: 'GET', route: '/api/v1/delivery/release-window', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -24,6 +25,7 @@ export function registerWindowTools(reg: Reg): void {
       resume: z.string().max(256).optional(),
     },
     async (input) => jsonResult(await holdReleaseWindow(input)),
+    { level: 'routine', method: 'PUT', route: '/api/v1/delivery/release-window', role: 'operator', phase: 'Agent' },
   )
 
   reg(
@@ -31,5 +33,6 @@ export function registerWindowTools(reg: Reg): void {
     'Give back the release window this session holds (or a reservation made for it); the next in queue is reserved and notified.',
     {},
     async () => jsonResult(await releaseReleaseWindow()),
+    { level: 'routine', method: 'DELETE', route: '/api/v1/delivery/release-window', role: 'operator', phase: 'Agent' },
   )
 }

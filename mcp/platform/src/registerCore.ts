@@ -11,7 +11,9 @@ export function registerCoreTools(reg: Reg): void {
     const answer = findCapability(query)
     if (isMiss(answer)) await reportMiss(answer.query)
     return jsonResult(answer)
-  })
+  },
+    { level: 'read', method: 'POST', route: '/api/v1/agentrt/capability-misses', role: 'viewer', phase: 'P0' },
+  )
 
   reg('get_connectivity_matrix', 'Environment connectivity matrix', {}, async () =>
     jsonResult(await platformGet('/api/v1/matrix')),

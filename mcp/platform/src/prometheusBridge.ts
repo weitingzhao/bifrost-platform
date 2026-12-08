@@ -1,12 +1,15 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { jsonResult, platformGet } from './platformClient.js'
+import { recordMeta } from './toolRegistry.js'
 
 const SERVER_NAME = 'mcp-server-prometheus'
 const SERVER_VERSION = '0.1.0'
 
 /** Register the Prometheus MCP tools: PromQL through platform-api /telemetry/promql, read-only. */
 export function registerPrometheusBridge(server: McpServer): void {
+  // Directory metadata for tools.json (toolRegistry.ts): a bridge registers on its own server, not through reg.
+  recordMeta('query_prometheus', { level: 'read', method: 'GET', route: '/api/v1/telemetry/promql', role: 'viewer', phase: 'Agent' })
   server.tool('platform_mcp_health', 'MCP server health + version', {}, async () =>
     jsonResult({
       ok: true,

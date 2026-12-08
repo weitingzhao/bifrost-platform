@@ -170,8 +170,15 @@ kept name is renamed only together with a change to what the tool does. `naming.
 with its probe and reason (with how many files name it). `gen:tools` writes them to `naming.kept` (each finding
 with its `reason`) and `naming.kept_counts`, apart from `naming.findings` and `naming.counts`, which are the open
 ones. A kept entry that no longer matches a finding is listed in `naming.kept_stale`, and a test fails until it
-is deleted. As of 2026-12-08 there are 0 open findings and 28 kept: 21 `get_collection`, 4 `verb`
-(`gitops_*`, `market_data_*`), 2 `noun_route` (`ask_owner`, `report_status`), 1 `list_single` (`list_pending`).
+is deleted. As of 2026-12-08 there are 0 open findings and 31 kept: 20 `get_collection`, 4 `verb`
+(`gitops_*`, `market_data_*`), 6 `noun_route` (`ask_owner`, `report_status`, `request_work`, `find_by_task`,
+`list_pending`, `query_prometheus`), 1 `list_single` (`list_pending`).
+
+**Every tool carries its route.** A registration passes its metadata (`level`, `method`, `route`, `role`,
+`phase`) after the handler (`reg`), or a bridge calls `recordMeta` for the tools it registers on its own server;
+`LEVEL_OF_UNMETERED` in `toolRegistry.ts` is the level of the few that carry none yet. A tool whose contract in
+`config/domain-ownership.json` names a route and whose registration does not shows up on line-capabilities as
+`gaps.route_unread` (2026-12-08: 52 → 0).
 
 Alerts and scrape targets are the full server's `get_telemetry_alerts` and `get_telemetry_targets`; the
 prometheus bridge carries only `query_prometheus` (its `list_alerts` and `list_targets` read the same routes and

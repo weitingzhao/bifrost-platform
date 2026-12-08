@@ -46,6 +46,7 @@ export function registerEvidenceTools(reg: Reg): void {
       if (commit) q.set('commit', commit)
       return jsonResult(await platformGet(`/api/v1/delivery/context?${q.toString()}`))
     },
+    { level: 'read', method: 'GET', route: '/api/v1/delivery/context', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -88,6 +89,7 @@ export function registerEvidenceTools(reg: Reg): void {
     },
     async ({ repo, commit }) =>
       jsonResult(await platformGet(`/api/v1/evidence/commit?repo=${encodeURIComponent(repo)}&commit=${encodeURIComponent(commit)}`)),
+    { level: 'read', method: 'GET', route: '/api/v1/evidence/commit', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -102,6 +104,7 @@ export function registerEvidenceTools(reg: Reg): void {
       jsonResult(
         await platformGet(`/api/v1/units/plan?repo=${encodeURIComponent(repo)}&commit=${encodeURIComponent(commit)}${inputs ? '&inputs=1' : ''}`),
       ),
+    { level: 'read', method: 'GET', route: '/api/v1/units/plan', role: 'viewer', phase: 'Agent' },
   )
 
   // The CI views' data, for the lines and agents that use CI (the Owner,

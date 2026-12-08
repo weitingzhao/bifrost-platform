@@ -81,6 +81,9 @@ test('noun_route: the name uses a word of its route, compared singular', () => {
   const marked = judgeNaming([], tools, rules).filter((f) => f.probe === 'noun_route').map((f) => f.tool)
   // request is an alias of approval (naming.json nouns.aliases); widget is not.
   assert.deepEqual(marked, ['get_widget'])
+  // A noun-first name has no verb: its own words are compared (13-mcp, 2026-12-08: whoami gained its route).
+  const nounFirst = judgeNaming([], asTools({ whoami: 'read' }, { whoami: '/api/v1/agentrt/whoami' }), rules)
+  assert.deepEqual(nounFirst.filter((f) => f.probe === 'noun_route'), [])
   assert.deepEqual([...routeWords('/api/v1/cluster/data-clone/{id}')], ['cluster', 'data', 'clone'])
   assert.equal(routeWords('/api/v1/*').size, 0)
 })

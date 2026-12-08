@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { approvalRef } from './approvalTools.js'
 import { consoleApprovalUrl, drillHint } from './approveHint.js'
 import { jsonResult, platformGet, platformSend } from './platformClient.js'
+import { recordMeta } from './toolRegistry.js'
 
 /**
  * Chat approval server. Registered only when MCP_BRIDGE_FOCUS=approve.
@@ -169,6 +170,10 @@ const TIER_D_NOTE =
   'Tier D is decided on Console only: do not call this tool for it; give the Owner console_url from list_pending. A tier D call sends nothing.'
 
 export function registerApproveBridge(server: McpServer): void {
+  // Directory metadata for tools.json (toolRegistry.ts): a bridge registers on its own server, not through reg.
+  recordMeta('approve_request', { level: 'confirm', method: 'POST', route: '/api/v1/approvals/{id}/approve', role: 'admin', phase: 'Agent' })
+  recordMeta('reject_request', { level: 'confirm', method: 'POST', route: '/api/v1/approvals/{id}/reject', role: 'admin', phase: 'Agent' })
+  recordMeta('list_pending', { level: 'read', method: 'GET', route: '/api/v1/approvals', role: 'admin', phase: 'Agent' })
   server.tool(
     'approve_request',
     `Approve a pending request below tier D when the Owner says 批 #n. Call list_pending first and pass its approval_line; nothing is sent if id or the line do not match the stored request. The permission prompt is the approval. channel is always "chat". ${TIER_D_NOTE} The answer is executed or failed for a platform action, or approved when it waits for an executor or a transient refusal to clear.`,

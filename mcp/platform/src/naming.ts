@@ -80,9 +80,12 @@ function routeWordsWithAliases(route: string, rules: NamingRules): Set<string> {
   return words
 }
 
-/** The words after a name's verb. */
-function nounWords(name: string): string[] {
-  return name.split('_').slice(verbOf(name) === 'wait_for' ? 2 : 1)
+/** The words after a name's verb; every word of a noun-first name (whoami, <server>_mcp_health), which has none. */
+function nounWords(name: string, rules: NamingRules): string[] {
+  const words = name.split('_')
+  const verb = verbOf(name)
+  if (!rules.verbs.some((v) => v.verb === verb)) return words
+  return words.slice(verb === 'wait_for' ? 2 : 1)
 }
 
 /** Every finding for the tools of a dump (servers and tools as gen:tools writes them). */
@@ -117,7 +120,7 @@ export function judgeNaming(servers: DumpServer[], tools: JudgedTool[], rules: N
     }
     const route = routes.get(name)
     const words = route ? routeWordsWithAliases(route, rules) : new Set<string>()
-    if (words.size > 0 && !nounWords(name).some((w) => words.has(singular(w)))) {
+    if (words.size > 0 && !nounWords(name, rules).some((w) => words.has(singular(w)))) {
       out.push({ probe: 'noun_route', tool: name, why: `no word of the name is in its route ${route}` })
     }
   }

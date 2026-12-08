@@ -213,10 +213,10 @@
   {
    "name": "approve_request",
    "level": "confirm",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/approvals/{id}/approve",
+   "role": "admin",
+   "phase": "Agent"
   },
   {
    "name": "ask_owner",
@@ -229,10 +229,10 @@
   {
    "name": "check_full_ci_landings",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/units/full-ci/check",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "check_release_policy",
@@ -309,18 +309,18 @@
   {
    "name": "find_by_task",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/domain",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "find_capability",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/capability-misses",
+   "role": "viewer",
+   "phase": "P0"
   },
   {
    "name": "get_agent_bridge",
@@ -389,18 +389,18 @@
   {
    "name": "get_catalog_index",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/index",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_catalog_repositories",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/repositories",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_checklist_signals",
@@ -413,10 +413,10 @@
   {
    "name": "get_ci_scorecard",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/ci/scorecard",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_cluster_nodes",
@@ -437,10 +437,10 @@
   {
    "name": "get_commit_evidence",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/evidence/commit",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_commit_lineage",
@@ -477,10 +477,10 @@
   {
    "name": "get_delivery",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/delivery",
+   "role": "viewer",
+   "phase": "P3"
   },
   {
    "name": "get_delivery_pipelines",
@@ -509,34 +509,34 @@
   {
    "name": "get_dev_session_logs",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/dev-sessions/{name}/logs",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_domain",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/domain",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_domain_status",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/status",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_evaluation_readings",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/readings/evaluation",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_events",
@@ -549,10 +549,10 @@
   {
    "name": "get_full_ci",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/units/full-ci",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_gitops_apps",
@@ -581,10 +581,10 @@
   {
    "name": "get_laws",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/laws",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_ledger",
@@ -621,18 +621,18 @@
   {
    "name": "get_memories",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/memories",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_memory_readings",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/memories/readings",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_ops_context",
@@ -645,18 +645,18 @@
   {
    "name": "get_overlap",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/overlap",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_owner",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/owner",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_owner_issues",
@@ -677,26 +677,26 @@
   {
    "name": "get_package_users",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/users",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_plan",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/plan",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_plan_view",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/plan-view",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_pod_logs",
@@ -725,26 +725,26 @@
   {
    "name": "get_release_context",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/delivery/context",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_release_window",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/delivery/release-window",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_repo_users",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/repo-users",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_request",
@@ -757,18 +757,18 @@
   {
    "name": "get_seat_card",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/seat",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_seats",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/seats",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_stg_smoke",
@@ -821,50 +821,50 @@
   {
    "name": "get_ui_blocks",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/ui-blocks",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_unit_config",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/units/config",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_unit_plan",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/units/plan",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_unit_runs",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/units/runs",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_unit_scope",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/units/scope",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_unperceived",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/unperceived",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "get_waits",
@@ -885,10 +885,10 @@
   {
    "name": "get_workforce",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/catalog/workforce",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "gitops_rollback_app",
@@ -909,10 +909,10 @@
   {
    "name": "hold_release_window",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "PUT",
+   "route": "/api/v1/delivery/release-window",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "judge_law_text",
@@ -933,10 +933,10 @@
   {
    "name": "list_dev_sessions",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/dev-sessions/",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "list_environments",
@@ -949,10 +949,10 @@
   {
    "name": "list_pending",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/approvals",
+   "role": "admin",
+   "phase": "Agent"
   },
   {
    "name": "list_questions",
@@ -1085,10 +1085,10 @@
   {
    "name": "query_prometheus",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/telemetry/promql",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "read_message",
@@ -1101,18 +1101,18 @@
   {
    "name": "record_external_work_event",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/external-work/{id}/events",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "record_owner_issues",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/owner-issues",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "record_privilege_use",
@@ -1125,26 +1125,26 @@
   {
    "name": "register_external_work",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/external-work",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "reject_request",
    "level": "confirm",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/approvals/{id}/reject",
+   "role": "admin",
+   "phase": "Agent"
   },
   {
    "name": "release_release_window",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "DELETE",
+   "route": "/api/v1/delivery/release-window",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "repair_cnpg_wal_store",
@@ -1157,10 +1157,10 @@
   {
    "name": "report_local_memory_counts",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/memories/local-counts",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "report_regression",
@@ -1189,34 +1189,34 @@
   {
    "name": "request_stop",
    "level": "confirm",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/controls",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "request_unit_evidence",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/units/evidence",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "request_work",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/messages",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "restart_dev_session",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/dev-sessions/{name}/control",
+   "role": "operator",
+   "phase": "Agent"
   },
   {
    "name": "rollout_restart_deployment",
@@ -1357,10 +1357,10 @@
   {
    "name": "wait_for_pipeline_run",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/delivery/pipelines/{name}/runs",
+   "role": "viewer",
+   "phase": "P3"
   },
   {
    "name": "wait_for_request",
@@ -1373,10 +1373,10 @@
   {
    "name": "wait_for_shippable",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/delivery/shippable",
+   "role": "viewer",
+   "phase": "P3"
   },
   {
    "name": "wake_compute_node",
@@ -1389,10 +1389,10 @@
   {
    "name": "whoami",
    "level": "read",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "GET",
+   "route": "/api/v1/agentrt/whoami",
+   "role": "viewer",
+   "phase": "Agent"
   },
   {
    "name": "withdraw_question",
@@ -1413,10 +1413,10 @@
   {
    "name": "write_memory",
    "level": "routine",
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null
+   "method": "POST",
+   "route": "/api/v1/agentrt/memories",
+   "role": "operator",
+   "phase": "Agent"
   }
  ],
  "naming": {
@@ -1425,74 +1425,22 @@
   "judged_tools": 154,
   "unjudged": {
    "noun_route": [
-    "approve_request",
-    "check_full_ci_landings",
-    "find_by_task",
-    "find_capability",
     "get_agent_threads",
     "get_artifact",
     "get_brief",
-    "get_catalog_index",
-    "get_catalog_repositories",
-    "get_ci_scorecard",
-    "get_commit_evidence",
-    "get_delivery",
-    "get_dev_session_logs",
-    "get_domain",
-    "get_domain_status",
-    "get_evaluation_readings",
-    "get_full_ci",
     "get_law_brief",
     "get_law_maintenance",
-    "get_laws",
     "get_local_git_bridge",
-    "get_memories",
-    "get_memory_readings",
-    "get_overlap",
-    "get_owner",
     "get_owner_issues",
     "get_owner_said",
-    "get_package_users",
-    "get_plan",
-    "get_plan_view",
-    "get_release_context",
-    "get_release_window",
-    "get_repo_users",
-    "get_seat_card",
-    "get_seats",
-    "get_ui_blocks",
-    "get_unit_config",
-    "get_unit_plan",
-    "get_unit_runs",
-    "get_unit_scope",
-    "get_unperceived",
-    "get_workforce",
-    "hold_release_window",
     "judge_law_text",
-    "list_dev_sessions",
-    "list_pending",
     "list_records",
     "maintain_law_text",
     "platform_mcp_health",
     "put_artifact",
     "put_brief_note",
-    "query_prometheus",
-    "record_external_work_event",
-    "record_owner_issues",
-    "register_external_work",
-    "reject_request",
-    "release_release_window",
-    "report_local_memory_counts",
-    "request_stop",
-    "request_unit_evidence",
-    "request_work",
-    "restart_dev_session",
     "save_engine_reads",
-    "search_artifacts",
-    "wait_for_pipeline_run",
-    "wait_for_shippable",
-    "whoami",
-    "write_memory"
+    "search_artifacts"
    ]
   },
   "outside": [
@@ -1504,7 +1452,7 @@
   "counts": {},
   "findings": [],
   "kept_counts": {
-   "noun_route": 2,
+   "noun_route": 6,
    "get_collection": 20,
    "verb": 4,
    "list_single": 1
@@ -1515,6 +1463,12 @@
     "tool": "ask_owner",
     "why": "no word of the name is in its route /api/v1/questions",
     "reason": "names the one it asks (the Owner) rather than the object (a question on /api/v1/questions); 133 files name it"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "find_by_task",
+    "why": "no word of the name is in its route /api/v1/catalog/domain",
+    "reason": "names what it searches by (a task) rather than the object it finds (a domain on /api/v1/catalog/domain); 67 files name it"
    },
    {
     "probe": "get_collection",
@@ -1655,6 +1609,12 @@
     "reason": "the Owner's approve tool (bifrost-approve): the items are the pending approval requests; 68 files name it, his approval skill among them"
    },
    {
+    "probe": "noun_route",
+    "tool": "list_pending",
+    "why": "no word of the name is in its route /api/v1/approvals",
+    "reason": "the Owner's approve tool: pending approval requests on /api/v1/approvals, named for their state; 68 files name it, his approval skill among them"
+   },
+   {
     "probe": "verb",
     "tool": "market_data_doctor",
     "why": "starts with \"market\", which is not a verb in naming.json",
@@ -1668,9 +1628,21 @@
    },
    {
     "probe": "noun_route",
+    "tool": "query_prometheus",
+    "why": "no word of the name is in its route /api/v1/telemetry/promql",
+    "reason": "names the store it queries (Prometheus) rather than the proxy route /api/v1/telemetry/promql; 56 files name it"
+   },
+   {
+    "probe": "noun_route",
     "tool": "report_status",
     "why": "no word of the name is in its route /api/v1/agentrt/messages",
     "reason": "sends a status letter through /api/v1/agentrt/messages; the object is the status, the route is the mailbox; 108 files name it"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "request_work",
+    "why": "no word of the name is in its route /api/v1/agentrt/messages",
+    "reason": "a work order sent as a letter through /api/v1/agentrt/messages; the object is the work, the route is the mailbox; 19 files name it"
    }
   ],
   "kept_stale": []

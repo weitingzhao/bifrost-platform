@@ -19,6 +19,7 @@ export function registerCatalogTools(reg: Reg): void {
     { repo: REPO, commit: SHA, base: SHA.optional().describe('The commit to compare with, usually the merge base with main; left out, everything runs') },
     async ({ repo, commit, base }) =>
       jsonResult(await platformGet(unitScopePath(repo, commit, base))),
+    { level: 'read', method: 'GET', route: '/api/v1/units/scope', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -27,6 +28,7 @@ export function registerCatalogTools(reg: Reg): void {
     { repo: REPO, commit: SHA.optional().describe('Left out: the head of main') },
     async ({ repo, commit }) =>
       jsonResult(await platformGet(unitConfigPath(repo, commit))),
+    { level: 'read', method: 'GET', route: '/api/v1/units/config', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -35,6 +37,7 @@ export function registerCatalogTools(reg: Reg): void {
     { repo: REPO, limit: z.number().int().min(1).max(100).optional().describe('Default 30') },
     async ({ repo, limit }) =>
       jsonResult(await platformGet(unitRunsPath(repo, limit))),
+    { level: 'read', method: 'GET', route: '/api/v1/units/runs', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -43,6 +46,7 @@ export function registerCatalogTools(reg: Reg): void {
     { repo: REPO },
     async ({ repo }) =>
       jsonResult(await platformGet(unperceivedPath(repo))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/unperceived', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -55,6 +59,7 @@ export function registerCatalogTools(reg: Reg): void {
     },
     async ({ repo, path, domain }) =>
       jsonResult(await platformGet(ownerPath(repo, path, domain))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/owner', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -63,6 +68,7 @@ export function registerCatalogTools(reg: Reg): void {
     {},
     async () =>
       jsonResult(await platformGet(CATALOG_INDEX_PATH)),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/index', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -77,6 +83,7 @@ export function registerCatalogTools(reg: Reg): void {
     },
     async ({ parts }) =>
       jsonResult(await platformGet(CATALOG_STATUS_PATH + (parts && parts.length ? '?parts=' + encodeURIComponent(parts.join(',')) : ''))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/status', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -85,6 +92,7 @@ export function registerCatalogTools(reg: Reg): void {
     { id: z.string().min(1).max(64).describe('A domain id, e.g. plan (get_domain_status lists them)') },
     async ({ id }) =>
       jsonResult(await platformGet(domainPath(id))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/domain', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -93,6 +101,7 @@ export function registerCatalogTools(reg: Reg): void {
     { task: z.string().min(1).max(200).describe('A few words of what you want done, e.g. why is my commit red') },
     async ({ task }) =>
       jsonResult(await platformGet(taskPath(task))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/domain', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -101,6 +110,7 @@ export function registerCatalogTools(reg: Reg): void {
     { package: z.string().min(1).max(256).optional().describe('A package directory, e.g. api/internal/catalog; leave out for every package') },
     async ({ package: pkg }) =>
       jsonResult(await platformGet(packageUsersPath(pkg))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/users', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -112,6 +122,7 @@ export function registerCatalogTools(reg: Reg): void {
       days: z.number().int().min(1).max(14).optional().describe('Window in days back from now; default 7'),
     },
     async ({ session, domain, days }) => jsonResult(await platformGet(overlapPath({ session, domain, days }))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/overlap', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -119,6 +130,7 @@ export function registerCatalogTools(reg: Reg): void {
     GET_SEATS_DESCRIPTION,
     {},
     async () => jsonResult(await platformGet(SEATS_PATH)),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/seats', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -130,6 +142,7 @@ export function registerCatalogTools(reg: Reg): void {
       ask: z.string().min(1).max(200).optional().describe('Words one asks with, found in a block\'s ask, name or answers'),
     },
     async ({ id, product, ask }) => jsonResult(await platformGet(uiBlocksPath({ id, product, ask }))),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/ui-blocks', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -145,6 +158,7 @@ export function registerCatalogTools(reg: Reg): void {
       }
       return jsonResult(await platformGet(seatCardPath(seat, thread)))
     },
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/seat', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -152,6 +166,7 @@ export function registerCatalogTools(reg: Reg): void {
     GET_WORKFORCE_DESCRIPTION,
     {},
     async () => jsonResult(await platformGet(WORKFORCE_PATH)),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/workforce', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -169,6 +184,7 @@ export function registerCatalogTools(reg: Reg): void {
     GET_CI_SCORECARD_DESCRIPTION,
     {},
     async () => jsonResult(await platformGet(CI_SCORECARD_PATH)),
+    { level: 'read', method: 'GET', route: '/api/v1/ci/scorecard', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -176,5 +192,6 @@ export function registerCatalogTools(reg: Reg): void {
     GET_CATALOG_REPOSITORIES_DESCRIPTION,
     {},
     async () => jsonResult(await platformGet(REPOSITORIES_PATH)),
+    { level: 'read', method: 'GET', route: '/api/v1/catalog/repositories', role: 'viewer', phase: 'Agent' },
   )
 }
