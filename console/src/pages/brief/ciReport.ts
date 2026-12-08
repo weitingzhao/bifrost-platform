@@ -40,8 +40,12 @@ export const CI_CARD_READINGS: Record<CiCardBlockId, string[]> = { 'ci-conclusio
 /** The CI page's address, one section of it alone: where a card's › goes. */
 export const CI_PAGE = '#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page'
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-/** The seat ci-conclusion is registered to: its Interface line counts that seat's routes, tools and actions. */
-const CONCLUSION_SEAT = UI_BLOCKS.find(b => b.id === 'ci-conclusion')?.line ?? ''
+/** The seat the map groups CI/CD's domains (verification, delivery) under: the Interface line counts its routes, tools
+ *  and actions. Not the registry's line (8-5-ci-brief): that seat draws the CI blocks and opens no routes of its own
+ *  (an empty slice on the map, 12-08), so its line would read 0. */
+const CONCLUSION_SEAT = '3-4-verify-release-ci'
+/** The conclusion format v1 (ADDING-A-BLOCK.md): at most three exceptions on the card. */
+const MAX_EXCEPTIONS = 3
 const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const count = (n: number) => Math.round(n).toLocaleString('en-US')
 const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
@@ -80,7 +84,7 @@ function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, 
   const prod = g.measures.find(m => m.key === 'prod')!
   const commits = prod.samples
   const missed = g.measures.filter(m => m.target?.missed)
-  const exceptions: CardException[] = missed.map(m => ({
+  const exceptions: CardException[] = missed.slice(0, MAX_EXCEPTIONS).map(m => ({
     key: 'todo', text: `${m.label} ${m.text}`, aside: `target ${m.target!.text}${m.change && m.change.text !== 'same' ? ` · ${m.change.text}` : ''}`, href: page('glance'),
   }))
   // The report's one main → PROD time sits beside the number (CI line m_01M97E4F, 12-06 23:02 CT: the card lacked it and

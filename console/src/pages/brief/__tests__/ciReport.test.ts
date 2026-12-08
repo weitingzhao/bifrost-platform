@@ -115,6 +115,13 @@ describe('CI report (preset=ci)', () => {
     expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Success · platform 93.8% | target 95.0% · −1.9 pts'])
   })
 
+  // The conclusion format v1 (SDK · Widget, 12-08): the Interface line is CI/CD's seat on the map, not 8-5's empty slice.
+  it('draws the Interface line of the CI/CD seat first', () => {
+    const capabilities = { ok: true as const, data: { lines: [{ seat: '3-4-verify-release-ci', domains: ['verification', 'delivery'], counts: { routes: 47, tools: 24, actions: 13, events: 11, storage: 0, flagged: 6 } }, { seat: '8-5-ci-brief', domains: ['coordination'], counts: { routes: 0, tools: 0, actions: 0, events: 0, storage: 0, flagged: 0 } }] } }
+    const c = cards(src({ capabilities }))['ci-conclusion']
+    expect(c.side?.[0]).toBe('Interface: 47 routes · 24 MCP tools · 13 actions · 6 flagged')
+  })
+
   // Round 2 point 3: against the window before in the sentence; a day with no PROD release only as an exception.
   // Round 3 (m_01M97EN5): the same whole days the head names, Nov 29 – Dec 5; Dec 6's releases are not counted yet.
   it('counts releases over the head\'s whole days against the window before and marks a day with no PROD release', () => {
