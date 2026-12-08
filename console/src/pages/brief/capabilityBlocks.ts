@@ -36,7 +36,7 @@ export type CapProbes = {
   mcp?: CapFinding[] | null
 }
 /** flagged: what the probes marked on the line; tiers: its actions by tier. Absent: the map does not serve it yet. */
-export type CapCounts = { routes: number; tools: number; actions: number; events: number; storage: number; flagged?: number; tiers?: Record<string, number> }
+export type CapCounts = { routes: number; tools: number; actions: number; events: number; storage: number; blocks?: number; flagged?: number; tiers?: Record<string, number> }
 export type CapLine = {
   seat: string
   title?: string
@@ -48,6 +48,8 @@ export type CapLine = {
   actions?: CapAction[]
   events?: CapEvent[]
   storage?: CapStorage[]
+  /** The #brief blocks the line owns (the UI block registry's line field). */
+  blocks?: string[]
   counts: CapCounts
   probes?: CapProbes
   /** What this line's contracts claim that the code does not have, as the map counts it. */
@@ -73,6 +75,8 @@ export type Capabilities = {
   totals?: Omit<CapCounts, 'tiers'> & { lines: number }
   domains_without_line?: string[]
   off_map?: { tools?: CapOff; routes?: CapOff; files?: CapOff }
+  /** URL prefixes whose routes several domains own, with each domain's count: a path that does not say its owner. */
+  prefix_spread?: { prefix: string; domains: Record<string, number> }[] | null
   /** MCP servers the naming judge did not judge (tools.json naming.outside). */
   /** As the map serves it ({server, why}); a bare name is read too. */
   naming_outside?: (string | { server: string; why?: string })[]
@@ -349,10 +353,10 @@ function namingKinds(l: CapLine): string[] {
 }
 
 // ── XL: every line, one row each ──────────────────────────────────────────────────────────────────────────────────────
-const LINES_COLUMNS = ['Line', 'Domains', 'API routes', 'Calls', 'MCP tools', 'Actions', 'Events · Storage']
+const LINES_COLUMNS = ['Line', 'Domains', 'API routes', 'Calls', 'MCP tools', 'Actions', 'UI blocks', 'Events · Storage']
 const HIDE = { hideNarrow: true }
 // A phone keeps the line, its API routes, its MCP tools and what is flagged; the line view has the rest.
-const LINES_COLS: Block['cols'] = [{ width: '24%', narrow: '40%', wrap: 'normal' }, { width: '18%', role: 'text', wrap: 'normal', ...HIDE }, { narrow: '30%' }, HIDE, { width: '18%', narrow: '30%' }, HIDE, HIDE]
+const LINES_COLS: Block['cols'] = [{ width: '24%', narrow: '40%', wrap: 'normal' }, { width: '18%', role: 'text', wrap: 'normal', ...HIDE }, { narrow: '30%' }, HIDE, { width: '18%', narrow: '30%' }, HIDE, HIDE, HIDE]
 
 /** Most flagged first where the map counts them, then by seat. */
 const byFlagged = (a: CapLine, b: CapLine) => (b.counts.flagged ?? 0) - (a.counts.flagged ?? 0) || a.seat.localeCompare(b.seat)
@@ -390,6 +394,8 @@ function lineRow(l: CapLine, c: Capabilities): Cell[] {
     sc.calls == null ? muted('–', 'calls not read') : { text: shortNum(sc.calls), title: `${sc.calls} requests in ${hours}h` },
     { text: String(l.counts.tools), ...(naming.length ? { sub: `${sc.naming} naming: ${naming.length > 2 ? `${naming.slice(0, 2).join(' · ')} +${naming.length - 2}` : naming.join(' · ')}`, title: flagsText(l), tone: 'down' as const } : {}) },
     { text: String(l.counts.actions), ...(tierText(l) ? { sub: tierText(l)!, title: 'by approval tier: B runs at once, C and D become a card' } : {}) },
+    // A line that answers people and agents through #brief blocks opens no route of its own: its blocks are what it opens.
+    l.blocks == null ? muted('–', 'the map served no blocks') : { text: String(l.blocks.length), ...(l.blocks.length ? { title: l.blocks.join(', ') } : {}) },
     { text: `${l.counts.events} · ${l.counts.storage}` },
   ]
 }
@@ -428,6 +434,9 @@ function linkCell(refs: Read<CapRefs> | undefined, d: string, side: 'from' | 'to
   }
 }
 
+/** Each shared prefix with its domains, most routes first: "/api/v1/agentrt (coordination 21 · approvals 16 …)". */
+const prefixText = (c: Capabilities) => (c.prefix_spread ?? []).map(p => `${p.prefix} (${Object.entries(p.domains).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${d} ${n}`).join(' · ')})`).join('; ')
+
 /** The domain view's own figures: how many domains, how many shared, and the links between them. */
 function domainFigures(c: Capabilities, refs: Read<CapRefs> | undefined): BlockFigure[] {
   const names = [...new Set(c.lines.flatMap(l => l.domains))]
@@ -448,6 +457,7 @@ function domainFigures(c: Capabilities, refs: Read<CapRefs> | undefined): BlockF
     { group: 'Links', label: 'Unregistered imports', value: String(unreg), aside: 'no contract names them', ...(unreg ? { tone: 'down' as const } : {}) },
     { group: 'Links', label: 'Against the layers', value: String(wrong.length), aside: 'a lower domain importing a higher one', ...(wrong.length ? { tone: 'down' as const, title: wrong.map(x => `${x.from} → ${x.to}`).join(', ') } : {}) },
     { group: 'Links', label: 'Imports of the base', value: refs.data.references_to_base == null ? '–' : String(refs.data.references_to_base), aside: 'shared code every domain may use', tone: 'muted' },
+    ...(c.prefix_spread != null ? [{ group: 'Links', label: 'URL prefixes on 2+ domains', value: String(c.prefix_spread.length), aside: 'a path that does not say its owner', ...(c.prefix_spread.length ? { tone: 'down' as const, title: prefixText(c) } : {}) }] : []),
   ]
 }
 
@@ -479,7 +489,7 @@ function domainsTable(c: Capabilities, refs?: Read<CapRefs>): Pick<Block, 'rows'
     rows: rows.map(r => r.row),
     ...(rows.length ? {} : { empty: 'no line owns a domain on the map' }),
     lead: `${rows.length} domains, largest first. A domain is one part of the system map; a line owns one or more. Domains should talk only through what they register (API routes, MCP tools, events, a registered Go surface): Uses and Used by count the production imports between domains, and mark the ones no contract registers. ${shared.length ? `${shared.length} domain${shared.length > 1 ? 's are' : ' is'} owned by more than one line (${shared.map(r => `${r.d} ${r.owners.length}`).join(', ')}).` : 'Every domain has one owner.'}`,
-    notes: [`Links: GET ${CAP_REFS_PATH}, the map's import graph of the domains above the base (Go packages by domain-ownership.json paths); imports of the base ask no contract and are counted apart. A domain reading another's tables directly is not measured.`, ...commonNotes(c)],
+    notes: [`Links: GET ${CAP_REFS_PATH}, the map's import graph of the domains above the base (Go packages by domain-ownership.json paths); imports of the base ask no contract and are counted apart. A domain reading another's tables directly is not measured.`, ...(c.prefix_spread?.length ? [`URL prefixes on several domains: ${prefixText(c)}.`] : []), ...commonNotes(c)],
   }
 }
 
@@ -523,6 +533,7 @@ function oneLineTable(l: CapLine, c: Capabilities): Pick<Block, 'rows' | 'lead' 
     ...section('Actions', actions, tierText(l) ?? undefined),
     ...section('Events', events),
     ...section('Storage', storage),
+    ...section('UI blocks', (l.blocks ?? []).map(id => [{ text: id, href: `#brief?b=${id}` }, muted('–'), { text: 'block registry' }, muted('–')])),
   ]
   return {
     rows,

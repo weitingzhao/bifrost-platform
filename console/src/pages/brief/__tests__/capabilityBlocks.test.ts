@@ -66,7 +66,7 @@ describe('line-capabilities, every line', () => {
   const b = lineCapabilitiesBlock(read, null, now)
 
   it('lists every line, most flagged first, with the counts and marks the map served', () => {
-    expect(b.columns).toEqual(['Line', 'Domains', 'API routes', 'Calls', 'MCP tools', 'Actions', 'Events · Storage'])
+    expect(b.columns).toEqual(['Line', 'Domains', 'API routes', 'Calls', 'MCP tools', 'Actions', 'UI blocks', 'Events · Storage'])
     // Area by area, each under a head row with its sums; a line reads by its name (the title after its area), its seat under it.
     expect(b.rows.map(r => [r[0]!.text, r[0]!.head ?? false])).toEqual([['Base', true], ['Map', false], ['Govern', true], ['Legislation', false]])
     expect(b.rows[0]![0]).toMatchObject({ href: '#brief?b=line-capabilities&scope=area-base', sub: 'the platform the other lines stand on · 1 line · 2 API routes · 4 MCP tools' })
@@ -79,7 +79,7 @@ describe('line-capabilities, every line', () => {
     expect(map[3]).toMatchObject({ text: '120', title: '120 requests in 24h' })
     expect(map[4]).toMatchObject({ text: '4', sub: '3 naming: 2+ servers · verb +1', title: 'unused · on several servers · naming: verb · get_ of many', tone: 'down' })
     expect(map[5]).toMatchObject({ text: '1', sub: 'D 1' })
-    expect(map[6]).toEqual({ text: '1 · 1' })
+    expect(map[7]).toEqual({ text: '1 · 1' })
     expect(b.rows[3]![4]).toMatchObject({ text: '1', sub: '1 naming: list_ single' })
     expect(b.rows[3]![3]).toMatchObject({ text: '0' })
     expect(b).toMatchObject({ wide: true, foldNotes: true })
@@ -285,5 +285,21 @@ describe('naming findings kept on purpose', () => {
     expect(row[3]!.text).toBe('list_ single · kept get_collection: named before v2')
     expect(digestRows(one).some(l => l.includes('kept get_collection: named before v2'))).toBe(true)
     expect(lineCapabilitiesBlock({ ok: true, data: answer }, null, now).figures!.some(f => f.label === 'Names kept')).toBe(false)
+  })
+})
+
+// Map 80d5d7b43 / ae77b1fed: a line's blocks and the prefixes several domains share are the map's; the block shows both.
+describe('UI blocks and shared URL prefixes', () => {
+  it('counts each line\'s blocks, lists them on its own view, and says which prefixes span domains', () => {
+    const lines = answer.lines.map((l, i) => (i === 0 ? { ...l, blocks: ['ci-runs', 'ci-queue'] } : l))
+    const c = { ...answer, lines, prefix_spread: [{ prefix: '/api/v1/agentrt', domains: { plan: 10, coordination: 21 } }] }
+    const all = lineCapabilitiesBlock({ ok: true, data: c }, null, now)
+    const at = all.columns.indexOf('UI blocks')
+    expect(all.rows.find(r => r[0]!.sub === lines[0]!.seat)![at]!.text).toBe('2')
+    const one = lineCapabilitiesBlock({ ok: true, data: c }, lines[0]!.seat, now)
+    expect(one.rows.find(r => r[0]!.text === 'ci-runs')![0]!.href).toBe('#brief?b=ci-runs')
+    const dom = lineCapabilitiesBlock({ ok: true, data: c }, 'domains', now, { ok: true, data: { references: [], references_to_base: 0 } })
+    expect(dom.figures!.find(f => f.label === 'URL prefixes on 2+ domains')!.value).toBe('1')
+    expect(dom.notes!.some(n => n.includes('/api/v1/agentrt (coordination 21 · plan 10)'))).toBe(true)
   })
 })
