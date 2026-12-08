@@ -141,13 +141,16 @@ export function rulesText(b: Pick<Block, 'id' | 'rules'>, whole: boolean): strin
 }
 
 const NUMBER = /\d[\d,.]*\d|\d/g
+/** A path or an address in a rule (/api/v1/…, https://…): its digits name a place, not a reading (sdk-map-ui 12-08: the
+ *  1 of /api/v1 matched a cell's 1). A ratio such as 3/5 is not one: a path starts with a letter after its slash. */
+const PLACE = /(^|[\s(`'"])(?:https?:\/\/\S+|\/[A-Za-z]\S*)/g
 /** The rules that carry a number the block also shows in a figure or a cell: a reading slipped into a definition. */
 export function rulesWithReadings(b: Pick<Block, 'rules' | 'rows' | 'figures'>): string[] {
   const shown = new Set<string>()
   const add = (t: string | undefined) => { for (const m of (t ?? '').matchAll(NUMBER)) shown.add(m[0]) }
   for (const row of b.rows) for (const c of row) { add(c.text); add(c.sub) }
   for (const f of b.figures ?? []) add(f.value)
-  return (b.rules ?? []).filter(r => [...r.matchAll(NUMBER)].some(m => shown.has(m[0])))
+  return (b.rules ?? []).filter(r => [...r.replace(PLACE, '$1').matchAll(NUMBER)].some(m => shown.has(m[0])))
 }
 
 export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS, rules = false): string {

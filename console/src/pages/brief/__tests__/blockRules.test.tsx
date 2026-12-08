@@ -63,4 +63,10 @@ describe('rules carry no reading', () => {
     const slipped = { ...fake, figures: [{ value: '128', label: 'tools' }], rules: ['46 routes are counted here.', 'Of 128 tools, each counts once.', 'A route counts once.'] }
     expect(rulesWithReadings(slipped)).toEqual(['46 routes are counted here.', 'Of 128 tools, each counts once.'])
   })
+
+  it('reads no number in a path or an address (sdk-map-ui 12-08: the 1 of /api/v1 matched a cell)', () => {
+    const paths = { ...fake, figures: [{ value: '1', label: 'gaps' }, { value: '3', label: 'lines' }], rules: ['Routes under /api/v1/agentrt count for the agent runtime.', 'See https://ops.bifrost.lan/#brief?days=1 for the window.', 'A share of 3/5 is a ratio, not a path.'] }
+    // The ratio still counts: only a slash followed by a letter starts a path.
+    expect(rulesWithReadings(paths)).toEqual(['A share of 3/5 is a ratio, not a path.'])
+  })
 })
