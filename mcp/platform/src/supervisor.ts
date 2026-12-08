@@ -620,7 +620,8 @@ async function mainHttp(port: number): Promise<void> {
 
   const notices = new Notices(key)
   const server = createHttpServer((req, res) => {
-    if (req.method === 'GET') return notices.open(req, res)
+    // Only the MCP endpoint's GET is the client's stream; /healthz and the rest still go to the child (launchd.py status).
+    if (req.method === 'GET' && (req.url ?? '').split('?')[0] === '/mcp') return notices.open(req, res)
     if (!live) {
       res.writeHead(503, { 'Content-Type': 'text/plain', 'Retry-After': '2' })
       res.end('starting')
