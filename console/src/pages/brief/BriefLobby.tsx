@@ -6,7 +6,7 @@ import { parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
 import { useBriefSources } from './useBriefSources'
 import { CARD_STATE_WORD } from './cards/cardTypes'
-import { type Bucket, GATHERS_SAY, askLobby, type LobbyTile, type TileCard, conclusionAddress, conclusionOf, filterGroups, lobbyGroups, lobbyTotals, totalCards } from './lobby'
+import { type Bucket, GATHERS_SAY, askLobby, lobbyText, type LobbyTile, type TileCard, conclusionAddress, conclusionOf, filterGroups, lobbyGroups, lobbyTotals, totalCards } from './lobby'
 import { tileCardOf } from './lobbyRead'
 import './brief.css'
 
@@ -18,13 +18,17 @@ import './brief.css'
  * groups and tiles (lobby.lobbyText, W5).
  */
 
-/** The line the lobby was opened from (#brief?line=…), kept as the hash changes. */
-function useLobbyLine(): string | null {
-  const read = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('line')
-  const [line, setLine] = useState(read)
-  useEffect(() => { const on = () => setLine(read()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
-  return line
+/** The line the lobby was opened from (#brief?line=…) and its face (as=text: what get_brief gives), kept as the hash
+ *  changes. */
+function useLobbyAddress(): { line: string | null; text: boolean } {
+  const read = () => { const q = new URLSearchParams(location.hash.split('?')[1] ?? ''); return { line: q.get('line'), text: q.get('as') === 'text' } }
+  const [at, setAt] = useState(read)
+  useEffect(() => { const on = () => setAt(read()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
+  return at
 }
+
+/** The lobby's address on a face: the page, or the text an agent reads (get_brief with neither b nor preset). */
+const lobbyHref = (line: string | null, text: boolean) => { const q = new URLSearchParams(); if (line) q.set('line', line); if (text) q.set('as', 'text'); const s = q.toString(); return `#brief${s ? `?${s}` : ''}` }
 
 /** What a tile card says, as one key: a reader reports again only when it changed. */
 const keyOf = (c: TileCard) => (c.kind === 'card' ? `card|${c.card.state}|${c.card.main.value}|${c.card.main.unit}|${c.card.main.tone ?? ''}|${c.card.say}` : c.kind === 'unread' ? `unread|${c.why}` : c.kind)
@@ -108,7 +112,7 @@ function AskBox({ line }: { line: string | null }) {
 
 export function BriefLobby() {
   // Opened from a line's page, the lobby carries that line's seat and the agent sitting it, the same head as there.
-  const line = useLobbyLine()
+  const { line, text } = useLobbyAddress()
   const head = useBriefHead({ kind: { level: 'lobby', name: 'Summaries' }, line })
   const [cards, setCards] = useState<ReadonlyMap<string, TileCard>>(new Map())
   const onCard = useCallback((id: string, c: TileCard) => setCards(m => new Map(m).set(id, c)), [])
@@ -119,12 +123,23 @@ export function BriefLobby() {
   const bucket = picked && totals.some(t => `lobby-${t.bucket}` === picked) ? (picked.slice('lobby-'.length) as Bucket) : null
   const groups = filterGroups(all, bucket)
   const readers = UI_PRESETS.filter(p => conclusionOf(p))
+  const reading = readers.some(p => (cards.get(p.id)?.kind ?? 'reading') === 'reading')
+  // The agent's face (W5): the same groups, tiles and totals as text, once every tile has read.
+  if (text)
+    return (
+      <main className="brief" data-testid="brief-lobby-text">
+        {readers.map(p => <TileReader key={`${p.id}|${line ?? ''}`} preset={p} line={line} onCard={onCard} />)}
+        <p className="brief-as-head" data-testid="brief-as-head"><span className="brief-as-switch" role="group" aria-label="View"><a className="brief-as" href={lobbyHref(line, false)} title="The same view drawn for a person">Page</a><span className="brief-as" aria-current="page">Agent view</span></span><span>what get_brief gives with neither b nor preset</span></p>
+        <pre className="brief-text" data-testid="brief-text">{reading ? 'reading the system…' : lobbyText(all)}</pre>
+      </main>
+    )
   return (
     <main className="brief brief-lobby" data-testid="brief-lobby" data-wide="">
       {/* The same head as every brief page, at the top level (Owner 12-07): the level chip, the account on the right. */}
       <BriefHead
         title="Every summary page, by group: how each stands"
         of={head}
+        text={lobbyHref(line, true)}
         // The way into the Ops Console (Owner 12-08): the Console is the same app at no hash.
         scope={<a className="lobby-console" href="#" title="Open the Ops Console">Ops Console ›</a>}
         summary={totalCards(totals)}

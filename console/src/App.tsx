@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { ConsolePage } from '@/pages/ConsolePage'
 import { BriefPage } from '@/pages/brief/BriefPage'
 import { BriefLobby } from '@/pages/brief/BriefLobby'
-import { isBriefHash } from '@/pages/brief/briefSpec'
+import { isBriefHash, parseBriefHash } from '@/pages/brief/briefSpec'
 
 export function App() {
   // The environments (ids, namespaces, hosts) every page asks, read once from the platform's registry.
@@ -21,8 +21,8 @@ export function App() {
 }
 
 type BriefRoute = 'lobby' | 'page' | false
-// The lobby is #brief alone or with only the line it was opened from (#brief?line=10-cockpit).
-const briefRoute = (hash: string): BriefRoute => (/^#?brief(\?(line=[^&]*)?)?$/.test(hash) ? 'lobby' : isBriefHash(hash) ? 'page' : false)
+// The lobby is #brief alone or with only the line it was opened from and its face (#brief?line=10-cockpit&as=text).
+const briefRoute = (hash: string): BriefRoute => (!isBriefHash(hash) ? false : parseBriefHash(hash).lobby ? 'lobby' : 'page')
 
 function useBriefHash(): BriefRoute {
   const [on, setOn] = useState(() => briefRoute(window.location.hash))
