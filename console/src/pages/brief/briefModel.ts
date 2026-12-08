@@ -6,6 +6,7 @@ import { drawn } from './briefViews'
 import { linePlanBlock } from './lineBlocks'
 import { needsOwnerBlock } from './ownerBlocks'
 import { lineAliveBlock } from './aliveBlocks'
+import { FOUNDATION_READINGS, foundationBlock, isFoundationBlock } from './foundationBlocks'
 import { lineCapabilitiesBlock } from './capabilityBlocks'
 import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 import { defineBlocks } from './blockRegistry'
@@ -49,6 +50,8 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   'line-plan': [],
   'needs-owner': [],
   'line-alive': [],
+  'foundation-conclusion': FOUNDATION_READINGS,
+  'foundation-walls': [],
   'line-capabilities': [],
   'brief-use': BRIEF_USE_READINGS,
   'ci-runs': ['ci_success_ratio'],
@@ -240,6 +243,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isMailBlock(id)) return mailBlock(id, spec, src)
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
   if (id === 'line-plan') return linePlanBuilt(spec, src)
+  if (isFoundationBlock(id)) return foundationBlock(id, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
   if (id === 'line-capabilities') return lineCapabilitiesBlock(src.capabilities, spec.line)
   if (id === 'brief-use') return briefUseBlock(src, spec.days)

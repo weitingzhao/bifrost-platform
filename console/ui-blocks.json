@@ -143,7 +143,9 @@
         "mail-backlog",
         "mail-asks",
         "bus-traffic",
-        "bus-conclusion"
+        "bus-conclusion",
+        "foundation-conclusion",
+        "foundation-walls"
       ]
     },
     {
@@ -1984,6 +1986,75 @@
       ]
     },
     {
+      "id": "foundation-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "L", "XL"],
+      "name": "Foundation",
+      "answers": "Does anything of Foundation's domains hurt, do its walls hold, and how much is off the map",
+      "ask": [
+        "底座怎么样",
+        "Foundation 有没有问题",
+        "底座哪里坏了"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=foundation-conclusion&line=0-foundation-decouple",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "reads": [
+        "/api/v1/catalog/capabilities",
+        "/api/v1/catalog/status",
+        "/api/v1/readings/evaluation?name=server_assembly_bypass"
+      ],
+      "params": {
+        "domains": "foundation,assembly",
+        "repo": "bifrost-platform"
+      },
+      "summary": {
+        "main": "lights of foundation and assembly not good + wall pairs broken",
+        "say": "how many lights and wall pairs",
+        "state": "watch when any, clear when none, unmeasured when lights or walls were not read",
+        "exceptions": "the broken pairs, then the lights not good",
+        "reads": [
+          "/api/v1/catalog/status",
+          "/api/v1/catalog/capabilities"
+        ],
+        "chart": "none; legend: the eight lights in their colours; side: the Interface line (line-capabilities), then what is off the map; owed chips: what no read serves",
+        "size": "hero"
+      }
+    },
+    {
+      "id": "foundation-walls",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "XL"],
+      "name": "Walls",
+      "answers": "Which uses between domains touch Foundation or its assembly, and does any import skip a contract or go up the tiers",
+      "ask": [
+        "墙破没破",
+        "谁引用了谁",
+        "底座能不能引那个领域"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=foundation-walls&line=0-foundation-decouple",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "reads": [
+        "/api/v1/catalog/status"
+      ],
+      "summary": {
+        "main": "pairs broken",
+        "say": "whether every use is registered and goes down",
+        "state": "watch with a broken pair",
+        "exceptions": "the broken pairs",
+        "reads": [
+          "/api/v1/catalog/status"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
       "id": "brief-use",
       "product": "brief",
       "kind": "block",
@@ -3378,6 +3449,21 @@
         "mail-backlog",
         "mail-asks",
         "bus-traffic"
+      ]
+    },
+    {
+      "id": "foundation",
+      "name": "Foundation",
+      "answers": "How Foundation stands: what hurts, its walls, what it opens to others, its round and what waits on you, one card per block",
+      "url": "#brief?preset=foundation&line=0-foundation-decouple",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "blocks": [
+        "foundation-conclusion",
+        "foundation-walls",
+        "line-capabilities",
+        "plan-conclusion",
+        "plan-needs-you"
       ]
     }
   ]

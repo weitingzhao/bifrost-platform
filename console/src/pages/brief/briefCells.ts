@@ -100,6 +100,8 @@ export type BriefSources = {
   mapStatus?: Read<DomainStatusResponse>
   mapPool?: Read<PoolResponse>
   mapIndex?: Read<CatalogIndexResponse>
+  /** Foundation's lights, uses between domains and coverage (foundation-conclusion, foundation-walls). */
+  foundationStatus?: Read<DomainStatusResponse>
   /** The off-map entries of the place the map's off-map block shows (map-off-map). */
   mapOffPool?: Read<PoolResponse>
   /** Every thread's mail waiting unread past 30 min (team-idle all=1's unheard): the doorbell and the station's own. */
