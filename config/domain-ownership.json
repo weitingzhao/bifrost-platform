@@ -151,7 +151,6 @@
           {"kind": "mcp_tool", "name": "whoami", "routes": ["/api/v1/agentrt/whoami"]},
           {"kind": "mcp_tool", "name": "get_checklist_signals", "routes": ["/api/v1/checklist/signals"]},
           {"kind": "mcp_tool", "name": "get_connectivity_matrix", "routes": ["/api/v1/matrix"]},
-          {"kind": "mcp_tool", "name": "get_ops_context", "routes": ["/api/v1/context"]},
           {"kind": "mcp_tool", "name": "get_unperceived", "routes": ["/api/v1/catalog/unperceived"]},
           {"kind": "mcp_tool", "name": "get_ui_blocks", "routes": ["/api/v1/catalog/ui-blocks"]},
           {"kind": "mcp_tool", "name": "get_owner", "routes": ["/api/v1/catalog/owner"]},
@@ -713,6 +712,7 @@
           {"type": "release.window.changed", "version": 1, "guarantee": "ordered", "key": "window", "retention": "30d", "address": "ev.rocket.{env}.release.window.changed", "consumers": ["headrelease", "console", "window-queue"]}
         ],
         "commands": [
+          {"kind": "mcp_tool", "name": "get_ops_context", "routes": ["/api/v1/context"]},
           {"kind": "action", "id": "start_pipeline_run", "tier": "B", "route": "POST /api/v1/delivery/pipelines/{name}/runs"},
           {"kind": "action", "id": "release_window_hold", "tier": "B", "route": "PUT /api/v1/delivery/release-window"},
           {"kind": "action", "id": "release_window_release", "tier": "B", "route": "DELETE /api/v1/delivery/release-window"},
