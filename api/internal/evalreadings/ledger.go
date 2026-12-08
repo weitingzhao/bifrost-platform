@@ -265,6 +265,12 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	}
 	out = append(out, verify...)
 	t.mark("ledgerVerify")
+	buffers, err := s.bufferReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, buffers...)
+	t.mark("buffers")
 	misses, err := s.capMissReadings(w)
 	if err != nil {
 		return nil, err

@@ -42,10 +42,12 @@ const (
 // ledgerVerifyEvery is how often the recorder looks for a day not yet kept.
 const ledgerVerifyEvery = 10 * time.Minute
 
-// LineVerify is one line's verify counts, as the ledger rollup has them.
+// LineVerify is one line's verify counts, as the ledger rollup has them,
+// and its buffers (nil: not read; the record then holds none).
 type LineVerify struct {
 	ShippedVerifying int
 	VerifyOverdue    int
+	Buffer           *LineBuffer
 }
 
 // LineVerifies reads every line's verify counts now.
@@ -79,10 +81,19 @@ func RecordLedgerVerifyDaily(ctx context.Context, db eventlog.DB, read LineVerif
 		return false, err
 	}
 	lines := map[string]any{}
+	buffered := false
 	for l, c := range counts {
-		lines[l] = map[string]any{"shipped_verifying": c.ShippedVerifying, "verify_overdue": c.VerifyOverdue}
+		line := map[string]any{"shipped_verifying": c.ShippedVerifying, "verify_overdue": c.VerifyOverdue}
+		if c.Buffer != nil {
+			line["buffer"] = c.Buffer.body()
+			buffered = true
+		}
+		lines[l] = line
 	}
 	body := map[string]any{"subject": day, "ref": "/api/v1/bus/events?type=" + LedgerVerifyType, "change": "recorded", "day": day, "taken_at": now.UTC().Format(time.RFC3339), "lines": lines}
+	if buffered {
+		body["buffered"] = true
+	}
 	wrote := false
 	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		if err := actor.Ensure(ctx, tx, verifyWriter, false); err != nil {

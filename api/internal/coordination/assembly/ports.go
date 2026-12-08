@@ -95,6 +95,11 @@ type EvalLookups = evalreadings.Lookups
 type EvalLedgerWaitState = evalreadings.LedgerWaitState
 type EvalLineVerify = evalreadings.LineVerify
 
+// EvalLineBuffer and EvalBacklogItem are a line's buffers as the daily
+// record keeps them (evalreadings.LineBuffer).
+type EvalLineBuffer = evalreadings.LineBuffer
+type EvalBacklogItem = evalreadings.BacklogItem
+
 // EvalRunLedgerVerifyDaily keeps the ledger's verify counts once per Chicago
 // day (evalreadings.RunLedgerVerifyDaily).
 var EvalRunLedgerVerifyDaily = evalreadings.RunLedgerVerifyDaily

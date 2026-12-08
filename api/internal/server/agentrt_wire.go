@@ -849,13 +849,30 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				if a == nil {
 					return nil, errors.New("agent runtime not wired")
 				}
-				rs, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.LineRollups(ctx)
+				lr := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}
+				rs, err := lr.LineRollups(ctx)
 				if err != nil {
 					return nil, err
 				}
 				out := make(map[string]coordassembly.EvalLineVerify, len(rs))
 				for l, r := range rs {
 					out[l] = coordassembly.EvalLineVerify{ShippedVerifying: r.ItemsShippedVerifying, VerifyOverdue: r.ItemsVerifyOverdue}
+				}
+				// The buffers (5-approvals/I48): a failed read keeps the
+				// verify counts and leaves the day's buffers unmeasured.
+				bufs, err := lr.Buffers(ctx)
+				if err != nil {
+					slog.Warn("ledger buffers", "err", err)
+					return out, nil
+				}
+				for _, lb := range bufs.Lines {
+					b := &coordassembly.EvalLineBuffer{Overdue: len(lb.Overdue), OverdueBy: lb.OverdueBy}
+					for _, it := range lb.Backlog {
+						b.Backlog = append(b.Backlog, coordassembly.EvalBacklogItem{ID: it.ID, Class: it.Class, Since: it.Since})
+					}
+					v := out[lb.Line]
+					v.Buffer = b
+					out[lb.Line] = v
 				}
 				return out, nil
 			})
