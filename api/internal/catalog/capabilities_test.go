@@ -81,6 +81,20 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if len(st.Domains) != 2 || st.Counts.Tools != 3 || st.Counts.Flagged != 3 {
 		t.Fatalf("station spans its also_domains: %+v", st)
 	}
+	// an off-map tool names the domain whose contract holds its route, and its findings
+	if e := c.OffMap.ToolEntries; len(e) != 1 || e[0].Name != "get_hidden" || e[0].Route != "/api/v1/hidden" || len(e[0].SuggestedDomains) != 0 {
+		t.Fatalf("tool entries: %+v", e)
+	}
+	in.Live["list_status"] = "platform"
+	tools.Tools = append(tools.Tools, struct {
+		Name  string `json:"name"`
+		Route string `json:"route"`
+	}{"list_status", "GET /api/v1/catalog/status"})
+	tools.Naming.Findings = append(tools.Naming.Findings, CapFinding{Probe: "list_single", Tool: "list_status", Why: "status is one"})
+	if e := buildCapabilities(in, time.Unix(0, 0)).OffMap.ToolEntries; len(e) != 2 || e[1].Name != "list_status" || len(e[1].SuggestedDomains) != 1 || e[1].SuggestedDomains[0] != "foundation" || len(e[1].Findings) != 1 {
+		t.Fatalf("suggested by route: %+v", e)
+	}
+	delete(in.Live, "list_status")
 	if len(c.DomainsWithoutLine) != 1 || c.DomainsWithoutLine[0] != "owner" {
 		t.Fatalf("domains without line: %+v", c.DomainsWithoutLine)
 	}

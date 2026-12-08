@@ -170,9 +170,22 @@ type CapOutside struct {
 }
 
 type CapOffMap struct {
-	Tools  CapNames `json:"tools"`
-	Routes CapNames `json:"routes"`
-	Files  CapCount `json:"files"`
+	Tools CapNames `json:"tools"`
+	// ToolEntries is each off-map tool with where it would belong: the
+	// domains whose request_response names the route it calls (none when its
+	// route is in no contract or it has none), and its naming findings. The
+	// domain claims it in its own contract; the map does not write it there.
+	ToolEntries []CapOffTool `json:"tool_entries"`
+	Routes      CapNames     `json:"routes"`
+	Files       CapCount     `json:"files"`
+}
+
+type CapOffTool struct {
+	Name             string       `json:"name"`
+	Server           string       `json:"server"`
+	Route            string       `json:"route,omitempty"`
+	SuggestedDomains []string     `json:"suggested_domains"`
+	Findings         []CapFinding `json:"findings"`
 }
 
 type CapNames struct {
@@ -269,6 +282,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	// tools.json: servers per tool, tool routes, naming findings by tool.
 	servers := map[string][]string{}
 	toolRoutes := map[string]bool{}
+	routeOf := map[string]string{} // tool -> route path
 	findings := map[string][]CapFinding{}
 	if in.Tools != nil {
 		for _, s := range in.Tools.Servers {
@@ -279,6 +293,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		for _, t := range in.Tools.Tools {
 			if t.Route != "" {
 				toolRoutes[routePath(t.Route)] = true
+				routeOf[t.Name] = routePath(t.Route)
 			}
 		}
 		if in.Tools.Naming != nil {
@@ -326,9 +341,13 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 
 	contractTools := map[string]bool{}
 	contractPaths := map[string]bool{}
+	pathDomains := map[string][]string{}
 	for _, d := range in.Domains {
 		for _, r := range d.Contracts.RequestResponse {
 			contractPaths[r.Path] = true
+			if ds := pathDomains[r.Path]; len(ds) == 0 || ds[len(ds)-1] != d.ID {
+				pathDomains[r.Path] = append(ds, d.ID)
+			}
 		}
 		for _, cmd := range d.Contracts.Commands {
 			if cmd.Kind == "mcp_tool" && cmd.Name != "" {
@@ -431,6 +450,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 
 	// Off the map.
 	c.OffMap.Tools = CapNames{Names: []string{}}
+	c.OffMap.ToolEntries = []CapOffTool{}
 	if in.Live != nil {
 		c.OffMap.Tools.Measured = true
 		for name := range in.Live {
@@ -440,6 +460,14 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		}
 		sort.Strings(c.OffMap.Tools.Names)
 		c.OffMap.Tools.Count = len(c.OffMap.Tools.Names)
+		for _, name := range c.OffMap.Tools.Names {
+			e := CapOffTool{Name: name, Server: in.Live[name], Route: routeOf[name], SuggestedDomains: []string{}, Findings: []CapFinding{}}
+			if e.Route != "" {
+				e.SuggestedDomains = append(e.SuggestedDomains, pathDomains[e.Route]...)
+			}
+			e.Findings = append(e.Findings, findings[name]...)
+			c.OffMap.ToolEntries = append(c.OffMap.ToolEntries, e)
+		}
 	} else {
 		c.OffMap.Tools.Note = "no scan has kept the MCP servers' tools yet"
 	}
