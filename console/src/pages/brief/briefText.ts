@@ -17,6 +17,7 @@ import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './b
 import { CONCLUSION_FORMAT, conclusionLines } from './conclusionFormat'
 import { type BriefJson, briefJson } from './briefJson'
 import { CT_DAY } from './briefKit'
+import { lobbyTextFromPlatform } from './lobbyRead'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -319,6 +320,8 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 
 /** get_brief's whole answer: the recipe's blocks as the text face, read now from the platform. */
 export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
+  // The lobby (#brief and nothing else) says its groups and tiles, as the page draws them (Brief spec 3a, W5).
+  if (spec.lobby) return lobbyTextFromPlatform(spec.line, get)
   const r = await briefFromPlatform(spec, get, now, getText)
   return briefText(spec, r.blocks, r.head, false, r.notes, r.serves)
 }

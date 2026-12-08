@@ -1,21 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BriefHead } from './BriefHead'
 import { useBriefHead } from './useBriefHead'
-import { UI_PRESETS } from './blockRegistry'
+import { type RegisteredPreset, UI_PRESETS } from './blockRegistry'
+import { parseBriefHash } from './briefSpec'
+import { briefPlan } from './briefText'
+import { useBriefSources } from './useBriefSources'
+import { CARD_STATE_WORD } from './cards/cardTypes'
+import { type Bucket, GATHERS_SAY, askLobby, type LobbyTile, type TileCard, conclusionAddress, conclusionOf, filterGroups, lobbyGroups, lobbyTotals, totalCards } from './lobby'
+import { tileCardOf } from './lobbyRead'
 import './brief.css'
 
 /*
- * The lobby (Owner 12-07): every summary page in one place, a tile each, opened at #brief with nothing after it and
- * from the grid button at the top left of every brief page. The pages are the registry's presets, so a preset added
- * there shows here; the ones still to be built are listed under Next, without a link.
+ * The lobby (Owner 12-07; Brief spec S6, S7, 3a; bifrost-ui VISUAL-LANGUAGE, Lobby): every summary page as a tile, in
+ * its group (whole, domain, interface, cross), each tile lit by its page's first *-conclusion card, the reddest first.
+ * Opened at #brief with nothing after it and from the grid button at the top left of every brief page. The pages are
+ * the registry's presets, so a preset added there shows here, in the group it names. The text face says the same
+ * groups and tiles (lobby.lobbyText, W5).
  */
-
-/** Pages the Owner asked for that are not presets yet: shown greyed, with who builds them. CI/CD is the CI preset
- *  itself (8-5-ci-brief, m_01M97MAZD8): one page for one thing, no second CI tile here. */
-const NEXT: { name: string; answers: string; owner: string }[] = []
-
-/** The preset's address: a page any line has opens at the lobby's line, else at the preset's own. */
-const addressOf = (p: (typeof UI_PRESETS)[number], line: string | null) => p.url.replace('<line>', encodeURIComponent(line ?? p.line))
 
 /** The line the lobby was opened from (#brief?line=…), kept as the hash changes. */
 function useLobbyLine(): string | null {
@@ -25,36 +26,126 @@ function useLobbyLine(): string | null {
   return line
 }
 
-/** The new summary head (tiles, widgets): Board has it; the others still draw the older layout. */
-const SUMMARY_HEAD = new Set(['plan', 'ci', 'station'])
+/** What a tile card says, as one key: a reader reports again only when it changed. */
+const keyOf = (c: TileCard) => (c.kind === 'card' ? `card|${c.card.state}|${c.card.main.value}|${c.card.main.unit}|${c.card.main.tone ?? ''}|${c.card.say}` : c.kind === 'unread' ? `unread|${c.why}` : c.kind)
+
+/** One preset's conclusion card, read through the engine the way its page reads it (useBriefSources) and worked out by
+ *  the brief's own builder (tileCardOf). Draws nothing: it reports the card to the lobby. */
+function TileReader({ preset, line, onCard }: { preset: RegisteredPreset; line: string | null; onCard: (id: string, c: TileCard) => void }) {
+  const address = conclusionAddress(preset, line)!
+  const spec = useMemo(() => parseBriefHash(address), [address])
+  const plan = useMemo(() => briefPlan(spec), [spec])
+  const reads = useBriefSources(spec, plan)
+  const ev = reads.sources.evaluation
+  let card: TileCard = { kind: 'reading' }
+  if (!reads.waiting && ev !== undefined) {
+    try {
+      card = tileCardOf(spec, { ...reads.sources, evaluation: ev })
+    } catch (e) {
+      card = { kind: 'unread', why: e instanceof Error ? e.message : String(e) }
+    }
+  }
+  const key = keyOf(card)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says the card; the card object is new every render
+  useEffect(() => { onCard(preset.id, card) }, [preset.id, key, onCard])
+  return null
+}
+
+/** A tile: the page's name and its light, its conclusion's number and sentence; what the page answers on hover. */
+function Tile({ t }: { t: LobbyTile }) {
+  const c = t.card
+  const card = c.kind === 'card' && c.card.state !== 'unmeasured' ? c.card : c.kind === 'gathers' ? { main: { value: String(c.n), unit: 'conclusions', tone: undefined }, say: GATHERS_SAY } : null
+  const quiet = c.kind === 'none' ? 'no conclusion' : c.kind === 'reading' ? 'reading…' : c.kind === 'unread' ? 'not read' : card ? null : 'not read'
+  const why = c.kind === 'unread' ? c.why : c.kind === 'card' && c.card.state === 'unmeasured' ? c.card.say : null
+  return (
+    <a className="lobby-tile" href={t.href} data-preset={t.preset.id} title={t.preset.answers} data-kind={c.kind} {...(c.kind === 'card' ? { 'data-state': c.card.state } : {})} {...(t.light ? { 'data-light': t.light } : {})} {...(quiet ? { 'data-quiet': c.kind } : {})}>
+      <span className="lobby-tile-h">
+        <b>{t.preset.name}</b>
+      </span>
+      {card ? (
+        <>
+          <span className="lobby-tile-num" {...(card.main.tone ? { 'data-tone': card.main.tone } : {})}>{card.main.value}{card.main.unit ? <small>{card.main.unit}</small> : null}</span>
+          <span className="lobby-tile-say">{card.say}</span>
+        </>
+      ) : (
+        <>
+          <span className="lobby-tile-num" data-quiet="">–</span>
+          <span className="lobby-tile-say" title={why ?? undefined}>{why ?? quiet}</span>
+        </>
+      )}
+      <span className="lobby-tile-foot">
+        {t.light ? <span className="lobby-light"><i aria-hidden="true" />{CARD_STATE_WORD[t.light]}</span> : <span title="the seat this page is">{t.preset.line}</span>}
+        <span className="lobby-tile-go">Open ›</span>
+      </span>
+    </a>
+  )
+}
+
+/** The ask box above the groups (Brief spec 3a; VISUAL-LANGUAGE, Lobby: a full-width pill, not a tile): the words find
+ *  the summary or the block that answers them; Enter opens the first. */
+function AskBox({ line }: { line: string | null }) {
+  const [words, setWords] = useState('')
+  const hits = askLobby(words, line)
+  return (
+    <div className="lobby-ask">
+      <input
+        className="lobby-ask-in" type="search" value={words} placeholder="Ask: what do you want to know? (e.g. CI, mailboxes, off the map)" aria-label="Ask which summary or block answers it"
+        onChange={e => setWords(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter' && hits[0]) window.location.hash = hits[0].href.replace(/^#/, '') ; if (e.key === 'Escape') setWords('') }}
+      />
+      {words.trim() ? (
+        hits.length ? (
+          <ul className="lobby-ask-hits">
+            {hits.map(h => (
+              <li key={`${h.kind}:${h.id}`}><a href={h.href}><span className="lobby-ask-kind">{h.kind}</span><b>{h.name}</b><span className="lobby-ask-ans">{h.answers}</span></a></li>
+            ))}
+          </ul>
+        ) : <p className="lobby-ask-none">No summary or block answers that yet.</p>
+      ) : null}
+    </div>
+  )
+}
 
 export function BriefLobby() {
   // Opened from a line's page, the lobby carries that line's seat and the agent sitting it, the same head as there.
   const line = useLobbyLine()
   const head = useBriefHead({ kind: { level: 'lobby', name: 'Summaries' }, line })
+  const [cards, setCards] = useState<ReadonlyMap<string, TileCard>>(new Map())
+  const onCard = useCallback((id: string, c: TileCard) => setCards(m => new Map(m).set(id, c)), [])
+  const all = lobbyGroups(cards, line)
+  // The totals at the top, drawn as a summary's strip (Owner 12-08): a tile picks its bucket alone, All shows every one.
+  const totals = lobbyTotals(all)
+  const [picked, setPicked] = useState<string | null>(null)
+  const bucket = picked && totals.some(t => `lobby-${t.bucket}` === picked) ? (picked.slice('lobby-'.length) as Bucket) : null
+  const groups = filterGroups(all, bucket)
+  const readers = UI_PRESETS.filter(p => conclusionOf(p))
   return (
-    <main className="brief brief-lobby" data-testid="brief-lobby">
+    <main className="brief brief-lobby" data-testid="brief-lobby" data-wide="">
       {/* The same head as every brief page, at the top level (Owner 12-07): the level chip, the account on the right. */}
-      <BriefHead title="Every summary page: what it answers, whose it is" of={head} />
-      <div className="brief-lobby-grid">
-        {UI_PRESETS.map(p => (
-          <a key={p.id} className="brief-lobby-tile" href={addressOf(p, line)} data-preset={p.id}>
-            <span className="brief-lobby-top">
-              <b>{p.name}</b>
-              <span className="brief-lobby-chip" data-new={SUMMARY_HEAD.has(p.id) ? '' : undefined}>{SUMMARY_HEAD.has(p.id) ? 'widgets' : 'older layout'}</span>
-            </span>
-            <span className="brief-lobby-answers">{p.answers}</span>
-            <span className="brief-lobby-foot"><span>{p.blocks.length} widget{p.blocks.length === 1 ? '' : 's'}</span><span>{p.line}</span><span className="brief-lobby-go">Open ›</span></span>
-          </a>
-        ))}
-        {NEXT.map(n => (
-          <div key={n.name} className="brief-lobby-tile" data-next="">
-            <span className="brief-lobby-top"><b>{n.name}</b><span className="brief-lobby-chip">next</span></span>
-            <span className="brief-lobby-answers">{n.answers}</span>
-            <span className="brief-lobby-foot"><span>not built yet</span><span>{n.owner}</span></span>
-          </div>
-        ))}
-      </div>
+      <BriefHead
+        title="Every summary page, by group: how each stands"
+        of={head}
+        // The way into the Ops Console (Owner 12-08): the Console is the same app at no hash.
+        scope={<a className="lobby-console" href="#" title="Open the Ops Console">Ops Console ›</a>}
+        summary={totalCards(totals)}
+        picked={bucket ? picked : null}
+        onPick={setPicked}
+      />
+      <AskBox line={line} />
+      {readers.map(p => <TileReader key={`${p.id}|${line ?? ''}`} preset={p} line={line} onCard={onCard} />)}
+      {groups.map(g => (
+        <section key={g.group} className="lobby-group" data-group={g.group} aria-labelledby={`lobby-${g.group}`}>
+          <h2 className="lobby-group-h" id={`lobby-${g.group}`} title={g.about}>
+            {g.title}<span className="lobby-count">{g.tiles.length}</span>
+            {g.you ? <span className="lobby-you"><i aria-hidden="true" />{g.you} {CARD_STATE_WORD.you.toLowerCase()}</span> : null}
+          </h2>
+          {g.tiles.length ? (
+            <div className="lobby-tiles">{g.tiles.map(t => <Tile key={t.preset.id} t={t} />)}</div>
+          ) : (
+            <p className="lobby-empty">{g.empty}</p>
+          )}
+        </section>
+      ))}
     </main>
   )
 }

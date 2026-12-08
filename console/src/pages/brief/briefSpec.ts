@@ -87,6 +87,8 @@ export type BriefSpec = {
   words: boolean
   /** rules=1: the text face gives each block's rules whole, not the one line that points at them. */
   rules: boolean
+  /** The lobby's address: #brief with nothing but line= and as= (the page draws the lobby; the text face says it). */
+  lobby: boolean
   days: number
   /** The face: the page for people, or 'text', the same blocks as compact text for an agent to judge from. */
   as: 'page' | 'text'
@@ -316,6 +318,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     else ignored++
   }
   const rules = q.get('rules') === '1'
+  const lobby = [...q.keys()].every(k => k === 'line' || k === 'as')
   let words = false
   const w = q.get('words')
   if (w === '1') words = true
@@ -355,7 +358,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
+  return { ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */

@@ -92,7 +92,7 @@ export function registerReadingsTools(reg: Reg): void {
     GET_BRIEF_DESCRIPTION,
     {
       preset: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('A run of blocks as cards: ci (the CI report), plan (with line), owed, verify, station'),
-      b: z.string().regex(/^(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})(?:,(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})){0,19}$/).optional().describe('Blocks, comma-separated; default all'),
+      b: z.string().regex(/^(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})(?:,(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})){0,19}$/).optional().describe('Blocks, comma-separated; with neither b nor preset, the lobby of every summary page'),
       pipeline: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One CI pipeline by short name'),
       domain: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One domain id'),
       days: z.number().int().min(1).max(31).optional().describe('Default 7'),
