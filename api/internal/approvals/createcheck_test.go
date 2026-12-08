@@ -90,3 +90,29 @@ func TestDrillNeedsNoLines(t *testing.T) {
 		t.Fatalf("drill = %d %v", res.Status, res.Body)
 	}
 }
+
+// 5-approvals/I35, question:296 (2026-12-07): #924 was refused because
+// k3s token rotate --token read as a kubectl connection. k3s's own
+// subcommands pass; kubectl in every form, and any other program, still
+// refuse.
+func TestOwnerRunK3sOwnSubcommandsMayNameTheirFlags(t *testing.T) {
+	svc := New(filepath.Join(t.TempDir(), "approvals"), nil)
+	for _, command := range []string{
+		"sudo k3s token rotate --token new-from-file",
+		"set -e\nsudo -E k3s agent --server https://10.0.0.1:6443",
+	} {
+		if res := buildOwnerRun(svc, command, twoLines); res.Status != http.StatusCreated {
+			t.Fatalf("%q = %d %v", command, res.Status, res.Body)
+		}
+	}
+	for _, command := range []string{
+		"sudo k3s kubectl --token x get pods",
+		"k3s token list && kubectl --server https://x get pods",
+		"/usr/local/bin/k3s --debug kubectl --server https://x get pods",
+		"curl --token x https://k3s",
+	} {
+		if res := buildOwnerRun(svc, command, twoLines); res.Status != http.StatusBadRequest {
+			t.Fatalf("%q = %d %v", command, res.Status, res.Body)
+		}
+	}
+}

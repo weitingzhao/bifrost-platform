@@ -1,6 +1,7 @@
 package approvals
 
 import (
+	"path"
 	"regexp"
 	"strings"
 )
@@ -84,7 +85,7 @@ func ownerRunProblem(command, reason string) string {
 			return "the command uses " + m + "; a trial run on the execution port must be --dry-run=server (origin #550: a trial run really deleted)"
 		}
 	}
-	if m := connectionArg.FindString(command); m != "" {
+	if m := ownConnection(command); m != "" {
 		return "the command names its own connection (" + strings.TrimSpace(strings.TrimRight(m, " =")) + "); the execution port supplies its own identity, so leave the connection flags out"
 	}
 	upper := strings.ToUpper(command)
@@ -95,4 +96,49 @@ func ownerRunProblem(command, reason string) string {
 		}
 	}
 	return ""
+}
+
+// commandSep splits a script into its simple commands.
+var commandSep = regexp.MustCompile(`\n|;|&&|\|\||\|`)
+
+// ownConnection returns the first connection flag the command gives a cluster
+// client of its own, or "". k3s's own subcommands other than kubectl (k3s
+// token rotate --token, k3s agent --server) take flags of the same names that
+// are not a client connection, so a simple command whose program is k3s and
+// whose subcommand is not kubectl is passed (5-approvals/I35, question:296
+// answered 2026-12-07: #924 was refused for k3s token rotate --token).
+func ownConnection(command string) string {
+	for _, part := range commandSep.Split(command, -1) {
+		m := connectionArg.FindString(part)
+		if m == "" || k3sOwnSubcommand(part) {
+			continue
+		}
+		return m
+	}
+	return ""
+}
+
+// k3sOwnSubcommand reports whether a simple command runs k3s with a
+// subcommand other than kubectl, after any sudo, env or exec (and their
+// flags) and VAR=value prefixes.
+func k3sOwnSubcommand(part string) bool {
+	words := strings.Fields(part)
+	for i := 0; i < len(words); {
+		w := words[i]
+		switch {
+		case w == "sudo" || w == "env" || w == "exec":
+			for i++; i < len(words) && strings.HasPrefix(words[i], "-"); i++ {
+			}
+		case strings.Contains(w, "=") && !strings.HasPrefix(w, "-"):
+			i++
+		default:
+			if path.Base(w) != "k3s" {
+				return false
+			}
+			for i++; i < len(words) && strings.HasPrefix(words[i], "-"); i++ {
+			}
+			return i < len(words) && words[i] != "kubectl"
+		}
+	}
+	return false
 }
