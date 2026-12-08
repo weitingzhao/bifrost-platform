@@ -132,7 +132,25 @@ export function filterAsk(href: string): string {
   return s ? ` (${s})` : ''
 }
 
-export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS): string {
+/** A block's rules in the text face: one line saying how to read them, or each rule when the address asks (rules=1). */
+export function rulesText(b: Pick<Block, 'id' | 'rules'>, whole: boolean): string[] {
+  const n = b.rules?.length ?? 0
+  if (n === 0) return []
+  if (whole) return b.rules!.map(r => `rule: ${r}`)
+  return [`rules: ${n} line${n === 1 ? '' : 's'}, read whole with #brief?b=${b.id}&rules=1 (get_brief rules=true)`]
+}
+
+const NUMBER = /\d[\d,.]*\d|\d/g
+/** The rules that carry a number the block also shows in a figure or a cell: a reading slipped into a definition. */
+export function rulesWithReadings(b: Pick<Block, 'rules' | 'rows' | 'figures'>): string[] {
+  const shown = new Set<string>()
+  const add = (t: string | undefined) => { for (const m of (t ?? '').matchAll(NUMBER)) shown.add(m[0]) }
+  for (const row of b.rows) for (const c of row) { add(c.text); add(c.sub) }
+  for (const f of b.figures ?? []) add(f.value)
+  return (b.rules ?? []).filter(r => [...r.matchAll(NUMBER)].some(m => shown.has(m[0])))
+}
+
+export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS, rules = false): string {
   const out = [head]
   for (const b of blocks) {
     out.push('', `## ${b.title}`)
@@ -149,6 +167,7 @@ export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS
       out.push(...digestRows(b, maxRows))
     }
     for (const n of b.notes ?? []) out.push(`note: ${n}`)
+    out.push(...rulesText(b, rules))
     for (const d of b.details ?? []) out.push(`detail: ${d}`)
     out.push(`source: ${b.source}`)
   }

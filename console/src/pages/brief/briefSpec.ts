@@ -36,7 +36,7 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = isOwnCard
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
@@ -85,6 +85,8 @@ export type BriefSpec = {
   ciPart: CiSectionId[] | null
   /** words=1: the line blocks carry the line's own words (an item's text) under the table, marked as its own. */
   words: boolean
+  /** rules=1: the text face gives each block's rules whole, not the one line that points at them. */
+  rules: boolean
   days: number
   /** The face: the page for people, or 'text', the same blocks as compact text for an agent to judge from. */
   as: 'page' | 'text'
@@ -313,6 +315,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     else if (o === 'line') auditOrder = 'line'
     else ignored++
   }
+  const rules = q.get('rules') === '1'
   let words = false
   const w = q.get('words')
   if (w === '1') words = true
@@ -352,11 +355,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
+  return { ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
@@ -387,6 +390,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.order && spec.order !== 'urgency') q.set('order', spec.order)
   if (spec.part != null || spec.ciPart != null) q.set('part', [...(spec.part ?? []), ...(spec.ciPart ?? [])].join(','))
   if (spec.words) q.set('words', '1')
+  if (spec.rules) q.set('rules', '1')
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)
   if (spec.group) q.set('group', spec.group)

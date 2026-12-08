@@ -177,7 +177,7 @@ function Filters({ filters }: { filters: NonNullable<Block['filters']> }) {
   )
 }
 
-function BlockView({ block, days, named = true, fullHead }: { block: Block; days: number; /** false: the page head already says its name. */ named?: boolean; /** A plan block's full form head, above the plan's sections (they then draw no head of their own). */ fullHead?: ReactNode }) {
+export function BlockView({ block, days, named = true, fullHead }: { block: Block; days: number; /** false: the page head already says its name. */ named?: boolean; /** A plan block's full form head, above the plan's sections (they then draw no head of their own). */ fullHead?: ReactNode }) {
   return (
     <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} {...(block.columns[1] === 'By day' ? { 'data-view': 'trend' } : block.columns[1] === 'Share' ? { 'data-view': 'share' } : {})} {...(fullHead ? { 'data-full': '' } : {})}>
       {fullHead}
@@ -220,10 +220,11 @@ function BlockView({ block, days, named = true, fullHead }: { block: Block; days
           </DenseTableBody>
         </DenseDataTable>
       )}
-      {block.plan || block.foldNotes ? (
+      {block.plan || block.foldNotes || block.rules?.length ? (
         // A plan's method notes sit behind one fold under the drawing, not in the body (plan-page layout §三).
         <details className="brief-method"><summary>How it is measured · sources</summary>
           {block.notes?.map(n => <p key={n} className="brief-source">{n}</p>)}
+          {block.rules?.map(r => <p key={`rule:${r}`} className="brief-source">{r}</p>)}
           {!block.plan && block.details?.length ? <RawErrors details={block.details} /> : null}
           <p className="brief-source">{block.source}</p>
         </details>

@@ -1,5 +1,5 @@
 import { readLineTasks, tasksOf, tasksPath } from './handedOut'
-import { type Block, type BriefSources, type Evaluation, type Read, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
+import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import type { PlanSectionId } from './planView'
@@ -239,17 +239,17 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   // The cards open in place (open=), each its block's table, in the order opened: what the page draws under their rows.
   // Whole: an opened table is the one asked for, not cut at the digest's rows (map line 12-07: domain lights lost 2).
   const opened = (spec.open ?? []).flatMap(id => all.filter(b => b.id === id))
-  const openPart = opened.length ? `\n\n## Opened under the cards\n${briefDigest('', opened, Infinity).replace(/^\n+/, '')}` : ''
+  const openPart = opened.length ? `\n\n## Opened under the cards\n${briefDigest('', opened, Infinity, spec.rules).replace(/^\n+/, '')}` : ''
   const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group, spec.order), view.scope?.where ?? 'Whole line')}` : ''
   // The head's Ask row (10-cockpit/I39): each block and how to ask for it, from the block registry.
   const askLine = h.asks.length ? `\nask: ${h.asks.map(a => `${a.name} — ${a.ask.join(' · ')}`).join('; ')}` : ''
   const servesLine = serves ? `\nserved by: ${servesText(serves)}` : ''
   const top = `${line1}${extra}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${openPart}${fullPart}`
-  if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks) : top
+  if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks, DIGEST_ROWS, spec.rules) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]
   let run: Block[] = []
-  const flush = () => { if (run.length) out.push(briefDigest('', run).replace(/^\n/, '')); run = [] }
+  const flush = () => { if (run.length) out.push(briefDigest('', run, DIGEST_ROWS, spec.rules).replace(/^\n/, '')); run = [] }
   for (const i of items) {
     if ('note' in i) { flush(); out.push('', noteSection(i.note, spec.days)) } else if (i.sections) {
       flush()
@@ -261,6 +261,7 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
         for (const n of s.notes) out.push(`note: ${n}`)
         for (const n of s.agentNotes ?? []) out.push('', noteSection(n, spec.days))
       }
+      out.push(...rulesText(i, spec.rules))
       out.push(`source: ${i.source}`)
     } else run.push(i)
   }

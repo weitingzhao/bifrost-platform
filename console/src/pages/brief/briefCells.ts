@@ -225,6 +225,10 @@ export type Block = {
   foldNotes?: boolean
   /** Why a cell says not measured or too few, one line each, so a phone (no hover) sees it too. */
   notes?: string[]
+  /** The definitions that read the same on every read (how a thing is counted, how names are formed); never this
+   *  read's reasons or numbers, which go in notes. The text face names them in one line unless the address asks
+   *  for them whole (rules=1); the page folds them under How it is measured, after the notes. */
+  rules?: string[]
   /** The raw errors behind the notes or the empty line, as read: behind the i on the page, whole in the text face. */
   details?: string[]
   /** The view the address asked for that this block cannot be drawn in: it keeps its table (an agent records a
