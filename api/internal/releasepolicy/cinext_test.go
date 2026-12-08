@@ -15,7 +15,7 @@ import (
 func TestCINextNamesTheStepThatGivesAPass(t *testing.T) {
 	sha := "0123456789ab0123456789ab0123456789ab0123"
 	platform := ciNext("bifrost-platform", sha)
-	for _, want := range []string{"only a full run counts", "ci-full-0123456789ab-<yyyymmdd>", "STG runs", "start bifrost-ci-platform on this commit by hand"} {
+	for _, want := range []string{"a full run counts, or a run of this commit that ran every module", "ci-full-0123456789ab-<yyyymmdd>", "STG runs", "start bifrost-ci-platform on this commit by hand"} {
 		if !strings.Contains(platform, want) {
 			t.Errorf("platform step %q lacks %q", platform, want)
 		}

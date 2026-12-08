@@ -343,6 +343,54 @@ func TestLedgerCIFollowsAnIncrementalPassToItsBase(t *testing.T) {
 	ask("a row whose base is the commit", self, "", "")
 }
 
+// Origin: question:296 (Owner, 2026-12-07): a platform release ran the whole
+// CI again before PROD (341 s of about 15 minutes). A pass of the commit that
+// ran every module stands for PROD as a full pass does; one that left a
+// module out does not, nor one a newer run of the commit failed after.
+func TestStrictCountsAPassThatRanEveryModule(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	seq := 0
+	record := func(name, c, result, scope, modules string) {
+		t.Helper()
+		seq++
+		reason := "Succeeded"
+		if result == "Failed" {
+			reason = "Failed"
+		}
+		p := seenfacts.PipelineRun{Run: name, UID: "uid-" + name, Pipeline: "bifrost-ci-platform", Kind: "ci", Result: result, Reason: reason, Repo: "bifrost-platform",
+			Scope: scope, Base: strings.Repeat("a", 40), RunModules: modules, CompletedAt: time.Date(2026, 12, 7, 0, 0, seq, 0, time.UTC),
+			Inputs: []seenfacts.RepoAt{{Repo: "bifrost-platform", Commit: c, Tree: fmt.Sprintf("%040x", 0x8000000+seq)}, {Repo: "bifrost-ui", Commit: strings.Repeat("2", 40), Tree: strings.Repeat("f", 40)}}}
+		e, is, err := evidence.RunEvidence(runOf(p))
+		if err != nil || !is {
+			t.Fatalf("run %s: %v", name, err)
+		}
+		if _, err = evidence.RecordEvidence(ctx, pool, []evidence.EvidenceRow{e}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	strict := LedgerCIStrict(func() eventlog.DB { return pool }, nil)
+	ask := func(what, c, status, run string) {
+		t.Helper()
+		if st, r, err := strict(ctx, "bifrost-platform", c); err != nil || st != status || r != run {
+			t.Fatalf("%s: %q %q %v, want %q %q", what, st, r, err, status, run)
+		}
+	}
+	every, console, some, redAfter := strings.Repeat("1", 40), strings.Repeat("3", 40), strings.Repeat("4", 40), strings.Repeat("5", 40)
+	record("incr-every", every, "Succeeded", "incremental", "*")
+	ask("an incremental pass of every module", every, CISucceeded, "incr-every")
+	record("console-every", console, "Succeeded", "console", "*")
+	ask("a console-scope pass of every module", console, CISucceeded, "console-every")
+	// Controls.
+	record("incr-some", some, "Succeeded", "incremental", " api repo ")
+	ask("a pass that left modules out", some, "", "")
+	record("incr-every-then", redAfter, "Succeeded", "incremental", "*")
+	record("full-red-after", redAfter, "Failed", "full", "")
+	ask("a newer failure of the commit", redAfter, CIFailed, "full-red-after")
+}
+
 func TestIncrementalBaseReadsOnlyAPassedIncrementalRow(t *testing.T) {
 	base := strings.Repeat("b", 40)
 	row := func(result, scope, b string) evidence.EvidenceRow {
@@ -426,6 +474,29 @@ func runOf(p seenfacts.PipelineRun) evidence.Run {
 		inputs = append(inputs, evidence.RepoAt(in))
 	}
 	return evidence.Run{Kind: p.Kind, Repo: p.Repo, Run: p.Run, UID: p.UID, Pipeline: p.Pipeline,
-		Result: p.Result, Reason: p.Reason, Scope: p.Scope, Base: p.Base, TestedBy: p.TestedBy, CompletedAt: p.CompletedAt,
+		Result: p.Result, Reason: p.Reason, Scope: p.Scope, Base: p.Base, RunModules: p.RunModules, TestedBy: p.TestedBy, CompletedAt: p.CompletedAt,
 		Inputs: inputs, Audit: p.Audit, FailedTasks: p.FailedTasks, FailedTests: p.FailedTests, FailClass: p.FailClass}
+}
+
+// question:296: only a passed row of part whose run ran every module.
+func TestEveryModuleReadsOnlyAPassOfPartThatRanEveryModule(t *testing.T) {
+	row := func(result, scope, modules string) evidence.EvidenceRow {
+		st, _ := json.Marshal(map[string]any{"predicate": map[string]any{"run_modules": modules}})
+		return evidence.EvidenceRow{Result: result, Scope: scope, Statement: st}
+	}
+	for _, r := range []evidence.EvidenceRow{row(evidence.EvidencePassed, evidence.EvidenceScopeIncremental, "*"), row(evidence.EvidencePassed, "console", "*")} {
+		if !evidence.EveryModule(r) {
+			t.Errorf("%s: not counted", r.Scope)
+		}
+	}
+	for name, r := range map[string]evidence.EvidenceRow{
+		"failed":       row(evidence.EvidenceFailed, evidence.EvidenceScopeIncremental, "*"),
+		"full":         row(evidence.EvidencePassed, evidence.EvidenceScopeFull, "*"),
+		"some modules": row(evidence.EvidencePassed, evidence.EvidenceScopeIncremental, " api repo "),
+		"no statement": {Result: evidence.EvidencePassed, Scope: evidence.EvidenceScopeIncremental},
+	} {
+		if evidence.EveryModule(r) {
+			t.Errorf("%s: counted", name)
+		}
+	}
 }

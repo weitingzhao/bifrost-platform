@@ -53,7 +53,8 @@ func LedgerCI(db func() eventlog.DB, tree func(context.Context, string, string) 
 }
 
 // LedgerCIStrict is LedgerCI without the chain: only a full pass of the
-// commit itself (by commit, then by tree) is Succeeded. It is what a release
+// commit itself (by commit, then by tree), or a pass of it that ran every
+// module (evidence.EveryModule, question:296), is Succeeded. It is what a release
 // to PROD is judged on (the policy's ci_succeeded, the PROD pipeline's
 // check-source through GET /api/v1/evidence/ci): a commit that landed on an
 // incremental pass reaches STG on the chain, and PROD only once the full run
@@ -79,6 +80,10 @@ func LedgerCIWith(db func() eventlog.DB, tree func(context.Context, string, stri
 		failed, part := "", ""
 		for _, row := range rows { // newest first
 			switch {
+			case evidence.EveryModule(row) && failed == "":
+				// A pass that ran every module stands as a full pass does
+				// (question:296), unless a newer run of the commit failed.
+				return CISucceeded, row.RunName, "", "", nil
 			case row.Result == evidence.EvidencePassed && row.Scope != evidence.EvidenceScopeFull:
 				if part == "" && failed == "" {
 					part = row.RunName

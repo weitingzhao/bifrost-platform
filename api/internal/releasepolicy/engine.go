@@ -950,14 +950,15 @@ func innerParam(params map[string]any, key string) string {
 
 // fullCIRepo is the one repository the daily full CI runs
 // (agentrt/landingci EnsureFullRun, trigger agentrt-full-ci). Its landings
-// pass on incremental runs, and ci_succeeded counts only a full pass of the
-// commit itself, so its next step names the full run.
+// pass on incremental runs, and ci_succeeded counts a full pass of the commit
+// itself or one that ran every module (question:296), so its next step names
+// the full run.
 const fullCIRepo = "bifrost-platform"
 
 // ciNext is what to do when sha of repo has no Succeeded ci run.
 func ciNext(repo, sha string) string {
 	if repo == fullCIRepo {
-		return "only a full run counts: wait for ci-full-" + short(sha) + "-<yyyymmdd> to pass " +
+		return "a full run counts, or a run of this commit that ran every module (run_modules *): wait for ci-full-" + short(sha) + "-<yyyymmdd> to pass " +
 			"(the daily full CI starts one on the commit STG runs, whenever that changes, and on main's head each day), " +
 			"or start bifrost-ci-platform on this commit by hand (a run started by hand tests the whole suite)"
 	}

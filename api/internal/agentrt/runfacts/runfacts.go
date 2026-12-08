@@ -131,6 +131,11 @@ func PipelineRun(run unstructured.Unstructured) (seenfacts.PipelineRun, bool) {
 			}
 		case "tested-by":
 			f.TestedBy = v
+		case "run-modules":
+			// Which modules a CI run ran (task changes; "*" every one).
+			if f.Kind == "ci" {
+				f.RunModules = strings.TrimSpace(v)
+			}
 		case "base-commit":
 			// The word none (no base) and anything that is not a commit id
 			// name no base.

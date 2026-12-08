@@ -45,8 +45,12 @@ type PipelineRun struct {
 	// Base is the commit an incremental CI run was judged against (its
 	// base-commit result, a ready/ run that took main's head): the run tested
 	// what the commit changes from it. "" when the run names none.
-	Base   string
-	Inputs []RepoAt
+	Base string
+	// RunModules is a CI run's run-modules result: the modules of the
+	// repository's declaration it ran, "*" for every one; "" when the run
+	// does not say (evidence.EveryModule).
+	RunModules string
+	Inputs     []RepoAt
 	// Audit: the run is the daily full CI (it reuses nothing), whose failure
 	// contradicts a pass the ledger has for the same inputs.
 	Audit bool

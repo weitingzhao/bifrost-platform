@@ -57,7 +57,9 @@ type Run struct {
 	Kind, Repo, Run, UID, Pipeline string
 	Result, Reason, Scope          string
 	// Base: the commit an incremental run was judged against (seenfacts.PipelineRun.Base).
-	Base        string
+	Base string
+	// RunModules: the modules the run ran, "*" for every one (seenfacts.PipelineRun.RunModules).
+	RunModules  string
 	TestedBy    string
 	CompletedAt time.Time
 	Inputs      []RepoAt
@@ -189,6 +191,11 @@ func RunEvidence(p Run) (EvidenceRow, bool, error) {
 		"scope":         scope,
 		"run_uid":       p.UID,
 		"completed_at":  p.CompletedAt.UTC().Format(time.RFC3339),
+	}
+	if scope != EvidenceScopeFull && p.RunModules == "*" {
+		// Every module of the declaration ran (EveryModule): the release to
+		// PROD stands on this pass (question:296, 2026-12-07).
+		predicate["run_modules"] = "*"
 	}
 	if scope == EvidenceScopeIncremental && gitObject.MatchString(p.Base) {
 		// What the rest of the commit rests on: a pass of this scope says
@@ -458,6 +465,26 @@ func evidenceNames(in []string, limit int) []any {
 		out = append(out, s)
 	}
 	return out
+}
+
+// EveryModule says whether r is a passed row of part of the repository (an
+// incremental or a console run) whose run ran every module of the
+// repository's declaration (its changes task answered "*"). Owner,
+// question:296 (2026-12-07): such a pass of the commit counts for PROD as a
+// full pass does, so a platform release does not run the whole CI again
+// (about 341 s of its 15 minutes). Within a module the tests are still the
+// ones the change selects; the full run of the push to main follows it.
+// Undo: revert this, the reader in evidenceread/gate.go, and the record.
+func EveryModule(r EvidenceRow) bool {
+	if r.Result != EvidencePassed || r.Scope == EvidenceScopeFull {
+		return false
+	}
+	var st struct {
+		Predicate struct {
+			RunModules string `json:"run_modules"`
+		} `json:"predicate"`
+	}
+	return json.Unmarshal(r.Statement, &st) == nil && st.Predicate.RunModules == "*"
 }
 
 // IncrementalBase is the commit a passed incremental row was judged against,
