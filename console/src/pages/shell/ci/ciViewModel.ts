@@ -2,6 +2,9 @@ import type { FullCiNote, FullCiNotes, UnitsConfig, UnitsModule, UnitsPin, Units
 import type { Block, Word } from '@bifrost/ui/city/cards'
 import { statusOfWord } from '@bifrost/ui/city/world'
 import { formatInstant, shortSha } from '@/pages/shell/releases/releaseView'
+import { formatDuration } from './durationText'
+
+export { formatDuration }
 
 /*
  * Work > CI, as rows and strings. Everything here is computed from what the units routes answer; no project, module
@@ -105,17 +108,6 @@ export function runKindText(run: Pick<UnitsRun, 'full' | 'tested_by'>): string {
 export type StatusVariant = 'success' | 'danger' | 'info' | 'neutral'
 const statusVariant = (status: string): StatusVariant =>
   status === 'Succeeded' ? 'success' : status === 'Failed' ? 'danger' : status === 'Running' ? 'info' : 'neutral'
-
-/** 215 → "3m 35s". */
-export function formatDuration(seconds: number): string {
-  const s = Math.max(0, Math.round(seconds))
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  const rest = s % 60
-  if (h > 0) return `${h}h ${m}m ${rest}s`
-  if (m > 0) return `${m}m ${rest}s`
-  return `${rest}s`
-}
 
 /** No duration is a run that has not ended; one that is not running either has a duration nobody read. */
 export function tookText(run: Pick<UnitsRun, 'seconds' | 'status'>): string {

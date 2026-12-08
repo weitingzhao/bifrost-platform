@@ -24,6 +24,7 @@ import type { CardSummary } from './cards/cardTypes'
 import type { GuardHints } from './stationBlocks'
 import type { LineageResponse } from '@/api/lineage'
 import type { CiTarget } from './ciGlance'
+import type { ApprovalReadings } from '@/api/readings'
 
 /*
  * What a brief block is made of, and how a reading becomes a cell. Every number is a reading's own value or a count
@@ -163,6 +164,8 @@ export type BriefSources = {
   cards?: Read<OwnerRequest[]>
   /** The lineage commit graph, release markers and branch lanes (ci-rhythm, ci-merges). */
   ciLineage?: Read<LineageResponse>
+  /** What was asked for approval, by day and requester (GET /api/v1/readings/approvals; approvals-readings). */
+  approvalReadings?: Read<ApprovalReadings>
 }
 
 /** past_threads: the threads the seat sat before thread, from the roster's history (GET /catalog/seats). */

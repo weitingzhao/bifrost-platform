@@ -1,4 +1,5 @@
 import { readThroughEngine } from './engineGroupRead'
+import { isApprovalReadings } from './approvalReadingsShape'
 
 /*
  * Readings the platform computes from its own records (Work > CI). The bodies are the ones under
@@ -44,17 +45,11 @@ export type ApprovalReadings = {
   days: ApprovalReadingsDay[]
 }
 
-const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
-const NUMBER_LISTS = ['requests', 'pending', 'rejected', 'expired', 'approved', 'executed', 'failed', 'unknown', 'waiting', 'drills'] as const
-
 /** What was asked for approval, by day and requester, newest day first. */
 export async function fetchApprovalReadings(signal?: AbortSignal): Promise<ApprovalReadings> {
   const value = await readThroughEngine<unknown>('agents', 'approval-readings', {}, signal)
-  if (!record(value) || typeof value.as_of !== 'string' || typeof value.zone !== 'string' || typeof value.retained !== 'number'
-    || !Array.isArray(value.days)
-    || !value.days.every(d => record(d) && typeof d.day === 'string' && Array.isArray(d.groups)
-      && d.groups.every(g => record(g) && typeof g.requester === 'string' && Array.isArray(g.work_ids) && NUMBER_LISTS.every(key => Array.isArray(g[key]))))) {
+  if (!isApprovalReadings(value)) {
     throw new Error('Approval readings: incomplete answer; how many requests were made is not known')
   }
-  return value as unknown as ApprovalReadings
+  return value
 }

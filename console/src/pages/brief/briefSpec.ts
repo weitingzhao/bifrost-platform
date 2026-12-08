@@ -23,6 +23,7 @@ import { COMPUTE_BLOCKS, type ComputeBlockId } from './computeBlocks'
 import { FOUNDATION_BLOCKS, type FoundationBlockId } from './foundationBlocks'
 import { MAP_BLOCKS, type MapBlockId } from './mapBlocks'
 import { MAIL_BLOCKS, type MailBlockId } from './mailBlocks'
+import { APPROVALS_BLOCKS, type ApprovalsBlockId } from './approvalsBlocks'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
@@ -34,7 +35,7 @@ export type CiSectionId = (typeof CI_SECTIONS)[number]
 /** Blocks about the brief itself, only when named. */
 export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...CI_REPORT_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS, ...LAW_BLOCKS, ...CI_CARD_BLOCKS, ...COMPUTE_BLOCKS, ...MAP_BLOCKS, ...CAPABILITY_BLOCKS, ...MAIL_BLOCKS, ...FOUNDATION_BLOCKS, ...WIDGET_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...CI_REPORT_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS, ...AUDIT_BLOCKS, ...LAW_BLOCKS, ...CI_CARD_BLOCKS, ...COMPUTE_BLOCKS, ...MAP_BLOCKS, ...CAPABILITY_BLOCKS, ...MAIL_BLOCKS, ...FOUNDATION_BLOCKS, ...WIDGET_BLOCKS, ...APPROVALS_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]
@@ -52,9 +53,9 @@ export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
 const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
-const isStationCard = (id: string): id is StationCardId | CiCardBlockId | CiReportBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId | CapabilityBlockId | WidgetBlockId => (FOUNDATION_BLOCKS as readonly string[]).includes(id) || (WIDGET_BLOCKS as readonly string[]).includes(id) || (CAPABILITY_BLOCKS as readonly string[]).includes(id) || (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id) || (LAW_BLOCKS as readonly string[]).includes(id) || (CI_REPORT_BLOCKS as readonly string[]).includes(id) || (CI_CARD_BLOCKS as readonly string[]).includes(id) || (COMPUTE_BLOCKS as readonly string[]).includes(id) || (MAP_BLOCKS as readonly string[]).includes(id) || (MAIL_BLOCKS as readonly string[]).includes(id)
+const isStationCard = (id: string): id is StationCardId | CiCardBlockId | CiReportBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId | CapabilityBlockId | WidgetBlockId | ApprovalsBlockId => (APPROVALS_BLOCKS as readonly string[]).includes(id) || (FOUNDATION_BLOCKS as readonly string[]).includes(id) || (WIDGET_BLOCKS as readonly string[]).includes(id) || (CAPABILITY_BLOCKS as readonly string[]).includes(id) || (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id) || (AUDIT_BLOCKS as readonly string[]).includes(id) || (LAW_BLOCKS as readonly string[]).includes(id) || (CI_REPORT_BLOCKS as readonly string[]).includes(id) || (CI_CARD_BLOCKS as readonly string[]).includes(id) || (COMPUTE_BLOCKS as readonly string[]).includes(id) || (MAP_BLOCKS as readonly string[]).includes(id) || (MAIL_BLOCKS as readonly string[]).includes(id)
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
-export type CardBlockId = PlanCardId | StationCardId | OwedBlockId | AuditBlockId | LawBlockId | CiReportBlockId | CiCardBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId | WidgetBlockId
+export type CardBlockId = PlanCardId | StationCardId | OwedBlockId | AuditBlockId | LawBlockId | CiReportBlockId | CiCardBlockId | ComputeBlockId | MapBlockId | MailBlockId | FoundationBlockId | WidgetBlockId | ApprovalsBlockId
 export const isCardBlock = (id: string): id is CardBlockId => isPlanCard(id) || isStationCard(id)
 /** A card on the page: a block with a summary form, or any other block drawn in the frame's default S face (b=<id>@S). */
 export type CardId = CardBlockId | BlockId

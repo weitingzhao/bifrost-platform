@@ -22,6 +22,7 @@ import { CI_LINE, WORSE_ROWS, ciGlance, shortPipeline, stepName } from './ciGlan
 import { CI_CARD_READINGS, ciCardBlock, isCiCardBlock, lineageCard } from './ciReport'
 import { COMPUTE_READINGS, computeBlock, isComputeBlock } from './computeBlocks'
 import { isMailBlock, mailBlock } from './mailBlocks'
+import { APPROVALS_READINGS, approvalsBlock, isApprovalsBlock } from './approvalsBlocks'
 import { MAP_READINGS, isMapBlock, mapBlock } from './mapBlocks'
 import { interfaceLine } from './capabilityBlocks'
 
@@ -44,6 +45,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...CI_REPORT_READINGS,
   ...CI_CARD_READINGS,
   ...COMPUTE_READINGS,
+  ...APPROVALS_READINGS,
   'bus-conclusion': [],
   'mail-backlog': [],
   'mail-asks': [],
@@ -260,6 +262,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isComputeBlock(id)) return computeBlock(id, spec, src)
   if (isMapBlock(id)) return mapBlock(id, spec, src)
   if (isMailBlock(id)) return mailBlock(id, spec, src)
+  if (isApprovalsBlock(id)) return approvalsBlock(id, spec, src)
   if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
   if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (isFoundationBlock(id)) return foundationBlock(id, src)

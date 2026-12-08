@@ -24,6 +24,7 @@ import { isCiPage } from './ciPage'
 import { CI_LINE, ciTargetsOf } from './ciGlance'
 import type { BriefSources, Evaluation, Read, ServicesManifest, SessionManifest } from './briefModel'
 import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
+import { APPROVALS_PATH, approvalReadingsOf } from './approvalsBlocks'
 import { MAILBOXES_PATH, OBSERVE_HOURS, busObserveOf, busObservePath, mailboxesOf } from './mailBlocks'
 import { MAP_REPO, mapIndexOf, mapIndexPath, mapPoolOf, mapPoolPath, mapStatusOf, mapStatusPath } from './mapBlocks'
 import { FOUNDATION_ACCEPTANCE_PATH, foundationAcceptanceOf, foundationStatusOf, foundationStatusPath } from './foundationBlocks'
@@ -357,6 +358,11 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     entry<'mapOffPool'>({
       key: 'mapOffPool', on: plan.mapOff != null, label: 'off-map entries', path: mapPoolPath(plan.mapOff ?? MAP_REPO), engine: { group: 'catalog', name: 'unperceived', params: { repo: plan.mapOff ?? MAP_REPO } },
       parse: mapPoolOf, page: { key: ['brief', 'map-pool', plan.mapOff], staleTime: 60_000, retry: false },
+    }),
+    // The approvals line's readings: the same engine read and cache as Work > CI > Approval history.
+    entry<'approvalReadings'>({
+      key: 'approvalReadings', on: plan.approvals, label: 'approval readings', path: APPROVALS_PATH, engine: { group: 'agents', name: 'approval-readings', params: {} },
+      parse: approvalReadingsOf, page: { key: ['readings', 'approvals'], staleTime: 60_000, retry: false },
     }),
   ]
 }

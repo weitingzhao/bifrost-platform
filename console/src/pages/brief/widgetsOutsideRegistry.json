@@ -74,7 +74,6 @@
  "pages/SatelliteTelemetryPage.tsx": 2,
  "pages/cluster/ClusterPageChrome.tsx": 1,
  "pages/satellite-bus/TradeDaemonOperatePanel.tsx": 1,
- "pages/shell/ci/ApprovalReadingsBlock.tsx": 2,
  "pages/shell/ci/ModuleExplorer.tsx": 1,
  "pages/shell/ci/PlatformTimings.tsx": 1,
  "pages/shell/ci/RunTimingDetail.tsx": 1,

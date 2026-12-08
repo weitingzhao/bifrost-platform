@@ -1,10 +1,13 @@
-import type { ApprovalReadings, ApprovalReadingsGroup } from '@/api/readings'
-import { formatInstant } from '@/pages/shell/releases/releaseView'
-import { formatDuration } from './ciViewModel'
+import type { ApprovalReadings, ApprovalReadingsDay, ApprovalReadingsGroup } from '@/api/readings'
+import { operatorInstant as formatInstant } from '../../../lib/shell/operatorClock'
+import { formatDuration } from './durationText'
 
 /*
  * Work > CI > Approvals, as rows and strings. Everything here is computed from what the readings route answers:
  * every count keeps the request numbers behind it. Nothing is ranked and nothing is judged.
+ *
+ * The brief's approvals-readings block (pages/brief/approvalsBlocks.ts) reads this model too, and get_brief loads that
+ * through tsx, which does not know the `@/` alias: runtime imports here stay relative (pages/brief/README.md).
  */
 
 export const NO_APPROVAL_RECORD_TEXT = 'No approval record is kept.'
@@ -102,4 +105,20 @@ export type ApprovalsView = { state: 'none' } | { state: 'rows'; rows: ApprovalR
 export function approvalsView(readings: ApprovalReadings): ApprovalsView {
   const rows = approvalRows(readings)
   return rows.length === 0 ? { state: 'none' } : { state: 'rows', rows }
+}
+
+/** One day across its requesters: each column's request numbers, every number once. */
+export type ApprovalDay = { day: string } & Omit<ReturnType<typeof groupCells>, 'timeToApprove'>
+
+const LISTS = ['requests', 'pending', 'rejected', 'expired', 'approved', 'executed', 'failed', 'unknown', 'waiting', 'drills'] as const
+
+/** One cell per column for each day, newest first, the same columns as a row: a day's requesters together. The
+ *  time to approve is the route's per requester and is not merged (a median of medians is not one). */
+export function approvalDays(readings: ApprovalReadings): ApprovalDay[] {
+  return readings.days.map((day: ApprovalReadingsDay) => {
+    const all = Object.fromEntries(LISTS.map(k => [k, day.groups.flatMap(g => g[k])])) as Pick<ApprovalReadingsGroup, (typeof LISTS)[number]>
+    const { timeToApprove, ...cells } = groupCells({ requester: '', work_ids: [], ...all })
+    void timeToApprove
+    return { day: day.day, ...cells }
+  })
 }

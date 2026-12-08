@@ -102,6 +102,8 @@ export type BriefPlan = {
   ciTargets: boolean
   /** The CI line's newest brief note (ci-issues). */
   ciNote: boolean
+  /** The approval readings (approvals-readings). */
+  approvals: boolean
 }
 
 export function briefPlan(spec: BriefSpec): BriefPlan {
@@ -160,6 +162,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     series: spec.view === 'trend' ? seriesNames(b) : [],
     ciTargets: needs(b, 'ci-highlights', 'ci-conclusion', 'ci-issues'),
     ciNote: needs(b, 'ci-issues'),
+    approvals: needs(b, 'approvals-readings'),
   }
 }
 

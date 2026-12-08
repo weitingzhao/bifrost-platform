@@ -148,7 +148,8 @@
         "bus-traffic",
         "bus-conclusion",
         "foundation-conclusion",
-        "foundation-walls"
+        "foundation-walls",
+        "approvals-readings"
       ]
     },
     {
@@ -3565,6 +3566,41 @@
           "/api/v1/bus/observe"
         ],
         "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "approvals-readings",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Approvals",
+      "answers": "What approval cards were asked, by day and by who asked: how many, how many were approved and how fast, and what the approved ones came to",
+      "ask": [
+        "最近提了多少张审批卡",
+        "谁在提审批卡",
+        "批了的卡有没有白批的",
+        "还有几张卡没批"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=approvals-readings",
+      "owner": "approvals",
+      "line": "5-approvals",
+      "reads": [
+        "/api/v1/readings/approvals"
+      ],
+      "summary": {
+        "main": "requests made on the newest day the records hold, every requester together (GET /api/v1/readings/approvals, each request number once)",
+        "say": "of them: approved, done, bought nothing, open",
+        "state": "watch with a request of the newest day that bought nothing or is still open, unmeasured when the records are not read, clear otherwise",
+        "exceptions": "the newest day's requesters with requests that bought nothing, then with requests still open",
+        "reads": [
+          "/api/v1/readings/approvals"
+        ],
+        "chart": "days: requests a day over the days kept, oldest first",
         "size": "s"
       }
     }
