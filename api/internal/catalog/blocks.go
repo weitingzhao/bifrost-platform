@@ -20,9 +20,13 @@ const keptUIBlocks = "ui-blocks"
 // Shows is the data layer it draws (<scheme>.<layer>, the schemes in Layers),
 // Within the block it sits in on its page (null: the product's top).
 type UIBlock struct {
-	ID           string            `json:"id"`
-	Product      string            `json:"product"`
-	Kind         string            `json:"kind"`
+	ID      string `json:"id"`
+	Product string `json:"product"`
+	Kind    string `json:"kind"`
+	// Families are the widget families it can be drawn in (S, M, L, XL; S
+	// always: the lobby and the summary strip read it). bifrost-ui
+	// docs/VISUAL-LANGUAGE.md, Widgets.
+	Families     []string          `json:"families"`
 	Name         string            `json:"name"`
 	Answers      string            `json:"answers"`
 	Ask          []string          `json:"ask"`

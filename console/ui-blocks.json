@@ -152,6 +152,7 @@
       "id": "ci-glance",
       "product": "ci",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "At a glance",
       "answers": "Is CI well now, and which measure is worst",
       "ask": [
@@ -177,6 +178,7 @@
       "id": "ci-worse",
       "product": "ci",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Got worse",
       "answers": "What got worse against the window before, and by how much",
       "ask": [
@@ -205,6 +207,7 @@
       "id": "ci-pipelines",
       "product": "ci",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Pipelines",
       "answers": "Which pipeline the trouble is in",
       "ask": [
@@ -230,6 +233,7 @@
       "id": "ci-trend",
       "product": "ci",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "By day",
       "answers": "Whether it went bad in the last days or has always been so",
       "ask": [
@@ -259,6 +263,7 @@
       "id": "ci-flow",
       "product": "ci",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Merge flow",
       "answers": "How far what landed on main got, and where it waits",
       "ask": [
@@ -286,6 +291,7 @@
       "id": "ci-failed-steps",
       "product": "ci",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Where it fails",
       "answers": "Which step and which test fail",
       "ask": [
@@ -308,6 +314,7 @@
       "id": "plan-goal",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Goal",
       "answers": "What the line is for, in its own words",
       "ask": [
@@ -330,6 +337,7 @@
       "id": "plan-rounds",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Rounds",
       "answers": "The line's rounds of work, past, now and next, and what each handed on",
       "ask": [
@@ -365,6 +373,7 @@
       "id": "plan-happening",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Happening now",
       "answers": "What is moving on the plan right now: the newest records first, and what each item in the round is doing",
       "ask": [
@@ -402,6 +411,7 @@
       "id": "plan-idle",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Who is idle and why",
       "answers": "Which sessions of the line are working, waiting (on CI, the release window, another line, your card) or free, and why",
       "ask": [
@@ -435,6 +445,7 @@
       "id": "plan-rhythm",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Delivery rhythm",
       "answers": "When each item's commits reached main, STG and PROD, on one clock",
       "ask": [
@@ -470,6 +481,7 @@
       "id": "plan-needs-you",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Needs you",
       "answers": "Cards and questions of this line open on the platform now",
       "ask": [
@@ -505,6 +517,7 @@
       "id": "plan-candidates",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Candidates",
       "answers": "Open items in no round yet, under a goal a round covers: what the next round may take",
       "ask": [
@@ -528,6 +541,7 @@
       "id": "plan-handed-out",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Handed out",
       "answers": "Task letters the line sent and received, and where each stands",
       "ask": [
@@ -562,6 +576,7 @@
       "id": "plan-debt",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Debt",
       "answers": "The line's tech debt",
       "ask": [
@@ -594,6 +609,7 @@
       "id": "plan-decisions",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Decisions",
       "answers": "What the line decided, in its own words",
       "ask": [
@@ -626,6 +642,7 @@
       "id": "plan-changed",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "What changed",
       "answers": "Each day's moves on the ledger",
       "ask": [
@@ -647,6 +664,7 @@
       "id": "plan-conclusion",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "L", "XL"],
       "name": "Conclusion",
       "answers": "How much of the round going on is delivered: its items on PROD of all, each item in a row with how far its commits got and until when, a verify link to what is owed; a line with no round: the share of its items done",
       "ask": [
@@ -686,6 +704,7 @@
       "id": "plan-items",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "L", "XL"],
       "name": "Items",
       "answers": "Every item of the round once, grouped by state (waiting on you, nobody moving, waiting on others, being done, not started, done), with how long each has stood",
       "ask": [
@@ -726,6 +745,7 @@
       "id": "plan-push-today",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Push today",
       "answers": "What to push today: every open item once under the first case it meets (nobody moving, a wait past its until, due within a day, its commits stuck over a day), by urgency, each with whom to ask",
       "ask": [
@@ -767,6 +787,7 @@
       "id": "plan-verifying",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Owed",
       "answers": "What delivery left owed, in one count: standards with an observation date not met plus the line's tech debt entries; the plan page's small entry to the owed page",
       "ask": [
@@ -808,6 +829,7 @@
       "id": "plan-closing",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Closes when",
       "answers": "What the round going on needs to close: each standard it names and its state now, and the items that move it",
       "ask": [
@@ -843,6 +865,7 @@
       "id": "plan-unanswered",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "No reply yet",
       "answers": "What the line sent and got no reply to: tasks not read, delivered and not judged, stalled, asks with no letter back",
       "ask": [
@@ -879,6 +902,7 @@
       "id": "plan-note",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Line's note",
       "answers": "The line's newest note on its plan, in its own words: who wrote it, how long ago, and whether the ledger changed after it",
       "ask": [
@@ -913,6 +937,7 @@
       "id": "plan-goals",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "L", "XL"],
       "name": "Goals",
       "answers": "The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; read later to audit the rounds against",
       "ask": [
@@ -946,6 +971,7 @@
       "id": "plan-verify",
       "product": "plan",
       "kind": "block",
+      "families": ["S", "L", "XL"],
       "name": "Verify",
       "answers": "The line's verifications, one row each: written while planning, each checks items some time after they are live on PROD, by a reading, the audit or the line itself; what it checks, how and when, and its state as the ledger computes it",
       "ask": [
@@ -980,6 +1006,7 @@
       "id": "plan-depends",
       "product": "plan",
       "kind": "block",
+      "families": ["S"],
       "name": "Depends on",
       "answers": "What the plan waits on (another item, another line) and what other lines hand to it",
       "ask": [
@@ -1017,6 +1044,7 @@
       "id": "services",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Services for agents",
       "answers": "Which kinds of service agents have, and how much each is used",
       "ask": [
@@ -1042,6 +1070,7 @@
       "id": "services-current",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Have the services reached every line",
       "answers": "Whether each line's session runs the latest MCP, hooks and skills",
       "ask": [
@@ -1078,6 +1107,7 @@
       "id": "services-reach",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Has what landed on main reached where it goes",
       "answers": "How many commits each repository is behind on STG and PROD, and for how long",
       "ask": [
@@ -1114,6 +1144,7 @@
       "id": "services-tools",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "MCP tools, most used first",
       "answers": "Which tool is used most, which nobody uses, and what each costs",
       "ask": [
@@ -1142,6 +1173,7 @@
       "id": "services-skills",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Skills",
       "answers": "Which skills are in use",
       "ask": [
@@ -1162,6 +1194,7 @@
       "id": "services-hooks",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Hooks",
       "answers": "Which hooks the hosts run",
       "ask": [
@@ -1182,6 +1215,7 @@
       "id": "services-guard",
       "product": "brief",
       "kind": "block",
+      "families": ["S"],
       "name": "Boundary hook refusals",
       "answers": "Which boundary rules refused how often",
       "ask": [
@@ -1214,6 +1248,7 @@
       "id": "services-can",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "What a line can do",
       "answers": "What a domain may do itself and what becomes a card",
       "ask": [
@@ -1236,6 +1271,7 @@
       "id": "services-actions",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Platform actions",
       "answers": "Which platform actions there are, by tier and domain",
       "ask": [
@@ -1261,6 +1297,7 @@
       "id": "services-outcomes",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Action outcomes",
       "answers": "How often actions were done, failed or refused",
       "ask": [
@@ -1282,6 +1319,7 @@
       "id": "services-users",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Who calls the MCP tools",
       "answers": "Which harness calls the tools, and its share",
       "ask": [
@@ -1305,6 +1343,7 @@
       "id": "services-lines",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "MCP use by line",
       "answers": "How much each line calls MCP, reads and waits",
       "ask": [
@@ -1327,6 +1366,7 @@
       "id": "services-gaps",
       "product": "brief",
       "kind": "block",
+      "families": ["S"],
       "name": "What agents wanted and did not find",
       "answers": "What agents looked for and did not find",
       "ask": [
@@ -1355,6 +1395,7 @@
       "id": "ci-highlights",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "What stands out in CI",
       "answers": "Which rows of the four CI blocks got worst against the window before",
       "ask": [
@@ -1379,6 +1420,7 @@
       "id": "ci-runs",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "CI runs and success",
       "answers": "How many runs, and whether success changed",
       "ask": [
@@ -1404,6 +1446,7 @@
       "id": "ci-duration",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "CI run time (median)",
       "answers": "Whether runs got slower",
       "ask": [
@@ -1428,6 +1471,7 @@
       "id": "ci-queue",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "CI queue before start (median)",
       "answers": "Whether the queue got longer",
       "ask": [
@@ -1449,6 +1493,7 @@
       "id": "ci-failures",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Where CI fails",
       "answers": "Which step fails most",
       "ask": [
@@ -1474,6 +1519,7 @@
       "id": "ci-rhythm",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M", "XL"],
       "name": "Release rhythm",
       "answers": "How often each repository released to STG and PROD, and how long a commit on main takes to reach PROD, beside the window before",
       "ask": [
@@ -1496,6 +1542,7 @@
       "id": "ci-merges",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M", "XL"],
       "name": "Merges in the last 24 hours",
       "answers": "What was merged into main in the last 24 hours per repository, and what still waits on open branches and how old",
       "ask": [
@@ -1514,6 +1561,7 @@
       "id": "lines-plan",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Every line: plan and progress",
       "answers": "Every line's goal, progress, what waits on the Owner and what is overdue",
       "ask": [
@@ -1537,6 +1585,7 @@
       "id": "line-plan",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "A line's plan and progress",
       "answers": "One line's plan page: goal, measures, needs you, in progress, done, debt, decisions",
       "ask": [
@@ -1560,6 +1609,7 @@
       "id": "needs-owner",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "What waits on the Owner",
       "answers": "Which cards and questions wait on the Owner, by the line that asked",
       "ask": [
@@ -1584,6 +1634,7 @@
       "id": "line-alive",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "Is each line working",
       "answers": "Whether each line is awake and working, and on what",
       "ask": [
@@ -1604,6 +1655,7 @@
       "id": "brief-use",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "XL"],
       "name": "How much the brief is used, by block and face",
       "answers": "Which blocks agents and the Console read, and how often",
       "ask": [
@@ -1626,6 +1678,7 @@
       "id": "scene-city",
       "product": "scene",
       "kind": "scene",
+      "families": ["S", "XL"],
       "name": "City",
       "answers": "The whole system as a city: each domain a district, what runs and what is wrong where",
       "ask": [
@@ -1644,6 +1697,7 @@
       "id": "scene-signals",
       "product": "scene",
       "kind": "scene",
+      "families": ["S", "XL"],
       "name": "Signals",
       "answers": "The live signals of the runtime on one screen, for a wall",
       "ask": [
@@ -1662,6 +1716,7 @@
       "id": "scene-agents",
       "product": "scene",
       "kind": "scene",
+      "families": ["S", "XL"],
       "name": "Agents",
       "answers": "Every agent session at work, its line, its letters and what it is on",
       "ask": [
@@ -1681,6 +1736,7 @@
       "id": "scene-lanes",
       "product": "scene",
       "kind": "scene",
+      "families": ["S", "XL"],
       "name": "Delivery lanes",
       "answers": "Each delivery lane from main to PROD and where a change waits",
       "ask": [
@@ -1703,6 +1759,7 @@
       "id": "station-conclusion",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "L", "XL"],
       "name": "Station",
       "answers": "Does anyone wait on the station, and has what it hands out arrived and worked",
       "ask": [
@@ -1743,6 +1800,7 @@
       "id": "station-desk",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Desk",
       "answers": "Tasks and letters waiting on the station, and how long",
       "ask": [
@@ -1781,6 +1839,7 @@
       "id": "station-doorbell",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Doorbell",
       "answers": "Do letters reach the sessions: who has mail and no sign of life",
       "ask": [
@@ -1815,6 +1874,7 @@
       "id": "station-hints",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Hints and refusals",
       "answers": "How often the hooks hinted and refused, by rule and by hint",
       "ask": [
@@ -1849,6 +1909,7 @@
       "id": "station-law-text",
       "product": "brief",
       "kind": "block",
+      "families": ["S"],
       "name": "Law text",
       "answers": "Does the rule text agree with the registered law",
       "ask": [
@@ -1880,6 +1941,7 @@
       "id": "owed-conclusion",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Owed",
       "answers": "What delivery left owed and which to pay back first: standards dated and not met, tech debt entries and law scans counting a stock above 0, in one count",
       "ask": [
@@ -1917,6 +1979,7 @@
       "id": "owed-list",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "L", "XL"],
       "name": "Owed list",
       "answers": "Every owed row, each with its source, line, due date or how long it is owed, now against target and a link back; overdue first, then by due date; filtered by source, due and line",
       "ask": [
@@ -1955,6 +2018,7 @@
       "id": "audit-conclusion",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "L", "XL"],
       "name": "Verified",
       "answers": "Of the items on PROD, how many the audit has not accepted yet: waiting on time, short (past due, or judged partly and not fixed), never asked; the short and the waiting listed, the accepted folded",
       "ask": [
@@ -1992,6 +2056,7 @@
       "id": "audit-verdicts",
       "product": "brief",
       "kind": "block",
+      "families": ["S"],
       "name": "Judged, 7 days",
       "answers": "What the audit concluded in the last seven days, each item's newest conclusion: met, partly, not met",
       "ask": [
@@ -2024,6 +2089,7 @@
       "id": "audit-unasked",
       "product": "brief",
       "kind": "block",
+      "families": ["S"],
       "name": "Never asked",
       "answers": "Items on PROD that nobody asked the audit to check and no reading measures",
       "ask": [
@@ -2056,6 +2122,7 @@
       "id": "audit-desk",
       "product": "brief",
       "kind": "block",
+      "families": ["S"],
       "name": "Waiting on audit",
       "answers": "Tasks sent to the audit seat that are not delivered yet, and how long",
       "ask": [
@@ -2087,6 +2154,7 @@
       "id": "audit-refused",
       "product": "brief",
       "kind": "block",
+      "families": ["S"],
       "name": "Rules refused, 7 days",
       "answers": "How often the hooks and the walls refused a change in the window, and which wall the most",
       "ask": [
@@ -2118,6 +2186,7 @@
       "id": "ci-conclusion",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M", "L"],
       "name": "CI conclusion",
       "answers": "How many changes went main → PROD in the window, how long main → PROD took against the window before, and which CI target is missed",
       "ask": [
@@ -2150,6 +2219,7 @@
       "id": "ci-issues",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "CI issues",
       "answers": "The steps whose failed runs rose most against the window before, each with what the CI line's brief note says of it",
       "ask": [
@@ -2182,6 +2252,7 @@
       "id": "ci-stuck",
       "product": "brief",
       "kind": "block",
+      "families": ["S", "M"],
       "name": "Stuck in delivery",
       "answers": "Places behind main that are stuck, longest first, and where; Trade's releases wait on the Owner and are said apart, not stuck",
       "ask": [
@@ -2213,6 +2284,7 @@
       "id": "ci-needs-owner",
       "product": "brief",
       "kind": "block",
+      "families": ["S"],
       "name": "CI needs you",
       "answers": "What the CI line waits on the Owner for: its requests and questions",
       "ask": [

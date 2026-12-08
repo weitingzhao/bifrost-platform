@@ -15,6 +15,8 @@ export type RegisteredBlock = {
   id: string
   product: string
   kind: 'block' | 'scene'
+  /** The widget families it can be drawn in, S always (bifrost-ui docs/VISUAL-LANGUAGE.md, Widgets). */
+  families: WidgetFamily[]
   name: string
   answers: string
   ask: string[]
@@ -35,6 +37,9 @@ export type RegisteredBlock = {
    *  from; size is the card it asks for with nothing to watch. Absent: the block has no summary form yet. */
   summary?: BlockSummary
 }
+
+export type WidgetFamily = 'S' | 'M' | 'L' | 'XL'
+export const WIDGET_FAMILIES: readonly WidgetFamily[] = ['S', 'M', 'L', 'XL']
 
 export type BlockSummary = { main: string; say: string; state: string; exceptions: string; reads: string[]; chart: string; size: 'hero' | 'list' | 'm' | 's' }
 

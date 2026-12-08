@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -95,5 +96,23 @@ func TestUIBlocksSummaryAndPresets(t *testing.T) {
 	}
 	if got := get("?id=plan-goal"); len(got.Presets) != 0 {
 		t.Errorf("id=plan-goal brought presets %+v", got.Presets)
+	}
+}
+
+// 2026-12-07, task m_01M99M6ZPK (widget standard, bifrost-ui 9ee8e6e): each block declares the widget families it can be
+// drawn in; get_ui_blocks must serve them as the registry wrote them.
+func TestUIBlocksServeFamilies(t *testing.T) {
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC) }}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:console/ui-blocks.json"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	const f = "console/ui-blocks.json"
+	body := `{"products":[],"blocks":[{"id":"plan-items","product":"plan","kind":"block","families":["S","L","XL"],"name":"Items","answers":"Every item once","ask":[],"url":"#brief?b=plan-items","owner":"ui","reads":[]}]}`
+	s.keepUIBlocks("bifrost-platform", Tree{Commit: "c1", Files: []string{f}, Read: func(p string) ([]byte, bool, error) { return []byte(body), p == f, nil }})
+	w := httptest.NewRecorder()
+	UIBlocksRoute{Scanner: s}.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/catalog/ui-blocks?id=plan-items", nil))
+	var out UIBlocks
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	if len(out.Blocks) != 1 || fmt.Sprint(out.Blocks[0].Families) != "[S L XL]" {
+		t.Fatalf("families %+v", out.Blocks)
 	}
 }
