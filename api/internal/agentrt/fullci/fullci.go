@@ -266,10 +266,60 @@ func (f *FullCI) Pass(ctx context.Context, h Host) (int, error) {
 		return 0, fmt.Errorf("full CI runs: %w", err)
 	}
 	f.setLatest(runs, prunedGreen(ctx, h, now, runs))
+	greens, gerr := fullCIGreens(ctx, h, runs)
 	started, serr := startFullRuns(ctx, h, f, now, runs)
-	noted, rerr := fullCIReds(ctx, h, f, runs)
-	return started + noted, errors.Join(serr, rerr)
+	noted, rerr := fullCIReds(ctx, h, f, runs, greens)
+	return started + noted, errors.Join(gerr, serr, rerr)
 }
+
+// fullCIGreens notes each green run once, with its commit and creation time,
+// and returns the green runs noted (newest notes first, as read), so that a red
+// run's reconciliation finds the last green after the cluster has pruned it
+// (cicd's tekton-pipelinerun-ttl deletes a succeeded gate run an hour after it
+// finished). Origin: 2026-12-08, ci-full-32ee09d9660a-20261208 was noted "no
+// full run in the last 14 days was green" with ci-full-932e6ed1780a green that
+// morning, as the runs listed held only the red ones a day keeps. The notes
+// are read back through FullCINotes (codeguard keeps evidence's own SQL on
+// agentrt.event to what it has).
+func fullCIGreens(ctx context.Context, h Host, runs []landingci.FullRun) ([]landingci.FullRun, error) {
+	if h.DB == nil {
+		return nil, nil
+	}
+	notes, err := evidence.FullCINotes(ctx, h.DB, fullCIGreensRead)
+	if err != nil {
+		return nil, fmt.Errorf("full CI green notes: %w", err)
+	}
+	var greens []landingci.FullRun
+	noted := map[string]bool{}
+	for _, n := range notes {
+		name, _ := n.Body["green"].(string)
+		commit, _ := n.Body["commit"].(string)
+		created, cerr := time.Parse(time.RFC3339, fmt.Sprint(n.Body["created"]))
+		if name == "" || cerr != nil {
+			continue
+		}
+		noted[name] = true
+		greens = append(greens, landingci.FullRun{Name: name, Revision: commit, Status: "Succeeded", CreatedAt: created})
+	}
+	var errs []error
+	for _, r := range runs {
+		if r.Status != "Succeeded" || noted[r.Name] {
+			continue
+		}
+		if err := evidence.NoteFullCI(ctx, h.DB, "Full CI green: "+r.Name+" of "+r.Revision+".",
+			evidence.FullCI{Green: r.Name, Commit: r.Revision, Created: r.CreatedAt}); err != nil {
+			errs = append(errs, fmt.Errorf("full CI green %s: %w", r.Name, err))
+			continue
+		}
+		noted[r.Name] = true
+		greens = append(greens, r)
+	}
+	return greens, errors.Join(errs...)
+}
+
+// fullCIGreensRead is how many notes are read back for the green runs: a day
+// writes a few dozen at most (started, green, red), so it covers fullCIWindow.
+const fullCIGreensRead = 500
 
 // startFullRuns starts the day's runs once its time has come: main's head
 // and STG's commit, read once a day. A run that cannot be started is tried
@@ -381,7 +431,7 @@ func startFullRuns(ctx context.Context, host Host, f *FullCI, now time.Time, run
 // fullCIReds handles each red run not handled yet, oldest first: each is
 // noted once (evidence.FullCIRedNoted), with what failed and the landings that
 // left a module out.
-func fullCIReds(ctx context.Context, h Host, f *FullCI, runs []landingci.FullRun) (int, error) {
+func fullCIReds(ctx context.Context, h Host, f *FullCI, runs, greens []landingci.FullRun) (int, error) {
 	noted := 0
 	var errs []error
 	for i, r := range runs {
@@ -389,7 +439,7 @@ func fullCIReds(ctx context.Context, h Host, f *FullCI, runs []landingci.FullRun
 			continue
 		}
 		start := time.Now()
-		did, err := fullCIRed(ctx, h, f, r, runs[:i])
+		did, err := fullCIRed(ctx, h, f, r, runs[:i], greens)
 		h.slow(start, "agentrt-full-ci: red %s", r.Name)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("full CI red %s: %w", r.Name, err))
@@ -401,7 +451,7 @@ func fullCIReds(ctx context.Context, h Host, f *FullCI, runs []landingci.FullRun
 	return noted, errors.Join(errs...)
 }
 
-func fullCIRed(ctx context.Context, h Host, f *FullCI, r landingci.FullRun, before []landingci.FullRun) (bool, error) {
+func fullCIRed(ctx context.Context, h Host, f *FullCI, r landingci.FullRun, before, greens []landingci.FullRun) (bool, error) {
 	if noted, err := evidence.FullCIRedNoted(ctx, h.DB, r.Name); err != nil || noted {
 		return false, err
 	}
@@ -431,6 +481,16 @@ func fullCIRed(ctx context.Context, h Host, f *FullCI, r landingci.FullRun, befo
 		if before[i].Status == "Succeeded" {
 			green = &before[i]
 			break
+		}
+	}
+	if green == nil {
+		// The cluster prunes a green run within the hour: its note says it was.
+		for i := range greens {
+			g := &greens[i]
+			if g.CreatedAt.Before(r.CreatedAt) && !g.CreatedAt.Before(r.CreatedAt.Add(-fullCIWindow)) &&
+				(green == nil || g.CreatedAt.After(green.CreatedAt)) {
+				green = g
+			}
 		}
 	}
 	note.Suspects, note.Unread, note.Unreconciled = fullCIReconcile(ctx, h, f, r, green)

@@ -36,6 +36,12 @@ type FullCISuspect struct {
 type FullCI struct {
 	// Started are the runs a day started.
 	Started []string `json:"started,omitempty"`
+	// Green is a green run, of Commit, created at Created. cicd's
+	// tekton-pipelinerun-ttl deletes a succeeded full run an hour after it
+	// finishes, so a red run's reconciliation reads the last green from these
+	// notes, not from the runs the cluster still lists.
+	Green   string    `json:"green,omitempty"`
+	Created time.Time `json:"created,omitempty"`
 	// Run is a red run, of Commit, and FailedKey its failed tests, sorted
 	// and joined ("" when no test was named).
 	Run       string `json:"run,omitempty"`
@@ -69,6 +75,9 @@ func (f FullCI) body() map[string]any {
 		b[key] = out
 	}
 	list("started", f.Started)
+	if !f.Created.IsZero() {
+		b["created"] = f.Created.UTC().Format(time.RFC3339)
+	}
 	list("failed_tasks", f.FailedTasks)
 	if len(f.Suspects) > 0 {
 		suspects := make([]any, len(f.Suspects))
@@ -80,7 +89,7 @@ func (f FullCI) body() map[string]any {
 	if f.Unread > 0 {
 		b["unread"] = f.Unread
 	}
-	for k, v := range map[string]string{"run": f.Run, "commit": f.Commit, "failed_key": f.FailedKey, "unreconciled": f.Unreconciled} {
+	for k, v := range map[string]string{"green": f.Green, "run": f.Run, "commit": f.Commit, "failed_key": f.FailedKey, "unreconciled": f.Unreconciled} {
 		if v != "" {
 			b[k] = v
 		}

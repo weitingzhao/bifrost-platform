@@ -320,6 +320,47 @@ func TestFullCIRedWithoutAGreenIsUnreconciled(t *testing.T) {
 	}
 }
 
+// Origin: 2026-12-08, ci-full-32ee09d9660a-20261208 was noted "no full run in
+// the last 14 days was green" though ci-full-932e6ed1780a had passed that
+// morning: cicd's tekton-pipelinerun-ttl deletes a succeeded run an hour after
+// it finishes, so the runs listed held no green. A green run the loop saw is
+// noted once, and a later red reconciles from it after the cluster pruned it.
+func TestFullCIRedReconcilesFromAGreenTheClusterPruned(t *testing.T) {
+	pool := setup(t)
+	now := at(t, "2026-11-06", "02:00")
+	const green, red = "ci-full-444444444444-20261105", "ci-full-111111111111-20261106"
+	f := &fullCI{main: fullMain, now: now, runs: []landingci.FullRun{
+		{Name: green, Revision: fullGreen, Status: "Succeeded", CreatedAt: now.Add(-20 * time.Hour)},
+	}, modules: map[string][2]string{fullMain: {"ci-latest", "*"}, fullMid: {"ci-earlier", " api repo "}}}
+	c := f.controller(pool)
+	pass(t, c)
+	pass(t, c)
+	var greens int
+	must(t, pool.QueryRow(ctx, `SELECT count(*) FROM agentrt.event WHERE event_stream_id = 'controller' AND body_json->'full_ci'->>'green' = $1`, green).Scan(&greens))
+	if greens != 1 {
+		t.Fatal("notes of the green run:", greens)
+	}
+	// The cluster pruned the green run; a red one comes.
+	f.runs = []landingci.FullRun{{Name: red, Revision: fullMain, Status: "Failed", CreatedAt: now.Add(-time.Hour), HasFailedTests: true}}
+	if n := pass(t, c); n != 1 {
+		t.Fatal("noted", n)
+	}
+	texts, bodies := redNotes(t, pool, red)
+	if len(bodies) != 1 || bodies[0]["unreconciled"] != nil || !strings.Contains(texts[0], "since the last green full run "+green) {
+		t.Fatalf("the red run's note: %v\n%s", bodies, texts)
+	}
+	suspects, _ := bodies[0]["suspects"].([]any)
+	if len(suspects) != 1 || suspects[0].(map[string]any)["commit"] != fullMid {
+		t.Fatal("suspects", bodies[0]["suspects"])
+	}
+	// A green created after the red does not count for it.
+	f.runs = []landingci.FullRun{{Name: "ci-full-222222222222-20261106", Revision: fullMain2, Status: "Failed", CreatedAt: now.Add(-22 * time.Hour), HasFailedTests: true}}
+	pass(t, c)
+	if _, bodies := redNotes(t, pool, "ci-full-222222222222-20261106"); len(bodies) != 1 || bodies[0]["unreconciled"] != "no full run in the last 14 days was green" {
+		t.Fatal("a green after the red was read as before it", bodies)
+	}
+}
+
 // Origin: fullCIOrigin. The gauge the alert rules read is the newest
 // finished full run: a red after a green is red, and a newer run still
 // running does not replace the last finished one. No loop, no answer.

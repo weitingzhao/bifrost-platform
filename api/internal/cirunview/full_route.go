@@ -14,9 +14,9 @@ const fullCINotes = 20
 
 // FullCIRoute is GET /api/v1/units/full-ci: what the daily full CI recorded
 // (agentrt/fullci), its last notes on the controller's stream, newest first,
-// each with when, its text and its full_ci body: the runs a day started, or a
-// red run with the tasks that failed and the landed commits whose own CI run
-// left a module out. Read-only; viewer and above, as /units/config.
+// each with when, its text and its full_ci body: the runs a day started, a
+// green run (green, commit, created), or a red run with the tasks that
+// failed and the landed commits whose own CI run left a module out. Read-only; viewer and above, as /units/config.
 type FullCIRoute struct {
 	// DB is the evidence ledger; nil when this platform has none.
 	DB func() eventlog.DB

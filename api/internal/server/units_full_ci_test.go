@@ -119,8 +119,12 @@ func TestFullCIGaugeAndNotesRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, list := notes()
-	if code != http.StatusOK || len(list) != 2 {
+	// The green run is noted as well (fullci, 2026-12-08), before the reds.
+	if code != http.StatusOK || len(list) != 3 {
 		t.Fatal(code, list)
+	}
+	if body, _ := list[2]["full_ci"].(map[string]any); body["green"] != green || body["commit"] != strings.Repeat("4", 40) {
+		t.Fatal("the green note:", list[2])
 	}
 	for i, run := range []string{last, red} {
 		body, _ := list[i]["full_ci"].(map[string]any)
