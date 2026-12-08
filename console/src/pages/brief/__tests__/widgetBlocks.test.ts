@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RegisteredBlock } from '../blockRegistry'
 import { briefDigest } from '../briefModel'
-import { misses, outsideByFolder, widgetBlock } from '../widgetBlocks'
+import { lacks, outsideByFolder, weak, widgetBlock } from '../widgetBlocks'
 
 const blk = (id: string, line: string, extra: Partial<RegisteredBlock> = {}): RegisteredBlock => ({
   id, product: 'brief', kind: 'block', families: ['S', 'XL'], name: id, answers: 'a', ask: ['x'], ask_source: 'guessed', url: `#brief?b=${id}`, owner: 'ui', line, reads: [], ...extra,
@@ -13,9 +13,13 @@ const BLOCKS = [blk('a-one', 'l1', { ask_source: 'said', summary: SUMMARY }), bl
 const OUTSIDE = { 'components/cluster/A.tsx': 3, 'components/cluster/B.tsx': 1, 'pages/shell/C.tsx': 2 }
 
 describe('widget-inventory', () => {
-  it('says what a block misses of the standard', () => {
-    expect(misses(BLOCKS[0])).toEqual([])
-    expect(misses(BLOCKS[1])).toEqual(['no card', 'asks guessed'])
+  // Brief spec v1.3 1a (Owner 12-08: have-or-lack first, how good apart): a guessed ask is not a lack.
+  it('says what a block lacks apart from where it falls short', () => {
+    expect(lacks(BLOCKS[0])).toEqual([])
+    expect(lacks(BLOCKS[1])).toEqual(['no card'])
+    expect(weak(BLOCKS[1])).toEqual(['asks guessed'])
+    expect(lacks(blk('c', 'l3', { ask: [] }))).toEqual(['no card', 'no ask'])
+    expect(weak(blk('c', 'l3', { ask: [] }))).toEqual([])
   })
 
   it('groups the sections outside the registry by folder, most first', () => {
@@ -31,13 +35,14 @@ describe('widget-inventory', () => {
     expect(b.card?.state).toBe('watch')
     expect(b.card?.exceptions.map(e => e.text)).toEqual(['components/cluster', 'pages/shell'])
     expect(b.rows.map(r => r[0].text)).toEqual(['Registered, by line', 'l1', 'l2', 'Outside the registry, by folder (OpsSection)', 'components/cluster', 'pages/shell'])
-    expect(b.figures?.find(f => f.label === 'keep the whole standard')?.value).toBe('1/3')
+    expect(b.figures?.find(f => f.label === 'have every part')?.value).toBe('2/3')
+    expect(b.figures?.find(f => f.label === 'asks from the Owner\'s words')?.value).toBe('1/2')
     expect(b.notes?.some(n => n.startsWith('standard: bifrost-ui docs/VISUAL-LANGUAGE.md'))).toBe(true)
   })
 
-  it('narrows to one line with what each block misses', () => {
+  it('narrows to one line with what each block lacks, and how good once it lacks nothing', () => {
     const b = widgetBlock('widget-inventory', 'l1', 0, BLOCKS, OUTSIDE)
-    expect(b.rows.map(r => [r[0].text, r[3].text])).toEqual([['a-one', 'keeps it'], ['a-two', 'no card, asks guessed']])
+    expect(b.rows.map(r => [r[0].text, r[3].text, r[4].text])).toEqual([['a-one', 'every part', 'good'], ['a-two', 'no card', '–']])
     expect(b.filters?.find(f => f.on)?.label).toBe('l1')
   })
 

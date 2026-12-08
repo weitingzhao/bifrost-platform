@@ -4,7 +4,7 @@
  * Read: console/ui-blocks.json and widgetsOutsideRegistry.json as this Console was built from them (no request): the
  * registry's entries, and the older pages' OpsSection sections per file, the baseline widgetInventory.test holds.
  * Every number is a count of those two lists. What neither serves is written not measured: the Trade frontend's widgets.
- * line=<seat>: that line's blocks, one row each, with what each misses of the standard.
+ * line=<seat>: that line's blocks, one row each, with what each lacks and, once it lacks nothing, where it falls short.
  */
 
 import { UI_BLOCKS, UI_PRESETS, defineBlocks, type RegisteredBlock } from './blockRegistry'
@@ -29,27 +29,38 @@ const NOT_SERVED = ['the Trade frontend\'s widgets (bifrost-trade-frontend is no
 const enc = encodeURIComponent
 const HREF = '#brief?b=widget-inventory'
 
-/** What a registered block misses of the standard, in short words; empty when it keeps all of it. */
-export function misses(b: RegisteredBlock): string[] {
+/**
+ * Which of its parts a registered block lacks (Brief spec 1a, have or lack: the delivery standard), in short words;
+ * empty when it has them all. Registered (A) is given here; system numbers (B) and the text face (D) are held by
+ * registryReads.test and briefSourcesPlan.test for every block, so they are not counted again.
+ */
+export function lacks(b: RegisteredBlock): string[] {
   const out: string[] = []
   if (!b.families?.includes('S')) out.push('no S')
   if (!b.summary) out.push('no card')
-  if (b.ask_source !== 'said') out.push('asks guessed')
+  if (!b.ask?.length) out.push('no ask')
   if (!b.line) out.push('no line')
   return out
 }
 
-type LineRow = { line: string; blocks: number; products: string[]; noCard: number; guessed: number; keeps: number }
+/** How a block with every part falls short (spec 1a, how good), apart from what it lacks: asks not in his words. */
+export function weak(b: RegisteredBlock): string[] {
+  return b.ask?.length && b.ask_source !== 'said' ? ['asks guessed'] : []
+}
+
+type LineRow = { line: string; blocks: number; products: string[]; noCard: number; whole: number; guessed: number }
 
 function byLine(blocks: readonly RegisteredBlock[]): LineRow[] {
   const m = new Map<string, LineRow>()
   for (const b of blocks) {
-    const r = m.get(b.line) ?? { line: b.line, blocks: 0, products: [], noCard: 0, guessed: 0, keeps: 0 }
+    const r = m.get(b.line) ?? { line: b.line, blocks: 0, products: [], noCard: 0, whole: 0, guessed: 0 }
     r.blocks++
     if (!r.products.includes(b.product)) r.products.push(b.product)
     if (!b.summary) r.noCard++
-    if (b.ask_source !== 'said') r.guessed++
-    if (!misses(b).length) r.keeps++
+    if (!lacks(b).length) {
+      r.whole++
+      if (weak(b).length) r.guessed++
+    }
     m.set(b.line, r)
   }
   return [...m.values()].sort((a, b) => b.blocks - a.blocks || a.line.localeCompare(b.line))
@@ -74,15 +85,16 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
   const outsideN = folders.reduce((s, f) => s + f.sections, 0)
   const outsideFiles = Object.keys(outside).length
   const withCard = blocks.filter(b => b.summary).length
-  const said = blocks.filter(b => b.ask_source === 'said').length
-  const keeps = blocks.filter(b => !misses(b).length).length
+  const whole = blocks.filter(b => !lacks(b).length)
+  const keeps = whole.length
+  const said = whole.filter(b => !weak(b).length).length
   const products = [...new Set(blocks.map(b => b.product))]
   const figures: BlockFigure[] = [
     { value: String(blocks.length), label: 'blocks registered', aside: `${products.length} products · ${UI_PRESETS.length} presets`, title: products.map(p => `${p} ${blocks.filter(b => b.product === p).length}`).join(' · '), group: 'Registry' },
     { value: String(lines.length), label: 'lines keep blocks', group: 'Registry' },
-    { value: `${keeps}/${blocks.length}`, label: 'keep the whole standard', aside: 'S, a card, asks from his words, a line', ...(keeps < blocks.length ? { tone: 'down' as const } : {}), group: 'Standard' },
-    { value: `${withCard}/${blocks.length}`, label: 'have a card (summary)', ...(withCard < blocks.length ? { tone: 'down' as const } : {}), group: 'Standard' },
-    { value: `${said}/${blocks.length}`, label: 'asks from the Owner\'s words', aside: 'the rest guessed', ...(said < blocks.length ? { tone: 'down' as const } : {}), group: 'Standard' },
+    { value: `${keeps}/${blocks.length}`, label: 'have every part', aside: 'S, a card, an ask, a line', ...(keeps < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
+    { value: `${withCard}/${blocks.length}`, label: 'have a card (summary)', ...(withCard < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
+    { value: `${said}/${keeps}`, label: 'asks from the Owner\'s words', aside: 'of those with every part; the rest guessed', ...(said < keeps ? { tone: 'down' as const } : {}), group: 'Good' },
     { value: String(outsideN), label: 'sections outside the registry', aside: `in ${outsideFiles} files`, title: 'OpsSection on the older Console pages; widgetInventory.test records any that grow (a probe)', ...(outsideN ? { tone: 'down' as const } : {}), group: 'Outside' },
     { value: 'not measured', label: 'Trade frontend widgets', tone: 'muted', group: 'Outside' },
   ]
@@ -93,15 +105,15 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     ...NOT_SERVED.map(x => `not measured: ${x}`),
   ]
   const parts: ChartPart[] = ([
-    { key: 'done', label: 'keep it', value: keeps, title: 'registered, keeping the whole standard' },
-    { key: 'waiting', label: 'miss some', value: blocks.length - keeps, title: 'registered, missing a card, his words or a line' },
+    { key: 'done', label: 'every part', value: keeps, title: 'registered, with S, a card, an ask and a line' },
+    { key: 'waiting', label: 'lack some', value: blocks.length - keeps, title: 'registered, lacking S, a card, an ask or a line' },
     { key: 'you', label: 'outside', value: outsideN, title: 'sections outside the registry' },
   ] as ChartPart[]).filter(p => p.value > 0)
   const exceptions: CardException[] = folders.slice(0, 3).map(f => ({ key: 'you', text: f.folder, aside: `${f.sections} outside`, href: HREF }))
   const card: CardSummary = {
     id: 'widget-inventory', name: 'Widgets', scope: 'whole Console · as built', at: new Date(now).toISOString(), every: 'when built',
     main: { value: String(blocks.length + outsideN), unit: 'widgets', aside: `${blocks.length} registered · ${outsideN} outside` },
-    say: `${keeps} of ${blocks.length} registered keep the whole standard; ${outsideN} sections in ${outsideFiles} files no standard reaches`,
+    say: `${keeps} of ${blocks.length} registered have every part; ${outsideN} sections in ${outsideFiles} files no standard reaches`,
     state: outsideN || keeps < blocks.length ? 'watch' : 'clear',
     exceptions, chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
     href: HREF, source: 'system', size: 'hero', notMeasured: NOT_SERVED,
@@ -110,10 +122,15 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
   if (line) {
     const mine = blocks.filter(b => b.line === line)
     return {
-      ...base, title: `Widgets ${line} keeps`, columns: ['Block', 'Product', 'Families', 'Misses'],
+      ...base, title: `Widgets ${line} keeps`, columns: ['Block', 'Product', 'Families', 'Lacks', 'Falls short'],
       rows: mine.map((b): Cell[] => {
-        const m = misses(b)
-        return [{ text: b.name, sub: b.id, href: b.url, title: b.answers }, { text: b.product }, { text: b.families.join(' ') }, m.length ? { text: m.join(', '), tone: 'down' } : muted('keeps it', 'S, a card, asks from his words, a line')]
+        const l = lacks(b)
+        const w = weak(b)
+        return [
+          { text: b.name, sub: b.id, href: b.url, title: b.answers }, { text: b.product }, { text: b.families.join(' ') },
+          l.length ? { text: l.join(', '), tone: 'down' } : muted('every part', 'S, a card, an ask, a line'),
+          l.length ? muted('–', 'judged once it has every part') : w.length ? { text: w.join(', '), tone: 'down' } : muted('good', 'asks from his words'),
+        ]
       }),
       ...(mine.length ? {} : { empty: `${line} keeps no registered block` }),
     }
@@ -122,12 +139,12 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     [{ text: 'Registered, by line', head: true, span: 6 }],
     ...lines.map((r): Cell[] => [
       { text: r.line, href: `${HREF}&line=${enc(r.line)}` }, { text: String(r.blocks) }, { text: r.products.join(', ') },
-      { text: `${r.keeps}/${r.blocks}`, ...(r.keeps < r.blocks ? { tone: 'down' as const } : {}) },
+      { text: `${r.whole}/${r.blocks}`, ...(r.whole < r.blocks ? { tone: 'down' as const } : {}) },
       r.noCard ? { text: String(r.noCard), tone: 'down' } : muted('0', 'every block has a card'),
-      r.guessed ? { text: String(r.guessed), tone: 'down' } : muted('0', 'every ask is from his words'),
+      r.guessed ? { text: `${r.guessed}/${r.whole}`, tone: 'down' } : muted(r.whole ? '0' : '–', 'of those with every part, asks guessed'),
     ]),
     [{ text: 'Outside the registry, by folder (OpsSection)', head: true, span: 6 }],
     ...folders.map((f): Cell[] => [{ text: f.folder }, { text: String(f.sections), tone: 'down' }, { text: `${f.files} files` }, muted('–', 'no standard reaches it'), muted('–'), muted('–')]),
   ]
-  return { ...base, title: 'Widgets: how many, and which keep the standard', columns: ['Line or folder', 'Widgets', 'Products', 'Keep the standard', 'No card', 'Asks guessed'], rows }
+  return { ...base, title: 'Widgets: how many, which have every part, and how good', columns: ['Line or folder', 'Widgets', 'Products', 'Every part', 'No card', 'Asks guessed'], rows }
 }
