@@ -1,7 +1,8 @@
 /**
  * The tool naming rules (mcp/platform/naming.json, the only copy) and their judge. npm run gen:tools writes the
  * findings into api/internal/mcp/tools.json under naming, so a view reads them without judging names again.
- * Findings are probes: they mark a name and refuse nothing.
+ * Findings are probes: they mark a name and refuse nothing. A finding naming.json keeps, with its reason, is listed
+ * under naming.kept instead of naming.findings.
  */
 import { readFileSync } from 'node:fs'
 
@@ -11,8 +12,11 @@ export interface NamingRules {
   verbs: { verb: string; kind: 'read' | 'write'; means: string }[]
   noun_first: { pattern: string; why: string }[]
   get_list: { not_plural: string[] }
+  nouns: { aliases?: Record<string, string[]> }
+  kept?: { entries: { tool: string; probe: string; reason: string }[] }
   duplicates: { exempt: { tool: string; why: string }[] }
   outside: { server: string; why: string }[]
+  probes: { id: string; what: string }[]
 }
 
 export interface NamingFinding {
@@ -69,6 +73,13 @@ export function routeWords(route: string): Set<string> {
   return out
 }
 
+/** A route's words plus the words naming.json nouns.aliases gives for them. */
+function routeWordsWithAliases(route: string, rules: NamingRules): Set<string> {
+  const words = routeWords(route)
+  for (const w of [...words]) for (const a of rules.nouns.aliases?.[w] ?? []) words.add(singular(a))
+  return words
+}
+
 /** The words after a name's verb. */
 function nounWords(name: string): string[] {
   return name.split('_').slice(verbOf(name) === 'wait_for' ? 2 : 1)
@@ -105,7 +116,7 @@ export function judgeNaming(servers: DumpServer[], tools: JudgedTool[], rules: N
       out.push({ probe: 'list_single', tool: name, why: `list_ names a collection; "${last}" is not a plural noun` })
     }
     const route = routes.get(name)
-    const words = route ? routeWords(route) : new Set<string>()
+    const words = route ? routeWordsWithAliases(route, rules) : new Set<string>()
     if (words.size > 0 && !nounWords(name).some((w) => words.has(singular(w)))) {
       out.push({ probe: 'noun_route', tool: name, why: `no word of the name is in its route ${route}` })
     }
@@ -126,9 +137,16 @@ export function judgeNaming(servers: DumpServer[], tools: JudgedTool[], rules: N
 /** What gen:tools writes under naming in tools.json. */
 export function namingSection(servers: DumpServer[], tools: JudgedTool[]) {
   const rules = loadNamingRules()
-  const findings = judgeNaming(servers, tools, rules)
-  const counts: Record<string, number> = {}
-  for (const f of findings) counts[f.probe] = (counts[f.probe] ?? 0) + 1
+  const all = judgeNaming(servers, tools, rules)
+  const keep = new Map((rules.kept?.entries ?? []).map((k) => [`${k.probe}:${k.tool}`, k.reason]))
+  const findings = all.filter((f) => !keep.has(`${f.probe}:${f.tool}`))
+  const kept = all.filter((f) => keep.has(`${f.probe}:${f.tool}`)).map((f) => ({ ...f, reason: keep.get(`${f.probe}:${f.tool}`)! }))
+  const matched = new Set(all.map((f) => `${f.probe}:${f.tool}`))
+  const count = (fs: NamingFinding[]) => {
+    const c: Record<string, number> = {}
+    for (const f of fs) c[f.probe] = (c[f.probe] ?? 0) + 1
+    return c
+  }
   return {
     rules: 'mcp/platform/naming.json',
     version: rules.version,
@@ -136,7 +154,11 @@ export function namingSection(servers: DumpServer[], tools: JudgedTool[]) {
     // Tools a probe could not judge, by probe: noun_route needs a route.
     unjudged: { noun_route: tools.filter((t) => !t.route || routeWords(t.route).size === 0).map((t) => t.name).sort() },
     outside: rules.outside,
-    counts,
+    counts: count(findings),
     findings,
+    kept_counts: count(kept),
+    kept,
+    // A kept entry with no finding left (the tool renamed, removed or now well named): delete it from naming.json.
+    kept_stale: (rules.kept?.entries ?? []).filter((k) => !matched.has(`${k.probe}:${k.tool}`)).map((k) => `${k.probe}:${k.tool}`),
   }
 }

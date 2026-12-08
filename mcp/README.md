@@ -144,8 +144,9 @@ in `not_plural`: `status`, `freshness`, and `logs`, `readings`, `capabilities`, 
 
 **The noun is the domain object.** The words after the verb name the object the tool acts on, as the platform
 names it in the tool's route: at least one of them appears among the route's words, compared singular. A
-qualifier after it is fine (`get_cluster_summary` on `/api/v1/cluster/`). `get_request` on `/api/v1/approvals/{id}`
-is marked: the object is an approval. A tool with no route, or only a wildcard route, cannot be judged; it is
+qualifier after it is fine (`get_cluster_summary` on `/api/v1/cluster/`). `nouns.aliases` lists the words that
+name the same object as a route word: an approval is a `request` for an `action`, a question has an `answer`, a
+`deployment` is a workload, so `get_request` on `/api/v1/approvals/{id}` passes. A tool with no route, or only a wildcard route, cannot be judged; it is
 listed in `naming.unjudged.noun_route`.
 
 **One tool, one server.** A name on two or more servers is a finding. The home is the full server
@@ -162,6 +163,15 @@ The probes (`naming.findings[].probe`): `format`, `verb`, `verb_level`, `get_col
 `noun_route`, `duplicate` (with `kind`, `servers` and `home`). Completeness: `naming.judged_tools` is how many
 tools were judged, `naming.unjudged` the tools a probe could not judge, and `naming.outside` the servers not
 judged: `bifrost-trade-api` (`mcp/trade`, its own package) is not in `tools.json`.
+
+**A finding that stays.** Renaming moves every caller (skills, hooks, docs, `CAPABILITIES.md`) and every open
+session's tool list for no change in behaviour, so a name from before v2 stays and the rules bind new tools; a
+kept name is renamed only together with a change to what the tool does. `naming.json` `kept.entries` lists each
+with its probe and reason (with how many files name it). `gen:tools` writes them to `naming.kept` (each finding
+with its `reason`) and `naming.kept_counts`, apart from `naming.findings` and `naming.counts`, which are the open
+ones. A kept entry that no longer matches a finding is listed in `naming.kept_stale`, and a test fails until it
+is deleted. As of 2026-12-08 there are 0 open findings and 28 kept: 21 `get_collection`, 4 `verb`
+(`gitops_*`, `market_data_*`), 2 `noun_route` (`ask_owner`, `report_status`), 1 `list_single` (`list_pending`).
 
 Alerts and scrape targets are the full server's `get_telemetry_alerts` and `get_telemetry_targets`; the
 prometheus bridge carries only `query_prometheus` (its `list_alerts` and `list_targets` read the same routes and

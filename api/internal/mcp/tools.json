@@ -1430,7 +1430,7 @@
  ],
  "naming": {
   "rules": "mcp/platform/naming.json",
-  "version": 2,
+  "version": 3,
   "judged_tools": 155,
   "unjudged": {
    "noun_route": [
@@ -1510,193 +1510,184 @@
     "why": "mcp/trade is its own package; its tools are not in tools.json, so they are not judged"
    }
   ],
-  "counts": {
-   "noun_route": 10,
+  "counts": {},
+  "findings": [],
+  "kept_counts": {
+   "noun_route": 2,
    "get_collection": 21,
    "verb": 4,
    "list_single": 1
   },
-  "findings": [
-   {
-    "probe": "noun_route",
-    "tool": "ack_answer",
-    "why": "no word of the name is in its route /api/v1/questions/{id}/ack"
-   },
+  "kept": [
    {
     "probe": "noun_route",
     "tool": "ask_owner",
-    "why": "no word of the name is in its route /api/v1/questions"
+    "why": "no word of the name is in its route /api/v1/questions",
+    "reason": "names the one it asks (the Owner) rather than the object (a question on /api/v1/questions); 133 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_agent_threads",
-    "why": "get_ names one object; \"threads\" is a collection (list_)"
+    "why": "get_ names one object; \"threads\" is a collection (list_)",
+    "reason": "named before v2; 4 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_bus_states",
-    "why": "get_ names one object; \"states\" is a collection (list_)"
+    "why": "get_ names one object; \"states\" is a collection (list_)",
+    "reason": "named before v2; 77 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_catalog_repositories",
-    "why": "get_ names one object; \"repositories\" is a collection (list_)"
+    "why": "get_ names one object; \"repositories\" is a collection (list_)",
+    "reason": "named before v2; 33 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_checklist_signals",
-    "why": "get_ names one object; \"signals\" is a collection (list_)"
+    "why": "get_ names one object; \"signals\" is a collection (list_)",
+    "reason": "named before v2; 92 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_cluster_nodes",
-    "why": "get_ names one object; \"nodes\" is a collection (list_)"
+    "why": "get_ names one object; \"nodes\" is a collection (list_)",
+    "reason": "named before v2; 294 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_delivery_pipelines",
-    "why": "get_ names one object; \"pipelines\" is a collection (list_)"
+    "why": "get_ names one object; \"pipelines\" is a collection (list_)",
+    "reason": "named before v2; 113 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_delivery_revisions",
-    "why": "get_ names one object; \"revisions\" is a collection (list_)"
+    "why": "get_ names one object; \"revisions\" is a collection (list_)",
+    "reason": "named before v2; 167 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_events",
-    "why": "get_ names one object; \"events\" is a collection (list_)"
+    "why": "get_ names one object; \"events\" is a collection (list_)",
+    "reason": "named before v2; 4 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_gitops_apps",
-    "why": "get_ names one object; \"apps\" is a collection (list_)"
+    "why": "get_ names one object; \"apps\" is a collection (list_)",
+    "reason": "named before v2; 213 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_laws",
-    "why": "get_ names one object; \"laws\" is a collection (list_)"
+    "why": "get_ names one object; \"laws\" is a collection (list_)",
+    "reason": "named before v2; 128 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_memories",
-    "why": "get_ names one object; \"memories\" is a collection (list_)"
+    "why": "get_ names one object; \"memories\" is a collection (list_)",
+    "reason": "named before v2; 61 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_owner_issues",
-    "why": "get_ names one object; \"issues\" is a collection (list_)"
+    "why": "get_ names one object; \"issues\" is a collection (list_)",
+    "reason": "named before v2; 57 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_package_users",
-    "why": "get_ names one object; \"users\" is a collection (list_)"
+    "why": "get_ names one object; \"users\" is a collection (list_)",
+    "reason": "named before v2; 69 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_repo_users",
-    "why": "get_ names one object; \"users\" is a collection (list_)"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "get_request",
-    "why": "no word of the name is in its route /api/v1/approvals/{id}"
+    "why": "get_ names one object; \"users\" is a collection (list_)",
+    "reason": "named before v2; 57 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_seats",
-    "why": "get_ names one object; \"seats\" is a collection (list_)"
+    "why": "get_ names one object; \"seats\" is a collection (list_)",
+    "reason": "named before v2; 51 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_telemetry_alerts",
-    "why": "get_ names one object; \"alerts\" is a collection (list_)"
+    "why": "get_ names one object; \"alerts\" is a collection (list_)",
+    "reason": "named before v2; 73 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_telemetry_targets",
-    "why": "get_ names one object; \"targets\" is a collection (list_)"
+    "why": "get_ names one object; \"targets\" is a collection (list_)",
+    "reason": "named before v2; 73 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_ui_blocks",
-    "why": "get_ names one object; \"blocks\" is a collection (list_)"
+    "why": "get_ names one object; \"blocks\" is a collection (list_)",
+    "reason": "named before v2; 9 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_unit_runs",
-    "why": "get_ names one object; \"runs\" is a collection (list_)"
+    "why": "get_ names one object; \"runs\" is a collection (list_)",
+    "reason": "named before v2; 69 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_waits",
-    "why": "get_ names one object; \"waits\" is a collection (list_)"
+    "why": "get_ names one object; \"waits\" is a collection (list_)",
+    "reason": "named before v2; 21 files name it"
    },
    {
     "probe": "get_collection",
     "tool": "get_wall_blocks",
-    "why": "get_ names one object; \"blocks\" is a collection (list_)"
+    "why": "get_ names one object; \"blocks\" is a collection (list_)",
+    "reason": "named before v2; 21 files name it"
    },
    {
     "probe": "verb",
     "tool": "gitops_rollback_app",
-    "why": "starts with \"gitops\", which is not a verb in naming.json"
+    "why": "starts with \"gitops\", which is not a verb in naming.json",
+    "reason": "the gitops_ prefix names the subsystem; 322 files name it, the release skills among them"
    },
    {
     "probe": "verb",
     "tool": "gitops_sync_app",
-    "why": "starts with \"gitops\", which is not a verb in naming.json"
+    "why": "starts with \"gitops\", which is not a verb in naming.json",
+    "reason": "the gitops_ prefix names the subsystem; 633 files name it, the release skills among them"
    },
    {
     "probe": "list_single",
     "tool": "list_pending",
-    "why": "list_ names a collection; \"pending\" is not a plural noun"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "list_requests",
-    "why": "no word of the name is in its route /api/v1/approvals"
+    "why": "list_ names a collection; \"pending\" is not a plural noun",
+    "reason": "the Owner's approve tool (bifrost-approve): the items are the pending approval requests; 68 files name it, his approval skill among them"
    },
    {
     "probe": "verb",
     "tool": "market_data_doctor",
-    "why": "starts with \"market\", which is not a verb in naming.json"
+    "why": "starts with \"market\", which is not a verb in naming.json",
+    "reason": "the market-data plugin's own name for its tool, called as market_data_*; 94 files name it"
    },
    {
     "probe": "verb",
     "tool": "market_data_heal",
-    "why": "starts with \"market\", which is not a verb in naming.json"
+    "why": "starts with \"market\", which is not a verb in naming.json",
+    "reason": "the market-data plugin's own name for its tool, called as market_data_*; 226 files name it"
    },
    {
     "probe": "noun_route",
     "tool": "report_status",
-    "why": "no word of the name is in its route /api/v1/agentrt/messages"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "request_action",
-    "why": "no word of the name is in its route /api/v1/approvals"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "scale_deployment",
-    "why": "no word of the name is in its route /api/v1/cluster/workloads/scale"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "wait_for_answer",
-    "why": "no word of the name is in its route /api/v1/questions/{id}"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "wait_for_request",
-    "why": "no word of the name is in its route /api/v1/approvals/{id}"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "withdraw_request",
-    "why": "no word of the name is in its route /api/v1/approvals/{id}/withdraw"
+    "why": "no word of the name is in its route /api/v1/agentrt/messages",
+    "reason": "sends a status letter through /api/v1/agentrt/messages; the object is the status, the route is the mailbox; 108 files name it"
    }
-  ]
+  ],
+  "kept_stale": []
  }
 }

@@ -1,7 +1,7 @@
 {
- "version": 2,
+ "version": 3,
  "doc": "mcp/README.md, section Naming",
- "probe_only": "Findings mark a name; nothing is refused for them (LAW-17). Renames are separate work.",
+ "probe_only": "Findings mark a name; nothing is refused for them (LAW-17). Renames are separate work; a finding that stays is listed in kept with its reason.",
  "format": {
   "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
   "max_length": 37,
@@ -69,7 +69,13 @@
  "nouns": {
   "rule": "The noun is the domain object the tool acts on, named as the platform names it: at least one word after the verb appears among the words of the tool's route (/api/v1/approvals -> approval). A qualifier after it (summary, status, log) is fine.",
   "match": "words split on _ and - and compared singular (ies -> y, a trailing s dropped); route words leave out api, v1, {params} and *",
-  "unjudged": "a tool with no route, or a route that is only a wildcard, is counted in naming.unjudged.noun_route, not judged"
+  "unjudged": "a tool with no route, or a route that is only a wildcard, is counted in naming.unjudged.noun_route, not judged",
+  "aliases": {
+   "approval": ["request", "action"],
+   "question": ["answer"],
+   "workload": ["deployment"]
+  },
+  "aliases_why": "a route word and the words that name the same object in the tools: an approval is a request for an action (/api/v1/approvals), a question is answered (/api/v1/questions), a deployment is a workload (/api/v1/cluster/workloads)"
  },
  "duplicates": {
   "rule": "One tool, one server. A name on two or more servers is a finding. The home is the full server (bifrost-platform) for every tool the platform registers; every session in the workspace mounts the full server, so another server carrying the name is the copy. The kubernetes, redis and postgres slices were retired 2026-12-08 (Foundation D32).",
@@ -92,6 +98,40 @@
   { "id": "noun_route", "what": "no word after the verb appears in the tool's route: the name does not use the domain object's name" },
   { "id": "duplicate", "what": "the same name on two or more servers (kind across_slices or slice_of_full; home names the server that keeps it); exempt names are left out" }
  ],
+ "kept": {
+  "rule": "A finding that stays, with its reason: renaming moves every caller (skills, hooks, docs, CAPABILITIES.md) and every open session's tool list for no change in behaviour, so a name from before v2 stays and the rules bind new tools; a kept name is renamed only together with a change to what the tool does. naming.kept lists them apart from naming.findings; a kept entry that no longer matches a finding is listed in naming.kept_stale and is removed from here.",
+  "files_counted": "2026-12-08: files under agent-config, bifrost-platform, bifrost-trade-frontend, bifrost-research and bifrost-ui that name the tool (tools.json and node_modules left out)",
+  "entries": [
+  {"tool": "get_agent_threads", "probe": "get_collection", "reason": "named before v2; 4 files name it"},
+  {"tool": "get_bus_states", "probe": "get_collection", "reason": "named before v2; 77 files name it"},
+  {"tool": "get_catalog_repositories", "probe": "get_collection", "reason": "named before v2; 33 files name it"},
+  {"tool": "get_checklist_signals", "probe": "get_collection", "reason": "named before v2; 92 files name it"},
+  {"tool": "get_cluster_nodes", "probe": "get_collection", "reason": "named before v2; 294 files name it"},
+  {"tool": "get_delivery_pipelines", "probe": "get_collection", "reason": "named before v2; 113 files name it"},
+  {"tool": "get_delivery_revisions", "probe": "get_collection", "reason": "named before v2; 167 files name it"},
+  {"tool": "get_events", "probe": "get_collection", "reason": "named before v2; 4 files name it"},
+  {"tool": "get_gitops_apps", "probe": "get_collection", "reason": "named before v2; 213 files name it"},
+  {"tool": "get_laws", "probe": "get_collection", "reason": "named before v2; 128 files name it"},
+  {"tool": "get_memories", "probe": "get_collection", "reason": "named before v2; 61 files name it"},
+  {"tool": "get_owner_issues", "probe": "get_collection", "reason": "named before v2; 57 files name it"},
+  {"tool": "get_package_users", "probe": "get_collection", "reason": "named before v2; 69 files name it"},
+  {"tool": "get_repo_users", "probe": "get_collection", "reason": "named before v2; 57 files name it"},
+  {"tool": "get_seats", "probe": "get_collection", "reason": "named before v2; 51 files name it"},
+  {"tool": "get_telemetry_alerts", "probe": "get_collection", "reason": "named before v2; 73 files name it"},
+  {"tool": "get_telemetry_targets", "probe": "get_collection", "reason": "named before v2; 73 files name it"},
+  {"tool": "get_ui_blocks", "probe": "get_collection", "reason": "named before v2; 9 files name it"},
+  {"tool": "get_unit_runs", "probe": "get_collection", "reason": "named before v2; 69 files name it"},
+  {"tool": "get_waits", "probe": "get_collection", "reason": "named before v2; 21 files name it"},
+  {"tool": "get_wall_blocks", "probe": "get_collection", "reason": "named before v2; 21 files name it"},
+  {"tool": "gitops_rollback_app", "probe": "verb", "reason": "the gitops_ prefix names the subsystem; 322 files name it, the release skills among them"},
+  {"tool": "gitops_sync_app", "probe": "verb", "reason": "the gitops_ prefix names the subsystem; 633 files name it, the release skills among them"},
+  {"tool": "market_data_doctor", "probe": "verb", "reason": "the market-data plugin's own name for its tool, called as market_data_*; 94 files name it"},
+  {"tool": "market_data_heal", "probe": "verb", "reason": "the market-data plugin's own name for its tool, called as market_data_*; 226 files name it"},
+  {"tool": "list_pending", "probe": "list_single", "reason": "the Owner's approve tool (bifrost-approve): the items are the pending approval requests; 68 files name it, his approval skill among them"},
+  {"tool": "ask_owner", "probe": "noun_route", "reason": "names the one it asks (the Owner) rather than the object (a question on /api/v1/questions); 133 files name it"},
+  {"tool": "report_status", "probe": "noun_route", "reason": "sends a status letter through /api/v1/agentrt/messages; the object is the status, the route is the mailbox; 108 files name it"}
+  ]
+ },
  "outside": [
   { "server": "bifrost-trade-api", "why": "mcp/trade is its own package; its tools are not in tools.json, so they are not judged" }
  ]

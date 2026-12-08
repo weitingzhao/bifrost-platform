@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { judgeNaming, loadNamingRules, routeWords, verbOf, type DumpServer, type JudgedTool } from './naming.js'
+import { judgeNaming, loadNamingRules, namingSection, routeWords, verbOf, type DumpServer, type JudgedTool } from './naming.js'
 
 const rules = loadNamingRules()
 const asTools = (levels: Record<string, string | null>, routes: Record<string, string> = {}): JudgedTool[] =>
@@ -69,16 +69,18 @@ test('duplicates: across slices, slice of full, exempt', () => {
 
 test('noun_route: the name uses a word of its route, compared singular', () => {
   const tools = asTools(
-    { get_request: 'read', list_approvals: 'read', get_cluster_summary: 'read', save_engine_reads: 'routine', get_thing: 'read' },
+    { get_request: 'read', list_approvals: 'read', get_cluster_summary: 'read', save_engine_reads: 'routine', get_thing: 'read', get_widget: 'read' },
     {
       get_request: '/api/v1/approvals/{id}',
+      get_widget: '/api/v1/approvals/{id}',
       list_approvals: '/api/v1/approvals',
       get_cluster_summary: '/api/v1/cluster/',
       save_engine_reads: '/api/v1/*',
     },
   )
   const marked = judgeNaming([], tools, rules).filter((f) => f.probe === 'noun_route').map((f) => f.tool)
-  assert.deepEqual(marked, ['get_request'])
+  // request is an alias of approval (naming.json nouns.aliases); widget is not.
+  assert.deepEqual(marked, ['get_widget'])
   assert.deepEqual([...routeWords('/api/v1/cluster/data-clone/{id}')], ['cluster', 'data', 'clone'])
   assert.equal(routeWords('/api/v1/*').size, 0)
 })
@@ -90,7 +92,23 @@ test('tools.json naming holds the findings of naming.json over its tools', () =>
     tools: JudgedTool[]
     naming: { findings: unknown[]; judged_tools: number }
   }
-  const findings = judgeNaming(doc.servers, doc.tools, rules)
-  assert.deepEqual(doc.naming.findings, findings)
+  assert.deepEqual(doc.naming, JSON.parse(JSON.stringify(namingSection(doc.servers, doc.tools))))
   assert.equal(doc.naming.judged_tools, doc.tools.length)
+})
+
+// Widget task m_01M9A7YD766D (2026-12-08): each finding that stays carries its reason, and the list does not rot.
+test('kept: every entry names a probe, has a reason and still matches a finding', () => {
+  const ids = new Set(rules.probes.map((p) => p.id))
+  for (const k of rules.kept?.entries ?? []) {
+    assert.ok(ids.has(k.probe), `${k.tool}: probe ${k.probe}`)
+    assert.ok(k.reason.trim().length > 0, `${k.tool}: reason`)
+  }
+  const doc = JSON.parse(readFileSync(new URL('../../../api/internal/mcp/tools.json', import.meta.url), 'utf8')) as {
+    servers: DumpServer[]
+    tools: JudgedTool[]
+  }
+  const section = namingSection(doc.servers, doc.tools)
+  assert.deepEqual(section.kept_stale, [])
+  assert.equal(section.kept.length, rules.kept?.entries.length)
+  assert.ok(section.kept.every((f) => !section.findings.some((g) => g.probe === f.probe && g.tool === f.tool)))
 })
