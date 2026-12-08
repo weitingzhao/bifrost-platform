@@ -20,11 +20,11 @@
       "name": "CI",
       "answers": "How CI is doing this window against the one before",
       "ask": [
-        "CI 怎么样",
-        "CI 这周怎么样",
-        "看一下 CI"
+        "昨天 CI 怎么样？",
+        "CI 怎么样啊？",
+        "最近几天的这个 CI 的流程发布性能各方面怎么样？"
       ],
-      "ask_source": "guessed",
+      "ask_source": "said",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page",
       "owner": "coordination",
       "line": "8-5-ci-brief",
@@ -279,11 +279,9 @@
       "name": "By day",
       "answers": "Whether it went bad in the last days or has always been so",
       "ask": [
-        "过去几天的对比",
-        "CI 的趋势",
-        "这周对上周"
+        "这周成功率的趋势怎么样？"
       ],
-      "ask_source": "guessed",
+      "ask_source": "said",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend",
       "owner": "coordination",
       "line": "8-5-ci-brief",
@@ -3041,11 +3039,11 @@
       "name": "CI conclusion",
       "answers": "How many changes went main → PROD in the window, how long main → PROD took against the window before, and which CI target is missed",
       "ask": [
-        "CI 你怎么样了",
-        "这周上了多少",
-        "main 到 PROD 多久"
+        "昨天 CI 怎么样？",
+        "CI 怎么样啊？",
+        "最近几天的这个 CI 的流程发布性能各方面怎么样？"
       ],
-      "ask_source": "CI line m_01M97D3T4H (task m_01M979QGHS, the Owner's 12-06 22:4x CT ask: CI reports like a department manager)",
+      "ask_source": "said",
       "url": "#brief?preset=ci",
       "owner": "coordination",
       "line": "8-5-ci-brief",
