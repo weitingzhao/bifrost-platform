@@ -3032,10 +3032,10 @@
     },
     "api/internal/agentrt/ownercard": {
       "domains": [
-        "foundation"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-19 moved out of planstore unchanged (Card, RuntimeCard, Ask, Withdraw, the plan change card's options and keys, ErrAsked, ErrQuestionGone; planstore names them by alias): the contract between the plan code and the Owner's questions, a foundation package by the ruling of the foundation domain's seat (0.1 decoupling) on 2026-11-19, as seenfacts is; it holds types, constants and sentinel errors only, judges nothing and imports nothing of this module; its importers are planstore (plan) and questionbridge (owner), so neither imports the other"
+      "basis": "2026-12-08 the approvals line took it (m_01M9BPV5E5): both ends of the contract are approvals' code (planstore, planapi, questionbridge); only the server assembly wires it besides. Before: 2026-11-19 moved out of planstore unchanged (Card, RuntimeCard, Ask, Withdraw, the plan change card's options and keys, ErrAsked, ErrQuestionGone; planstore names them by alias): the contract between the plan code and the Owner's questions, a foundation package by the ruling of the foundation domain's seat (0.1 decoupling) on 2026-11-19, as seenfacts is; it holds types, constants and sentinel errors only, judges nothing and imports nothing of this module; its importers are planstore (plan) and questionbridge (owner), so neither imports the other"
     },
     "api/internal/agentrt/questionbridge": {
       "domains": [
