@@ -27,8 +27,11 @@ import (
 
 const keptCapabilities = "capabilities"
 
-// CapabilitiesWindow is the window the routes' calls are counted over.
-const CapabilitiesWindow = 24 * time.Hour
+// CapabilitiesWindow is the window the routes' calls are counted over: a
+// week, so a route called weekly (a release, a law change) is not read as
+// unused (24 hours flagged 206 of 242 on PROD, 12-08). Prometheus keeps more
+// than ten days.
+const CapabilitiesWindow = 7 * 24 * time.Hour
 
 // capabilitiesRules say how each probe and count is judged.
 var capabilitiesRules = CapRules{
