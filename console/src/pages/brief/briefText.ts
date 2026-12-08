@@ -14,6 +14,7 @@ import { ciLineageDays } from './ciRhythm'
 import { CI_FLOW_READINGS, isCiPage } from './ciPage'
 import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
 import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './briefReadList'
+import { CONCLUSION_FORMAT } from './conclusionFormat'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -120,7 +121,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     workforce: needs(b, 'line-alive', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
     lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
-    capabilities: needs(b, 'line-capabilities'),
+    // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
+    capabilities: needs(b, 'line-capabilities') || b.some(id => CONCLUSION_FORMAT.includes(id)),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk'),

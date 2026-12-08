@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { UI_BLOCKS, WIDGET_FAMILIES, type RegisteredBlock } from '../blockRegistry'
 import { parseBriefHash } from '../briefSpec'
+import { CONCLUSION_FORMAT } from '../conclusionFormat'
 import BASELINE from './widgetCssBaseline.json'
 
 /** What is wrong with a block's families, or null: declared, known, S among them, no repeats. */
@@ -34,6 +35,25 @@ export function familyAddresses(b: Pick<RegisteredBlock, 'id' | 'families' | 'ur
 // S faces are the CI line's (8-5-ci-brief) and the plan line's (10-cockpit) to draw. May only shrink: a face drawn
 // must leave the list (the test says "opens now"), a new one fails.
 const NOT_OPEN_YET = ['ci-glance@S', 'ci-worse@S', 'ci-pipelines@S', 'ci-trend@S', 'ci-flow@S', 'ci-failed-steps@S', 'plan-goal@S', 'plan-candidates@S', 'plan-changed@S']
+
+/** What is wrong with a line's conclusion against the conclusion format v1 (ADDING-A-BLOCK.md), or null: an S tile and
+ *  a hero (L or XL), and a summary that says each of its parts, its card a hero. */
+export function conclusionFault(b: Pick<RegisteredBlock, 'id' | 'families' | 'summary'>): string | null {
+  if (!b.families.includes('S') || !(b.families.includes('L') || b.families.includes('XL'))) return `${b.id}: needs S and L or XL`
+  const s = b.summary
+  if (!s) return `${b.id}: no summary`
+  const empty = (['main', 'say', 'state', 'exceptions', 'chart'] as const).filter(k => !s[k]?.trim())
+  if (empty.length) return `${b.id}: summary says no ${empty.join(', ')}`
+  if (s.size !== 'hero') return `${b.id}: its card is ${s.size}, not hero`
+  return null
+}
+
+// A conclusion of a page, not of a line (the owed list across lines): the format does not apply.
+const PAGE_CONCLUSIONS = ['owed-conclusion']
+// Line conclusions that do not draw the Interface line yet; each line adds its own to CONCLUSION_FORMAT when it does.
+// May only shrink.
+const NOT_FORMAT_YET = ['plan-conclusion', 'station-conclusion', 'compute-conclusion', 'map-conclusion', 'audit-conclusion', 'ci-conclusion']
+const LINE_CONCLUSIONS = UI_BLOCKS.filter(b => b.id.endsWith('-conclusion') && !PAGE_CONCLUSIONS.includes(b.id))
 
 const BRIEF = fileURLToPath(new URL('..', import.meta.url))
 
@@ -103,6 +123,24 @@ describe('widget contract', () => {
     expect(familyAddresses({ id: 'line-plan', families: ['S', 'XL'], url: '#brief?b=line-plan&line=<line>' })).toEqual([
       { family: 'S', address: '#brief?b=line-plan@S&line=10-cockpit' }, { family: 'XL', address: '#brief?b=line-plan@XL&line=10-cockpit' }])
     expect(parseBriefHash('#brief?b=plan-changed@S').ignored).toBe(1)
+  })
+
+  // 2026-12-08, SDK capability alignment (owner_said 2f575735): every line's conclusion in one format.
+  it('every line\'s conclusion keeps the conclusion format, and draws the Interface line or is listed as not yet', () => {
+    expect(LINE_CONCLUSIONS.map(conclusionFault).filter(Boolean)).toEqual([])
+    const ids = LINE_CONCLUSIONS.map(b => b.id)
+    expect(ids.filter(id => !CONCLUSION_FORMAT.includes(id) && !NOT_FORMAT_YET.includes(id)), 'a new conclusion: draw the Interface line and add it to CONCLUSION_FORMAT').toEqual([])
+    expect(NOT_FORMAT_YET.filter(id => CONCLUSION_FORMAT.includes(id) || !ids.includes(id)), 'drawn now or gone: take it out of NOT_FORMAT_YET').toEqual([])
+    expect(CONCLUSION_FORMAT.filter(id => !ids.includes(id)), 'CONCLUSION_FORMAT names no such conclusion').toEqual([])
+  })
+
+  it('a conclusion without a hero, a summary part or a hero card fails', () => {
+    const sum = { main: 'n', say: 's', state: 'clear', exceptions: 'e', chart: 'none', reads: [], size: 'hero' as const }
+    expect(conclusionFault({ id: 'x-conclusion', families: ['S', 'M'], summary: sum })).toBe('x-conclusion: needs S and L or XL')
+    expect(conclusionFault({ id: 'x-conclusion', families: ['S', 'XL'] })).toBe('x-conclusion: no summary')
+    expect(conclusionFault({ id: 'x-conclusion', families: ['S', 'L'], summary: { ...sum, say: ' ' } })).toBe('x-conclusion: summary says no say')
+    expect(conclusionFault({ id: 'x-conclusion', families: ['S', 'L'], summary: { ...sum, size: 'm' } })).toBe('x-conclusion: its card is m, not hero')
+    expect(conclusionFault({ id: 'x-conclusion', families: ['S', 'L'], summary: sum })).toBeNull()
   })
 
   it('a block without families, with an unknown family or without S fails', () => {

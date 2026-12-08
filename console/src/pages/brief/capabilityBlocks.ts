@@ -266,3 +266,16 @@ function oneLineCard(l: CapLine, c: Capabilities, now: number): CardSummary {
     side: [offMapLine(c).split('. ')[0]!],
   })
 }
+
+// ── The Interface line every <line>-conclusion carries (conclusion format v1, ADDING-A-BLOCK.md) ─────────────────────
+/** The line a line's conclusion card puts under its number: what the line opens and what the probes flagged, from the
+ *  map's capabilities read of its seat, with where to look (line-capabilities). One wording for every line, so the
+ *  conclusions read side by side (SDK capability alignment 2026-12-08). Never a 0 for a read that failed. */
+export function interfaceLine(read: Read<Capabilities> | undefined, seat: string): { text: string; href: string } {
+  const href = lineHref(seat)
+  if (!read) return { text: 'Interface: not read', href }
+  if (!read.ok) return { text: `Interface: not read (${read.reason})`, href }
+  const l = read.data.lines.find(x => x.seat === seat)
+  if (!l) return { text: `Interface: ${seat} is not a line on the map`, href }
+  return { text: `Interface: ${l.counts.routes} routes · ${l.counts.tools} MCP tools · ${l.counts.actions} actions · ${flaggedText(l)} flagged`, href }
+}

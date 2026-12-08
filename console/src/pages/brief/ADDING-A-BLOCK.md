@@ -116,6 +116,35 @@ defineBlocks('compute-queue')
 
 四个都对才算加完。
 
+## 一条线的 conclusion（格式 v1，2026-12-08）
+
+每条线有一个 `<产品>-conclusion` 块，Owner 在 `#brief?preset=architecture` 里把各线的放在一起看，所以只有一种格式。
+依据：SDK 能力对齐（owner_said 2f575735）。
+
+**登记**（`widgetContract.test.ts` 查）：
+
+- `families` 含 S，并含 L 或 XL（大卡）；
+- `summary` 的 `main`、`say`、`state`、`exceptions`、`chart` 都写上，`size` 是 `hero`；
+- `line` 填这条线的席位，`owner` 填它的领域。
+
+**卡片**（`CardSummary`）：
+
+| 格 | 写什么 |
+|---|---|
+| `main` | 这条线自己的一个数，系统产的；读不到时 `state: 'unmeasured'`，不写 0 |
+| `say` | 一句话，说这个数意味着什么 |
+| `state` | 只用 `clear`、`watch`、`unmeasured` |
+| `exceptions` | 最多 3 条，每条 `href` 指到块里那一行 |
+| `side` 第一行 | **Interface 行**：`interfaceLine(src.capabilities, '<席位>')`（`capabilityBlocks.ts`），写这条线开了几条路由、几个工具、几个动作，探针标了几处，`href` 指到 `line-capabilities&line=<席位>`。各线措辞一样，不自己写 |
+
+**线自己写的话**：本线在命名和布局上看到的问题（每条带出处：哪个工具、哪条路由），用 `put_brief_note` 写成
+brief note，挂在这个块上。页面画成虚线、标 LINE，文本版标「the line's own words」，不进 `main`、`say`，也不进
+系统的数。探针标出来的那些在 `line-capabilities` 里，不用抄。
+
+**采用**：卡片画上 Interface 行的那个提交里，把块 id 加进 `conclusionFormat.ts` 的 `CONCLUSION_FORMAT`（这样它就会读
+capabilities），再从 `widgetContract.test.ts` 的 `NOT_FORMAT_YET` 删掉。然后跑 `WRITE_READS=1` 重生 reads。新的
+conclusion 一上来就要在 `CONCLUSION_FORMAT` 里。
+
 ## 不许做的（检查或评审会拦）
 
 1. **样式表里写只给自己这张卡的规则**：选择器里出现块 id、`[data-block=…]`、`[data-id=…]` 带值，

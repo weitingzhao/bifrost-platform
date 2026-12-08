@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Capabilities, capabilitiesOf, lineCapabilitiesBlock } from '../capabilityBlocks'
+import { type Capabilities, capabilitiesOf, interfaceLine, lineCapabilitiesBlock } from '../capabilityBlocks'
 
 // The shape GET /api/v1/catalog/capabilities answers (platform 83215daeb, the map line), with what the widget line asked
 // to add (capabilities-read-spec.md): counts.flagged and tiers, totals, and the MCP naming findings of tools.json's
@@ -149,5 +149,14 @@ describe('line-capabilities, not read', () => {
     const b = lineCapabilitiesBlock({ ok: false, reason: 'capabilities (engine): not served by the engine' }, null, now)
     expect(b.empty).toBe('capabilities not read: capabilities (engine): not served by the engine')
     expect(b.card).toMatchObject({ state: 'unmeasured', main: { value: '–' } })
+  })
+})
+
+describe('interfaceLine (the conclusion format\'s Interface line)', () => {
+  it('says what the line opens and what is flagged, linking to its line-capabilities; a read failed says so', () => {
+    expect(interfaceLine(read, '0-2-catalog')).toEqual({ text: 'Interface: 2 routes · 4 MCP tools · 1 actions · 4 flagged', href: '#brief?b=line-capabilities&line=0-2-catalog' })
+    expect(interfaceLine({ ok: false, reason: 'timeout' }, '1-plan').text).toBe('Interface: not read (timeout)')
+    expect(interfaceLine(read, '9-nobody').text).toBe('Interface: 9-nobody is not a line on the map')
+    expect(interfaceLine(undefined, '1-plan').text).toBe('Interface: not read')
   })
 })
