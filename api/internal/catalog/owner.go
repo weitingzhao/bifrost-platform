@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 )
@@ -67,7 +68,12 @@ type Owner struct {
 	// is the registration (LAW-10, one source).
 	Nearest *Owner `json:"nearest,omitempty"`
 	Claim   *Claim `json:"claim,omitempty"`
-	Note    string `json:"note"`
+	// Lines are the seats whose line_slices row (buildings, paths) covers
+	// the path inside one of Domains, the most specific row; empty when none
+	// does (the domain's seats hold it whole). Only the table that writes
+	// line_slices (the platform's) answers it.
+	Lines []string `json:"lines,omitempty"`
+	Note  string   `json:"note"`
 }
 
 // Claim is the row that claims a path: the file and section to put it in,
@@ -329,6 +335,9 @@ func (rt OwnerRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	pool, _ := rt.Scanner.Last(repo)
 	out := OwnerOf(o, pool, p)
+	if out.Perceived {
+		out.Lines = rt.Scanner.sliceLines(repo, out.Path, out.Domains)
+	}
 	if !out.Perceived && o != nil && o.HasTable {
 		for dir := path.Dir(out.Path); dir != "." && dir != "/"; dir = path.Dir(dir) {
 			if up := OwnerOf(o, nil, dir); up.Perceived {
@@ -413,4 +422,48 @@ func ownerSeats(doc SeatsDoc, row json.RawMessage) []string {
 		}
 	}
 	return out
+}
+
+// sliceLines: the seats whose line_slices row covers p (a path of repo) in
+// one of domains by its buildings and paths, the longest prefix; ties go to
+// each. Route-only rows name no files and match nothing here.
+func (s *Scanner) sliceLines(repo, p string, domains []string) []string {
+	k, ok := s.keptSections()
+	if !ok || k.Repo != repo || len(k.LineSlices) == 0 {
+		return nil
+	}
+	var rows []CapSlice
+	var ds []capDomain
+	if json.Unmarshal(k.LineSlices, &rows) != nil || json.Unmarshal(k.Domains, &ds) != nil {
+		return nil
+	}
+	var best []string
+	bestLen := 0
+	for _, row := range rows {
+		if !slices.Contains(domains, row.Domain) {
+			continue
+		}
+		prefixes := append([]string{}, row.Paths...)
+		for _, d := range ds {
+			if d.ID != row.Domain {
+				continue
+			}
+			for _, b := range d.Buildings {
+				if slices.Contains(row.Buildings, b.ID) {
+					prefixes = append(prefixes, b.Paths...)
+				}
+			}
+		}
+		for _, pre := range prefixes {
+			switch n := len(pre); {
+			case !underPrefix(p, pre) || n < bestLen:
+			case n > bestLen:
+				best, bestLen = []string{row.Seat}, n
+			case !slices.Contains(best, row.Seat):
+				best = append(best, row.Seat)
+			}
+		}
+	}
+	sort.Strings(best)
+	return best
 }

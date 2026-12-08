@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -108,5 +109,42 @@ func TestThePlatformDatabasesTablesAreListedOneByOne(t *testing.T) {
 	}
 	if len(p.Covered) != 1 || p.Covered[0].Path != "agentrt/plan_node" || p.Covered[0].ByNamespace || p.Covered[0].Kind != "table" {
 		t.Errorf("covered %+v", p.Covered)
+	}
+}
+
+// Origin: 0-2-catalog, 2026-12-08, 8-2-comm-desk via 11-station: the commit
+// hook's boundary hint read api/internal/bus as Foundation's though the
+// table's line_slices give the bus building to Bus.
+func TestOwnerNamesTheLineWhoseSliceCoversThePath(t *testing.T) {
+	home := tree("api/internal/bus/b.go", "api/internal/bus/wait/w.go", "api/internal/cluster/c.go")
+	read := home.Read
+	home.Read = func(p string) ([]byte, bool, error) {
+		if p == OwnershipPath {
+			return []byte(`{"domains":[{"id":"foundation","buildings":[{"id":"bus","paths":["api/internal/bus"]}]}],
+ "packages":{"api/internal":{"domains":["foundation"]}},
+ "workloads":{"ns1":{"domains":["foundation"]}},
+ "line_slices":[{"seat":"8-2-comm-desk","domain":"foundation","buildings":["bus"],"source":"x"},
+   {"seat":"8-9-wait","domain":"foundation","paths":["api/internal/bus/wait"],"source":"x"},
+   {"seat":"9-other","domain":"plan","paths":["api/internal/cluster"],"source":"x"}]}`), true, nil
+		}
+		return read(p)
+	}
+	s := &Scanner{Kept: memKept{}}
+	s.Source = func(context.Context, string) (Tree, error) { return home, nil }
+	if _, err := s.ScanOnce(context.Background(), "home"); err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[string]string{
+		"api/internal/bus/b.go":      "8-2-comm-desk",
+		"api/internal/bus/wait/w.go": "8-9-wait", // the longer prefix
+		"api/internal/cluster/c.go":  "",         // a slice of another domain does not count
+	} {
+		got := s.sliceLines("home", p, []string{"foundation"})
+		if strings.Join(got, ",") != want {
+			t.Errorf("%s: lines %v, want %q", p, got, want)
+		}
+	}
+	if got := s.sliceLines("other", "api/internal/bus/b.go", []string{"foundation"}); got != nil {
+		t.Errorf("another repository's path: %v", got)
 	}
 }
