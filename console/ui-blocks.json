@@ -354,7 +354,18 @@
       "shows": "ledger.round",
       "within": "plan-goal",
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -389,9 +400,19 @@
       "shows": "ledger.item",
       "within": null,
       "reads": [
-        "/api/v1/lineage",
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/agentrt/tasks",
-        "/api/v1/catalog/workforce"
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -426,7 +447,19 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/team-idle"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agentrt/team-idle",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -461,7 +494,18 @@
       "shows": "ledger.item",
       "within": null,
       "reads": [
-        "/api/v1/lineage"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -495,7 +539,17 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
         "/api/v1/questions"
       ],
       "params": {
@@ -557,7 +611,19 @@
       "shows": "ledger.task",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/tasks"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agentrt/tasks",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -590,7 +656,18 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/debt"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -623,7 +700,18 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -680,9 +768,17 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
-        "/api/v1/lineage",
         "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
         "/api/v1/questions"
       ],
       "params": {
@@ -720,10 +816,19 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
-        "/api/v1/lineage",
+        "/api/v1/agentrt/tasks",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
         "/api/v1/catalog/workforce",
-        "/api/v1/agentrt/tasks"
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -761,10 +866,19 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
-        "/api/v1/lineage",
+        "/api/v1/agentrt/tasks",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
         "/api/v1/catalog/workforce",
-        "/api/v1/agentrt/tasks"
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -804,11 +918,19 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
         "/api/v1/agentrt/ledger/debt",
-        "/api/v1/lineage",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agentrt/tasks",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
         "/api/v1/catalog/workforce",
-        "/api/v1/agentrt/tasks"
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -845,7 +967,18 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -880,8 +1013,20 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agentrt/letters",
         "/api/v1/agentrt/tasks",
-        "/api/v1/agentrt/letters"
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -917,7 +1062,18 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/artifacts"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -952,7 +1108,18 @@
       "line": "8-4-cadence",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -987,7 +1154,18 @@
       "line": "8-4-cadence",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -1022,8 +1200,18 @@
       "line": "10-cockpit",
       "within": null,
       "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
-        "/api/v1/agentrt/ledger/lines"
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
@@ -1058,11 +1246,18 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
-        "/api/v1/readings/evaluation?name=mcp_tool_calls",
+        "/api/v1/actions",
+        "/api/v1/agent/hosts/hooks",
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/services-manifest",
+        "/api/v1/mcp/overview",
+        "/api/v1/mcp/tools",
         "/api/v1/readings/evaluation?name=agent_actions",
         "/api/v1/readings/evaluation?name=agent_actions_by_action",
-        "/api/v1/readings/evaluation?name=skill_calls",
-        "/api/v1/readings/evaluation?name=guard_blocks"
+        "/api/v1/readings/evaluation?name=guard_blocks",
+        "/api/v1/readings/evaluation?name=mcp_tool_calls",
+        "/api/v1/readings/evaluation?name=skill_calls"
       ],
       "params": {
         "days": 7
@@ -1084,9 +1279,10 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
-        "/api/v1/mcp/overview",
         "/api/v1/agent/sessions/manifests",
-        "/api/v1/catalog/services-manifest"
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/services-manifest",
+        "/api/v1/mcp/overview"
       ],
       "params": {
         "days": 7
@@ -1121,6 +1317,9 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/services-manifest",
         "/api/v1/delivery/released",
         "/api/v1/delivery/unreleased",
         "/api/v1/mcp/overview"
@@ -1158,11 +1357,12 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
+        "/api/v1/mcp/tools",
         "/api/v1/readings/evaluation?name=mcp_tool_calls",
+        "/api/v1/readings/evaluation?name=mcp_tool_duration_p50",
         "/api/v1/readings/evaluation?name=mcp_tool_failure_ratio",
         "/api/v1/readings/evaluation?name=mcp_tool_last_called",
-        "/api/v1/readings/evaluation?name=mcp_tool_response_bytes",
-        "/api/v1/readings/evaluation?name=mcp_tool_duration_p50"
+        "/api/v1/readings/evaluation?name=mcp_tool_response_bytes"
       ],
       "params": {
         "days": 7
@@ -1186,6 +1386,7 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
+        "/api/v1/agent/hosts/hooks",
         "/api/v1/readings/evaluation?name=skill_calls"
       ],
       "params": {
@@ -1379,7 +1580,9 @@
       "url": "#brief?b=services-gaps",
       "owner": "station",
       "line": "11-station",
-      "reads": [],
+      "reads": [
+        "/api/v1/readings/evaluation?name=capability_misses"
+      ],
       "params": {
         "days": 7
       },
@@ -1408,10 +1611,12 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
-        "/api/v1/readings/evaluation?name=ci_success_ratio",
-        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
-        "/api/v1/readings/evaluation?name=ci_failures"
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds"
       ],
       "params": {
         "days": 7,
@@ -1577,7 +1782,10 @@
       "shows": "ledger.line",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines"
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/approvals",
+        "/api/v1/catalog/seats",
+        "/api/v1/questions"
       ],
       "confused_with": {
         "plan-conclusion": "问一条线做了多少给那条线的 plan-conclusion"
@@ -1601,7 +1809,21 @@
       "shows": "ledger.line",
       "within": null,
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/bus/guard-hints",
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/release-window",
+        "/api/v1/delivery/released",
+        "/api/v1/lineage",
+        "/api/v1/questions",
+        "/api/v1/readings/evaluation?name=mcp_tool_calls",
+        "/api/v1/readings/evaluation?name=skill_calls"
       ],
       "params": {
         "line": "required"
@@ -1626,6 +1848,7 @@
       "within": null,
       "reads": [
         "/api/v1/approvals",
+        "/api/v1/catalog/seats",
         "/api/v1/questions"
       ],
       "confused_with": {
@@ -1670,6 +1893,7 @@
       "line": "10-cockpit",
       "reads": [
         "/api/v1/readings/evaluation?name=brief_block_reads",
+        "/api/v1/readings/evaluation?name=console_page_views",
         "/api/v1/readings/evaluation?name=mcp_tool_calls"
       ],
       "params": {
@@ -1773,11 +1997,13 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
-        "/api/v1/agentrt/tasks",
         "/api/v1/agentrt/letters/asks",
+        "/api/v1/agentrt/tasks",
         "/api/v1/agentrt/team-idle",
         "/api/v1/catalog/seats",
-        "/api/v1/readings/evaluation"
+        "/api/v1/catalog/workforce",
+        "/api/v1/readings/evaluation",
+        "/api/v1/readings/evaluation?name=law_scan_owner_law"
       ],
       "params": {
         "days": 7
@@ -1814,10 +2040,11 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
-        "/api/v1/agentrt/tasks",
         "/api/v1/agentrt/letters/asks",
+        "/api/v1/agentrt/tasks",
         "/api/v1/agentrt/team-idle",
-        "/api/v1/catalog/seats"
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce"
       ],
       "params": {
         "days": 7
@@ -1854,7 +2081,8 @@
       "line": "11-station",
       "reads": [
         "/api/v1/agentrt/team-idle",
-        "/api/v1/catalog/seats"
+        "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce"
       ],
       "params": {
         "days": 7
@@ -1888,8 +2116,9 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
+        "/api/v1/bus/guard-hints",
         "/api/v1/readings/evaluation",
-        "/api/v1/bus/guard-hints"
+        "/api/v1/readings/evaluation?name=guard_blocks"
       ],
       "params": {
         "days": 7
@@ -1922,7 +2151,8 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
-        "/api/v1/readings/evaluation"
+        "/api/v1/readings/evaluation",
+        "/api/v1/readings/evaluation?name=law_scan_owner_law"
       ],
       "params": {
         "days": 7
@@ -1956,9 +2186,21 @@
       "owner": "ui",
       "line": "10-cockpit",
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/agentrt/ledger/debt",
-        "/api/v1/readings/evaluation"
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/readings/evaluation",
+        "/api/v1/readings/evaluation?name=law_scan_clause_refs",
+        "/api/v1/readings/evaluation?name=law_scan_debt",
+        "/api/v1/readings/evaluation?name=law_scan_owner_law",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_imports",
+        "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_inverted",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_order",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_unset",
+        "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
+        "/api/v1/readings/evaluation?name=law_scan_words"
       ],
       "params": {
         "line": "optional: without it every line"
@@ -1993,9 +2235,21 @@
       "owner": "ui",
       "line": "10-cockpit",
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/agentrt/ledger/debt",
-        "/api/v1/readings/evaluation"
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals",
+        "/api/v1/readings/evaluation",
+        "/api/v1/readings/evaluation?name=law_scan_clause_refs",
+        "/api/v1/readings/evaluation?name=law_scan_debt",
+        "/api/v1/readings/evaluation?name=law_scan_owner_law",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_imports",
+        "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_inverted",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_order",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_unset",
+        "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
+        "/api/v1/readings/evaluation?name=law_scan_words"
       ],
       "params": {
         "line": "optional: without it every line",
@@ -2034,7 +2288,8 @@
       "line": "12-audit",
       "reads": [
         "/api/v1/agentrt/ledger/lines",
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals"
       ],
       "params": {
         "line": "optional: without it every line",
@@ -2070,7 +2325,9 @@
       "owner": "audit",
       "line": "12-audit",
       "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals"
       ],
       "params": {
         "line": "optional: without it every line"
@@ -2103,7 +2360,9 @@
       "owner": "audit",
       "line": "12-audit",
       "reads": [
-        "/api/v1/agentrt/ledger/lines"
+        "/api/v1/agentrt/ledger/lines",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/approvals"
       ],
       "params": {
         "line": "optional: without it every line"
@@ -2167,7 +2426,9 @@
       "owner": "audit",
       "line": "12-audit",
       "reads": [
-        "/api/v1/readings/evaluation"
+        "/api/v1/readings/evaluation",
+        "/api/v1/readings/evaluation?name=guard_blocks",
+        "/api/v1/readings/evaluation?name=wall_blocks"
       ],
       "params": {
         "days": 7
@@ -2201,8 +2462,13 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation",
-        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        "/api/v1/readings/evaluation?name=ci_failures",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds"
       ],
       "summary": {
         "main": "commits a PROD deploy named in the window (main_to_prod_p50_seconds samples)",
@@ -2234,8 +2500,14 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation",
-        "/api/v1/agentrt/artifacts"
+        "/api/v1/readings/evaluation?name=ci_failures",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds"
       ],
       "summary": {
         "main": "steps whose failed runs rose",

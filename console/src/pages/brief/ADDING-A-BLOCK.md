@@ -38,7 +38,7 @@ Widget 外壳线。交接见共享笔记 `widget-shell-handover.md`。
   "url": "#brief?b=compute-queue",  // 单独打开它的地址
   "owner": "<domain-ownership.json 的领域 id>",
   "line": "<你的席位 id>",
-  "reads": ["/api/v1/…"]            // 和代码里真读的路径一字不差
+  "reads": []                       // 先留空，写完块后用 WRITE_READS=1 生成
 }
 ```
 
@@ -100,8 +100,9 @@ defineBlocks('compute-queue')
   - `widgetContract.test.ts`：每块有 `families` 且含 S；样式表里没有只给一张卡的规则；
   - `blockRegistry.test.ts`：`defineBlocks` 的 id 和登记对得上；
   - `briefSourcesPlan.test.ts`：登记里的每个地址，文本版都读了它标记的源。
-  - `registryReads.test.ts`：登记的 `reads` 必须是代码真的会请求的——拿块的 `url` 走一遍文本版取数，路径和
-    evaluation 的 `name=` 都要对得上。页面读、文本版不读的旧账在 `registryReadsBaseline.json`，只降不升。
+  - `registryReads.test.ts`：`reads` 由代码生成，不手写。块单独打开时文本版请求的每条路径（evaluation 按
+    `name=` 一条一条）都要登记上；登记里多出来的，只许是代码里写着字面量的「后一步读」。改了块之后跑
+    `WRITE_READS=1 npx vitest run src/pages/brief/__tests__/registryReads.test.ts`，登记就按代码改写好了。
 - `get_brief` 的文本版：`cd mcp/platform && node --import tsx --test src/briefTool.test.ts`。块文件里的运行时
   import 用相对路径，不用 `@/`（见本目录 `README.md`）。
 
@@ -123,7 +124,7 @@ defineBlocks('compute-queue')
    API 里算好再给块（ZONE-2、LAW-8）。块文件只挑、排、说。
 3. **一个函数画所有档**：每档一个小函数，吃同一份装配好的数据。页面那么大的函数按档拆开。
 4. **在块里写断点**：宽度断点只在框架里一处（6/4/2 列）。
-5. **手抄登记**：`reads` 写代码真读的路径，`registryReads.test.ts` 对账；`url` 的对账（每块都能 `b=<id>` 单独打开）
+5. **手抄登记**：`reads` 用 `WRITE_READS=1` 生成，`registryReads.test.ts` 对账；`url` 的对账（每块都能 `b=<id>` 单独打开）
    归 ui-console（合约第 7 条）。
 6. **不声明 S**：大厅和 summary 顶部的瓦片都读 S，没有 S 的块进不了这两处。
 
