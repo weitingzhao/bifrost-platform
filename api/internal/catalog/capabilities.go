@@ -164,6 +164,15 @@ type CapRoute struct {
 	Consumers     []string `json:"consumers"`
 	Calls         *int     `json:"calls"`
 	CallsMeasured bool     `json:"calls_measured"`
+	// CallsWhy says why calls is not measured when the others are.
+	CallsWhy string `json:"calls_why,omitempty"`
+}
+
+// uncountedRoutes are routes the request counter does not record, so their
+// calls cannot be read: scraping /metrics is not traffic (httpmetrics).
+// Read as 0 they were flagged unused while Prometheus scraped them (12-08).
+var uncountedRoutes = map[string]string{
+	"/metrics": "the request counter does not record scrapes of /metrics (api/internal/httpmetrics)",
 }
 
 type CapTool struct {
@@ -729,7 +738,10 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 					continue
 				}
 				cr := CapRoute{Domain: dID, Method: r.Method, Path: r.Path, Handler: r.Handler, Consumers: nonNil(r.Consumers), CallsMeasured: c.CallsMeasured}
-				if c.CallsMeasured {
+				if why, ok := uncountedRoutes[r.Path]; ok && c.CallsMeasured {
+					cr.CallsMeasured, cr.CallsWhy = false, why
+				}
+				if cr.CallsMeasured {
 					n := int(in.Calls[r.Path].Total)
 					cr.Calls = &n
 					key := r.Method + " " + r.Path

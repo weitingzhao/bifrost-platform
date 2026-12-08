@@ -361,3 +361,24 @@ func TestDuplicateTools(t *testing.T) {
 		t.Fatalf("a line lists a doubled tool once: %+v", c.Lines[0].Tools)
 	}
 }
+
+// TestCapabilitiesUncountedRoute: GET /metrics read 0 calls and was flagged
+// unused while Prometheus scraped it (structure check, 12-08): the request
+// counter does not record it, so its calls are not measured, with the reason.
+func TestCapabilitiesUncountedRoute(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[{"id":"foundation","contracts":{"request_response":[
+	  {"method":"GET","path":"/metrics"},{"method":"GET","path":"/api/v1/a"}]}}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	seats := []Seat{{Seat: "0-2-catalog", Domain: "foundation", Kind: "owner"}}
+	c := buildCapabilities(capInputs{Domains: domains, Seats: seats, Calls: map[string]RouteCount{}}, time.Unix(0, 0))
+	l := c.Lines[0]
+	if !slices.Equal(l.Probes.UnusedRoutes, []string{"GET /api/v1/a"}) {
+		t.Fatalf("unused %v", l.Probes.UnusedRoutes)
+	}
+	m := l.Routes[0]
+	if m.Path != "/metrics" || m.CallsMeasured || m.Calls != nil || m.CallsWhy == "" {
+		t.Fatalf("/metrics %+v", m)
+	}
+}
