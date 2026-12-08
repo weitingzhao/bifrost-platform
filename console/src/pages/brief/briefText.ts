@@ -64,6 +64,8 @@ export type BriefPlan = {
   mapOff: string | null
   /** The tasks to the audit seat (audit-desk). */
   auditTasks: boolean
+  /** The Owner's issues (law-issues). */
+  issues: boolean
   allIdle: boolean
   hints: boolean
   /** The readings a preset's pairing counts its use with (registry serves), read on their own. */
@@ -92,7 +94,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
   const twoDays = spec.days * 2
   const owed = needs(b, 'owed-conclusion', 'owed-list')
   // The audit page: the acceptance over every line, one line's page for its dates and conclusions, the audit's desk.
-  const audit = needs(b, 'audit-conclusion', 'audit-verdicts', 'audit-unasked')
+  const audit = needs(b, 'audit-conclusion', 'audit-overdue', 'audit-verdicts', 'audit-unasked')
   return {
     // The CI page's Merge flow reads the landing and deploy readings besides the blocks' own (I39).
     names: [...readingNames(b), ...(isCiPage(spec) ? CI_FLOW_READINGS : [])],
@@ -124,6 +126,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     mapStatus: needs(b, ...MAP_BLOCKS),
     mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
     auditTasks: needs(b, 'audit-desk'),
+    issues: needs(b, 'law-issues'),
     allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
     ciLineage: ciLineageDays(spec),
     // A preset whose pairing names hint kinds reads the hints for its Served-by row (registry serves).

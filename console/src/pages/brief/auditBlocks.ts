@@ -10,9 +10,10 @@
  *   one line    GET /api/v1/agentrt/ledger/lines/<line>: its verifying list with verify_due, and per item the audit's
  *               newest conclusion (evidence kind audit: verdict, when, its artifact);
  *   the desk    the tasks to roster:<audit seat> (the verify preset's own line), every state;
- *   refusals    the readings guard_blocks and wall_blocks over the window.
- * What no read serves is written not measured, never worked out here: the count of conclusions by verdict across lines,
- * judged partly and not fixed across lines, what a conclusion says is missing.
+ *   refusals    the readings guard_blocks and wall_blocks over the window;
+ *   conclusions across lines: the reading audit_conclusions (closed Chicago days, newest per subject).
+ * What no read serves is written not measured, never worked out here: judged partly and not fixed across lines, what a
+ * conclusion says is missing.
  */
 
 import { UI_BLOCKS, UI_PRESETS, defineBlocks } from './blockRegistry'
@@ -24,7 +25,7 @@ import type { TaskList } from './handedOut'
 import type { LedgerEntry, LedgerLine } from './lineBlocks'
 import type { LedgerLines } from './linesBlocks'
 
-export const AUDIT_BLOCKS = defineBlocks('audit-conclusion', 'audit-verdicts', 'audit-unasked', 'audit-desk', 'audit-refused')
+export const AUDIT_BLOCKS = defineBlocks('audit-conclusion', 'audit-overdue', 'audit-verdicts', 'audit-unasked', 'audit-desk', 'audit-refused')
 export type AuditBlockId = (typeof AUDIT_BLOCKS)[number]
 export const isAuditBlock = (id: string): id is AuditBlockId => (AUDIT_BLOCKS as readonly string[]).includes(id)
 
@@ -32,7 +33,7 @@ export const isAuditBlock = (id: string): id is AuditBlockId => (AUDIT_BLOCKS as
 export const AUDIT_SEAT = UI_PRESETS.find(p => p.id === 'verify')?.line ?? ''
 
 export const REFUSAL_READINGS = ['guard_blocks', 'wall_blocks']
-export const AUDIT_READINGS: Record<AuditBlockId, string[]> = { 'audit-conclusion': [], 'audit-verdicts': [], 'audit-unasked': [], 'audit-desk': [], 'audit-refused': REFUSAL_READINGS }
+export const AUDIT_READINGS: Record<AuditBlockId, string[]> = { 'audit-conclusion': [], 'audit-overdue': [], 'audit-verdicts': ['audit_conclusions'], 'audit-unasked': [], 'audit-desk': [], 'audit-refused': REFUSAL_READINGS }
 
 /** state=: which part of the list (needs action: short; waiting: on time; accepted; all). */
 export const AUDIT_STATES = ['action', 'waiting', 'accepted', 'all'] as const
@@ -182,6 +183,12 @@ export function auditBlock(id: AuditBlockId, spec: BriefSpec, src: BriefSources,
     notes: v.missing,
     ...(v.reason ? { empty: v.reason } : {}),
   }
+  if (id === 'audit-verdicts' && !spec.line) return judgedAll(base, spec, src, now)
+  if (id === 'audit-overdue') {
+    // Only the past due: across lines one row a line with how many, one line each item with its due.
+    const late = sorted(overdueRows(v), 'due').map((r): Cell[] => [{ text: r.title ? `${r.id} ${clip(r.title, 70)}` : r.id }, { text: r.line }, r.what ? { text: r.what } : muted('–', 'not served'), r.at ? { text: day(r.at) } : muted('–', 'no date served')])
+    return { ...base, columns: ['Item', 'Line', 'Waits for / missing', 'Due'], rows: late, ...(v.reason || late.length ? {} : { empty: 'none past due' }), notes: [`outside the count: ${v.unasked.length} on PROD nobody asked to check`, ...v.missing], card: overdueCard(spec, v, now) }
+  }
   const card = id === 'audit-conclusion' ? conclusionCard(spec, v, now)
     : id === 'audit-verdicts' ? verdictsCard(spec, v, now)
     : id === 'audit-unasked' ? unaskedCard(spec, v, now)
@@ -247,12 +254,67 @@ function conclusionCard(spec: BriefSpec, v: AuditView, now: number): CardSummary
 
 function verdictsCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
   const x = v.verdicts
-  if (!x) return cardBase('audit-verdicts', spec, now, { size: 's', name: 'Judged, 7 days', scope: `${spec.line ?? 'all lines'} · 7 d`, main: { value: '–', unit: '' }, say: 'by verdict across lines: not measured (no read counts the conclusions); open one line', state: 'unmeasured', notMeasured: ['conclusions by verdict'] })
+  if (!x) return cardBase('audit-verdicts', spec, now, { size: 's', name: 'Judged, 7 days', scope: `${spec.line} · 7 d`, main: { value: '–', unit: '' }, say: v.reason ?? v.missing[0] ?? 'the line\'s page not read', state: 'unmeasured' })
   return cardBase('audit-verdicts', spec, now, {
     size: 's', name: 'Judged, 7 days', scope: `${spec.line} · 7 d`,
     main: { value: `${x.met} · ${x.partly} · ${x.notMet}`, unit: 'met · partly · not met' },
     say: x.newest ? `newest ${shortId(x.newest.id)} ${VERDICT_WORD[x.newest.verdict] ?? x.newest.verdict} ${day(x.newest.at)} · each item's newest conclusion` : 'no conclusion in 7 days',
     state: x.partly + x.notMet ? 'watch' : 'clear',
+  })
+}
+
+/** Across lines, from the reading audit_conclusions: every subject's newest conclusion in the window, by verdict. */
+function judgedAll(base: Block, spec: BriefSpec, src: BriefSources, now: number): Block {
+  const name = NAME.get('audit-verdicts') ?? 'audit-verdicts'
+  const card = (rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say'>) => cardBase('audit-verdicts', spec, now, { size: 's', name, scope: `all lines · ${spec.days} d`, ...rest })
+  const none = (why: string): Block => ({ ...base, rows: [], notes: [], empty: why, card: card({ main: { value: '–', unit: '' }, say: why, state: 'unmeasured' }) })
+  const ev = src.evaluation
+  if (!ev.ok) return none(`readings not read: ${ev.reason}`)
+  const all = rowsOf(ev.data, 'audit_conclusions')
+  const rows = all.filter(r => r.value != null)
+  if (!rows.length) return none(all[0]?.note ?? 'audit_conclusions not measured')
+  const labelled = rows.filter(r => r.labels?.verdict)
+  const sum = (w: string) => labelled.filter(r => r.labels!.verdict === w).reduce((a, r) => a + (r.value ?? 0), 0)
+  const [met, partly, notMet, unchecked] = [sum(MET), sum(PARTLY), sum(NOT_MET), sum('没核')]
+  const total = labelled.reduce((a, r) => a + (r.value ?? 0), 0)
+  const rank = (w: string) => [NOT_MET, PARTLY, '没核', MET].indexOf(w)
+  const sortedRows = [...labelled].sort((a, b) => rank(a.labels!.verdict!) - rank(b.labels!.verdict!) || (b.value ?? 0) - (a.value ?? 0))
+  const word = (w: string) => VERDICT_WORD[w] ?? (w === '没核' ? 'not checked' : w)
+  const where = (r: (typeof sortedRows)[number]) => `${r.labels!.line} · ${r.labels!.subject_kind}`
+  const to = ev.data.window?.to
+  const until = to ? ` · whole days to ${day(new Date(Date.parse(to) - 1).toISOString())}, today not in` : ''
+  const mark = (w: string): Mark => (w === MET ? 'done' : w === '没核' ? 'todo' : 'you')
+  return {
+    ...base,
+    columns: ['Verdict', 'Line · subject', 'Count', 'Subjects'],
+    rows: sortedRows.map((r): Cell[] => [{ text: word(r.labels!.verdict!) }, { text: where(r) }, { text: String(r.value) }, r.note ? { text: r.note } : muted('–', 'not listed')]),
+    source: `the reading audit_conclusions (GET /api/v1/readings/evaluation)`,
+    notes: [],
+    card: card({
+      main: { value: `${met} · ${partly} · ${notMet}`, unit: 'met · partly · not met' },
+      say: `${total} subjects judged${unchecked ? ` · ${unchecked} not checked` : ''}${until}`,
+      state: partly + notMet ? 'watch' : 'clear',
+      table: { columns: ['Line · subject', 'Which', 'Verdict'], layout: 'list', rows: sortedRows.map(r => ({ id: `${r.labels!.verdict}-${where(r)}`, cells: [{ text: where(r), wrap: true }, { text: r.note ?? '–', wrap: true }, { text: `${word(r.labels!.verdict!)} ${r.value}`, mark: mark(r.labels!.verdict!) }] })) },
+    }),
+  }
+}
+
+/** The rows past verify_due: one line's items, or across lines each line's count. */
+const overdueRows = (v: AuditView) => v.rows.filter(r => r.part === 'short' && v.overdue.some(id => id === r.id || lineOfId(id) === r.id))
+
+/** Checks past due with no conclusion (the audit's first score, target 0); beside it, what nobody asked to check. */
+function overdueCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
+  const name = NAME.get('audit-overdue') ?? 'audit-overdue'
+  if (v.reason) return cardBase('audit-overdue', spec, now, { size: 's', name, main: { value: '–', unit: '' }, say: v.reason, state: 'unmeasured' })
+  const rows = sorted(overdueRows(v), 'due')
+  const next = sorted(v.rows.filter(r => r.part === 'waiting' && r.at), 'due')[0]
+  return cardBase('audit-overdue', spec, now, {
+    size: v.overdue.length ? 'm' : 's', name,
+    main: { value: String(v.overdue.length), unit: 'past due', ...(v.overdue.length ? { tone: 'you' as Mark } : {}) },
+    say: `${v.waiting.length} still in time${next?.at ? ` · next due ${day(next.at)}` : ''} · outside: ${v.unasked.length} on PROD nobody asked to check`,
+    exceptions: rows.slice(0, 3).map((r): CardException => ({ key: 'you', text: r.title ? `${r.id} ${clip(r.title, 30)}` : r.id, aside: r.at ? `due ${day(r.at)}` : 'past due', href: r.href })),
+    state: v.overdue.length ? 'watch' : 'clear',
+    table: { columns: ['Item', 'Waits for / missing', 'Due'], layout: 'list', rows: rows.map(r => ({ id: r.id, cells: [{ text: r.title ? `${r.id} ${r.title}` : r.id, href: r.href, wrap: true }, r.what ? { text: r.what, wrap: true } : { text: '–', muted: true }, r.at ? { text: day(r.at) } : { text: '–', muted: true }] })) },
   })
 }
 

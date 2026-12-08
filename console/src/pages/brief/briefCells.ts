@@ -1,3 +1,4 @@
+import type { IssuesRead } from './lawBlocks'
 import type { CatalogIndexResponse, DomainStatusResponse, PoolResponse } from '@/domains/foundation/catalog/api/domainStatus'
 import type { TelemetryOverviewResponse } from '@/api/clusterTypes'
 import type { TeamIdleRead } from './teamIdle'
@@ -85,6 +86,8 @@ export type BriefSources = {
   stationTasks?: Read<TaskList>
   /** The audit's desk: the tasks to roster:<audit seat>, every state (audit-desk). */
   auditTasks?: Read<TaskList>
+  /** The Owner's issues as the legislation line records them (law-issues). */
+  ownerIssues?: Read<IssuesRead>
   /** The asks sent to the station, the last week: counts and waits (letters-asks). */
   stationAsks?: Read<StationAsks>
   /** The compute readings (GET /api/v1/telemetry/overview?group=compute; compute-conclusion). */

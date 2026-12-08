@@ -127,10 +127,12 @@
         "owed-conclusion",
         "owed-list",
         "audit-conclusion",
+        "audit-overdue",
         "audit-verdicts",
         "audit-unasked",
         "audit-desk",
         "audit-refused",
+        "law-issues",
         "ci-conclusion",
         "ci-issues",
         "ci-stuck",
@@ -2610,15 +2612,50 @@
       }
     },
     {
+      "id": "audit-overdue",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "XL"],
+      "name": "Overdue checks",
+      "answers": "Items on PROD past their check date with no conclusion (target 0), and beside it what nobody asked to check",
+      "ask": [
+        "过期没验的 V",
+        "有没有过期没验的",
+        "验收欠多少"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=audit-overdue",
+      "owner": "audit",
+      "line": "sdk-govern-ui",
+      "reads": [
+        "/api/v1/agentrt/ledger/lines"
+      ],
+      "params": {
+        "line": "optional: without it every line"
+      },
+      "summary": {
+        "main": "items past verify_due with no conclusion (acceptance.verify_overdue)",
+        "say": "still in time, the next due, and how many nobody asked to check",
+        "state": "watch above 0",
+        "exceptions": "the three longest past due",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
       "id": "audit-verdicts",
       "product": "brief",
       "kind": "block",
-      "families": ["S"],
+      "families": ["S", "XL"],
       "name": "Judged, 7 days",
-      "answers": "What the audit concluded in the last seven days, each item's newest conclusion: met, partly, not met",
+      "answers": "What the audit concluded in the last days, each subject's newest conclusion: met, partly, not met; across lines from the reading (whole days), one line from its page",
       "ask": [
         "审计判了什么",
-        "达到几件"
+        "达到几件",
+        "审计结论"
       ],
       "ask_source": "audit-page-spec v1 (12-audit, 12-06); task m_01M96BGKTA (10-cockpit/I35)",
       "url": "#brief?preset=verify&line=<line>",
@@ -2627,18 +2664,20 @@
       "reads": [
         "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
-        "/api/v1/approvals"
+        "/api/v1/approvals",
+        "/api/v1/readings/evaluation?name=audit_conclusions"
       ],
       "params": {
         "line": "optional: without it every line"
       },
       "summary": {
-        "main": "met · partly · not met (one line; not measured across lines)",
-        "say": "the newest conclusion",
+        "main": "met · partly · not met",
+        "say": "how many subjects were judged and through which day; with line=, the newest conclusion",
         "state": "watch with any partly or not met",
         "exceptions": "none",
         "reads": [
-          "/api/v1/agentrt/ledger/lines/<line>"
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/readings/evaluation?name=audit_conclusions"
         ],
         "chart": "none",
         "size": "s"
@@ -2743,6 +2782,37 @@
         ],
         "chart": "none",
         "size": "s"
+      }
+    },
+    {
+      "id": "law-issues",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "XL"],
+      "name": "Issues' destination",
+      "answers": "Whether each of the Owner's open issues has somewhere to go: those with no destination, who acts on the rest, and which came back after their law",
+      "ask": [
+        "议题有没有去向",
+        "议题归谁了",
+        "我提的问题去哪了"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=law-issues",
+      "owner": "plan",
+      "line": "sdk-govern-ui",
+      "reads": [
+        "/api/v1/agentrt/owner-issues"
+      ],
+      "summary": {
+        "main": "open issues with no destination",
+        "say": "open, routed, waiting on the Owner (conflict), came back after their law",
+        "state": "watch above 0",
+        "exceptions": "three with no destination, else three conflicts",
+        "reads": [
+          "/api/v1/agentrt/owner-issues"
+        ],
+        "chart": "segments: open, watching, solved, dropped",
+        "size": "hero"
       }
     },
     {
@@ -2943,7 +3013,22 @@
         "services-gaps",
         "station-law-text"
       ],
-      "serves": {"skills": ["boundary-check"], "tools": ["get_brief", "get_seat_card", "find_capability", "request_work"], "hooks": ["seat-card", "doorbell-guard", "preflight"]}
+      "serves": {
+        "skills": [
+          "boundary-check"
+        ],
+        "tools": [
+          "get_brief",
+          "get_seat_card",
+          "find_capability",
+          "request_work"
+        ],
+        "hooks": [
+          "seat-card",
+          "doorbell-guard",
+          "preflight"
+        ]
+      }
     },
     {
       "id": "owed",
@@ -2966,6 +3051,7 @@
       "line": "12-audit",
       "blocks": [
         "audit-conclusion",
+        "audit-overdue",
         "audit-verdicts",
         "audit-unasked",
         "audit-desk",

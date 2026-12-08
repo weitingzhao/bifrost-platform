@@ -11,6 +11,7 @@ import { defineBlocks } from './blockRegistry'
 import { STATION_READINGS, isStationBlock, serviceCard, stationBlock } from './stationBlocks'
 import { OWED_READINGS, isOwedBlock, owedBlock } from './owedBlocks'
 import { AUDIT_READINGS, auditBlock, isAuditBlock } from './auditBlocks'
+import { LAW_READINGS, isLawBlock, lawBlock } from './lawBlocks'
 import { CI_REPORT_READINGS, ciReportBlock, isCiReportBlock } from './ciRhythm'
 import type { LinePlanView } from './planView'
 import { CI_LINE, WORSE_ROWS, ciGlance, shortPipeline, stepName } from './ciGlance'
@@ -33,6 +34,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...STATION_READINGS,
   ...OWED_READINGS,
   ...AUDIT_READINGS,
+  ...LAW_READINGS,
   ...CI_REPORT_READINGS,
   ...CI_CARD_READINGS,
   ...COMPUTE_READINGS,
@@ -220,6 +222,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
   if (isStationBlock(id)) return stationBlock(id, spec, src)
   if (isAuditBlock(id)) return auditBlock(id, spec, src)
+  if (isLawBlock(id)) return lawBlock(id, spec, src)
   if (isCiReportBlock(id)) {
     const b = ciReportBlock(id, spec, src.ciLineage, Date.now())
     return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now(), src.evaluation.ok ? src.evaluation.data.window?.to : undefined) }

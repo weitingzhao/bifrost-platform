@@ -8,6 +8,7 @@ import { LINEAGE_PATH, lineageOf } from './liveActivity'
 import { DEBT_ALL_PATH, debtPath, lineDebtOf } from './lineDebt'
 import { guardHintsOf, guardHintsPath, rosterTasksPath, STATION_SEAT, stationAsksOf, stationAsksPath } from './stationBlocks'
 import { AUDIT_SEAT } from './auditBlocks'
+import { ISSUES_PATH, issuesOf } from './lawBlocks'
 import { ciLineageOf, ciLineagePath } from './ciRhythm'
 import { ALL_IDLE_PATH, allIdleOf } from './teamIdle'
 import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
@@ -265,6 +266,10 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     entry({
       key: 'auditTasks', on: plan.auditTasks, ...deskRead(AUDIT_SEAT, 'the verify preset names no audit seat'),
       page: { key: ['brief', 'audit-tasks'], staleTime: 30_000, retry: false, poll: true },
+    }),
+    entry({
+      key: 'ownerIssues', on: plan.issues, label: 'owner issues', path: ISSUES_PATH, engine: { group: 'agents', name: 'owner-issues', params: {} }, parse: issuesOf,
+      page: { key: ['brief', 'owner-issues'], staleTime: 60_000, retry: false },
     }),
     entry({
       key: 'stationAsks', on: plan.stationAsks, label: 'asks', path: stationAsksPath(), engine: { group: 'agents', name: 'letters-asks', params: { to: `roster:${STATION_SEAT}` } }, parse: stationAsksOf,

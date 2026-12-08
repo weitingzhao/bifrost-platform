@@ -33,6 +33,7 @@ const FEEDS: Partial<Record<keyof BriefPlan, (keyof BriefSources)[]>> = {
   mapStatus: ['mapStatus'],
   mapOff: ['mapOffPool'],
   auditTasks: ['auditTasks'],
+  issues: ['ownerIssues'],
   allIdle: ['allIdle'],
   hints: ['guardHints'],
   ciLineage: ['ciLineage'],

@@ -106,12 +106,33 @@ describe('audit page: the small cards', () => {
     // PROD 12-06 13:55 CT: the say repeated the lines the list names and wrapped over it.
     expect(c.say).toBe('which are oldest: not served')
   })
-  it('Judged says not measured across lines, and counts one line\'s newest conclusions in 7 days', () => {
-    const all = card('#brief?preset=verify', 'audit-verdicts')
-    expect([all.main.value, all.state]).toEqual(['–', 'unmeasured'])
-    expect(all.say).toContain('not measured')
+  // sdk-visibility plan 2026-12-07 §2.2 (audit conclusions could not be seen across lines): across lines the card reads
+  // audit_conclusions, one line its own page. Labels and values as PROD's reading writes them.
+  const judged = (verdict: string, line: string, value: number) => ({ name: 'audit_conclusions', value, status: 'ok', labels: { verdict, line, subject_kind: 'ledger_item' }, note: `${line}/I1` })
+  it('Judged counts every line from audit_conclusions, and one line from its page', () => {
+    const all = card('#brief?preset=verify', 'audit-verdicts', { evaluation: { ok: true, data: { readings: [judged('达到', '10-cockpit', 3), judged('部分', '11-station', 2), judged('没核', '11-station', 1)], window: { to: '2026-12-06T06:00:00Z' } } } as never })
+    expect([all.main.value, all.state]).toEqual(['3 · 2 · 0', 'watch'])
+    expect(all.say).toBe('6 subjects judged · 1 not checked · whole days to Dec 5, today not in')
+    // What wants someone first.
+    expect(all.table!.rows[0].cells.map(x => x.text)).toEqual(['11-station · ledger_item', '11-station/I1', 'partly 2'])
     const one = card('#brief?preset=verify&line=10-cockpit', 'audit-verdicts', { ledger: page() as never })
     expect(one.main.value).toBe('1 · 1 · 0')
+  })
+  it('Judged says why when the reading is not there, never 0', () => {
+    const c = card('#brief?preset=verify', 'audit-verdicts', { evaluation: { ok: true, data: { readings: [{ name: 'audit_conclusions', value: null, note: 'no thread sits the audit seat' }] } } as never })
+    expect([c.main.value, c.state, c.say]).toEqual(['–', 'unmeasured', 'no thread sits the audit seat'])
+  })
+  // The audit line's first score (12-audit/I25): checks past due with no conclusion, target 0; the completeness number
+  // beside it is what nobody asked to check.
+  it('Overdue checks is 0 with what lies outside beside it', () => {
+    const c = card('#brief?preset=verify', 'audit-overdue')
+    expect([c.main.value, c.state]).toEqual(['0', 'clear'])
+    expect(c.say).toBe('2 still in time · next due Dec 7 · outside: 7 on PROD nobody asked to check')
+  })
+  it('Overdue checks lists one line\'s past due items', () => {
+    const c = card('#brief?preset=verify&line=10-cockpit', 'audit-overdue', { ledger: page() as never })
+    expect([c.main.value, c.state]).toEqual(['1', 'watch'])
+    expect(c.table!.rows.map(r => r.id)).toEqual(['10-cockpit/I18'])
   })
   it('Waiting on audit counts the open tasks and pushes one queued past 30 min', () => {
     const t = (state: string, at: string) => ({ task_id: `t-${state}`, from: 'x', to: 'roster:12-audit', summary: `a ${state} task`, spec: { task: '' }, at, state, need_by: null, overdue: false })
