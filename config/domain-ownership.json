@@ -1307,7 +1307,8 @@
           {"kind": "mcp_tool", "name": "report_status", "routes": ["/api/v1/agentrt/messages"]},
           {"kind": "mcp_tool", "name": "request_stop", "routes": ["/api/v1/agentrt/controls"]},
           {"kind": "mcp_tool", "name": "send_message", "routes": ["/api/v1/agentrt/messages"]},
-          {"kind": "mcp_tool", "name": "wait_for_messages", "routes": ["/api/v1/agentrt/messages"]}
+          {"kind": "mcp_tool", "name": "wait_for_messages", "routes": ["/api/v1/agentrt/messages"]},
+          {"kind": "mcp_tool", "name": "get_evaluation_readings", "routes": ["/api/v1/readings/evaluation"]}
         ],
         "shared_storage": []
       }
