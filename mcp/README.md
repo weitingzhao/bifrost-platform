@@ -165,5 +165,9 @@ TRADE_API_GATEWAY=https://stg.trader.bifrost.lan npm start
 
 ## mcp/unifi
 
-UniFi network tools over platform-api `/api/v1/network/*` (reads, and firewall writes as POST). It is not
-mounted in `.mcp.json`; its writes do not go through `src/writeGate.ts`.
+UniFi network tools over platform-api `/api/v1/network/*`: reads, and two writes (`unifi_client_fixed_ip`,
+`unifi_firewall_apply`). Parked: it is the D9 network execution path, not mounted in `.mcp.json` until the Owner
+opens it (`agent-config/.mcp.json.README.md`). Its writes skip `src/writeGate.ts` but not the platform guard:
+both routes are catalogued actions, and `unifi_firewall_apply` is tier D, so a call without an approval answers
+403. Before mounting it: send writes through the platform package's write gate so a C/D write becomes a card,
+and pin its token to one key (`PLATFORM_TOKEN_ENV_KEY`, TD-225); it takes the operator token, else the admin one.
