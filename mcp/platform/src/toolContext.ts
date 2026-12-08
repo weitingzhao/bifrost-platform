@@ -17,6 +17,38 @@ export function toolScope<T>(name: string, fn: () => T): T {
   return scope.run(name, fn)
 }
 
+/**
+ * The abort signal of the tool call being handled: the SDK aborts it when the client cancels the call
+ * (notifications/cancelled; httpServe.ts sends one when a shared-mode client hangs up). platformClient
+ * passes it to every fetch and `pause` stops on it, so a cancelled wait stops polling the platform.
+ */
+const signals = new AsyncLocalStorage<AbortSignal | undefined>()
+
+export function currentSignal(): AbortSignal | undefined {
+  return signals.getStore()
+}
+
+export function signalScope<T>(signal: AbortSignal | undefined, fn: () => T): T {
+  return signals.run(signal, fn)
+}
+
+/** setTimeout as a promise that rejects with the signal's reason when the current call is cancelled. */
+export function pause(ms: number, signal: AbortSignal | undefined = currentSignal()): Promise<void> {
+  if (!signal) return new Promise<void>((resolve) => setTimeout(resolve, ms))
+  if (signal.aborted) return Promise.reject(signal.reason)
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 /** claude, codex or other (the platform counts only these three), from the caller and keys bifrostSessionId reads. */
 export function harnessOf(env: NodeJS.ProcessEnv = process.env): string {
   const caller = currentCallerHarness()
@@ -61,9 +93,12 @@ export function scopeToolHandlers(server: unknown): void {
           let out: unknown
           try {
             // The SDK passes the request extra (with _meta) as the handler's last argument.
-            const extra = h[h.length - 1] as { _meta?: unknown } | undefined
+            const extra = h[h.length - 1] as { _meta?: unknown; signal?: unknown } | undefined
             const thread = codexThreadOf(extra?._meta)
-            out = asCaller(thread, () => toolScope(name, () => (handler as (...x: unknown[]) => unknown)(...h)))
+            const signal = extra?.signal instanceof AbortSignal ? extra.signal : undefined
+            out = asCaller(thread, () =>
+              signalScope(signal, () => toolScope(name, () => (handler as (...x: unknown[]) => unknown)(...h))),
+            )
           } catch (err) {
             done()
             throw err

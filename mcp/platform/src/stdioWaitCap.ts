@@ -12,9 +12,18 @@ export const STDIO_WAIT_CAP_SECONDS = 280
 /** Tools whose own default wait is longer than the cap: capped even when the caller sends no timeout. */
 export const LONG_DEFAULT_WAITS = new Set(['wait_for_pipeline_run', 'wait_for_shippable'])
 
-/** The input a handler gets on stdio: timeout_seconds no longer than the cap. */
+/**
+ * Only the wait tools are capped: their timeout_seconds is how long this server holds the call. Another tool's
+ * timeout_seconds is a parameter it sends to the platform (run_probe_pod: the Job's deadline, answered at
+ * once) and is left as the caller gave it.
+ */
+export function isWaitTool(tool: string): boolean {
+  return tool.startsWith('wait_for_')
+}
+
+/** The input a handler gets on stdio: a wait tool's timeout_seconds no longer than the cap. */
 export function capWaitInput(tool: string, input: unknown): unknown {
-  if (!input || typeof input !== 'object') return input
+  if (!isWaitTool(tool) || !input || typeof input !== 'object') return input
   const got = (input as { timeout_seconds?: unknown }).timeout_seconds
   if (typeof got === 'number') {
     return got > STDIO_WAIT_CAP_SECONDS ? { ...input, timeout_seconds: STDIO_WAIT_CAP_SECONDS } : input

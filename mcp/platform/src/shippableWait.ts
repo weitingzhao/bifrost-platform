@@ -10,6 +10,7 @@
  * stg_red, policy_refused), or at the timeout (timed_out: true). Read-only.
  */
 import { platformGet } from './platformClient.js'
+import { pause } from './toolContext.js'
 
 export const SHIPPABLE_WAIT_DEFAULT_SECONDS = 600
 export const SHIPPABLE_WAIT_MAX_SECONDS = 900
@@ -36,7 +37,7 @@ export interface ShippableDeps {
 const defaultDeps = (): ShippableDeps => ({
   get: platformGet,
   now: Date.now,
-  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  sleep: (ms) => pause(ms),
 })
 
 export function shippablePath(input: ShippableInput): string {

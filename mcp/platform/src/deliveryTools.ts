@@ -1,6 +1,7 @@
 import { platformGet } from './platformClient.js'
 import { BUS_RECHECK_MS, busPause } from './busWait.js'
 import { pollPipelineRun } from './pollPipelineRun.js'
+import { pause } from './toolContext.js'
 
 // Read-only delivery tools: the release policy's judgement of one run
 // request, the wait for a PipelineRun, and a change's delivery progress.
@@ -106,7 +107,7 @@ export async function waitForPipelineRun(input: WaitForPipelineRunInput, get: Ge
   const poll = clamp(input.poll_seconds ?? RUN_POLL_DEFAULT_SECONDS, RUN_POLL_MIN_SECONDS, RUN_WAIT_MAX_SECONDS)
   const run = trimmed(input.run)
   const revision = trimmed(input.revision)
-  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+  const sleep = (ms: number) => pause(ms)
   return pollPipelineRun({
     run,
     pipeline: trimmed(input.pipeline),

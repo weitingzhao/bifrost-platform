@@ -4,6 +4,7 @@ import path from 'node:path'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { platformGet, platformGetText, platformSend, platformUpload } from './platformClient.js'
 import { seatFields } from './whoamiSeat.js'
+import { pause } from './toolContext.js'
 
 // The agent runtime's tools (design v5 §5.2 「MCP 工具」): reads of the plan
 // and artifacts, and the writes a thread may make — upload an
@@ -242,7 +243,7 @@ export async function waitForMessages(
   input: { timeout_seconds?: number; limit?: number },
   d: RuntimeDeps = defaultRuntimeDeps(),
   now: () => number = Date.now,
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  sleep: (ms: number) => Promise<void> = (ms) => pause(ms),
 ): Promise<unknown> {
   const total = Math.max(0, Math.min(600, input.timeout_seconds ?? 120))
   const limit = Math.max(1, Math.min(100, input.limit ?? 100))

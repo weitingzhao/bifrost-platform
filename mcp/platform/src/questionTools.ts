@@ -2,6 +2,7 @@ import { BUS_RECHECK_MS, busPause } from './busWait.js'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { platformGet, platformSend } from './platformClient.js'
 import { CanonicalError, canonicalizeObject, defaultKey } from './questionCanonical.js'
+import { pause } from './toolContext.js'
 
 export const ASK_OWNER_DESCRIPTION =
   'First check your seat card: what your line\'s permissions cover you decide and do yourself, and do not ask or file here (LAW-5 三). Ask the Owner a question. An answer is information from the Owner, not an approval. It does not authorize any action in the approvals catalog (a release, a cluster write, DDL). For those, call request_action. Do not ask for approval here.'
@@ -52,7 +53,7 @@ export function defaultQuestionDeps(): QuestionDeps {
     session: () => bifrostSessionId(),
     fellBack: () => sessionFellBack(),
     now: () => Date.now(),
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    sleep: (ms) => pause(ms),
   }
 }
 

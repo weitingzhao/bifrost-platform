@@ -3,6 +3,7 @@ import { platformGet, platformSend } from './platformClient.js'
 import { BUS_RECHECK_MS, busPause } from './busWait.js'
 import { pollRequest } from './pollRequest.js'
 import { filterRequests, type RequestFilter } from './readFilters.js'
+import { pause } from './toolContext.js'
 
 export interface RequestActionInput {
   action: string
@@ -55,7 +56,7 @@ export async function listRequests(status: ListStatus = 'pending', filter: Reque
 
 export async function waitForRequest(id: string, timeoutSeconds = 120): Promise<unknown> {
   const capped = Math.min(Math.max(timeoutSeconds, 1), 600)
-  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+  const sleep = (ms: number) => pause(ms)
   // The card's number is known after the first read; until then any card's event wakes this wait.
   let card: string | undefined
   return pollRequest({

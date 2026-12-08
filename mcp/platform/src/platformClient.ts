@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { withApproveHint } from './approveHint.js'
 import { defaultMcpTokenFilePath, readMcpTokenFile, resolveTokenFrom } from './tokenResolve.js'
 import { bifrostSessionId } from './sessionId.js'
-import { currentTool, harnessOf } from './toolContext.js'
+import { currentSignal, currentTool, harnessOf } from './toolContext.js'
 import { OWNER_WAIT_NOTE, planWrite } from './writeGate.js'
 import { codeHeaders } from './mcpCode.js'
 
@@ -57,6 +57,54 @@ export function resetClientCacheForTests(): void {
   cachedToken = undefined
 }
 
+/**
+ * How long one platform request may take. The longest a tool asks the platform to hold a request is the
+ * event gate's long poll (BUS_WAIT_MAX_SECONDS, 25 s); with no limit a platform that stopped answering
+ * held a tool call (and, on stdio, the session) until the client cut it off.
+ */
+export const REQUEST_TIMEOUT_MS = 120_000
+
+/** How much of an error body goes into an error message: enough to read the reason, not a whole page. */
+export const ERROR_BODY_MAX_CHARS = 2000
+
+function clip(text: string): string {
+  return text.length > ERROR_BODY_MAX_CHARS ? `${text.slice(0, ERROR_BODY_MAX_CHARS)}… (${text.length} chars)` : text
+}
+
+/**
+ * fetch with REQUEST_TIMEOUT_MS and the current tool call's abort signal (toolContext.ts currentSignal):
+ * a cancelled call stops its request. A timeout says so in the error instead of a bare AbortError.
+ */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  const call = currentSignal()
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  const signal = call ? AbortSignal.any([timeout, call]) : timeout
+  try {
+    return await fetch(url, { ...init, signal })
+  } catch (err) {
+    if (timeout.aborted && !call?.aborted) {
+      throw new Error(`${init.method ?? 'GET'} ${url.slice(apiBase().length)}: no answer in ${REQUEST_TIMEOUT_MS / 1000} s`)
+    }
+    throw err
+  }
+}
+
+/**
+ * Marks a write the MCP server or the platform refused (unmapped, refused by the write gate, 403, an
+ * approval the platform would not create): jsonResult then answers with isError, so the caller sees a
+ * refusal as a failed call, not as data. A card waiting for the Owner is not a refusal.
+ */
+const REFUSAL = Symbol.for('bifrost.mcp.refusal')
+
+function refusal<T extends object>(body: T): T {
+  Object.defineProperty(body, REFUSAL, { value: true, enumerable: false })
+  return body
+}
+
+export function isRefusal(data: unknown): boolean {
+  return data != null && typeof data === 'object' && (data as Record<symbol, unknown>)[REFUSAL] === true
+}
+
 function requestHeaders(json: boolean): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -89,12 +137,12 @@ async function rawFetch(method: string, path: string, body?: unknown): Promise<R
   const headers = requestHeaders(withBody)
   const init: RequestInit = { method, headers }
   if (withBody) init.body = body == null ? '{}' : JSON.stringify(body)
-  const r = await fetch(`${apiBase()}${path}`, init)
+  const r = await send(`${apiBase()}${path}`, init)
   return { ok: r.ok, status: r.status, text: await r.text() }
 }
 
 function bodyOrThrow(method: string, path: string, r: RawReply): unknown {
-  if (!r.ok) throw new Error(`${method} ${path}: HTTP ${r.status} ${r.text}`)
+  if (!r.ok) throw new Error(`${method} ${path}: HTTP ${r.status} ${clip(r.text)}`)
   return r.text === '' ? {} : (JSON.parse(r.text) as unknown)
 }
 
@@ -116,7 +164,7 @@ function asObject(value: unknown): Record<string, unknown> {
  */
 async function classifyTier(action: string, params: Record<string, unknown>): Promise<string | undefined> {
   try {
-    const r = await fetch(`${apiBase()}/api/v1/actions/${encodeURIComponent(action)}/classify`, {
+    const r = await send(`${apiBase()}/api/v1/actions/${encodeURIComponent(action)}/classify`, {
       method: 'POST',
       headers: requestHeaders(true),
       body: JSON.stringify({ params }),
@@ -136,7 +184,7 @@ async function classifyTier(action: string, params: Record<string, unknown>): Pr
  * (base_tier). It creates and writes nothing.
  */
 export async function classifyAction(action: string, params: Record<string, unknown>): Promise<unknown> {
-  const r = await fetch(`${apiBase()}/api/v1/actions/${encodeURIComponent(action)}/classify`, {
+  const r = await send(`${apiBase()}/api/v1/actions/${encodeURIComponent(action)}/classify`, {
     method: 'POST',
     headers: requestHeaders(true),
     body: JSON.stringify({ params }),
@@ -154,7 +202,7 @@ export async function classifyAction(action: string, params: Record<string, unkn
  */
 async function consultApproval(action: string, params: Record<string, unknown>): Promise<ApprovalAnswer> {
   if ((await classifyTier(action, params)) === 'B') return { kind: 'direct' }
-  const r = await fetch(`${apiBase()}/api/v1/approvals`, {
+  const r = await send(`${apiBase()}/api/v1/approvals`, {
     method: 'POST',
     headers: requestHeaders(true),
     body: JSON.stringify({
@@ -179,10 +227,10 @@ async function consultApproval(action: string, params: Record<string, unknown>):
   }
   if (r.status === 403) {
     const error = typeof parsed.error === 'string' && parsed.error !== '' ? parsed.error : 'forbidden'
-    return { kind: 'stop', body: { ...parsed, error } }
+    return { kind: 'stop', body: refusal({ ...parsed, error }) }
   }
   const error = typeof parsed.error === 'string' && parsed.error !== '' ? parsed.error : `approval HTTP ${r.status}`
-  return { kind: 'stop', body: { ...parsed, error, action, status: r.status } }
+  return { kind: 'stop', body: refusal({ ...parsed, error, action, status: r.status }) }
 }
 
 /**
@@ -235,7 +283,7 @@ async function sendServerJudged(method: string, path: string, body: unknown, act
 
 async function sendWrite(method: 'POST' | 'DELETE' | 'PUT', path: string, body?: unknown): Promise<unknown> {
   const plan = planWrite(method, path, body)
-  if (plan.kind === 'unmapped' || plan.kind === 'refused') return plan.body
+  if (plan.kind === 'unmapped' || plan.kind === 'refused') return refusal({ ...plan.body })
   if (plan.kind === 'consult' && SERVER_JUDGED_ACTIONS.has(plan.action)) {
     return sendServerJudged(method, path, body, plan.action)
   }
@@ -253,7 +301,7 @@ export async function platformGet(path: string): Promise<unknown> {
 /** A GET that also says what was viewed (X-Bifrost-View: page=…; format=…; blocks=…): the platform counts one view per
  *  header (brief_block_reads_total, console_page_views_total), so a face sends it on one read only. */
 export async function platformGetViewed(path: string, view: string): Promise<unknown> {
-  const r = await fetch(`${apiBase()}${path}`, { method: 'GET', headers: { ...requestHeaders(false), 'X-Bifrost-View': view } })
+  const r = await send(`${apiBase()}${path}`, { method: 'GET', headers: { ...requestHeaders(false), 'X-Bifrost-View': view } })
   const text = await r.text()
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${text.slice(0, 200)}`)
   return JSON.parse(text) as unknown
@@ -288,23 +336,22 @@ export async function platformDelete(path: string, body?: unknown): Promise<unkn
  */
 export async function platformUpload(path: string, body: string | Uint8Array, contentType: string, headers: Record<string, string>): Promise<unknown> {
   const all = { ...requestHeaders(false), ...headers, 'Content-Type': contentType }
-  const r = await fetch(`${apiBase()}${path}`, { method: 'PUT', headers: all, body: body as BodyInit })
+  const r = await send(`${apiBase()}${path}`, { method: 'PUT', headers: all, body: body as BodyInit })
   const text = await r.text()
-  if (!r.ok) throw new Error(`PUT ${path}: HTTP ${r.status} ${text}`)
+  if (!r.ok) throw new Error(`PUT ${path}: HTTP ${r.status} ${clip(text)}`)
   return text === '' ? {} : (JSON.parse(text) as unknown)
 }
 
 /** GET a raw body as text, with its media type; bytes is the same body unconverted (an image artifact). */
 export async function platformGetText(path: string): Promise<{ media_type: string; text: string; bytes?: Uint8Array }> {
-  const r = await fetch(`${apiBase()}${path}`, { method: 'GET', headers: requestHeaders(false) })
+  const r = await send(`${apiBase()}${path}`, { method: 'GET', headers: requestHeaders(false) })
   const bytes = new Uint8Array(await r.arrayBuffer())
   const text = new TextDecoder().decode(bytes)
-  if (!r.ok) throw new Error(`GET ${path}: HTTP ${r.status} ${text}`)
+  if (!r.ok) throw new Error(`GET ${path}: HTTP ${r.status} ${clip(text)}`)
   return { media_type: r.headers.get('Content-Type') ?? '', text, bytes }
 }
 
-export function jsonResult(data: unknown) {
-  return {
-    content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
-  }
+export function jsonResult(data: unknown): { content: { type: 'text'; text: string }[]; isError?: true } {
+  const content = [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }]
+  return isRefusal(data) ? { content, isError: true } : { content }
 }
