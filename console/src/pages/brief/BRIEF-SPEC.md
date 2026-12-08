@@ -88,6 +88,8 @@ agent 拼给人看时，按问题选最小的够用的那一种：
 
 **有无的分母是画出来的全部 widget，不只是登记过的（v1.5，sdk-widget-shell/R2）。** 没登记的 widget 标准够不着，算六样原料全缺。只在登记的里面算，会把「有无」算高：12-08 登记 93 块里 69 块原料齐全，可 Console 一共画了 242 块，守标准的其实是 69/242。widget-inventory 的 Have 组第一格就是这个数。每日扫描出两个读数：`law_scan_ui_widgets_outside`（Console 图外的 `<OpsSection>`，目标 0）、`law_scan_ui_trade_widgets`（Trade 前端的 `<SectionPanel>`，那边还没有块登记，全算图外）。
 
+**操作区不是 widget，不进分母（v1.5，12-08 应 5-approvals 问）。** 积木只读，答「现在怎么样」；做事走 MCP 工具，不走积木。Owner 批卡、答问题的地方（有批准、驳回、回答这些操作）是操作区，登记在 `console/src/pages/brief/actionAreas.json`：写明哪个文件、几块、谁在那里操作、做什么，还有 `reads_with`，也就是哪块登记过的积木能只读地看到同样的东西。`reads_with` 不是登记过的积木，就不能算操作区：操作区要躲开分母，前提是 agent 在积木上照样看得到。`widgetInventory.test` 核这几条，计数时减去这些块。
+
 **覆盖面的另一头：系统有的数，有没有积木读（v1.5，sdk-widget-shell/I13）。** 领域合约（`config/domain-ownership.json`）里的每个 GET 读口，都该有一块登记过的积木在 `reads` 里读它；没有的，那个数在系统里，人和 agent 在 Brief 上都看不到。每日扫描出 `law_scan_ui_routes_no_block`，每条记录写明属于哪个领域。健康检查类读口不算。12-08：183 个里 147 个没有积木读。MCP 工具调哪条读口、哪些读口没人调、哪些工具没人认领，line-capabilities 已经有，不重做。
 
 **还没定，先跑一阵看：** 一条线要不要允许多块结论；分组之外，大厅还要不要再分一层。看到实际用的情况再改，不预先加层。

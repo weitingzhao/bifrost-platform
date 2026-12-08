@@ -12,6 +12,7 @@ import type { Block, BlockFigure, Cell } from './briefCells'
 import { muted } from './briefCells'
 import type { CardException, CardSummary, ChartPart } from './cards/cardTypes'
 import OUTSIDE from './widgetsOutsideRegistry.json'
+import ACTION_AREAS from './actionAreas.json'
 
 export const WIDGET_BLOCKS = defineBlocks('widget-inventory')
 export type WidgetBlockId = (typeof WIDGET_BLOCKS)[number]
@@ -84,6 +85,7 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
   const folders = outsideByFolder(outside)
   const outsideN = folders.reduce((s, f) => s + f.sections, 0)
   const outsideFiles = Object.keys(outside).length
+  const actionSections = Object.values(ACTION_AREAS as Record<string, { sections: number }>).reduce((n, a) => n + a.sections, 0)
   const withCard = blocks.filter(b => b.summary).length
   const whole = blocks.filter(b => !lacks(b).length)
   const keeps = whole.length
@@ -97,6 +99,7 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     { value: `${withCard}/${blocks.length}`, label: 'have a card (summary)', ...(withCard < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
     { value: `${said}/${keeps}`, label: 'asks from the Owner\'s words', aside: 'of those with every part; the rest guessed', ...(said < keeps ? { tone: 'down' as const } : {}), group: 'Good' },
     { value: String(outsideN), label: 'sections outside the registry', aside: `in ${outsideFiles} files`, title: 'OpsSection on the older Console pages; widgetInventory.test records any that grow (a probe)', ...(outsideN ? { tone: 'down' as const } : {}), group: 'Outside' },
+    { value: String(actionSections), label: 'action areas, not widgets', aside: `in ${Object.keys(ACTION_AREAS).length} files`, title: 'actionAreas.json: where the Owner approves or answers; each names the registered block that shows the same read-only (spec 1a)', group: 'Outside' },
     { value: 'not measured', label: 'Trade frontend widgets', tone: 'muted', group: 'Outside' },
   ]
   const lineFilters = lines.map(r => ({ label: r.line, href: `${HREF}&line=${enc(r.line)}`, on: r.line === line, group: 'Line' }))

@@ -27,7 +27,8 @@ One on the code reading data instead of being handed it:
 Two on how much of what is drawn the standard reaches at all (spec 1a: have or lack counts every widget drawn, not
 only the registered ones):
   widgets_outside  <OpsSection> sections the Console draws in console/src (tests left out), each a widget outside
-                   console/ui-blocks.json; the same count as console widgetInventory.test (target 0)
+                   console/ui-blocks.json, less the action areas of console/src/pages/brief/actionAreas.json; the
+                   same count as console widgetInventory.test (target 0)
   trade_widgets    <SectionPanel> panels the Trade frontend draws in bifrost-trade-frontend/src (tests left out):
                    the titled panel its pages settled on (components/layout/SectionPanel.tsx); no Trade page
                    reports to a registry yet, so every one is outside it
@@ -324,15 +325,17 @@ def block_parts(registry, path):
     return lacks, guessed
 
 
-def drawn(root, tag):
-    """(path, line, ref) of every <tag ...> a source file under root draws, tests left out."""
+def drawn(root, tag, actions=None):
+    """(path, line, ref) of every <tag ...> a source file under root draws, tests left out; a file of actions
+    (console actionAreas.json: where the Owner approves or answers, not a widget) leaves its first that many out."""
     pattern = re.compile(r'<' + tag + r'\b')
     out = []
     for p in sources(root):
         if TEST.search(p):
             continue
         text = read(p)
-        for m in pattern.finditer(text):
+        skip = ((actions or {}).get(os.path.relpath(p, root)) or {}).get('sections', 0)
+        for m in list(pattern.finditer(text))[skip:]:
             out.append((p, line_of(text, m.start()), f'<{tag}> outside the block registry'))
     return out
 
@@ -430,7 +433,8 @@ def main():
     imports = client_imports(console_src)
     inverted, unset, order = layer_faults(registry, registry_path)
     lacking, guessed = block_parts(registry, registry_path)
-    outside = drawn(console_src, 'OpsSection')
+    actions_path = os.path.join(console_src, 'pages', 'brief', 'actionAreas.json')
+    outside = drawn(console_src, 'OpsSection', json.loads(read(actions_path)) if os.path.isfile(actions_path) else {})
     trade = drawn(trade_src, 'SectionPanel') if has_trade else []
     ownership_path = os.path.join(PLATFORM, 'config', 'domain-ownership.json')
     unseen = routes_no_block(ownership_path, registry)
