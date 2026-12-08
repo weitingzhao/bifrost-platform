@@ -61,6 +61,19 @@ subscriptions:
     params: {detail: "task-result:land/refusal"}
     guarantee: durable
     by: dispatcher
+  # A landing that landed wakes whoever pushed it, with the commit now on main
+  # (3-4-verify-release-ci/I63 c, 12-08: pushers found out by polling main or
+  # waiting on the run; a rebased landing is on main as another commit).
+  - id: land-landed-to-pusher
+    on: [ci.run.finished]
+    match: "land-"
+    change: succeeded
+    deliver: wake
+    to: commit.session
+    repos: [bifrost-platform, bifrost-trade-infra]
+    params: {detail: "task-result:land/outcome,commit,rerun"}
+    guarantee: durable
+    by: dispatcher
   # The landing gave a commit the Change-Id it lacked and landed it under a new
   # id (walls review [74], 决定 2026-11-25 #783); the pusher is told which.
   - id: land-trailers-to-pusher

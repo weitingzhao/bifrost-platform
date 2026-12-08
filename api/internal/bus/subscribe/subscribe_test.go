@@ -193,6 +193,48 @@ func TestRefusedLandingWakesThePusher(t *testing.T) {
 	}
 }
 
+// 3-4-verify-release-ci/I63 c (12-08): a pusher found out a landing landed by
+// polling main. The landing run's ci.run.finished with change succeeded wakes
+// the pusher with the commit now on main; a refused one does not (that is
+// land-refused-to-pusher's).
+func TestLandedLandingWakesThePusherWithMainsCommit(t *testing.T) {
+	subs, err := registry.LoadSubscriptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var row registry.Subscription
+	for _, r := range subs["rocket"].Rows {
+		if r.ID == "land-landed-to-pusher" {
+			row = r
+		}
+	}
+	if row.ID == "" {
+		t.Fatal("no land-landed-to-pusher row")
+	}
+	sha := strings.Repeat("e", 40)
+	ev := Event{ID: "ev-30", Type: "ci.run.finished", Subject: "land-97ngv@" + sha, Ref: "/api/v1/delivery/runs/land-97ngv", Change: "succeeded"}
+	read := func(_ context.Context, repo, commit string) (string, bool, error) {
+		return "x\n\nClaude-Session: local_pusher\n", repo == "bifrost-platform" && commit == sha, nil
+	}
+	detail := func(context.Context, registry.Subscription, Event) (map[string]string, error) {
+		return map[string]string{"outcome": "landed-not-as-tested", "commit": "0b1e82386aaa", "rerun": "skipped"}, nil
+	}
+	var to, body string
+	send := func(_ context.Context, _, t, b string, _ int64) error { to, body = t, b; return nil }
+	out, err := Deliver(context.Background(), row, ev, read, detail, send, nil, "")
+	if err != nil || out != Delivered || to != "thread:local_pusher" {
+		t.Fatalf("out=%s to=%q err=%v", out, to, err)
+	}
+	if !strings.Contains(body, "commit=0b1e82386aaa") || !strings.Contains(body, "outcome=landed-not-as-tested") {
+		t.Fatalf("the wake does not name main's commit: %s", body)
+	}
+	refused := ev
+	refused.Change = "failed"
+	if out, _ := Deliver(context.Background(), row, refused, read, detail, send, nil, ""); out != Skipped {
+		t.Fatalf("a refused landing woke the landed row: %s", out)
+	}
+}
+
 // 2026-11-17: a refused landing woke the pusher with only "land-… failed";
 // why it was refused was in the pod's log (two pushes refused overnight, the
 // line learned it an hour later). The land task now writes its refusal as a
