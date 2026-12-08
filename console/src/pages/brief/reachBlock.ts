@@ -95,7 +95,7 @@ type Row = { cells: Cell[]; wait: number | null; order: number }
 
 export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOverview> | undefined, sessions?: Read<SessionManifest[]>): Block {
   const base = {
-    id: 'services-reach' as const, title: 'Has what landed on main reached where it goes', columns: ['What', 'Where', 'Behind', 'Waiting'],
+    id: 'services-reach' as const, title: 'Has what landed on main reached where it goes', columns: ['What', 'Where', 'Behind', 'Waiting'], cols: [undefined, { role: 'text' as const }],
     source: 'what each environment runs (GET /api/v1/delivery/released) · the commits main has that PROD lacks, with when each entered main (GET /api/v1/delivery/unreleased) · MCP overview (GET /api/v1/mcp/overview)',
   }
   const rows: Row[] = []

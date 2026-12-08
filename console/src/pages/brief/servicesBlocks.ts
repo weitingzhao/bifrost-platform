@@ -302,13 +302,14 @@ function overview(c: Ctx): Block {
 
   const reached = reachedLine(c)
   return {
-    id: 'services', title: 'Services for agents', columns: cols, rows: out, ...(reached ? { lead: reached } : {}),
+    id: 'services', title: 'Services for agents', columns: cols, cols: [{ width: '25%' }], rows: out, ...(reached ? { lead: reached } : {}),
     source: 'Uses: MCP calls, skill runs, boundary refusals, action records · before: two windows less this one · each kind has its own block',
   }
 }
 
 function tools(c: Ctx): Block {
-  const base = { id: 'services-tools' as const, title: 'MCP tools, most used first', columns: ['Tool', 'Calls', 'Before', 'Failed'], source: 'MCP tool catalog · mcp_tool_calls (by tool and harness) and mcp_tool_failure_ratio · before: two windows less this one · under each name: last call, median time, bytes read, who called it, what it is for' }
+  // A failure ratio not measured folds onto two lines rather than widen the table past a phone.
+  const base = { id: 'services-tools' as const, title: 'MCP tools, most used first', columns: ['Tool', 'Calls', 'Before', 'Failed'], cols: [{ width: '50%', wrap: 'word' as const }, undefined, undefined, { wrap: 'normal' as const }], source: 'MCP tool catalog · mcp_tool_calls (by tool and harness) and mcp_tool_failure_ratio · before: two windows less this one · under each name: last call, median time, bytes read, who called it, what it is for' }
   const rs = rows(c, 'mcp_tool_calls')
   const catalog = c.src.mcpTools?.ok ? c.src.mcpTools.data.tools : null
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: `calls not read: ${rs.title ?? rs.text}` }
@@ -454,7 +455,11 @@ function actionsBlock(c: Ctx): Block {
     ? 'Uses: records in the window, whatever the outcome (agent_actions_by_action); most used first.'
     : notHere(c, 'agent_actions_by_action') ? `Uses per action: not read here — ${NOT_READ_HERE_WHY}.` : `Uses per action: ${NOT_MEASURED_TEXT} — ${MISSING.perAction}.`]
   if (c.spec.domain && !known) notes.unshift('No action belongs to the domain the address names; every action is listed.')
-  return { ...base, ...(uses ? { columns: [...base.columns, 'Uses'] } : {}), title: known ? `Platform actions · ${c.spec.domain}` : base.title, rows: out, notes, ...(out.length ? {} : { empty: 'the catalog lists no action' }) }
+  // The id and what it does take the room; how and owner are one word each, shown whole (a domain never folds inside a
+  // word). With a Uses column the id gives up room: at 50% the domain was cut to "delive…" (390px, design review 12-04).
+  const word = { role: 'text', wrap: 'keep', clip: 'all' } as const
+  const cols = uses ? [{ width: '38%', wrap: 'word', clip: 'all' } as const, { ...word, width: '12%' }, word, { width: '15%', wrap: 'keep', clip: 'all' } as const] : [{ width: '50%', wrap: 'word', clip: 'all' } as const, word, word]
+  return { ...base, cols, ...(uses ? { columns: [...base.columns, 'Uses'] } : {}), title: known ? `Platform actions · ${c.spec.domain}` : base.title, rows: out, notes, ...(out.length ? {} : { empty: 'the catalog lists no action' }) }
 }
 
 /** How an action is done at its catalog tier: B runs at once, C becomes a card, D a card only the Owner approves. */
@@ -466,7 +471,7 @@ export function howOf(tier: string): Cell {
 }
 
 function canBlock(c: Ctx): Block {
-  const base = { id: 'services-can' as const, columns: ['Action', 'How', 'Owner'], source: 'action catalog (GET /api/v1/actions): resting tier and owning domain' }
+  const base = { id: 'services-can' as const, columns: ['Action', 'How', 'Owner'], cols: [{ width: '50%', wrap: 'word', clip: 'all' } as const, { role: 'text', wrap: 'keep', clip: 'all' } as const, { role: 'text', wrap: 'keep', clip: 'all' } as const], source: 'action catalog (GET /api/v1/actions): resting tier and owning domain' }
   if (!c.src.actions?.ok) return { ...base, title: 'What a line can do', rows: [], empty: `catalog not read: ${failed(c.src.actions) ?? 'not read'}` }
   const all = c.src.actions.data
   const domains = new Set(all.map(a => a.domain).filter((d): d is string => !!d))
@@ -532,7 +537,7 @@ export function shortSession(id: string): string {
 }
 
 function currentBlock(c: Ctx): Block {
-  const base = { id: 'services-current' as const, title: 'Have the services reached every line', columns: ['Line or session', 'Harness', 'Behind', 'Calls', 'Lacks'], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main · lacks: each session\'s reported hooks and skills (GET /api/v1/agent/sessions/manifests) against main\'s (GET /api/v1/catalog/services-manifest)' }
+  const base = { id: 'services-current' as const, title: 'Have the services reached every line', columns: ['Line or session', 'Harness', 'Behind', 'Calls', 'Lacks'], cols: [{ width: '44%' }, { role: 'text' as const }], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main · lacks: each session\'s reported hooks and skills (GET /api/v1/agent/sessions/manifests) against main\'s (GET /api/v1/catalog/services-manifest)' }
   const o = c.src.mcpOverview
   if (!o?.ok) return { ...base, rows: [], empty: `not read: ${failed(o) ?? 'not read'}` }
   const s = o.data.sessions
@@ -624,7 +629,7 @@ function linesBlock(c: Ctx): Block {
 
 function gapsBlock(c: Ctx): Block {
   return {
-    id: 'services-gaps', title: 'What agents wanted and did not find', columns: ['Signal', 'Count'],
+    id: 'services-gaps', title: 'What agents wanted and did not find', columns: ['Signal', 'Count'], cols: [{ width: '70%' }, { role: 'text' }],
     rows: [
       [{ text: 'Searched for a capability, found none' }, missesCell(c)],
       [{ text: 'Asked the station how to do something' }, notMeasured(MISSING.askedStation)],

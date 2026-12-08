@@ -100,6 +100,8 @@ function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec, sources?: Brief
   const rs = rowsOf(ev, 'ci_failures').filter(r => inScope(r.labels?.pipeline, spec)).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
   return {
     id, title: 'Where CI fails', columns: ['Pipeline', 'Failed step', 'Runs', 'Before'], source: src,
+    // "PIPELINE" holds its heading at 26%; the step takes 43% and folds a long test name inside a word only when it must.
+    cols: [{ width: '26%' }, { width: '43%', role: 'wrap', wrap: 'word' }],
     rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: stepName(r.labels?.failed_task), ...(r.labels?.failed_task?.startsWith('reason:') ? { title: r.labels.failed_task } : {}) }, valueText(r), prevText(r)]),
     ...(rs.length ? {} : { empty: none('no failed CI run in the window') }),
   }
@@ -116,7 +118,7 @@ const SUB_IN_TEXT = 24
  */
 function highlightsBlock(ev: Evaluation, spec: BriefSpec, src?: BriefSources): Block {
   const g = ciGlance(ev, spec, src?.ciTargets)
-  const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Change', 'Target'], source: `evaluation readings, each against the window before; targets: the CI line's standards (GET /api/v1/agentrt/ledger/lines/${CI_LINE})` }
+  const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Change', 'Target'], cols: [{ width: '52%', wrap: 'word' as const }], source: `evaluation readings, each against the window before; targets: the CI line's standards (GET /api/v1/agentrt/ledger/lines/${CI_LINE})` }
   const rows: Block['rows'] = g.measures.map(m => [
     { text: m.label, sub: m.where },
     m.text == null ? { text: NOT_MEASURED, tone: 'muted' as const, ...(m.why ? { title: m.why } : {}) } : { text: m.text },

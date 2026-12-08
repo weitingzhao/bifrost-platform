@@ -178,9 +178,19 @@ export type Block = {
   /** Its summary form, when the block works one out from its own reads (the station's blocks, and the services
    *  blocks the station's page shows as cards). */
   card?: CardSummary
+  /** How each table column is drawn, in column order (widget contract: the block says it; the frame's stylesheet names
+   *  no block). Left out: the first column is the entity, the rest numbers. */
+  cols?: (ColSpec | undefined)[]
   /** Selected line-plan sections, shared by its text face and section-note placement. */
   sections?: { id: PlanSectionId; rows: Cell[][]; lead?: string; notes: string[]; agentNotes?: BriefNote[] }[]
 }
+
+/** One table column as its block declares it. width: its share of the table (narrow: at 640px and under). role: text
+ *  takes room and folds, wrap folds inside a long word too (the first column is always the entity). wrap: word folds
+ *  inside a word only when one part is wider than the column, any anywhere, keep never inside a word (a domain whole),
+ *  normal at spaces, nowrap on one line (narrowWrap: normal at 640px and under). clip: text drops the ellipsis, all
+ *  lets the cell show whole. */
+export type ColSpec = { width?: string; narrow?: string; role?: 'text' | 'wrap'; wrap?: 'word' | 'any' | 'keep' | 'normal' | 'nowrap'; narrowWrap?: 'normal'; clip?: 'text' | 'all' }
 
 export const NOT_MEASURED = 'not measured'
 

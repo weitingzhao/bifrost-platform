@@ -308,6 +308,8 @@ const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 
 export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null, release: ReleaseRead = {}, tasks?: Read<TaskList>, part: PlanSectionId[] | null = null, round: string | null = null): Block {
   const base = {
     id: 'line-plan' as const, title: line ? `${line}: plan and progress` : 'A line\'s plan and progress', columns: ['Item', 'State', 'Blocked on', 'Due', 'Changed'],
+    // The item reads first; what it waits on is words, not a number; Work keys break at their hyphens.
+    cols: [{ width: '38%', narrow: '34%', wrap: 'word' }, { width: '20%', narrow: '22%', role: 'text', wrap: 'any', clip: 'text' }, { width: '30%', role: 'text', wrap: 'word' }, { wrap: 'nowrap' }] as Block['cols'],
     source: `the line's ledger (GET /api/v1/agentrt/ledger/lines/${line ?? '<line>'}): goal, items, Work keys, waits and decisions are the line's own words; each state is computed from the commits whose Work trailer names it (main, STG, PROD) and the audit's conclusions; cards and questions are the platform's`,
   }
   if (!line) return { ...base, rows: [], empty: 'name a line: line=<seat id>, e.g. line=3-4-verify-release-ci' }

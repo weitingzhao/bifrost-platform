@@ -87,6 +87,8 @@ export function lineAliveBlock(read: Read<AliveMap> | undefined, line: string | 
     id: 'line-alive' as const,
     title: line ? `Is ${line} working` : 'Is each line working',
     columns: ['Line', 'State', 'Mail', 'Doing'],
+    // The state reads with its signs under it; the item it is doing reads in words and wraps.
+    cols: [{ width: '22%', narrow: '26%', wrap: 'word' }, { width: '24%', narrow: '26%', role: 'text', wrap: 'word' }, undefined, { role: 'text', wrap: 'word' }] as Block['cols'],
     source: `the map's workforce (GET ${WORKFORCE_PATH}): each seat's last heartbeat, last mail read and last commit, its unread mail, and the ledger item it last wrote it is doing`,
   }
   if (!read) return { ...base, rows: [], empty: 'not read' }

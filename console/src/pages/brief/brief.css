@@ -57,28 +57,11 @@
 /* Dark: the lamp eased toward the text so it reads on the dark ground; light uses the lamp as is (a mix there goes near black). */
 .dark .brief [data-tone='down'] { color: color-mix(in srgb, var(--color-lamp-red) 60%, var(--foreground)); }
 .dark .brief [data-tone='up'] { color: color-mix(in srgb, var(--color-lamp-green) 60%, var(--foreground)); }
-/* A failed step can be a long Go test name: it folds after a "/" (stepText), inside a word only when one part is wider than the column. */
-.brief [data-block='ci-failures'] td:nth-child(2) span { overflow-wrap: break-word; }
-/* The step is the widest column; runs and before need only a few digits, but "BEFORE" needs its width (390px: cut to "BEFOI" at 52%). */
-/* 43%: at 390 the Before header ran 1px past its cell at 46% (STG walk 2026-12-04); the step column gives the room. */
-.brief [data-block='ci-failures'] th:nth-child(2), .brief [data-block='ci-failures'] td:nth-child(2) { width: 43%; }
 /* Services: a name with what it is for under it; the text a size up from the dense default so a phone reads it. */
 .brief td, .brief th { font-size: 14px; }
 .brief th { font-size: 12px; }
 .brief-cell-sub { display: block; font-size: 12px; line-height: 1.35; color: var(--muted-foreground); white-space: normal; margin-top: 1px; }
-.brief [data-block='services-tools'] td:first-child, .brief [data-block='services-actions'] td:first-child, .brief [data-block='services-can'] td:first-child { white-space: normal; overflow-wrap: break-word; }
-.brief [data-block='services-tools'] th:first-child, .brief [data-block='services-tools'] td:first-child { width: 50%; }
-/* A failure ratio not measured folds onto two lines rather than widen the table past a phone. */
-.brief [data-block='services-tools'] td:nth-child(4) { white-space: normal; }
-/* Actions: the id and what it does take the room; how and owner are one short word. */
-.brief [data-block='services-can'] th:first-child, .brief [data-block='services-can'] td:first-child,
-.brief [data-block='services-actions'] th:first-child, .brief [data-block='services-actions'] td:first-child { width: 50%; }
-/* Only the id may fold inside a word; a domain or owner folds at a space or not at all (approva|ls on a phone). */
-.brief [data-block='services-can'] td, .brief [data-block='services-actions'] td { white-space: normal; overflow-wrap: normal; word-break: keep-all; }
-.brief [data-block='services-can'] td:first-child, .brief [data-block='services-actions'] td:first-child { overflow-wrap: break-word; word-break: normal; }
 .brief-lead { font-size: 13px; margin: 0 0 6px; color: var(--foreground); }
-/* Sessions: the id needs its room before the harness. */
-.brief [data-block='services-current'] th:first-child, .brief [data-block='services-current'] td:first-child { width: 44%; }
 
 .brief-text { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; margin: 0; }
 
@@ -89,21 +72,6 @@
    so long heads ran into each other (8-5-ci-brief 2026-12-07, 1280px, ci-rhythm: "COMMIT MAIN→PROD P50" over "NOT ON PROD YET"). */
 .brief [data-sr-table] > thead > tr > th { white-space: normal; }
 .brief th { padding-inline-end: 8px; }
-.brief [data-block='services-gaps'] th:first-child, .brief [data-block='services-gaps'] td:first-child { width: 70%; }
-.brief [data-block='services'] th:first-child, .brief [data-block='services'] td:first-child { width: 25%; }
-/* "PIPELINE" is wider than the pipeline names under it: its column holds the heading (390px, the heading touched the step's). */
-.brief [data-block='ci-failures'] th:first-child, .brief [data-block='ci-failures'] td:first-child { width: 26%; }
-/* With a Uses column the action's id gives up room: at 50% the domain was cut to "delive…" (390px, design review 2026-12-04). */
-.brief [data-block='services-actions'] table:has(th:nth-child(4)) th:first-child,
-.brief [data-block='services-actions'] table:has(th:nth-child(4)) td:first-child { width: 38%; }
-/* The tier is one letter and uses a few digits; the rest goes to the domain ("coordination" whole). */
-.brief [data-block='services-actions'] table:has(th:nth-child(4)) th:nth-child(2) { width: 12%; }
-.brief [data-block='services-actions'] table:has(th:nth-child(4)) th:nth-child(4) { width: 15%; }
-/* A domain or owner is one word: it shows whole rather than end in an ellipsis. */
-.brief [data-block='services-can'] td, .brief [data-block='services-actions'] td { text-overflow: clip; overflow: visible; }
-/* What stands out: the place (a pipeline and a step, what got worse under it) takes the room; the numbers need a few characters. */
-.brief [data-block='ci-highlights'] th:first-child, .brief [data-block='ci-highlights'] td:first-child { width: 52%; }
-.brief [data-block='ci-highlights'] td:first-child span { overflow-wrap: break-word; }
 /* view=trend: one bar per day across the cell; view=share: the row's part as a bar behind its percentage. */
 .brief-trend { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .brief-trend:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -134,36 +102,8 @@
 .brief-note-window { margin: 0 0 4px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--foreground); }
 .brief-note-text { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground); }
 .brief-note-caveat { margin: 6px 0 0; font-size: 12px; color: var(--muted-foreground); }
-/* line-plan: the item reads first; what it waits on is words, not a number; Work keys break at their hyphens. */
-.brief [data-block='line-plan'] th:nth-child(1), .brief [data-block='line-plan'] td:nth-child(1) { width: 38%; }
-.brief [data-block='line-plan'] th:nth-child(2), .brief [data-block='line-plan'] td:nth-child(2) { width: 20%; }
-.brief [data-block='line-plan'] th:nth-child(3), .brief [data-block='line-plan'] td:nth-child(3) { width: 30%; }
-.brief [data-block='line-plan'] td:nth-child(-n+3) { white-space: normal; overflow-wrap: break-word; }
-.brief [data-block='line-plan'] td:nth-child(2) { text-overflow: clip; overflow-wrap: anywhere; }
-.brief [data-block='line-plan'] td:nth-child(4) { white-space: nowrap; }
-@media (max-width: 640px) {
-  .brief [data-block='line-plan'] th:nth-child(1), .brief [data-block='line-plan'] td:nth-child(1) { width: 34%; }
-  .brief [data-block='line-plan'] th:nth-child(2), .brief [data-block='line-plan'] td:nth-child(2) { width: 22%; }
-}
 
-/* needs-owner: what is asked reads first and wraps; who asked is a seat id; the times stay on one line. */
-.brief [data-block='needs-owner'] th:nth-child(1), .brief [data-block='needs-owner'] td:nth-child(1) { width: 44%; }
-.brief [data-block='needs-owner'] th:nth-child(2), .brief [data-block='needs-owner'] td:nth-child(2) { width: 22%; }
-.brief [data-block='needs-owner'] td:nth-child(-n+2) { white-space: normal; overflow-wrap: anywhere; }
-.brief [data-block='needs-owner'] td:nth-child(n+3), .brief [data-block='needs-owner'] td:nth-child(n+3) .brief-cell-sub { white-space: nowrap; }
-@media (max-width: 640px) {
-  .brief [data-block='needs-owner'] th:nth-child(1), .brief [data-block='needs-owner'] td:nth-child(1) { width: 40%; }
-  .brief [data-block='needs-owner'] td:nth-child(n+3), .brief [data-block='needs-owner'] td:nth-child(n+3) .brief-cell-sub { white-space: normal; text-overflow: clip; overflow: visible; }
-}
 
-/* line-alive: the state reads with its signs under it; the item it is doing reads in words and wraps. */
-.brief [data-block='line-alive'] th:nth-child(1), .brief [data-block='line-alive'] td:nth-child(1) { width: 22%; }
-.brief [data-block='line-alive'] th:nth-child(2), .brief [data-block='line-alive'] td:nth-child(2) { width: 24%; }
-.brief [data-block='line-alive'] td:nth-child(1), .brief [data-block='line-alive'] td:nth-child(2), .brief [data-block='line-alive'] td:nth-child(4) { white-space: normal; overflow-wrap: break-word; }
-@media (max-width: 640px) {
-  .brief [data-block='line-alive'] th:nth-child(1), .brief [data-block='line-alive'] td:nth-child(1) { width: 26%; }
-  .brief [data-block='line-alive'] th:nth-child(2), .brief [data-block='line-alive'] td:nth-child(2) { width: 26%; }
-}
 /* Plan blocks (line-plan, lines-plan): the progress-page standard's sections, the same for every line. */
 .brief .plan { --plan-ok: var(--color-lamp-green); --plan-pending: var(--color-info); --plan-boundary: var(--color-lamp-yellow); --plan-warn: var(--color-lamp-red); --plan-unknown: var(--color-lamp-gray); }
 .brief .plan [data-state='ok'] { --c: var(--plan-ok); }
@@ -689,3 +629,18 @@ a.brief-lobby-tile:hover { border-color: color-mix(in srgb, var(--foreground) 35
 .brief-asks.brief-serves .brief-ask { display: inline; }
 .brief-serves [data-muted] { color: var(--muted-foreground); cursor: help; }
 .brief-serves [data-outcome=short] b { color: var(--color-warning); }
+
+/* Table columns as their block declares them (Block.cols): width, folding and clipping by data attribute, so no rule
+ * here names a block (widget contract B). The block's builder says why each column is drawn so. */
+.brief [data-w] { width: var(--cw); }
+.brief td[data-wrap] { white-space: normal; }
+.brief td[data-wrap=word], .brief td[data-wrap=word] span { overflow-wrap: break-word; }
+.brief td[data-wrap=any] { overflow-wrap: anywhere; }
+.brief td[data-wrap=keep] { overflow-wrap: normal; word-break: keep-all; }
+.brief td[data-wrap=nowrap], .brief td[data-wrap=nowrap] .brief-cell-sub { white-space: nowrap; }
+.brief td[data-clip] { text-overflow: clip; }
+.brief td[data-clip=all] { overflow: visible; }
+@media (max-width: 640px) {
+  .brief [data-wn] { width: var(--cwn); }
+  .brief td[data-wrap-n=normal], .brief td[data-wrap-n=normal] .brief-cell-sub { white-space: normal; text-overflow: clip; overflow: visible; }
+}

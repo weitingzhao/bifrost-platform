@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { fetchReleaseWindow } from '@/domains/delivery/api/delivery'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
@@ -118,16 +118,24 @@ function CellText({ block, index, cell }: { block: BlockId; index: number; cell:
   )
 }
 
-/** Which columns are text, not numbers: names and descriptions fold, numbers sit right. */
-function colOf(block: BlockId, i: number, column?: string): 'entity' | 'num' | 'text' | 'wrap' {
+/** Which columns are text, not numbers: names and descriptions fold, numbers sit right; the block says which (cols). */
+export function colOf(block: Block, i: number, column?: string): 'entity' | 'num' | 'text' | 'wrap' {
   if (i === 0) return 'entity'
   // The other views' drawn columns (bars, a share bar) take the room the way text does.
   if (column === 'By day' || column === 'Share') return 'text'
-  if (block === 'ci-failures' && i === 1) return 'wrap'
-  if ((block === 'services-actions' && (i === 1 || i === 2)) || (block === 'services-can' && i >= 1) || block === 'services-gaps' || (block === 'services-current' && i === 1) || (block === 'services-reach' && i === 1) || (block === 'line-plan' && (i === 1 || i === 2)) || (block === 'needs-owner' && i <= 1) || (block === 'line-alive' && i !== 2)) return 'text'
-  return 'num'
+  return block.cols?.[i]?.role ?? 'num'
 }
 
+/** A column's width and folding as data attributes the stylesheet reads, so no rule names a block (widget contract B). */
+export function colAttrs(block: Block, i: number): { style?: CSSProperties } & { [k: `data-${string}`]: string | undefined } {
+  const c = block.cols?.[i]
+  if (!c) return {}
+  return {
+    ...(c.width ? { 'data-w': '' } : {}), ...(c.narrow ? { 'data-wn': '' } : {}),
+    ...(c.wrap ? { 'data-wrap': c.wrap } : {}), ...(c.narrowWrap ? { 'data-wrap-n': c.narrowWrap } : {}), ...(c.clip ? { 'data-clip': c.clip } : {}),
+    ...(c.width || c.narrow ? { style: { ...(c.width ? { '--cw': c.width } : {}), ...(c.narrow ? { '--cwn': c.narrow } : {}) } as CSSProperties } : {}),
+  }
+}
 
 function BlockView({ block, days, named = true, fullHead }: { block: Block; days: number; /** false: the page head already says its name. */ named?: boolean; /** A plan block's full form head, above the plan's sections (they then draw no head of their own). */ fullHead?: ReactNode }) {
   return (
@@ -148,14 +156,14 @@ function BlockView({ block, days, named = true, fullHead }: { block: Block; days
         <DenseDataTable standard scrollX={false} stickyHeader={false}>
           <DenseTableHeader>
             <DenseTableHeadRow>
-              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block.id, i, c)}>{c}{i === 1 && block.axis ? <span className="brief-cell-sub brief-axis">{block.axis}</span> : null}</DenseTableHead>)}
+              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block, i, c)} {...colAttrs(block, i)}>{c}{i === 1 && block.axis ? <span className="brief-cell-sub brief-axis">{block.axis}</span> : null}</DenseTableHead>)}
             </DenseTableHeadRow>
           </DenseTableHeader>
           <DenseTableBody>
             {block.rows.map((row, r) => (
               <DenseTableRow key={r}>
                 {row.map((cell, i) => (
-                  <DenseTableCell key={i} col={colOf(block.id, i, block.columns[i])} {...(cell.title ? { title: cell.title } : {})} {...(cell.span ? { colSpan: cell.span } : {})}>
+                  <DenseTableCell key={i} col={colOf(block, i, block.columns[i])} {...colAttrs(block, i)} {...(cell.title ? { title: cell.title } : {})} {...(cell.span ? { colSpan: cell.span } : {})}>
                     <CellText block={block.id} index={i} cell={cell} />
                   </DenseTableCell>
                 ))}

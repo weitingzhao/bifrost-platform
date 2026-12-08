@@ -98,6 +98,8 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
     id: 'needs-owner' as const,
     title: line ? `What waits on the Owner from ${line}` : 'What waits on the Owner',
     columns: ['What', 'Asked by', 'Waiting', 'Until'],
+    // What is asked reads first and wraps; who asked is a seat id; the times stay on one line (they fold on a phone).
+    cols: [{ width: '44%', narrow: '40%', role: 'text', wrap: 'any' }, { width: '22%', role: 'text', wrap: 'any' }, { wrap: 'nowrap', narrowWrap: 'normal', clip: 'all' }, { wrap: 'nowrap', narrowWrap: 'normal', clip: 'all' }] as Block['cols'],
     source: `requests awaiting a decision (GET ${REQUESTS_PATH}: pending, not expired, drills left out) and open questions (GET ${QUESTIONS_PATH}); who asked from the requester's thread against the roster (GET /api/v1/catalog/seats)`,
   }
   const seatOf = seats?.ok ? new Map(seats.data.filter(e => e.thread).map(e => [session(e.thread), e])) : null
