@@ -128,7 +128,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     capabilities: needs(b, 'line-capabilities') || b.some(id => CONCLUSION_FORMAT.includes(id)),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
-    stationAsks: needs(b, 'station-conclusion', 'station-desk'),
+    stationAsks: needs(b, 'station-conclusion', 'station-desk', 'station-lines'),
     compute: needs(b, 'compute-conclusion'),
     map: needs(b, 'map-conclusion'),
     mapStatus: needs(b, ...MAP_BLOCKS),

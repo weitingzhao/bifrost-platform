@@ -2260,9 +2260,10 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
+        "/api/v1/agentrt/letters/asks",
+        "/api/v1/readings/evaluation?name=capability_misses",
         "/api/v1/readings/evaluation?name=line_guard_blocks",
-        "/api/v1/readings/evaluation?name=line_wall_blocks",
-        "/api/v1/readings/evaluation?name=capability_misses"
+        "/api/v1/readings/evaluation?name=line_wall_blocks"
       ],
       "params": {
         "days": 7

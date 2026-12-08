@@ -135,14 +135,18 @@ describe('the station page', () => {
     expect(card.say).toBe('ui most: 9 refused, 39 walls')
     expect(card.notMeasured).toContain('walls of no seat: 922 of 970')
     const [t] = buildBlocks(parseBriefHash('#brief?b=station-lines&line=11-station'), src)
+    // This fixture's asks come from a server without by_from: that column is not measured, with why.
     expect(t.rows.map(r => r.map(x => x.text))).toEqual([
-      ['ui', '9', '39', 'ci_strict', 'not measured'],
-      ['station', '22', '0', '–', 'not measured'],
-      ['coordination', '11', '9', 'ci_strict', 'not measured'],
-      ['no seat', '4', '922', '–', '–'],
+      ['ui', '9', '39', 'ci_strict', 'not measured', 'not measured'],
+      ['station', '22', '0', '–', 'not measured', 'not measured'],
+      ['coordination', '11', '9', 'ci_strict', 'not measured', 'not measured'],
+      ['no seat', '4', '922', '–', '–', '–'],
     ])
+    const asks = { ok: true as const, data: { to: 'roster:11-station', since: ago(7 * 1440), asked: 7, by_from: { ui: 4, plan: 2, unknown: 1 }, answered: 6, unanswered: 1, reply_median_seconds: 600, open_oldest_seconds: 3600 } }
+    const [withAsks] = buildBlocks(parseBriefHash('#brief?b=station-lines&line=11-station'), { ...src, stationAsks: asks })
+    expect(withAsks.rows.map(r => [r[0].text, r[5].text])).toEqual([['ui', '4'], ['station', '0'], ['coordination', '0'], ['plan', '2'], ['no seat', '1']])
     expect(t.notes?.join(' ')).toContain('922 of 970 sit no seat; the sessions of 560 commits were not read in time')
-    expect(t.notes?.join(' ')).toContain('misses are recorded from 2026-12-08T06:00:00Z')
+    expect(t.notes?.join(' ')).toContain('misses are recorded from Dec 8, 00:00 CT')
   })
 
   it('law text says not measured until its reading comes, and counts it when it does', () => {

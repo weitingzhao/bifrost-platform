@@ -29,7 +29,9 @@ export type HandedTask = {
 /** One session's task letters (GET /api/v1/agentrt/tasks?for=…). As a line's read (readLineTasks), for is the seat's
  *  session and tasks are those of the seat and its sub-lines together, once each. */
 /** The asks one seat was sent and how it answered them, a week back at most (GET /agentrt/letters/asks; counts, no text). */
-export type StationAsks = { to: string; since: string; asked: number; by_kind?: Record<string, number>; answered: number; unanswered: number; reply_median_seconds: number | null; open_oldest_seconds: number | null }
+/** by_from: asks per sending line (the roster domain of the sender's thread; owner, unknown), summing to asked; absent
+ *  from an older server (8-2, a6863d2c). */
+export type StationAsks = { to: string; since: string; asked: number; by_kind?: Record<string, number>; by_from?: Record<string, number>; answered: number; unanswered: number; reply_median_seconds: number | null; open_oldest_seconds: number | null }
 
 export type TaskList = {
   for: string

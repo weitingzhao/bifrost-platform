@@ -77,6 +77,8 @@ const DESK_COLUMNS = ['queued', 'claimed', 'delivered', 'accepted', 'returned', 
 const DESK_MARK: Record<(typeof DESK_COLUMNS)[number], Mark> = { queued: 'todo', claimed: 'doing', delivered: 'waiting', accepted: 'done', returned: 'idle', closed: 'grey-2' }
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
+/** A reading's note says its times in UTC; the page says Chicago time. */
+const ctNote = (note: string) => note.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g, t => `${CT_TIME.format(new Date(t))} CT`)
 // hourCycle h23, not hour12 false: some ICU builds (CI's node) then print midnight as 24:00 (ci-platform-qzwhb, 12-07).
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const bare = (t: string) => t.replace(/^thread:/, '')
@@ -219,18 +221,23 @@ function perLine(c: StationCtx, name: string): PerLine {
   const note = rs.find(r => r.note)?.note
   return { by, top, total, unseated, ...(note ? { note } : {}) }
 }
-type Lines = { refused: PerLine; walls: PerLine; misses: PerLine; misses_note?: string; rows: { line: string; refused: number | null; walls: number | null; top?: string; misses: number | null; sum: number }[] }
+type Lines = { refused: PerLine; walls: PerLine; misses: PerLine; misses_note?: string; asks: Map<string, number> | null; asksReason: string; rows: { line: string; refused: number | null; walls: number | null; top?: string; misses: number | null; asked: number | null; sum: number }[] }
 function linesOf(c: StationCtx): Lines {
   const refused = perLine(c, 'line_guard_blocks'), walls = perLine(c, 'line_wall_blocks'), misses = perLine(c, 'capability_misses')
   const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
-  const missesNote = misses ? undefined : ev ? rowsOf(ev, 'capability_misses').find(r => r.note)?.note : undefined
-  const names = new Set([...(refused?.by.keys() ?? []), ...(walls?.by.keys() ?? []), ...(misses?.by.keys() ?? [])])
+  const rawNote = misses ? undefined : ev ? rowsOf(ev, 'capability_misses').find(r => r.note)?.note : undefined
+  const missesNote = rawNote ? ctNote(rawNote) : undefined
+  // Asks to the station by sending line (letters/asks by_from): who leans on the station, beside who was stopped.
+  const a = c.src.stationAsks
+  const asks = a?.ok && a.data.by_from ? new Map(Object.entries(a.data.by_from).filter(([l]) => l !== 'unknown')) : null
+  const asksReason = !a ? 'asks not read' : !a.ok ? `asks not read: ${a.reason}` : a.data.by_from ? '' : 'this server counts asks without by_from'
+  const names = new Set([...(refused?.by.keys() ?? []), ...(walls?.by.keys() ?? []), ...(misses?.by.keys() ?? []), ...(asks?.keys() ?? [])])
   const at = (p: PerLine, l: string) => (p ? p.by.get(l) ?? 0 : null)
   const rows = [...names].map(line => {
     const r = at(refused, line), w = at(walls, line), m = at(misses, line)
-    return { line, refused: r, walls: w, ...(walls?.top.get(line) ? { top: walls.top.get(line)! } : {}), misses: m, sum: (r ?? 0) + (w ?? 0) + (m ?? 0) }
+    return { line, refused: r, walls: w, ...(walls?.top.get(line) ? { top: walls.top.get(line)! } : {}), misses: m, asked: asks ? asks.get(line) ?? 0 : null, sum: (r ?? 0) + (w ?? 0) + (m ?? 0) }
   }).sort((a, b) => b.sum - a.sum || a.line.localeCompare(b.line))
-  return { refused, walls, misses, ...(missesNote ? { misses_note: missesNote } : {}), rows }
+  return { refused, walls, misses, ...(missesNote ? { misses_note: missesNote } : {}), asks, asksReason, rows }
 }
 
 // ---- the tables (full forms) ----
@@ -290,15 +297,17 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
   }
   if (id === 'station-lines') {
     const L = linesOf(c)
-    const base = { id, title: NAME.get(id) ?? id, columns: ['Line', 'Refused', 'Walls', 'Wall hit most', 'Searches found nothing'], source: 'line_guard_blocks, line_wall_blocks, capability_misses by labels.line (the roster domain of the session); no_seat said apart, an upper bound' }
+    const base = { id, title: NAME.get(id) ?? id, columns: ['Line', 'Refused', 'Walls', 'Wall hit most', 'Searches found nothing', 'Asked the station'], source: 'line_guard_blocks, line_wall_blocks, capability_misses by labels.line (the roster domain of the session); asks to the station by sender line (GET /api/v1/agentrt/letters/asks, by_from); no_seat and unknown said apart, an upper bound' }
     const cell = (p: PerLine, n: number | null, why: string): Cell => (p && n != null ? { text: String(n) } : notMeasured(why))
-    const rows: Cell[][] = L.rows.map(r => [{ text: r.line }, cell(L.refused, r.refused, 'line_guard_blocks not read'), cell(L.walls, r.walls, 'line_wall_blocks not read'), r.top ? { text: r.top } : muted('–'), cell(L.misses, r.misses, L.misses_note ?? 'capability_misses not read')])
-    const unseated = [L.refused?.unseated, L.walls?.unseated, L.misses?.unseated]
-    if (unseated.some(n => n)) rows.push([muted('no seat', 'sessions the roster seats nowhere: an upper bound, not a line'), ...unseated.map(n => (n == null ? muted('–') : { text: String(n) })).slice(0, 2), muted('–'), unseated[2] == null ? muted('–') : { text: String(unseated[2]) }])
+    const asked = (n: number | null): Cell => (L.asks && n != null ? { text: String(n) } : notMeasured(L.asksReason))
+    const rows: Cell[][] = L.rows.map(r => [{ text: r.line }, cell(L.refused, r.refused, 'line_guard_blocks not read'), cell(L.walls, r.walls, 'line_wall_blocks not read'), r.top ? { text: r.top } : muted('–'), cell(L.misses, r.misses, L.misses_note ?? 'capability_misses not read'), asked(r.asked)])
+    const unknownAsks = c.src.stationAsks?.ok ? c.src.stationAsks.data.by_from?.unknown : undefined
+    const unseated = [L.refused?.unseated, L.walls?.unseated, L.misses?.unseated, unknownAsks]
+    const num = (n: number | null | undefined): Cell => (n == null ? muted('–') : { text: String(n) })
+    if (unseated.some(n => n)) rows.push([muted('no seat', 'sessions the roster seats nowhere: an upper bound, not a line'), num(unseated[0]), num(unseated[1]), muted('–'), num(unseated[2]), num(unseated[3])])
     const notes = [
       L.walls ? `Walls: ${L.walls.unseated} of ${L.walls.total} sit no seat${L.walls.note ? `; ${L.walls.note}` : ''}.` : null,
       L.refused?.note ? `Refused: ${L.refused.note}.` : null,
-      L.misses ? null : `Searches found nothing: ${L.misses_note ?? 'capability_misses not read'}.`,
     ].filter((x): x is string => !!x)
     return { ...base, rows, notes, ...(rows.length ? {} : { empty: 'no per-line reading was read' }) }
   }
@@ -515,7 +524,7 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     const rest = b.rows.slice(1).filter(r => r[1]?.text === 'not measured').map(r => `${r[0].text.toLowerCase()}: ${r[1]?.title ?? r[1]?.text ?? ''}`)
     if (!m || m.total == null) {
       // The reading's note names its start in UTC; the page says Chicago time.
-      const note = m?.note?.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g, t => `${CT_TIME.format(new Date(t))} CT`)
+      const note = m?.note ? ctNote(m.note) : undefined
       const why = [`searched for a capability, found none: ${note ?? MISSING.notFound}`, ...rest]
       return base(id, c, { size: 's', scope: `every agent · ${spec.days} d`, name: "Agents' misses", main: { value: 'not measured', unit: '' }, say: note ?? 'no record yet of what agents looked for and did not find', state: 'unmeasured', notMeasured: why })
     }
