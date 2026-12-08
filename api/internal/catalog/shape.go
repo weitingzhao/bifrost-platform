@@ -3,6 +3,7 @@ package catalog
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // Shape is each domain's size and cohesion, and the map line's judgement of
@@ -46,6 +47,28 @@ type DomainShape struct {
 	// was judged on.
 	Verdict string `json:"verdict"`
 	Why     string `json:"why"`
+	// BySeat groups its packages by the line_slices seat that holds them
+	// (the longest slice path or building path over the package); seat ""
+	// is what no slice holds: the domain's own core. ByBuilding groups them by
+	// building, "" for the packages under none. Both only for a domain with
+	// buildings or slices (the chief of staff's ask, m_01M9BPJCZB: how big is
+	// the base once the parts other lines hold are taken out).
+	BySeat     []ShapePart `json:"by_seat,omitempty"`
+	ByBuilding []ShapePart `json:"by_building,omitempty"`
+}
+
+// ShapePart is one group of a domain's packages. ImportsIn are production
+// imports inside the group, ImportsOut to another group of the same domain or
+// to another domain above the base; Cohesion is in/(in+out).
+type ShapePart struct {
+	ID          string   `json:"id"`
+	Packages    int      `json:"packages"`
+	DomainShare float64  `json:"domain_share"`
+	RepoShare   float64  `json:"repo_share"`
+	ImportsIn   int      `json:"imports_in"`
+	ImportsOut  int      `json:"imports_out"`
+	ImportsBase int      `json:"imports_base"`
+	Cohesion    *float64 `json:"cohesion"`
 }
 
 // Thresholds of the shape verdicts; changing them changes the map line's
@@ -74,7 +97,7 @@ var shapeRules = []string{
 
 // domainShapes builds Shape from the package graph, the contracts and the
 // workloads per domain (nil: not read).
-func domainShapes(domains []contractDomain, uses *Uses, workloads map[string]int) *Shape {
+func domainShapes(domains []contractDomain, uses *Uses, workloads map[string]int, slices []CapSlice) *Shape {
 	sh := &Shape{Rules: shapeRules, Domains: []DomainShape{}}
 	if uses == nil {
 		sh.Why = "the scan kept no package graph for the table's repository"
@@ -124,6 +147,7 @@ func domainShapes(domains []contractDomain, uses *Uses, workloads map[string]int
 			s.Cohesion = &c
 		}
 		s.Verdict, s.Why = shapeVerdict(d, s)
+		s.BySeat, s.ByBuilding = shapeParts(d, uses, domainOf, slices, sh.Packages)
 		sh.Domains = append(sh.Domains, s)
 	}
 	sort.SliceStable(sh.Domains, func(i, j int) bool { return sh.Domains[i].Packages > sh.Domains[j].Packages })
@@ -150,4 +174,110 @@ func shapeVerdict(d contractDomain, s DomainShape) (string, string) {
 		why += fmt.Sprintf(", cohesion %.2f (%d in, %d out)", *s.Cohesion, s.ImportsIn, s.ImportsOut)
 	}
 	return "ok", why
+}
+
+// longestPrefix is the key whose path prefix (a directory, or the path
+// itself) is the longest over dir; "" when none.
+func longestPrefix(dir string, prefixes map[string]string) string {
+	best, key := -1, ""
+	for p, k := range prefixes {
+		if (dir == p || strings.HasPrefix(dir, p+"/")) && len(p) > best {
+			best, key = len(p), k
+		}
+	}
+	return key
+}
+
+// shapeParts groups one domain's packages by slice seat and by building.
+func shapeParts(d contractDomain, uses *Uses, domainOf map[string]string, slices []CapSlice, repoPkgs int) ([]ShapePart, []ShapePart) {
+	building := map[string]string{} // path prefix -> building id
+	for _, b := range d.Buildings {
+		for _, p := range b.Paths {
+			building[p] = b.ID
+		}
+	}
+	seatAt := map[string]string{} // path prefix -> seat
+	for _, sl := range slices {
+		if sl.Domain != d.ID {
+			continue
+		}
+		for _, p := range sl.Paths {
+			seatAt[p] = sl.Seat
+		}
+		for _, bid := range sl.Buildings {
+			for _, b := range d.Buildings {
+				if b.ID == bid {
+					for _, p := range b.Paths {
+						if _, ok := seatAt[p]; !ok {
+							seatAt[p] = sl.Seat
+						}
+					}
+				}
+			}
+		}
+	}
+	if len(building) == 0 && len(seatAt) == 0 {
+		return nil, nil
+	}
+	group := func(of func(string) string) []ShapePart {
+		parts := map[string]*ShapePart{}
+		at := map[string]string{}
+		total := 0
+		for _, p := range uses.Packages {
+			if domainOf[p.Dir] != d.ID {
+				continue
+			}
+			g := of(p.Dir)
+			at[p.Dir] = g
+			if parts[g] == nil {
+				parts[g] = &ShapePart{ID: g}
+			}
+			parts[g].Packages++
+			total++
+		}
+		for _, p := range uses.Packages {
+			g, ok := at[p.Dir]
+			if !ok {
+				continue
+			}
+			for _, q := range p.Imports {
+				to := domainOf[q]
+				switch {
+				case to == "" || q == p.Dir:
+				case to == d.ID && at[q] == g:
+					parts[g].ImportsIn++
+				case to == d.ID:
+					parts[g].ImportsOut++
+				case to == uses.Base:
+					parts[g].ImportsBase++
+				default:
+					parts[g].ImportsOut++
+				}
+			}
+		}
+		out := []ShapePart{}
+		for _, sp := range parts {
+			if total > 0 {
+				sp.DomainShare = float64(sp.Packages) / float64(total)
+			}
+			if repoPkgs > 0 {
+				sp.RepoShare = float64(sp.Packages) / float64(repoPkgs)
+			}
+			if t := sp.ImportsIn + sp.ImportsOut; t > 0 {
+				c := float64(sp.ImportsIn) / float64(t)
+				sp.Cohesion = &c
+			}
+			out = append(out, *sp)
+		}
+		sort.Slice(out, func(i, j int) bool {
+			if out[i].Packages != out[j].Packages {
+				return out[i].Packages > out[j].Packages
+			}
+			return out[i].ID < out[j].ID
+		})
+		return out
+	}
+	bySeat := group(func(dir string) string { return longestPrefix(dir, seatAt) })
+	byBuilding := group(func(dir string) string { return longestPrefix(dir, building) })
+	return bySeat, byBuilding
 }

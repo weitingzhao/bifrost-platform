@@ -282,7 +282,13 @@ type contractDomain struct {
 	Tier int    `json:"tier"`
 	// NoSeat says why no agent seat sits the domain by decision (the
 	// Owner's domain); the domain check does not ask it a seat.
-	NoSeat    string `json:"no_seat"`
+	NoSeat string `json:"no_seat"`
+	// Buildings are the domain's named parts, each a list of path prefixes
+	// (the shape groups its packages by them).
+	Buildings []struct {
+		ID    string   `json:"id"`
+		Paths []string `json:"paths"`
+	} `json:"buildings"`
 	Contracts struct {
 		RequestResponse []struct {
 			Method string `json:"method"`
@@ -355,7 +361,11 @@ func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 			st.References, st.ToBase = references(edges, domains, uses)
 		}
 	}
-	st.Shape = domainShapes(domains, uses, s.workloadsByDomain(in))
+	var slices []CapSlice
+	if len(k.LineSlices) > 0 {
+		_ = json.Unmarshal(k.LineSlices, &slices)
+	}
+	st.Shape = domainShapes(domains, uses, s.workloadsByDomain(in), slices)
 	st.Checks = []ClassCheck{s.nodeCheck(ctx, in.ClusterNodes), s.seatCheck(domains), s.mcpToolCheck(domains), s.ruleCheck(ctx, in.RuleGroups), eventCheck(ctx, in.EventTypes)}
 	st.Checks = append(st.Checks, s.placeChecks(ctx, in.Namespaces)...)
 	st.Checks = append(st.Checks, s.releaseTargetCheck(), s.releaseRuleCheck(ctx, in.Pipelines), s.tradeDomainCheck(ctx, in.TradeRoutes), s.actionCheck(in.Actions), s.domainCheck(domains), s.repositoryCheck(domains))

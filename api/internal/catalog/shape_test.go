@@ -35,7 +35,7 @@ func TestDomainShapesCountSizeCohesionAndJudge(t *testing.T) {
 		{Dir: "x1", Domain: "tiny"},
 		{Dir: "m1", Domain: mixedDomain, Imports: []string{"t1"}},
 	}}
-	sh := domainShapes(domains, uses, map[string]int{"tight": 2})
+	sh := domainShapes(domains, uses, map[string]int{"tight": 2}, nil)
 	if !sh.Measured || sh.Packages != 10 || len(sh.Rules) == 0 {
 		t.Fatalf("shape head: %+v", sh)
 	}
@@ -73,7 +73,7 @@ func TestDomainShapesCountSizeCohesionAndJudge(t *testing.T) {
 			uses.Packages[i].Domain = "assembly"
 		}
 	}
-	for _, d := range domainShapes(root, uses, nil).Domains {
+	for _, d := range domainShapes(root, uses, nil, nil).Domains {
 		if d.ID == "assembly" && (d.Verdict != "ok" || d.ImportsOut != 8) {
 			t.Errorf("assembly: %+v", d)
 		}
@@ -85,11 +85,71 @@ func TestDomainShapesCountSizeCohesionAndJudge(t *testing.T) {
 	}
 
 	// control: no package graph kept, no workloads read
-	n := domainShapes(domains, nil, nil)
+	n := domainShapes(domains, nil, nil, nil)
 	if n.Measured || n.Why == "" || len(n.Domains) != 0 {
 		t.Errorf("unmeasured: %+v", n)
 	}
-	if d := domainShapes(domains, uses, nil).Domains; d[1].Workloads != nil {
+	if d := domainShapes(domains, uses, nil, nil).Domains; d[1].Workloads != nil {
 		t.Errorf("workloads not read are null, not 0: %+v", d[1])
+	}
+}
+
+// Test source: m_01M9BPJCZB (the chief of staff: how big is the base once
+// the parts other lines hold through line_slices are taken out). A slice's
+// own path wins over the building it sits in; seat "" is the domain's core.
+func TestShapePartsGroupTheBaseBySeatAndBuilding(t *testing.T) {
+	var domains []contractDomain
+	if err := json.Unmarshal([]byte(`[{"id":"base","buildings":[
+	 {"id":"bus","paths":["api/internal/bus"]},
+	 {"id":"observe","paths":["api/internal/opsagent","api/internal/telemetry"]},
+	 {"id":"map","paths":["api/internal/catalog"]}]},
+	 {"id":"other"}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	uses := &Uses{Base: "base", Packages: []GoPackage{
+		{Dir: "api/internal/bus", Domain: "base"},
+		{Dir: "api/internal/bus/gate", Domain: "base", Imports: []string{"api/internal/bus", "api/internal/catalog"}},
+		{Dir: "api/internal/opsagent", Domain: "base", Imports: []string{"api/internal/bus"}},
+		{Dir: "api/internal/telemetry", Domain: "base"},
+		{Dir: "api/internal/catalog", Domain: "base", Imports: []string{"api/internal/telemetry"}},
+		{Dir: "api/internal/actor", Domain: "base"},
+		{Dir: "api/internal/x", Domain: "other", Imports: []string{"api/internal/bus"}},
+	}}
+	slices := []CapSlice{
+		{Seat: "8-2", Domain: "base", Buildings: []string{"bus"}, Paths: []string{"api/internal/opsagent"}},
+		{Seat: "0-2", Domain: "base", Buildings: []string{"map"}},
+		{Seat: "9-9", Domain: "other", Paths: []string{"api/internal/x"}},
+	}
+	sh := domainShapes(domains, uses, nil, slices)
+	var base DomainShape
+	for _, d := range sh.Domains {
+		if d.ID == "base" {
+			base = d
+		}
+	}
+	seat := map[string]ShapePart{}
+	for _, p := range base.BySeat {
+		seat[p.ID] = p
+	}
+	if s := seat["8-2"]; s.Packages != 3 || s.ImportsIn != 2 || s.ImportsOut != 1 {
+		t.Errorf("8-2 holds bus and opsagent: %+v", s)
+	}
+	if s := seat[""]; s.Packages != 2 || s.DomainShare != 2.0/6 || s.RepoShare != 2.0/7 {
+		t.Errorf("the core is what no slice holds: %+v", s)
+	}
+	if s := seat["0-2"]; s.Packages != 1 || s.ImportsOut != 1 {
+		t.Errorf("0-2: %+v", s)
+	}
+	b := map[string]ShapePart{}
+	for _, p := range base.ByBuilding {
+		b[p.ID] = p
+	}
+	if b["bus"].Packages != 2 || b["observe"].Packages != 2 || b["map"].Packages != 1 || b[""].Packages != 1 {
+		t.Errorf("by building: %+v", base.ByBuilding)
+	}
+	for _, d := range sh.Domains {
+		if d.ID == "other" && (d.BySeat == nil || d.ByBuilding == nil || d.BySeat[0].ID != "9-9") {
+			t.Errorf("a domain with slices but no buildings: %+v", d)
+		}
 	}
 }
