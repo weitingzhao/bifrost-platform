@@ -1,0 +1,19 @@
+[
+  "ci-flow /api/v1/delivery/released",
+  "ci-flow /api/v1/delivery/unreleased",
+  "plan-happening /api/v1/lineage",
+  "plan-happening /api/v1/agentrt/tasks",
+  "plan-happening /api/v1/catalog/workforce",
+  "plan-idle /api/v1/agentrt/team-idle",
+  "plan-handed-out /api/v1/agentrt/tasks",
+  "plan-items /api/v1/agentrt/tasks",
+  "plan-push-today /api/v1/agentrt/tasks",
+  "plan-verifying /api/v1/agentrt/ledger/debt",
+  "plan-verifying /api/v1/lineage",
+  "plan-verifying /api/v1/catalog/workforce",
+  "plan-verifying /api/v1/agentrt/tasks",
+  "plan-unanswered /api/v1/agentrt/tasks",
+  "plan-unanswered /api/v1/agentrt/letters",
+  "services-reach /api/v1/delivery/unreleased",
+  "ci-stuck /api/v1/delivery/unreleased"
+]

@@ -53,6 +53,7 @@
       "shows": "ledger.line",
       "blocks": [
         "plan-goal",
+        "plan-goals",
         "plan-rounds",
         "plan-note",
         "plan-conclusion",
@@ -64,6 +65,7 @@
         "plan-items",
         "plan-push-today",
         "plan-verifying",
+        "plan-verify",
         "plan-depends",
         "plan-candidates",
         "plan-handed-out",
@@ -1205,7 +1207,7 @@
       "owner": "station",
       "line": "11-station",
       "reads": [
-        "/api/v1/agent/sessions/manifests"
+        "/api/v1/agent/hosts/hooks"
       ],
       "params": {
         "days": 7
@@ -2233,7 +2235,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/readings/evaluation",
-        "/api/v1/artifacts?kind=brief"
+        "/api/v1/agentrt/artifacts"
       ],
       "summary": {
         "main": "steps whose failed runs rose",
@@ -2242,7 +2244,7 @@
         "exceptions": "the top three, each with the CI line's note on it or that it has not said why",
         "reads": [
           "/api/v1/readings/evaluation",
-          "/api/v1/artifacts?kind=brief"
+          "/api/v1/agentrt/artifacts"
         ],
         "chart": "none",
         "size": "m"
@@ -2296,7 +2298,7 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
-        "/api/v1/approvals/requests",
+        "/api/v1/approvals",
         "/api/v1/questions",
         "/api/v1/catalog/seats"
       ],
@@ -2306,7 +2308,7 @@
         "state": "watch with any",
         "exceptions": "the three oldest",
         "reads": [
-          "/api/v1/approvals/requests",
+          "/api/v1/approvals",
           "/api/v1/questions",
           "/api/v1/catalog/seats"
         ],
