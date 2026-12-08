@@ -214,6 +214,9 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 	delivered, deliveredAt := true, (*time.Time)(nil)
 	// A part not read leaves the item not read, not undelivered.
 	unread := own && st.Unread
+	// A part read delivered with its commits not all read leaves the
+	// parent's counts short too (State.CountsUnread).
+	countsUnread := own && (st.Unread || st.CountsUnread)
 	var undelivered []string
 	if own && st.Delivery != nil {
 		if !st.Delivery.Delivered {
@@ -243,6 +246,7 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		s := rt.state(ctx, v.Entry, commits)
 		parted = true
 		unread = unread || s.Unread
+		countsUnread = countsUnread || s.Unread || s.CountsUnread
 		switch {
 		case s.Delivery == nil || !s.Delivery.Delivered:
 			delivered = false
@@ -273,6 +277,7 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 	if st.Delivery != nil && !st.Delivery.Delivered && unread {
 		st.Unread = true
 	}
+	st.CountsUnread = !st.Unread && countsUnread
 	if len(parts) == 0 {
 		st.Status, st.Reason = StateUnknown, "unmeasured: every item that delivers it was dropped"
 		return

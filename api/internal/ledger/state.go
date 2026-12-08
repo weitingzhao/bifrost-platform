@@ -189,6 +189,14 @@ type State struct {
 	// platform release a line read 0 done for a minute and a past round
 	// read "0 of 11 done when it closed").
 	Unread bool `json:"unread,omitempty"`
+	// CountsUnread is set when the item reads delivered by the delivery the
+	// platform recorded (or by its parts) while its commits were not all read
+	// on this page: its delivery stands, but its status and Progress are not
+	// this read's, so a rollup's commits_done and items_done fall short for
+	// it. PROD 2026-12-08: 10-cockpit's commits_done read 567 to 622 across
+	// release snapshots while a direct read gave 647, items_unread 0
+	// (3-4-verify-release-ci's release.drift probe).
+	CountsUnread bool `json:"counts_unread,omitempty"`
 	// ShippedAt is when the item's last commit went live (on PROD, applied,
 	// or on main with no release step), computed once all of them are; nil
 	// until then.

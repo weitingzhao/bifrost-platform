@@ -165,3 +165,50 @@ func TestATextOnlyRewriteKeepsTheRecordedDelivery(t *testing.T) {
 		t.Fatalf("a text-only rewrite dropped the row: %+v unread %v", st.Delivery, st.Unread)
 	}
 }
+
+// Origin: PROD 2026-12-08 (3-4-verify-release-ci's release.drift probe):
+// 10-cockpit's commits_done read 569, 620, 622, 569, 567, 602, 567 across
+// release snapshots while a direct read gave 647 and items_unread 0: items
+// read delivered by their recorded delivery while their commits were not
+// all read counted short. Such an item says counts_unread and its rollup
+// counts it; a fully read item does not (negative control).
+func TestARecordStandingInSaysItsCountsAreNotRead(t *testing.T) {
+	t.Parallel()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	rt := Routes{Host: recHost{db: pool}, Evidence: Evidence{Now: func() time.Time { return now }}}
+	item := Entry{ID: "l/I5", Line: "l", Kind: KindItem, Work: []string{"W"}}
+	v1 := Version{Entry: item, At: now.Add(-5 * time.Hour)}
+	live := Commit{Repo: "p", SHA: "a", At: now.Add(-4 * time.Hour), Work: []string{"W"}, Landed: true, ProdAt: now.Add(-3 * time.Hour)}
+	page := func(why string) context.Context {
+		ctx := withPageMemo(context.WithValue(context.Background(), commitsUnreadKey{}, &why))
+		pageVersions(ctx, map[string][]Version{item.ID: {v1}})
+		return ctx
+	}
+	st := rt.state(page(""), item, []Commit{live})
+	if st.Unread || st.CountsUnread || !st.Delivery.Delivered {
+		t.Fatalf("all read: %+v counts_unread %v", st.Delivery, st.CountsUnread)
+	}
+	r := newRollup()
+	r.add(ItemView{State: st})
+	if r.ItemsCountsUnread != 0 || r.CommitsDone != 1 {
+		t.Fatalf("all read rollup: %+v", r)
+	}
+	// The lineage not read: the record stands in, the counts say so.
+	st = rt.state(page("lineage building"), item, nil)
+	if st.Unread || !st.CountsUnread || !st.Delivery.Delivered {
+		t.Fatalf("record stands in: %+v unread %v counts_unread %v", st.Delivery, st.Unread, st.CountsUnread)
+	}
+	// A commit whose PROD is not read: delivered by the live one, counts short.
+	unread := Commit{Repo: "p", SHA: "b", At: now.Add(-2 * time.Hour), Work: []string{"W"}, Landed: true, ReachUnknown: true}
+	st = rt.state(page(""), item, []Commit{live, unread})
+	if st.Unread || !st.CountsUnread || !st.Delivery.Delivered {
+		t.Fatalf("partly read: %+v unread %v counts_unread %v", st.Delivery, st.Unread, st.CountsUnread)
+	}
+	r = newRollup()
+	r.add(ItemView{State: st})
+	if r.ItemsCountsUnread != 1 || r.ItemsUnread != 0 {
+		t.Fatalf("partly read rollup: %+v", r)
+	}
+}

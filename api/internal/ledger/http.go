@@ -366,6 +366,12 @@ type Rollup struct {
 	// (State.Unread): counted in neither done nor open, and while any is,
 	// PercentDone is nil.
 	ItemsUnread int `json:"items_unread"`
+	// ItemsCountsUnread are the items read delivered while their commits
+	// were not all read (State.CountsUnread): counted as their status says,
+	// so commits_done and items_done may fall short of what a full read
+	// gives while this is above 0. A reader comparing counts over time (the
+	// release drift probe) skips such a read.
+	ItemsCountsUnread int `json:"items_counts_unread"`
 	// ItemsShippedVerifying are the delivered items whose Verification.State
 	// is verifying: a reading of a standard they cite is short, before its
 	// verify_due. ItemsVerifyOverdue are those whose Verification.State is
@@ -437,6 +443,7 @@ func (r *Rollup) merge(o Rollup) {
 	r.ItemsNotStarted += o.ItemsNotStarted
 	r.ItemsTotal += o.ItemsTotal
 	r.ItemsUnread += o.ItemsUnread
+	r.ItemsCountsUnread += o.ItemsCountsUnread
 	r.ItemsShippedVerifying += o.ItemsShippedVerifying
 	r.ItemsVerifyOverdue += o.ItemsVerifyOverdue
 	r.ItemsDelivered += o.ItemsDelivered
@@ -476,6 +483,8 @@ func (r *Rollup) add(iv ItemView) {
 	case iv.Unread:
 		r.ItemsUnread++
 		return
+	case iv.CountsUnread:
+		r.ItemsCountsUnread++
 	}
 	switch iv.Status {
 	case StateOK:
@@ -625,7 +634,7 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 		// The delivery the platform recorded under this version stands in
 		// (deliveryrecord.go): the item is read, its status waits.
 		if d, ok := rt.recordedFor(ctx, e.ID); ok && e.Kind == KindItem && e.Dropped == "" && !e.away() {
-			st.Delivery, st.Unread = d, false
+			st.Delivery, st.Unread, st.CountsUnread = d, false, true
 		}
 		return st
 	}
@@ -643,7 +652,7 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 			st.Unread = true
 			// Recorded delivered under this version: it stays delivered.
 			if rd, ok := rt.recordedFor(ctx, e.ID); ok && rd.Delivered {
-				st.Delivery, st.Unread = rd, false
+				st.Delivery, st.Unread, st.CountsUnread = rd, false, true
 			}
 		} else if d != nil && len(unread) == 0 && (d.Delivered || d.Stages == nil || d.Stages.Unread == 0) && len(e.DeliveredBy) == 0 {
 			// An item delivered by others is recorded once follow has
@@ -672,8 +681,13 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 	}
 	if stepUnread && e.Kind == KindItem && e.Dropped == "" && !e.away() {
 		if rd, ok := rt.recordedFor(ctx, e.ID); ok && rd.Delivered {
-			st.Delivery, st.Unread = rd, false
+			st.Delivery, st.Unread, st.CountsUnread = rd, false, true
 		}
+	}
+	// Read, with some commits not: delivered (by its live commits or the
+	// record) or done, but their part of the counts is not this read's.
+	if !st.Unread && (stepUnread || st.Delivery != nil && st.Delivery.Stages != nil && st.Delivery.Stages.Unread > 0) {
+		st.CountsUnread = true
 	}
 	return st
 }

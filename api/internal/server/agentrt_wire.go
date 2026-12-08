@@ -912,7 +912,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 					}
 					out := make(map[string]verificationassembly.PostReleaseLineDone, len(rs))
 					for l, r := range rs {
-						out[l] = verificationassembly.PostReleaseLineDone{CommitsDone: r.CommitsDone, ItemsDone: r.ItemsDone, ItemsDelivered: r.ItemsDelivered, Unread: r.ItemsUnread > 0, WrittenAt: written[l]}
+						out[l] = verificationassembly.PostReleaseLineDone{CommitsDone: r.CommitsDone, ItemsDone: r.ItemsDone, ItemsDelivered: r.ItemsDelivered, Unread: r.ItemsUnread > 0 || r.ItemsCountsUnread > 0, WrittenAt: written[l]}
 					}
 					return out, nil
 				},
