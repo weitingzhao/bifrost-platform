@@ -189,6 +189,8 @@ async function main() {
       ...SUPPORTED_FOCUS.map((f) => ({ name: `bifrost-${f}`, focus: f, role: 'slice', tools: [...(focusAllowList(f) ?? [])].sort() })),
       { name: 'bifrost-prometheus', focus: 'prometheus', role: 'bridge', tools: bridgeNames(registerPrometheusBridge) },
       { name: 'bifrost-local', focus: 'local', role: 'laptop', tools: bridgeNames(registerLocalBridge) },
+      // The Owner's stdio server: skills and find_capability name approve_request / list_pending.
+      { name: 'bifrost-approve', focus: 'approve', role: 'owner', tools: bridgeNames(registerApproveBridge) },
     ]
     const dir = toolDirectory((n) => n in CONSEQUENCES)
     if (process.env.MCP_DUMP_TOOLS) writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ servers, tools: dir.map(toolStructure) }, null, 1) + '\n')

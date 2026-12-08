@@ -224,6 +224,16 @@
     "platform_mcp_health",
     "restart_dev_session"
    ]
+  },
+  {
+   "name": "bifrost-approve",
+   "focus": "approve",
+   "role": "owner",
+   "tools": [
+    "approve_request",
+    "list_pending",
+    "reject_request"
+   ]
   }
  ],
  "tools": [
@@ -250,6 +260,14 @@
    "route": "/api/v1/actuation/manifests/apply",
    "role": "operator",
    "phase": "Agent"
+  },
+  {
+   "name": "approve_request",
+   "level": "confirm",
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null
   },
   {
    "name": "ask_owner",
@@ -996,6 +1014,14 @@
    "phase": "P0"
   },
   {
+   "name": "list_pending",
+   "level": "read",
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null
+  },
+  {
    "name": "list_questions",
    "level": "read",
    "method": "GET",
@@ -1174,6 +1200,14 @@
   {
    "name": "register_external_work",
    "level": "routine",
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null
+  },
+  {
+   "name": "reject_request",
+   "level": "confirm",
    "method": null,
    "route": null,
    "role": null,

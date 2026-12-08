@@ -74,7 +74,7 @@ export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {
   search_artifacts: 'read', wait_for_event: 'read', wait_for_messages: 'read', wait_for_pipeline_run: 'read',
   wait_for_shippable: 'read', whoami: 'read',
   get_agent_threads: 'read', get_events: 'read', get_seat_card: 'read', get_team_idle: 'read', get_workforce: 'read',
-  list_tasks: 'read',
+  list_tasks: 'read', list_pending: 'read',
   ack_messages: 'routine', hold_release_window: 'routine', release_release_window: 'routine',
   maintain_law_text: 'routine', mark_regression_fixed: 'routine', put_artifact: 'routine',
   record_external_work_event: 'routine', record_owner_issues: 'routine', record_privilege_use: 'routine',
@@ -84,6 +84,8 @@ export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {
   // judge_law_text writes: meaning_changed on the law in force reverts it (a text_revert version).
   judge_law_text: 'routine', put_brief_note: 'routine',
   request_stop: 'confirm',
+  // bifrost-approve, the Owner's stdio server: each call is his decision on a card.
+  approve_request: 'confirm', reject_request: 'confirm',
 }
 
 /** A tool's level: its registration's, else the table's. */
