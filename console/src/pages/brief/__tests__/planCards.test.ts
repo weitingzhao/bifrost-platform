@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { linePlanBlock, type LedgerEntry, type LedgerLine } from '../lineBlocks'
 import { briefHash, parseBriefHash } from '../briefSpec'
+import { briefPlan } from '../briefText'
 import { briefCards, fullAddress, planAddress } from '../briefCards'
 import { CardGrid } from '../cards/Cards'
 import { cardText, sizeOf } from '../cards/cardTypes'
@@ -100,6 +101,11 @@ describe('plan cards', () => {
     const c = planCards(v as typeof v0, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
     expect(c.say).toBe('R6 has no closing standards: it closes when its items are delivered')
     expect(c.state).toBe('unmeasured')
+  })
+  // The Board asks plan-conclusion as a card, not a block: its Interface line still needs the map read (12-08: it read
+  // "Interface: not read" on every Board because only blocks switched the capabilities read on).
+  it('reads the map\'s capabilities on the Board, where plan-conclusion is a card', () => {
+    expect(briefPlan(parseBriefHash('#brief?preset=plan&line=8-4-cadence')).capabilities).toBe(true)
   })
   it('counts the whole line by the rollup\'s delivery in two parts', () => {
     const saved = ledger.rollup

@@ -128,7 +128,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
     lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
-    capabilities: needs(b, 'line-capabilities') || b.some(id => CONCLUSION_FORMAT.includes(id)),
+    // A conclusion asked as a card (preset=plan puts plan-conclusion in cards, not blocks) or a full form reads it too.
+    capabilities: needs(b, 'line-capabilities') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk', 'station-lines'),

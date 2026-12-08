@@ -468,6 +468,8 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         ...conditions.filter(c => c.deferredTo).map(c => `${c.id} goes to ${c.deferredTo!.slice(c.deferredTo!.lastIndexOf('/') + 1)}`),
       ],
       owed: cl.expectedClose || past ? [] : ['round.expected_close'],
+      // Conclusion format v1: a number the ledger does not serve reads unmeasured, not clear.
+      ...(counted && !L?.unread ? {} : { state: 'unmeasured' as const }),
       chart: null,
       // The colour key of its groups beside the number (BOARD_RULES), on PROD counted from the rollup's rows as listed.
       ...(byBoard ? { legend: boardChart(boardGroups).legend, keyFirst: true } : {}),
@@ -521,6 +523,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         : lineDl ? { value: `${Math.round(lineDl.pct!)}%`, unit: 'delivered' } : { value: '–', unit: 'delivered: not measured' },
       say: reading ? 'delivery being read after a release' : lineDl ? `${lineDl.n} of ${lineDl.of} delivered · ${lineDl.left.length} not delivered` : 'delivery not served by the ledger',
       side: lineDl && !reading ? [`${lineDl.n} of ${lineDl.of} items delivered`] : [],
+      ...(lineDl && !reading ? {} : { state: 'unmeasured' as const }),
       // The undelivered as one link to the list with their titles, no ids here (I42 rule, ui-design m_01M973NHT5).
       ...(lineDl?.left.length && !reading ? { link: { text: `${lineDl.left.length} not delivered ›`, href: href('plan-conclusion'), title: "the ledger's left_ids, each with its title: the folded Not delivered rows" } } : {}),
       chart: lineDl ? { kind: 'segments', tall: true, parts: [

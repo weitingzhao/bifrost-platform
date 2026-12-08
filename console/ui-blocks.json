@@ -852,8 +852,8 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=plan-conclusion&line=<line>",
-      "owner": "ui",
-      "line": "10-cockpit",
+      "owner": "coordination",
+      "line": "8-4-cadence",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -862,6 +862,7 @@
         "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/approvals",
+        "/api/v1/catalog/capabilities",
         "/api/v1/catalog/seats",
         "/api/v1/catalog/workforce",
         "/api/v1/delivery/release-window",
@@ -876,7 +877,7 @@
       "summary": {
         "main": "items on PROD of the round's, with the share (a line with no round: share of items done)",
         "say": "the standards not met yet and the items that move them",
-        "state": "clear, or watch with exceptions",
+        "state": "clear; watch with exceptions; unmeasured while the ledger serves no delivered count or is still reading",
         "exceptions": "none on the card: the six groups link to Items",
         "reads": [
           "/api/v1/agentrt/ledger/lines/<line>",
@@ -1904,6 +1905,7 @@
         "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/approvals",
         "/api/v1/bus/guard-hints",
+        "/api/v1/catalog/capabilities",
         "/api/v1/catalog/seats",
         "/api/v1/catalog/workforce",
         "/api/v1/delivery/release-window",
