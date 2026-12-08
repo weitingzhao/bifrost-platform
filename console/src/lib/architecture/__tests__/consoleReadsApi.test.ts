@@ -64,7 +64,10 @@ describe('the files under api/ the Console tests read are the ones CI knows of',
     expect(reads.has('api/internal/approvals/types.go')).toBe(true)
     const missing = [...reads].filter(([rel]) => !list.some(entry => covers(entry, rel))).map(([rel, by]) => `${rel} (read by ${by})`)
     expect(missing).toEqual([])
-  })
+    // It reads every Console test file: in a 2-CPU console shard among a train of
+    // landings it took 20 s (ci-full-0ce43a9a06b9-20261208, 2026-12-08), past
+    // vitest's 15 s default. The time is the scan's, not what it judges.
+  }, 60_000)
 
   it('every listed path exists and is under api/', () => {
     const list = listed()
