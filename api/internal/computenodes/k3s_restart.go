@@ -37,8 +37,10 @@ const (
 	k3sRestartDirEnv  = "K3S_RESTART_SSH_DIR"
 	k3sRestartAccount = "bifrost-k3s-restart"
 	// K3sRestartRunWait bounds the wait for land and deliver runs to finish;
-	// past it the restart is refused, nothing restarted.
-	K3sRestartRunWait = 20 * time.Minute
+	// past it the restart is refused, nothing restarted. Kept short so the
+	// HTTP call (MCP, proxies) does not outlive its client: a busy cicd reads
+	// as a refusal naming the runs, and the caller calls again later.
+	K3sRestartRunWait = 2 * time.Minute
 	// k3sRestartVerify bounds the check after the restart.
 	k3sRestartVerify = 60 * time.Second
 	k3sRestartPoll   = 15 * time.Second
