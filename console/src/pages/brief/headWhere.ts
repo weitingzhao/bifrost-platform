@@ -1,6 +1,6 @@
 import type { HeadKind } from './BriefHead'
 import { UI_BLOCKS, UI_PRESETS } from './blockRegistry'
-import type { BriefSpec } from './briefSpec'
+import { briefHash, type BriefSpec } from './briefSpec'
 import { CI_LINE } from './ciGlance'
 import { CI_SECTION_TITLES, isCiPage } from './ciPage'
 
@@ -49,4 +49,10 @@ export function summaryOf(id: string, spec: BriefSpec): { name: string; href: st
 /** A brief page's place, from its address. */
 export function headWhere(spec: BriefSpec, widget: string | null = null): HeadWhere {
   return { kind: kindOf(spec, widget), line: reporterOf(spec) }
+}
+
+/** The same address drawn the other way: as=text is what an agent reads (get_brief), as=page what a person sees. Every
+ *  brief head carries the switch both ways (Widget shell line, task m_01M9A7DXAD, Owner 12-08). */
+export function viewHref(spec: BriefSpec, as: 'page' | 'text'): string {
+  return briefHash({ ...spec, as })
 }

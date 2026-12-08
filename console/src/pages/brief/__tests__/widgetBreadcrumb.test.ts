@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { briefHash, parseBriefHash } from '../briefSpec'
-import { kindOf, reporterOf } from '../headWhere'
+import { kindOf, reporterOf, viewHref } from '../headWhere'
 import { briefCards } from '../briefCards'
 import { UI_PRESETS } from '../blockRegistry'
 import type { CardSummary } from '../cards/cardTypes'
@@ -37,5 +37,18 @@ describe('widget breadcrumb and block scope', () => {
     const card = { id: 'map-off-map', title: 'Off the map', href: '#brief?b=map-off-map' } as unknown as CardSummary
     const out = briefCards(s, [{ id: 'map-off-map', card } as never], Date.now())
     expect(out?.cards.find(c => c.id === 'map-off-map')?.href).toBe('#brief?b=map-off-map&from=map')
+  })
+})
+
+// 2026-12-08, task m_01M9A7DXAD (Widget shell line, Owner 12-08): as=text had no way in from a widget's head and no
+// way back from the text.
+describe('page and text views of one address', () => {
+  it('goes to the text and back to the same view', () => {
+    const page = parseBriefHash('#brief?b=line-capabilities&line=0-2-catalog')
+    const text = viewHref(page, 'text')
+    expect(text).toContain('as=text')
+    const back = parseBriefHash(viewHref(parseBriefHash(text), 'page'))
+    expect(back.as).toBe('page')
+    expect(briefHash(back)).toBe(briefHash(page))
   })
 })

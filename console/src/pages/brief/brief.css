@@ -68,6 +68,10 @@
 .brief-cell-sub { display: block; font-size: 12px; line-height: 1.35; color: var(--muted-foreground); white-space: normal; margin-top: 1px; }
 .brief-lead { font-size: 13px; margin: 0 0 6px; color: var(--foreground); }
 
+/* page ⇄ text: the same address for a person or an agent (task m_01M9A7DXAD). */
+.brief-as { font-size: 11.5px; font-weight: 600; color: var(--color-info); text-decoration: none; padding: 1px 7px; border-radius: 8px; border: 1px solid var(--table-rule); }
+.brief-as:hover { text-decoration: underline; }
+.brief-as-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 11.5px; color: var(--muted-foreground); }
 .brief-text { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; margin: 0; }
 
 /* A phone: every brief cell and heading may fold at a space, so a narrow column grows down rather than over its

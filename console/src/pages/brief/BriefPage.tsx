@@ -25,7 +25,7 @@ import { type Block, type BriefSources, type Cell, type Evaluation, type Read, b
 import { type BlockId, type BriefSpec, type CardId, briefHash, briefViewHeader, opensInPlace, parseBriefHash, toggleOpen } from './briefSpec'
 import type { CardOpening } from './cards/Cards'
 import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
-import { headWhere } from './headWhere'
+import { headWhere, viewHref } from './headWhere'
 import { useBriefHead } from './useBriefHead'
 import { CI_LINE } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
@@ -283,6 +283,8 @@ export function BriefPage() {
   if (spec.as === 'text')
     return (
       <main className="brief" data-testid="brief">
+        {/* The agent's text keeps a way back to the page it was drawn from (task m_01M9A7DXAD). */}
+        <p className="brief-as-head" data-testid="brief-as-head"><a className="brief-as" href={viewHref(spec, 'page')} title="The same view drawn for a person">page</a><span>what an agent reads at this address</span></p>
         {built ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, built, sub, denied, noteList, headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined))}</pre> : <pre className="brief-text">reading the system…</pre>}
       </main>
     )
@@ -294,7 +296,7 @@ export function BriefPage() {
     const part = spec.ciPart?.length === 1
     return (
       <main className="brief" data-testid="brief" data-ci="">
-        <BriefHead title="CI" of={headOf}
+        <BriefHead title="CI" of={headOf} text={viewHref(spec, 'text')}
           window={sub.replace(/^Read [^·]+ · /, '')} read={ev.dataUpdatedAt || null} tags={part ? undefined : [{ label: 'system', title: "The system's numbers" }]}
           scope={part ? null : <span className="ci-days"><SegmentControl value={String(spec.days)} onChange={v => { window.location.hash = briefHash({ ...spec, days: Number(v) }) }} options={DAY_CHOICES.map(d => ({ value: String(d), label: d === 1 ? '1 day' : `${d} days` }))} ariaLabel="Days in the window" /></span>}
           notes={headNotes} onRefresh={() => { void client.invalidateQueries({ queryKey: ['brief'] }) }} />
@@ -333,6 +335,7 @@ export function BriefPage() {
         <BriefHead
           title={head?.title ?? 'Brief'}
           of={headOf}
+          text={viewHref(spec, 'text')}
           // A widget alone keeps its scope, ask and source under its own head (FullHead): not twice.
           scope={alone ? null : planView && (planCardsValue || spec.full.length) ? (planCardsValue?.cards.some(c => c.id === 'plan-conclusion') ? null : <PlanScope spec={spec} view={planView} />) : spec.preset === 'verify' ? <AuditScope spec={spec} lines={(ledgerLines?.ok ? ledgerLines.data.lines : []).map(l => l.id)} /> : null}
           jumps={head?.jumps}

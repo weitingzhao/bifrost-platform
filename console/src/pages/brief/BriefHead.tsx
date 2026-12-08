@@ -30,8 +30,10 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, of, summary, scope, jumps, window, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves }: {
+export function BriefHead({ title, of, summary, scope, jumps, window, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text }: {
   title: string
+  /** The address as=text: the same view as an agent reads it, one click from the page (viewHref). */
+  text?: string | null
   /** Who and where, from useBriefHead and nowhere else (CI line m_01M98KGSTB): the level chip (lobby › summary › page › widget);
    *  a line's seat as the roster names it, its id, domain and whether it is awake; the seat's duty card (GET
    *  /catalog/seat), a badge that opens it; the agent sitting it as its harness reported it (GET /agent/threads); the
@@ -95,6 +97,7 @@ export function BriefHead({ title, of, summary, scope, jumps, window, read, writ
         <HeadClock written={written ?? null} read={read ?? null} every={every ?? null} onRefresh={onRefresh} />
         {/* The source tags count the blocks by who wrote them; a board's summary strip already marks the line's own
             words (dashed), so the board leaves them out (Owner 12-07: what do 5 system and 1 line mean). */}
+        {text ? <a className="brief-as" href={text} title="The same view as an agent reads it (get_brief, as=text)">text</a> : null}
         {summary?.length ? null : tags?.map(t => <span key={t.label} className="brief-tag" {...(t.line ? { 'data-line': '' } : {})} title={t.title}>{t.label}</span>)}
         {/* Who is signed in, and the way in: a brief page has no Console shell, so signing in took a trip to the home
             page (Owner 12-06). The Console's own menu, so the token, role and sign-out are the shell's. */}
