@@ -1,12 +1,14 @@
 // 2026-12-07, task m_01M99M6ZPK (widget standard final, bifrost-ui 9ee8e6e docs/VISUAL-LANGUAGE.md, Widgets; the MCP
 // line's review m_01M99J160F): contract 1, every block declares its families with S among them; contract 2, no
 // stylesheet rule under pages/brief picks one widget. Rules already there sit in widgetCssBaseline.json, which may only
-// shrink: a rule fixed must leave it, a new one fails.
+// shrink: a rule fixed must leave it, a new one fails. Contracts 6 and 7, every family a block declares opens by
+// b=<id>@<family>: those not drawn yet are listed in NOT_OPEN_YET, which may only shrink.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { UI_BLOCKS, WIDGET_FAMILIES, type RegisteredBlock } from '../blockRegistry'
+import { parseBriefHash } from '../briefSpec'
 import BASELINE from './widgetCssBaseline.json'
 
 /** What is wrong with a block's families, or null: declared, known, S among them, no repeats. */
@@ -19,6 +21,19 @@ export function familiesFault(b: Pick<RegisteredBlock, 'id' | 'families'>): stri
   if (!f.includes('S')) return `${b.id}: no S`
   return null
 }
+
+/** The addresses that open a block alone in each family it declares (contract 6 and 7): b=<id>@<family>, with a line
+ *  for a block its registry url opens with one. */
+export function familyAddresses(b: Pick<RegisteredBlock, 'id' | 'families' | 'url' | 'params'>): { family: string; address: string }[] {
+  const line = /[?&]line=/.test(b.url) || b.params?.line === 'required' ? '&line=10-cockpit' : ''
+  return b.families.map(f => ({ family: f, address: `#brief?b=${b.id}@${f}${line}` }))
+}
+
+// The families a block declares that its address does not open yet, each counted ignored: the six CI sections and the
+// three plan sections drawn inside a page (opened as that page with part=) have no S face (ui-console 8710a5331). Their
+// S faces are the CI line's (8-5-ci-brief) and the plan line's (10-cockpit) to draw. May only shrink: a face drawn
+// must leave the list (the test says "opens now"), a new one fails.
+const NOT_OPEN_YET = ['ci-glance@S', 'ci-worse@S', 'ci-pipelines@S', 'ci-trend@S', 'ci-flow@S', 'ci-failed-steps@S', 'plan-goal@S', 'plan-candidates@S', 'plan-changed@S']
 
 const BRIEF = fileURLToPath(new URL('..', import.meta.url))
 
@@ -74,6 +89,20 @@ const FILES = stylesheets(BRIEF).sort().map(p => ({ path: relative(BRIEF, p), cs
 describe('widget contract', () => {
   it('every block declares its families, S among them', () => {
     expect(UI_BLOCKS.map(familiesFault).filter(Boolean)).toEqual([])
+  })
+
+  // 2026-12-07, the widget shell line's check after the widget frame (d08d5a175): a declared family is a promise that
+  // b=<id>@<family> draws the block in it; one the address counts ignored is a family declared and not drawn.
+  it('every family a block declares opens by its address, but the ones not open yet', () => {
+    const notOpen = UI_BLOCKS.filter(b => b.kind === 'block').flatMap(b => familyAddresses(b).filter(a => parseBriefHash(a.address).ignored > 0).map(a => `${b.id}@${a.family}`))
+    expect(notOpen.filter(x => !NOT_OPEN_YET.includes(x)), 'declared and not drawn: draw it, or take the family out').toEqual([])
+    expect(NOT_OPEN_YET.filter(x => !notOpen.includes(x)), 'opens now: take it out of NOT_OPEN_YET').toEqual([])
+  })
+
+  it('the address of a family opens one block in it, a line given where the block needs one', () => {
+    expect(familyAddresses({ id: 'line-plan', families: ['S', 'XL'], url: '#brief?b=line-plan&line=<line>' })).toEqual([
+      { family: 'S', address: '#brief?b=line-plan@S&line=10-cockpit' }, { family: 'XL', address: '#brief?b=line-plan@XL&line=10-cockpit' }])
+    expect(parseBriefHash('#brief?b=plan-changed@S').ignored).toBe(1)
   })
 
   it('a block without families, with an unknown family or without S fails', () => {

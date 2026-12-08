@@ -97,7 +97,8 @@ defineBlocks('compute-queue')
 
 - 你的块：喂一份假读数，断言 `Block` 的行和 `card` 的四格。
 - 跑 `cd console && npx vitest run src/pages/brief`，以下几个会自动替你查：
-  - `widgetContract.test.ts`：每块有 `families` 且含 S；样式表里没有只给一张卡的规则；
+  - `widgetContract.test.ts`：每块有 `families` 且含 S；声明的每一档都能用 `b=<id>@<档>` 打开（打不开的记在
+    `NOT_OPEN_YET`，只许减）；样式表里没有只给一张卡的规则；
   - `blockRegistry.test.ts`：`defineBlocks` 的 id 和登记对得上；
   - `briefSourcesPlan.test.ts`：登记里的每个地址，文本版都读了它标记的源。
   - `registryReads.test.ts`：`reads` 由代码生成，不手写。块单独打开时文本版请求的每条路径（evaluation 按
