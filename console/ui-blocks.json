@@ -3321,6 +3321,29 @@
   ],
   "presets": [
     {
+      "id": "sdk",
+      "name": "SDK",
+      "answers": "What the SDK gives every line (widgets, skills, hooks, MCP tools): how many of each, how much each is used, and which keep the standard, one card per block",
+      "ask": [
+        "SDK 怎么样",
+        "系统里有多少个 widget",
+        "skill 和钩子用得怎么样",
+        "MCP 工具有多少"
+      ],
+      "url": "#brief?preset=sdk&line=sdk-widget-shell",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "blocks": [
+        "widget-inventory",
+        "services-skills",
+        "services-hooks",
+        "services-tools",
+        "map-agent-services",
+        "services-current"
+      ],
+      "plain": "S"
+    },
+    {
       "id": "plan",
       "name": "Board",
       "answers": "What to push today to deliver the round: what of it is on PROD with its timeline, who to push, what waits on you; what is owed opens from the verify link; the other plan blocks stay registered and open on their own",
@@ -3461,7 +3484,6 @@
       "line": "10-cockpit",
       "blocks": [
         "line-capabilities",
-        "widget-inventory",
         "map-off-map",
         "map-checks",
         "map-domains",
