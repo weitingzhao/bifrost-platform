@@ -1196,7 +1196,7 @@ func partlyUnfixed(d LineDetail, delivered map[string]bool) []string {
 	return out
 }
 
-// HandleLines is GET /ledger/lines.
+// HandleLines is GET /ledger/lines; ?view=heads answers Heads alone.
 func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	r = rt.withReadingWait(r)
 	latest, all, commits, err := rt.load(r.Context())
@@ -1206,6 +1206,11 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	}
 	names := lines(latest)
 	details := rt.details(r.Context(), names, latest, all, commits)
+	// ?view=heads: a row per line, its goal and scorecard counts (LineHead).
+	if r.URL.Query().Get("view") == "heads" {
+		rt.Host.JSON(w, http.StatusOK, headsOf(names, details))
+		return
+	}
 	debt := rt.readDebt(r.Context())
 	out := []LineView{}
 	sum := newRollup()

@@ -592,7 +592,8 @@ export function ledgerBrief(page: Record<string, unknown>, openOnly: boolean): R
 }
 
 /** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
-export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; summary?: boolean; done?: string; undelivered?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; summary?: boolean; done?: string; undelivered?: boolean; heads?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  if (input.heads && input.line) throw new Error('heads lists every line: leave line out, or use summary for one line')
   if (input.line) {
     const params = new URLSearchParams()
     // Task m_01M966KBDBQS6PRDH5QX56KYSC: what is archived or past is left out unless asked for.
@@ -610,6 +611,8 @@ export async function getLedger(input: { line?: string; archived?: boolean; open
   }
   if (input.undelivered) throw new Error('undelivered needs line (a seat id such as 3-4-verify-release-ci)')
   if (input.open_only || input.brief || input.summary) throw new Error('open_only and brief need line (a seat id such as 3-4-verify-release-ci); without line every line is already a summary')
+  // Task m_01M9BYGPVF00CAKY636A2X71RP: every line's goal and scorecard counts without the whole page.
+  if (input.heads) return note(await d.get(`${BASE}/ledger/lines?view=heads`))
   return note(await d.get(`${BASE}/ledger/lines`))
 }
 /** GET /ledger/entry?id=: one ledger entry's versions, oldest first. */
