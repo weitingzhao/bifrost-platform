@@ -149,6 +149,9 @@ func TestCapabilitiesByLine(t *testing.T) {
 	if c.OffMap.Tools.Count != 1 || c.OffMap.Tools.Names[0] != "get_hidden" || c.OffMap.Routes.Count != 1 || c.OffMap.Routes.Names[0] != "/api/v1/hidden" || c.OffMap.Files.Count != 3 {
 		t.Fatalf("off map: %+v", c.OffMap)
 	}
+	if len(c.OffMap.RouteEntries) != 1 || c.OffMap.RouteEntries[0].Route != "/api/v1/hidden" || len(c.OffMap.RouteEntries[0].Tools) != 1 {
+		t.Errorf("route entries name the tools that call the off-map route: %+v", c.OffMap.RouteEntries)
+	}
 
 	// control: calls not read are unknown, not 0; no naming section: mcp probes unknown
 	noNaming := tools

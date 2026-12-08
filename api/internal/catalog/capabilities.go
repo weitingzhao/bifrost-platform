@@ -291,7 +291,16 @@ type CapOffMap struct {
 	// domain claims it in its own contract; the map does not write it there.
 	ToolEntries []CapOffTool `json:"tool_entries"`
 	Routes      CapNames     `json:"routes"`
-	Files       CapCount     `json:"files"`
+	// RouteEntries is each off-map route with the MCP tools that call it,
+	// so the domain that answers it can be found (Map interface line, 12-08).
+	RouteEntries []CapOffRoute `json:"route_entries"`
+	Files        CapCount      `json:"files"`
+}
+
+// CapOffRoute is a route the MCP tools call that no contract names.
+type CapOffRoute struct {
+	Route string   `json:"route"`
+	Tools []string `json:"tools"`
 }
 
 type CapOffTool struct {
@@ -913,6 +922,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		c.OffMap.Tools.Note = "no scan has kept the MCP servers' tools yet"
 	}
 	c.OffMap.Routes = CapNames{Names: []string{}}
+	c.OffMap.RouteEntries = []CapOffRoute{}
 	if in.Tools != nil {
 		c.OffMap.Routes.Measured = true
 		for p := range toolRoutes {
@@ -922,6 +932,16 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		}
 		sort.Strings(c.OffMap.Routes.Names)
 		c.OffMap.Routes.Count = len(c.OffMap.Routes.Names)
+		for _, p := range c.OffMap.Routes.Names {
+			e := CapOffRoute{Route: p, Tools: []string{}}
+			for t, r := range routeOf {
+				if r == p {
+					e.Tools = append(e.Tools, t)
+				}
+			}
+			sort.Strings(e.Tools)
+			c.OffMap.RouteEntries = append(c.OffMap.RouteEntries, e)
+		}
 		c.OffMap.Routes.Note = "the routes the MCP tools call (tools.json) that no domain's request_response names"
 	} else {
 		c.OffMap.Routes.Note = "no scan has kept main's tools.json yet"
