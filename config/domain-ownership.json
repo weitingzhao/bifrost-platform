@@ -1218,7 +1218,11 @@
           {"kind": "mcp_tool", "name": "get_data_freshness", "routes": ["/api/v1/cluster/data-freshness"]},
           {"kind": "mcp_tool", "name": "market_data_doctor", "routes": ["/api/v1/plugins/market-data/api/*"]},
           {"kind": "mcp_tool", "name": "market_data_heal", "routes": ["/api/v1/plugins/market-data/api/*"]},
-          {"kind": "mcp_tool", "name": "trigger_data_clone", "routes": ["/api/v1/cluster/data-clone"]}
+          {"kind": "mcp_tool", "name": "trigger_data_clone", "routes": ["/api/v1/cluster/data-clone"]},
+          {"kind": "mcp_tool", "name": "get_trade_api"},
+          {"kind": "mcp_tool", "name": "list_trade_domains"},
+          {"kind": "mcp_tool", "name": "trade_mcp_capabilities"},
+          {"kind": "mcp_tool", "name": "trade_mcp_health"}
         ],
         "shared_storage": []
       }
@@ -1483,6 +1487,7 @@
     {"seat": "8-2-comm-desk", "domain": "coordination", "routes": ["/api/v1/agentrt/messages", "/api/v1/agentrt/letters", "/api/v1/agentrt/tasks", "/api/v1/agentrt/team-idle", "/api/v1/bus"], "source": "bifrost-trade-infra agent-config/charters/cards/8-2-comm-desk.yaml owns (mailbox, /bus/* reads); letters and tasks claimed as mailbox by 8-2 letter m_01M9A16888H2TYFTFRHDYZGSAS; team-idle (heartbeats, unread mail, doorbells) given to Bus by company-coordinator m_01M9A3WHB0R7DM4XCFYXAFAV53"},
     {"seat": "8-2-comm-desk", "domain": "coordination", "rest": true, "source": "company-coordinator m_01M9A58FQ8MK5GJ0HXS2J7HVR8: the runtime base goes to Bus; Bus moves rows to other lines with them directly"},
     {"seat": "8-3-metrics", "domain": "coordination", "paths": ["api/internal/evalreadings"], "routes": ["/api/v1/readings/evaluation", "/api/v1/readings/law-scan/places"], "source": "bifrost-trade-infra agent-config/charters/cards/8-3-metrics.yaml owns; the two readings routes moved from Bus's rest by 8-2-comm-desk m_01M9A5DFPCAJXP838RW10XQGFJ, Metrics agreed m_01M9A5D8K3"},
+    {"seat": "8-3-metrics", "domain": "payload", "paths": ["mcp/trade", "api/internal/tradeagent"], "tools": ["get_trade_api", "list_trade_domains", "trade_mcp_capabilities", "trade_mcp_health"], "source": "the payload domain stays payload; Foundation, keeping payload, lends this slice to Metrics (m_01M9A6ADBC7A1120TF2RN0W2C0) until payload has a seat of its own"},
     {"seat": "11-station", "domain": "coordination", "routes": ["/api/v1/agentrt/seats"], "source": "moved from Bus's rest by 8-2-comm-desk m_01M9A5F0JKEVAS02XG2X4TM2Y7, 11-station agreed m_01M9A5ENPX"},
     {"seat": "13-mcp", "domain": "foundation", "paths": ["mcp/platform", "mcp/unifi", "mcp/README.md"], "source": "bifrost-trade-infra agent-config/charters/cards/13-mcp.yaml owns (the routes behind each domain's tools are not its own: not_mine)"},
     {"seat": "8-5-ci-brief", "domain": "coordination", "source": "8-5-ci-brief letter m_01M9A55ARVJ073FW6NXEYEDGAJ: opens no API of its own, writes the console's ci-* blocks"},
