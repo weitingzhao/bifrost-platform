@@ -21,7 +21,12 @@ type AsksTo struct {
 	Since   time.Time `json:"since"`
 	Asked   int       `json:"asked"`
 	// ByKind counts the asks by stored kind (ask, help).
-	ByKind     map[string]int `json:"by_kind"`
+	ByKind map[string]int `json:"by_kind"`
+	// ByFrom counts the asks by the sender's line: the roster domain of the
+	// sending thread (or of the seat it sat before, by succession), owner
+	// for the Owner, unknown when the roster seats it nowhere; its values
+	// sum to Asked (letter m_01M99ZPXM3B8: who asks the station, by line).
+	ByFrom     map[string]int `json:"by_from"`
 	Answered   int            `json:"answered"`
 	Unanswered int            `json:"unanswered"`
 	// ReplyMedianSeconds is the median from an answered ask's sending to the
@@ -44,10 +49,27 @@ func (r Roster) ThreadsOf(to string) ([]string, error) {
 	return append([]string{cur}, r.Successors.Predecessors(cur)...), nil
 }
 
+// LineUnknown is the line of a sender the roster seats nowhere.
+const LineUnknown = "unknown"
+
+// LineOf is the line a letter's sender speaks for: owner for the Owner, the
+// first domain of the seat its thread sits (or sat, before a succession),
+// LineUnknown otherwise. The rule domain_edge_letters uses.
+func (r Roster) LineOf(from string) string {
+	if from == "owner" {
+		return "owner"
+	}
+	if ds := r.Seats[r.Successors.Of(from)]; len(ds) > 0 && ds[0] != "" {
+		return ds[0]
+	}
+	return LineUnknown
+}
+
 // ReadAsksTo reads the asks to threads since (at most LetterWindow back),
-// letters among the threads themselves left out.
-func ReadAsksTo(ctx context.Context, db eventlog.DB, to string, threads []string, since, now time.Time) (AsksTo, error) {
-	out := AsksTo{To: to, Threads: threads, Since: since.UTC(), ByKind: map[string]int{}}
+// letters among the threads themselves left out; lineOf names each
+// sender's line for ByFrom (nil: all unknown).
+func ReadAsksTo(ctx context.Context, db eventlog.DB, to string, threads []string, since, now time.Time, lineOf func(string) string) (AsksTo, error) {
+	out := AsksTo{To: to, Threads: threads, Since: since.UTC(), ByKind: map[string]int{}, ByFrom: map[string]int{}}
 	if since.Before(now.Add(-LetterWindow)) {
 		return out, eventlog.Invalid("since is at most a week back")
 	}
@@ -55,7 +77,8 @@ func ReadAsksTo(ctx context.Context, db eventlog.DB, to string, threads []string
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		out.Asked, out.Answered, out.Unanswered, waits, out.OpenOldestSeconds = 0, 0, 0, nil, nil
 		clear(out.ByKind)
-		rows, err := tx.Query(ctx, `SELECT m.message_kind, m.created_at,
+		clear(out.ByFrom)
+		rows, err := tx.Query(ctx, `SELECT m.message_kind, m.from_actor_id, m.created_at,
 		    (SELECT min(r.created_at) FROM agentrt.message r
 		      WHERE r.from_actor_id = ANY($2) AND r.to_actor_id = m.from_actor_id AND r.created_at > m.created_at)
 		  FROM agentrt.message m
@@ -66,14 +89,19 @@ func ReadAsksTo(ctx context.Context, db eventlog.DB, to string, threads []string
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var kind string
+			var kind, from string
 			var at time.Time
 			var back *time.Time
-			if err := rows.Scan(&kind, &at, &back); err != nil {
+			if err := rows.Scan(&kind, &from, &at, &back); err != nil {
 				return err
 			}
 			out.Asked++
 			out.ByKind[kind]++
+			line := LineUnknown
+			if lineOf != nil {
+				line = lineOf(from)
+			}
+			out.ByFrom[line]++
 			if back != nil {
 				out.Answered++
 				waits = append(waits, back.Sub(at).Seconds())

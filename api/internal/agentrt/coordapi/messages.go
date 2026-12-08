@@ -268,18 +268,35 @@ func (rt Routes) HandleLetterAsks(w http.ResponseWriter, r *http.Request) {
 		}
 		since = t
 	}
-	threads, err := rt.roster().ThreadsOf(to)
+	ro := rt.roster()
+	threads, err := ro.ThreadsOf(to)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
 	}
-	out, err := coord.ReadAsksTo(r.Context(), rt.Host.DB(), to, threads, since, now)
+	out, err := coord.ReadAsksTo(r.Context(), rt.Host.DB(), to, threads, since, now, ro.LineOf)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
 	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"asks": out, "read_at": now.UTC().Format(time.RFC3339),
-		"note": "asks are letters of kind ask (a typed ask or decide) or help to any of the seat's threads, its earlier threads included, from outside them; answered means a later letter of any kind came back from one of those threads to the sender; reply_median_seconds is over the answered ones only, open_oldest_seconds is the oldest unanswered at read_at"})
+		"note": "asks are letters of kind ask (a typed ask or decide) or help to any of the seat's threads, its earlier threads included, from outside them; answered means a later letter of any kind came back from one of those threads to the sender; reply_median_seconds is over the answered ones only, open_oldest_seconds is the oldest unanswered at read_at; by_from counts the asks by the sender's line (the roster domain of its thread, or of the seat it sat before; owner; unknown when the roster seats it nowhere) and sums to asked"})
+}
+
+// HandleMailboxes is the mail backlog of every mailbox (GET /mailboxes):
+// counts and times only, no letter text, so any reader reads it (task
+// m_01M99YTPXRASCJFYA33YVAZWAH: the Bus block's totals and the mail off the
+// roster, which the workforce read does not cover).
+func (rt Routes) HandleMailboxes(w http.ResponseWriter, r *http.Request) {
+	now := time.Now()
+	out, err := coord.ReadMailboxes(r.Context(), rt.Host.DB(), rt.roster())
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"read_at": now.UTC().Format(time.RFC3339),
+		"totals": out.Totals, "boxes": out.Boxes, "off_roster": out.OffRoster,
+		"note": "unread = letters not acknowledged, every mailbox but the status board's (controller); totals cover every mailbox, off the roster too; boxes are the roster's (a seated thread, the Owner, a seat: mailbox) with unread mail, a thread a seat moved away from counted to the thread sitting it now; seat is the first seat the thread sits; last_read_at is the latest acknowledgement; off_roster sums the mailboxes the roster seats nowhere"})
 }
 
 // wall: coord.thread-read law: LAW-5 四 reviewed: 2026-12-02 guards: a thread, whose identity is a session header no token binds, reading another actor's conversation by naming it revoke: when a thread's identity is bound to its token for reads too basis: wall_blocks

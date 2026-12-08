@@ -97,6 +97,7 @@ viewer	GET /api/v1/agentrt/messages
 viewer	GET /api/v1/agentrt/messages/thread
 viewer	GET /api/v1/agentrt/letters
 viewer	GET /api/v1/agentrt/letters/asks
+viewer	GET /api/v1/agentrt/mailboxes
 viewer	GET /api/v1/agentrt/tasks
 viewer	GET /api/v1/agentrt/team-idle
 viewer	GET /api/v1/agentrt/plan
@@ -216,6 +217,7 @@ reporter	GET /api/v1/agentrt/messages
 reporter	GET /api/v1/agentrt/messages/thread
 reporter	GET /api/v1/agentrt/letters
 reporter	GET /api/v1/agentrt/letters/asks
+reporter	GET /api/v1/agentrt/mailboxes
 reporter	GET /api/v1/agentrt/tasks
 reporter	GET /api/v1/agentrt/team-idle
 reporter	GET /api/v1/agentrt/plan
@@ -355,6 +357,7 @@ operator	GET /api/v1/agentrt/messages
 operator	GET /api/v1/agentrt/messages/thread
 operator	GET /api/v1/agentrt/letters
 operator	GET /api/v1/agentrt/letters/asks
+operator	GET /api/v1/agentrt/mailboxes
 operator	GET /api/v1/agentrt/tasks
 operator	GET /api/v1/agentrt/team-idle
 operator	GET /api/v1/agentrt/plan
@@ -533,6 +536,7 @@ admin	GET /api/v1/agentrt/messages
 admin	GET /api/v1/agentrt/messages/thread
 admin	GET /api/v1/agentrt/letters
 admin	GET /api/v1/agentrt/letters/asks
+admin	GET /api/v1/agentrt/mailboxes
 admin	GET /api/v1/agentrt/tasks
 admin	GET /api/v1/agentrt/team-idle
 admin	GET /api/v1/agentrt/plan
@@ -723,6 +727,7 @@ trade-satellite	GET /api/v1/agentrt/messages
 trade-satellite	GET /api/v1/agentrt/messages/thread
 trade-satellite	GET /api/v1/agentrt/letters
 trade-satellite	GET /api/v1/agentrt/letters/asks
+trade-satellite	GET /api/v1/agentrt/mailboxes
 trade-satellite	GET /api/v1/agentrt/tasks
 trade-satellite	GET /api/v1/agentrt/team-idle
 trade-satellite	GET /api/v1/agentrt/plan
@@ -892,6 +897,7 @@ agentd:h1	GET /api/v1/agentrt/messages
 agentd:h1	GET /api/v1/agentrt/messages/thread
 agentd:h1	GET /api/v1/agentrt/letters
 agentd:h1	GET /api/v1/agentrt/letters/asks
+agentd:h1	GET /api/v1/agentrt/mailboxes
 agentd:h1	GET /api/v1/agentrt/tasks
 agentd:h1	GET /api/v1/agentrt/team-idle
 agentd:h1	GET /api/v1/agentrt/plan

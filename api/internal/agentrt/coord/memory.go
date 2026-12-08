@@ -118,6 +118,8 @@ type Roster struct {
 	ReportsTo map[string]string
 	// SeatIDs names each seat id for its id and its name.
 	SeatIDs map[string]string
+	// SeatTitles are the roster's display names, by seat id (ReadMailboxes).
+	SeatTitles map[string]string
 	// ThreadSeats are the seat ids each thread sits, by actor id.
 	ThreadSeats map[string][]string
 	// Successors are the threads seats moved away from, each to the thread

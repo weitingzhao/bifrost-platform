@@ -1253,6 +1253,7 @@
           {"method": "GET", "path": "/api/v1/agentrt/tasks", "handler": "api/internal/agentrt/coordapi.HandleTasks", "consumers": ["mcp", "agent-scripts", "console"]},
           {"method": "GET", "path": "/api/v1/agentrt/team-idle", "handler": "api/internal/agentrt/coordapi.Routes.HandleTeamIdle", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/letters/asks", "handler": "api/internal/agentrt/coordapi.Routes.HandleLetterAsks", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/agentrt/mailboxes", "handler": "api/internal/agentrt/coordapi.Routes.HandleMailboxes", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/seats", "handler": "api/internal/agentrt/coordapi.HandleSeatStatuses", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/bus/problems", "handler": "api/internal/server.handleBusProblems", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/readings/evaluation", "handler": "api/internal/coordination/assembly.EvalHandler", "consumers": ["console", "mcp"]},

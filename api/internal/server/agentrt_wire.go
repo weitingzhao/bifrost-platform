@@ -138,7 +138,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	rt.api.Roster = func() coordassembly.CoordRoster {
 		doc := s.catalogScanner().Seats()
 		ro := coordassembly.CoordRoster{Domains: map[string]bool{}, Seats: map[string][]string{}, Addresses: map[string]string{},
-			SeatIDs: map[string]string{}, ThreadSeats: map[string][]string{}, ReportsTo: lines.Get()}
+			SeatIDs: map[string]string{}, SeatTitles: map[string]string{}, ThreadSeats: map[string][]string{}, ReportsTo: lines.Get()}
 		for id := range doc.Domains {
 			ro.Domains[id] = true
 		}
@@ -149,6 +149,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			// Mail to roster:<seat>: the thread the map gives it (a liaison's when no one sits it).
 			if st.Ended == "" {
 				ro.SeatIDs[st.Seat] = st.Seat
+				if st.Title != "" {
+					ro.SeatTitles[st.Seat] = st.Title
+				}
 				if st.Name != "" {
 					ro.SeatIDs[st.Name] = st.Seat
 				}

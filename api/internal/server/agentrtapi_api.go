@@ -291,6 +291,8 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/messages/thread", coordination.HandleThreadMessages)
 		r.With(read, cfg).Get("/letters", coordination.HandleLetters)
 		r.With(read, cfg).Get("/letters/asks", coordination.HandleLetterAsks)
+		// Every mailbox's unread mail, counts only (task m_01M99YTPXRASCJFYA33YVAZWAH).
+		r.With(read, cfg).Get("/mailboxes", coordination.HandleMailboxes)
 		r.With(read, cfg).Get("/tasks", coordination.HandleTasks)
 		// An opener's side sessions and whether they all stopped with its ledger open (task m_01M93A5YYV9SMYG3032KS9NFWQ).
 		r.With(read, cfg).Get("/team-idle", coordination.HandleTeamIdle)
