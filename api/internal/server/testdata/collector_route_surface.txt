@@ -65,7 +65,6 @@ deny	POST /api/v1/agentrt/capability-misses
 deny	GET /api/v1/agentrt/owner-said
 deny	POST /api/v1/agentrt/said-stream
 deny	GET /api/v1/agentrt/said-stream
-deny	GET /api/v1/agentrt/said-stream/sessions
 deny	GET /api/v1/agentrt/team
 deny	GET /api/v1/hosts/{host}/desired
 deny	POST /api/v1/agentrt/owner-issues

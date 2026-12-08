@@ -327,7 +327,6 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		// only the Owner reads. No database: these answer while the runtime's database is down.
 		r.With(external).Post("/said-stream", said.HandlePost)
 		r.With(gate("transcripts")).Get("/said-stream", said.HandleGet)
-		r.With(gate("transcripts")).Get("/said-stream/sessions", said.HandleSessions)
 		// Where the Owner's complaints, pains and needs go (2026-11-25): the legislation line records issues; every reader reads.
 		// external, like /owner-said: a reporter's token writes them too (information, versioned, each version names its writer).
 		r.With(external, cfg).Post("/owner-issues", laws.HandlePostOwnerIssues)

@@ -62,7 +62,6 @@ var intendedRouteAdditions = map[string][]string{
 	// session hook posts with a reporter token; only the Owner reads.
 	"POST /api/v1/agentrt/said-stream":         {"reporter", "operator", "admin", "trade-satellite"},
 	"GET /api/v1/agentrt/said-stream":          {"admin"},
-	"GET /api/v1/agentrt/said-stream/sessions": {"admin"},
 	// 2026-12-05 (ledger 10-cockpit/I16): the lines' technical debt, cut from
 	// TECH_DEBT.md by line; every reader reads, as the other ledger reads.
 	"GET /api/v1/agentrt/ledger/debt": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},

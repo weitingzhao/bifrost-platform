@@ -371,11 +371,6 @@ func (s *Store) HandleGet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"session": head, "lines": lines, "next": next, "kept": PerSession, "persisted": false})
 }
 
-// HandleSessions answers every session's latest line.
-func (s *Store) HandleSessions(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"sessions": s.Sessions(), "max_sessions": MaxSessions, "persisted": false})
-}
-
 // Lines kept since this process started, by harness. The counter carries no
 // text, so anyone who reads /metrics can see whether a harness's hook reaches
 // the store while the lines themselves stay behind the admin route (ledger

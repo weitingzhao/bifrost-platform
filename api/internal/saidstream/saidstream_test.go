@@ -134,11 +134,6 @@ func TestRoutes(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown session: %d", rec.Code)
 	}
-	rec = httptest.NewRecorder()
-	s.HandleSessions(rec, httptest.NewRequest("GET", "/", nil))
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"hello"`) {
-		t.Fatalf("sessions: %d %s", rec.Code, rec.Body)
-	}
 }
 
 // 2026-12-03 (I26): the Console marks a line the machine redacted; the flag is kept as posted.

@@ -1310,7 +1310,6 @@
           {"method": "GET", "path": "/api/v1/agentrt/team", "handler": "api/internal/agentrt/coordapi.Routes.HandleTeam", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/said-stream", "handler": "api/internal/saidstream.Store.HandlePost", "consumers": ["hook"]},
           {"method": "GET", "path": "/api/v1/agentrt/said-stream", "handler": "api/internal/saidstream.Store.HandleGet", "consumers": ["console"]},
-          {"method": "GET", "path": "/api/v1/agentrt/said-stream/sessions", "handler": "api/internal/saidstream.Store.HandleSessions", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/readings/checkup-coverage", "handler": "api/internal/evalreadings/checkup.API.HandleRecord", "consumers": ["agent-scripts"]},
           {"method": "POST", "path": "/api/v1/readings/law-scan", "handler": "api/internal/evalreadings/checkup.API.HandleLawScan", "consumers": ["agent-scripts"]}
         ],
