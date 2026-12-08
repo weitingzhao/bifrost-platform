@@ -206,6 +206,7 @@ func (s *Server) mountBus(r chi.Router) {
 	r.With(writers).Post("/bus/privilege", s.guard("record_privilege_use", s.busPrivilege().HandleRecord))
 	// Foundation's readings (2026-11-21): the decoupling acceptance and the agent guard's refusals.
 	r.With(writers).Post("/bus/acceptance", s.guard("record_acceptance_reading", s.busAcceptance().HandleRecord))
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/acceptance", s.busAcceptance().HandleLatest)
 	r.With(writers).Post("/bus/guard-blocks", s.guard("record_guard_block", s.busGuardBlocks().HandleRecord))
 	// The agent hooks' hints (2026-12-05): only told, never refused, so apart from the blocks.
 	r.With(writers).Post("/bus/guard-hints", s.guard("record_guard_hint", guardhint.API{DB: s.bus.db, Who: writerOf}.HandleRecord))

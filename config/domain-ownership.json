@@ -76,6 +76,7 @@
           {"method": "GET", "path": "/api/v1/bus/effect", "handler": "api/internal/bus/effect.HandleEffect", "consumers": ["console", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/bus/nextgen", "handler": "api/internal/bus/effect.HandleNextgen", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/bus/acceptance", "handler": "api/internal/bus/acceptance.HandleRecord", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/bus/acceptance", "handler": "api/internal/bus/acceptance.HandleLatest", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/bus/guard-blocks", "handler": "api/internal/bus/guardblock.HandleRecord", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/bus/guard-hints", "handler": "api/internal/bus/guardhint.HandleRecord", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/bus/guard-hints", "handler": "api/internal/bus/guardhint.HandleCount", "consumers": ["console"]},
@@ -2753,7 +2754,7 @@
         "foundation"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 bus sub-domain, written by the Foundation seat: records each decoupling acceptance reading with its ruler version on the bus (foundation.acceptance.measured, POST /api/v1/bus/acceptance, action record_acceptance_reading); 决定 2026-11-21 put Foundation's state on the bus. Imports only foundation packages (actor, eventlog); the server wires it."
+      "basis": "2026-11-21 bus sub-domain, written by the Foundation seat: records each decoupling acceptance reading with its ruler version on the bus (foundation.acceptance.measured, POST /api/v1/bus/acceptance, action record_acceptance_reading) and serves the newest one whatever its age (GET /api/v1/bus/acceptance, 2026-12-08: /bus/events looks back 24 hours only); 决定 2026-11-21 put Foundation's state on the bus. Imports only foundation packages (actor, eventlog); the server wires it."
     },
     "api/internal/bus/hostdeploy": {
       "domains": [

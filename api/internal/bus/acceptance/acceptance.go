@@ -6,6 +6,7 @@
 // a score without its version is not comparable.
 //
 //	POST /api/v1/bus/acceptance   {ruler, score, passed, items, platform_commit, read_at}: one reading
+//	GET  /api/v1/bus/acceptance   the newest reading, however old (GET /bus/events looks back 24 hours only)
 package acceptance
 
 import (
@@ -142,4 +143,50 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"event": id, "type": Type, "by": who.Actor})
+}
+
+// Latest is the newest reading on the stream; false when none was recorded.
+func Latest(ctx context.Context, db eventlog.DB) (eventlog.Row, bool, error) {
+	var (
+		row eventlog.Row
+		ok  bool
+	)
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		var err error
+		row, ok, err = eventlog.Last(ctx, tx, Stream)
+		return err
+	})
+	return row, ok, err
+}
+
+// latestAnswer is GET /bus/acceptance's body: the reading's own fields with
+// when and by whom it was recorded, or reading null before the first one.
+// The ruler travels with the score: scores of two rulers do not compare.
+func latestAnswer(row eventlog.Row, ok bool) map[string]any {
+	if !ok {
+		return map[string]any{"type": Type, "reading": nil}
+	}
+	reading := map[string]any{"event": row.ID, "recorded_at": row.At.UTC(), "by": row.Actor}
+	for _, k := range []string{"ruler", "score", "items", "platform_commit", "read_at", "subject"} {
+		if v, has := row.Body[k]; has {
+			reading[k] = v
+		}
+	}
+	return map[string]any{"type": Type, "reading": reading}
+}
+
+// HandleLatest is GET /bus/acceptance: the newest reading, for the pages that
+// show the score (the foundation conclusion block) whatever its age.
+func (a API) HandleLatest(w http.ResponseWriter, r *http.Request) {
+	db := a.DB()
+	if db == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the ledger is not connected"})
+		return
+	}
+	row, ok, err := Latest(r.Context(), db)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, latestAnswer(row, ok))
 }
