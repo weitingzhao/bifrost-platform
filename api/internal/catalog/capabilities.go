@@ -982,7 +982,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	if in.Tools != nil {
 		c.OffMap.Routes.Measured = true
 		for p := range toolRoutes {
-			if !contractPaths[p] && !wildcardOfClaimedTools(p, routeOf, contractTools) {
+			if !contractPaths[p] && !underContractWildcard(p, contractPaths) && !wildcardOfClaimedTools(p, routeOf, contractTools) {
 				c.OffMap.Routes.Names = append(c.OffMap.Routes.Names, p)
 			}
 		}
@@ -1384,4 +1384,17 @@ func blocksByRouteKey(blocks []UIBlock) map[string][]string {
 		sort.Strings(ids)
 	}
 	return out
+}
+
+// underContractWildcard: a contract row ending in "/*" (a proxy mount such
+// as /api/v1/plugins/market-data/api/*) names every path under it, so a tool
+// calling one of them is on the map (PROD 12-08: market_data_doctor's
+// .../api/market/doctor read as off the map).
+func underContractWildcard(p string, contractPaths map[string]bool) bool {
+	for c := range contractPaths {
+		if prefix, ok := strings.CutSuffix(c, "/*"); ok && strings.HasPrefix(p, prefix+"/") {
+			return true
+		}
+	}
+	return false
 }

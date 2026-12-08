@@ -464,3 +464,24 @@ func TestCapabilitiesRouteBlocks(t *testing.T) {
 		t.Fatalf("no registry is unknown, not 0: %+v", n.Lines[0])
 	}
 }
+
+// A contract row ending in /* (a proxy mount) names every path under it: a
+// tool calling one is on the map; a path outside it is not (PROD 12-08,
+// market_data_doctor read off the map).
+func TestAContractWildcardCoversThePathsUnderIt(t *testing.T) {
+	var domains []capDomain
+	if err := json.Unmarshal([]byte(`[{"id":"payload","contracts":{
+	 "request_response":[{"method":"GET","path":"/api/v1/plugins/md/api/*"}],
+	 "commands":[{"kind":"mcp_tool","name":"md_doctor"},{"kind":"mcp_tool","name":"md_other"}]}}]`), &domains); err != nil {
+		t.Fatal(err)
+	}
+	tools := capToolsDoc{Tools: []capToolEntry{
+		{Name: "md_doctor", Route: "GET /api/v1/plugins/md/api/market/doctor"},
+		{Name: "md_other", Route: "GET /api/v1/plugins/md/apix"},
+	}}
+	c := buildCapabilities(capInputs{Domains: domains, Seats: []Seat{{Seat: "7", Domain: "payload", Kind: "owner"}}, Tools: &tools,
+		Live: map[string]string{"md_doctor": "p", "md_other": "p"}}, time.Unix(0, 0))
+	if !slices.Equal(c.OffMap.Routes.Names, []string{"/api/v1/plugins/md/apix"}) {
+		t.Fatalf("off-map routes: %+v", c.OffMap.Routes.Names)
+	}
+}
