@@ -282,6 +282,7 @@ deny	GET /api/v1/catalog/repo-users
 deny	GET /api/v1/catalog/universe
 deny	GET /api/v1/catalog/repositories
 deny	GET /api/v1/catalog/overlap
+deny	GET /api/v1/catalog/capabilities
 deny	GET /api/v1/agentrt/ledger/debt
 deny	GET /api/v1/agentrt/ledger/snapshot
 deny	GET /api/v1/agentrt/ledger/entry

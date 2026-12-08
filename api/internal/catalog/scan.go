@@ -270,6 +270,7 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 			if k, ok := s.keptSections(); ok && k.Repo == repo && table != nil {
 				s.keepTopology(t)
 				s.keepMCPTools(t)
+				s.keepMCPToolsJSON(t)
 				s.keepPlaces(t)
 				s.keepPayload(t, *table)
 				s.keepReleaseTargets(t)

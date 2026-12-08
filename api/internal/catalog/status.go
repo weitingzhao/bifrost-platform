@@ -142,6 +142,10 @@ type StatusInputs struct {
 	// union over the current hook sets); false when none reports them. The
 	// skill check compares them with main's (skills_check.go).
 	HarnessSkills func(ctx context.Context) ([]string, bool)
+	// MCPOverview reads a tools.json document (main's, as the scan kept it)
+	// into the capabilities' overview: servers, routes, naming, redundancy.
+	// Nil: the capabilities read no overview.
+	MCPOverview func(toolsJSON []byte) (CapOverview, error)
 }
 
 // Light is one light of one domain.
@@ -728,6 +732,7 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if len(st.Domains) == 0 {
 		return // nothing scanned yet: the route says so without a kept file
 	}
+	s.keepCapabilities(ctx, in, st.Inventory)
 	if k, ok := s.keptSections(); ok {
 		var domains []contractDomain
 		if json.Unmarshal(k.Domains, &domains) == nil {
