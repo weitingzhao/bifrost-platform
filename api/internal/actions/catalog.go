@@ -204,7 +204,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "report_regression", Tier: TierB, Domain: "foundation",
+		ID: "report_regression", Tier: TierB, Domain: "coordination",
 		Description: "Record a known regression on main: the commit (40 characters) that broke repo's main and in a line what is broken (impact, at most 200 characters), as the caller. Appends main.regression.known to the event log and starts, stops or refuses nothing (information, no gate: the coordinator 2026-11-17). Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/regressions",
 		Params: []Param{
@@ -214,7 +214,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "mark_regression_fixed", Tier: TierB, Domain: "foundation",
+		ID: "mark_regression_fixed", Tier: TierB, Domain: "coordination",
 		Description: "Record the fix of a known regression on main: repo, the commit it was recorded with and the commit that fixed it (40 characters each), as the caller. Appends main.regression.fixed; refused (409) when no known regression has that repo and introduced commit. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/regressions/fixed",
 		Params: []Param{
@@ -224,7 +224,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "record_acceptance_reading", Tier: TierB, Domain: "foundation",
+		ID: "record_acceptance_reading", Tier: TierB, Domain: "coordination",
 		Description: "Record one reading of the decoupling acceptance (Foundation): ruler is the acceptance script's version, score n/10, items the status of items 1 to 10 in order (pass, fail or unmeasured), platform_commit the 40-character main commit read, read_at when. Appends foundation.acceptance.measured to the event log as the caller; starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/acceptance",
 		Params: []Param{
@@ -236,7 +236,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "record_guard_block", Tier: TierB, Domain: "foundation",
+		ID: "record_guard_block", Tier: TierB, Domain: "coordination",
 		Description: "Record one refusal by the agent guard (preflight.js): rule is the guard's kind (D10, nas, owner, approval, dev-services, shared-worktree, push-main, gitea-primary), session the session id, host the machine name, wall the guard's declared wall id (preflight.<id>), category what kind of call it refused (shell:git-push, a tool name). Never the command. Appends guard.block.recorded to the event log as the caller; starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/guard-blocks",
 		Params: []Param{
@@ -246,7 +246,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "record_guard_hint", Tier: TierB, Domain: "foundation",
+		ID: "record_guard_hint", Tier: TierB, Domain: "coordination",
 		Description: "Record one hint an agent hook gave (it told the session something and refused nothing): hint is the hook's name for the kind (lower case letters, digits and -), session the session id, host the machine name, hinted_at when the hook gave it (RFC 3339). Never the command. A repeat with the same hint, session, host and hinted_at is recorded once. Appends guard.hint.recorded to the event log as the caller; GET /api/v1/bus/guard-hints?days=N counts them by kind. Starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/guard-hints",
 		Params: []Param{
@@ -291,7 +291,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "record_privilege_use", Tier: TierB, Domain: "foundation",
+		ID: "record_privilege_use", Tier: TierB, Domain: "coordination",
 		Description: "Record one use of the Owner's privilege: the Owner stepped in to push work that lines waited on, or that no contract gave to anyone. what was pushed and why it was stuck (one line each, at most 300 characters); who defaults to owner; cause, when judged, is contract, owner_undecided or tool. Appends owner.privilege.used to the event log as the caller, which the evaluation readout counts per day (owner_privilege_uses); starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/privilege",
 		Params: []Param{

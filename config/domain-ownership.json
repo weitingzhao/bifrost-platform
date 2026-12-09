@@ -7,11 +7,11 @@
       "name": "Foundation",
       "tier": 0,
       "buildings": [
-        {"id": "bus", "paths": ["api/internal/bus", "api/cmd/bifrost-bus"]},
+        {"id": "bus", "paths": ["api/internal/bus"]},
         {"id": "runtime", "paths": ["api/internal/agentrt"]},
         {"id": "cluster", "paths": ["api/internal/cluster", "api/internal/kubeapi", "api/internal/kubemetrics", "api/internal/statefile", "api/internal/resourceview"]},
         {"id": "network", "paths": ["api/internal/network", "api/internal/netobservations", "api/internal/probe"]},
-        {"id": "observe", "paths": ["api/internal/telemetry", "api/internal/httpmetrics", "api/internal/checklist", "api/internal/opsagent"]},
+        {"id": "observe", "paths": ["api/internal/telemetry", "api/internal/httpmetrics", "api/internal/checklist"]},
         {"id": "config", "paths": ["api/internal/config", "api/internal/opscontext", "api/internal/versionedread", "api/internal/storedurability", "api/internal/outsideinput"]},
         {"id": "identity", "paths": ["api/internal/actuation", "api/internal/notice", "api/internal/maintainer", "api/internal/harnesssession"]},
         {"id": "guards", "paths": ["api/internal/codeguard", "api/internal/repoguard", "api/internal/modtidy", "api/internal/localpath", "api/internal/safego", "api/internal/tradevocab"]},
@@ -24,20 +24,6 @@
         "go_surface": [
           {"name": "api/internal/bus/alerts.ApprovalClaim", "users": ["api/internal/agentrt/coord"], "why": "raise a bus alert (approval claim) from the coordination desk"},
           {"name": "api/internal/bus/alerts.Fire", "users": ["api/internal/agentrt/coord"], "why": "raise a bus alert (approval claim) from the coordination desk"},
-          {"name": "api/internal/bus/drift.Announce", "users": ["api/internal/cirunview"], "why": "CI announces a full-vs-incremental drift as a bus event"},
-          {"name": "api/internal/bus/drift.Found", "users": ["api/internal/cirunview"], "why": "CI announces a full-vs-incremental drift as a bus event"},
-          {"name": "api/internal/bus/drift.FullVsIncremental", "users": ["api/internal/cirunview"], "why": "CI announces a full-vs-incremental drift as a bus event"},
-          {"name": "api/internal/bus/gatecluster.TypeRunFinished", "users": ["api/internal/headrelease"], "why": "event type names a durable consumer subscribes to"},
-          {"name": "api/internal/bus/gatecluster.TypeWindowChanged", "users": ["api/internal/headrelease"], "why": "event type names a durable consumer subscribes to"},
-          {"name": "api/internal/bus/hook.Type", "users": ["api/internal/headrelease"], "why": "event type name of a Gitea push a durable consumer subscribes to"},
-          {"name": "api/internal/bus/observe.Letter", "users": ["api/internal/agentrt/coord"], "why": "the letters board reads seat letters through the bus observer"},
-          {"name": "api/internal/bus/observe.Querier", "users": ["api/internal/agentrt/coord"], "why": "the letters board reads seat letters through the bus observer"},
-          {"name": "api/internal/bus/observe.Querier.Query", "users": ["api/internal/agentrt/coord"], "why": "the letters board reads seat letters through the bus observer"},
-          {"name": "api/internal/bus/observe.StatusBoard", "users": ["api/internal/agentrt/coord"], "why": "the letters board reads seat letters through the bus observer"},
-          {"name": "api/internal/bus/ownerq.Announce", "users": ["api/internal/agentrt/questionbridge"], "why": "owner questions are announced on the bus"},
-          {"name": "api/internal/bus/ownerq.Question", "users": ["api/internal/agentrt/questionbridge"], "why": "owner questions are announced on the bus"},
-          {"name": "api/internal/bus/ownerq.TypeOf", "users": ["api/internal/agentrt/questionbridge"], "why": "owner questions are announced on the bus"},
-          {"name": "api/internal/bus/ownerq.Valid", "users": ["api/internal/agentrt/questionbridge"], "why": "owner questions are announced on the bus"},
           {"name": "api/internal/bus/problemloop.KnownKind", "users": ["api/internal/agentrt/coord"], "why": "problem-loop verdict and outcome vocabulary shared with the coordination desk"},
           {"name": "api/internal/bus/problemloop.OutcomeHandled", "users": ["api/internal/agentrt/coord"], "why": "problem-loop verdict and outcome vocabulary shared with the coordination desk"},
           {"name": "api/internal/bus/problemloop.OutcomeOpen", "users": ["api/internal/agentrt/coord"], "why": "problem-loop verdict and outcome vocabulary shared with the coordination desk"},
@@ -47,57 +33,28 @@
           {"name": "api/internal/bus/problemloop.VerdictReal", "users": ["api/internal/agentrt/coord"], "why": "problem-loop verdict and outcome vocabulary shared with the coordination desk"},
           {"name": "api/internal/bus/problemloop.VerdictType", "users": ["api/internal/agentrt/coord"], "why": "problem-loop verdict and outcome vocabulary shared with the coordination desk"},
           {"name": "api/internal/bus/readerseen.Saw", "users": ["api/internal/agentrt/coordapi", "api/internal/delivery"], "why": "a read route marks that its reader saw a bus event (new-source metric)"},
-          {"name": "api/internal/bus/registry.LoadSubscriptions", "users": ["api/internal/agentrt/coord"], "why": "reads the subscription table of the register"},
-          {"name": "api/internal/bus/regressions.Fixed", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
-          {"name": "api/internal/bus/regressions.Known", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
-          {"name": "api/internal/bus/regressions.List", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
-          {"name": "api/internal/bus/regressions.MaxImpact", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
-          {"name": "api/internal/bus/regressions.Regression", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
-          {"name": "api/internal/bus/relay.ConsumeDurable", "users": ["api/internal/headrelease"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
-          {"name": "api/internal/bus/relay.Envelope", "users": ["api/internal/headrelease"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
-          {"name": "api/internal/bus/relay.Receipts", "users": ["api/internal/headrelease"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
-          {"name": "api/internal/bus/relay.Receipts.Publish", "users": ["api/internal/headrelease"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
-          {"name": "api/internal/bus/relay.Tenant", "users": ["api/internal/agentrt/coord", "api/internal/headrelease"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
-          {"name": "api/internal/bus/runhooks.Hook", "users": ["api/internal/cirunview"], "why": "CI registers a hook run when a pipeline run finishes"},
-          {"name": "api/internal/bus/runhooks.Registry", "users": ["api/internal/cirunview"], "why": "CI registers a hook run when a pipeline run finishes"},
-          {"name": "api/internal/bus/runhooks.Registry.Register", "users": ["api/internal/cirunview"], "why": "CI registers a hook run when a pipeline run finishes"}
+          {"name": "api/internal/bus/registry.LoadSubscriptions", "users": ["api/internal/agentrt/coord"], "why": "reads the subscription table of the register"}
         ],
         "request_response": [
-          {"method": "GET", "path": "/api/v1/hosts/{host}/desired", "handler": "api/internal/bus/hostdeploy.HandleDesired", "consumers": ["agent-scripts", "mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/whoami", "handler": "api/internal/server.whoami", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/audit", "handler": "api/internal/actuation.HandleList", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "POST", "path": "/api/v1/audit/append", "handler": "api/internal/actuation.HandleAppend", "consumers": ["trade-api"]},
           {"method": "GET", "path": "/api/v1/auth/capabilities", "handler": "api/internal/actuation.Capabilities", "consumers": ["console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/bus/effect", "handler": "api/internal/bus/effect.HandleEffect", "consumers": ["console", "trade-infra"]},
-          {"method": "GET", "path": "/api/v1/bus/nextgen", "handler": "api/internal/bus/effect.HandleNextgen", "consumers": ["console"]},
-          {"method": "POST", "path": "/api/v1/bus/acceptance", "handler": "api/internal/bus/acceptance.HandleRecord", "consumers": ["mcp"]},
-          {"method": "GET", "path": "/api/v1/bus/acceptance", "handler": "api/internal/bus/acceptance.HandleLatest", "consumers": ["console"]},
-          {"method": "POST", "path": "/api/v1/bus/guard-blocks", "handler": "api/internal/bus/guardblock.HandleRecord", "consumers": ["mcp"]},
-          {"method": "POST", "path": "/api/v1/bus/guard-hints", "handler": "api/internal/bus/guardhint.HandleRecord", "consumers": ["mcp"]},
-          {"method": "GET", "path": "/api/v1/bus/guard-hints", "handler": "api/internal/bus/guardhint.HandleCount", "consumers": ["console"]},
-          {"method": "POST", "path": "/api/v1/bus/privilege", "handler": "api/internal/bus/privilege.HandleRecord", "consumers": ["mcp"]},
-          {"method": "POST", "path": "/api/v1/bus/regressions", "handler": "api/internal/bus/regressions.HandleWrite", "consumers": ["mcp"]},
-          {"method": "POST", "path": "/api/v1/bus/regressions/fixed", "handler": "api/internal/bus/regressions.HandleWrite", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/cluster/workloads/pods/{namespace}/{name}/logs", "handler": "api/internal/cluster.HandlePodLogs", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/cluster/", "handler": "api/internal/cluster.HandleSummary", "consumers": ["console", "mcp"], "quiet_kept": "the Console Cluster page (engine reading cluster) and get_cluster_summary read it on demand (0-foundation-decouple/D34, m_01M9B9YMYP)"},
           {"method": "GET", "path": "/api/v1/cluster/nodes", "handler": "api/internal/cluster.HandleNodes", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/cluster/postgres/backup-status", "handler": "api/internal/cluster.HandlePostgresBackupStatus", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/network/clients/fixed-ip", "handler": "api/internal/network.HandleClientFixedIP", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/harness-preview/grants", "handler": "api/internal/harnesssession.IssueForAdmin", "consumers": ["console"]},
-          {"method": "GET", "path": "/api/v1/bus/clients", "handler": "api/internal/bus/gate.HandleClients", "consumers": ["console", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/bus/contract", "handler": "api/internal/bus/registry.HandleContract", "consumers": ["console", "trade-infra"]},
-          {"method": "GET", "path": "/api/v1/bus/events", "handler": "api/internal/bus/gate.HandleEvents", "consumers": ["console", "mcp", "trade-infra"]},
-          {"method": "GET", "path": "/api/v1/bus/states", "handler": "api/internal/bus/states.Deps.Handle", "consumers": ["console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/bus/observe", "handler": "api/internal/bus/observe.ServeHTTP", "consumers": ["console", "trade-infra"]},
-          {"method": "GET", "path": "/api/v1/bus/regressions", "handler": "api/internal/bus/regressions.HandleList", "consumers": ["console", "mcp", "trade-infra"]},
-          {"method": "GET", "path": "/api/v1/bus/stream", "handler": "api/internal/bus/gate.HandleStream", "consumers": ["console", "trade-infra"]},
-          {"method": "GET", "path": "/api/v1/bus/trace", "handler": "api/internal/bus/gate.HandleTrace", "consumers": ["console", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/catalog/index", "handler": "api/internal/catalog.IndexRoute.ServeHTTP", "consumers": ["mcp", "console"]},
           {"method": "GET", "path": "/api/v1/catalog/status", "handler": "api/internal/catalog.StatusRoute.ServeHTTP", "consumers": ["mcp", "console"]},
           {"method": "GET", "path": "/api/v1/catalog/domain", "handler": "api/internal/catalog.DomainRoute.ServeHTTP", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/catalog/users", "handler": "api/internal/catalog.UsersRoute.ServeHTTP", "consumers": ["mcp", "console"], "quiet_kept": "who-uses-this-package reader for decoupling and retirement checks (get_package_users, Console foundation block); called on demand, 0 in a quiet week is expected"},
           {"method": "GET", "path": "/api/v1/catalog/seats", "handler": "api/internal/catalog.SeatsRoute.ServeHTTP", "consumers": ["mcp", "engine"]},
-          {"method": "GET", "path": "/api/v1/catalog/services-manifest", "handler": "api/internal/catalog.ServicesManifestRoute.ServeHTTP", "consumers": ["console"]}, {"method": "GET", "path": "/api/v1/catalog/ui-blocks", "handler": "api/internal/catalog.UIBlocksRoute.ServeHTTP", "consumers": ["mcp"]}, {"method": "GET", "path": "/api/v1/catalog/search", "handler": "api/internal/catalog.SearchRoute.ServeHTTP", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/catalog/services-manifest", "handler": "api/internal/catalog.ServicesManifestRoute.ServeHTTP", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/catalog/ui-blocks", "handler": "api/internal/catalog.UIBlocksRoute.ServeHTTP", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/catalog/search", "handler": "api/internal/catalog.SearchRoute.ServeHTTP", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/catalog/seat", "handler": "api/internal/catalog.SeatRoute.ServeHTTP", "consumers": ["mcp", "station"]},
           {"method": "GET", "path": "/api/v1/catalog/workforce", "handler": "api/internal/catalog.WorkforceRoute.ServeHTTP", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/catalog/overlap", "handler": "api/internal/catalog.OverlapRoute.ServeHTTP", "consumers": ["mcp", "console"]},
@@ -129,7 +86,6 @@
           {"method": "GET", "path": "/api/v1/network/sla", "handler": "api/internal/network.HandleSLA", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/network/status", "handler": "api/internal/network.HandleStatus", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/network/zones", "handler": "api/internal/network.HandleZones", "consumers": ["mcp"], "quiet_kept": "mcp/unifi reads it, a server off by D9 until the Owner opens it; network stays foundation's until a network seat judges it again (0-foundation-decouple/D34, m_01M9B9YMYP)"},
-          {"method": "POST", "path": "/api/v1/ops-agent/alertmanager", "handler": "api/internal/opsagent.HandleAlertmanager", "consumers": ["trade-infra"]},
           {"method": "GET", "path": "/api/v1/self-health", "handler": "api/internal/selfhealth.HandleSelfHealth", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/telemetry/alerts", "handler": "api/internal/telemetry.HandleAlerts", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/telemetry/attention-mute", "handler": "api/internal/telemetry.HandleAttentionMute", "consumers": ["console"]},
@@ -148,7 +104,6 @@
         "commands": [
           {"kind": "action", "id": "unifi_firewall_apply", "tier": "D", "route": "POST /api/v1/network/firewall/apply"},
           {"kind": "action", "id": "unifi_client_fixed_ip", "tier": "D", "route": "POST /api/v1/network/clients/fixed-ip"},
-          {"kind": "mcp_tool", "name": "get_bus_states", "routes": ["/api/v1/bus/states"]},
           {"kind": "mcp_tool", "name": "get_pod_logs", "routes": ["/api/v1/cluster/workloads/pods/{namespace}/{name}/logs", "/api/v1/cluster/workloads"]},
           {"kind": "mcp_tool", "name": "get_audit_log", "routes": ["/api/v1/audit"]},
           {"kind": "mcp_tool", "name": "get_auth_capabilities", "routes": ["/api/v1/auth/capabilities"]},
@@ -173,14 +128,9 @@
           {"kind": "mcp_tool", "name": "get_telemetry_overview", "routes": ["/api/v1/telemetry/overview"]},
           {"kind": "mcp_tool", "name": "get_telemetry_targets", "routes": ["/api/v1/telemetry/targets"]},
           {"kind": "mcp_tool", "name": "list_environments", "routes": ["/api/v1/environments"]},
-          {"kind": "mcp_tool", "name": "list_regressions", "routes": ["/api/v1/bus/regressions"]},
-          {"kind": "mcp_tool", "name": "report_regression", "routes": ["/api/v1/bus/regressions"]},
-          {"kind": "mcp_tool", "name": "mark_regression_fixed", "routes": ["/api/v1/bus/regressions/fixed"]},
-          {"kind": "mcp_tool", "name": "record_privilege_use", "routes": ["/api/v1/bus/privilege"]},
           {"kind": "mcp_tool", "name": "query_prometheus", "routes": ["/api/v1/telemetry/promql"]},
           {"kind": "mcp_tool", "name": "verify_mission_snapshot", "routes": ["/api/v1/mission/verify-snapshot"]},
           {"kind": "mcp_tool", "name": "verify_payload", "routes": ["/api/v1/mission/verify-payload"]},
-          {"kind": "mcp_tool", "name": "wait_for_event", "routes": ["/api/v1/bus/events"]},
           {"kind": "mcp_tool", "name": "apply_network_firewall"},
           {"kind": "mcp_tool", "name": "audit_network_firewall"},
           {"kind": "mcp_tool", "name": "get_network_anomalies"},
@@ -1266,7 +1216,7 @@
       "tier": 1,
       "source": "domains/8-2-comm-desk/charter.md",
       "contracts": {
-        "public_packages": ["api/internal/coordination/assembly", "api/internal/agentrt/coord", "api/internal/agentrt/coordapi", "api/internal/agentrt/windownotice", "api/internal/evalreadings", "api/internal/evalreadings/checkup", "api/internal/saidstream", "api/internal/threadinbox"],
+        "public_packages": ["api/internal/coordination/assembly", "api/internal/agentrt/coord", "api/internal/agentrt/coordapi", "api/internal/agentrt/windownotice", "api/internal/evalreadings", "api/internal/evalreadings/checkup", "api/internal/saidstream", "api/internal/threadinbox", "api/internal/bus/acceptance", "api/internal/bus/alertletters", "api/internal/bus/cards", "api/internal/bus/cataloglanding", "api/internal/bus/catalogusers", "api/internal/bus/dailynotice", "api/internal/bus/drill", "api/internal/bus/effect", "api/internal/bus/gate", "api/internal/bus/gatecluster", "api/internal/bus/guardblock", "api/internal/bus/guardhint", "api/internal/bus/hook", "api/internal/bus/hostdeploy", "api/internal/bus/mailwake", "api/internal/bus/observe", "api/internal/bus/opsevents", "api/internal/bus/ownernotice", "api/internal/bus/ownerq", "api/internal/bus/privilege", "api/internal/bus/regressions", "api/internal/bus/relay", "api/internal/bus/runhooks", "api/internal/bus/states", "api/internal/bus/subscribe", "api/internal/opsagent"],
         "measured_at": "d8dc802c",
         "go_surface": [
           {"name": "api/internal/agentrt/coord.AlertClaim", "users": ["api/internal/agentrt/planwiring"], "why": "records a policy_alert when a plan note or assessment text claims the Owner's approval; planwiring hands it to the plan store as its coordination port"},
@@ -1316,7 +1266,125 @@
           {"name": "api/internal/coordination/assembly.InboxText", "users": ["api/internal/server"], "why": "the inbox scan's entrance: server reads a recipient's letters and their senders for the problem and conclusion paths through it"},
           {"name": "api/internal/coordination/assembly.NewSaidStream", "users": ["api/internal/server"], "why": "the live session stream's store: server mounts the said-stream routes on it"},
           {"name": "api/internal/coordination/assembly.SaidStreamWriteMetrics", "users": ["api/internal/server"], "why": "the said-stream's per-harness kept-lines counter: server appends it to /metrics"},
-          {"name": "api/internal/coordination/assembly.WindowNoticePost", "users": ["api/internal/server"], "why": "the release window's notices: server posts queue and turn notices to the mailbox through it"}
+          {"name": "api/internal/coordination/assembly.WindowNoticePost", "users": ["api/internal/server"], "why": "the release window's notices: server posts queue and turn notices to the mailbox through it"},
+          {"name": "api/internal/bus/drift.Announce", "users": ["api/internal/cirunview"], "why": "CI announces a full-vs-incremental drift as a bus event"},
+          {"name": "api/internal/bus/drift.Found", "users": ["api/internal/cirunview"], "why": "CI announces a full-vs-incremental drift as a bus event"},
+          {"name": "api/internal/bus/drift.FullVsIncremental", "users": ["api/internal/cirunview"], "why": "CI announces a full-vs-incremental drift as a bus event"},
+          {"name": "api/internal/bus/gatecluster.TypeRunFinished", "users": ["api/internal/headrelease", "api/internal/server"], "why": "event type names a durable consumer subscribes to"},
+          {"name": "api/internal/bus/gatecluster.TypeWindowChanged", "users": ["api/internal/headrelease", "api/internal/server"], "why": "event type names a durable consumer subscribes to"},
+          {"name": "api/internal/bus/hook.Type", "users": ["api/internal/headrelease", "api/internal/server"], "why": "event type name of a Gitea push a durable consumer subscribes to"},
+          {"name": "api/internal/bus/ownerq.Announce", "users": ["api/internal/agentrt/questionbridge"], "why": "owner questions are announced on the bus"},
+          {"name": "api/internal/bus/ownerq.Question", "users": ["api/internal/agentrt/questionbridge"], "why": "owner questions are announced on the bus"},
+          {"name": "api/internal/bus/ownerq.TypeOf", "users": ["api/internal/agentrt/questionbridge"], "why": "owner questions are announced on the bus"},
+          {"name": "api/internal/bus/ownerq.Valid", "users": ["api/internal/agentrt/questionbridge"], "why": "owner questions are announced on the bus"},
+          {"name": "api/internal/bus/regressions.Fixed", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
+          {"name": "api/internal/bus/regressions.Known", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
+          {"name": "api/internal/bus/regressions.List", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
+          {"name": "api/internal/bus/regressions.MaxImpact", "users": ["api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
+          {"name": "api/internal/bus/regressions.Regression", "users": ["api/internal/server", "api/internal/unitwatch"], "why": "unit watch reads and writes the known-regressions list"},
+          {"name": "api/internal/bus/relay.ConsumeDurable", "users": ["api/internal/headrelease"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
+          {"name": "api/internal/bus/relay.Envelope", "users": ["api/internal/headrelease"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
+          {"name": "api/internal/bus/relay.Receipts", "users": ["api/internal/headrelease", "api/internal/server"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
+          {"name": "api/internal/bus/relay.Receipts.Publish", "users": ["api/internal/headrelease"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
+          {"name": "api/internal/bus/relay.Tenant", "users": ["api/internal/headrelease", "api/internal/server"], "why": "durable consumer API of the bus (consume, envelope, receipts) and the tenant name"},
+          {"name": "api/internal/bus/runhooks.Hook", "users": ["api/internal/cirunview"], "why": "CI registers a hook run when a pipeline run finishes"},
+          {"name": "api/internal/bus/runhooks.Registry", "users": ["api/internal/cirunview", "api/internal/server"], "why": "CI registers a hook run when a pipeline run finishes"},
+          {"name": "api/internal/bus/runhooks.Registry.Register", "users": ["api/internal/cirunview"], "why": "CI registers a hook run when a pipeline run finishes"},
+          {"name": "api/internal/bus/acceptance.API", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/alertletters.Consumer", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cards.AnnounceInBackground", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cards.Card", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cards.ParseNotice", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cards.TypeCreated", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cards.TypeDecided", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cards.TypeExecuted", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cards.TypeNotified", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cards.TypeOf", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/cataloglanding.Writer", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/catalogusers.Writer", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/dailynotice.Sources", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/dailynotice.StartOnProd", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/drill.Run", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/drill.Stream", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/drill.StreamPrefix", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/effect.Deps", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/effect.ProblemEvidence", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/effect.PromqlLabels", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/effect.RecordedRuns", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/effect.Wakes", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gate.FollowReceipts", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gate.Gate", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gate.JSJourney", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gate.ReceiptFeed", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gate.WakeOn", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gate.Waker", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gatecluster.FinishedRuns", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gatecluster.Gate", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gatecluster.PGLedger", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gatecluster.WatchSpec", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/gatecluster.WriteMetrics", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/guardblock.API", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/guardhint.API", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hook.EnvSecret", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hook.MainOf", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hook.MainReader", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hook.New", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hook.Reconciler", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hook.ReposFromEnv", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hostdeploy.API", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hostdeploy.Desire", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hostdeploy.Desired", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hostdeploy.PlanesFromEnv", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/hostdeploy.ReadPlane", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/mailwake.Hub", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/observe.Handler", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/observe.NewCache", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/opsevents.AutoRepair", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/opsevents.Job", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/opsevents.Loop", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/opsevents.Mirror", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/opsevents.PatrolFix", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/opsevents.Probed", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/opsevents.Speaker", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/ownernotice.Announce", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/ownernotice.Liveness", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/ownernotice.Notice", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/ownernotice.Policy", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/ownerq.TypeAnswered", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/privilege.API", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/regressions.API", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.ConfigFromEnv", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.Connect", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.ConsumePasses", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.Cursor", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.CursorAt", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.EnsureEventStreamUntil", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.EnvRE", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.EventID", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.EventStreamName", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.EventSubject", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.EventsAfterOf", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.JSOut", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.Ledger", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.Listen", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.PGLedger", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.ReaderUser", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.Relay", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.RelayUser", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.TxBeginner", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.WatchStreamSizes", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/relay.WriteMetrics", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/states.Deps", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/states.Window", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/subscribe.Detail", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/subscribe.Dispatcher", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/subscribe.Event", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/subscribe.Remembered", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/subscribe.RosterClients", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/bus/subscribe.RunDetail", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/opsagent.AlertFact", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/opsagent.Handler", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/opsagent.NewHandler", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"}
         ],
         "request_response": [
           {"method": "POST", "path": "/api/v1/agentrt/controls", "handler": "api/internal/agentrt/coordapi.HandleSetControl", "consumers": ["console", "mcp"]},
@@ -1344,7 +1412,26 @@
           {"method": "POST", "path": "/api/v1/agentrt/said-stream", "handler": "api/internal/saidstream.Store.HandlePost", "consumers": ["hook"]},
           {"method": "GET", "path": "/api/v1/agentrt/said-stream", "handler": "api/internal/saidstream.Store.HandleGet", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/readings/checkup-coverage", "handler": "api/internal/evalreadings/checkup.API.HandleRecord", "consumers": ["agent-scripts"]},
-          {"method": "POST", "path": "/api/v1/readings/law-scan", "handler": "api/internal/evalreadings/checkup.API.HandleLawScan", "consumers": ["agent-scripts"]}
+          {"method": "POST", "path": "/api/v1/readings/law-scan", "handler": "api/internal/evalreadings/checkup.API.HandleLawScan", "consumers": ["agent-scripts"]},
+          {"method": "GET", "path": "/api/v1/hosts/{host}/desired", "handler": "api/internal/bus/hostdeploy.HandleDesired", "consumers": ["agent-scripts", "mcp"]},
+          {"method": "GET", "path": "/api/v1/bus/effect", "handler": "api/internal/bus/effect.HandleEffect", "consumers": ["console", "trade-infra"]},
+          {"method": "GET", "path": "/api/v1/bus/nextgen", "handler": "api/internal/bus/effect.HandleNextgen", "consumers": ["console"]},
+          {"method": "POST", "path": "/api/v1/bus/acceptance", "handler": "api/internal/bus/acceptance.HandleRecord", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/bus/acceptance", "handler": "api/internal/bus/acceptance.HandleLatest", "consumers": ["console"]},
+          {"method": "POST", "path": "/api/v1/bus/guard-blocks", "handler": "api/internal/bus/guardblock.HandleRecord", "consumers": ["mcp"]},
+          {"method": "POST", "path": "/api/v1/bus/guard-hints", "handler": "api/internal/bus/guardhint.HandleRecord", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/bus/guard-hints", "handler": "api/internal/bus/guardhint.HandleCount", "consumers": ["console"]},
+          {"method": "POST", "path": "/api/v1/bus/privilege", "handler": "api/internal/bus/privilege.HandleRecord", "consumers": ["mcp"]},
+          {"method": "POST", "path": "/api/v1/bus/regressions", "handler": "api/internal/bus/regressions.HandleWrite", "consumers": ["mcp"]},
+          {"method": "POST", "path": "/api/v1/bus/regressions/fixed", "handler": "api/internal/bus/regressions.HandleWrite", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/bus/clients", "handler": "api/internal/bus/gate.HandleClients", "consumers": ["console", "trade-infra"]},
+          {"method": "GET", "path": "/api/v1/bus/events", "handler": "api/internal/bus/gate.HandleEvents", "consumers": ["console", "mcp", "trade-infra"]},
+          {"method": "GET", "path": "/api/v1/bus/states", "handler": "api/internal/bus/states.Deps.Handle", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/bus/observe", "handler": "api/internal/bus/observe.ServeHTTP", "consumers": ["console", "trade-infra"]},
+          {"method": "GET", "path": "/api/v1/bus/regressions", "handler": "api/internal/bus/regressions.HandleList", "consumers": ["console", "mcp", "trade-infra"]},
+          {"method": "GET", "path": "/api/v1/bus/stream", "handler": "api/internal/bus/gate.HandleStream", "consumers": ["console", "trade-infra"]},
+          {"method": "GET", "path": "/api/v1/bus/trace", "handler": "api/internal/bus/gate.HandleTrace", "consumers": ["console", "trade-infra"]},
+          {"method": "POST", "path": "/api/v1/ops-agent/alertmanager", "handler": "api/internal/opsagent.HandleAlertmanager", "consumers": ["trade-infra"]}
         ],
         "events": [
           {"type": "seat.liveness.changed", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.seat.liveness.changed", "consumers": ["console"]},
@@ -1368,7 +1455,13 @@
           {"kind": "mcp_tool", "name": "request_stop", "routes": ["/api/v1/agentrt/controls"]},
           {"kind": "mcp_tool", "name": "send_message", "routes": ["/api/v1/agentrt/messages"]},
           {"kind": "mcp_tool", "name": "wait_for_messages", "routes": ["/api/v1/agentrt/messages"]},
-          {"kind": "mcp_tool", "name": "get_evaluation_readings", "routes": ["/api/v1/readings/evaluation"]}
+          {"kind": "mcp_tool", "name": "get_evaluation_readings", "routes": ["/api/v1/readings/evaluation"]},
+          {"kind": "mcp_tool", "name": "get_bus_states", "routes": ["/api/v1/bus/states"]},
+          {"kind": "mcp_tool", "name": "list_regressions", "routes": ["/api/v1/bus/regressions"]},
+          {"kind": "mcp_tool", "name": "report_regression", "routes": ["/api/v1/bus/regressions"]},
+          {"kind": "mcp_tool", "name": "mark_regression_fixed", "routes": ["/api/v1/bus/regressions/fixed"]},
+          {"kind": "mcp_tool", "name": "record_privilege_use", "routes": ["/api/v1/bus/privilege"]},
+          {"kind": "mcp_tool", "name": "wait_for_event", "routes": ["/api/v1/bus/events"]}
         ],
         "shared_storage": []
       }
@@ -1521,7 +1614,7 @@
   ],
   "line_slices": [
     {"seat": "0-2-catalog", "domain": "foundation", "buildings": ["map"], "source": "bifrost-trade-infra agent-config/charters/cards/0-2-catalog.yaml owns"},
-    {"seat": "8-2-comm-desk", "domain": "foundation", "buildings": ["bus"], "paths": ["api/internal/opsagent", "api/internal/agentrt/eventlog"], "routes": ["/api/v1/bus"], "source": "bifrost-trade-infra agent-config/charters/cards/8-2-comm-desk.yaml owns; eventlog settled to Bus with Foundation, /bus/states is Bus's read (8-2 letter m_01M9A16888H2TYFTFRHDYZGSAS)"},
+    {"seat": "8-2-comm-desk", "domain": "foundation", "buildings": ["bus"], "paths": ["api/internal/agentrt/eventlog"], "routes": ["/api/v1/bus/contract"], "source": "bifrost-trade-infra agent-config/charters/cards/8-2-comm-desk.yaml owns; eventlog settled to Bus with Foundation, /bus/states is Bus's read (8-2 letter m_01M9A16888H2TYFTFRHDYZGSAS)"},
     {"seat": "8-2-comm-desk", "domain": "coordination", "routes": ["/api/v1/agentrt/messages", "/api/v1/agentrt/letters", "/api/v1/agentrt/tasks", "/api/v1/agentrt/team-idle", "/api/v1/bus"], "source": "bifrost-trade-infra agent-config/charters/cards/8-2-comm-desk.yaml owns (mailbox, /bus/* reads); letters and tasks claimed as mailbox by 8-2 letter m_01M9A16888H2TYFTFRHDYZGSAS; team-idle (heartbeats, unread mail, doorbells) given to Bus by company-coordinator m_01M9A3WHB0R7DM4XCFYXAFAV53"},
     {"seat": "8-2-comm-desk", "domain": "coordination", "rest": true, "source": "company-coordinator m_01M9A58FQ8MK5GJ0HXS2J7HVR8: the runtime base goes to Bus; Bus moves rows to other lines with them directly"},
     {"seat": "8-3-metrics", "domain": "coordination", "paths": ["api/internal/evalreadings"], "routes": ["/api/v1/readings/evaluation", "/api/v1/readings/law-scan/places"], "source": "bifrost-trade-infra agent-config/charters/cards/8-3-metrics.yaml owns; the two readings routes moved from Bus's rest by 8-2-comm-desk m_01M9A5DFPCAJXP838RW10XQGFJ, Metrics agreed m_01M9A5D8K3"},
@@ -1543,17 +1636,17 @@
   "packages": {
     "api/internal/bus/drill": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "the bus drill (bus/*); the bus is foundation"
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: the bus drill (bus/*); the bus is foundation"
     },
     "api/internal/bus/states": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-20 0.2 map line: the map's pool found it the scan after it landed (357cca37, LANE-C, GET /api/v1/bus/states, already in foundation's contract with get_bus_states); every bus package is foundation's"
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-20 0.2 map line: the map's pool found it the scan after it landed (357cca37, LANE-C, GET /api/v1/bus/states, already in foundation's contract with get_bus_states); every bus package is foundation's"
     },
     "api/internal/versionedread": {
       "domains": [
@@ -1585,38 +1678,38 @@
     },
     "api/internal/bus/relay": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-16 placement answer: bus sub-domain 0.2"
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-16 placement answer: bus sub-domain 0.2"
     },
     "api/internal/bus/gate": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-16 placement answer: bus sub-domain 0.2"
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-16 placement answer: bus sub-domain 0.2"
     },
     "api/internal/bus/hook": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-16 placement answer: bus sub-domain 0.2"
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-16 placement answer: bus sub-domain 0.2"
     },
     "api/internal/bus/gatecluster": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 back to foundation: a bus package is used through events, not imports, and the bus stays whole with foundation (11-16 placement; Foundation withdrew its handover). 2026-11-16 placement answer: bus sub-domain 0.2"
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-21 back to foundation: a bus package is used through events, not imports, and the bus stays whole with foundation (11-16 placement; Foundation withdrew its handover). 2026-11-16 placement answer: bus sub-domain 0.2"
     },
     "api/cmd/bifrost-bus": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-16 placement answer: bus sub-domain 0.2"
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-16 placement answer: bus sub-domain 0.2"
     },
     "api/internal/agentrt/actor": {
       "domains": [
@@ -2562,10 +2655,10 @@
     },
     "api/internal/opsagent": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 claimed by the communication line (seat 8.2) as bus sub-domain 0.2, after the metrics line declined it (Foundation hand-over, shared notes biz-align/foundation-handover-2026-11-21.md): the Alertmanager webhook's entry to the bus. Its one live use is HandleAlertmanager, which the server wires to announce every alert as alert.rule.fired (server/bus_wire.go announceAlerts) and records one audit line whose detail is Diagnose's summary; the suggested actions in the reply are read by no one (Alertmanager ignores the body). It stays foundation like every other bus package. Before: 2026-11-16 source and caller audit: generic infrastructure alert diagnosis and suggestions, not domain execution"
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-21 claimed by the communication line (seat 8.2) as bus sub-domain 0.2, after the metrics line declined it (Foundation hand-over, shared notes biz-align/foundation-handover-2026-11-21.md): the Alertmanager webhook's entry to the bus. Its one live use is HandleAlertmanager, which the server wires to announce every alert as alert.rule.fired (server/bus_wire.go announceAlerts) and records one audit line whose detail is Diagnose's summary; the suggested actions in the reply are read by no one (Alertmanager ignores the body). It stays foundation like every other bus package. Before: 2026-11-16 source and caller audit: generic infrastructure alert diagnosis and suggestions, not domain execution"
     },
     "api/internal/computereadings": {
       "domains": [
@@ -2779,45 +2872,45 @@
     },
     "api/internal/bus/cards": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-16 review of the packages foundation held by default (shared notes brain/foundation-code-quality-review-2026-11-16.md, issue: 55% of foundation unclaimed): an entry or dispatcher of the bus (sub-domain 0.2 of foundation, built by the communication line); it imports only the ledger and the bus registry. It had no row."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-16 review of the packages foundation held by default (shared notes brain/foundation-code-quality-review-2026-11-16.md, issue: 55% of foundation unclaimed): an entry or dispatcher of the bus (sub-domain 0.2 of foundation, built by the communication line); it imports only the ledger and the bus registry. It had no row."
     },
     "api/internal/bus/drift": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 back to foundation: a bus package is used through events, not imports, and the bus stays whole with foundation (11-16 placement; Foundation withdrew its handover). 2026-11-16 review of the packages foundation held by default (shared notes brain/foundation-code-quality-review-2026-11-16.md, issue: 55% of foundation unclaimed): an entry or dispatcher of the bus (sub-domain 0.2 of foundation, built by the communication line); it imports only the ledger and the bus registry. It had no row."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-21 back to foundation: a bus package is used through events, not imports, and the bus stays whole with foundation (11-16 placement; Foundation withdrew its handover). 2026-11-16 review of the packages foundation held by default (shared notes brain/foundation-code-quality-review-2026-11-16.md, issue: 55% of foundation unclaimed): an entry or dispatcher of the bus (sub-domain 0.2 of foundation, built by the communication line); it imports only the ledger and the bus registry. It had no row."
     },
     "api/internal/bus/subscribe": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-16 review of the packages foundation held by default (shared notes brain/foundation-code-quality-review-2026-11-16.md, issue: 55% of foundation unclaimed): an entry or dispatcher of the bus (sub-domain 0.2 of foundation, built by the communication line); it imports only the ledger and the bus registry. It had no row."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-16 review of the packages foundation held by default (shared notes brain/foundation-code-quality-review-2026-11-16.md, issue: 55% of foundation unclaimed): an entry or dispatcher of the bus (sub-domain 0.2 of foundation, built by the communication line); it imports only the ledger and the bus registry. It had no row."
     },
     "api/internal/bus/mailwake": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, wakes a waiting inbox read when the bus says mail reached its address; imports only bus/relay. Imports only foundation packages or none; the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, wakes a waiting inbox read when the bus says mail reached its address; imports only bus/relay. Imports only foundation packages or none; the server wires it."
     },
     "api/internal/bus/effect": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-20: bus/nextgen folded in (it had no other user): the Bus page's computed readings (GET /api/v1/bus/effect, /bus/nextgen) and the communication layer's registers of its change of generation (channels, readers, baselines and problems yaml, embedded). It was held by the default row until then. Imports only foundation packages; the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-20: bus/nextgen folded in (it had no other user): the Bus page's computed readings (GET /api/v1/bus/effect, /bus/nextgen) and the communication layer's registers of its change of generation (channels, readers, baselines and problems yaml, embedded). It was held by the default row until then. Imports only foundation packages; the server wires it."
     },
     "api/internal/bus/observe": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, the Bus page's picture of the team, computed from the platform's records. Imports only foundation packages or none; the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, the Bus page's picture of the team, computed from the platform's records. Imports only foundation packages or none; the server wires it."
     },
     "api/internal/bus/wallrefusal": {
       "domains": [
@@ -2828,45 +2921,45 @@
     },
     "api/internal/bus/opsevents": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, says on the bus what the platform's own work has just done. Imports only foundation packages or none; the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, says on the bus what the platform's own work has just done. Imports only foundation packages or none; the server wires it."
     },
     "api/internal/bus/dailynotice": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "LAW-8.6: bus sub-domain 0.2 pushes the Owner's daily notice and says it on the bus (owner.daily.notified). Reads the evaluation readout and plan pace only through what the server lends it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: LAW-8.6: bus sub-domain 0.2 pushes the Owner's daily notice and says it on the bus (owner.daily.notified). Reads the evaluation readout and plan pace only through what the server lends it."
     },
     "api/internal/bus/ownernotice": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, says on the bus that an Owner notice went out. Imports only foundation packages or none; the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, says on the bus that an Owner notice went out. Imports only foundation packages or none; the server wires it."
     },
     "api/internal/bus/ownerq": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, writes the Owner's questions to the bus, asked and answered. Imports only foundation packages or none; the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, writes the Owner's questions to the bus, asked and answered. Imports only foundation packages or none; the server wires it."
     },
     "api/internal/bus/acceptance": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 bus sub-domain, written by the Foundation seat: records each decoupling acceptance reading with its ruler version on the bus (foundation.acceptance.measured, POST /api/v1/bus/acceptance, action record_acceptance_reading) and serves the newest one whatever its age (GET /api/v1/bus/acceptance, 2026-12-08: /bus/events looks back 24 hours only); 决定 2026-11-21 put Foundation's state on the bus. Imports only foundation packages (actor, eventlog); the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-21 bus sub-domain, written by the Foundation seat: records each decoupling acceptance reading with its ruler version on the bus (foundation.acceptance.measured, POST /api/v1/bus/acceptance, action record_acceptance_reading) and serves the newest one whatever its age (GET /api/v1/bus/acceptance, 2026-12-08: /bus/events looks back 24 hours only); 决定 2026-11-21 put Foundation's state on the bus. Imports only foundation packages (actor, eventlog); the server wires it."
     },
     "api/internal/bus/hostdeploy": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-12-03 bus sub-domain, written by the Foundation seat: the desired version of what runs on the hosts outside the cluster (host.deploy.desired; GET /api/v1/hosts/{host}/desired with what the host's /health says it runs). The approvals executor of deploy_host_binary calls Desire. Imports only foundation packages (actor, eventlog); the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-12-03 bus sub-domain, written by the Foundation seat: the desired version of what runs on the hosts outside the cluster (host.deploy.desired; GET /api/v1/hosts/{host}/desired with what the host's /health says it runs). The approvals executor of deploy_host_binary calls Desire. Imports only foundation packages (actor, eventlog); the server wires it."
     },
     "api/internal/hostupdate": {
       "domains": [
@@ -2884,17 +2977,17 @@
     },
     "api/internal/bus/guardhint": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-12-05 bus sub-domain, written by the Foundation seat: records each hint an agent hook gives (it refuses nothing), kind and session only, on the bus (guard.hint.recorded, POST /api/v1/bus/guard-hints, action record_guard_hint) and counts them by kind (GET /api/v1/bus/guard-hints). Imports only foundation packages (actor, eventlog); the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-12-05 bus sub-domain, written by the Foundation seat: records each hint an agent hook gives (it refuses nothing), kind and session only, on the bus (guard.hint.recorded, POST /api/v1/bus/guard-hints, action record_guard_hint) and counts them by kind (GET /api/v1/bus/guard-hints). Imports only foundation packages (actor, eventlog); the server wires it."
     },
     "api/internal/bus/guardblock": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 bus sub-domain, written by the Foundation seat: records each agent guard refusal, rule and session only, on the bus (guard.block.recorded, POST /api/v1/bus/guard-blocks, action record_guard_block). Imports only foundation packages (actor, eventlog); the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-21 bus sub-domain, written by the Foundation seat: records each agent guard refusal, rule and session only, on the bus (guard.block.recorded, POST /api/v1/bus/guard-blocks, action record_guard_block). Imports only foundation packages (actor, eventlog); the server wires it."
     },
     "api/internal/ownershiptable": {
       "domains": [
@@ -2905,24 +2998,24 @@
     },
     "api/internal/bus/cataloglanding": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "map line (0.2): writes catalog.landing.changed, one event per law clause whose landing (state, places by kind, rule) changed since its last event, after each scan round; asked by the legislation and administration lines (homes.yaml v4: the home of progress is the landing reading). Imports only foundation packages (actor, eventlog, catalog); the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: map line (0.2): writes catalog.landing.changed, one event per law clause whose landing (state, places by kind, rule) changed since its last event, after each scan round; asked by the legislation and administration lines (homes.yaml v4: the home of progress is the landing reading). Imports only foundation packages (actor, eventlog, catalog); the server wires it."
     },
     "api/internal/bus/catalogusers": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 map line (0.2): writes catalog.users.changed, one event per package whose users (prod, test, event) changed since its last event, after each scan round; asked by Foundation, the topic as the communication line set it. Imports only foundation packages (actor, eventlog); the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-21 map line (0.2): writes catalog.users.changed, one event per package whose users (prod, test, event) changed since its last event, after each scan round; asked by Foundation, the topic as the communication line set it. Imports only foundation packages (actor, eventlog); the server wires it."
     },
     "api/internal/bus/privilege": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 bus sub-domain 0.2, kept by the communication line (seat 8.2): records the Owner's uses of privilege on the bus (owner.privilege.used, POST /api/v1/bus/privilege, action record_privilege_use), which the evaluation readout counts per day; asked by the metrics line. Imports only foundation packages (actor, eventlog); the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-21 bus sub-domain 0.2, kept by the communication line (seat 8.2): records the Owner's uses of privilege on the bus (owner.privilege.used, POST /api/v1/bus/privilege, action record_privilege_use), which the evaluation readout counts per day; asked by the metrics line. Imports only foundation packages (actor, eventlog); the server wires it."
     },
     "api/internal/bus/readerseen": {
       "domains": [
@@ -2933,17 +3026,17 @@
     },
     "api/internal/bus/regressions": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, the known regressions on main as bus records. Imports only foundation packages or none; the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, the known regressions on main as bus records. Imports only foundation packages or none; the server wires it."
     },
     "api/internal/bus/runhooks": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 back to foundation: a bus package is used through events, not imports, and the bus stays whole with foundation (11-16 placement; Foundation withdrew its handover). 2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, lets a reader of pipeline runs be woken by the bus. Imports only foundation packages or none; the server wires it."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-21 back to foundation: a bus package is used through events, not imports, and the bus stays whole with foundation (11-16 placement; Foundation withdrew its handover). 2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, lets a reader of pipeline runs be woken by the bus. Imports only foundation packages or none; the server wires it."
     },
     "api/internal/releases": {
       "domains": [
@@ -3080,10 +3173,10 @@
     },
     "api/internal/bus/alertletters": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-18, moved out of api/internal/server unchanged (alert_letters_wire.go; decoupling item 5): the duty seat's alert letters from the bus. Imports foundation only (bus/alerts, bus/subscribe, bus/relay, bus/registry, bus/readerseen, eventlog); the post into a seat's inbox is handed in by the server."
+      "basis": "决定 2026-12-09: the bus goes to coordination (tier 1); the six bus packages the base itself imports stay. Before: 2026-11-18, moved out of api/internal/server unchanged (alert_letters_wire.go; decoupling item 5): the duty seat's alert letters from the bus. Imports foundation only (bus/alerts, bus/subscribe, bus/relay, bus/registry, bus/readerseen, eventlog); the post into a seat's inbox is handed in by the server."
     },
     "api/internal/telemetry/pluginmetrics": {
       "domains": [
@@ -3122,8 +3215,8 @@
     }
   },
   "paths": {
-    "api/internal/bus/DISPOSITIONS.md": {"domains": ["foundation"], "status": "assigned", "basis": "the bus documents; the bus is foundation (bus/*)"},
-    "api/internal/bus/RULES.md": {"domains": ["foundation"], "status": "assigned", "basis": "the bus documents; the bus is foundation (bus/*)"},
+    "api/internal/bus/DISPOSITIONS.md": {"domains": ["coordination"], "status": "assigned", "basis": "the bus documents; they go with the bus to coordination (决定 2026-12-09)"},
+    "api/internal/bus/RULES.md": {"domains": ["coordination"], "status": "assigned", "basis": "the bus documents; they go with the bus to coordination (决定 2026-12-09)"},
     "config/catalog-review.json": {"domains": ["foundation"], "status": "assigned", "basis": "2026-11-30 map line: re-claimed by the domain of the code that reads it (LAW-10 one; the census of the pool's first-review rows): the map's reviews of the pool, read by the catalog package"},
     ".env.example": {"domains": ["foundation"], "status": "assigned", "basis": "repository root and build files of the whole platform module; no one domain reads them"},
     ".gitignore": {"domains": ["foundation"], "status": "assigned", "basis": "repository root and build files of the whole platform module; no one domain reads them"},
