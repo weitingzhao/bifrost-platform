@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"math"
 	"net/http"
 	"reflect"
 	"sort"
@@ -31,6 +30,10 @@ const (
 // MinRequests is the floor under which the interfaces light says too few
 // samples rather than judge.
 const MinRequests = 20
+
+// problemShare is the share of 5xx that makes a domain, or one route of
+// MinRequests, a problem.
+const problemShare = 0.05
 
 // Health is one workload's replicas as the cluster scan read them. Judged is
 // false for a kind with no replicas to count (a CronJob).
@@ -637,7 +640,7 @@ func interfaceLights(ctx context.Context, domains []contractDomain, in StatusInp
 	}
 	for _, d := range domains {
 		if len(d.Contracts.RequestResponse) == 0 {
-			out[d.ID] = Light{Value: Unknown, Why: "its contract names no interface"}
+			out[d.ID] = Light{Value: Unknown, Why: "its contract names no HTTP route to measure"}
 			continue
 		}
 		if in.Requests == nil || err != nil {
@@ -650,10 +653,10 @@ func interfaceLights(ctx context.Context, domains []contractDomain, in StatusInp
 		}
 		var total, errs float64
 		var why string
-		var worst string // the route with the most 5xx
+		var worst, failing, broken string // most 5xx; highest share of 5xx; miscounted
 		var most, worstShare float64
 		for i, w := range windows {
-			total, errs, worst, most, worstShare = 0, 0, "", 0, 0
+			total, errs, worst, failing, broken, most, worstShare = 0, 0, "", "", "", 0, 0
 			seen := map[string]bool{}
 			for _, r := range d.Contracts.RequestResponse {
 				if seen[r.Path] {
@@ -663,28 +666,36 @@ func interfaceLights(ctx context.Context, domains []contractDomain, in StatusInp
 				total += counts[i][r.Path].Total
 				errs += counts[i][r.Path].Errors
 				n := counts[i][r.Path]
+				if n.Broken() {
+					broken = r.Path
+				}
 				if n.Errors > most {
 					worst, most = r.Path, n.Errors
 				}
 				// one route failing under a busy domain's total
-				if n.Total >= MinRequests {
-					worstShare = math.Max(worstShare, n.Errors/n.Total)
+				if n.Total >= MinRequests && n.Errors/n.Total > worstShare {
+					failing, worstShare = r.Path, n.Errors/n.Total
 				}
 			}
 			why = fmt.Sprintf("%.0f requests in %.0fh to its %d routes, %.0f 5xx", total, w.Hours(), len(seen), errs)
-			if worst != "" {
+			if worstShare >= problemShare {
+				n := counts[i][failing]
+				why += fmt.Sprintf(" (%s fails %.0f of %.0f; a route is a problem from %.0f%% of %d requests)", failing, n.Errors, n.Total, problemShare*100, MinRequests)
+			} else if worst != "" {
 				why += fmt.Sprintf(" (most: %s, %.0f of %.0f)", worst, most, counts[i][worst].Total)
 			}
-			if total >= MinRequests {
+			if total >= MinRequests || broken != "" {
 				break
 			}
 		}
 		switch {
+		case broken != "":
+			out[d.ID] = Light{Value: Unknown, Why: "the requests do not count: the counter of " + broken + " started over in the window"}
 		case total < MinRequests:
 			out[d.ID] = Light{Value: Unknown, Why: "too few samples: " + why}
 		case errs/total >= 0.5:
 			out[d.ID] = Light{Value: Bad, Why: why}
-		case errs/total >= 0.05 || worstShare >= 0.05:
+		case errs/total >= problemShare || worstShare >= problemShare:
 			out[d.ID] = Light{Value: Problem, Why: why}
 		default:
 			out[d.ID] = Light{Value: Good, Why: why}

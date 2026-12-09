@@ -871,6 +871,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				if in.CallsUnknown[r.Path] {
 					cr.CallsMeasured, cr.CallsWhy = false, "new since the last read of the requests that answered"
 				}
+				if in.Calls[r.Path].Broken() && cr.CallsMeasured {
+					cr.CallsMeasured, cr.CallsWhy = false, "its counter started over in the window"
+				}
 				if cr.CallsMeasured {
 					n := int(in.Calls[r.Path].Total)
 					cr.Calls = &n

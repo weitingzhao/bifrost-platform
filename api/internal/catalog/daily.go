@@ -84,7 +84,16 @@ type DailyCheck struct {
 	Problems      int `json:"problems"`
 	// Naming is how many entries break the naming rule (seat only, ISSUE-51).
 	Naming int `json:"naming,omitempty"`
+	// Expected are the differences that count as none; Rule is the version
+	// of the rule that counted (0: the first), so a count that fell because
+	// the rule changed does not read as fixed.
+	Expected int `json:"expected,omitempty"`
+	Rule     int `json:"rule,omitempty"`
 }
+
+// checkRule is each class's rule version, where it changed: 2 (12-09) moved
+// the silent event types and the charts' own rule groups to Expected.
+var checkRule = map[string]int{"event": 2, "prometheus-rule": 2}
 
 // dailyChecks keeps the measured checks' counts; nil when none was measured.
 func dailyChecks(checks []ClassCheck) map[string]DailyCheck {
@@ -96,7 +105,7 @@ func dailyChecks(checks []ClassCheck) map[string]DailyCheck {
 		if out == nil {
 			out = map[string]DailyCheck{}
 		}
-		out[c.Class] = DailyCheck{Registered: c.Registered, Live: c.Live, NotRegistered: len(c.NotRegistered), NotLive: len(c.NotLive), Problems: len(c.Problems), Naming: len(c.Naming)}
+		out[c.Class] = DailyCheck{Registered: c.Registered, Live: c.Live, NotRegistered: len(c.NotRegistered), NotLive: len(c.NotLive), Problems: len(c.Problems), Naming: len(c.Naming), Expected: len(c.Expected), Rule: checkRule[c.Class]}
 	}
 	return out
 }

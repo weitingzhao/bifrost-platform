@@ -73,6 +73,12 @@ func TestLightsNameTheFailingRouteAndLeaveOutAnOffNode(t *testing.T) {
 	if l := d["tenant"].Interfaces; l.Value != Problem {
 		t.Errorf("%+v", l)
 	}
+	if l := d["tenant"].Interfaces; !strings.Contains(l.Why, "(/api/v1/t fails 5 of 100; a route is a problem from 5% of 20 requests)") {
+		t.Errorf("%+v", l)
+	}
+	if l := read(RouteCount{Total: 900, Errors: -13}, RouteCount{Total: 100})["plan"].Interfaces; l.Value != Unknown || !strings.Contains(l.Why, "/api/v1/p started over") {
+		t.Errorf("a negative count is no count: %+v", l)
+	}
 	if l := d["tenant"].Alive; l.Value != Good || !strings.Contains(l.Why, "1 replicas on on-demand nodes") {
 		t.Errorf("%+v", l)
 	}

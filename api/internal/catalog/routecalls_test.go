@@ -9,8 +9,8 @@ import "testing"
 func TestRouteCallsExprsReadLastAndStartApart(t *testing.T) {
 	got := RouteCallsExprs("ns", 168)
 	want := [2]string{
-		`sum by (handler, status) (last_over_time(http_requests_total{namespace="ns"}[168h]))`,
-		`sum by (handler, status) (http_requests_total{namespace="ns"} offset 168h)`,
+		`sum by (handler, status) (last_over_time(http_requests_total{namespace="ns"}[10085m]))`,
+		`sum by (handler, status) (last_over_time(http_requests_total{namespace="ns"}[5m] offset 168h))`,
 	}
 	if got != want {
 		t.Fatalf("RouteCallsExprs:\n got %q\nwant %q", got, want)
