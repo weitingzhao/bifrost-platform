@@ -181,7 +181,7 @@ func TestLawScanUINamesUnmeasuredWithoutRecords(t *testing.T) {
 	for _, r := range rs {
 		by[r.Name] = r
 	}
-	for _, scan := range []string{"ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_block_standard", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block", "ui_events_unseen", "ui_readings_no_block", "ui_routes_no_tool", "ui_blocks_no_summary", "ui_skills_dangling", "ui_ledger_counts"} {
+	for _, scan := range []string{"ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_block_standard", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block", "ui_events_unseen", "ui_events_off_register", "ui_readings_no_block", "ui_routes_no_tool", "ui_blocks_no_summary", "ui_skills_dangling", "ui_ledger_counts"} {
 		if lawFlowScans[scan] {
 			t.Errorf("%s counted as a flow", scan)
 		}

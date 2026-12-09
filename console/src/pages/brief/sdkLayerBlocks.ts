@@ -11,7 +11,7 @@
 import { ALIGNMENT_READING, missOf } from './alignmentBlocks'
 import { BOOK_CHECKS, BOOK_LAYERS, BOOK_OUTSIDE, BOOK_UNIT, type BookQuestion, type CheckRead, type Effort, readCheck, shareText, type Total, totalOf } from './sdkBook'
 import { defineBlocks, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
-import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, muted, notMeasured } from './briefCells'
+import { type Block, type BriefSources, type Cell, type Reading, READ_MISS_TEXT, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { ScanPlacesOne } from './scanPlaces'
 import type { CardSummary, CardTable, ChartPart } from './cards/cardTypes'
@@ -21,7 +21,7 @@ import { type Ladder, dueText, ladderCount, ladderOf, PROBE_META, PROBE_SINCE } 
 import { rowsOf } from './briefCells'
 import {
   type Gauge, type GridCell, type GridLayer, type GridLayerId, type LayerRead, type UseRead, GRID, GRID_READINGS, QUESTIONS,
-  byLineText, gapsByLine, gridRead, gridReadings, pct, placesHref, probeText, rulesCell, usedCell, wiredCell,
+  byLineText, gapsByLine, gridRead, gridReadings, mapRoutes, pct, placesHref, probeText, rulesCell, usedCell, wiredCell,
 } from './sdkGrid'
 
 export const SDK_LAYER_BLOCKS = defineBlocks('sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-blocks', 'sdk-layer-assembly')
@@ -298,6 +298,13 @@ function layerRows(l: LayerRead, src: BriefSources, days: number, now: number): 
   ]
 }
 
+/** The map's count as a reading's row, so its probe climbs the same ladder: its value the things used. */
+function mapRows(reading: string, src: BriefSources): Reading[] {
+  const routes = mapRoutes(src)
+  const definition = { version: 'the map' }
+  return typeof routes === 'string' ? [{ name: reading, value: null, note: routes, definition }] : [{ name: reading, value: routes.filter(r => r.calls > 0).length, definition }]
+}
+
 /** Every probe of a layer, by question: its checks, its rules' scans, its uses. */
 function layerLadders(layer: GridLayer, src: BriefSources, now: number): { q: number; l: Ladder }[] {
   const ev = src.evaluation.ok ? src.evaluation.data : undefined
@@ -306,7 +313,7 @@ function layerLadders(layer: GridLayer, src: BriefSources, now: number): { q: nu
   return [
     ...layer.wired.map(c => ({ q: 0, l: ladderOf(c.reading, rows(c.reading), src, now) })),
     ...rules.map(r => ({ q: 1, l: ladderOf(r, rows(r), src, now) })),
-    ...layer.used.map(u => ({ q: 2, l: ladderOf(u.reading, rows(u.reading), src, now) })),
+    ...layer.used.map(u => ({ q: 2, l: ladderOf(u.reading, u.from === 'map' ? mapRows(u.reading, src) : rows(u.reading), src, now) })),
   ]
 }
 
@@ -323,7 +330,7 @@ function ladderTable(ls: { q: number; l: Ladder }[]): CardTable {
     if (!mine.length) { rows.push({ id: `q-${q.name}`, cells: [{ text: q.name, title: q.asks }, { text: 'no probe', mark: 'idle', title: 'nothing measures this yet' }, { text: '–', muted: true }, { text: '–', muted: true }, { text: '–', muted: true }] }); return }
     if (i > 0) {
       const n = ladderCount(mine.map(x => x.l))
-      const waiting = mine.filter(x => x.l.measured.value == null)
+      const waiting = mine.filter(x => x.l.measured.ok !== true)
       rows.push({ id: `q-${q.name}`, cells: [
         { text: q.name, title: q.asks },
         { text: `${n.of} probe${n.of === 1 ? '' : 's'}`, title: mine.map(x => x.l.reading).join(', ') },

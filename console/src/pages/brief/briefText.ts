@@ -157,7 +157,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
     // A conclusion asked as a card (preset=plan puts plan-conclusion in cards, not blocks) or a full form reads it too.
     // The SDK's route probes are shown right against the map: routes in the code with no contract (sdkProbes.ts).
-    capabilities: needs(b, 'line-capabilities', 'sdk-conclusion', 'sdk-layer-reads', 'sdk-layer-assembly') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
+    capabilities: needs(b, 'line-capabilities', 'sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-assembly') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
     capRefs: needs(b, 'line-capabilities') && (spec.scope ?? spec.line) === 'domains',
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),

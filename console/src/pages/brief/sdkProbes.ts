@@ -1,9 +1,8 @@
 /*
  * The SDK's probes (Owner 12-08: whether there is a probe and whether it has measured are two questions). Every
  * law_scan_ui_* reading the SDK page shows, with the Chicago day its scan landed on main (scripts/ui-blocks/scan.py,
- * git log -S on origin/main). A probe that landed on day D runs in the daily laws-checkup at 00:30 CT of D+1; the
- * readout counts whole Chicago days, so its first number shows once D+1 has ended (D+2 00:00 CT). Precedent: the
- * probes of 12-05 (ui_api_direct and five more) read first for the day of 12-06.
+ * git log -S on origin/main). A probe that landed on day D runs in the daily laws-checkup at 00:30 CT of D+1, and its
+ * record reads as day D's the same morning (law_scan_* definition 4), so its first number shows on D+1.
  */
 
 import type { BriefSources, Reading } from './briefCells'
@@ -17,8 +16,8 @@ export const PROBE_SINCE: Record<string, string> = Object.fromEntries([...BOOK_C
  * Whether there is a probe, and whether it has measured: two questions, never one "not measured" (Owner 12-08).
  *   read      the probe sent a record; the number is its own
  *   waiting   the probe is on main and the platform knows its name, no record yet: the daily job (laws-checkup,
- *             06:30 UTC, 00:30 CT) runs it the night after it landed, and the readout, which counts whole Chicago
- *             days, shows that record the day after: first is that day
+ *             06:30 UTC, 00:30 CT) runs it the night after it landed, and the readout shows it that morning: first
+ *             is that day
  *   silent    first has passed by six hours with no record: the job or the scan failed, a fault, not a wait
  *   unknown   the platform's readout does not know the name: the probe's records would be refused
  */
@@ -26,7 +25,7 @@ export type ProbeState = 'read' | 'waiting' | 'silent' | 'unknown'
 export type Probe = { state: ProbeState; first: number | null }
 const DAY = 86_400_000
 /** The first day the readout can show a probe that landed on `since` (CST: Dec is UTC-6). */
-export const firstReading = (since: string) => Date.parse(`${since}T00:00:00-06:00`) + 2 * DAY
+export const firstReading = (since: string) => Date.parse(`${since}T00:00:00-06:00`) + DAY
 export function probeOf(rows: Reading[], since: string | undefined, now: number): Probe {
   if (rows.some(r => r.value != null)) return { state: 'read', first: null }
   if (!rows.length || !rows.some(r => r.definition)) return { state: 'unknown', first: null }
@@ -102,9 +101,10 @@ export function ladderOf(reading: string, rows: Reading[], src: BriefSources, no
   return { reading, has, right, measured }
 }
 
-/** The ladder of many probes, counted: how many exist, how many are right, how many measured. */
+/** The ladder of many probes, counted: how many exist, how many are right, how many measured (a number counted under
+ *  an old rule or from another checkout is in no sum, so it is not measured: Owner 12-09, "2 of 2" over two old scans). */
 export function ladderCount(ls: Ladder[]): { has: number; right: number; measured: number; of: number } {
-  return { of: ls.length, has: ls.filter(l => l.has.ok).length, right: ls.filter(l => l.right.ok).length, measured: ls.filter(l => l.measured.value != null).length }
+  return { of: ls.length, has: ls.filter(l => l.has.ok).length, right: ls.filter(l => l.right.ok).length, measured: ls.filter(l => l.measured.ok === true).length }
 }
 
 export const testOf = (reading: string) => (PROBE_META[reading] ? testName(PROBE_META[reading]!.test) : null)

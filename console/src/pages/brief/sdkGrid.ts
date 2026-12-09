@@ -21,7 +21,7 @@
  */
 
 import { UI_BLOCKS } from './blockRegistry'
-import { BOOK_LAYERS, BOOK_USES, checksOf } from './sdkBook'
+import { BOOK_LAYERS, BOOK_USES, checksOf, type UseId } from './sdkBook'
 import { type BriefSources, type Reading, failKind, plainReason, rowsOf } from './briefCells'
 import { dueText, type Probe, PROBE_SINCE, probeOf, probeText } from './sdkProbes'
 import { type Drift, type RuleLayer, SDK_RULE_LIST, driftsOf } from './sdkRulesBlock'
@@ -39,22 +39,22 @@ export type GridLayerId = 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-b
 /** One check of Connected: the scan's reading (its value the gaps, its of label the total), its words, and where the
  *  line a gap belongs to is found: the place's ref ("foundation: GET …"), the file's owner, or nowhere. */
 export type Check = { reading: string; short: string; what: string; wired: string; gap: string; by: 'ref' | 'file' | null; /** What clears one gap. */ fix: string }
-/** One measure of Used: a reading counted by a label, over a list of everything there is. */
-export type Use = { id: 'blocks' | 'tools' | 'skills'; short: string; what: string; used: string; idle: string; reading: string; label: string; href: string }
+/** One measure of Used: a reading counted by a label, or the map's own count, over a list of everything there is. */
+export type Use = { id: UseId; short: string; what: string; used: string; idle: string; reading: string; /** map: read from the map's answer, not from the readout. */ from?: 'map'; label: string; href: string }
 export type GridLayer = { id: GridLayerId; key: RuleLayer; layer: string; asks: string; has: string; wired: Check[]; used: Use[] }
 
 /** The four layers, their Connected checks and their uses, from the SDK's book (sdk-checks.json): its one definition. */
 export const GRID: GridLayer[] = BOOK_LAYERS.map(l => ({
   id: l.block, key: l.id, layer: l.name, asks: l.asks, has: l.has,
   wired: checksOf(l.id, 'connected').map(c => ({ reading: c.reading, short: c.short, what: c.unit, wired: c.wired!, gap: c.gap!, by: c.by ?? null, fix: c.fix })),
-  used: BOOK_USES.filter(u => u.layer === l.id).map(u => ({ id: u.id, short: u.short, what: u.what, used: u.used, idle: u.idle, reading: u.reading, label: u.label, href: u.href })),
+  used: BOOK_USES.filter(u => u.layer === l.id).map(u => ({ id: u.id, short: u.short, what: u.what, used: u.used, idle: u.idle, reading: u.reading, ...(u.from ? { from: u.from } : {}), label: u.label, href: u.href })),
 }))
 
 /** The readings each layer reads (its checks, its rules' scans, its uses); the conclusion reads them all. */
 export const gridReadings = (l: GridLayer): string[] => [
   ...l.wired.map(c => c.reading),
   ...SDK_RULE_LIST.filter(r => r.layer === l.key && r.reading).map(r => r.reading!),
-  ...l.used.map(u => u.reading),
+  ...l.used.filter(u => u.from !== 'map').map(u => u.reading),
 ]
 export const GRID_READINGS = [...new Set(GRID.flatMap(gridReadings))]
 /** The scans whose places a layer's page reads, to say whose each gap is. */
@@ -79,18 +79,40 @@ function gaugeOf(check: Check, rows: Reading[], now: number): Gauge {
   return { check, gaps: r.value, of, why: of == null ? 'the scan did not send what it looked at (of)' : '', probe }
 }
 
-/** Everything a use counts over: the registry's blocks, the tools the platform lists, the skills main declares. */
+/** The map's GET routes, each once, with its calls in the map's own window; or why they are not read. */
+export function mapRoutes(src: BriefSources): { route: string; calls: number }[] | string {
+  if (!src.capabilities?.ok) return `the map: ${src.capabilities ? plainReason(src.capabilities.reason).text : 'not read'}`
+  const c = src.capabilities.data
+  if (c.calls_measured === false) return `the map did not read the calls${c.calls_unmeasured ? `: ${c.calls_unmeasured}` : ''}`
+  const by = new Map<string, number>()
+  for (const r of (c.lines ?? []).flatMap(l => l.routes ?? [])) if (r.method === 'GET' && r.calls_measured && r.calls != null) by.set(`GET ${r.path}`, r.calls)
+  return by.size ? [...by].map(([route, calls]) => ({ route, calls })) : 'the map names no GET route with its calls'
+}
+
+/** Everything a use counts over: the contracts' event types, the registry's blocks, the tools the platform lists, the
+ *  skills main declares. */
 function allOf(use: Use, src: BriefSources): string[] | string {
+  if (use.id === 'events') {
+    if (!src.capabilities?.ok) return `the map's event types: ${src.capabilities ? plainReason(src.capabilities.reason).text : 'not read'}`
+    const types = [...new Set((src.capabilities.data.lines ?? []).flatMap(l => (l.events ?? []).map(e => e.type)))]
+    return types.length ? types : 'the map names no event type'
+  }
   if (use.id === 'blocks') return UI_BLOCKS.filter(b => b.kind === 'block').map(b => b.id)
   if (use.id === 'tools') return src.mcpTools?.ok ? src.mcpTools.data.tools.map(t => t.name) : `the MCP tool list: ${src.mcpTools && !src.mcpTools.ok ? plainReason(src.mcpTools.reason).text : 'not read'}`
   return src.instruments?.ok ? src.instruments.data.skills.map(s => s.name) : `the skill list: ${src.instruments && !src.instruments.ok ? plainReason(src.instruments.reason).text : 'not read'}`
 }
 
 function useOf(use: Use, rows: Reading[], src: BriefSources): UseRead {
+  if (use.from === 'map') {
+    const routes = mapRoutes(src)
+    if (typeof routes === 'string') return { use, have: null, of: null, idle: [], why: routes }
+    const idle = routes.filter(r => r.calls === 0).map(r => r.route)
+    return { use, have: routes.length - idle.length, of: routes.length, idle, why: '' }
+  }
   const all = allOf(use, src)
   if (typeof all === 'string') return { use, have: null, of: null, idle: [], why: all }
   if (!rows.some(r => r.value != null)) return { use, have: null, of: all.length, idle: [], why: rows.find(r => r.note)?.note ?? `${use.reading}: no record in the window` }
-  const used = new Set(rows.filter(r => (r.value ?? 0) > 0 && r.labels?.[use.label]).map(r => r.labels![use.label]!))
+  const used = new Set(rows.filter(r => (r.value ?? 0) > 0 && r.labels?.env !== 'stg' && r.labels?.[use.label]).map(r => r.labels![use.label]!))
   const idle = all.filter(n => !used.has(n))
   return { use, have: all.length - idle.length, of: all.length, idle, why: '' }
 }

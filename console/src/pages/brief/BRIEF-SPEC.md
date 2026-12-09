@@ -251,12 +251,13 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 
 | | Connected | Standard | Used |
 |---|---|---|---|
-| Sources | `events_unseen` | 还没有规则（照实写出来） | 没人量 |
-| Reads | `routes_no_block`、`readings_no_block` | `api_direct`、`api_imports` | 没人量（还没有按读口计的调用读数） |
+| Sources | `events_unseen` | `events_off_register`：代码里声明的事件种类都在登记表里 | `bus_events`：窗口里 PROD 上发生过的 |
+| Reads | `routes_no_block`、`readings_no_block` | `api_direct`、`api_imports` | 地图数的每个读口的调用（`GET /api/v1/catalog/capabilities`） |
 | Blocks | `widgets_outside`、`trade_widgets` | `block_lacks`、`layer_*`、`hardcoded_ids`、`block_asks_guessed` 和框架规则 | `brief_block_reads`：登记的积木里 agent 读过的 |
 | Assembly | `blocks_no_summary`、`routes_no_tool`、`skills_dangling` | `skill_ungenerated` 和框架规则 | `mcp_tool_calls`、`skill_calls`：调过的工具、跑过的 skill |
 
-表里的扫描名都省了前缀 `law_scan_ui_`。Used 的分母是平台给的全量清单：登记表里的积木、MCP 工具清单、main 声明的 skill。
+表里的扫描名都省了前缀 `law_scan_ui_`。Used 的分母是平台给的全量清单：合约里的事件种类和 GET 读口、登记表里的积木、MCP 工具清单、main 声明的 skill。
+每一格都要有探针：没有探针的格子等多久都没有数，要么补上，要么删掉这一格（I38）。
 
 **分母规则。** 每样东西只落在三类之一：
 - 已接上；

@@ -86,7 +86,7 @@ describe('the SDK frame: four layers, three questions', () => {
     const old = (name: string, value: number) => ({ ...scan(name, value), labels: { rule: '1' } })
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([old('api_direct', 395), old('api_imports', 272), scan('layer_unset', 53), ...calls], lists), now).card!
     expect(card.main).toMatchObject({ value: '–', unit: 'keep the design' })
-    expect(card.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 3 sent no total · 13 not measured (unknown to the platform)')
+    expect(card.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 3 sent no total · 14 not measured (unknown to the platform)')
     expect(card.chart).toBeNull()
     expect(card.table!.rows.slice(0, 3).map(r => r.cells[1]!.text)).toEqual(['395 places · old scan, no total', '272 places · old scan, no total', '53 · no total sent'])
   })
@@ -94,9 +94,9 @@ describe('the SDK frame: four layers, three questions', () => {
   it('before the first scan the gap is not measured, never 0, and says when it reads first', () => {
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!
-    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'no check with its total yet: the next daily scan sends each total · 16 not measured (due Dec 10)' } })
+    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'no check with its total yet: the next daily scan sends each total · 17 not measured (due Dec 9)' } })
     expect(card.chart).toBeNull()
-    expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['16 checks not measured', 'due Dec 10']])
+    expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['17 checks not measured', 'due Dec 9']])
     expect(card.exceptions).toEqual([])
   })
 
@@ -105,7 +105,7 @@ describe('the SDK frame: four layers, three questions', () => {
     expect(b.lead).toBe('Is what is drawn a registered block? It has registered blocks, Console and Trade widgets.')
     expect(b.rows.filter(r => r[0]!.head).map(r => r[0]!.text.split(':')[0])).toEqual(['Connected', 'Standard', 'Used'])
     expect(b.rows[1]!.map(c => c.text)).toEqual(['Console widgets registered', 'law_scan_ui_widgets_outside', 'on main since Dec 8', 'tested · blind: <OpsSection> only', '99 of 242 (41%)', '143 drawn outside the registry', 'not known'])
-    expect(b.rows[2]![4]!.text).toBe('first reading Dec 10')
+    expect(b.rows[2]![4]!.text).toBe('first reading Dec 9')
     // The card leads with the gaps measured, and says what is not measured and how many probes are shown right; the two
     // widget probes are blind to widgets drawn another way, so not right.
     // The card is the layer's row of the book: its Connected and its Standard checks that sent a total.
@@ -114,9 +114,9 @@ describe('the SDK frame: four layers, three questions', () => {
 
   it('a layer nothing measures says so in its section, and a failed read says why', () => {
     const b = sdkLayerBlock('sdk-layer-sources', spec, sources([scan('events_unseen', null)]), now)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'not measured yet · due Dec 10 · 1 probe · 1 right' } })
-    expect(b.rows.find(r => r[0]!.text === 'whether event types are used')![1]!.text).toBe('no probe')
-    expect(b.rows.map(r => r[0]!.text)).toContain('no SDK rule is written for sources yet')
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'not measured yet · due Dec 9 · 3 probes · 2 right' } })
+    expect(b.rows.find(r => r[0]!.text === 'event types happened on PROD')!.slice(1, 5).map(c => c.text)).toEqual(['bus_events', 'unknown to the platform', 'tested · sees all', 'not measured'])
+    expect(b.rows.map(r => r[0]!.text)).toContain('Every event type the code declares is in the register')
     const failed = sdkLayerBlock('sdk-layer-reads', spec, sources(null), now)
     expect(failed).toMatchObject({ rows: [], empty: 'readings not read: readings: HTTP 502' })
   })
@@ -127,7 +127,7 @@ describe('the SDK frame: four layers, three questions', () => {
     const off = (count: number): Extra => ({ capabilities: { ok: true, data: { off_map: { routes: { measured: true, count } } } as never } })
     const rows = (b: ReturnType<typeof sdkLayerBlock>) => Object.fromEntries(b.card!.table!.rows.map(r => [r.id, r.cells.slice(2).map(c => [c.text, c.mark])]))
     const reads = rows(sdkLayerBlock('sdk-layer-reads', spec, sources([scan('routes_no_block', null), scan('readings_no_block', 36, 107), scan('api_direct', 395), scan('api_imports', null)], off(0)), now))
-    expect(reads.law_scan_ui_routes_no_block).toEqual([['on main since Dec 8', 'done'], ['tested · sees all (map: 0 off contracts)', 'done'], ['due Dec 10', 'none']])
+    expect(reads.law_scan_ui_routes_no_block).toEqual([['on main since Dec 8', 'done'], ['tested · sees all (map: 0 off contracts)', 'done'], ['due Dec 9', 'none']])
     expect(reads.law_scan_ui_readings_no_block![2]).toEqual(['36', 'done'])
     // The map counting routes no contract has: the route probes miss them, so they are not right.
     expect(rows(sdkLayerBlock('sdk-layer-reads', spec, sources([scan('routes_no_block', null)], off(3)), now)).law_scan_ui_routes_no_block![1]).toEqual(['tested · misses 3 routes off contracts', 'idle'])
@@ -137,22 +137,41 @@ describe('the SDK frame: four layers, three questions', () => {
     const drifted = { ...scan('api_direct', 395), labels: { rule: '1' } }
     const page = sdkLayerBlock('sdk-layer-reads', spec, sources([drifted]), now)
     expect(page.rows.find(r => r[1]?.text === 'law_scan_ui_api_direct')!.slice(2, 5).map(c => c.text)).toEqual(['on main since Dec 5', 'tested · sees all', '395 · probe drifted: rule 1, main has 2'])
+    // 2026-12-09, the Owner on the card: two old scans read as "2 of 2" measured; a number in no sum is not measured.
     // On the card, Standard and Used are a row each, their probes counted step by step.
-    expect(page.card!.table!.rows.find(r => r.id === 'q-Standard')!.cells.slice(1).map(c => c.text)).toEqual(['2 probes', '1 of 2', '2 of 2', '1 of 2'])
+    expect(page.card!.table!.rows.find(r => r.id === 'q-Standard')!.cells.slice(1).map(c => c.text)).toEqual(['2 probes', '1 of 2', '2 of 2', '0 of 2'])
     // A name the readout does not know: no probe as far as the platform goes.
     expect(rows(sdkLayerBlock('sdk-layer-reads', spec, sources([]), now)).law_scan_ui_routes_no_block![0]).toEqual(['unknown to the platform', 'idle'])
+  })
+
+  // 2026-12-09, the Owner on PROD's page: a cell with no probe gives no number however long one waits. Every layer is
+  // asked its Used from a record the system keeps: the bus's events by type, the map's calls by route.
+  it('has a probe in every cell, and reads the uses of events and routes from the bus and the map', () => {
+    const route = (path: string, calls: number, method = 'GET') => ({ domain: 'd', method, path, calls, calls_measured: true })
+    const caps: Extra = { capabilities: { ok: true, data: { off_map: { routes: { measured: true, count: 0 } }, lines: [
+      { seat: 'a', domains: [], counts: {}, routes: [route('/a', 3), route('/b', 0), route('/w', 0, 'POST')], events: [{ domain: 'd', type: 'x.y.z' }, { domain: 'd', type: 'x.y.q' }] },
+      { seat: 'b', domains: [], counts: {}, routes: [route('/a', 3)], events: [{ domain: 'd', type: 'x.y.z' }] },
+    ] } as never } }
+    const bus = (type: string, env: string, value: number) => ({ name: 'bus_events', value, labels: { type, env }, definition: { version: '2' } }) as Reading
+    for (const l of GRID) expect(sdkLayerBlock(l.id, spec, sources([], caps), now).card!.table!.rows.flatMap(r => r.cells.map(c => c.text)), l.id).not.toContain('no probe')
+    const used = (id: 'sdk-layer-sources' | 'sdk-layer-reads', extra: Extra) => sdkLayerBlock(id, spec, sources([bus('x.y.z', 'prod', 4), bus('x.y.q', 'stg', 9)], extra), now).rows.at(-1)!.slice(4).map(c => c.text)
+    // A type only STG's bus carried did not happen on PROD; a route two lines sit counts once, and only GET counts.
+    expect(used('sdk-layer-sources', caps)).toEqual(['1 of 2 (50%)', '1 did not happen', 'x.y.q'])
+    expect(used('sdk-layer-reads', caps)).toEqual(['1 of 2 (50%)', '1 not called', 'GET /b'])
+    expect(used('sdk-layer-reads', { capabilities: { ok: true, data: { lines: [], calls_measured: false, calls_unmeasured: 'prometheus down' } as never } })[0]).toBe('not measured')
+    expect(used('sdk-layer-reads', {})[0]).toBe('not measured')
   })
 
   // 2026-12-08, the Owner: whether there is a probe and whether it has measured are two questions; a probe that stays
   // quiet past its day must not read as a wait.
   it('tells a probe that has not measured yet from one that is silent or unknown to the platform', () => {
     const at = (iso: string) => sdkLayerBlock('sdk-layer-sources', spec, sources([scan('events_unseen', null)]), Date.parse(iso)).card!.say
-    expect(at('2026-12-09T05:00:00Z')).toContain('probe ready · first reading Dec 10')
-    expect(at('2026-12-11T12:00:00Z')).toContain('probe silent: due Dec 10')
+    expect(at('2026-12-09T05:00:00Z')).toContain('probe ready · first reading Dec 9')
+    expect(at('2026-12-11T12:00:00Z')).toContain('probe silent: due Dec 9')
     const unknown = sdkLayerBlock('sdk-layer-sources', spec, sources([{ name: 'law_scan_ui_events_unseen', value: null } as Reading]), now)
     expect(unknown.card!.say).toContain('probe unknown to the platform')
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
-    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 16 not measured (silent: due Dec 10)')
+    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 17 not measured (silent: due Dec 9)')
   })
 
   // 2026-12-08: every cell of a layer's row opens that layer, the Standard one too (its Standard section); a rule's probe

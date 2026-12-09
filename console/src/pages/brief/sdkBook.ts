@@ -25,7 +25,8 @@ export type BookCheck = {
   /** Standard: the rule; the widget standard's check also its clauses, each a part of it. */
   rule?: string; clauses?: Record<string, Clause>
 }
-export type BookUse = { layer: BookLayerId; id: 'blocks' | 'tools' | 'skills'; short: string; what: string; used: string; idle: string; reading: string; label: string; href: string; probe: BookProbe }
+export type UseId = 'events' | 'routes' | 'blocks' | 'tools' | 'skills'
+export type BookUse = { layer: BookLayerId; id: UseId; short: string; what: string; used: string; idle: string; reading: string; /** map: read from the map's answer (GET /api/v1/catalog/capabilities), not from the readout. */ from?: 'map'; label: string; href: string; probe: BookProbe }
 export type BookLayer = { id: BookLayerId; block: 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-blocks' | 'sdk-layer-assembly'; name: string; asks: string; has: string }
 
 export const BOOK_LAYERS = BOOK.layers as BookLayer[]

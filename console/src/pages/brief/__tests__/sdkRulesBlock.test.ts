@@ -27,14 +27,14 @@ describe('sdk-rules', () => {
   it('holds only rules of how a thing is made, each under its layer; the connected checks are not rules', () => {
     const connected = GRID.flatMap(l => l.wired.map(c => c.reading))
     expect(SDK_RULE_LIST.filter(x => x.reading && connected.includes(x.reading))).toEqual([])
-    expect(new Set(SDK_RULE_LIST.map(x => x.layer))).toEqual(new Set(['reads', 'blocks', 'assembly']))
+    expect(new Set(SDK_RULE_LIST.map(x => x.layer))).toEqual(new Set(['sources', 'reads', 'blocks', 'assembly']))
   })
 
   it('counts the measured rules that drift, the biggest first, and says what nothing checks', () => {
     const b = sdkRulesBlock('sdk-rules', spec, sources([r('api_direct', 395), r('api_imports', 272), r('layer_unset', 53), r('hardcoded_ids', 0), r('block_standard', null)]), now)
     expect(b.card).toMatchObject({ state: 'watch', main: { value: '3 of 4', unit: 'drifting', aside: 'of the rules measured' } })
     expect(b.card!.exceptions.map(e => e.aside)).toEqual(['395 files', '272 files', '53 blocks'])
-    expect(b.card!.legend!.map(p => [p.label, p.value])).toEqual([['Frame', 6], ['Drifting', 3], ['Probe, no number yet', 4], ['Nothing checks', 2]])
+    expect(b.card!.legend!.map(p => [p.label, p.value])).toEqual([['Frame', 6], ['Drifting', 3], ['Probe, no number yet', 5], ['Nothing checks', 2]])
     // The table: what drifts first, then what nothing checks, then what is not measured, then what holds.
     const held = b.rows.map(row => row[1]!.text)
     expect(held.slice(0, 3)).toEqual(['daily scan', 'daily scan', 'daily scan'])
@@ -47,7 +47,7 @@ describe('sdk-rules', () => {
   it('says the share that keeps the rules over every file and block they checked, once the scan sends its wholes', () => {
     const w = (scan: string, value: number, of: number): Reading => ({ name: `law_scan_ui_${scan}`, value, labels: { of: String(of), rule: '2' } })
     const b = sdkRulesBlock('sdk-rules', spec, sources([w('api_direct', 92, 1003), w('api_imports', 209, 816), w('hardcoded_ids', 0, 1093)]), now)
-    expect(b.card!.main).toMatchObject({ value: '89.7%', unit: 'keep the rules', aside: '2611 of 2912 · 2 of 3 rules drifting · 5 not in the sum' })
+    expect(b.card!.main).toMatchObject({ value: '89.7%', unit: 'keep the rules', aside: '2611 of 2912 · 2 of 3 rules drifting · 6 not in the sum' })
   })
 
   // 2026-12-09 01:00 CT on PROD: the SDK card left the three rule 1 records out (old scan, no total) while this card

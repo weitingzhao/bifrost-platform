@@ -49,6 +49,7 @@ One on whether what the system serves can be seen (spec 0: the blocks are where 
 
 Five more, one per layer of the SDK, each counting what is not wired to the layer above or beside it (spec 5a:
 sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
+  events_off_register  event types the Go code declares that rocket.yaml does not list
   events_unseen    event types of api/internal/bus/registry/rocket.yaml whose ref (the route that reads them)
                    no registered block reads (sources)
   readings_no_block  evaluation reading names of api/internal/evalreadings/evalreadings.go's list that no block's
@@ -68,7 +69,7 @@ measured, not as zero.
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
 repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
 ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids, ui_block_lacks, ui_block_asks_guessed, ui_block_standard,
-ui_widgets_outside, ui_trade_widgets, ui_routes_no_block, ui_events_unseen, ui_readings_no_block,
+ui_widgets_outside, ui_trade_widgets, ui_routes_no_block, ui_events_unseen, ui_events_off_register, ui_readings_no_block,
 ui_routes_no_tool, ui_blocks_no_summary, ui_skills_dangling), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 s2_unregistered is printed here and sent as no record: the map reconciles class ui-block with the declarations
@@ -533,24 +534,31 @@ def rocket_types(rocket_path):
 TYPE_CONST = re.compile(r'^\s*(?:const\s+)?(\w*[Tt]ype\w*)\s*=\s*"([a-z0-9]+\.[a-z0-9]+\.[a-z0-9]+)"', re.M)
 
 
-def events_off_register(api_dir, rocket_path):
-    """(path, line, type) of every bus event type the Go code declares and rocket.yaml does not list: the events
-    events_unseen cannot see, since it counts the register. A declared type is a non-test constant whose name has
-    Type in it and whose value has the bus's three-part shape (the shape the event table lets in beside its closed
-    list). Blind to a type built at run time or held in a constant named otherwise."""
-    known = rocket_types(rocket_path)
-    out = []
+def declared_events(api_dir):
+    """(path, line, type) of every bus event type the Go code declares, each type once, where it is first. A declared
+    type is a non-test constant whose name has Type in it and whose value has the bus's three-part shape (the shape
+    the event table lets in beside its closed list). Blind to a type built at run time or held in a constant named
+    otherwise."""
+    out, seen = [], set()
     for root, dirs, files in os.walk(api_dir):
-        dirs[:] = [d for d in dirs if d not in ('vendor', 'testdata', 'node_modules')]
+        dirs[:] = sorted(d for d in dirs if d not in ('vendor', 'testdata', 'node_modules'))
         for f in sorted(files):
             if not f.endswith('.go') or f.endswith('_test.go'):
                 continue
             p = os.path.join(root, f)
             text = read(p)
             for m in TYPE_CONST.finditer(text):
-                if m.group(2) not in known:
+                if m.group(2) not in seen:
+                    seen.add(m.group(2))
                     out.append((p, line_of(text, m.start()), m.group(2)))
     return out
+
+
+def events_off_register(api_dir, rocket_path):
+    """The declared event types rocket.yaml does not list: the events events_unseen cannot see, since it counts the
+    register."""
+    known = rocket_types(rocket_path)
+    return [e for e in declared_events(api_dir) if e[2] not in known]
 
 
 def event_types(rocket_path):
@@ -769,6 +777,8 @@ def main():
     evalreadings_path = os.path.join(PLATFORM, 'api', 'internal', 'evalreadings', 'evalreadings.go')
     tools_path = os.path.join(PLATFORM, 'api', 'internal', 'mcp', 'tools.json')
     events = events_unseen(rocket_path, registry)
+    api_dir = os.path.join(PLATFORM, 'api')
+    off_register = events_off_register(api_dir, rocket_path)
     readings = readings_no_block(evalreadings_path, registry)
     no_tool = routes_no_tool(ownership_path, tools_path)
     no_summary = blocks_no_summary(registry, registry_path)
@@ -805,6 +815,7 @@ def main():
         'layer_of': {'events': event_types(rocket_path), 'readings': reading_names(evalreadings_path), 'routes': gets,
                      'brief_blocks': brief_blocks(registry), 'skill_addresses': skill_addresses(a.skills) if has_skills_dir else None},
         'events_unseen': len(events),
+        'events_off_register': len(off_register),
         'readings_no_block': len(readings),
         'routes_no_tool': len(no_tool),
         'blocks_no_summary': len(no_summary),
@@ -850,6 +861,8 @@ def main():
             'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else [], len(trade)),
             'ui_routes_no_block': ('route-no-block', unseen, [ownership_path], gets),
             'ui_events_unseen': ('event-unseen', events, [rocket_path], event_types(rocket_path)),
+            # of: the event types the Go code declares.
+            'ui_events_off_register': ('event-off-register', off_register, [rocket_path], len(declared_events(api_dir))),
             'ui_readings_no_block': ('reading-no-block', readings, [evalreadings_path], reading_names(evalreadings_path)),
             'ui_routes_no_tool': ('route-no-tool', no_tool, [ownership_path], gets),
             'ui_blocks_no_summary': ('block-no-summary', no_summary, [registry_path], brief_blocks(registry)),
