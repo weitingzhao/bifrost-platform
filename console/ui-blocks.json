@@ -205,6 +205,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "At a glance",
+      "own_card": true,
       "answers": "Is CI well now, and which measure is worst",
       "ask": [
         "CI 好不好",
@@ -230,6 +231,18 @@
       "params": {
         "days": 7,
         "pipeline": "all"
+      },
+      "summary": {
+        "main": "CI targets missed, of the measures with a target",
+        "say": "the CI page's verdict",
+        "state": "watch with a missed target, clear otherwise",
+        "exceptions": "the measures that missed their target, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -238,6 +251,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Got worse",
+      "own_card": true,
       "answers": "What got worse against the window before, and by how much",
       "ask": [
         "CI 哪里变差了",
@@ -266,6 +280,17 @@
       },
       "confused_with": {
         "ci-trend": "问「是这几天才坏的还是一直这样」给 ci-trend"
+      },
+      "summary": {
+        "main": "steps whose failed runs rose against the window before",
+        "say": "that they rose, the most added first",
+        "state": "watch with any step that failed more, clear otherwise",
+        "exceptions": "the steps that added the most failed runs, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "none",
+        "size": "m"
       }
     },
     {
@@ -274,6 +299,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Pipelines",
+      "own_card": true,
       "answers": "Which pipeline the trouble is in",
       "ask": [
         "哪条流水线有问题",
@@ -299,6 +325,17 @@
       "params": {
         "days": 7,
         "pipeline": "all"
+      },
+      "summary": {
+        "main": "pipelines with a finished run in the window, how many got worse beside it",
+        "say": "the busiest pipeline and its runs",
+        "state": "watch with a pipeline whose success fell or whose median rose, clear otherwise",
+        "exceptions": "the pipelines that got worse, with what got worse",
+        "reads": [
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -307,6 +344,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "By day",
+      "own_card": true,
       "answers": "Whether it went bad in the last days or has always been so",
       "ask": [
         "这周成功率的趋势怎么样？"
@@ -334,6 +372,18 @@
       },
       "confused_with": {
         "ci-worse": "问「差在哪」给 ci-worse"
+      },
+      "summary": {
+        "main": "success ratio of the CI line's measure over the window",
+        "say": "by day, against the window before",
+        "state": "watch with success worse than before or a missed target, clear otherwise",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "success by day, one column a day of the window",
+        "size": "m"
       }
     },
     {
@@ -342,6 +392,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Merge flow",
+      "own_card": true,
       "answers": "How far what landed on main got, and where it waits",
       "ask": [
         "合进去的东西发出去了吗",
@@ -373,6 +424,19 @@
       "confused_with": {
         "services-reach": "问每个仓库差几个提交给 services-reach",
         "plan-items": "问一条线的事项走到哪给 plan-items"
+      },
+      "summary": {
+        "main": "changes waiting in the ready queue to land on main (the readout's all row, end of the last whole day)",
+        "say": "the oldest wait and the ready → main median, then where main is not running yet",
+        "state": "watch with anything queued or a place stuck behind main, clear otherwise",
+        "exceptions": "the places behind main the longest, not those waiting on the Owner's Trade release, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/delivery/released",
+          "/api/v1/delivery/unreleased"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -381,6 +445,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Where it fails",
+      "own_card": true,
       "answers": "Which step and which test fail",
       "ask": [
         "CI 失败在哪一步",
@@ -406,6 +471,17 @@
       "params": {
         "days": 7,
         "pipeline": "all"
+      },
+      "summary": {
+        "main": "failed CI runs in the window (the all row)",
+        "say": "how many steps failed, against the window before",
+        "state": "watch with any failed step, clear otherwise",
+        "exceptions": "the steps that failed most, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "none",
+        "size": "m"
       }
     },
     {
@@ -2011,7 +2087,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "What stands out in CI",
-      "own_card": false,
+      "own_card": true,
       "answers": "Which rows of the four CI blocks got worst against the window before",
       "ask": [
         "CI 有什么特别的问题"
@@ -2031,6 +2107,18 @@
       "params": {
         "days": 7,
         "pipeline": "all"
+      },
+      "summary": {
+        "main": "CI targets missed, the steps whose failed runs rose beside it",
+        "say": "the CI page's headline",
+        "state": "watch with a missed target or a step that failed more, clear otherwise",
+        "exceptions": "the missed targets first, then the steps that rose most, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "none",
+        "size": "m"
       }
     },
     {
@@ -2039,7 +2127,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "CI runs and success",
-      "own_card": false,
+      "own_card": true,
       "answers": "How many runs, and whether success changed",
       "ask": [
         "CI 跑了几次",
@@ -2050,6 +2138,7 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation?name=ci_success_ratio"
       ],
       "params": {
@@ -2058,7 +2147,19 @@
       },
       "views": [
         "trend"
-      ]
+      ],
+      "summary": {
+        "main": "success ratio of the CI line's measure (ci_success_ratio), where it is from beside it",
+        "say": "against the window before, and its target",
+        "state": "watch with a missed target or a pipeline that got worse, clear otherwise",
+        "exceptions": "the pipelines whose success fell, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     },
     {
       "id": "ci-duration",
@@ -2066,7 +2167,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "CI run time (median)",
-      "own_card": false,
+      "own_card": true,
       "answers": "Whether runs got slower",
       "ask": [
         "CI 变慢了没有"
@@ -2076,6 +2177,7 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds"
       ],
       "params": {
@@ -2084,7 +2186,19 @@
       },
       "views": [
         "trend"
-      ]
+      ],
+      "summary": {
+        "main": "median CI run time (ci_run_p50_seconds)",
+        "say": "against the window before, and its target",
+        "state": "watch with a missed target or a pipeline that got slower, clear otherwise",
+        "exceptions": "the pipelines whose median rose, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     },
     {
       "id": "ci-queue",
@@ -2092,7 +2206,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "CI queue before start (median)",
-      "own_card": false,
+      "own_card": true,
       "answers": "Whether the queue got longer",
       "ask": [
         "排队变长了没有"
@@ -2102,11 +2216,24 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds"
       ],
       "params": {
         "days": 7,
         "pipeline": "all"
+      },
+      "summary": {
+        "main": "median wait before a CI run starts (ci_queue_p50_seconds)",
+        "say": "against the window before, and its target",
+        "state": "watch with a missed target or runs that waited longer, clear otherwise",
+        "exceptions": "the run kinds whose median wait rose, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -2115,7 +2242,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Where CI fails",
-      "own_card": false,
+      "own_card": true,
       "answers": "Which step fails most",
       "ask": [
         "失败在哪一步最多"
@@ -2125,6 +2252,7 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
+        "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation?name=ci_failures"
       ],
       "params": {
@@ -2134,7 +2262,19 @@
       "views": [
         "trend",
         "share"
-      ]
+      ],
+      "summary": {
+        "main": "failed CI runs in the window (ci_failures)",
+        "say": "against the window before, and its target",
+        "state": "watch with a missed target or any failed step, clear otherwise",
+        "exceptions": "the steps that failed most, three at most",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
     },
     {
       "id": "ci-rhythm",

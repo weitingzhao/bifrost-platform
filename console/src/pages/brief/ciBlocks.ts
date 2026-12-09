@@ -1,8 +1,8 @@
 import { type Block, type BriefSources, type Evaluation, deltaText, plainReason, prevText, rowsOf, valueText, NOT_MEASURED } from './briefCells'
 import type { BriefSpec } from './briefSpec'
-import { CI_LINE, WORSE_ROWS, ciGlance, shortPipeline, stepName } from './ciGlance'
-import { defineBlocks } from './blockRegistry'
-import { blockModule } from './blockModule'
+import { CI_LINE, WORSE_ROWS, type CiGlance, type GlanceKey, before, ciGlance, shortPipeline, span, stepName } from './ciGlance'
+import { UI_BLOCKS, defineBlocks } from './blockRegistry'
+import type { CardException, CardSummary } from './cards/cardTypes'
 
 /*
  * The CI blocks: runs and success, run time, queue, where CI fails, and what stands out, each from the evaluation
@@ -99,16 +99,74 @@ function highlightsBlock(ev: Evaluation, spec: BriefSpec, src?: BriefSources): B
   return { ...base, lead: `${g.headline.strong}${g.headline.rest}`, rows, notes }
 }
 
-function ciBuilt(id: CiBlockId, spec: BriefSpec, src: BriefSources): Block {
+/*
+ * The cards (block standard v2.0 W3, SDK · Widget task m_01M9CRG6HX): each picks from ciGlance, the same measures the
+ * CI page's tiles and ci-highlights' rows carry, so card, page and text face say one number. A card counts nothing of its
+ * own: the measure's all row (or the CI line's chosen row), its window before and its target come worked out.
+ */
+const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
+/** The measure each reading block's card shows. */
+const MEASURE: Record<Exclude<CiBlockId, 'ci-highlights' | 'ci-failures'>, GlanceKey> = { 'ci-runs': 'success', 'ci-duration': 'time', 'ci-queue': 'queue' }
+const UNIT: Record<GlanceKey, string> = { success: 'success', time: 'median run', queue: 'median wait', failed: 'failed runs', prod: 'main → PROD' }
+
+function cardBase(id: CiBlockId, spec: BriefSpec): Omit<CardSummary, 'main' | 'say' | 'state' | 'exceptions'> {
+  return { id, name: NAME.get(id) ?? id, scope: `CI · ${span(spec.days)}`, at: null, every: 'on open', href: `#brief?b=${id}`, source: 'system', chart: null, size: 's' }
+}
+
+function unread(id: CiBlockId, spec: BriefSpec, why: string): CardSummary {
+  return { ...cardBase(id, spec), main: { value: NOT_MEASURED, unit: '' }, say: `readings not read: ${why}`, state: 'unmeasured', exceptions: [] }
+}
+
+/** One measure's card: its value, against the window before, a missed target the one thing to watch. */
+function measureCard(id: CiBlockId, spec: BriefSpec, g: CiGlance, key: GlanceKey, exceptions: CardException[]): CardSummary {
+  const m = g.measures.find(x => x.key === key)
+  if (!m || m.text == null) return { ...cardBase(id, spec), main: { value: NOT_MEASURED, unit: '' }, say: m?.why ?? 'no reading in the window', state: 'unmeasured', exceptions }
+  const missed = m.target?.missed === true
+  const was = m.change ? (m.change.text === 'same' ? `same as ${before(spec.days)}` : `${m.change.text} against ${before(spec.days)}`) : m.before
+  return {
+    ...cardBase(id, spec),
+    main: { value: m.text, unit: UNIT[key], aside: m.where, tone: missed ? 'you' : 'done' },
+    say: `${was}${m.target ? ` · target ${m.target.text}${missed ? ', missed' : ''}` : ''}`,
+    state: missed || exceptions.length ? 'watch' : 'clear', exceptions, size: exceptions.length ? 'm' : 's',
+  }
+}
+
+/** The pipeline rows that moved the wrong way, as the table marks them (deltaText), three at most. */
+function worseRows(b: Block, id: CiBlockId): CardException[] {
+  return b.rows.filter(r => r.at(-1)?.tone === 'down').slice(0, 3).map(r => ({ key: 'you' as const, text: r[0].text, aside: `${r[1]?.text ?? ''} · ${r.at(-1)!.text}`, href: `#brief?b=${id}` }))
+}
+
+function cardOf(id: CiBlockId, b: Block, spec: BriefSpec, g: CiGlance): CardSummary {
+  if (id === 'ci-highlights') {
+    const missed = g.measures.filter(m => m.target?.missed)
+    const exceptions: CardException[] = [
+      ...missed.map(m => ({ key: 'you' as const, text: `${m.label} ${m.text}`, aside: `target ${m.target!.text}`, href: `#brief?b=${id}` })),
+      ...g.worse.map(w => ({ key: 'you' as const, text: `${w.where} · ${w.name}`, aside: `+${w.added.toLocaleString('en-US')} failed runs`, href: `#brief?b=${id}` })),
+    ].slice(0, 3)
+    return {
+      ...cardBase(id, spec),
+      main: { value: String(missed.length), unit: missed.length === 1 ? 'target missed' : 'targets missed', aside: `${g.worse.length} step${g.worse.length === 1 ? '' : 's'} failed more`, tone: missed.length || g.worse.length ? 'you' : 'done' },
+      say: `${g.headline.strong}${g.headline.rest}`, state: g.headline.tone === 'worse' || exceptions.length ? 'watch' : 'clear', exceptions, size: exceptions.length ? 'm' : 's',
+    }
+  }
+  if (id === 'ci-failures') {
+    // The table's own rows, most failed runs first: the steps that failed most are what to look at.
+    const top = b.rows.slice(0, 3).map(r => ({ key: 'you' as const, text: `${r[0].text} · ${r[1].text}`, aside: `${r[2].text} runs`, href: `#brief?b=${id}` }))
+    return measureCard(id, spec, g, 'failed', top)
+  }
+  return measureCard(id, spec, g, MEASURE[id], worseRows(b, id))
+}
+
+/** A CI reading block, with its card; ciSections.ts puts these and the page's sections in one module. */
+export function ciBuilt(id: CiBlockId, spec: BriefSpec, src: BriefSources): Block {
   if (!src.evaluation.ok) {
     const b = ciBlock(id, {}, spec)
     const { text, raw } = plainReason(src.evaluation.reason)
-    return { ...b, rows: [], empty: `readings not read: ${text}`, ...(raw ? { details: [raw] } : {}) }
+    return { ...b, rows: [], empty: `readings not read: ${text}`, ...(raw ? { details: [raw] } : {}), card: unread(id, spec, text) }
   }
   const b = ciBlock(id, src.evaluation.data, spec, src)
   const lead = id === 'ci-failures' || id === 'ci-highlights' ? undefined : worseLead(b.rows)
-  return lead ? { ...b, lead } : b
+  const card = cardOf(id, b, spec, ciGlance(src.evaluation.data, spec, src.ciTargets))
+  return { ...b, ...(lead ? { lead } : {}), card }
 }
 
-/** The CI blocks (Brief spec 3b). */
-export const CI = blockModule({ ids: CI_BLOCKS, readings: CI_READINGS, build: ciBuilt, card: false })

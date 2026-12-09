@@ -30,11 +30,9 @@ export function familyAddresses(b: Pick<RegisteredBlock, 'id' | 'families' | 'ur
   return b.families.map(f => ({ family: f, address: `#brief?b=${b.id}@${f}${line}` }))
 }
 
-// The families a block declares that its address does not open yet, each counted ignored: the six CI sections and the
-// three plan sections drawn inside a page (opened as that page with part=) have no S face (ui-console 8710a5331). Their
-// S faces are the CI line's (8-5-ci-brief) and the plan line's (10-cockpit) to draw. May only shrink: a face drawn
-// must leave the list (the test says "opens now"), a new one fails.
-const NOT_OPEN_YET = ['ci-glance@S', 'ci-worse@S', 'ci-pipelines@S', 'ci-trend@S', 'ci-flow@S', 'ci-failed-steps@S']
+// The families a block declares that its address does not open yet, each counted ignored. Empty since 12-09: the plan
+// sections' S faces are plan cards, the CI sections' are ciSections.ts. A new one fails.
+const NOT_OPEN_YET: string[] = []
 
 /** What is wrong with a line's conclusion against the conclusion format v1 (ADDING-A-BLOCK.md), or null: an S tile and
  *  a hero (L or XL), and a summary that says each of its parts, its card a hero. */
@@ -130,7 +128,7 @@ describe('widget contract', () => {
   it('the address of a family opens one block in it, a line given where the block needs one', () => {
     expect(familyAddresses({ id: 'line-plan', families: ['S', 'XL'], url: '#brief?b=line-plan&line=<line>' })).toEqual([
       { family: 'S', address: '#brief?b=line-plan@S&line=10-cockpit' }, { family: 'XL', address: '#brief?b=line-plan@XL&line=10-cockpit' }])
-    expect(parseBriefHash('#brief?b=ci-worse@S').ignored).toBe(1)
+    expect(parseBriefHash('#brief?b=ci-worse@S').ignored).toBe(0)
   })
 
   // 2026-12-08, SDK capability alignment (owner_said 2f575735): every line's conclusion in one format.

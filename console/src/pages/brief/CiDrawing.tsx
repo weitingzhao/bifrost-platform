@@ -5,10 +5,9 @@ import {
 import { briefHash, type BriefSpec, type CiSectionId } from './briefSpec'
 import { CI_SECTION_TITLES, breakable, type CiPage, type CiSeries } from './ciPage'
 import { secondsText } from './briefCells'
-import { defineBlocks } from './blockRegistry'
 
-/** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('ci-glance', 'ci-worse', 'ci-pipelines', 'ci-trend', 'ci-flow', 'ci-failed-steps')
+/* The six sections drawn here are registered blocks too (ci-glance … ci-failed-steps): ciSections.ts defines them, with
+ * a card each picked from the same CiPage. */
 
 /*
  * The CI page drawn: six sections of bifrost-ui reading parts. Each section links to itself alone (part=<id>); shown

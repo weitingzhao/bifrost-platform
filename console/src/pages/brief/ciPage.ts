@@ -1,6 +1,7 @@
 import { type Evaluation, type Read, type Reading, NOT_MEASURED, pct, plainReason, rowsOf, secondsText } from './briefCells'
 import { type CiTarget, type GlanceMeasure, WORSE_ROWS, before, changeLine, ciGlance, pts, shortPipeline, signedSeconds as signed, span, stepName } from './ciGlance'
-import { CI_BLOCKS, CI_SECTIONS, type BriefSpec, type CiSectionId } from './briefSpec'
+import type { BriefSpec, CiSectionId } from './briefSpec'
+import { CI_BLOCKS } from './ciBlocks'
 import { type Reach, behindOf, waitText } from './reachBlock'
 import { CT_DAY } from './briefKit'
 
@@ -65,6 +66,10 @@ export type CiPage = {
   /** The evaluation read failed: every section says so. */
   failed?: string
 }
+
+/** The page's sections in order: briefSpec's CI_SECTIONS, kept here as a type-checked copy so that this file imports no
+ *  value from briefSpec (briefSpec → blockModules → ciSections → here would be a cycle at load). */
+const PAGE_SECTIONS = ['glance', 'worse', 'pipelines', 'trend', 'flow', 'failures'] as const satisfies readonly CiSectionId[]
 
 export const CI_SECTION_TITLES: Record<CiSectionId, string> = {
   glance: 'At a glance', worse: 'Got worse', pipelines: 'Pipelines', trend: 'By day', flow: 'Merge flow', failures: 'Where it fails',
@@ -168,7 +173,7 @@ function failureGroups(ev: Evaluation, spec: BriefSpec): { name: string; steps: 
 export function ciPage(spec: BriefSpec, evaluation: Read<Evaluation>, series: Read<Evaluation> | undefined, reach: Read<Reach> | undefined, targets?: Read<CiTarget[]>): CiPage {
   const days = spec.days
   // One day has no days to draw: By day leaves the page and the tiles keep no small line (task m_01M979QGHS point 6).
-  const sections = (spec.ciPart ?? [...CI_SECTIONS]).filter(id => days > 1 || id !== 'trend' || spec.ciPart?.length === 1)
+  const sections = (spec.ciPart ?? [...PAGE_SECTIONS]).filter(id => days > 1 || id !== 'trend' || spec.ciPart?.length === 1)
   const details: string[] = []
   const scope = scopeOf(spec)
   const empty: CiPage = {

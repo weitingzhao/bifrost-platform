@@ -17,8 +17,8 @@ describe('block registry', () => {
   it('names every CI section and every brief block', () => {
     const ci = sectionInfo('ci', CI_SECTIONS)
     for (const s of CI_SECTIONS) expect(ci[s].answers, s).not.toBe('')
-    const brief = sectionInfo('brief', BLOCKS)
-    for (const b of BLOCKS) expect(brief[b].answers, b).not.toBe('')
+    // A block module of another product (the CI sections are product ci) answers in its own entry.
+    for (const b of BLOCKS) expect(UI_BLOCKS.find(x => x.id === b)?.answers ?? '', b).not.toBe('')
   })
 
   it('keeps ids kebab-case and unique across blocks and products, and every product block registered', () => {

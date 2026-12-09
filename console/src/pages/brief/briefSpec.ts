@@ -47,10 +47,12 @@ export const isCardBlock = (id: string): id is CardBlockId => isPlanCard(id) || 
 /** A card on the page: a block with a summary form, or any other block drawn in the frame's default S face (b=<id>@S). */
 export type CardId = CardBlockId | BlockId
 const FAMILY_OF = new Map(UI_BLOCKS.map(b => [b.id, b.families] as const))
-/** The sections drawn inside a page (CI report, line-plan): the blocks and part= of the url each is registered with. */
+/** The sections drawn inside a page (CI report, line-plan): the blocks and part= of the url each is registered with.
+ *  A section that is a block too (the CI sections, ciSections.ts) keeps its page here for b=<id> and @XL; its S, M
+ *  and L open its own card. */
 const SECTION_AT = new Map(UI_BLOCKS.flatMap(b => {
   const m = /^#brief\?(.*)$/.exec(b.url)
-  if (!m || isBlockId(b.id) || isPlanCard(b.id)) return []
+  if (!m || isPlanCard(b.id)) return []
   const u = new URLSearchParams(m[1])
   const blocks = (u.get('b') ?? '').split(',').filter(Boolean)
   const part = u.get('part')
@@ -166,7 +168,8 @@ export function parseBriefHash(hash: string): BriefSpec {
   const q = new URLSearchParams(h.includes('?') ? h.slice(h.indexOf('?') + 1) : '')
   let ignored = 0
   // A section (ci-worse, plan-goal) is opened by its page's blocks and part= (its registered url): b=<section> or
-  // b=<section>@XL reads as that address, the way it is written back (widget contract 7). It has no S face yet.
+  // b=<section>@XL reads as that address, the way it is written back (widget contract 7). A section that is a block
+  // (ci-worse@S) opens its own card in S, M and L; a plan section's S is a plan card.
   const b0 = q.get('b')
   if (b0 != null) {
     const kept: string[] = []
@@ -174,7 +177,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     for (const tok of b0.split(',').map(t => t.trim())) {
       const m = /^([a-z][a-z-]+?)(?:@(s|S|M|L|XL))?$/.exec(tok)
       const at = m ? SECTION_AT.get(m[1]) : undefined
-      if (!m || !at) { kept.push(tok); continue }
+      if (!m || !at || (m[2] != null && m[2] !== 'XL' && isBlockId(m[1]))) { kept.push(tok); continue }
       if (m[2] != null && m[2] !== 'XL') ignored++
       for (const b of at.blocks) if (!kept.includes(b)) kept.push(b)
       if (!parts.includes(at.part)) parts.push(at.part)

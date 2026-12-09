@@ -134,7 +134,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     instruments: needs(b, 'services-skills', 'services-tools') || GRID.some(l => usesSkills(l) && needs(b, l.id)) || needs(b, 'sdk-conclusion'),
     overview: needs(b, 'services', 'services-current', 'services-reach'),
     sessions: needs(b, 'services', 'services-current', 'services-reach', 'line-plan'),
-    reach: needs(b, 'services-reach', 'line-plan', 'ci-stuck'),
+    reach: needs(b, 'services-reach', 'line-plan', 'ci-stuck', 'ci-flow'),
     releaseWindow: needs(b, 'line-plan'),
     ledger: needs(b, 'line-plan') || ((owed || audit) && spec.line != null) ? spec.line : null,
     tasks: needs(b, 'line-plan') && spec.line != null,
@@ -175,7 +175,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     hints: needs(b, 'station-hints') || Boolean(spec.preset && UI_PRESETS.find(p => p.id === spec.preset)?.serves?.hooks.length),
     servesNames: servesReadings(spec),
     series: spec.view === 'trend' ? seriesNames(b) : [],
-    ciTargets: needs(b, 'ci-highlights', 'ci-conclusion', 'ci-issues'),
+    ciTargets: needs(b, 'ci-highlights', 'ci-conclusion', 'ci-issues', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures', 'ci-glance', 'ci-trend'),
     ciNote: needs(b, 'ci-issues'),
     approvals: needs(b, 'approvals-readings'),
   }

@@ -25,11 +25,9 @@ describe('block module table', () => {
     expect(Object.keys(READINGS_FOR).sort()).toEqual([...BLOCKS].sort())
   })
 
-  // 2026-12-09, the 12 blocks' cards (UI 秘书's task under ADDING-A-BLOCK v2.0): the line blocks and brief-use now work
-  // their own cards out; the CI five are drawn in the CI page's own cards.
-  it('keeps the card blocks the if chain had (only the CI five draw no card of their own)', () => {
-    const plain = BLOCKS.filter(id => !isOwnCard(id))
-    expect(plain.sort()).toEqual(['ci-duration', 'ci-failures', 'ci-highlights', 'ci-queue', 'ci-runs'])
+  // 2026-12-09, block standard v2.0: the line blocks and brief-use (UI 秘书's task), then the CI five (m_01M9CRG6HX).
+  it('has a card of its own for every block', () => {
+    expect(BLOCKS.filter(id => !isOwnCard(id))).toEqual([])
     expect(isBlockId('plan-items')).toBe(false)
   })
 })
