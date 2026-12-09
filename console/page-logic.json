@@ -32,7 +32,6 @@
   {"id": "rhythm-worse", "file": "console/src/pages/brief/ciRhythm.ts", "mark": "export function rhythmWorse(", "what": "whether releases slowed"},
   {"id": "over-target", "file": "console/src/pages/brief/computeBlocks.ts", "mark": "function overTarget(", "what": "whether a compute number is over its target"},
   {"id": "scan-owed", "file": "console/src/pages/brief/owedBlocks.ts", "mark": "!/A flow/.test", "what": "which scan counts are owed work"},
-  {"id": "handed-cost", "file": "console/src/pages/brief/handedOut.ts", "mark": "export function costMinutes(", "what": "what handed-out work cost, in minutes"},
   {"id": "plan-done-share", "file": "console/src/pages/brief/planView.ts", "mark": "const countedN =", "what": "what a plan's share is counted of"}
  ]
 }

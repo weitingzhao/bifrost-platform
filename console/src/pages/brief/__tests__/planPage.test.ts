@@ -92,7 +92,7 @@ describe('plan page', () => {
     expect(m.flow.value).toBe('–')
     expect(m.flow.sub).toBe('delivery not read')
     expect(m.owner.sub).toBe('cards and questions not read')
-    expect(m.cost.sub).toContain('total not measured · debt not measured')
+    expect(m.cost.sub).toContain('tasks not read · debt not measured')
   })
 
   it('has no goal rows on a line without goals or on one goal\'s page', () => {

@@ -79,34 +79,9 @@ export type Handoff = {
 const HANDED_BACK = new Set(['delivered', 'accepted', 'returned'])
 export const COST_NOT_MEASURED = 'cost not measured: no deliver letter of its receiver names a cost'
 
-const HOURS = /(?<![\w.])(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?|小时|小時)(?![a-z0-9_])/i
-const MINUTES = /(?<![\w.])(\d+(?:\.\d+)?)\s*(?:m|mins?|minutes?|分钟|分鐘)(?![a-z0-9_])/i
-
-/**
- * The time a cost names, in minutes: its first hours phrase plus its first minutes phrase ("1 h 20 min", "约 25 分钟",
- * "45 min, Owner 0"). Null when it names no time; a cost is its receiver's own words, so this is a reading of them.
- */
-export function costMinutes(cost: string): number | null {
-  const h = HOURS.exec(cost)
-  const m = MINUTES.exec(cost)
-  if (!h && !m) return null
-  return Math.round((h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0))
-}
-
-// No-break spaces keep a number with its unit when the tile's line wraps.
-const minutesText = (n: number) => n < 60 ? `${n}\u00a0min` : `${Math.floor(n / 60)}\u00a0h${n % 60 ? `\u00a0${n % 60}\u00a0min` : ''}`
-
-/** The time the tasks' costs name, summed, and how many costs it leaves out because they name no time. */
-export function costTotal(tasks: readonly Pick<Handoff, 'cost'>[]): { costed: number; summed: number; minutes: number; text: string } {
-  const costs = tasks.flatMap(t => t.cost && t.cost !== COST_NOT_MEASURED && t.cost.startsWith('cost ') ? [t.cost.slice(5)] : [])
-  const times = costs.map(costMinutes)
-  const summed = times.filter(x => x != null).length
-  const minutes = times.reduce<number>((a, x) => a + (x ?? 0), 0)
-  const left = costs.length - summed
-  const text = !costs.length ? 'total not measured: no task names a cost'
-    : !summed ? `total not measured: none of the ${costs.length} costs names a time`
-    : `time ${minutesText(minutes)} from ${summed} of ${costs.length}${left ? ` (${left} name no time, not summed)` : ''}`
-  return { costed: costs.length, summed, minutes, text }
+/** How many of the tasks name a cost. The costs are their receivers' own words, shown as written and never summed. */
+export function costsNamed(tasks: readonly Pick<Handoff, 'cost'>[]): number {
+  return tasks.filter(t => t.cost && t.cost !== COST_NOT_MEASURED).length
 }
 
 export type HandoffGroup = { id: string; title: string; tasks: Handoff[] }
@@ -218,7 +193,7 @@ export function handedOutOf(read: Read<TaskList> | undefined, session: string | 
 export function handoffRows(v: HandedOut): Cell[][] {
   if (v.reason) return [[{ text: `— Handed out (${v.reason})`, span: 5 }]]
   return [
-    [{ text: `— Handed out (${v.count ? `${v.count}: ${v.received} received, ${v.sent} sent · costs: ${costTotal(v.groups.flatMap(g => g.tasks)).text}` : 'none'})`, span: 5 }],
+    [{ text: `— Handed out (${v.count ? `${v.count}: ${v.received} received, ${v.sent} sent · ${costsNamed(v.groups.flatMap(g => g.tasks))} name a cost` : 'none'})`, span: 5 }],
     ...(v.caveat ? [[{ text: v.caveat, span: 5 }]] : []),
     ...v.groups.flatMap(g => [
       [{ text: g.title, span: 5 }],

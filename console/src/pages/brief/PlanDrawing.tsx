@@ -3,7 +3,7 @@ import { NoteComposer } from '@bifrost/ui/communication'
 import { postOwnerNote } from '@/api/agentMessages'
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
 import { IDLE_KINDS, IDLE_LABEL, threadLead } from './teamIdle'
-import { type HandedOut, HANDOFF_WINDOW, costTotal } from './handedOut'
+import { type HandedOut, HANDOFF_WINDOW, costsNamed } from './handedOut'
 import { Fragment, createContext, useContext, useState } from 'react'
 import { Activity, AgentNote, DayBars, DeliveryRhythm, RoundTrack, StageBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
 import { FLOW_WORD, RECENT_HOURS } from './liveActivity'
@@ -638,7 +638,7 @@ function Handoffs({ value, items = [] }: { value: HandedOut; items?: LinePlanVie
         <ul className="plan-asks plan-handoffs">{items.map(h => <li key={h.id}><span className="plan-item-title">{h.title}</span><span className="plan-aside">{h.id} · to {h.to}{h.at ? ` · ${h.at}` : ''}</span></li>)}</ul>
         <h4 className="plan-sub">Task letters</h4>
       </> : null}
-      <p className="plan-aside">{HANDOFF_WINDOW}{value.count ? ` ${value.received} received, ${value.sent} sent. Costs: ${costTotal(value.groups.flatMap(g => g.tasks)).text}.` : ''}</p>
+      <p className="plan-aside">{HANDOFF_WINDOW}{value.count ? ` ${value.received} received, ${value.sent} sent. ${costsNamed(value.groups.flatMap(g => g.tasks))} name a cost.` : ''}</p>
       {value.caveat ? <p className="plan-aside">{value.caveat}</p> : null}
       {value.reason ? <None text={value.reason} /> : value.count === 0 ? <None /> : value.groups.map(g => (
         <div key={g.id}>
