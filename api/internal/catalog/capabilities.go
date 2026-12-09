@@ -503,8 +503,10 @@ type capInputs struct {
 	// Tools is main's tools.json; nil: not kept.
 	Tools *capToolsDoc
 	// Calls by route path; CallsWhy is why they are missing when nil.
-	Calls    map[string]RouteCount
-	CallsWhy string
+	Calls map[string]RouteCount
+	// HeldRoutes are the routes served with no contract row; nil: not read.
+	HeldRoutes []string
+	CallsWhy   string
 	// CallsAt, CallsStale: Capabilities'; CallsUnknown are the routes an
 	// earlier read that stands in never asked about.
 	CallsAt      time.Time
@@ -1100,6 +1102,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	c.ToolSplitsKept = splitsKept
 	of := standardOf{ToolRoutes: len(toolRoutes), LiveTools: len(in.Live), ContractTools: len(contractTools), ContractItems: len(contractTools) + len(contractPaths)}
 	c.Standard = standardRows(&c, splits, naming, in.Status, of)
+	c.Standard = append(c.Standard, heldRoutesRow(in.HeldRoutes, c.Totals.Routes))
 	return c
 }
 
@@ -1382,7 +1385,7 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Sta
 			ci.OffFilesOK = true
 		}
 	}
-	ci.Status = st
+	ci.Status, ci.HeldRoutes = st, s.heldRoutes()
 	c := buildCapabilities(ci, s.now())
 	s.keepStandardBest(c.Standard, c.At)
 	s.keepStandardSteps(c.Standard, c.At, k.Commit)

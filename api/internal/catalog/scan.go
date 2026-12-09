@@ -270,6 +270,7 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 			if k, ok := s.keptSections(); ok && k.Repo == repo && table != nil {
 				s.keepTopology(t)
 				s.keepMCPTools(t)
+				s.keepHeldRoutes(t)
 				s.keepMCPToolsJSON(t)
 				s.keepPlaces(t)
 				s.keepPayload(t, *table)
@@ -277,6 +278,9 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 				s.keepActions(t)
 			}
 			if repo != ClusterRepo && repo != DatabaseRepo {
+				if k, ok := s.keptSections(); !ok || k.Repo != repo {
+					s.keepOutsideTools(repo, t)
+				}
 				s.keepSeats(repo, t)
 				s.keepServicesManifest(repo, t, now)
 				s.keepRules(repo, t)

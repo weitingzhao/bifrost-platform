@@ -106,8 +106,8 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 	for _, r := range c.Standard {
 		row[r.ID] = r
 	}
-	if len(c.Standard) != 15 {
-		t.Fatalf("fifteen rows (S8 is the block's, not structure): %d", len(c.Standard))
+	if len(c.Standard) != 16 {
+		t.Fatalf("sixteen rows (S8 is the block's, not structure): %d", len(c.Standard))
 	}
 	val := func(id string) int {
 		r := row[id]

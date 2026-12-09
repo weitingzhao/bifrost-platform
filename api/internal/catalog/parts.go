@@ -9,6 +9,7 @@ type domainPartRow struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
 	Seat         string   `json:"seat"`
+	SeatNote     string   `json:"seat_note"`
 	Repositories []string `json:"repositories"`
 	Workloads    []string `json:"workloads"`
 }
@@ -19,7 +20,9 @@ type DomainPart struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	// Seat is the seat that holds the block, "" when the table names none.
-	Seat         string           `json:"seat"`
+	Seat string `json:"seat"`
+	// SeatNote says why no seat holds it, when that was decided.
+	SeatNote     string           `json:"seat_note,omitempty"`
 	Repositories []PartRepository `json:"repositories"`
 	// Files sums the measured repositories; nil when none is measured.
 	Files *int `json:"files"`
@@ -66,7 +69,7 @@ func domainParts(domains []contractDomain, inventory []RepoCount, keys map[strin
 			}
 		}
 		for _, p := range d.Parts {
-			part := DomainPart{Domain: d.ID, ID: p.ID, Name: p.Name, Seat: p.Seat, Repositories: []PartRepository{}, Inside: true}
+			part := DomainPart{Domain: d.ID, ID: p.ID, Name: p.Name, Seat: p.Seat, SeatNote: p.SeatNote, Repositories: []PartRepository{}, Inside: true}
 			for _, name := range p.Repositories {
 				r := PartRepository{Repo: name}
 				if c, ok := repos[name]; ok && c.Measured {

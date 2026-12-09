@@ -360,6 +360,14 @@ func (s *Scanner) mcpToolCheck(domains []contractDomain) ClassCheck {
 		c.Note = "the kept MCP tools do not read"
 		return c
 	}
+	live := map[string]string{}
+	for name, server := range k.Tools {
+		live[name] = server
+	}
+	outside := s.outsideTools()
+	for name, repo := range outside {
+		live[name] = repo
+	}
 	contract := map[string]bool{}
 	for _, d := range domains {
 		for _, cmd := range d.Contracts.Commands {
@@ -368,19 +376,22 @@ func (s *Scanner) mcpToolCheck(domains []contractDomain) ClassCheck {
 			}
 		}
 	}
-	for name, server := range k.Tools {
+	for name, server := range live {
 		if !contract[name] {
 			c.NotRegistered = append(c.NotRegistered, name+" ("+server+")")
 		}
 	}
 	for name := range contract {
-		if _, ok := k.Tools[name]; !ok {
+		if _, ok := live[name]; !ok {
 			c.NotLive = append(c.NotLive, name)
 		}
 	}
 	sort.Strings(c.NotRegistered)
 	sort.Strings(c.NotLive)
-	c.Measured, c.Registered, c.Live = true, len(contract), len(k.Tools)
+	c.Measured, c.Registered, c.Live = true, len(contract), len(live)
+	if len(outside) > 0 {
+		c.Note = strconv.Itoa(len(outside)) + " of the live tools are other repositories' (Python MCP servers)"
+	}
 	return c
 }
 
