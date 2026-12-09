@@ -73,6 +73,34 @@ export type Family = 'S' | 'M' | 'L' | 'XL'
 export type CardSide = string | { text: string; href: string }
 export const sideText = (s: CardSide) => (typeof s === 'string' ? s : s.text)
 
+/** How well a card's thing stands, read in one look: the share that is good (more is always better), of what, and what
+ *  it was before it last changed. The card's number is the share (gaugeMain), its colour the grade's. was null: the
+ *  system keeps no earlier value, and the card says so. */
+export type CardGauge = { good: number; of: number; /** What was counted ("tests passed"). */ what: string; was?: { good: number; of: number; since: string } | null }
+/** A share of fewer than five says nothing: it is written as a count, with no word. */
+export const isGraded = (g: Pick<CardGauge, 'of'>) => g.of >= 5
+/** One rule for every card, so a word means the same on all of them. */
+export const GRADE_RULE = 'Healthy from 95%, Fair from 80%, Poor below'
+export function gradeOf(g: Pick<CardGauge, 'good' | 'of'>): { word: 'Healthy' | 'Fair' | 'Poor'; key: CardState } {
+  const s = g.of ? g.good / g.of : 1
+  return s >= 0.95 ? { word: 'Healthy', key: 'done' } : s >= 0.8 ? { word: 'Fair', key: 'idle' } : { word: 'Poor', key: 'you' }
+}
+/** The share in words; never 100% while something is still short. */
+export function shareText(g: Pick<CardGauge, 'good' | 'of'>): string {
+  const p = g.of ? (g.good / g.of) * 100 : 100
+  return p > 99 && p < 100 ? `${Math.min(99.9, Math.floor(p * 10) / 10)}%` : `${Math.round(p)}%`
+}
+/** Where it came from: up or down from what it was. */
+export function movedText(g: CardGauge): { text: string; dir: 'up' | 'down' | 'none' } | null {
+  if (g.was === undefined) return null
+  if (!g.was) return { text: 'no earlier value kept yet', dir: 'none' }
+  const up = g.good / (g.of || 1) >= g.was.good / (g.was.of || 1)
+  // Two shares that round alike say nothing: the counts then.
+  const from = g.was.of !== g.of && shareText(g.was) === shareText(g) ? `${g.was.good} of ${g.was.of} → ${g.good} of ${g.of}` : g.was.of === g.of ? `${g.was.good} → ${g.good}` : `${shareText(g.was)} → ${shareText(g)}`
+  return { text: `${from} since ${g.was.since}`, dir: up ? 'up' : 'down' }
+}
+export const gaugeMain = (g: Pick<CardGauge, 'good' | 'of'>): CardSummary['main'] => (isGraded(g) ? { value: shareText(g), unit: '', tone: gradeOf(g).key, grade: gradeOf(g).word } : { value: `${g.good} / ${g.of}`, unit: '' })
+
 export type CardSummary = {
   /** The registered block id (plan-items). */
   id: string
@@ -90,6 +118,8 @@ export type CardSummary = {
   /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
   main: { value: string; unit: string; pct?: string; /** The number's colour, one of the state colours: green all well, yellow something stalled or waiting, red something wants someone. Grey or none: plain. */ tone?: Mark; /** The number is a verdict, and this is its word (Poor, Fair, Healthy): its colour says how good, not what state some work is in, so nothing reads it as Waiting on you or Nobody moving. */ grade?: string; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }
   say: string
+  /** How well it stands (CardGauge); its card's main comes from gaugeMain. */
+  gauge?: CardGauge
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
   link?: { text: string; href: string; title?: string }
   /** clear: nothing to watch; watch: has exceptions; unmeasured: the number could not be read. */
@@ -154,9 +184,11 @@ export function sizeOf(c: CardSummary): CardSize {
 export function cardText(c: CardSummary): string {
   // Still reading: the page draws the place and says so; an empty number with a state would read as a verdict (5j).
   if (c.reading?.length) return `${c.name} · still reading (${c.reading.join(', ')})`
-  const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
+  const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.gauge ? `${isGraded(c.gauge) ? ` ${gradeOf(c.gauge).word}` : ''} · ${c.gauge.good} of ${c.gauge.of} ${c.gauge.what}${movedText(c.gauge) ? ` (${movedText(c.gauge)!.text})` : ''}` : ''}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
   // The lines the page draws beside the number carry numbers too (the CI conclusion's median main → PROD).
   const side = c.side?.length ? `\n  ${c.side.map(sideText).join(' · ')}` : ''
+  // A legend of states (legendTone) is numbers too: the sides of a conclusion and how each stands.
+  const states = c.legendTone && c.legend?.length ? `\n  ${c.legend.map(p => `${p.label} ${p.shown ?? p.value}`).join(' · ')}` : ''
   const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
   const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
   // A board's groups as the page draws them: each heading, its rows shown, its "+N more"; rows under a fold stay folded.
@@ -164,5 +196,5 @@ export function cardText(c: CardSummary): string {
   const lines = (c.lines ?? []).map(l => `\n  ${l}`).join('')
   const owed = c.owed?.length ? `\n  not measured: ${c.owed.join('; ')}` : ''
   const note = c.lineNote ? `\n  the line's own words (${c.lineNote.by}${c.lineNote.at ? `, ${c.lineNote.at.slice(0, 16).replace('T', ' ')}Z` : ''}): ${c.lineNote.text}` : ''
-  return head + side + ex + table + lines + nm + owed + note
+  return head + states + side + ex + table + lines + nm + owed + note
 }

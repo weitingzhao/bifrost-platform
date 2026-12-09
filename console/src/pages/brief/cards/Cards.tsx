@@ -1,6 +1,6 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, sideText, sizeOf } from './cardTypes'
+import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, GRADE_RULE, gradeOf, isGraded, movedText, shareText, sideText, sizeOf } from './cardTypes'
 import { type Columns, type LayoutItem, type Place, columnsAt, familyOf, layout } from './cardLayout'
 import type { Arrangement } from '../arrangement'
 import { StillReading } from './StillReading'
@@ -161,7 +161,26 @@ const CHIP_CLASS: Record<'success' | 'danger' | 'warning' | 'neutral', string> =
   success: 'bg-success/15 text-success', danger: 'bg-danger/15 text-danger', warning: 'bg-warning/15 text-warning', neutral: 'bg-muted text-muted-foreground',
 }
 
+/** How well it stands, in one look: the share with its word, the bar to 100% with a mark where it was, and the move. */
+function GaugeFace({ c, g }: { c: CardSummary; g: NonNullable<CardSummary['gauge']> }) {
+  const grade = isGraded(g) ? gradeOf(g) : null
+  const moved = movedText(g)
+  return (
+    <div className="card-gauge" data-s={grade?.key ?? 'grey-2'}>
+      <a className="card-big" href={c.href} data-state={c.state} {...(grade ? { 'data-tone': grade.key } : {})}>
+        {c.main.value}{grade ? <small className="card-grade" title={GRADE_RULE}>{grade.word}</small> : null}
+      </a>
+      <div className="card-gauge-bar" role="img" aria-label={`${g.good} of ${g.of}${grade ? `, ${shareText(g)}, ${grade.word}` : ''}`} title={`${g.good} of ${g.of} ${g.what}${moved ? `, ${moved.text}` : ''}.${grade ? ` ${GRADE_RULE}.` : ''}`}>
+        <i style={{ width: `${g.of ? (g.good / g.of) * 100 : 100}%` }} />
+        {g.was ? <u style={{ left: `${g.was.of ? (g.was.good / g.was.of) * 100 : 0}%` }} /> : null}
+      </div>
+      <p className="card-gauge-line">{grade ? `${g.good} of ${g.of} ` : ''}{g.what}{moved && moved.dir !== 'none' ? <em data-dir={moved.dir}>{moved.dir === 'up' ? '▲ ' : '▼ '}{moved.text}</em> : null}{c.main.aside ? <span className="card-gauge-aside">{c.main.aside}</span> : null}</p>
+    </div>
+  )
+}
+
 function Big({ c }: { c: CardSummary }) {
+  if (c.gauge) return <GaugeFace c={c} g={c.gauge} />
   return (
     <a className="card-big" href={c.href} data-state={c.state} {...(c.main.tone ? { 'data-tone': c.main.tone } : {})}>
       {c.main.value}{c.main.unit ? <small>{c.main.unit}{c.main.pct ? <> · <b className="card-pct">{c.main.pct}</b></> : null}</small> : null}{c.main.aside ? <small className="card-big-aside">{c.main.aside}</small> : null}
@@ -571,7 +590,7 @@ function Medium({ c }: { c: CardSummary }) {
     <article ref={ref} className="card" data-size="m" data-card={c.id} {...openable} data-fit={c.fit ? '' : undefined} data-source={c.source} data-wide={c.wide ? '' : undefined} data-nochart={!beside && !c.chart ? '' : undefined}>
       <Head c={c} />
       <div className="card-m-body">
-        <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p>{c.side?.length ? <div className="card-m-side">{c.side.map(x => <SideLine key={sideText(x)} s={x} />)}</div> : null}<Owed fields={c.owed} /></div>
+        <div className="card-m-num"><Big c={c} /><p className="card-say" title={c.say}>{c.say}</p>{c.side?.length ? <div className="card-m-side">{c.side.map(x => <SideLine key={sideText(x)} s={x} />)}</div> : null}<Owed fields={c.owed} /></div>
         <div className="card-m-chart">{beside ? <Exceptions c={c} /> : <Chart chart={c.chart} />}</div>
       </div>
       {beside ? null : <Exceptions c={c} />}

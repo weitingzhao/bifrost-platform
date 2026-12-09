@@ -603,3 +603,31 @@
 .proposal-actions button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--table-rule); }
 .proposal-keep { background: var(--color-info); color: var(--background); border-color: transparent !important; }
 .proposal-off:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+
+/* How well it stands (CardSummary.gauge): the share and its word in the grade's colour, a bar to 100% with a mark where
+   it was, and the move under it. The same on every card, so one look compares them. */
+.card-gauge { min-width: 0; display: grid; gap: 6px; }
+.card-big .card-grade { color: inherit; font-weight: 650; }
+.card-gauge-bar { position: relative; height: 8px; border-radius: 99px; background: var(--cs-track); }
+.card-gauge-bar > i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+.card-gauge-bar > u { position: absolute; top: -3px; width: 2px; height: 14px; border-radius: 1px; background: var(--foreground); }
+.card-gauge-line { margin: 0; font-size: 12px; line-height: 1.35; color: var(--foreground); }
+.card-gauge-line > em { font-style: normal; margin-left: 8px; color: var(--muted-foreground); }
+.card-gauge-line > em[data-dir=up] { color: var(--state-done); }
+.card-gauge-line > em[data-dir=down] { color: var(--state-you); }
+/* Such a card spends its lines on the number: the scope goes back beside the name, its sentence is one line (whole on
+   hover) and stops short of the "+N more" at the corner; on a hero the word sits under the number. */
+.card[data-fit]:has(.card-gauge) .card-h > .card-scope { order: 0; flex: 1 1 0; max-width: max-content; white-space: nowrap; overflow: hidden; }
+.card[data-size=m]:has(.card-gauge) .card-say { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card[data-size=m]:has(.card-gauge):not(:has(.card-seg, .card-svg)) .card-say { padding-right: 64px; }
+.card[data-size=hero] .card-big .card-grade { display: block; margin: 8px 0 0; font-size: 22px; line-height: 1; }
+/* The room it saves goes to what falls short: one line each, its reason cut at the end (whole on hover). */
+.card[data-size=m][data-fit]:has(.card-gauge) .card-ex li { grid-template-columns: 8px minmax(0, max-content) minmax(0, 1fr); }
+.card[data-size=m][data-fit]:has(.card-gauge) .card-ex li a, .card[data-size=m][data-fit]:has(.card-gauge) .card-ex li em { grid-column: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card[data-size=m]:has(.card-gauge) .card-m-body { grid-template-columns: minmax(150px, 1fr) minmax(0, 1fr); }
+.card[data-size=m]:has(.card-gauge)[data-nochart] .card-m-body { grid-template-columns: minmax(0, 1fr); }
+.card-gauge-line > .card-gauge-aside { display: block; color: var(--muted-foreground); }
+/* What falls short stands where the sentence was; the sentence is on the text face and the widget alone. */
+.card[data-size=m]:has(.card-gauge):has(.card-ex) .card-say { display: none; }
+/* Beside the number a gauge card's side line is one line, whole on hover. */
+.card[data-size=m]:has(.card-gauge) .card-m-side { white-space: normal; font-size: 11.5px; }
