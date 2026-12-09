@@ -25,6 +25,9 @@ const (
 	Problem = "problem"
 	Bad     = "bad"
 	Unknown = "unknown"
+	// Nothing is a light with nothing to judge, for good: it takes no part
+	// in the overall. Unknown is one that should have been read and was not.
+	Nothing = "nothing"
 )
 
 // MinRequests is the floor under which the interfaces light says too few
@@ -521,12 +524,14 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 		switch {
 		case (c == nil || c.judged == 0) && coded[d.ID] && len(in.Hosts) > 0:
 			out[d.ID] = hostedLight(in.Hosts, health)
+		case (c == nil || c.judged == 0) && coded[d.ID]:
+			out[d.ID] = Light{Value: Unknown, Why: "no workload of its own, and what runs its code is not known"}
 		case c == nil || c.judged == 0:
 			why := "no running workload of it on the map"
 			if c != nil && c.cron > 0 {
 				why = fmt.Sprintf("%d CronJobs only (not judged)", c.cron)
 			}
-			out[d.ID] = Light{Value: Unknown, Why: why}
+			out[d.ID] = Light{Value: Nothing, Why: why}
 		case c.down == 0 && c.degraded == 0:
 			out[d.ID] = Light{Value: Good, Why: fmt.Sprintf("%d of %d workloads fully ready", c.judged-len(c.settling), c.judged)}
 		case c.down == c.judged:
@@ -640,7 +645,7 @@ func interfaceLights(ctx context.Context, domains []contractDomain, in StatusInp
 	}
 	for _, d := range domains {
 		if len(d.Contracts.RequestResponse) == 0 {
-			out[d.ID] = Light{Value: Unknown, Why: "its contract names no HTTP route to measure"}
+			out[d.ID] = Light{Value: Nothing, Why: "its contract names no HTTP route to measure"}
 			continue
 		}
 		if in.Requests == nil || err != nil {
@@ -691,6 +696,8 @@ func interfaceLights(ctx context.Context, domains []contractDomain, in StatusInp
 		switch {
 		case broken != "":
 			out[d.ID] = Light{Value: Unknown, Why: "the requests do not count: the counter of " + broken + " started over in the window"}
+		case total < MinRequests && errs == 0:
+			out[d.ID] = Light{Value: Nothing, Why: "hardly called, nothing to judge: " + why}
 		case total < MinRequests:
 			out[d.ID] = Light{Value: Unknown, Why: "too few samples: " + why}
 		case errs/total >= 0.5:

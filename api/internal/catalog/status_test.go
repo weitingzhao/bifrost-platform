@@ -117,13 +117,13 @@ func TestTheFourLightsAreMeasuredOrUnknown(t *testing.T) {
 		t.Fatalf("domains %v", d)
 	}
 	p, tn, o := d["plan"], d["tenant"], d["owner"]
-	if p.Alive.Value != Good || tn.Alive.Value != Problem || o.Alive.Value != Unknown {
+	if p.Alive.Value != Good || tn.Alive.Value != Problem || o.Alive.Value != Nothing {
 		t.Errorf("alive: plan %+v tenant %+v owner %+v", p.Alive, tn.Alive, o.Alive)
 	}
 	if !strings.Contains(tn.Alive.Why, "(ns-tenant/api 1/2)") {
 		t.Errorf("the alive light names the workload short of replicas: %q", tn.Alive.Why)
 	}
-	if p.Interfaces.Value != Good || tn.Interfaces.Value != Unknown || o.Interfaces.Value != Unknown {
+	if p.Interfaces.Value != Good || tn.Interfaces.Value != Nothing || o.Interfaces.Value != Nothing {
 		t.Errorf("interfaces: plan %+v tenant %+v (5 in 1h, 15 in 24h: too few) owner %+v (no contract)", p.Interfaces, tn.Interfaces, o.Interfaces)
 	}
 	if !strings.Contains(p.Interfaces.Why, "in 1h") || !strings.Contains(tn.Interfaces.Why, "15 requests in 24h") {
@@ -135,8 +135,8 @@ func TestTheFourLightsAreMeasuredOrUnknown(t *testing.T) {
 	if p.Fresh.Value != Good {
 		t.Errorf("fresh: %+v", p.Fresh)
 	}
-	if p.Overall != Problem || o.Overall != Unknown {
-		t.Errorf("overall: plan %s owner %s; the worst light wins and unknown is not good", p.Overall, o.Overall)
+	if p.Overall != Problem || o.Overall != Good {
+		t.Errorf("overall: plan %s owner %s; the worst light wins and nothing to judge takes no part (m_01M9E8YVSB)", p.Overall, o.Overall)
 	}
 }
 
@@ -145,7 +145,7 @@ func TestNothingReadIsUnknownNotGood(t *testing.T) {
 	s := statusScanner(t, now)
 	in := StatusInputs{Boundary: func(context.Context, string) ([]Edge, bool, error) { return nil, false, errors.New("gitea down") }}
 	for _, d := range s.ComputeStatus(context.Background(), in).Domains {
-		if d.Alive.Value != Unknown || d.Interfaces.Value != Unknown || d.Boundary.Value != Unknown {
+		if d.Alive.Value != Unknown || (d.Interfaces.Value != Unknown && d.ID != "owner") || d.Overall != Unknown || d.Boundary.Value != Unknown {
 			t.Errorf("%s: %+v", d.ID, d)
 		}
 	}
@@ -173,7 +173,7 @@ func TestADomainWithNoWorkloadReadsTheProcessesItRunsIn(t *testing.T) {
 	if a := d["plan"].Alive; a.Value != Good || strings.Contains(a.Why, "runs inside") {
 		t.Errorf("plan has a workload of its own, read that: %+v", a)
 	}
-	if d["owner"].Alive.Value != Unknown {
+	if d["owner"].Alive.Value != Nothing {
 		t.Errorf("owner has no package in the repository, not hosted: %+v", d["owner"].Alive)
 	}
 	delete(health, "ns-plan/web")

@@ -635,7 +635,7 @@ func replicasOf(n *int32) int {
 func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 	ns := k8sstate.Namespace()
 	in := catalog.StatusInputs{
-		Windows: []time.Duration{time.Hour, 24 * time.Hour},
+		Windows: []time.Duration{time.Hour, 24 * time.Hour, catalog.CapabilitiesWindow},
 		Hosts:   []string{ns + "/platform-api", ns + "/platform-workers"},
 	}
 	if s.prober != nil && s.cfg != nil && len(s.cfg.Environments) > 0 {

@@ -31,6 +31,7 @@ func TestSessionCheckComparesTheRosterWithTheHeartbeats(t *testing.T) {
 		return map[string][]SessionRef{
 			"local_a": ref("t1", "", time.Hour), "local_q": ref("t2", "", 3*24*time.Hour), "local_g": ref("t3", "", 9*24*time.Hour),
 			"local_x": ref("t4", "", time.Hour), "local_side": ref("t5", "local_a", time.Hour), "run-1": ref("run-1", "", time.Hour),
+			"codex-codex-w-5e88mt0rcv-1": ref("codex-codex-w-5e88mt0rcv-1", "", time.Hour),
 		}, nil
 	}}
 	c := s.sessionCheck(context.Background(), in)

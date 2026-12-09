@@ -12,6 +12,10 @@ import (
 // between turns sends nothing. A seat's may be quiet for SidesWithin.
 const sessionsWithin = 24 * time.Hour
 
+// deskWorker starts the name of a session the work desk starts for one
+// task (m_01M9E913E4).
+const deskWorker = "codex-codex-w-"
+
 // RunningOn is how many running sessions one machine has on one version.
 // Host is the name the machine's heartbeat gives: one machine whose name
 // changes reads as two. Version is "" when the beat carries none.
@@ -25,7 +29,8 @@ type RunningOn struct {
 // sessionCheck compares the roster's sessions with the heartbeats.
 // not_live: a seat's session quiet for SidesWithin. not_registered: a running
 // session no row names and no other session started (a side session is its
-// opener's; a run-… one is a wrapped background run).
+// opener's; a run-… one is a wrapped background run; a codex-codex-w-… one
+// is the work desk's, one per task, gone when it is done).
 func (s *Scanner) sessionCheck(ctx context.Context, in StatusInputs) ClassCheck {
 	c := ClassCheck{Class: "agent-session", NotRegistered: []string{}, NotLive: []string{}}
 	seats := s.seatsDoc().Seats
@@ -58,7 +63,7 @@ func (s *Scanner) sessionCheck(ctx context.Context, in StatusInputs) ClassCheck 
 	}
 	on := map[RunningOn]int{}
 	for key, refs := range heard {
-		if len(refs) == 0 || strings.HasPrefix(refs[0].Thread, "run-") || now.Sub(refs[0].LastBeat) > sessionsWithin {
+		if len(refs) == 0 || strings.HasPrefix(refs[0].Thread, "run-") || strings.HasPrefix(key, deskWorker) || now.Sub(refs[0].LastBeat) > sessionsWithin {
 			continue
 		}
 		c.Live++
