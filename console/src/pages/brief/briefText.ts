@@ -184,6 +184,19 @@ export function windowLine(spec: BriefSpec, from?: string, to?: string): string 
   return `${span}${dates}, beside the ${spec.days === 1 ? 'day' : `${spec.days} days`} before`
 }
 
+/** The window as the head says it, short (Owner 12-08: the whole sentence crowded the head): "7d · Dec 1–7 vs before";
+ *  the whole sentence (windowLine) is its hover and the text version's. */
+export function windowShort(spec: BriefSpec, from?: string, to?: string): string {
+  const last = to ? CT_DAY.format(new Date(new Date(to).getTime() - 1)) : null
+  const first = from ? CT_DAY.format(new Date(from)) : null
+  let dates = ''
+  if (first && last) {
+    const [fm, fd] = first.split(' '), [lm, ld] = last.split(' ')
+    dates = first === last ? ` · ${last}` : fm === lm ? ` · ${fm} ${fd}–${ld}` : ` · ${first} – ${last}`
+  }
+  return `${spec.days}d${dates} vs before`
+}
+
 /** The line under the title: when it was read, the window, and the pipeline as the readings name it (an address
  *  naming none the readings know shows no text of its own). */
 export function headLine(spec: BriefSpec, ev: Evaluation | undefined, readAt: number | undefined): string {

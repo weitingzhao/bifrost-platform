@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, sideText, sizeOf } from './cardTypes'
 import { type Columns, type Place, columnsAt, familyOf, layout } from './cardLayout'
@@ -7,6 +7,7 @@ import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
 import { MergeGraph } from './MergeGraph'
 import type { CardSizes } from './useCardSizes'
+import { type CardArrange, useArrange } from './arrange'
 import { CT_DAY } from '../briefKit'
 
 /** A line beside the number; one that names where it goes is a link (a conclusion's Interface line). */
@@ -670,8 +671,10 @@ const FAMILIES: readonly Family[] = ['S', 'M', 'L', 'XL']
 /** The cards in their order, each in its family's cells (cardLayout.layout); the zeros fold into one All-clear row
  *  under the grid. tools: controls a card owns, by card id (a hero draws them under its head). one: one card picked
  *  alone, drawn XL. opening: cards that open in place (open=): each open card's detail is XL, under its card's band. */
-export function CardGrid({ cards, tools, one, opening, sizes }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null; /** The user's sizes (BRIEF-SPEC 5d): a band picked for a card wins over its family, and each card's corner changes it. */ sizes?: CardSizes }) {
+export function CardGrid({ cards, tools, one, opening, sizes, arrange }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null; /** The user's sizes (BRIEF-SPEC 5d): a band picked for a card wins over its family, and each card's corner changes it. */ sizes?: CardSizes; /** Set while the summary is edited (BRIEF-SPEC 5h): its cards are dragged to move them. */ arrange?: CardArrange }) {
   const n = useColumns()
+  const grid = useRef<HTMLDivElement>(null)
+  const { drop, start } = useArrange(arrange, grid)
   const clear = cards.filter(c => familyOf(c) === 'clear')
   const drawn = cards.filter(c => familyOf(c) !== 'clear')
   const open = (opening?.open ?? []).filter(id => drawn.some(c => c.id === id))
@@ -687,11 +690,14 @@ export function CardGrid({ cards, tools, one, opening, sizes }: { cards: CardSum
   const byId = new Map(drawn.map(c => [c.id, c]))
   return (
     <Opening.Provider value={opening ?? null}>
-      <div className="cards" data-testid="cards" data-cols={n} {...(one ? { 'data-one': '' } : {})} {...(open.length ? { 'data-has-open': '' } : {})}>
+      <div ref={grid} className="cards" data-testid="cards" data-cols={n} {...(arrange ? { 'data-editing': '' } : {})} {...(one ? { 'data-one': '' } : {})} {...(open.length ? { 'data-has-open': '' } : {})}>
         {places.map(p => (
-          <div key={p.id} className="cards-cell" data-family={p.family} style={at(p)} {...(p.detail ? { 'data-detail-cell': '' } : {})}>
+          <div key={p.id} className="cards-cell" data-family={p.family} style={at(p)} {...(p.detail ? { 'data-detail-cell': '' } : { 'data-id': p.id })}
+            {...(arrange && !p.detail && arrange.movable(p.id) ? { 'data-movable': '', onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => start(e, p.id) } : {})}
+            {...(drop && drop.to === p.id ? { 'data-drop': drop.after ? 'after' : 'before', 'data-axis': drop.axis } : {})}>
             {p.detail ? opening?.detail(p.id.slice('detail:'.length)) : cardOf(byId.get(p.id)!, tools?.[p.id])}
             {sizes && !p.detail && !one ? <SizePick card={byId.get(p.id)!} sizes={sizes} /> : null}
+            {arrange && !p.detail && arrange.movable(p.id) ? <button type="button" className="card-remove" aria-label={`Take ${byId.get(p.id)!.name} off this summary`} title="Take it off this summary" onClick={() => arrange.remove(p.id)}>×</button> : null}
           </div>
         ))}
       </div>

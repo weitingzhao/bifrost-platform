@@ -37,3 +37,23 @@ describe('the user\'s own summaries', () => {
     expect(ownKey('早上', [])).toBe('my-summary')
   })
 })
+
+// 2026-12-08, BRIEF-SPEC 5h (Owner): a summary's cards are dragged to move them while it is edited; the head says its
+// window short.
+describe('moving cards and the short window', () => {
+  it('puts a dragged card before or after the one it was dropped on, and leaves a list it is not in alone', async () => {
+    const { moveIn } = await import('../cards/arrange')
+    expect(moveIn(['a', 'b', 'c', 'd'], 'd', 'b', false)).toEqual(['a', 'd', 'b', 'c'])
+    expect(moveIn(['a', 'b', 'c', 'd'], 'a', 'c', true)).toEqual(['b', 'c', 'a', 'd'])
+    expect(moveIn(['a', 'b'], 'x', 'a', false)).toEqual(['a', 'b'])
+    expect(moveIn(['a', 'b'], 'a', 'a', true)).toEqual(['a', 'b'])
+  })
+
+  it('says the window in a few words, the whole sentence on hover', async () => {
+    const { windowShort } = await import('../briefText')
+    const spec = parseBriefHash('#brief?preset=sdk')
+    expect(windowShort(spec, '2026-12-01T06:00:00Z', '2026-12-08T06:00:00Z')).toBe('7d · Dec 1–7 vs before')
+    expect(windowShort(spec, '2026-11-28T06:00:00Z', '2026-12-05T06:00:00Z')).toBe('7d · Nov 28 – Dec 4 vs before')
+    expect(windowShort(spec)).toBe('7d vs before')
+  })
+})

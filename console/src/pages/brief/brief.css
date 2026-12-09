@@ -734,26 +734,41 @@ a.brief-kind-up:hover { text-decoration: underline; }
 .lobby-ask-ans { min-width: 0; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lobby-ask-none { margin: 6px 0 0 16px; font-size: 12.5px; color: var(--muted-foreground); }
 
-/* The summary's own list (BRIEF-SPEC 5f): one bar under the head, a panel when opened. */
-.brief-edit { margin: 4px 0 8px; font-size: 12px; }
-.brief-edit-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted-foreground); }
-.brief-edit button { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--table-rule); color: var(--foreground); }
-.brief-edit button:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
-.brief-edit button:disabled { opacity: .35; cursor: default; }
-.brief-edit button:focus-visible { outline: 2px solid var(--ring, var(--primary)); }
-.brief-edit-own a { margin-left: 8px; }
-.brief-edit-own a[aria-current] { font-weight: 600; text-decoration: none; }
-.brief-edit-note { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60ch; }
-.brief-edit-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; padding: 10px; border: 1px solid var(--table-rule); border-radius: 10px; background: color-mix(in srgb, var(--foreground) 3%, var(--card)); }
-.brief-edit-list, .brief-edit-add ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.brief-edit-list li { display: flex; align-items: center; gap: 4px; }
-.brief-edit-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brief-edit-list li button { padding: 0 6px; }
-.brief-edit-add input, .brief-edit-new input { box-sizing: border-box; width: 100%; padding: 4px 8px; margin-bottom: 6px; border-radius: 6px; border: 1px solid var(--table-rule); background: var(--card); color: var(--foreground); font: inherit; }
-.brief-edit-add ul button { border: none; padding: 2px 4px; color: var(--muted-foreground); }
-.brief-edit-add ul button:hover { color: var(--foreground); }
-.brief-edit-empty { color: var(--muted-foreground); }
-.brief-edit-foot { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.brief-edit-new { display: flex; gap: 6px; align-items: center; }
-.brief-edit-new input { margin: 0; width: 22ch; }
-@media (max-width: 767px) { .brief-edit-body { grid-template-columns: minmax(0, 1fr); } }
+/* The summary's tools in the head (BRIEF-SPEC 5f, 5h): a search field that adds a widget, Edit, and ⋯. They take the
+ * head's middle, as a dashboard's search does; on a narrow screen they take a row of their own. */
+.sum-tools { flex: 1 1 260px; max-width: 460px; min-width: 0; display: flex; align-items: center; gap: 6px; margin-inline: auto; font-size: 12px; }
+.sum-find { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; height: 28px; padding: 0 10px; gap: 6px;
+  border-radius: 999px; border: 1px solid var(--table-rule); background: color-mix(in srgb, var(--foreground) 4%, var(--card)); color: var(--muted-foreground); }
+.sum-find:focus-within { border-color: color-mix(in srgb, var(--foreground) 35%, transparent); }
+.sum-find > svg { width: 14px; height: 14px; flex: none; }
+.sum-find input { all: unset; flex: 1; min-width: 0; color: var(--foreground); font-size: 12px; }
+.sum-find input::placeholder { color: var(--muted-foreground); }
+.sum-find input::-webkit-search-cancel-button { display: none; }
+.sum-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--table-rule); color: var(--foreground); white-space: nowrap; }
+.sum-btn > svg { width: 13px; height: 13px; }
+.sum-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.sum-btn[aria-pressed=true] { background: var(--color-info, #6cb4ff); border-color: transparent; color: var(--background); font-weight: 600; }
+.sum-btn:disabled { opacity: .4; cursor: default; }
+.sum-btn:focus-visible { outline: 2px solid var(--ring, var(--primary)); }
+.sum-icon { width: 28px; padding: 0; justify-content: center; }
+.sum-more { position: relative; }
+.sum-dot { position: absolute; top: 1px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--state-waiting, #f5a524); pointer-events: none; }
+.sum-pop { position: absolute; z-index: 30; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; border-radius: 12px; border: 1px solid var(--table-rule);
+  background: var(--card-fill-solid, var(--card)); box-shadow: var(--brief-lift-lg, 0 12px 32px rgb(0 0 0 / .45)); }
+.sum-found { left: 0; right: 0; min-width: 300px; max-height: 360px; overflow: auto; }
+.sum-found button { all: unset; box-sizing: border-box; display: grid; width: 100%; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.sum-found button:hover, .sum-found button:focus-visible { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.sum-found b { font-weight: 600; color: var(--foreground); }
+.sum-found span { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum-none { padding: 6px 8px; color: var(--muted-foreground); }
+.sum-menu { right: 0; width: 280px; display: grid; gap: 8px; }
+.sum-own { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 2px 4px; }
+.sum-own > span { width: 100%; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+.sum-own a[aria-current] { font-weight: 600; text-decoration: none; }
+.sum-new { display: flex; gap: 6px; }
+.sum-new input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; border: 1px solid var(--table-rule); background: var(--card); color: var(--foreground); font: inherit; }
+.sum-item { all: unset; padding: 6px 8px; border-radius: 8px; cursor: pointer; color: var(--foreground); }
+.sum-item:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.sum-note { margin: 0; padding: 0 4px; font-size: 11px; color: var(--muted-foreground); }
+@media (max-width: 767px) { .sum-tools { order: 5; flex-basis: 100%; max-width: none; } }

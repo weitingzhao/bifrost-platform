@@ -7,7 +7,8 @@ import {
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
-import { SummaryEditor } from './SummaryEditor'
+import { SummaryTools, saveList, summaryList } from './SummaryEditor'
+import { moveIn } from './cards/arrange'
 import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
 import { headParts, headServes } from './headParts'
@@ -33,7 +34,7 @@ import { briefReadList } from './briefReadList'
 import { useBriefHead } from './useBriefHead'
 import { CI_LINE } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
-import { briefPlan, briefText, headLine, pageItems } from './briefText'
+import { briefPlan, briefText, headLine, pageItems, windowShort } from './briefText'
 import './brief.css'
 
 /*
@@ -329,6 +330,11 @@ export function BriefPage() {
   // (Owner 12-07: the card said 58 s to go while the head said 28 s).
   // The widget the board's summary strip shows alone; another address starts again from All.
   const [picked, setPicked] = useState<string | null>(null)
+  // The summary being edited (BRIEF-SPEC 5f, 5h): the panel is open and its cards are dragged to move them.
+  const [editing, setEditing] = useState(false)
+  useEffect(() => { setEditing(false) }, [spec.preset, spec.page])
+  const list = summaryList(spec, user)
+  const arrange = editing && layoutKey(spec) ? { movable: (id: string) => list.includes(id), move: (id: string, to: string, after: boolean) => saveList(spec, user, moveIn(list, id, to, after)), remove: (id: string) => saveList(spec, user, list.filter(x => x !== id)) } : undefined
   useEffect(() => { setPicked(null) }, [spec.line, spec.preset])
   useEscCloses(spec.as === 'page' && opensInPlace(spec) ? spec.open ?? [] : [], id => { window.location.hash = briefHash({ ...spec, open: (spec.open ?? []).filter(x => x !== id) }) })
   const readAt = Math.max(ev.dataUpdatedAt, ledger.dataUpdatedAt) || null
@@ -410,7 +416,9 @@ export function BriefPage() {
           // A widget alone keeps its scope, ask and source under its own head (FullHead): not twice.
           scope={alone ? null : planView && (planCardsValue || spec.full.length) ? (planCardsValue?.cards.some(c => c.id === 'plan-conclusion') ? null : <PlanScope spec={spec} view={planView} />) : spec.preset === 'verify' ? <AuditScope spec={spec} lines={(ledgerLines?.ok ? ledgerLines.data.lines : []).map(l => l.id)} /> : null}
           jumps={head?.jumps}
-          window={head?.usesDays ? sub.replace(/^Read [^·]+ · /, '') : null}
+          window={head?.usesDays ? windowShort(spec, ev.data?.window?.from, ev.data?.window?.to) : null}
+          windowFull={head?.usesDays ? sub.replace(/^Read [^·]+ · /, '') : null}
+          tools={!alone && layoutKey(spec) ? <SummaryTools spec={spec} user={user} editing={editing} setEditing={setEditing} /> : null}
           read={readAt}
           written={head?.written ?? null}
           tags={alone ? undefined : head?.tags}
@@ -424,8 +432,7 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
-      {!alone && layoutKey(spec) ? <SummaryEditor spec={spec} user={user} /> : null}
-      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} /> : null}
+      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} {...(arrange ? { arrange } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />

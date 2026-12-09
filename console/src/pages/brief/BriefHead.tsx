@@ -30,8 +30,12 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, of, summary, scope, jumps, window, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text }: {
+export function BriefHead({ title, of, summary, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text }: {
   title: string
+  /** The window said whole, on the short form's hover. */
+  windowFull?: string | null
+  /** The summary's own tools (SummaryTools: add, edit, more), between the title and the clock (BRIEF-SPEC 5h). */
+  tools?: ReactNode
   /** The address as=text: the same view as an agent reads it, one click from the page (viewHref). */
   text?: string | null
   /** Who and where, from useBriefHead and nowhere else (CI line m_01M98KGSTB): the level chip (lobby › summary › page › widget);
@@ -92,8 +96,9 @@ export function BriefHead({ title, of, summary, scope, jumps, window, read, writ
           ))}
         </nav>
       ) : null}
+      {tools}
       <div className="brief-head-right">
-        {window ? <span className="brief-window" title="The time window this page's numbers count">{window}</span> : null}
+        {window ? <span className="brief-window" title={`The time window this page's numbers count: ${windowFull ?? window}`}>{window}</span> : null}
         <HeadClock written={written ?? null} read={read ?? null} every={every ?? null} onRefresh={onRefresh} />
         {/* The source tags count the blocks by who wrote them; a board's summary strip already marks the line's own
             words (dashed), so the board leaves them out (Owner 12-07: what do 5 system and 1 line mean). */}
