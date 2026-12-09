@@ -399,6 +399,17 @@ describe('brief text face', () => {
 // 2026-12-04, get_brief (platform MCP) runs briefText.ts as is: a console change that breaks this assembly breaks the
 // tool, so the console's own tests run it too.
 describe('brief text from the platform', () => {
+  // 2026-12-09: get_brief preset=audit, not there yet, answered with the 18 default blocks in full.
+  it('a summary or block that does not exist is said, and nothing is read for it', async () => {
+    const { briefTextFromPlatform } = await import('../briefText')
+    for (const hash of ['#brief?preset=no-such', '#brief?b=no-such,nor-this']) {
+      const paths: string[] = []
+      const text = await briefTextFromPlatform(parseBriefHash(hash), p => { paths.push(p); return Promise.reject(new Error('read')) })
+      expect(text, hash).toMatch(/^No summary or block of that name\. Summaries \(preset=\): .*\bsdk\b/)
+      expect(paths, hash).toEqual([])
+    }
+    for (const hash of ['#brief?preset=no-such&b=ci-runs', '#brief?b=no-such,ci-runs', '#brief?preset=sdk', '#brief?b=ci-runs@S', '#brief?b=line-plan&line=x', '#brief?days=3']) expect(parseBriefHash(hash).noSuch, hash).toBeUndefined()
+  })
   it('reads the sources the blocks need and says why a read failed', async () => {
     const { briefPlan, briefTextFromPlatform } = await import('../briefText')
     expect(briefPlan(parseBriefHash('#brief?b=ci-runs'))).toMatchObject({ names: ['ci_success_ratio'], tools: false, actions: false, hooks: false, overview: false, twoDays: null })

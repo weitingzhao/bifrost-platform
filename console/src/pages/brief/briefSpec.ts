@@ -140,6 +140,8 @@ export type BriefSpec = {
   auditOrder: AuditOrder
   /** How many parts of the address were not understood (an unknown block, parameter or value). */
   ignored: number
+  /** The address asked for a summary or blocks by name and none of them exists: get_brief answers with the names there are. */
+  noSuch?: boolean
 }
 
 /** Cards open in place at once; opening one more closes the oldest (Foundation 地图's design for card pages, 12-07). */
@@ -258,6 +260,9 @@ export function parseBriefHash(hash: string): BriefSpec {
         if (!blocks.includes(id as BlockId)) blocks.push(id as BlockId)
       } else if (id !== '') ignored++
     }
+  // Checked against the blocks' own names only: a preset not found falls to the page's default blocks above.
+  const asked = [...(pr ? [pr] : []), ...(raw ? raw.split(',').map(x => x.trim()).filter(Boolean) : [])]
+  const noSuch = asked.length > 0 && preset == null && page == null && !cards.length && !raw?.includes('note-') && (pr && !raw?.trim() ? true : !blocks.length)
   const named = (key: string): string | null => {
     const v = q.get(key)
     if (v == null || v === '') return null
@@ -379,7 +384,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(page ? { page } : {}), ...(proposal ? { proposal } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
+  return { ...(noSuch ? { noSuch } : {}), ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(page ? { page } : {}), ...(proposal ? { proposal } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
