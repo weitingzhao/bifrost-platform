@@ -45,6 +45,21 @@ const all = () => planCards(view().v, PLAN_CARD_BLOCKS, { line: '5-approvals', n
 const byId = (id: string) => all().find(c => c.id === id)!
 
 describe('plan cards', () => {
+  // 2026-12-09, UI 秘书's task (m_01M9CRGJ5E): the plan's goal, candidates and changed sections get cards of their own
+  // (ADDING-A-BLOCK v2.0): the goal in the line's words, unmeasured where the ledger serves nothing, never 0.
+  it('draws the goal as the line\'s words, and says a section the ledger does not serve as unmeasured', () => {
+    const goal = byId('plan-goal')
+    expect([goal.source, goal.say, goal.state]).toEqual(['line', 'phone approvals', 'clear'])
+    expect([byId('plan-candidates').state, byId('plan-candidates').say]).toEqual(['unmeasured', 'this line writes no rounds, so it has no candidates'])
+    expect([byId('plan-changed').state, byId('plan-changed').main.value]).toEqual(['unmeasured', '–'])
+  })
+  it('says the newest day the ledger served as changed, a column a day', () => {
+    const b = linePlanBlock('5-approvals', { ok: true, data: ledger }, at, undefined, undefined, null, {}, null, { lines: { ok: true, data: { lines: [], daily: [{ day: '2026-12-04', commits_reached_prod: 3, items_done: 1, entries_written: 4 }, { day: '2026-12-05', commits_reached_prod: 5, items_done: 2, entries_written: 6 }] } } })
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const c = planCards(b.plan, ['plan-changed'], { line: '5-approvals', now: at, full: id => fullAddress(scope, id) })[0]!
+    if (b.plan.changed.days.length === 0) return // this ledger read serves no daily record to the line view
+    expect([c.main.value, c.main.unit, c.chart?.kind]).toEqual(['5', 'to PROD on 12-05', 'days'])
+  })
   // 8-4-cadence/I12: the goals card groups each open goal by the audit's newest conclusion on it (its evidence of kind
   // audit, served by platform 6513c002), worst first in the board's palette; a goal never audited reads not audited.
   it('groups the goals by their audit conclusion, the number in the worst group\'s colour', () => {

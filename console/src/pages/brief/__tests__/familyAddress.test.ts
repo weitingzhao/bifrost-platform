@@ -20,12 +20,13 @@ describe('b=<id>@<family>', () => {
     expect([spec.cards, spec.drawIn, spec.ignored]).toEqual([['map-off-map'], undefined, 1])
   })
   it('opens a block with no summary form as its default S face, or its table at XL', () => {
-    const s = parseBriefHash('#brief?b=brief-use@S')
-    expect([s.cards, s.cardOnly, s.blocks]).toEqual([['brief-use'], ['brief-use'], ['brief-use']])
-    const block: Block = { id: 'brief-use', title: 'How much the brief is used, by block and face', columns: ['Block'], rows: [[{ text: 'ci-runs' }]], source: '' }
-    expect(briefCards(s, [block])?.cards.map(c => [c.id, c.family])).toEqual([['brief-use', 'S']])
-    const xl = parseBriefHash('#brief?b=brief-use@XL')
-    expect([xl.cards, xl.blocks]).toEqual([null, ['brief-use']])
+    // 2026-12-09: brief-use works its own card out now; ci-runs is still drawn in the default S face.
+    const s = parseBriefHash('#brief?b=ci-runs@S')
+    expect([s.cards, s.cardOnly, s.blocks]).toEqual([['ci-runs'], ['ci-runs'], ['ci-runs']])
+    const block: Block = { id: 'ci-runs', title: 'CI runs', columns: ['Pipeline'], rows: [[{ text: 'ci-platform' }]], source: '' }
+    expect(briefCards(s, [block])?.cards.map(c => [c.id, c.family])).toEqual([['ci-runs', 'S']])
+    const xl = parseBriefHash('#brief?b=ci-runs@XL')
+    expect([xl.cards, xl.blocks]).toEqual([null, ['ci-runs']])
   })
   it('sets the named family on the card the block worked out', () => {
     const spec = parseBriefHash('#brief?b=compute-conclusion@L')
@@ -35,11 +36,14 @@ describe('b=<id>@<family>', () => {
   })
   // 2026-12-07, widget shell line's check of every block at every family: nine sections drawn inside the CI page or
   // line-plan (opened by part=) could not be opened by b=<id>.
+  // 2026-12-09: the plan's sections plan-goal, plan-candidates and plan-changed are cards now (b=plan-goal@S); a CI
+  // section is still opened as its page and has no S face.
   it('opens a section as its page with part=, and says it has no S face yet', () => {
     const xl = parseBriefHash('#brief?b=ci-worse@XL')
     expect([xl.blocks, xl.ciPart, xl.ignored]).toEqual([['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'], ['worse'], 0])
-    expect(briefHash(parseBriefHash('#brief?b=plan-goal&line=10-cockpit'))).toBe('#brief?b=line-plan&line=10-cockpit&part=goal')
-    expect(parseBriefHash('#brief?b=plan-changed@S').ignored).toBe(1)
+    expect(briefHash(parseBriefHash('#brief?b=line-plan&line=10-cockpit&part=goal'))).toBe('#brief?b=line-plan&line=10-cockpit&part=goal')
+    expect(parseBriefHash('#brief?b=ci-worse@S').ignored).toBe(1)
+    expect(parseBriefHash('#brief?b=plan-changed@S&line=10-cockpit').cards).toEqual(['plan-changed'])
   })
   // 2026-12-07, UI 秘书 for 10-cockpit/I110 (Owner wants an API/MCP/widget review window, owner_said 1b2960fe): a
   // preset with plain: S draws its blocks that have no summary in the default S face; the presets without it are drawn as before.

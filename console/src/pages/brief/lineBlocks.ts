@@ -20,6 +20,7 @@ import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type Plan
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision, ownerAsksOf } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type PlanCondition, type MovingFacts, type Rollup, type RoundDelivery, type LeftItem, barOf, daysOf, daysText } from './planView'
 import { defineBlocks } from './blockRegistry'
+import { planCards } from './planCards'
 import { CT_DAY, clip } from './briefKit'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
@@ -1024,7 +1025,14 @@ export function linePlanOf(spec: BriefSpec, src: BriefSources): Block {
 function linePlanBuilt(spec: BriefSpec, src: BriefSources): Block {
   const b = linePlanFrom(spec, src)
   // plan-conclusion is worked out from this block's view, not from the reads: the Interface line rides on the view.
-  return b.plan?.kind === 'line' && spec.line ? { ...b, plan: { ...b.plan, iface: interfaceLine(src.capabilities, spec.line).text } } : b
+  if (b.plan?.kind !== 'line' || !spec.line) return { ...b, card: { id: 'line-plan', name: "A line's plan and progress", tab: 'Line plan', scope: spec.line ?? 'no line', at: null, every: '60 s', href: '#brief?b=line-plan', source: 'system', main: { value: '–', unit: '' }, say: spec.line ? (b.empty ?? 'the ledger was not read') : 'name a line: line=<seat id>', state: 'unmeasured', exceptions: [], chart: null, size: 's' } }
+  const plan = { ...b.plan, iface: interfaceLine(src.capabilities, spec.line).text }
+  // The block's own card (ADDING-A-BLOCK v2.0 step 4) is the plan's conclusion card, which says the same of the same
+  // view: one place works it out. Its links stay on this line's plan page.
+  const line = spec.line
+  const page = `#brief?b=line-plan&line=${encodeURIComponent(line)}`
+  const [conclusion] = planCards(plan, ['plan-conclusion'], { line, now: Date.now(), order: spec.order, full: () => page })
+  return { ...b, plan, ...(conclusion ? { card: { ...conclusion, id: 'line-plan', name: "A line's plan and progress", tab: 'Line plan', href: page } } : {}) }
 }
 
 function linePlanFrom(spec: BriefSpec, src: BriefSources): Block {
@@ -1033,4 +1041,4 @@ function linePlanFrom(spec: BriefSpec, src: BriefSources): Block {
 }
 
 /** One line's plan page (Brief spec 3b). */
-export const LINE_PLAN = blockModule({ ids: LINE_PLAN_BLOCKS, readings: noReadings(LINE_PLAN_BLOCKS), build: (_id, spec, src) => linePlanBuilt(spec, src), card: false })
+export const LINE_PLAN = blockModule({ ids: LINE_PLAN_BLOCKS, readings: noReadings(LINE_PLAN_BLOCKS), build: (_id, spec, src) => linePlanBuilt(spec, src), card: true })

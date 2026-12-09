@@ -1,3 +1,4 @@
+import type { CardSummary } from './cards/cardTypes'
 import type { LedgerStructure } from './waitGraph'
 import { type Block, type Cell, type Read, type SeatEntry, muted } from './briefCells'
 import { agoText } from './lineBlocks'
@@ -52,8 +53,9 @@ export function linesPlanBlock(read: Read<LedgerLines> | undefined, asks: OwnerA
     columns: ['Line', 'Done', 'Waiting on you', 'Overdue', 'Ledger written'],
     source: 'the ledger (GET /api/v1/agentrt/ledger/lines): each line\'s goal in its own words, its items by state, its done share (rollup.percent_done) and the rollup over all lines; the platform\'s pending cards and open questions, by the line whose session asked',
   }
-  if (!read) return { ...base, rows: [], empty: 'not read' }
-  if (!read.ok) return { ...base, rows: [], empty: `ledger not read: ${read.reason}` }
+  const face = { id: 'lines-plan', name: 'Every line: plan and progress', tab: 'Every line', scope: 'all lines · the ledger', at: new Date(now).toISOString(), every: '60 s', href: '#brief?b=lines-plan', source: 'system' as const }
+  if (!read) return { ...base, rows: [], empty: 'not read', card: { ...face, main: { value: '–', unit: '' }, say: 'ledger not read', state: 'unmeasured', exceptions: [], chart: null, size: 's' } }
+  if (!read.ok) return { ...base, rows: [], empty: `ledger not read: ${read.reason}`, card: { ...face, main: { value: '–', unit: '' }, say: `ledger not read: ${read.reason}`, state: 'unmeasured', exceptions: [], chart: null, size: 's' } }
   const d = read.data
   // What waits on the Owner from each line: its session's pending cards and open questions (needs-owner's count).
   const asksRead = asks.requests?.ok === true && asks.questions?.ok === true && seats?.ok === true
@@ -80,8 +82,21 @@ export function linesPlanBlock(read: Read<LedgerLines> | undefined, asks: OwnerA
   const total = barOf(d.rollup)
   const goal = d.goal?.trim() ? d.goal : null
   const days = daysOf(d.daily)
+  // The card (ADDING-A-BLOCK v2.0 step 4): the ledger's done share over all lines and its bar; the lines with something
+  // on the Owner or overdue named, as the rows sort them.
+  const wanting = lines.filter(x => (x.waiting ?? 0) > 0 || x.overdue > 0)
+  const SEG_MARK = { ok: 'done', pending: 'doing', boundary: 'waiting', warn: 'you', unknown: 'todo' } as const
+  const card: CardSummary = {
+    ...face,
+    main: total.percent == null ? { value: '–', unit: total.percentOf } : { value: `${total.percent}%`, unit: `done · ${lines.length} lines` },
+    say: total.percent == null ? `the done share is not served: ${total.percentOf}` : `${total.percentOf}${wanting.length ? `; ${wanting.length} line${wanting.length === 1 ? '' : 's'} with something on you or overdue` : ''}`,
+    state: total.percent == null ? 'unmeasured' : wanting.length ? 'watch' : 'clear',
+    exceptions: wanting.slice(0, 3).map(({ l, waiting: w, overdue }) => ({ key: 'you' as const, text: l.id, aside: [w ? `${w} on you` : '', overdue ? `${overdue} overdue` : ''].filter(Boolean).join(' · '), href: linePlanHref(l.id), title: l.goal?.trim() || l.id })),
+    chart: total.segs.length ? { kind: 'segments', parts: total.segs.map(g => ({ key: SEG_MARK[g.state], label: g.label, value: g.count, title: `${g.count} ${g.label}` })) } : null,
+    size: wanting.length ? 'm' : 's',
+  }
   return {
-    ...base, rows,
+    ...base, card, rows,
     ...(rows.length ? {} : { empty: 'the ledger has no line' }),
     lead: `${barText(total)} · ${lines.length} lines`,
     plan: {
@@ -100,4 +115,4 @@ export function linesPlanBlock(read: Read<LedgerLines> | undefined, asks: OwnerA
 }
 
 /** Every line's plan on one page (Brief spec 3b). */
-export const LINES_PLAN = blockModule({ ids: LINES_PLAN_BLOCKS, readings: noReadings(LINES_PLAN_BLOCKS), build: (_id, _spec, src) => linesPlanBlock(src.ledgerLines, ownerAsksOf(src), src.seats), card: false })
+export const LINES_PLAN = blockModule({ ids: LINES_PLAN_BLOCKS, readings: noReadings(LINES_PLAN_BLOCKS), build: (_id, _spec, src) => linesPlanBlock(src.ledgerLines, ownerAsksOf(src), src.seats), card: true })

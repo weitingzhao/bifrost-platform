@@ -1,3 +1,4 @@
+import type { CardSummary } from './cards/cardTypes'
 import { type Block, type Cell, type Read, muted } from './briefCells'
 import { agoText } from './lineBlocks'
 import { defineBlocks } from './blockRegistry'
@@ -93,8 +94,10 @@ export function lineAliveBlock(read: Read<AliveMap> | undefined, line: string | 
     cols: [{ width: '22%', narrow: '26%', wrap: 'word' }, { width: '24%', narrow: '26%', role: 'text', wrap: 'word' }, undefined, { role: 'text', wrap: 'word' }] as Block['cols'],
     source: `the map's workforce (GET ${WORKFORCE_PATH}): each seat's last heartbeat, last mail read and last commit, its unread mail, and the ledger item it last wrote it is doing`,
   }
-  if (!read) return { ...base, rows: [], empty: 'not read' }
-  if (!read.ok) return { ...base, rows: [], empty: `workforce not read: ${read.reason}` }
+  const href = `#brief?b=line-alive${line ? `&line=${encodeURIComponent(line)}` : ''}`
+  const face = { id: 'line-alive', name: line ? `Is ${line} working` : 'Is each line working', tab: 'Lines alive', scope: line ?? 'every line', at: new Date(now).toISOString(), every: '60 s', href, source: 'system' as const, chart: null }
+  if (!read) return { ...base, rows: [], empty: 'not read', card: { ...face, main: { value: '–', unit: '' }, say: 'workforce not read', state: 'unmeasured', exceptions: [], size: 's' } }
+  if (!read.ok) return { ...base, rows: [], empty: `workforce not read: ${read.reason}`, card: { ...face, main: { value: '–', unit: '' }, say: `workforce not read: ${read.reason}`, state: 'unmeasured', exceptions: [], size: 's' } }
   const m = read.data
   const seen = new Map<string, AliveMember>()
   for (const d of m.domains) for (const e of d.members ?? []) if (!seen.has(e.seat)) seen.set(e.seat, e)
@@ -119,8 +122,23 @@ export function lineAliveBlock(read: Read<AliveMap> | undefined, line: string | 
     ? `${count('awake')} awake · ${count('asleep')} asleep · ${count('unknown')} unknown${withMail.length ? ` · ${withMail.length} with unread mail` : ''}`
     : undefined
   const left = line ? 0 : all.length - members.length
+  // The card (ADDING-A-BLOCK v2.0 step 4): how many lines are awake by the map's own rule; the lines with mail they have
+  // not read named, the oldest letter first (unread mail is the map's raw count: any is worth a look).
+  const oldestOf = (e: AliveMember) => Date.parse(e.awake?.oldest_unread_at ?? '') || Infinity
+  const mail = [...withMail].sort((a, b) => oldestOf(a) - oldestOf(b))
+  const card: CardSummary = members.length
+    ? {
+      ...face,
+      main: { value: String(count('awake')), unit: `of ${members.length} awake`, ...(count('awake') ? { tone: 'done' as const } : {}) },
+      say: `${count('asleep')} asleep · ${count('unknown')} unknown${mail.length ? ` · ${mail.length} with unread mail` : ''}`,
+      state: mail.length ? 'watch' : 'clear',
+      exceptions: mail.slice(0, 3).map(e => ({ key: 'idle' as const, text: e.seat, aside: `${e.awake?.unread} unread${e.awake?.oldest_unread_at ? ` · oldest ${agoText(e.awake.oldest_unread_at, now)}` : ''}`, href, title: `${e.display_name ?? e.seat}: ${e.awake?.unread} letters unread` })),
+      legend: ([['done', 'awake'], ['grey-2', 'asleep'], ['grey-3', 'unknown']] as const).map(([key, label]) => ({ key, label, value: count(label), title: `${count(label)} ${label}` })).filter(p => p.value > 0),
+      size: mail.length ? 'm' : 's',
+    }
+    : { ...face, main: { value: '–', unit: '' }, say: line ? `${line} is not a seat in the roster` : 'no line in the roster', state: 'unmeasured', exceptions: [], size: 's' }
   return {
-    ...base, rows, ...(lead ? { lead } : {}),
+    ...base, card, rows, ...(lead ? { lead } : {}),
     ...(rows.length ? {} : { empty: line ? `${line} is not a seat in the roster` : 'no line in the roster' }),
     notes: [
       `Awake: the newest of the last heartbeat, mail read and commit is within ${window ? `${window} minutes` : 'the map\'s window (not served)'}; asleep: older; unknown: none recorded, or a source not read.`,
@@ -180,4 +198,4 @@ export function headAgentOf(seat: HeadSeat | null, threads: { thread: string; ve
 }
 
 /** Whether a line's sessions are alive (Brief spec 3b). */
-export const LINE_ALIVE = blockModule({ ids: LINE_ALIVE_BLOCKS, readings: noReadings(LINE_ALIVE_BLOCKS), build: (_id, spec, src) => lineAliveBlock(src.workforce, spec.line), card: false })
+export const LINE_ALIVE = blockModule({ ids: LINE_ALIVE_BLOCKS, readings: noReadings(LINE_ALIVE_BLOCKS), build: (_id, spec, src) => lineAliveBlock(src.workforce, spec.line), card: true })

@@ -20,7 +20,7 @@ import { CT_DAY as DAY_CT, clip } from './briefKit'
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-push-today', 'plan-verifying', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
   'plan-depends', 'plan-debt', 'plan-note', 'plan-needs-you', 'plan-unanswered', 'plan-decisions', 'plan-goals', 'plan-verify',
-  'plan-backlog', 'plan-scorecard',
+  'plan-backlog', 'plan-scorecard', 'plan-goal', 'plan-candidates', 'plan-changed',
 )
 export type PlanCardId = (typeof PLAN_CARD_BLOCKS)[number]
 
@@ -46,6 +46,9 @@ export const FULL_FORM: Record<PlanCardId, PlanSectionId[]> = {
   'plan-verify': ['verifying'],
   'plan-backlog': ['backlog'],
   'plan-scorecard': ['scorecard'],
+  'plan-goal': ['goal'],
+  'plan-candidates': ['candidates'],
+  'plan-changed': ['changed'],
 }
 
 /** The audit's verdict words (audit.conclusion/v1) as a goal's group and word on the board (8-4-cadence/I8 (5)). */
@@ -764,6 +767,48 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     // and no item hangs under one. Each open goal sits in the group of the audit's newest conclusion on it, in the board's
     // palette (8-4-cadence/I8 (5)): not met idle, partly doing, never audited todo, met done and folded; closed ones fold
     // last. The round a goal was set in is not served yet (asked of approvals, m_01M97FCJZJ).
+    // What the line is for, in its own words (ADDING-A-BLOCK v2.0): the goal shown, else the line's; drawn as the
+    // line's words (dashed, LINE), never as the system's.
+    'plan-goal': () => {
+      const shown = v.goalShown ? v.goals.find(g => g.id === v.goalShown!.id) : null
+      // The goal shown; else the line's own goal; else its open goals' titles, as the ledger keeps them.
+      const openGoals = v.goals.filter(g => !g.closed)
+      const words = shown?.title ?? v.goal ?? (openGoals.length ? openGoals.map(g => (openGoals.length > 1 ? `${g.id} ${g.title}` : g.title)).join(' · ') : null)
+      if (!words?.trim()) return card('plan-goal', { size: 's', scope: 'whole line', main: { value: '–', unit: '' }, say: 'the ledger keeps no goal for this line', chart: null, state: 'unmeasured' })
+      const open = v.goals.filter(g => !g.closed).length
+      return card('plan-goal', {
+        size: 's', source: 'line', scope: shown ? shown.id : 'whole line',
+        main: { value: shown?.id ?? (open ? String(open) : 'Goal'), unit: shown ? '' : open ? `goal${open === 1 ? '' : 's'} open` : '' },
+        say: clip(words, 160), chart: null,
+      })
+    },
+    // The next round's candidates (ADDING-A-BLOCK v2.0): the ledger's open items in no round, under a goal some round
+    // lists; the ones already worked ahead named first.
+    'plan-candidates': () => {
+      const r = v.rounds
+      if (!r) return card('plan-candidates', { size: 's', main: { value: '–', unit: '' }, say: 'this line writes no rounds, so it has no candidates', chart: null, state: 'unmeasured' })
+      const cs = [...r.candidates].sort((a, b) => Number(!!b.ahead) - Number(!!a.ahead))
+      return card('plan-candidates', {
+        size: cs.length ? 'm' : 's', scope: v.goalShown?.id ?? 'Whole line',
+        main: { value: String(cs.length), unit: cs.length === 1 ? 'candidate' : 'candidates' },
+        say: cs.length ? `for the round after ${r.aheadOf ?? r.picked}${cs.some(c => c.ahead) ? `; ${cs.filter(c => c.ahead).length} already worked ahead` : ''}` : 'no open item waits for the next round',
+        ...(cs.length ? { side: cs.slice(0, 3).map(c => `${c.id} ${clip(c.title, 60)}`) } : { zero: true }),
+        chart: null,
+      })
+    },
+    // What changed each day (ADDING-A-BLOCK v2.0): the ledger's daily record as served, the newest day's commits on PROD
+    // as the number; nothing summed here.
+    'plan-changed': () => {
+      const days = v.changed.days
+      const last = days.at(-1)
+      if (!last) return card('plan-changed', { size: 's', scope: 'whole line', main: { value: '–', unit: '' }, say: v.changed.note || 'the ledger served no daily record', chart: null, state: 'unmeasured' })
+      return card('plan-changed', {
+        size: 's', scope: 'whole line',
+        main: { value: String(last.commits), unit: `to PROD on ${last.day.slice(5)}` },
+        say: `${last.done} item${last.done === 1 ? '' : 's'} done · ${last.written} ledger version${last.written === 1 ? '' : 's'} written that day`,
+        chart: { kind: 'days', parts: days.map(d => ({ label: String(Number(d.day.slice(8))), value: d.commits, title: `${d.day}: ${d.commits} commits reached PROD · ${d.done} items done · ${d.written} versions written` })) },
+      })
+    },
     'plan-goals': () => {
       const open = v.goals.filter(g => !g.closed), closed = v.goals.filter(g => g.closed)
       const rowOf = (g: (typeof v.goals)[number], mark: CardState | null): BoardRow => {

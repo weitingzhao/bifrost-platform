@@ -1,3 +1,4 @@
+import type { CardSummary } from './cards/cardTypes'
 import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted } from './briefCells'
 import { agoText } from './lineBlocks'
 import { defineBlocks } from './blockRegistry'
@@ -147,8 +148,23 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
   const lead = notRead.length === 2 ? undefined
     : `${asks.requests?.ok ? `${requests.length} request${requests.length === 1 ? '' : 's'} awaiting your decision` : 'requests not read'} · ${asks.questions?.ok ? `${questions.length} question${questions.length === 1 ? '' : 's'} waiting for your answer` : 'questions not read'}${oldest ? ` · oldest waiting ${agoText(oldest.at, now)}` : ''}`
   const unseated = [...requests, ...questions].filter(a => !lineOf(a)).length
+  // The card (ADDING-A-BLOCK v2.0 step 4): how many wait on the Owner, the oldest three named; red while any waits.
+  const href = `#brief?b=needs-owner${line ? `&line=${encodeURIComponent(line)}` : ''}`
+  const card: CardSummary = {
+    id: 'needs-owner', name: 'What waits on the Owner', tab: 'Needs Owner', scope: line ? `from ${line}` : 'every line', at: new Date(now).toISOString(), every: '60 s', href, source: 'system', chart: null,
+    ...(notRead.length === 2
+      ? { main: { value: '–', unit: '' }, say: notRead.join(' · '), state: 'unmeasured' as const, exceptions: [], size: 's' as const }
+      : {
+        main: { value: String(rows.length), unit: rows.length === 1 ? 'waits on you' : 'wait on you', ...(rows.length ? { tone: 'you' as const } : {}) },
+        say: rows.length ? `${requests.length} card${requests.length === 1 ? '' : 's'} to decide, ${questions.length} question${questions.length === 1 ? '' : 's'} to answer; oldest ${agoText(oldest!.at, now)}${notRead.length ? `; ${notRead.join(' · ')}` : ''}` : notRead.length ? `nothing in what was read; ${notRead.join(' · ')}` : 'nothing waits on the Owner',
+        state: rows.length || notRead.length ? 'watch' as const : 'clear' as const,
+        exceptions: rows.slice(0, 3).map(r => ({ key: 'you' as const, text: r.cells[0]!.text, aside: `${r.cells[1]!.text} · ${agoText(r.at, now)}`, href, title: r.cells[0]!.title ?? r.cells[0]!.text })),
+        size: rows.length ? 'm' as const : 's' as const,
+        ...(rows.length || notRead.length ? {} : { zero: true }),
+      }),
+  }
   return {
-    ...base, rows: rows.map(r => r.cells), ...(lead ? { lead } : {}),
+    ...base, card, rows: rows.map(r => r.cells), ...(lead ? { lead } : {}),
     ...(rows.length ? {} : { empty: notRead.length === 2 ? notRead.join(' · ') : notRead.length ? `nothing in what was read; ${notRead.join(' · ')}` : line ? `nothing from ${line} waits on the Owner` : 'nothing waits on the Owner' }),
     notes: [
       'Rows: oldest first; what is asked in the requester\'s own words, its number under it. A request counts while pending and not expired; a drill is left out (it is never approved). A question counts while open.',
@@ -162,4 +178,4 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
 }
 
 /** What waits on the Owner (Brief spec 3b), one line's with line=. */
-export const NEEDS_OWNER = blockModule({ ids: NEEDS_OWNER_BLOCKS, readings: noReadings(NEEDS_OWNER_BLOCKS), build: (_id, spec, src) => needsOwnerBlock(ownerAsksOf(src), src.seats, spec.line), card: false })
+export const NEEDS_OWNER = blockModule({ ids: NEEDS_OWNER_BLOCKS, readings: noReadings(NEEDS_OWNER_BLOCKS), build: (_id, spec, src) => needsOwnerBlock(ownerAsksOf(src), src.seats, spec.line), card: true })

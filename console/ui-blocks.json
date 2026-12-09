@@ -412,15 +412,37 @@
       "reads": [
         "/api/v1/agent/sessions/manifests",
         "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/approvals",
         "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
         "/api/v1/delivery/release-window",
         "/api/v1/delivery/released",
+        "/api/v1/lineage",
         "/api/v1/questions"
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "the goal shown, or how many goals are open",
+        "say": "the goal in the line's own words, drawn as the line's (dashed, LINE)",
+        "state": "clear; unmeasured when the ledger keeps no goal",
+        "exceptions": "none",
+        "chart": "none",
+        "size": "s",
+        "reads": [
+          "/api/v1/agent/sessions/manifests",
+          "/api/v1/agentrt/artifacts",
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/approvals",
+          "/api/v1/catalog/seats",
+          "/api/v1/delivery/release-window",
+          "/api/v1/delivery/released",
+          "/api/v1/questions"
+        ]
       }
     },
     {
@@ -677,15 +699,37 @@
       "reads": [
         "/api/v1/agent/sessions/manifests",
         "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/approvals",
         "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
         "/api/v1/delivery/release-window",
         "/api/v1/delivery/released",
+        "/api/v1/lineage",
         "/api/v1/questions"
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "how many candidates wait for the next round",
+        "say": "which round they are for, and how many were already worked ahead",
+        "state": "clear; unmeasured when the line writes no rounds",
+        "exceptions": "none; the first three named under it",
+        "chart": "none",
+        "size": "s",
+        "reads": [
+          "/api/v1/agent/sessions/manifests",
+          "/api/v1/agentrt/artifacts",
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/approvals",
+          "/api/v1/catalog/seats",
+          "/api/v1/delivery/release-window",
+          "/api/v1/delivery/released",
+          "/api/v1/questions"
+        ]
       }
     },
     {
@@ -841,15 +885,37 @@
       "reads": [
         "/api/v1/agent/sessions/manifests",
         "/api/v1/agentrt/artifacts",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/agentrt/ledger/lines",
         "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/approvals",
         "/api/v1/catalog/seats",
+        "/api/v1/catalog/workforce",
         "/api/v1/delivery/release-window",
         "/api/v1/delivery/released",
+        "/api/v1/lineage",
         "/api/v1/questions"
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "commits that reached PROD on the newest day the ledger served",
+        "say": "items done and ledger versions written that day",
+        "state": "clear; unmeasured when the ledger served no daily record",
+        "exceptions": "none",
+        "chart": "a column a day: commits that reached PROD",
+        "size": "s",
+        "reads": [
+          "/api/v1/agent/sessions/manifests",
+          "/api/v1/agentrt/artifacts",
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/approvals",
+          "/api/v1/catalog/seats",
+          "/api/v1/delivery/release-window",
+          "/api/v1/delivery/released",
+          "/api/v1/questions"
+        ]
       }
     },
     {
@@ -2127,7 +2193,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Every line: plan and progress",
-      "own_card": false,
+      "own_card": true,
       "answers": "Every line's goal, progress, what waits on the Owner and what is overdue",
       "ask": [
         "整个项目进展",
@@ -2148,7 +2214,22 @@
       ],
       "confused_with": {
         "plan-conclusion": "问一条线做了多少给那条线的 plan-conclusion"
-      }
+      },
+      "summary": {
+        "main": "the ledger's done share over all lines",
+        "say": "what the share counts, and how many lines have something on the Owner or overdue",
+        "state": "clear; watch while a line has something on the Owner or overdue; unmeasured when the share is not served",
+        "exceptions": "those lines, red",
+        "chart": "the rollup's bar by state",
+        "size": "s",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines",
+          "/api/v1/approvals",
+          "/api/v1/catalog/seats",
+          "/api/v1/questions"
+        ]
+      },
+      "tab": "Every line"
     },
     {
       "id": "line-plan",
@@ -2156,7 +2237,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "A line's plan and progress",
-      "own_card": false,
+      "own_card": true,
       "answers": "One line's plan page: goal, measures, needs you, in progress, done, debt, decisions",
       "ask": [
         "计划怎么样",
@@ -2191,7 +2272,34 @@
       ],
       "params": {
         "line": "required"
-      }
+      },
+      "summary": {
+        "main": "the line's conclusion, as plan-conclusion says it",
+        "say": "as plan-conclusion",
+        "state": "as plan-conclusion; unmeasured with no line or no ledger",
+        "exceptions": "as plan-conclusion",
+        "chart": "as plan-conclusion",
+        "size": "hero",
+        "reads": [
+          "/api/v1/agent/sessions/manifests",
+          "/api/v1/agentrt/artifacts",
+          "/api/v1/agentrt/ledger/debt",
+          "/api/v1/agentrt/ledger/lines",
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/approvals",
+          "/api/v1/bus/guard-hints",
+          "/api/v1/catalog/capabilities",
+          "/api/v1/catalog/seats",
+          "/api/v1/catalog/workforce",
+          "/api/v1/delivery/release-window",
+          "/api/v1/delivery/released",
+          "/api/v1/lineage",
+          "/api/v1/questions",
+          "/api/v1/readings/evaluation?name=mcp_tool_calls",
+          "/api/v1/readings/evaluation?name=skill_calls"
+        ]
+      },
+      "tab": "Line plan"
     },
     {
       "id": "needs-owner",
@@ -2199,7 +2307,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "What waits on the Owner",
-      "own_card": false,
+      "own_card": true,
       "answers": "Which cards and questions wait on the Owner, by the line that asked",
       "ask": [
         "有没有等我的",
@@ -2219,7 +2327,21 @@
       ],
       "confused_with": {
         "plan-needs-you": "问一条线等我的给 plan-needs-you"
-      }
+      },
+      "summary": {
+        "main": "how many cards and questions wait on the Owner",
+        "say": "cards to decide and questions to answer, and how long the oldest has waited",
+        "state": "clear; watch while any waits or a read failed; unmeasured when neither was read",
+        "exceptions": "the oldest three, red",
+        "chart": "none",
+        "size": "m",
+        "reads": [
+          "/api/v1/approvals",
+          "/api/v1/catalog/seats",
+          "/api/v1/questions"
+        ]
+      },
+      "tab": "Needs Owner"
     },
     {
       "id": "line-alive",
@@ -2227,7 +2349,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Is each line working",
-      "own_card": false,
+      "own_card": true,
       "answers": "Whether each line is awake and working, and on what",
       "ask": [
         "各线在干吗",
@@ -2243,7 +2365,19 @@
       "within": null,
       "reads": [
         "/api/v1/catalog/workforce"
-      ]
+      ],
+      "summary": {
+        "main": "how many lines are awake, of how many",
+        "say": "how many asleep and unknown, and how many have unread mail",
+        "state": "clear; watch while a line has unread mail; unmeasured when the workforce was not read",
+        "exceptions": "the lines with unread mail, oldest letter first, yellow",
+        "chart": "a legend: awake, asleep, unknown",
+        "size": "s",
+        "reads": [
+          "/api/v1/catalog/workforce"
+        ]
+      },
+      "tab": "Lines alive"
     },
     {
       "id": "line-capabilities",
@@ -2444,7 +2578,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "How much the brief is used, by block and face",
-      "own_card": false,
+      "own_card": true,
       "answers": "Which blocks agents and the Console read, and how often",
       "ask": [
         "brief 用了多少",
@@ -2461,7 +2595,21 @@
       ],
       "params": {
         "days": 7
-      }
+      },
+      "summary": {
+        "main": "get_brief calls in the window",
+        "say": "how many times the page opened",
+        "state": "clear; unmeasured when the readings are not read or not served",
+        "exceptions": "none",
+        "chart": "none; the three most read blocks under it",
+        "size": "s",
+        "reads": [
+          "/api/v1/readings/evaluation?name=brief_block_reads",
+          "/api/v1/readings/evaluation?name=console_page_views",
+          "/api/v1/readings/evaluation?name=mcp_tool_calls"
+        ]
+      },
+      "tab": "Brief use"
     },
     {
       "id": "scene-city",
