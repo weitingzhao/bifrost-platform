@@ -3387,6 +3387,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "MCP tools and skills by domain",
+      "tab": "Agent services",
       "own_card": true,
       "answers": "How many MCP tools and skills each domain owns, and how many no domain owns",
       "ask": [
@@ -3449,6 +3450,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "Coverage by place",
+      "tab": "Coverage",
       "own_card": true,
       "answers": "Each repository's, the platform database's and the cluster's total, on map, off map, gap and stale rows",
       "ask": [
