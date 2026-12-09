@@ -41,7 +41,7 @@ export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
 
 /** The counts whose window before is the two-window read less this one. ci_failures: the CI report's Fixed steps,
  *  which the compare read cannot show (ciGlance fixedSteps). */
-export const TWO_WINDOW_READINGS = ['mcp_tool_calls', 'agent_actions', 'skill_calls', 'guard_blocks', 'ci_failures']
+export const TWO_WINDOW_READINGS = ['mcp_tool_calls', 'agent_actions', 'skill_calls', 'ci_failures']
 
 /** Records this platform does not keep unless it is PROD. */
 const PROD_ONLY = new Set(['agent_actions', 'agent_actions_by_action', 'guard_blocks'])
@@ -183,6 +183,12 @@ export function byRule(rs: Reading[]): Map<string, number> {
   return m
 }
 
+/** guard_blocks' refusals of the window before, by rule; null when that window has no value. The server leaves
+ *  prev_labels out when both windows read the same labels. */
+export function refusalsBefore(rs: Reading[]): Map<string, number> | null {
+  return rs.length && rs.every(r => r.prev_status === 'ok') ? byRule(rs.map(r => ({ ...r, labels: r.prev_labels ?? r.labels }))) : null
+}
+
 /** Whether the services have reached the sessions: the MCP overview's count, and what is not measured for the rest. */
 function reachedLine(c: Ctx): string | undefined {
   const o = c.src.mcpOverview
@@ -271,6 +277,10 @@ function overview(c: Ctx): Block {
     if (!Array.isArray(rs)) return [rs, muted('–')]
     const now = sumOf(rs)
     if (now == null) return [notMeasured(rs[0]?.note), muted('–')]
+    if (!TWO_WINDOW_READINGS.includes(name)) {
+      const before = rs.every(r => r.prev_status === 'ok') ? sumOf(rs.map(r => ({ ...r, value: r.prev ?? null }))) : null
+      return [{ text: String(Math.round(now)), title: what }, before == null ? muted('–') : { text: String(Math.round(before)) }]
+    }
     const both = twoSum(name)
     return [{ text: String(Math.round(now)), title: what }, both == null ? muted('–') : { text: String(Math.max(0, Math.round(both - now))) }]
   }
@@ -434,14 +444,14 @@ function hooksBlock(c: Ctx): Block {
 }
 
 function guardBlock(c: Ctx): Block {
-  const base = { id: 'services-guard' as const, title: 'Boundary hook refusals', columns: ['Rule', 'Refused', 'Before'], source: 'guard_blocks by rule · before: two windows less this one' }
+  const base = { id: 'services-guard' as const, title: 'Boundary hook refusals', columns: ['Rule', 'Refused', 'Before'], source: 'guard_blocks by rule · before: the same reading of the window before' }
   const rs = rows(c, 'guard_blocks')
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: rs.text === 'not read here' ? `not read here: ${rs.title}` : `refusals not read: ${rs.title ?? rs.text}` }
   if (rs.length > 0 && rs.every(r => r.value == null)) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: ${rs[0]?.note ?? 'no value'}` }
   const now = byRule(rs)
-  const both = mapTwo(c, 'guard_blocks', rs => byRule(rs))
-  const names = new Set([...now.keys(), ...(both?.keys() ?? [])])
-  const out = [...names].sort((a, b) => (now.get(b) ?? 0) - (now.get(a) ?? 0) || a.localeCompare(b)).map(n => [{ text: n }, num(now.get(n) ?? 0), beforeOf(now.get(n) ?? 0, both, n)])
+  const before = refusalsBefore(rs)
+  const names = new Set([...now.keys(), ...(before?.keys() ?? [])])
+  const out = [...names].sort((a, b) => (now.get(b) ?? 0) - (now.get(a) ?? 0) || a.localeCompare(b)).map(n => [{ text: n }, num(now.get(n) ?? 0), before ? { text: String(before.get(n) ?? 0) } : muted('–', 'the window before is not read')])
   return { ...base, rows: out, notes: [`Refused rightly or wrongly: ${NOT_MEASURED_TEXT} — ${MISSING.rightRefusal}.`], ...(out.length ? {} : { empty: 'no refusal in either window' }) }
 }
 

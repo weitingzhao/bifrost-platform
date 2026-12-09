@@ -53,7 +53,7 @@ const ev: Evaluation = {
     { name: 'mcp_tool_calls', labels: { tool: 'get_ledger' }, value: 2, unit: 'count' },
     { name: 'agent_actions', labels: { law: 'x', outcome: 'done' }, value: 312, unit: 'count' },
     { name: 'skill_calls', value: null, unit: 'count', status: 'unmeasured', note: 'bifrost_agent_skill_calls_total is not exported yet' },
-    { name: 'guard_blocks', value: 20, unit: 'count' },
+    { name: 'guard_blocks', value: 20, unit: 'count', prev: 5, prev_status: 'ok' },
   ],
 }
 
@@ -100,7 +100,7 @@ describe('brief blocks', () => {
     expect(svc.rows.map(r => r.map(c => c.text))).toEqual([
       ['MCP tools', '145', '2', '20', '–'],
       ['Skills', '1', 'not measured', 'not measured', '–'],
-      ['Hooks', '2', 'not measured', '20', '–'],
+      ['Hooks', '2', 'not measured', '20', '5'],
       ['Platform actions', '51', 'not measured', '312', '–'],
     ])
     expect(svc.notes).toEqual([
@@ -117,7 +117,6 @@ describe('brief blocks', () => {
       { name: 'mcp_tool_calls', labels: { tool: 'get_ledger' }, value: 2, unit: 'count' },
       { name: 'mcp_tool_calls', labels: { tool: 'drain_node' }, value: 5, unit: 'count' },
       { name: 'agent_actions', labels: { law: 'x', outcome: 'done' }, value: 400, unit: 'count' },
-      { name: 'guard_blocks', value: 25, unit: 'count' },
     ] }
     const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { evaluation: { ok: true, data: ev }, servicesTwoWindows: { ok: true, data: two } })
     expect(svc.rows.map(r => r[4].text)).toEqual(['17', '–', '5', '88'])
@@ -163,7 +162,7 @@ describe('services blocks', () => {
     { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'done' }, value: 300, unit: 'count' },
     { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'failed' }, value: 12, unit: 'count' },
     { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'refused' }, value: 4, unit: 'count' },
-    { name: 'guard_blocks', labels: { by_rule: 'approval 6, owner 13, shared-worktree 1' }, value: 20, unit: 'count' },
+    { name: 'guard_blocks', labels: { by_rule: 'approval 6, owner 13, shared-worktree 1' }, value: 20, unit: 'count', prev: 2, prev_status: 'ok', prev_labels: { by_rule: 'approval 2' } },
     { name: 'skill_calls', labels: { skill: 'progress-blocks', vendor: 'claude' }, value: 2, unit: 'count' },
   ] }
   const two: Evaluation = { readings: [
@@ -171,7 +170,6 @@ describe('services blocks', () => {
     { name: 'mcp_tool_calls', labels: { tool: 'get_ledger', harness: 'codex', status: '2xx' }, value: 2, unit: 'count' },
     { name: 'mcp_tool_calls', labels: { tool: 'drain_node', harness: 'claude', status: '2xx' }, value: 5, unit: 'count' },
     { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'done' }, value: 500, unit: 'count' },
-    { name: 'guard_blocks', labels: { by_rule: 'approval 8, owner 13' }, value: 21, unit: 'count' },
   ] }
   const src = { evaluation: { ok: true as const, data: now }, servicesTwoWindows: { ok: true as const, data: two }, mcpTools: tools, prodRecords: true }
 

@@ -16,7 +16,7 @@ import type { CardChart, CardException, CardSummary, CardTableCell, ChartPart, M
 import type { HandedTask, StationAsks, TaskList } from './handedOut'
 import type { UnheardThread } from './teamIdle'
 import { peopleOf, unnamed } from './liveActivity'
-import { MISSING, byRule, currentSummary, missesSummary } from './servicesBlocks'
+import { MISSING, byRule, currentSummary, missesSummary, refusalsBefore } from './servicesBlocks'
 import { interfaceLine } from './capabilityBlocks'
 import { blockModule } from './blockModule'
 import { CT_DAY as DAY_CT, clip, CT_TIME } from './briefKit'
@@ -171,8 +171,7 @@ function hintsOf(c: StationCtx): Hints {
   const here = c.src.prodRecords === false
   const rs = ev && !here ? rowsOf(ev, 'guard_blocks') : null
   const refusals = rs && rs.some(r => r.value != null) ? byRule(rs) : rs ? new Map<string, number>() : null
-  // The window before by rule: the reading's prev_labels, left out by the server when both windows read the same labels.
-  const before = rs?.length && rs.every(r => r.prev_status === 'ok') ? byRule(rs.map(r => ({ ...r, labels: r.prev_labels ?? r.labels }))) : null
+  const before = rs ? refusalsBefore(rs) : null
   const h = c.src.guardHints
   // A window that ends before the hints were first recorded has no record, not zero hints (11-station, 12-05); when
   // that was is the route's first_recorded (TD-619), null while no hint has been recorded at all.
