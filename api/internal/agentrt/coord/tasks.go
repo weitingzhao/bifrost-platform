@@ -72,6 +72,8 @@ type Task struct {
 	NeedBy   *time.Time `json:"need_by"`
 	// Overdue is an open task past its need_by.
 	Overdue bool `json:"overdue"`
+	// Late is a queued task unread longer than MailUnheardAfter.
+	Late bool `json:"late"`
 	// Position is the place in its receiver's queue (1 first), for a queued task.
 	Position int `json:"position,omitempty"`
 	// WaitedSeconds is from sending to delivery or, open, to this read.
@@ -319,6 +321,7 @@ func TasksOf(ls []taskLetter, now time.Time, succ Successors, mates LineMates) [
 		if t.Executor == "" && writer.KindOf(t.To) == "thread" {
 			t.Executor = t.To
 		}
+		t.Late = t.State == "queued" && now.Sub(t.At) > MailUnheardAfter
 		t.Overdue = t.Open() && t.NeedBy != nil && now.After(*t.NeedBy)
 	}
 	for _, q := range queues {

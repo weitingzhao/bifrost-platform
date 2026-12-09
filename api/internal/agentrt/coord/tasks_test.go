@@ -80,6 +80,29 @@ func TestAClaimedTaskPastItsNeedByIsOverdue(t *testing.T) {
 	}
 }
 
+// A queued task is late once unread past MailUnheardAfter, and never once read
+// (asked for by the audit and UI lines, whose pages each judged it).
+func TestAQueuedTaskUnreadTooLongIsLate(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	read := now.Add(-time.Minute)
+	for _, tc := range []struct {
+		name   string
+		age    time.Duration
+		readAt *time.Time
+		late   bool
+	}{
+		{"just under", MailUnheardAfter - time.Second, nil, false},
+		{"at the threshold", MailUnheardAfter, nil, false},
+		{"just over", MailUnheardAfter + time.Second, nil, true},
+		{"claimed", 2 * MailUnheardAfter, &read, false},
+	} {
+		got := TasksOf([]taskLetter{{id: "m_1", from: "thread:a", to: "thread:b", at: now.Add(-tc.age), readAt: tc.readAt, typ: "task", spec: &TaskSpec{Task: "x"}}}, now, nil, nil)
+		if len(got) != 1 || got[0].Late != tc.late {
+			t.Errorf("%s: %+v, want late %v", tc.name, got, tc.late)
+		}
+	}
+}
+
 // 2026-12-03, LANE-COMMTASK, found on PROD by the work desk: a task an old
 // desk read as an ordinary letter would never be delivered, and its sender
 // could not close it (cancelled holds only before the read, returned needs a
