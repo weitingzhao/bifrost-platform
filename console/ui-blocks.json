@@ -255,7 +255,8 @@
         "data-husbandry",
         "market-data-freshness",
         "network-status",
-        "ib-gateway"
+        "ib-gateway",
+        "line-background"
       ]
     },
     {
@@ -5358,6 +5359,43 @@
         "exceptions": "the deployment or its Redis not ok, then the slots not connected; at most 3",
         "reads": [
           "/api/v1/plugins/ib-gateway/status"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "line-background",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Background jobs",
+      "tab": "Background",
+      "answers": "What each of a line's sessions has running in the background, and for how long",
+      "ask": [
+        "各线的 agent 在后台挂着什么",
+        "它后台还在跑什么、跑了多久"
+      ],
+      "ask_source": "guessed",
+      "no_summary": "no session reports its background jobs yet (8-4-cadence/I16); joins the Board when they do",
+      "url": "#brief?b=line-background",
+      "owner": "ui",
+      "line": "8-4-cadence",
+      "reads": [
+        "/api/v1/agent/threads",
+        "/api/v1/catalog/workforce"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "how many jobs the sessions last said they left running",
+        "say": "in how many sessions, the one running longest, and how many sessions never reported",
+        "state": "clear; unmeasured when no session reported or a source was not read",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agent/threads"
         ],
         "chart": "none",
         "size": "s"

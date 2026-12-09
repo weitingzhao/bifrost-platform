@@ -41,6 +41,7 @@ import { DATA_HUSBANDRY } from './dataHusbandryBlock'
 import { MARKET_DATA_FRESHNESS } from './marketDataFreshnessBlock'
 import { NETWORK_STATUS } from './networkStatusBlock'
 import { IB_GATEWAY } from './ibGatewayBlock'
+import { LINE_BACKGROUND } from './lineBackgroundBlock'
 
 /*
  * The table of block modules (Brief spec 3b): the one place the framework learns which blocks there are. The ids,
@@ -90,6 +91,7 @@ export const MODULES = [
   MARKET_DATA_FRESHNESS,
   NETWORK_STATUS,
   IB_GATEWAY,
+  LINE_BACKGROUND,
 ] as const
 
 type Module = (typeof MODULES)[number]
