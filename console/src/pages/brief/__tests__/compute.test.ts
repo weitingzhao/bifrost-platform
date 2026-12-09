@@ -169,3 +169,14 @@ describe('preset=compute', () => {
     }
   })
 })
+
+describe('a reading that times out', () => {
+  const late = { ...metric('compute_cpu_throttled_top', 'ratio', [], 'error'), detail: 'Get "http://prom:9090/api/v1/query?query=topk%285%29": context deadline exceeded' }
+  const card = computeBlock('compute-pressure', parseBriefHash('#brief?b=compute-pressure'), src([metric('compute_oom_kills', 'kills', []), late]), 0).card!
+  it('says the cause without the query address, and that the count misses it', () => {
+    expect(card.notMeasured?.join(' ')).toContain('compute_cpu_throttled_top: context deadline exceeded')
+    expect(card.notMeasured?.join(' ')).not.toContain('http')
+    expect(card.say).toMatch(/not read$/)
+    expect(card.zero).toBe(false)
+  })
+})

@@ -46,12 +46,15 @@ const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 /** One reading as the block uses it: its points, or why it has none to give. */
 type Got = { m: TelemetryMetricResult; points: TelemetryMetricResult['points'] } | { m?: TelemetryMetricResult; reason: string; kind: ReadMiss }
 
+/** Why a reading could not be read, without the query's whole address: Prometheus's client puts it before the cause. */
+const readFault = (detail: string | undefined) => (detail ?? 'could not be read').replace(/^\w+ "[^"]*": /, '')
+
 function got(src: Read<TelemetryOverviewResponse> | undefined, id: string, emptyIsNone = false): Got {
   if (!src) return { reason: 'compute readings not read', kind: 'read-failed' }
   if (!src.ok) return { reason: `compute readings not read: ${src.reason}`, kind: failKind(src.reason) }
   const m = src.data.metrics.find(x => x.id === id)
   if (!m) return { reason: `${id}: the platform serves no such reading`, kind: 'not-measured' }
-  if (m.status === 'error') return { m, reason: `${id}: ${m.detail ?? 'could not be read'}`, kind: 'read-failed' }
+  if (m.status === 'error') return { m, reason: `${id}: ${readFault(m.detail)}`, kind: 'read-failed' }
   if (m.points.length === 0 && !emptyIsNone) return { m, reason: `${id}: no series`, kind: 'not-measured' }
   return { m, points: m.points }
 }
@@ -380,7 +383,7 @@ function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Ov
   const pick = (rid: string, low: boolean) => { const g = got(src, rid); const e = has(g) ? extreme(g, low) : null; return e && has(g) ? { ...e, unit: g.m.unit } : null }
   if (id === 'compute-pressure') {
     const s = groups.length === 1 ? '' : 's'
-    return { main: { value: String(over.length), unit: 'over a stated target', tone: over.length ? 'idle' : 'done' }, say: over.length ? `${groups.length} reading${s} over target · pressure has no agreed threshold` : 'no node over a target its readings state', state, exceptions, ...nm, zero: over.length === 0 }
+    return { main: { value: String(over.length), unit: 'over a stated target', tone: over.length ? 'idle' : 'done' }, say: `${over.length ? `${groups.length} reading${s} over target · pressure has no agreed threshold` : 'no node over a target its readings state'}${missing.length ? ` · ${missing.length} not read` : ''}`, state, exceptions, ...nm, zero: over.length === 0 && missing.length === 0 }
   }
   if (id === 'compute-room') {
     const cpu = pick('compute_cpu_headroom_cores', true)
