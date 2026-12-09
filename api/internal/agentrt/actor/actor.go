@@ -365,6 +365,31 @@ func keyed(ctx context.Context, db eventlog.DB, id, route, sum string, holds fun
 	return out, err
 }
 
+// Once runs op the first time the id comes and keeps its answer for ever
+// under the idempotency key id; later calls run nothing. op returning nil
+// keeps nothing, so a later call runs it again. It is how a writer outside
+// this package marks something done once: the table is this package's.
+func Once(ctx context.Context, tx pgx.Tx, id, route, sum string, op func() (map[string]any, error)) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(742103, hashtext($1))`, id); err != nil {
+		return err
+	}
+	var exists bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agentrt.idempotency_key WHERE idempotency_key_id = $1)`, id).Scan(&exists); err != nil || exists {
+		return err
+	}
+	resp, err := op()
+	if err != nil || resp == nil {
+		return err
+	}
+	rb, err := canon.Encode(resp)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO agentrt.idempotency_key (idempotency_key_id, route, request_sha256, response_json, expires_at)
+	  VALUES ($1, $2, $3, $4::jsonb, 'infinity')`, id, route, sum, string(rb))
+	return err
+}
+
 // PurgeExpiredKeys deletes idempotency keys past their expiry, at most batch
 // rows a statement and batches statements, and says how many went. A key is
 // kept seven days (keyed) so a client's retry gets the first answer; after
@@ -414,6 +439,32 @@ func Exists(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 	var have bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agentrt.actor WHERE actor_id = $1)`, id).Scan(&have)
 	return have, err
+}
+
+// RegisterSeat registers a seat actor once under the registration lock: an
+// actor_registered event written by the controller with the note, then the
+// row. It says whether it added it; an actor of that name of another kind is
+// an error (ErrState).
+func RegisterSeat(ctx context.Context, tx pgx.Tx, id, display, note string) (bool, error) {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(742109)`); err != nil {
+		return false, err
+	}
+	var kind string
+	err := tx.QueryRow(ctx, `SELECT actor_kind FROM agentrt.actor WHERE actor_id = $1`, id).Scan(&kind)
+	switch {
+	case err == nil && kind == "seat":
+		return false, nil
+	case err == nil:
+		return false, fmt.Errorf("%w: actor %s is a %s, not a seat", eventlog.ErrState, id, kind)
+	case !errors.Is(err, pgx.ErrNoRows):
+		return false, err
+	}
+	if _, err = eventlog.Append(ctx, tx, eventlog.Event{Stream: "system", Type: "actor_registered", Actor: "controller",
+		Body: map[string]any{"actors": []string{id}, "note": note}}); err != nil {
+		return false, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO agentrt.actor (actor_id, actor_kind, display_name) VALUES ($1, 'seat', $2)`, id, display)
+	return err == nil, err
 }
 
 // RegisterController registers a controller-kind actor once, as the platform

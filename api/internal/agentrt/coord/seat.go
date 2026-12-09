@@ -2,7 +2,6 @@ package coord
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -46,29 +45,10 @@ func EnsureSeats(ctx context.Context, db eventlog.DB, configured []string) ([]st
 			if err := writer.Lock(ctx, tx, seat); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(742109)`); err != nil {
-				return err
-			}
-			var kind string
-			err := tx.QueryRow(ctx, `SELECT actor_kind FROM agentrt.actor WHERE actor_id = $1`, seat).Scan(&kind)
-			switch {
-			case err == nil && kind == "seat":
-				return nil
-			case err == nil:
-				return fmt.Errorf("%w: actor %s is a %s, not a seat", eventlog.ErrState, seat, kind)
-			case !errors.Is(err, pgx.ErrNoRows):
-				return err
-			}
-			if _, err = eventlog.Append(ctx, tx, eventlog.Event{Stream: "system", Type: "actor_registered", Actor: "controller",
-				Body: map[string]any{"actors": []string{seat}, "note": "a seat the platform's token table names, registered at its start"}}); err != nil {
-				return err
-			}
-			if _, err = tx.Exec(ctx, `INSERT INTO agentrt.actor (actor_id, actor_kind, display_name) VALUES ($1, 'seat', $2)`,
-				seat, "Seat "+seat[len("seat:"):]); err != nil {
-				return err
-			}
-			added = true
-			return nil
+			var err error
+			added, err = writer.RegisterSeat(ctx, tx, seat, "Seat "+seat[len("seat:"):],
+				"a seat the platform's token table names, registered at its start")
+			return err
 		})
 		if err != nil {
 			return done, fmt.Errorf("store: register %s: %w", seat, err)

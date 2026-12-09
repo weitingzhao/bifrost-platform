@@ -41,7 +41,6 @@ var ledgerOwners = map[string]bool{"agentrt/eventlog": true, "agentrt/actor": tr
 // unchanged; the total is the same.
 var ledgerSQL = map[string]int{
 	"agentrt/artifact":           2,
-	"agentrt/coord":              2,
 	"agentrt/assessmentreadings": 1,
 	"agentrt/deliveryreadings":   1,
 	"agentrt/evidence":           2,
@@ -163,9 +162,7 @@ var ledgerWrite = regexp.MustCompile(`(?i)(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s
 // Origin: 2026-11-16, the coordinator's ruling on the ledger's contract: the
 // write is one package's, the read is by the declared shape
 // (eventlog.ReadShape).
-var ledgerWrites = map[string]int{
-	"agentrt/coord": 1,
-}
+var ledgerWrites = map[string]int{}
 
 // wall: codeguard.ledger-write law: LAW-10 三 reviewed: 2026-11-30 guards: writes to the event and actor tables that skip actor.CheckWriter, so a record can name a writer that never wrote it revoke: when the database grants allow only eventlog's role to write these tables basis: irreversible blocks_as: ci_red:test-api/TestLedgerTablesAreWrittenByTheirPackagesOnly
 func TestLedgerTablesAreWrittenByTheirPackagesOnly(t *testing.T) {
