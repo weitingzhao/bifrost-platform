@@ -3764,6 +3764,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_api_imports",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_asks_guessed",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
         "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
         "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen",
         "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",

@@ -23,30 +23,36 @@ const lists: Extra = {
 const calls = [{ name: 'mcp_tool_calls', value: 5, labels: { tool: 'get_brief' } }, { name: 'skill_calls', value: 2, labels: { skill: 'progress-blocks' } }] as Reading[]
 
 describe('the SDK frame: four layers, three questions', () => {
-  it('the conclusion is a matrix, a row a layer and a column a question, each cell its share and verdict', () => {
-    const b = sdkLayerBlock('sdk-conclusion', spec, sources([...allChecks(0).map((x, i) => (i === 0 ? { ...x, value: 3 } : x)), scan('api_direct', 199), ...calls], lists), now)
-    expect(b.card).toMatchObject({ size: 'hero', state: 'watch', main: { value: '3 of 4', unit: 'connected' } })
+  // 2026-12-08 evening, the Owner: the SDK page did not say at a glance how much drifts, how much is to align and how
+  // big the gap is. The conclusion's headline is that gap, in three areas that add up; the layers stay on the page.
+  it('the conclusion says how far the system is from the design: drift, to align, not covered, adding up', () => {
+    const align = { name: 'law_scan_ui_block_standard', value: 147, prev: 160, labels: { of: '612' } } as Reading
+    const b = sdkLayerBlock('sdk-conclusion', spec, sources([...allChecks(0).map((x, i) => (i === 0 ? { ...x, value: 3 } : x)), scan('api_direct', 199), align, ...calls], lists), now)
     const t = b.card!.table!
-    expect(t.columns).toEqual(['Layer', 'Probes', 'Connected', 'Standard', 'Used'])
-    // The probes come before the questions: Sources has one, blind to events no register lists, so not right.
-    expect(t.rows[0]!.cells[1]).toMatchObject({ text: '1 · 1 right · 1 measured', mark: 'done' })
-    const cells = Object.fromEntries(t.rows.map(r => [r.cells[0]!.text, r.cells.slice(2).map(c => [c.text, c.mark ?? (c.owed ? 'owed' : '')])]))
-    expect(cells.Sources).toEqual([['70% events', 'idle'], ['no rule, no probe', 'todo'], ['no probe', 'todo']])
-    expect(cells.Reads![1]).toEqual(['1 of 2 drift · 1 probe unknown', 'idle'])
-    expect(cells.Assembly![2]).toEqual(['50% tools · 50% skills', 'idle'])
-    // Every check of Connected and every use reads from a list the platform serves: no layer is left out.
-    expect(t.rows.map(r => r.cells[0]!.text)).toEqual(['Sources', 'Reads', 'Blocks', 'Assembly'])
+    expect(t.columns).toEqual(['Off the design', 'Now', 'Before', 'Biggest'])
+    expect(t.rows.map(r => r.cells[0]!.text)).toEqual(['Drift', 'To align', 'Not covered'])
+    expect(t.rows[1]!.cells.slice(1, 3).map(c => c.text)).toEqual(['147', '13 fewer'])
+    expect(t.rows[1]!.cells[3]!.text).toBe('147 misses of 612 checks · by line on Standard alignment')
+    expect(t.rows[2]!.cells[1]!.text).toBe('3')
+    expect(t.rows[2]!.cells[3]!.text).toBe('3 of 10 event types · no block sees')
+    // Drift sums the rules measured and says how many are not yet.
+    expect(t.rows[0]!.cells[1]!.text).toMatch(/^199 · \d+ not measured$/)
+    expect(b.card).toMatchObject({ size: 'hero', state: 'watch', main: { value: String(199 + 147 + 3), unit: 'off the design' } })
+    expect(b.card!.say).toMatch(/^Drift 199 · To align 147 · Not covered 3\. 3 of 4 layers connected\.$/)
+    expect(b.card!.exceptions.map(e => e.text)).toEqual(['199 lines', '147 misses of 612 checks', '3 of 10 event types'])
+    // The page under the card keeps the frame: a row a layer, a column a question.
     expect(b.columns).toEqual(['Layer', 'Has', 'Connected', 'Standard', 'Used'])
+    expect(b.rows.map(r => r[0]!.text)).toEqual(['Sources', 'Reads', 'Blocks', 'Assembly'])
+    expect(b.rows[0]!.slice(2).map(c => c.text)).toEqual(['70% events', 'no rule, no probe', 'no probe'])
   })
 
-  it('before the first scan Connected is owed, never 0, while Standard and Used read', () => {
+  it('before the first scan the gap is not measured, never 0, and says when it reads first', () => {
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!
-    expect(card).toMatchObject({ state: 'watch', main: { value: '– of 4', unit: 'connected', aside: '20 probes · 16 right · 2 measured' } })
-    expect(card.table!.rows[0]!.cells[2]).toMatchObject({ text: '1 probe · due Dec 10', mark: 'none' })
-    // The business domains are the side line, not an exception that folds under +1 more.
+    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'off the design', aside: 'not measured yet · due Dec 10' } })
+    expect(card.table!.rows.map(r => r.cells[1]!.text)).toEqual(Array(3).fill('not measured · due Dec 10'))
+    expect(card.table!.rows.map(r => r.cells[1]!.mark)).toEqual(['none', 'none', 'none'])
     expect(card.exceptions).toEqual([])
-    expect(card.table!.rows[3]!.cells[4]).toMatchObject({ text: '50% tools · 50% skills', mark: 'idle' })
   })
 
   it('a layer page asks its question, then three sections: the checks, the rules, the uses', () => {
@@ -55,15 +61,14 @@ describe('the SDK frame: four layers, three questions', () => {
     expect(b.rows.filter(r => r[0]!.head).map(r => r[0]!.text.split(':')[0])).toEqual(['Connected', 'Standard', 'Used'])
     expect(b.rows[1]!.map(c => c.text)).toEqual(['Console widgets registered', 'law_scan_ui_widgets_outside', 'on main since Dec 8', 'tested · blind: <OpsSection> only', '99 of 242 (41%)', '143 drawn outside the registry', 'not known'])
     expect(b.rows[2]![4]!.text).toBe('first reading Dec 10')
-    // The card counts the probes first: 2 checks, 6 rule scans, 1 use; the two widget probes are blind to widgets drawn
-    // another way, so not right.
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '9', unit: 'probes' } })
-    expect(b.card!.main.aside).toMatch(/^\d+ has · 7 right · 3 measured$/)
+    // The card leads with the gaps measured, and says what is not measured and how many probes are shown right; the two
+    // widget probes are blind to widgets drawn another way, so not right.
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '143', unit: 'gaps', aside: '1 of 2 checks not measured · 9 probes · 7 right' } })
   })
 
   it('a layer nothing measures says so in its section, and a failed read says why', () => {
     const b = sdkLayerBlock('sdk-layer-sources', spec, sources([scan('events_unseen', null)]), now)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '1', unit: 'probe', aside: '1 has · 1 right · 0 measured' } })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'gaps', aside: 'not measured yet · due Dec 10 · 1 probe, 1 right' } })
     expect(b.rows.find(r => r[0]!.text === 'whether event types are used')![1]!.text).toBe('no probe')
     expect(b.rows.map(r => r[0]!.text)).toContain('no SDK rule is written for sources yet')
     const failed = sdkLayerBlock('sdk-layer-reads', spec, sources(null), now)
@@ -100,17 +105,18 @@ describe('the SDK frame: four layers, three questions', () => {
     expect(at('2026-12-11T12:00:00Z')).toContain('probe silent: due Dec 10')
     const unknown = sdkLayerBlock('sdk-layer-sources', spec, sources([{ name: 'law_scan_ui_events_unseen', value: null } as Reading]), now)
     expect(unknown.card!.say).toContain('probe unknown to the platform')
-    expect(sdkLayerBlock('sdk-conclusion', spec, sources([], lists), Date.parse('2026-12-11T12:00:00Z')).card!.table!.rows[0]!.cells[1]).toMatchObject({ mark: 'idle' })
+    const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
+    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('not measured yet · silent: due Dec 10')
   })
 
   // 2026-12-08: every cell of a layer's row opens that layer, the Standard one too (its Standard section); a rule's probe
   // with no number says when it is due, like a check's.
   it('opens the layer from every cell of its row, and a rule probe says when it reads first', () => {
     const at = Date.parse('2026-12-09T05:00:00Z')
-    const t = sdkLayerBlock('sdk-conclusion', spec, sources([scan('block_lacks', null), scan('block_asks_guessed', null)], lists), at).card!.table!
-    const blocks = t.rows.find(r => r.cells[0]!.text === 'Blocks')!
-    expect(blocks.cells.slice(1).map(c => c.href)).toEqual(Array(4).fill(blocks.href))
-    expect(blocks.cells[3]!.text).toContain('2 due')
+    const b = sdkLayerBlock('sdk-conclusion', spec, sources([scan('block_lacks', null), scan('block_asks_guessed', null)], lists), at)
+    const blocks = b.rows.find(r => r[0]!.text === 'Blocks')!
+    expect(blocks.slice(2).map(c => c.href)).toEqual(Array(3).fill(blocks[0]!.href))
+    expect(blocks[3]!.text).toContain('2 due')
   })
 
   it('says whose each gap is from its places: the ref first, the file owner for widgets, never a guess', () => {

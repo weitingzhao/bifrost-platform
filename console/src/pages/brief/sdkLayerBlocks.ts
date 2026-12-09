@@ -8,13 +8,14 @@
  * what sdkGrid read (ZONE-2).
  */
 
+import { ALIGNMENT_READING } from './alignmentBlocks'
 import { defineBlocks, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
-import type { CardException, CardSummary, CardTable, ChartPart } from './cards/cardTypes'
+import type { CardSummary, CardTable, ChartPart } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { driftOf, SDK_RULE_LIST } from './sdkRulesBlock'
-import { type Ladder, ladderCount, ladderOf, PROBE_META, PROBE_SINCE } from './sdkProbes'
+import { type Ladder, dueText, ladderCount, ladderOf, PROBE_META, PROBE_SINCE } from './sdkProbes'
 import { rowsOf } from './briefCells'
 import {
   type Gauge, type GridCell, type GridLayer, type GridLayerId, type LayerRead, type UseRead, GRID, GRID_READINGS, QUESTIONS,
@@ -25,7 +26,7 @@ export const SDK_LAYER_BLOCKS = defineBlocks('sdk-conclusion', 'sdk-layer-source
 export type SdkLayerId = (typeof SDK_LAYER_BLOCKS)[number]
 
 export const SDK_LAYER_READINGS: Record<SdkLayerId, string[]> = {
-  'sdk-conclusion': GRID_READINGS,
+  'sdk-conclusion': [...GRID_READINGS, ALIGNMENT_READING],
   ...(Object.fromEntries(GRID.map(l => [l.id, gridReadings(l)])) as Record<GridLayerId, string[]>),
 }
 
@@ -53,38 +54,59 @@ const DENOMINATOR = 'Denominator: every thing is connected, a gap (listed by the
 
 const VERDICT_TONE = { done: undefined, idle: 'down', todo: 'muted', none: 'muted' } as const
 const gridCellOf = (c: GridCell, link?: string): Cell => ({ text: c.text, title: c.title, ...(VERDICT_TONE[c.verdict] ? { tone: VERDICT_TONE[c.verdict] } : {}), ...(link ? { href: link } : {}) })
-const cardCellOf = (c: GridCell, link: string): CardTable['rows'][number]['cells'][number] =>
-  // A probe that is due says so in its words, with a grey dot: the frame's "not measured" tag would hide that there is a probe.
-  ({ text: c.text, mark: c.verdict, title: c.title, href: link })
-
-/** The biggest gaps, most first, as card exceptions linked to their places. */
-const gapExceptions = (ls: LayerRead[]): CardException[] => ls.flatMap(l => l.wired)
-  .filter(g => (g.gaps ?? 0) > 0).sort((a, b) => b.gaps! - a.gaps!)
-  .map(g => ({ key: 'idle' as const, text: `${g.gaps} ${g.check.what}`, aside: g.check.gap, href: placesHref(g.check.reading), title: `${g.check.reading}: the places, file and line each` }))
 
 // The conclusion
 
-// The probes before the questions (Owner 12-08): how many a layer has and how many are shown right, then what they read.
-function probesCell(ls: { l: Ladder }[], link: string): CardTable['rows'][number]['cells'][number] {
-  const n = ladderCount(ls.map(x => x.l))
-  const wrong = ls.filter(x => !x.l.right.ok).map(x => `${x.l.reading}: ${x.l.right.text}`)
-  return { text: `${n.of} · ${n.right} right · ${n.measured} measured`, mark: n.right === n.of && !ls.some(x => x.l.measured.ok === false) ? 'done' : 'idle', href: link, title: wrong.length ? `not shown right: ${wrong.join('; ')}` : 'every probe is shown right' }
+// How far the system is from the design (Owner 12-08 evening: the page must say how much drifts, how much is to align,
+// how big the gap is, at a glance). Three areas, each a count of the places the daily scan lists, so they add up:
+//   Drift        code that breaks a rule of the SDK (sdk-rules' scans)
+//   To align     clauses of the widget standard a line's blocks miss (law_scan_ui_block_standard, 5k)
+//   Not covered  what the SDK does not reach yet: events, routes, readings, widgets outside a block (the four layers)
+// A reading with no value counts as not measured, never as 0 (LAW-8). The probes behind them stay on the layer cards.
+type Area = { id: 'drift' | 'align' | 'cover'; name: string; asks: string; now: number | null; before: number | null; unmeasured: number; biggest: { text: string; n: number; href: string }[]; href: string }
+
+const prevOf = (src: BriefSources, reading: string): number | null => {
+  if (!src.evaluation.ok) return null
+  const r = rowsOf(src.evaluation.data, reading)[0]
+  return r?.prev ?? null
+}
+const sumOrNull = (xs: (number | null)[]) => (xs.some(x => x != null) ? xs.reduce<number>((n, x) => n + (x ?? 0), 0) : null)
+
+export function gapAreas(ls: LayerRead[], src: BriefSources): Area[] {
+  const rules = ls.flatMap(l => l.rules).filter(d => d.rule.held === 'scan' && d.rule.reading)
+  const gauges = ls.flatMap(l => l.wired)
+  const align = src.evaluation.ok ? rowsOf(src.evaluation.data, ALIGNMENT_READING)[0] : undefined
+  const alignNow = align?.value ?? null
+  return [
+    { id: 'drift', name: 'Drift', asks: 'code that breaks a rule of the SDK', href: RULES_HREF,
+      now: sumOrNull(rules.map(d => d.value)), before: sumOrNull(rules.map(d => (d.value == null ? null : prevOf(src, d.rule.reading!)))),
+      unmeasured: rules.filter(d => d.value == null).length,
+      biggest: rules.filter(d => (d.value ?? 0) > 0).sort((a, b) => b.value! - a.value!).map(d => ({ text: `${d.value} ${d.rule.unit ?? ''} · ${d.rule.rule}`, n: d.value!, href: placesHref(d.rule.reading!) })) },
+    { id: 'align', name: 'To align', asks: "clauses of the widget standard the lines' blocks miss", href: '#brief?b=sdk-alignment',
+      now: alignNow, before: alignNow == null ? null : align?.prev ?? null, unmeasured: alignNow == null ? 1 : 0,
+      biggest: alignNow ? [{ text: `${alignNow} misses${align?.labels?.of ? ` of ${align.labels.of} checks` : ''} · by line on Standard alignment`, n: alignNow, href: '#brief?b=sdk-alignment' }] : [] },
+    { id: 'cover', name: 'Not covered', asks: 'what the SDK does not reach yet: events, routes, readings, widgets', href: href('sdk-conclusion'),
+      now: sumOrNull(gauges.map(g => g.gaps)), before: sumOrNull(gauges.map(g => (g.gaps == null ? null : prevOf(src, g.check.reading)))),
+      unmeasured: gauges.filter(g => g.gaps == null).length,
+      biggest: gauges.filter(g => (g.gaps ?? 0) > 0).sort((a, b) => b.gaps! - a.gaps!).map(g => ({ text: `${g.gaps}${g.of != null ? ` of ${g.of}` : ''} ${g.check.what} · ${g.check.gap}`, n: g.gaps!, href: placesHref(g.check.reading) })) },
+  ]
 }
 
-function matrix(ls: LayerRead[], src: BriefSources, now: number): CardTable {
+const moveText = (a: Area) => (a.now == null || a.before == null ? '–' : a.now === a.before ? 'same' : a.now < a.before ? `${a.before - a.now} fewer` : `${a.now - a.before} more`)
+const nowText = (a: Area, due: string) => (a.now == null ? `not measured · ${due}` : `${a.now}${a.unmeasured ? ` · ${a.unmeasured} not measured` : ''}`)
+
+function gapTable(areas: Area[], due: string): CardTable {
   return {
-    columns: ['Layer', 'Probes', ...QUESTIONS.map(q => q.name)], layout: 'matrix',
-    rows: ls.map(l => ({ id: l.layer.id, href: href(l.layer.id), cells: [
-      { text: l.layer.layer, href: href(l.layer.id), title: l.layer.asks },
-      probesCell(layerLadders(l.layer, src, now), href(l.layer.id)),
-      cardCellOf(wiredCell(l), href(l.layer.id)),
-      cardCellOf(rulesCell(l), href(l.layer.id)),
-      cardCellOf(usedCell(l), href(l.layer.id)),
+    columns: ['Off the design', 'Now', 'Before', 'Biggest'], layout: 'matrix',
+    rows: areas.map(a => ({ id: a.id, href: a.href, cells: [
+      { text: a.name, href: a.href, title: a.asks },
+      { text: nowText(a, due), mark: a.now == null ? 'none' : a.now ? 'idle' : 'done', href: a.href },
+      { text: moveText(a), ...(a.now != null && a.before != null && a.now > a.before ? { mark: 'idle' as const } : {}) },
+      { text: a.biggest[0]?.text ?? (a.now == null ? '–' : 'none'), ...(a.biggest[0] ? { href: a.biggest[0].href } : {}), wrap: true },
     ] })),
-    legend: { note: 'A row a layer, a column a question; a cell is the share that passes, its dot the verdict.', fold: true, groups: [
-      { head: 'Probes', words: [{ word: 'right', means: 'a test shows it counts the right thing and it sees the whole of what it counts' }, { word: 'measured', means: 'it has a number in the window' }] },
-      { head: 'Questions', words: QUESTIONS.map(q => ({ word: q.name, means: q.asks })) },
-      { head: 'Layers', words: GRID.map(l => ({ word: l.layer, means: `${l.asks} (${l.has})` })) },
+    legend: { note: 'Each number is the places the daily scan lists, file and line or registry entry each; the three add up.', fold: true, groups: [
+      { head: 'Areas', words: areas.map(a => ({ word: a.name, means: a.asks })) },
+      { head: 'Columns', words: [{ word: 'Before', means: 'the change since the window before' }, { word: 'Biggest', means: 'the rule, check or line with the most, linked to its places' }] },
     ] },
   }
 }
@@ -93,7 +115,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   const id = 'sdk-conclusion'
   const title = NAME.get(id) ?? id
   const gap = businessGap()
-  const base = { id, name: title, scope: 'four layers × three questions', every: '60 s', href: href(id), source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString() }
+  const base = { id, name: title, scope: 'how far from the design: drift, to align, not covered', every: '60 s', href: href(id), source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString() }
   const columns = ['Layer', 'Has', ...QUESTIONS.map(q => q.name)]
   const cols: Block['cols'] = [{ width: '14%' }, { width: '22%', role: 'wrap', wrap: 'word', hideNarrow: true }, { role: 'text', wrap: 'word' }, { role: 'text', wrap: 'word' }, { role: 'text', wrap: 'word' }]
   const read = gridRead(src, GRID, now)
@@ -105,21 +127,24 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   const known = ls.filter(measured)
   const whole = ls.filter(connected)
   const every = whole.length === ls.length
-  const gaps = ls.flatMap(l => l.wired).reduce((n, g) => n + (g.gaps ?? 0), 0)
+  // The headline is the gap itself (Owner 12-08 evening); the four layers and their probes are its detail.
+  const areas = gapAreas(ls, src)
+  const due = dueText(ls[0]!.wired[0]!.probe)
+  const total = sumOrNull(areas.map(a => a.now))
+  const totalBefore = areas.every(a => a.now == null || a.before != null) ? sumOrNull(areas.map(a => (a.now == null ? null : a.before))) : null
+  const notYet = areas.filter(a => a.now == null)
+  const all = areas.flatMap(a => a.biggest.map(b => ({ ...b, area: a.name }))).sort((x, y) => y.n - x.n)
   const card: CardSummary = {
     ...base,
-    main: known.length
-      ? { value: `${whole.length} of ${ls.length}`, unit: 'connected', tone: every ? 'done' : 'idle' }
-      : { value: `– of ${ls.length}`, unit: 'connected', aside: (() => { const n = ladderCount(ls.flatMap(l => layerLadders(l.layer, src, now).map(x => x.l))); return `${n.of} probes · ${n.right} right · ${n.measured} measured` })() },
-    say: !known.length ? `Every Connected check has a probe, none has measured yet (${probeText(ls[0]!.wired[0]!.probe)}); Standard and Used read now.`
-      : every ? 'Every layer is connected to the one above: the whole system shows on the blocks.'
-      : `${gaps} gaps across ${ls.length - whole.length} layers: each cell links to its layer, each gap to its places.`,
-    state: known.length && every && !gap.without.length ? 'clear' : 'watch',
-    // The business domains are the side line; the exceptions are the gaps alone, so nothing folds under +1 more.
-    exceptions: gapExceptions(ls).slice(0, 3),
+    main: total == null ? { value: '–', unit: 'off the design', aside: `not measured yet · ${due}` }
+      : { value: String(total), unit: 'off the design', tone: total ? 'idle' : 'done',
+        aside: [totalBefore != null && totalBefore !== total ? `${Math.abs(total - totalBefore)} ${total < totalBefore ? 'fewer' : 'more'} than before` : '', notYet.length ? `${areas.filter(a => a.now != null).map(a => a.name.toLowerCase()).join(' and ')} only; ${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''].filter(Boolean).join(' · ') || undefined },
+    say: areas.map(a => `${a.name} ${a.now == null ? '–' : a.now}`).join(' · ') + (notYet.length ? ` (${due})` : '') + `. ${known.length ? (every ? 'Every layer is connected.' : `${whole.length} of ${ls.length} layers connected.`) : ''}`.trimEnd(),
+    state: total === 0 && !notYet.length && !gap.without.length ? 'clear' : 'watch',
+    exceptions: all.slice(0, 3).map(x => ({ key: 'idle' as const, text: x.text.split(' · ')[0]!, aside: `${x.area} · ${x.text.split(' · ').slice(1).join(' · ')}`, href: x.href })),
     chart: null,
     side: [businessText(gap)],
-    table: matrix(ls, src, now),
+    table: gapTable(areas, due),
   }
   const rows: Cell[][] = ls.map(l => [
     { text: l.layer.layer, href: href(l.layer.id), sub: l.layer.asks },
@@ -276,8 +301,12 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
   const unright = ladders.filter(x => !x.l.right.ok)
   const card: CardSummary = {
     ...base,
-    // The unit stays one word: the tab above the cards shows it (BRIEF-SPEC 5e); the three steps go beside it.
-    main: { value: String(n.of), unit: `probe${n.of === 1 ? '' : 's'}`, aside: `${n.has} has · ${n.right} right · ${n.measured} measured` },
+    // The gap first (Owner 12-08 evening: the page must show how far from the design); the probes go beside it while
+    // nothing has measured, and stay in the table. The unit stays one word: the tab above the cards shows it (5e).
+    main: known.length
+      ? { value: String(known.reduce((k, g) => k + g.gaps!, 0)), unit: 'gaps', tone: gapped.length ? 'idle' : 'done',
+          aside: [known.length < l.wired.length ? `${l.wired.length - known.length} of ${l.wired.length} checks not measured` : '', `${n.of} probes · ${n.right} right`].filter(Boolean).join(' · ') }
+      : { value: '–', unit: 'gaps', aside: `not measured yet · ${dueText(first.probe)} · ${n.of} probe${n.of === 1 ? '' : 's'}, ${n.right} right` },
     say: `${layer.asks} ${unright.length ? `${unright.length} of ${n.of} probes are not shown right yet, so what they measure is not proof.` : 'Every probe is shown right.'} ${!known.length ? `Connected: ${probeText(first.probe)}.` : gapped.length ? `${gapped.reduce((k, g) => k + g.gaps!, 0)} gaps.` : 'Connected: every check reads 0 gaps.'}`,
     state: unright.length || gapped.length || drifting(l) ? 'watch' : known.length ? 'clear' : 'watch',
     exceptions: [],
