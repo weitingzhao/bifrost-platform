@@ -2,8 +2,6 @@ package evalreadings
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -46,19 +44,9 @@ func TestCounterReadingsDoNotUseIncreaseOverTheWindow(t *testing.T) {
 	if counted != 11 { // calls, bytes, p50; three per line; two views; skills; catalog; bus
 		t.Fatalf("%d counted queries of %d: %s", counted, len(asked), strings.Join(asked, "\n"))
 	}
-	files, _ := filepath.Glob("*.go")
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		src, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, line := range strings.Split(string(src), "\n") {
-			if strings.Contains(line, "increase(%s") && !strings.Contains(line, "[2m]") {
-				t.Errorf("%s: use countedIn, increase() loses the first count of a new pod's series: %s", f, strings.TrimSpace(line))
-			}
+	for _, e := range asked {
+		if strings.Contains(e, "increase(") && !strings.Contains(e, "[2m]") {
+			t.Errorf("use countedIn, increase() loses the first count of a new pod's series: %s", e)
 		}
 	}
 }
