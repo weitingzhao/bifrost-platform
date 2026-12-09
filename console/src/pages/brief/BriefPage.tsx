@@ -7,12 +7,12 @@ import {
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
-import { SummaryTools, saveList, summaryList } from './SummaryEditor'
-import { moveIn } from './cards/arrange'
+import { SummaryTools, saveArrangement, summaryArrangement } from './SummaryEditor'
+import { moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
 import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
 import { headParts, headServes } from './headParts'
-import { blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
+import { type BriefCards, blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
 import { FullHead, ItemsFull } from './FullForm'
 import { itemsFull } from './itemsFull'
 import type { PlanCardId } from './planCards'
@@ -333,12 +333,26 @@ export function BriefPage() {
   // The summary being edited (BRIEF-SPEC 5f, 5h): the panel is open and its cards are dragged to move them.
   const [editing, setEditing] = useState(false)
   useEffect(() => { setEditing(false) }, [spec.preset, spec.page])
-  const list = summaryList(spec, user)
-  const arrange = editing && layoutKey(spec) ? { movable: (id: string) => list.includes(id), move: (id: string, to: string, after: boolean) => saveList(spec, user, moveIn(list, id, to, after)), remove: (id: string) => saveList(spec, user, list.filter(x => x !== id)) } : undefined
+  const arrangement = summaryArrangement(spec, user)
+  const placed = new Set([...arrangement.order, ...widgetsOf(arrangement)])
+  const keep = (a: typeof arrangement) => saveArrangement(spec, user, a)
+  const arrange = editing && layoutKey(spec) ? {
+    movable: (id: string) => placed.has(id),
+    move: (id: string, t: Parameters<typeof moveTo>[2]) => keep(moveTo(arrangement, id, t)),
+    remove: (id: string) => keep(takeOff(arrangement, id)),
+    setGroup: (key: string, change: { title?: string; size?: 'L' | 'XL' }) => keep(setGroup(arrangement, key, change)),
+  } : undefined
   useEffect(() => { setPicked(null) }, [spec.line, spec.preset])
   useEscCloses(spec.as === 'page' && opensInPlace(spec) ? spec.open ?? [] : [], id => { window.location.hash = briefHash({ ...spec, open: (spec.open ?? []).filter(x => x !== id) }) })
   const readAt = Math.max(ev.dataUpdatedAt, ledger.dataUpdatedAt) || null
-  const planCardsValue = built ? briefCards(spec, built, readAt ?? undefined) : null
+  const planCardsFresh = built ? briefCards(spec, built, readAt ?? undefined) : null
+  // While a summary reads again after its list changed (moved, grouped, added: BRIEF-SPEC 5h, 5i), its last cards stay,
+  // in the new order and without what was taken off, so the page does not go blank under the user's hand.
+  const lastCards = useRef<{ key: string; v: BriefCards } | null>(null)
+  const pageKey = layoutKey(spec)
+  if (planCardsFresh && pageKey) lastCards.current = { key: pageKey, v: planCardsFresh }
+  const stale = !planCardsFresh && pageKey && lastCards.current?.key === pageKey ? lastCards.current.v : null
+  const planCardsValue = planCardsFresh ?? (stale && spec.cards ? { ...stale, cards: spec.cards.flatMap(id => stale.cards.filter(c => c.id === id)) } : null)
   const blocks = built ? blocksBesideCards(spec, built) : null
   // Full forms: plan-items draws its own rows; the others head the plan drawing's sections.
   const planView = built ? builtPlan(built) : null
@@ -432,7 +446,7 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
-      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} {...(arrange ? { arrange } : {})} /> : null}
+      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />

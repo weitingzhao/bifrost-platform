@@ -54,16 +54,18 @@ func (h Handlers) Get(w http.ResponseWriter, r *http.Request) {
 // Put records one change of the caller's and answers the map after it.
 func (h Handlers) Put(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		Page   string   `json:"page"`
-		Title  string   `json:"title"`
-		Blocks []string `json:"blocks"`
-		Reset  bool     `json:"reset"`
+		Page   string           `json:"page"`
+		Title  string           `json:"title"`
+		Blocks []string         `json:"blocks"`
+		Groups map[string]Group `json:"groups"`
+		Reset  bool             `json:"reset"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&b); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {page, title, blocks} or {page, reset: true}"})
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&b); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {page, title, blocks, groups} or {page, reset: true}"})
 		return
 	}
-	if err := Check(b.Page, b.Title, b.Blocks, b.Reset); err != nil {
+	page := Page{Title: b.Title, Blocks: b.Blocks, Groups: b.Groups}
+	if err := Check(b.Page, page, b.Reset); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
@@ -71,7 +73,7 @@ func (h Handlers) Put(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	saved, err := Set(r.Context(), db, who, b.Page, b.Title, b.Blocks, b.Reset)
+	saved, err := Set(r.Context(), db, who, b.Page, page, b.Reset)
 	switch {
 	case errors.Is(err, ErrNotMigrated):
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})

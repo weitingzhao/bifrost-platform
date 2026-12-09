@@ -10,7 +10,8 @@ import { type CardSummary, type Family, sizeOf } from './cardTypes'
  * columns equally among the one-row cards in it. A card never grows to its content.
  */
 
-export type Columns = 6 | 4 | 2
+/** 3 is a group's inside at six columns (an L group: BRIEF-SPEC 5i); the page itself is 6, 4 or 2. */
+export type Columns = 6 | 4 | 3 | 2
 
 /** The breakpoint table: 6 columns from 1100 px, 4 from 761 to 1099, 2 at 760 and below. */
 export const BREAKPOINTS: readonly { min: number; cols: Columns }[] = [{ min: 1100, cols: 6 }, { min: 761, cols: 4 }, { min: 0, cols: 2 }]
@@ -23,6 +24,7 @@ export function columnsAt(width: number): Columns {
 export const CELLS: Record<Columns, Record<Family, readonly [number, number]>> = {
   6: { S: [1, 1], M: [2, 1], L: [3, 2], XL: [6, 2] },
   4: { S: [1, 1], M: [2, 1], L: [4, 2], XL: [4, 3] },
+  3: { S: [1, 1], M: [2, 1], L: [3, 2], XL: [3, 2] },
   2: { S: [1, 1], M: [2, 1], L: [2, 3], XL: [2, 4] },
 }
 
@@ -44,10 +46,10 @@ export function familyOf(c: CardSummary): Family | 'clear' {
 /** One widget's place: row and rows in grid rows (from 0); x and span in SUB tracks. */
 /** A card to place. short: it keeps its family's columns but takes one row (a card not read, the widget standard
  *  0.122.0: a not-read or errored card holds one line, so it does not stand half empty). */
-export type LayoutItem = { id: string; family: Family; short?: boolean }
+export type LayoutItem = { id: string; family: Family; short?: boolean; /** A group (BRIEF-SPEC 5i): as many rows as it holds, its family's width, never widened to fill a row. */ rows?: number; keep?: boolean }
 export type Place = { id: string; family: Family; row: number; rows: number; x: number; span: number; detail?: boolean }
 
-type Packed = { id: string; family: Family; row: number; rows: number; col: number; cols: number }
+type Packed = { id: string; family: Family; row: number; rows: number; col: number; cols: number; keep?: boolean }
 
 /** Dense packing: each card, in order, at the first row and column where its cells are all free. */
 function pack(items: readonly LayoutItem[], n: Columns): Packed[] {
@@ -59,13 +61,13 @@ function pack(items: readonly LayoutItem[], n: Columns): Packed[] {
   const out: Packed[] = []
   for (const it of items) {
     const [w, tall] = CELLS[n][it.family]
-    const h = it.short ? 1 : tall
+    const h = it.short ? 1 : it.rows ?? tall
     for (let r = 0; ; r++) {
       let at = -1
       for (let c = 0; c + w <= n; c++) if (free(r, c, w, h)) { at = c; break }
       if (at < 0) continue
       for (let y = r; y < r + h; y++) { taken[y] ??= []; for (let x = at; x < at + w; x++) taken[y]![x] = true }
-      out.push({ id: it.id, family: it.family, row: r, rows: h, col: at, cols: w })
+      out.push({ id: it.id, family: it.family, row: r, rows: h, col: at, cols: w, ...(it.keep ? { keep: true } : {}) })
       break
     }
   }
@@ -97,8 +99,8 @@ export function layout(items: readonly LayoutItem[], n: Columns, opened: readonl
   const lastRow = Math.max(-1, ...packed.map(p => p.row + p.rows - 1))
   // A row that is not full: its one-row cards share what the taller cards leave of it, when that is one run.
   for (let r = 0; r <= lastRow; r++) {
-    const tall = packed.filter(p => p.rows > 1 && p.row <= r && r < p.row + p.rows)
-    const one = packed.filter(p => p.rows === 1 && p.row === r)
+    const tall = packed.filter(p => (p.rows > 1 || p.keep) && p.row <= r && r < p.row + p.rows)
+    const one = packed.filter(p => p.rows === 1 && !p.keep && p.row === r)
     const used = [...tall, ...one].reduce((k, p) => k + p.cols, 0)
     if (!one.length || used >= n) continue
     const fixed = tall.flatMap(p => Array.from({ length: p.cols }, (_, i) => p.col + i))
@@ -110,7 +112,7 @@ export function layout(items: readonly LayoutItem[], n: Columns, opened: readonl
     for (const [id, [x, span]] of share(one, a * u, b * u)) Object.assign(places.get(id)!, { x, span })
   }
   // A taller card alone in all its rows takes the whole width.
-  for (const p of packed.filter(q => q.rows > 1)) {
+  for (const p of packed.filter(q => q.rows > 1 && !q.keep)) {
     const alone = packed.every(q => q === p || q.row + q.rows - 1 < p.row || q.row > p.row + p.rows - 1)
     if (alone) Object.assign(places.get(p.id)!, { x: 0, span: SUB })
   }

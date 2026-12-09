@@ -1,7 +1,8 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, sideText, sizeOf } from './cardTypes'
-import { type Columns, type Place, columnsAt, familyOf, layout } from './cardLayout'
+import { type Columns, type LayoutItem, type Place, columnsAt, familyOf, layout } from './cardLayout'
+import type { Arrangement } from '../arrangement'
 import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
@@ -671,35 +672,90 @@ const FAMILIES: readonly Family[] = ['S', 'M', 'L', 'XL']
 /** The cards in their order, each in its family's cells (cardLayout.layout); the zeros fold into one All-clear row
  *  under the grid. tools: controls a card owns, by card id (a hero draws them under its head). one: one card picked
  *  alone, drawn XL. opening: cards that open in place (open=): each open card's detail is XL, under its card's band. */
-export function CardGrid({ cards, tools, one, opening, sizes, arrange }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null; /** The user's sizes (BRIEF-SPEC 5d): a band picked for a card wins over its family, and each card's corner changes it. */ sizes?: CardSizes; /** Set while the summary is edited (BRIEF-SPEC 5h): its cards are dragged to move them. */ arrange?: CardArrange }) {
+export function CardGrid({ cards, tools, one, opening, sizes, arrange, arrangement }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null; /** The user's sizes (BRIEF-SPEC 5d): a band picked for a card wins over its family, and each card's corner changes it. */ sizes?: CardSizes; /** Set while the summary is edited (BRIEF-SPEC 5h): its cards are dragged to move them. */ arrange?: CardArrange; /** The user's arrangement when it has groups (BRIEF-SPEC 5i): each group one place, its cards inside. */ arrangement?: Arrangement }) {
   const n = useColumns()
   const grid = useRef<HTMLDivElement>(null)
   const { drop, start } = useArrange(arrange, grid)
-  const clear = cards.filter(c => familyOf(c) === 'clear')
-  const drawn = cards.filter(c => familyOf(c) !== 'clear')
-  const open = (opening?.open ?? []).filter(id => drawn.some(c => c.id === id))
-  // In reading order: by row, then from the left, so a detail follows the cards of its band.
-  const familyFor = (c: CardSummary): Family => sizes?.chosen(c.id) ?? familyOf(c) as Family
-  const places = layout(drawn.map(c => ({ id: c.id, family: one && drawn.length === 1 ? 'XL' : familyFor(c), short: c.state === 'unmeasured' })), n, open.map(id => [id, `detail:${id}`] as const)).sort((a, b) => a.row - b.row || a.x - b.x)
+  const groups = arrangement && !one ? arrangement.groups : {}
+  const inGroup = new Map<string, string>()
+  for (const [g, d] of Object.entries(groups)) for (const b of d.blocks) inGroup.set(b, g)
+  // A card in a group stays in it even when it has nothing to say: the group is where the user put it.
+  const clear = cards.filter(c => familyOf(c) === 'clear' && !inGroup.has(c.id))
+  const drawn = cards.filter(c => familyOf(c) !== 'clear' || inGroup.has(c.id))
+  const byId = new Map(drawn.map(c => [c.id, c]))
+  const open = (opening?.open ?? []).filter(id => byId.has(id))
+  const familyFor = (c: CardSummary): Family => { const f = sizes?.chosen(c.id) ?? familyOf(c); return f === 'clear' ? 'S' : f }
+  const itemOf = (c: CardSummary): LayoutItem => ({ id: c.id, family: one && drawn.length === 1 ? 'XL' : familyFor(c), short: c.state === 'unmeasured' })
+  // A group's inside is a grid of its own with the page's cells: at six columns an L group is three wide, an XL six; at
+  // four and two the group is as wide as the page, so its inside has the page's columns. A card keeps its own size there.
+  const insideCols = (size: Family): Columns => (n === 6 ? (size === 'XL' ? 6 : 3) : n)
+  const inside = (g: string, cols: Columns) => layout(groups[g]!.blocks.filter(b => byId.has(b)).map(b => itemOf(byId.get(b)!)), cols).sort((a, b) => a.row - b.row || a.x - b.x)
+  const rowsIn = (ps: readonly Place[]) => Math.max(0, ...ps.map(p => p.row + p.rows))
+  // The page's places: each group where the arrangement puts it, each card not in a group where it falls.
+  const top: LayoutItem[] = []
+  const done = new Set<string>()
+  for (const id of arrangement && !one ? arrangement.order : []) {
+    if (id in groups) { const g = groups[id]!; top.push({ id, family: g.size, rows: Math.max(1, rowsIn(inside(id, insideCols(g.size)))), keep: true }); done.add(id) }
+    else if (byId.has(id) && !inGroup.has(id)) { top.push(itemOf(byId.get(id)!)); done.add(id) }
+  }
+  for (const c of drawn) if (!done.has(c.id) && !inGroup.has(c.id)) top.push(itemOf(c))
+  // In reading order: by row, then from the left, so a detail follows the cards of its band; a card opened in a group
+  // opens under the group's band.
+  const places = layout(top, n, open.map(id => [inGroup.get(id) ?? id, `detail:${id}`] as const)).sort((a, b) => a.row - b.row || a.x - b.x)
   // At two columns a card is as tall as its content, up to its family's height (widget standard 0.122.0, rule 1): each
   // start row becomes one auto row and the family's height is the card's cap (--cap, in rows).
-  const rank = new Map([...new Set(places.map(p => p.row))].map((r, i) => [r, i]))
-  const at = (p: Place): CSSProperties => (n === 2
-    ? { gridColumn: `${p.x + 1} / span ${p.span}`, gridRow: `${rank.get(p.row)! + 1}`, '--cap': p.rows } as CSSProperties
-    : { gridColumn: `${p.x + 1} / span ${p.span}`, gridRow: `${p.row + 1} / span ${p.rows}` })
-  const byId = new Map(drawn.map(c => [c.id, c]))
+  const atOf = (ps: readonly Place[], cols: Columns) => {
+    const rank = new Map([...new Set(ps.map(p => p.row))].map((r, i) => [r, i]))
+    return (p: Place): CSSProperties => (cols === 2
+      ? { gridColumn: `${p.x + 1} / span ${p.span}`, gridRow: `${rank.get(p.row)! + 1}`, '--cap': p.rows } as CSSProperties
+      : { gridColumn: `${p.x + 1} / span ${p.span}`, gridRow: `${p.row + 1} / span ${p.rows}` })
+  }
+  const dropOn = (id: string) => (drop && 'to' in drop && drop.to === id ? { 'data-drop': drop.after ? 'after' : 'before', 'data-axis': drop.axis } : {})
+  const movable = (id: string) => (arrange && arrange.movable(id) ? { 'data-movable': '', onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => start(e, id) } : {})
+  const cell = (p: Place, at: (p: Place) => CSSProperties) => (
+    <div key={p.id} className="cards-cell" data-family={p.family} style={at(p)} {...(p.detail ? { 'data-detail-cell': '' } : { 'data-id': p.id })}
+      {...(p.detail ? {} : movable(p.id))} {...dropOn(p.id)}>
+      {p.detail ? opening?.detail(p.id.slice('detail:'.length)) : cardOf(byId.get(p.id)!, tools?.[p.id])}
+      {sizes && !p.detail && !one ? <SizePick card={byId.get(p.id)!} sizes={sizes} /> : null}
+      {arrange && !p.detail && arrange.movable(p.id) ? <button type="button" className="card-remove" aria-label={`Take ${byId.get(p.id)!.name} off this summary`} title="Take it off this summary" onClick={() => arrange.remove(p.id)}>×</button> : null}
+    </div>
+  )
+  const groupCell = (p: Place, at: (p: Place) => CSSProperties) => {
+    const g = groups[p.id]!
+    const cols = insideCols(g.size)
+    const ps = inside(p.id, cols)
+    return (
+      <div key={p.id} className="cards-cell cards-group" data-group="" data-family={p.family} data-id={p.id} style={at(p)} {...movable(p.id)} {...dropOn(p.id)}
+        {...(drop && 'into' in drop && drop.into === p.id ? { 'data-into': '' } : {})}>
+        <section className="cards-group-box" aria-label={g.title || 'Group'}>
+          <header className="cards-group-h">
+            {arrange
+              ? <input className="cards-group-title" defaultValue={g.title ?? ''} placeholder="Group" maxLength={60} aria-label="Name of this group"
+                  onBlur={e => { if (e.target.value.trim() !== (g.title ?? '')) arrange.setGroup(p.id, { title: e.target.value.trim() }) }}
+                  onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+              : <span className="cards-group-name">{g.title || 'Group'}</span>}
+            {arrange ? (
+              <span className="cards-group-tools">
+                <span className="card-size" role="group" aria-label="Size of this group">
+                  {(['L', 'XL'] as const).map(z => <button key={z} type="button" aria-pressed={g.size === z} onClick={() => arrange.setGroup(p.id, { size: z })}>{z}</button>)}
+                </span>
+                <button type="button" className="cards-group-off" onClick={() => arrange.remove(p.id)} title="Ungroup: its widgets stay where it stood">Ungroup</button>
+              </span>
+            ) : null}
+          </header>
+          <div className="cards cards-inner" data-cols={cols}>
+            {ps.map(q => cell(q, atOf(ps, cols)))}
+            {!ps.length ? <p className="cards-group-empty">{arrange ? 'Drag widgets here' : 'No widget in this group yet'}</p> : null}
+          </div>
+        </section>
+      </div>
+    )
+  }
+  const at = atOf(places, n)
   return (
     <Opening.Provider value={opening ?? null}>
       <div ref={grid} className="cards" data-testid="cards" data-cols={n} {...(arrange ? { 'data-editing': '' } : {})} {...(one ? { 'data-one': '' } : {})} {...(open.length ? { 'data-has-open': '' } : {})}>
-        {places.map(p => (
-          <div key={p.id} className="cards-cell" data-family={p.family} style={at(p)} {...(p.detail ? { 'data-detail-cell': '' } : { 'data-id': p.id })}
-            {...(arrange && !p.detail && arrange.movable(p.id) ? { 'data-movable': '', onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => start(e, p.id) } : {})}
-            {...(drop && drop.to === p.id ? { 'data-drop': drop.after ? 'after' : 'before', 'data-axis': drop.axis } : {})}>
-            {p.detail ? opening?.detail(p.id.slice('detail:'.length)) : cardOf(byId.get(p.id)!, tools?.[p.id])}
-            {sizes && !p.detail && !one ? <SizePick card={byId.get(p.id)!} sizes={sizes} /> : null}
-            {arrange && !p.detail && arrange.movable(p.id) ? <button type="button" className="card-remove" aria-label={`Take ${byId.get(p.id)!.name} off this summary`} title="Take it off this summary" onClick={() => arrange.remove(p.id)}>×</button> : null}
-          </div>
-        ))}
+        {places.map(p => (!p.detail && p.id in groups ? groupCell(p, at) : cell(p, at)))}
       </div>
       <AllClear cards={clear} lead={cards.find(c => c.notClear)?.notClear} />
     </Opening.Provider>

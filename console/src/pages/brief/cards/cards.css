@@ -517,3 +517,30 @@
   .card[data-size=hero] > .card-hero-top > .card-big { font-size: 46px; line-height: 1; }
   .card[data-size=hero] > .card-hero-top > .card-big > small { display: block; margin-top: 4px; }
 }
+
+/* A group (BRIEF-SPEC 5i): one place, L or XL, holding cards in the page's own cells and rows. Its name and, editing,
+ * its tools float on its top edge over the gap between rows, so its cards keep their whole height. */
+.cards-group { display: block; }
+.cards-group-box { position: relative; box-sizing: border-box; height: 100%; display: flex; padding: 9px 3px 3px;
+  border-radius: 22px; border: 1px solid var(--table-rule); background: color-mix(in srgb, var(--foreground) 2.5%, transparent); }
+.cards-group-h { position: absolute; z-index: 3; top: calc(var(--gap) / -2 - 8px); left: 14px; right: 14px; display: flex; align-items: center; gap: 8px; height: 18px;
+  pointer-events: none; font-size: 11px; font-weight: 650; letter-spacing: .02em; color: var(--foreground); }
+.cards-group-h > * { pointer-events: auto; padding: 0 8px; border-radius: 999px; background: var(--background); border: 1px solid var(--table-rule); line-height: 16px; }
+.cards-group-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+.cards-group-title { all: unset; box-sizing: border-box; padding: 0 8px; border-radius: 999px; background: var(--background); border: 1px dashed var(--table-rule); line-height: 16px; min-width: 6ch; max-width: 50%; font: inherit; }
+.cards-group-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; font-weight: 400; background: none !important; border: none !important; padding: 0 !important; }
+.cards-group-tools .card-size { position: static; opacity: 1; transform: none; pointer-events: auto; box-shadow: none; }
+.cards-group-off { all: unset; cursor: pointer; font-size: 10.5px; color: var(--muted-foreground); padding: 0 8px; line-height: 16px; border-radius: 999px; border: 1px solid var(--table-rule); background: var(--background); }
+.cards-group-off:hover { color: var(--foreground); }
+.cards-inner { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+.cards[data-cols="2"] .cards-inner { grid-auto-rows: auto; }
+.cards-group-empty { grid-column: 1 / -1; margin: 0; display: grid; place-items: center; font-size: 12px; color: var(--muted-foreground);
+  border: 1px dashed var(--table-rule); border-radius: 16px; margin-inline: calc(var(--gap) / 2); }
+/* Editing: a group is dragged by its frame, not through its cards; a card dragged over it lights it. */
+.cards[data-editing] .cards-group[data-movable]::after { content: none; }
+.cards[data-editing] .cards-group[data-movable] > .cards-group-box { cursor: grab; border-style: dashed; }
+.cards[data-editing] .cards-group > .card-size { display: none; }
+.cards-group[data-into] > .cards-group-box { border-color: var(--color-info, #6cb4ff); background: color-mix(in srgb, var(--color-info, #6cb4ff) 10%, transparent); }
+.cards-group[data-dragging] > .cards-group-box { box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
+/* Editing, a group's own tools and its cards' corners (size, ×) would meet on its top edge: its cards start lower. */
+.cards[data-editing] .cards-group-box { padding-top: 26px; }

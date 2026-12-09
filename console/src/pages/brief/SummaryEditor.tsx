@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Ellipsis, Pencil, Search } from 'lucide-react'
+import { Check, Ellipsis, Group, Pencil, Search } from 'lucide-react'
 import { OWN_PREFIX, ownKey } from '@/api/briefPages'
 import { UI_BLOCKS } from './blockRegistry'
 import { type BriefSpec, defaultLayout, isPlanCard, isSummaryWidget, layoutKey } from './briefSpec'
 import type { UserPages } from './useBriefPages'
+import { type Arrangement, addGroup, arrangementOf, widgetsOf } from './arrangement'
 
 /*
  * A summary's widgets are the user's to set (BRIEF-SPEC 5f, 5h; Owner 2026-12-08). The tools sit in the page's head,
@@ -18,18 +19,20 @@ const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const WIDGETS = UI_BLOCKS.filter(b => isSummaryWidget(b.id))
 export const widgetName = (id: string) => NAME.get(id) ?? id
 
-/** The summary's widgets as the user keeps them, else its default list. */
-export const summaryList = (spec: BriefSpec, user: UserPages): string[] => {
+/** The summary's arrangement as the user keeps it, else its default list with no group (BRIEF-SPEC 5f, 5i). */
+export const summaryArrangement = (spec: BriefSpec, user: UserPages): Arrangement => {
   const key = layoutKey(spec)
-  const kept = key ? user.pages[key] : undefined
-  return (kept ? kept.blocks : defaultLayout(spec)).filter(isSummaryWidget)
+  return arrangementOf(key ? user.pages[key] : undefined, defaultLayout(spec).filter(isSummaryWidget))
 }
 
-/** Keep a new order or list for the summary: a page of the user's own keeps its title with it. */
-export function saveList(spec: BriefSpec, user: UserPages, blocks: string[]) {
+/** Every widget on the summary, a group's where the group stands. */
+export const summaryList = (spec: BriefSpec, user: UserPages): string[] => widgetsOf(summaryArrangement(spec, user))
+
+/** Keep a new arrangement for the summary: a page of the user's own keeps its title with it. */
+export function saveArrangement(spec: BriefSpec, user: UserPages, a: Arrangement) {
   const key = layoutKey(spec)
   if (!key) return
-  user.save(key, { ...(spec.page ? { title: user.pages[key]?.title ?? spec.pageTitle ?? '' } : {}), blocks })
+  user.save(key, { ...(spec.page ? { title: user.pages[key]?.title ?? spec.pageTitle ?? '' } : {}), blocks: a.order, groups: a.groups })
 }
 
 /** Closes a popover on a click outside it or Escape. */
@@ -57,12 +60,13 @@ export function SummaryTools({ spec, user, editing, setEditing }: { spec: BriefS
   const menuRef = useDismiss(menu, () => setMenu(false))
   if (!key) return null
   const kept = user.pages[key]
-  const list = summaryList(spec, user)
+  const arr = summaryArrangement(spec, user)
+  const list = widgetsOf(arr)
   const own = Object.entries(user.pages).filter(([k]) => k.startsWith(OWN_PREFIX))
   const f = find.trim().toLowerCase()
   // A board's widgets read one line's plan: offered on a page that names a line (line=), not on others.
   const can = WIDGETS.filter(b => !list.includes(b.id) && (spec.line || !isPlanCard(b.id)) && (!f || b.name.toLowerCase().includes(f) || b.id.includes(f))).slice(0, 8)
-  const add = (id: string) => { saveList(spec, user, [...list, id]); setFind(''); setFinding(false) }
+  const add = (id: string) => { saveArrangement(spec, user, { ...arr, order: [...arr.order, id] }); setFind(''); setFinding(false) }
   const create = () => {
     const t = title.trim()
     if (!t) return
@@ -88,6 +92,7 @@ export function SummaryTools({ spec, user, editing, setEditing }: { spec: BriefS
       <button type="button" className="sum-btn" aria-pressed={editing} onClick={() => setEditing(!editing)} title={editing ? 'Done: keep this order' : 'Edit: drag cards to move them, × to take one off, the corner to size it'}>
         {editing ? <Check aria-hidden="true" /> : <Pencil aria-hidden="true" />}{editing ? 'Done' : 'Edit'}
       </button>
+      {editing ? <button type="button" className="sum-btn" onClick={() => saveArrangement(spec, user, addGroup(arr).a)} title="A group: one place, L or XL, that holds widgets you drag into it"><Group aria-hidden="true" />Group</button> : null}
       <div className="sum-more" ref={menuRef}>
         <button type="button" className="sum-btn sum-icon" aria-expanded={menu} aria-label="More: your summaries, a new one, reset" onClick={() => setMenu(m => !m)}><Ellipsis aria-hidden="true" /></button>
         {menu ? (

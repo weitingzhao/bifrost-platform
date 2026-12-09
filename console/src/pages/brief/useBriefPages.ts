@@ -9,7 +9,7 @@ export type UserPages = {
   /** The user's kept pages, with this tab's changes not kept on top. */
   pages: PageMap
   /** Keep one page's list (and a title for a page of the user's own); reset: true takes it back. */
-  save: (page: string, change: { title?: string; blocks: string[] } | { reset: true }) => void
+  save: (page: string, change: { title?: string; blocks: string[]; groups?: PageMap[string]['groups'] } | { reset: true }) => void
   /** Why the pages are not kept or not read, when so. */
   note: string | null
 }
@@ -56,7 +56,7 @@ export function useBriefPages(): UserPages {
   return {
     pages,
     save: (page, change) => {
-      set(page, 'reset' in change ? null : { ...(change.title ? { title: change.title } : {}), blocks: change.blocks })
+      set(page, 'reset' in change ? null : { ...(change.title ? { title: change.title } : {}), blocks: change.blocks, ...(change.groups && Object.keys(change.groups).length ? { groups: change.groups } : {}) })
       put.mutate({ page, change })
     },
     note: failed ?? (live.isLoading ? null : !viaEngine ? 'summaries are kept, but this engine does not read them back yet: they hold in this tab only'

@@ -20,7 +20,7 @@ func TestCheckTakesPagesListsAndResets(t *testing.T) {
 		{"my-empty", "Empty", []string{}, false},
 	}
 	for _, c := range ok {
-		if err := Check(c.page, c.title, c.blocks, c.reset); err != nil {
+		if err := Check(c.page, Page{Title: c.title, Blocks: c.blocks}, c.reset); err != nil {
 			t.Errorf("%v refused: %v", c, err)
 		}
 	}
@@ -32,7 +32,7 @@ func TestCheckTakesPagesListsAndResets(t *testing.T) {
 		{"sdk", "", []string{"a", "a"}},
 	}
 	for _, c := range bad {
-		if Check(c.page, c.title, c.blocks, false) == nil {
+		if Check(c.page, Page{Title: c.title, Blocks: c.blocks}, false) == nil {
 			t.Errorf("%v taken", c)
 		}
 	}
@@ -40,24 +40,24 @@ func TestCheckTakesPagesListsAndResets(t *testing.T) {
 	for i := range long {
 		long[i] = "b" + string(rune('a'+i%26)) + string(rune('a'+i/26))
 	}
-	if Check("sdk", "", long, false) == nil {
+	if Check("sdk", Page{Blocks: long}, false) == nil {
 		t.Error("a list past the limit taken")
 	}
 }
 
 func TestApplySetsResetsAndLeavesTheGivenMap(t *testing.T) {
-	m, _ := Apply(Map{}, "sdk", "ignored", []string{"a", "b"}, false)
+	m, _ := Apply(Map{}, "sdk", Page{Title: "ignored", Blocks: []string{"a", "b"}}, false)
 	if !reflect.DeepEqual(m, Map{"sdk": {Blocks: []string{"a", "b"}}}) {
 		t.Fatalf("a preset kept a title or lost its list: %v", m)
 	}
-	m2, _ := Apply(m, "my-x", " Mine ", []string{"c"}, false)
+	m2, _ := Apply(m, "my-x", Page{Title: " Mine ", Blocks: []string{"c"}}, false)
 	if !reflect.DeepEqual(m, Map{"sdk": {Blocks: []string{"a", "b"}}}) {
 		t.Fatalf("the map given was changed: %v", m)
 	}
 	if m2["my-x"].Title != "Mine" {
 		t.Fatalf("own title = %q", m2["my-x"].Title)
 	}
-	back, _ := Apply(m2, "sdk", "", nil, true)
+	back, _ := Apply(m2, "sdk", Page{Title: "", Blocks: nil}, true)
 	if _, ok := back["sdk"]; ok || len(back) != 1 {
 		t.Fatalf("reset did not take the preset back: %v", back)
 	}
@@ -68,10 +68,10 @@ func TestApplyKeepsTheMapBounded(t *testing.T) {
 	for i := 0; i < MaxPages; i++ {
 		m[OwnPrefix+string(rune('a'+i%26))+string(rune('a'+i/26))] = Page{Title: "x"}
 	}
-	if _, err := Apply(m, "my-new", "New", nil, false); err == nil {
+	if _, err := Apply(m, "my-new", Page{Title: "New", Blocks: nil}, false); err == nil {
 		t.Fatal("a user past the page limit made another page")
 	}
-	if _, err := Apply(m, "my-aa", "Again", []string{"x"}, false); err != nil {
+	if _, err := Apply(m, "my-aa", Page{Title: "Again", Blocks: []string{"x"}}, false); err != nil {
 		t.Fatalf("changing a kept page refused at the limit: %v", err)
 	}
 }
@@ -85,5 +85,32 @@ func TestMapOfDropsWhatIsMalformed(t *testing.T) {
 	want := Map{"sdk": {Blocks: []string{"a"}}, "my-x": {Title: "X", Blocks: []string{}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("mapOf = %v", got)
+	}
+}
+
+// 2026-12-08, BRIEF-SPEC 5i (Owner): widgets grouped in one place of a page, drawn L or XL; a widget is in one place.
+func TestCheckTakesGroupsThatArePlacedOnceAndHoldWidgetsOnce(t *testing.T) {
+	good := Page{Blocks: []string{"sdk-conclusion", "group-1"}, Groups: map[string]Group{"group-1": {Title: "Use", Size: "L", Blocks: []string{"services-hooks", "services-skills"}}}}
+	if err := Check("sdk", good, false); err != nil {
+		t.Fatalf("a group refused: %v", err)
+	}
+	bad := map[string]Page{
+		"not placed":    {Blocks: []string{"a"}, Groups: map[string]Group{"group-1": {Size: "L"}}},
+		"not defined":   {Blocks: []string{"group-2"}},
+		"size":          {Blocks: []string{"group-1"}, Groups: map[string]Group{"group-1": {Size: "M"}}},
+		"twice":         {Blocks: []string{"a", "group-1"}, Groups: map[string]Group{"group-1": {Size: "L", Blocks: []string{"a"}}}},
+		"nested":        {Blocks: []string{"group-1", "group-2"}, Groups: map[string]Group{"group-1": {Size: "L", Blocks: []string{"group-2"}}, "group-2": {Size: "L"}}},
+		"bad group key": {Blocks: []string{"grp"}, Groups: map[string]Group{"grp": {Size: "L"}}},
+	}
+	for why, p := range bad {
+		if Check("sdk", p, false) == nil {
+			t.Errorf("%s taken", why)
+		}
+	}
+	m, _ := Apply(Map{}, "sdk", good, false)
+	got := mapOf(map[string]any{"pages": map[string]any{"sdk": map[string]any{"blocks": []any{"sdk-conclusion", "group-1"},
+		"groups": map[string]any{"group-1": map[string]any{"title": "Use", "size": "L", "blocks": []any{"services-hooks", "services-skills"}}}}}})
+	if !reflect.DeepEqual(got, m) {
+		t.Fatalf("a group did not come back as kept: %v != %v", got, m)
 	}
 }

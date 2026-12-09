@@ -6,6 +6,8 @@
  */
 
 import { SERVICE_BLOCKS } from './servicesBlocks'
+import type { BriefPageDef } from '@/api/briefPages'
+import { type Arrangement, arrangementOf, widgetsOf } from './arrangement'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
@@ -112,6 +114,8 @@ export type BriefSpec = {
   layout?: CardId[] | null
   /** The title of a summary of the user's own. */
   pageTitle?: string | null
+  /** The kept arrangement: its places in order and its groups (BRIEF-SPEC 5i); null where the user kept none. */
+  arrangement?: Arrangement | null
   /** Cards opened in place, oldest first, at most OPEN_MAX (open=map-domains,map-checks): each card's block table under
    *  its row. Only on a page of cards that are not a board (OPEN_BOARDS); written only when some are open. */
   open?: CardId[]
@@ -443,17 +447,19 @@ export function defaultLayout(spec: Pick<BriefSpec, 'preset' | 'page'>): string[
  *  address added beyond the preset stay after them. No list kept: the spec as it was. The list is read as an address
  *  that names each widget (b=<id>@s), so what the address works out for a card (the blocks it is built from, its reads)
  *  is worked out for a listed one too; the preset, the page and its title are then put back. */
-export function applyLayout(spec: BriefSpec, pages: Record<string, { title?: string; blocks: string[] }>): BriefSpec {
+export function applyLayout(spec: BriefSpec, pages: Record<string, BriefPageDef>): BriefSpec {
   const key = layoutKey(spec)
   const kept = key ? pages[key] : undefined
   const title = spec.page ? kept?.title ?? null : null
   if (!kept) return spec.page ? { ...spec, pageTitle: title, layout: [] } : spec
-  const list = kept.blocks.filter(isSummaryWidget) as CardId[]
+  const arrangement = arrangementOf(kept, [])
+  const list = widgetsOf(arrangement).filter(isSummaryWidget) as CardId[]
   const preset = new Set(defaultLayout(spec))
   const added = (spec.cards ?? []).filter(c => !preset.has(c) && !list.includes(c))
   const cards = [...list, ...added]
-  const back = { preset: spec.preset, ...(spec.page ? { page: spec.page } : {}), layout: list, pageTitle: title, ignored: spec.ignored }
+  const back = { preset: spec.preset, ...(spec.page ? { page: spec.page } : {}), layout: list, pageTitle: title, ignored: spec.ignored, arrangement }
   if (!cards.length) return { ...spec, cards: null, blocks: spec.page ? [] : spec.blocks, ...back }
-  const named = parseBriefHash(briefHash({ ...spec, preset: null, page: null, layout: null, cards, drawIn: spec.drawIn ?? {} }))
+  const { arrangement: _a, ...plain } = spec
+  const named = parseBriefHash(briefHash({ ...plain, preset: null, page: null, layout: null, cards, drawIn: spec.drawIn ?? {} }))
   return { ...named, ...back }
 }

@@ -10,7 +10,9 @@ import { engineServes, type EngineLive } from '@/api/engineLive'
  * (agents?read=brief-pages, the viewer's own sign-in passed on); written to the platform.
  */
 
-export type BriefPageDef = { title?: string; blocks: string[] }
+/** A group (BRIEF-SPEC 5i): one place on a page, named group-<n> in its blocks, drawn L or XL, holding widgets of its own. */
+export type BriefGroup = { title?: string; size: 'L' | 'XL'; blocks: string[] }
+export type BriefPageDef = { title?: string; blocks: string[]; groups?: Record<string, BriefGroup> }
 export type PageMap = Record<string, BriefPageDef>
 export type BriefPages = { pages: PageMap; version: number }
 
@@ -21,15 +23,23 @@ export const OWN_PREFIX = 'my-'
 export const pagesOnEngine = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_PAGES_PATH, ENGINE_PAGES_READ)
 
 const KEY = /^[a-z0-9][a-z0-9-]{0,63}$/
+export const GROUP_KEY = /^group-[0-9]{1,3}$/
+export const isGroupKey = (id: string): boolean => GROUP_KEY.test(id)
+const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && KEY.test(x)) : [])
 
 /** The map an answer carries; a malformed page or block id is left out. */
 export function pagesOf(body: unknown): BriefPages {
-  const b = (body ?? {}) as { pages?: Record<string, { title?: unknown; blocks?: unknown }>; version?: number }
+  const b = (body ?? {}) as { pages?: Record<string, { title?: unknown; blocks?: unknown; groups?: unknown }>; version?: number }
   const pages: PageMap = {}
   for (const [k, p] of Object.entries(b.pages ?? {})) {
     if (!KEY.test(k) || p == null) continue
-    const blocks = Array.isArray(p.blocks) ? p.blocks.filter((x): x is string => typeof x === 'string' && KEY.test(x)) : []
-    pages[k] = { ...(typeof p.title === 'string' && p.title ? { title: p.title } : {}), blocks }
+    const blocks = ids(p.blocks)
+    const groups: Record<string, BriefGroup> = {}
+    for (const [g, v] of Object.entries((p.groups ?? {}) as Record<string, { title?: unknown; size?: unknown; blocks?: unknown }>)) {
+      if (!GROUP_KEY.test(g) || v == null || (v.size !== 'L' && v.size !== 'XL')) continue
+      groups[g] = { ...(typeof v.title === 'string' && v.title ? { title: v.title } : {}), size: v.size, blocks: ids(v.blocks) }
+    }
+    pages[k] = { ...(typeof p.title === 'string' && p.title ? { title: p.title } : {}), blocks, ...(Object.keys(groups).length ? { groups } : {}) }
   }
   return { pages, version: typeof b.version === 'number' ? b.version : 0 }
 }
@@ -44,7 +54,7 @@ export async function fetchBriefPages(viaEngine: boolean, signal?: AbortSignal):
 }
 
 /** Keep one page's whole list (title for a page of the user's own); reset takes the page back. Answers the map after it. */
-export async function putBriefPage(page: string, change: { title?: string; blocks: string[] } | { reset: true }): Promise<BriefPages> {
+export async function putBriefPage(page: string, change: { title?: string; blocks: string[]; groups?: Record<string, BriefGroup> } | { reset: true }): Promise<BriefPages> {
   const r = await authedFetch('Summary', PAGES_PATH, { method: 'PUT', body: JSON.stringify({ page, ...change }) })
   return pagesOf(await r.json())
 }

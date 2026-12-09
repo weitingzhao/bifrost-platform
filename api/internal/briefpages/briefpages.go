@@ -11,8 +11,13 @@
 //
 // Contract, version 1:
 //
-//	GET /api/v1/agentrt/brief/pages  {pages: {<page>: {title, blocks}}, version}; version 0 and {} before the first change
-//	PUT /api/v1/agentrt/brief/pages  {page, title, blocks}: the page's whole list; reset true takes the page back
+//	GET /api/v1/agentrt/brief/pages  {pages: {<page>: {title, blocks, groups}}, version}; version 0 and {} before the first change
+//	PUT /api/v1/agentrt/brief/pages  {page, title, blocks, groups}: the page's whole list; reset true takes the page back
+//
+// Groups (BRIEF-SPEC 5i, version 2 of the body; version 1 bodies have none):
+// a group is one place in blocks, named group-<n>, drawn L or XL, holding
+// widgets of its own in order. A widget is in one place only: the page's list
+// or one group.
 //	                                 (a preset to the registry's list, a user's own page away)
 //
 // A page is a preset id (the user's list for that summary) or my-<name> (a
@@ -50,11 +55,14 @@ const (
 	MaxPages  = 100
 	MaxBlocks = 60
 	MaxTitle  = 60
+	// MaxGroups: groups on one page.
+	MaxGroups = 20
 )
 
 var (
 	pagePattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	blockPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+	groupPattern = regexp.MustCompile(`^group-[0-9]{1,3}$`)
 	// ErrNotMigrated: the database does not take the event type yet.
 	ErrNotMigrated = errors.New("this database has not applied the brief page migration yet")
 )
@@ -62,8 +70,29 @@ var (
 // Page is one summary as the user set it: its title (a user's own page; a
 // preset keeps the registry's) and its widgets in order.
 type Page struct {
+	Title  string           `json:"title,omitempty"`
+	Blocks []string         `json:"blocks"`
+	Groups map[string]Group `json:"groups,omitempty"`
+}
+
+// Group is a place on a page that holds widgets of its own: its title, the
+// size it is drawn (L or XL) and its widgets in order.
+type Group struct {
 	Title  string   `json:"title,omitempty"`
+	Size   string   `json:"size"`
 	Blocks []string `json:"blocks"`
+}
+
+// clone is a deep copy of p.
+func (p Page) clone() Page {
+	out := Page{Title: p.Title, Blocks: append([]string{}, p.Blocks...)}
+	if len(p.Groups) > 0 {
+		out.Groups = map[string]Group{}
+		for k, g := range p.Groups {
+			out.Groups[k] = Group{Title: g.Title, Size: g.Size, Blocks: append([]string{}, g.Blocks...)}
+		}
+	}
+	return out
 }
 
 // Map is a user's pages by key.
@@ -90,24 +119,25 @@ func init() {
 func Own(page string) bool { return strings.HasPrefix(page, OwnPrefix) }
 
 // Check says what is wrong with a change, before anything is read or written.
-func Check(page, title string, blocks []string, reset bool) error {
+func Check(page string, p Page, reset bool) error {
 	if !pagePattern.MatchString(page) {
 		return errors.New("page is a preset id or my-<name>")
 	}
 	if reset {
 		return nil
 	}
-	if len([]rune(title)) > MaxTitle {
+	if len([]rune(p.Title)) > MaxTitle {
 		return fmt.Errorf("a title is at most %d characters", MaxTitle)
 	}
-	if Own(page) && strings.TrimSpace(title) == "" {
+	if Own(page) && strings.TrimSpace(p.Title) == "" {
 		return errors.New("a summary of your own needs a title")
 	}
-	if len(blocks) > MaxBlocks {
-		return fmt.Errorf("a summary holds at most %d widgets", MaxBlocks)
+	if len(p.Groups) > MaxGroups {
+		return fmt.Errorf("a summary holds at most %d groups", MaxGroups)
 	}
 	seen := map[string]bool{}
-	for _, b := range blocks {
+	widgets := 0
+	see := func(b string) error {
 		if !blockPattern.MatchString(b) {
 			return fmt.Errorf("%q is no block id", b)
 		}
@@ -115,6 +145,45 @@ func Check(page, title string, blocks []string, reset bool) error {
 			return fmt.Errorf("%s is listed twice", b)
 		}
 		seen[b] = true
+		return nil
+	}
+	for _, b := range p.Blocks {
+		if err := see(b); err != nil {
+			return err
+		}
+		if groupPattern.MatchString(b) {
+			if _, ok := p.Groups[b]; !ok {
+				return fmt.Errorf("%s is placed but not defined", b)
+			}
+			continue
+		}
+		widgets++
+	}
+	for k, g := range p.Groups {
+		if !groupPattern.MatchString(k) {
+			return fmt.Errorf("%q is no group id (group-<n>)", k)
+		}
+		if !seen[k] {
+			return fmt.Errorf("%s is defined but not placed", k)
+		}
+		if g.Size != "L" && g.Size != "XL" {
+			return fmt.Errorf("%s is drawn L or XL", k)
+		}
+		if len([]rune(g.Title)) > MaxTitle {
+			return fmt.Errorf("a title is at most %d characters", MaxTitle)
+		}
+		for _, b := range g.Blocks {
+			if groupPattern.MatchString(b) {
+				return fmt.Errorf("%s holds a group; groups do not nest", k)
+			}
+			if err := see(b); err != nil {
+				return err
+			}
+			widgets++
+		}
+	}
+	if widgets > MaxBlocks {
+		return fmt.Errorf("a summary holds at most %d widgets", MaxBlocks)
 	}
 	return nil
 }
@@ -139,16 +208,37 @@ func mapOf(body map[string]any) Map {
 				page.Blocks = append(page.Blocks, s)
 			}
 		}
+		if gs, ok := p["groups"].(map[string]any); ok {
+			for gk, gv := range gs {
+				g, _ := gv.(map[string]any)
+				if g == nil || !groupPattern.MatchString(gk) {
+					continue
+				}
+				grp := Group{Blocks: []string{}}
+				grp.Title, _ = g["title"].(string)
+				grp.Size, _ = g["size"].(string)
+				gl, _ := g["blocks"].([]any)
+				for _, b := range gl {
+					if s, ok := b.(string); ok && blockPattern.MatchString(s) {
+						grp.Blocks = append(grp.Blocks, s)
+					}
+				}
+				if page.Groups == nil {
+					page.Groups = map[string]Group{}
+				}
+				page.Groups[gk] = grp
+			}
+		}
 		out[key] = page
 	}
 	return out
 }
 
 // Apply is m with one change made, a new map; it does not change m.
-func Apply(m Map, page, title string, blocks []string, reset bool) (Map, error) {
+func Apply(m Map, page string, p Page, reset bool) (Map, error) {
 	out := Map{}
-	for k, p := range m {
-		out[k] = Page{Title: p.Title, Blocks: append([]string{}, p.Blocks...)}
+	for k, v := range m {
+		out[k] = v.clone()
 	}
 	if reset {
 		delete(out, page)
@@ -157,11 +247,16 @@ func Apply(m Map, page, title string, blocks []string, reset bool) (Map, error) 
 	if _, ok := out[page]; !ok && len(out) >= MaxPages {
 		return nil, fmt.Errorf("a user keeps at most %d summaries", MaxPages)
 	}
-	t := strings.TrimSpace(title)
+	next := p.clone()
+	next.Title = strings.TrimSpace(next.Title)
 	if !Own(page) {
-		t = "" // a preset keeps the registry's name
+		next.Title = "" // a preset keeps the registry's name
 	}
-	out[page] = Page{Title: t, Blocks: append([]string{}, blocks...)}
+	for k, g := range next.Groups {
+		g.Title = strings.TrimSpace(g.Title)
+		next.Groups[k] = g
+	}
+	out[page] = next
 	return out, nil
 }
 
@@ -180,8 +275,8 @@ func Latest(ctx context.Context, db eventlog.DB, actorID string) (Saved, error) 
 }
 
 // Set records one change by w and answers the map after it.
-func Set(ctx context.Context, db eventlog.DB, w actor.Writer, page, title string, blocks []string, reset bool) (Saved, error) {
-	if err := Check(page, title, blocks, reset); err != nil {
+func Set(ctx context.Context, db eventlog.DB, w actor.Writer, page string, p Page, reset bool) (Saved, error) {
+	if err := Check(page, p, reset); err != nil {
 		return Saved{}, err
 	}
 	var out Saved
@@ -202,7 +297,7 @@ func Set(ctx context.Context, db eventlog.DB, w actor.Writer, page, title string
 		if ok {
 			before = mapOf(last.Body)
 		}
-		after, err := Apply(before, page, title, blocks, reset)
+		after, err := Apply(before, page, p, reset)
 		if err != nil {
 			return err
 		}
