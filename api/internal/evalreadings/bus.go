@@ -10,8 +10,10 @@ import (
 )
 
 // BusEventsDefinitionVersion is bus_events' own version: 2 counts a type at
-// least once when its last publish falls in the window (2026-11-21).
-const BusEventsDefinitionVersion = "2"
+// least once when its last publish falls in the window (2026-11-21); 3 counts
+// by countedIn, not increase(), so what a new relay had published by its
+// first scrape counts (2026-12-09).
+const BusEventsDefinitionVersion = "3"
 
 // The bus readings (the metrics line's week-one list, 2026-11-20): how many
 // events of each type the relay published, and how many minutes the bus was
@@ -19,21 +21,22 @@ const BusEventsDefinitionVersion = "2"
 // recorded for them. Prometheus keeps 10 days.
 
 // busEventReadings: per environment and event type, the events the relay
-// published to the bus in the window (increase of
+// published to the bus in the window (countedIn over
 // bifrost_bus_relay_published_by_type_total, rounded). Types starting with
 // "drill:" are test events and are left out. A type with no events in the
 // window is a measured zero.
 //
 // Version 2 (2026-11-21, the comm line's finding): the relay counts from 0 at
 // every start, so events published after a start and before Prometheus' first
-// scrape are not in the increase. Types published at start (schema.migration.
+// scrape were not in the increase. Types published at start (schema.migration.
 // applied, cluster.node.changed, cluster.database.changed) read 0 over 7 days
 // while bifrost_bus_relay_last_published_timestamp_seconds says they were
-// published in the window. Such a type now counts at least 1, with a note.
+// published in the window. Such a type counts at least 1, with a note; since
+// version 3 only what a relay published after its last scrape is missed.
 func busEventReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	const name = "bus_events"
 	d := def("Prometheus bifrost_bus_relay_published_by_type_total and bifrost_bus_relay_last_published_timestamp_seconds (platform workers' relay), namespaces bifrost-platform-prod and -stg",
-		"increase over the window, by environment and event type, rounded; at least 1 when the type's last publish falls in the window; drill:* types left out")
+		"rounded sum by environment and event type, c = bifrost_bus_relay_published_by_type_total: "+countedRule+"; at least 1 when the type's last publish falls in the window; drill:* types left out")
 	d.Version = BusEventsDefinitionVersion
 	if prom == nil {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: notePromUnreachable}, false)}
@@ -42,7 +45,7 @@ func busEventReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}
 	}
 	span := int(w.To.Sub(w.From).Seconds())
-	expr := fmt.Sprintf(`sum by (namespace, type) (increase(bifrost_bus_relay_published_by_type_total{namespace=~"bifrost-platform-(prod|stg)"}[%ds] @ %d))`, span, w.To.Unix())
+	expr := fmt.Sprintf(`sum by (namespace, type) (%s)`, countedIn(`bifrost_bus_relay_published_by_type_total{namespace=~"bifrost-platform-(prod|stg)"}`, w))
 	vals, err := prom(ctx, expr)
 	if err != nil {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: "Prometheus query failed: " + err.Error()}, false)}
@@ -77,7 +80,7 @@ func busEventReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		}
 		note := ""
 		if n < 1 && seen[k] {
-			n, note = 1, "at least 1: published in the window before the relay's first scrape after a start (the counter missed it)"
+			n, note = 1, "at least 1: published in the window, but no scrape of the counter shows it"
 		}
 		r := Reading{Name: name, Labels: map[string]string{"env": envOf(k[0]), "type": typ}, Value: count(n), Unit: "count", Samples: n, Window: w, Definition: d, Note: note}
 		r = finish(r, false)

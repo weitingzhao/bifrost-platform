@@ -16,6 +16,12 @@ func TestMCPToolReadings(t *testing.T) {
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
 		asked = append(asked, expr)
 		if strings.Contains(expr, "timestamp(") {
+			if strings.Contains(expr, " unless ") { // born in the window: the only trace of get_waits
+				return []Sample{
+					{Labels: map[string]string{"tool": "send_message"}, Value: float64(w.To.Unix() - 9000)},
+					{Labels: map[string]string{"tool": "get_waits"}, Value: float64(w.To.Unix() - 1200)},
+				}, nil
+			}
 			return []Sample{{Labels: map[string]string{"tool": "send_message"}, Value: float64(w.To.Unix() - 600)}}, nil
 		}
 		return []Sample{
@@ -41,6 +47,9 @@ func TestMCPToolReadings(t *testing.T) {
 	}
 	if r := byKey["mcp_tool_last_called|send_message||"]; r.Value == nil || *r.Value != float64(w.To.Unix()-600) || r.Unit != "unix_seconds" {
 		t.Fatalf("last called: %+v", r)
+	}
+	if r := byKey["mcp_tool_last_called|get_waits||"]; r.Value == nil || *r.Value != float64(w.To.Unix()-1200) {
+		t.Fatalf("a tool called once, on a new pod: %+v", r)
 	}
 	if !strings.Contains(asked[1], "[2m]) > 0))["+itoa(int64(w.To.Sub(w.From).Seconds()))+"s:1m] @ "+itoa(w.To.Unix())) {
 		t.Fatalf("last-called query: %s", asked[1])
@@ -84,7 +93,7 @@ func TestMCPCostReadings(t *testing.T) {
 		return nil, nil
 	}
 	got := map[string]Reading{}
-	for _, r := range mcpCost(context.Background(), prom, w, 86400) {
+	for _, r := range mcpCost(context.Background(), prom, w) {
 		got[r.Name+"|"+r.Labels["tool"]] = r
 	}
 	if r := got["mcp_tool_response_bytes|get_ledger"]; r.Value == nil || *r.Value != 52000 || r.Unit != "bytes" {
@@ -102,7 +111,7 @@ func TestMCPCostReadings(t *testing.T) {
 		}
 		return nil, nil
 	}
-	for _, r := range mcpCost(context.Background(), notExported, w, 86400) {
+	for _, r := range mcpCost(context.Background(), notExported, w) {
 		if r.Value != nil || !strings.Contains(r.Note, "not exported yet") {
 			t.Fatalf("not exported must be unmeasured: %+v", r)
 		}

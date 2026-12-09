@@ -110,7 +110,7 @@ func TestBusEventsCountAPublishTheCounterMissed(t *testing.T) {
 	if len(got) != 4 {
 		t.Fatalf("want 4 types (drill left out), got %+v", got)
 	}
-	if r := got["schema.migration.applied"]; *r.Value != 1 || r.Note == "" || r.Definition.Version != "2" {
+	if r := got["schema.migration.applied"]; *r.Value != 1 || r.Note == "" || r.Definition.Version != BusEventsDefinitionVersion {
 		t.Fatalf("published in the window, counter 0: %+v", r)
 	}
 	if r := got["cluster.database.changed"]; *r.Value != 1 {

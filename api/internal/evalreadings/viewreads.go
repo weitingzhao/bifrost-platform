@@ -12,21 +12,21 @@ import (
 //	brief_block_reads{block,harness}  blocks of #brief read, by get_brief (harness claude, codex) or the Console (console)
 //	console_page_views{page,format}   pages opened, as a page or as text
 //
-// Counts over the window, round(increase(...[window] @ end)). The header is a claim the reader makes:
+// Counts over the window (countedIn), rounded. The header is a claim the reader makes:
 // the counts are readings only. Unmeasured while a series is not exported; once it is, a window with no
 // view reads a measured 0. The labels are bounded where they are counted (64 names each, then other).
-// ViewDefinitionVersion is the version of brief_block_reads and console_page_views.
-const ViewDefinitionVersion = "1"
+// ViewDefinitionVersion is the version of brief_block_reads and console_page_views. 2: countedIn, not
+// increase() (2026-12-09), so the first view on each new pod counts.
+const ViewDefinitionVersion = "2"
 
 func viewReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	type q struct{ name, series, rule, zero string }
 	qs := []q{
-		{"brief_block_reads", "brief_block_reads_total", "round(increase(brief_block_reads_total[window] @ end)) by block, harness", "no #brief block was read in the window"},
-		{"console_page_views", "console_page_views_total", "round(increase(console_page_views_total[window] @ end)) by page, format", "no page was opened in the window"},
+		{"brief_block_reads", "brief_block_reads_total", "rounded sum by block, harness, c = brief_block_reads_total: " + countedRule, "no #brief block was read in the window"},
+		{"console_page_views", "console_page_views_total", "rounded sum by page, format, c = console_page_views_total: " + countedRule, "no page was opened in the window"},
 	}
 	labels := map[string][2]string{"brief_block_reads": {"block", "harness"}, "console_page_views": {"page", "format"}}
 	ns := `{namespace="bifrost-platform-prod"}`
-	span := int(w.To.Sub(w.From).Seconds())
 	var out []Reading
 	for _, x := range qs {
 		d := def("Prometheus "+x.series+" of platform-api (api/internal/httpmetrics), namespace bifrost-platform-prod", x.rule)
@@ -43,7 +43,7 @@ func viewReadings(ctx context.Context, prom Prom, w Window) []Reading {
 			continue
 		}
 		ls := labels[x.name]
-		vals, err := prom(ctx, fmt.Sprintf(`round(sum by (%s, %s) (increase(%s%s[%ds] @ %d)))`, ls[0], ls[1], x.series, ns, span, w.To.Unix()))
+		vals, err := prom(ctx, fmt.Sprintf(`round(sum by (%s, %s) (%s))`, ls[0], ls[1], countedIn(x.series+ns, w)))
 		if err != nil {
 			out = append(out, none("Prometheus query failed: "+err.Error()))
 			continue

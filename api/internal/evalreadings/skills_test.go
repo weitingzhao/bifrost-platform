@@ -45,7 +45,7 @@ func TestSkillCallQueryCountsBirthAndWholeWindow(t *testing.T) {
 	if len(asked) != 2 {
 		t.Fatalf("asked %v", asked)
 	}
-	if strings.Contains(asked[0], "increase(") || !strings.Contains(asked[0], "last_over_time(") ||
+	if strings.Contains(asked[0], "increase(") || !strings.Contains(asked[0], "max_over_time(") ||
 		!strings.Contains(asked[0], "@ "+itoa(w.From.Unix())+" or ") || !strings.Contains(asked[0], "* 0") {
 		t.Fatalf("a series born in the window counts from 0: %s", asked[0])
 	}

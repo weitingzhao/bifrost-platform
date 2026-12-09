@@ -8,19 +8,20 @@ import (
 )
 
 // SkillDefinitionVersion is the version of the skill_calls reading.
+// 3: counted by countedIn, as every counter reading is (a reset inside one series loses less).
 // 2: each series counts from 0 when it first appears in the window. The
 // counter lives in platform-api's memory, so each new pod's series is born at
 // the count of its first skill run; increase() takes that first value as the
 // start and dropped it (12-02..12-04: one dataviz run read as none). Not
 // exported is now judged over the whole window, not at its end instant, which
 // read unmeasured whenever a pod restarted before the end.
-const SkillDefinitionVersion = "2"
+const SkillDefinitionVersion = "3"
 
 // skillCallReadings: how often each skill was run in the window, from platform-api's
 // bifrost_agent_skill_calls_total{skill,vendor} (api/internal/agentthreads/skillcalls.go), which counts the
 // heartbeats that name a skill as their tool. A harness whose heartbeat does not name skills is not in it.
 //
-//	skill_calls{skill,vendor}: per series, its last value in the window minus its value at the window's start
+//	skill_calls{skill,vendor}: per series, its highest value in the window minus its value at the window's start
 //	(0 for a series born inside the window), at least 0, summed and rounded; a skill not run is not listed.
 //
 // A series that was never exported in the window reads unmeasured, not 0; one exported and nothing ran is a
@@ -29,7 +30,7 @@ const SkillDefinitionVersion = "2"
 func skillCallReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	const name = "skill_calls"
 	d := def("Prometheus bifrost_agent_skill_calls_total of platform-api (api/internal/agentthreads), namespace bifrost-platform-prod",
-		"round(sum by (skill, vendor) (clamp_min(last_over_time(c[window] @ end) - (c @ start or last_over_time(c[window] @ end) * 0), 0))), c = bifrost_agent_skill_calls_total: each series counted from 0 when it first appears in the window (the counter lives in one pod's memory and is born at its first run's count); a reset inside one pod's series undercounts it")
+		"round(sum by (skill, vendor)), c = bifrost_agent_skill_calls_total: "+countedRule)
 	d.Version, d.Code = SkillDefinitionVersion, "api/internal/evalreadings/skills.go"
 	none := func(note string) []Reading {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: note}, false)}
@@ -42,8 +43,7 @@ func skillCallReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	}
 	span := int(w.To.Sub(w.From).Seconds())
 	sel := `bifrost_agent_skill_calls_total{namespace="bifrost-platform-prod"}`
-	last := fmt.Sprintf(`last_over_time(%s[%ds] @ %d)`, sel, span, w.To.Unix())
-	vals, err := prom(ctx, fmt.Sprintf(`round(sum by (skill, vendor) (clamp_min(%s - (%s @ %d or %s * 0), 0)))`, last, sel, w.From.Unix(), last))
+	vals, err := prom(ctx, fmt.Sprintf(`round(sum by (skill, vendor) (%s))`, countedIn(sel, w)))
 	if err != nil {
 		return none("Prometheus query failed: " + err.Error())
 	}
