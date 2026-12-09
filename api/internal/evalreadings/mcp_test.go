@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -12,9 +13,12 @@ import (
 // the failure ratio counts 5xx over 2xx+5xx and leaves 4xx (the caller's side) out of both.
 func TestMCPToolReadings(t *testing.T) {
 	w := ClosedWindow(time.Now(), 7) // inside Prometheus retention whenever the test runs
+	var mu sync.Mutex
 	var asked []string
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
+		mu.Lock()
 		asked = append(asked, expr)
+		mu.Unlock()
 		if strings.Contains(expr, "timestamp(") {
 			if strings.Contains(expr, " unless ") { // born in the window: the only trace of get_waits
 				return []Sample{
@@ -51,8 +55,8 @@ func TestMCPToolReadings(t *testing.T) {
 	if r := byKey["mcp_tool_last_called|get_waits||"]; r.Value == nil || *r.Value != float64(w.To.Unix()-1200) {
 		t.Fatalf("a tool called once, on a new pod: %+v", r)
 	}
-	if !strings.Contains(asked[1], "[2m]) > 0))["+itoa(int64(w.To.Sub(w.From).Seconds()))+"s:1m] @ "+itoa(w.To.Unix())) {
-		t.Fatalf("last-called query: %s", asked[1])
+	if !strings.Contains(strings.Join(asked, "\n"), "[2m]) > 0))["+itoa(int64(w.To.Sub(w.From).Seconds()))+"s:1m] @ "+itoa(w.To.Unix())) {
+		t.Fatalf("last-called query: %s", asked)
 	}
 	if !strings.Contains(asked[0], "@ "+itoa(w.To.Unix())) || !strings.Contains(asked[0], `namespace="bifrost-platform-prod"`) {
 		t.Fatalf("query: %s", asked[0])

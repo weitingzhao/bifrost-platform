@@ -6,6 +6,9 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"sync"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 // MCPDefinitionVersion is the version of the mcp_tool_* and mcp_line_* readings. 2: countedIn, not
@@ -122,13 +125,24 @@ func mcpLastCalled(ctx context.Context, prom Prom, w Window, sel string, span in
 		"by tool, the later of: max over the window, at 1m steps, of timestamp(increase(mcp_tool_calls_total[2m]) > 0); the first sample of a series with none at the window's start")
 	d.Version, d.Code = MCPDefinitionVersion, "api/internal/evalreadings/mcp.go"
 	last := map[string]float64{}
-	// Two queries: over 7 days each takes seconds, and the client gives up at 10.
-	for _, expr := range []string{
+	// Two queries at once: over 7 days each takes about 4 seconds, the client
+	// gives up at 10, and a readout has 15 for everything.
+	exprs := []string{
 		fmt.Sprintf(`max by (tool) (max_over_time((timestamp(increase(%s[2m]) > 0))[%ds:1m] @ %d))`, sel, span, w.To.Unix()),
 		fmt.Sprintf(`max by (tool) (min_over_time((timestamp(%s))[%ds:1m] @ %d) unless %s @ %d)`, sel, span, w.To.Unix(), sel, w.From.Unix()),
-	} {
-		vals, err := prom(ctx, expr)
-		if err != nil {
+	}
+	got, errs := make([][]Sample, len(exprs)), make([]error, len(exprs))
+	var wg sync.WaitGroup
+	for i, expr := range exprs {
+		wg.Add(1)
+		safego.Go("evalreadings.mcpLastCalled", func() {
+			defer wg.Done()
+			got[i], errs[i] = prom(ctx, expr)
+		})
+	}
+	wg.Wait()
+	for i, vals := range got {
+		if err := errs[i]; err != nil {
 			return []Reading{finish(Reading{Name: name, Unit: "unix_seconds", Window: w, Definition: d, Note: "Prometheus query failed: " + err.Error()}, false)}
 		}
 		for _, s := range vals {

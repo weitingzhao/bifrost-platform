@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -23,9 +24,12 @@ func TestCountedInCountsASeriesBornInTheWindow(t *testing.T) {
 // increase() left is last_called's [2m], which looks for the minute of a rise.
 func TestCounterReadingsDoNotUseIncreaseOverTheWindow(t *testing.T) {
 	w := ClosedWindow(time.Now(), 1)
+	var mu sync.Mutex
 	var asked []string
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
+		mu.Lock()
 		asked = append(asked, expr)
+		mu.Unlock()
 		return []Sample{{Labels: map[string]string{"tool": "x", "status": "2xx"}, Value: 1}}, nil
 	}
 	ctx := context.Background()

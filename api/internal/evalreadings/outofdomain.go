@@ -48,12 +48,19 @@ const pathOwnerTTL = 10 * time.Minute
 
 // MemoPathOwner is a PathOwner over lookup (one repository's owner answer:
 // a path's domains and whether a row covers it), reading each repository
-// once per pathOwnerTTL: a readout asks for many paths of a few
-// repositories. A failed read is not kept.
+// once per pathOwnerTTL, and asking lookup's answer for each path once: a
+// readout asks for the same paths of a few repositories thousands of times,
+// and the map searches its whole table for each (2026-12-09: 18 to 27
+// seconds of a 7-day readout, past its budget). A failed read is not kept.
 func MemoPathOwner(lookup func(repo string) (func(path string) ([]string, bool), error), now func() time.Time) PathOwner {
+	type owned struct {
+		domains   []string
+		perceived bool
+	}
 	type entry struct {
-		at time.Time
-		of func(path string) ([]string, bool)
+		at    time.Time
+		of    func(path string) ([]string, bool)
+		paths *sync.Map // path -> owned
 	}
 	var mu sync.Mutex
 	memo := map[string]entry{}
@@ -66,12 +73,17 @@ func MemoPathOwner(lookup func(repo string) (func(path string) ([]string, bool),
 			if err != nil {
 				return nil, false, err
 			}
-			e = entry{at: now(), of: of}
+			e = entry{at: now(), of: of, paths: &sync.Map{}}
 			mu.Lock()
 			memo[repo] = e
 			mu.Unlock()
 		}
+		if v, ok := e.paths.Load(path); ok {
+			o := v.(owned)
+			return o.domains, o.perceived, nil
+		}
 		d, perceived := e.of(path)
+		e.paths.Store(path, owned{d, perceived})
 		return d, perceived, nil
 	}
 }

@@ -13,7 +13,7 @@ import (
 // its domains and whether the map covers it, and a failed read is not kept.
 func TestMemoPathOwnerReadsARepositoryOncePerTTL(t *testing.T) {
 	now := time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC)
-	reads := 0
+	reads, asked := 0, 0
 	fail := false
 	lookup := func(repo string) (func(string) ([]string, bool), error) {
 		reads++
@@ -21,6 +21,7 @@ func TestMemoPathOwnerReadsARepositoryOncePerTTL(t *testing.T) {
 			return nil, errors.New("kept store down")
 		}
 		return func(p string) ([]string, bool) {
+			asked++
 			if p == "api/internal/x/a.go" {
 				return []string{"foundation"}, true
 			}
@@ -34,6 +35,10 @@ func TestMemoPathOwnerReadsARepositoryOncePerTTL(t *testing.T) {
 	}
 	if _, ok, _ := of("bifrost-platform", "nowhere/b.go"); ok || reads != 1 {
 		t.Fatalf("uncovered path: perceived %v, reads %d", ok, reads)
+	}
+	// 2026-12-09: the map searches its whole table for each path; the same path asked again is kept.
+	if d, ok, _ := of("bifrost-platform", "api/internal/x/a.go"); !ok || len(d) != 1 || asked != 2 {
+		t.Fatalf("asked again: %v %v, the map asked %d times", d, ok, asked)
 	}
 	now = now.Add(pathOwnerTTL + time.Second)
 	fail = true
