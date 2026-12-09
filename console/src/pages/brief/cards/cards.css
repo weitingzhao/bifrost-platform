@@ -21,8 +21,8 @@
 .card[data-fit] .card-ex li { grid-template-columns: 8px minmax(0, 1fr); row-gap: 1px; }
 .card[data-fit] .card-ex li a { white-space: normal; overflow-wrap: anywhere; }
 .card[data-fit] .card-ex li em { grid-column: 2; white-space: normal; overflow-wrap: anywhere; }
-.card[data-fit] .card-nm, .card[data-fit] .card-scope { overflow: visible; }
-.card[data-fit] .card-scope { flex: 0 1 auto; }
+.card[data-fit] .card-scope { overflow: visible; }
+.card[data-fit] .card-h > .card-scope { order: 10; flex: 0 0 100%; max-width: 100%; white-space: normal; }
 .cards [data-s=you] { --c: var(--state-you); } .cards [data-s=idle] { --c: var(--state-idle); } .cards [data-s=waiting] { --c: var(--state-waiting); }
 .cards [data-s=doing] { --c: var(--state-doing); } .cards [data-s=todo] { --c: var(--state-todo); } .cards [data-s=done] { --c: var(--state-done); }
 .cards [data-s=grey-1] { --c: color-mix(in srgb, var(--foreground) 92%, transparent); }
@@ -42,15 +42,24 @@
 
 /* Head: name · scope ……… time ↻ every › */
 .card-h { display: flex; flex-wrap: wrap; row-gap: 0; align-items: baseline; gap: 6px; min-width: 0; font-size: 11.5px; color: var(--muted-foreground); white-space: nowrap; }
-/* The name keeps its width. The scope takes the room left but never less than a few words: with less it goes under
-   the name with the link and the time (12-audit on 10-cockpit/I20: 'Con…' at 390, task m_01M9A6EBDH; then 'W.',
-   task m_01M9A99AR9). The time gives way last; its whole text is on hover. */
-.card-nm { flex: none; max-width: 100%; color: var(--foreground); font-weight: 650; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-.card-scope { flex: 1 1 5em; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
-.card-t { flex: 1 1 3em; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; text-align: right; margin-left: auto; color: var(--muted-foreground); }
-.card-hlink { flex: none; margin-left: auto; color: var(--color-info, #6cb4ff); font-weight: 600; }
+/* A card's head has one form at every size (BRIEF-SPEC 5g, Owner 12-08: a head squeezed by its size read badly).
+ * Row 1: the name, its ? and tags on the left; the link and the time with › pinned right, never wrapped, never cut.
+ * The scope sits between them where there is room and ends in … ; on a narrow card (under 340 px) it takes row 2,
+ * one line. The name gives way before the time. The old rule let the scope and time wrap where they fell
+ * (12-audit on 10-cockpit/I20: 'Con…' at 390, task m_01M9A6EBDH; 'W.', task m_01M9A99AR9). */
+.card { container: card / inline-size; }
+.card-nm { flex: 1000 1 0; max-width: max-content; min-width: 3ch; white-space: nowrap; color: var(--foreground); font-weight: 650; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.card-h > .card-ask, .card-h > .card-src { flex: none; }
+.card-scope { flex: 1 1 0; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
+.card-hlink { flex: none; order: 8; margin-left: auto; color: var(--color-info, #6cb4ff); font-weight: 600; }
 .card-hlink:hover { text-decoration: underline; }
+.card-t { flex: none; order: 9; margin-left: auto; color: var(--muted-foreground); }
 .card-hlink + .card-t { margin-left: 8px; }
+@container card (max-width: 339px) {
+  .card-h > .card-scope { order: 10; flex: 0 0 100%; max-width: 100%; margin-top: 1px; }
+}
+/* Narrower still, the time keeps its age and drops the countdown, so it stays on row 1. */
+@container card (max-width: 190px) { .card-h .card-ev { display: none; } }
 /* The share beside a hero's unit (Delivered's 67%): as loud as the number reads, not the unit's grey. */
 /* A short line beside a hero's number (a past round's "3 left undelivered"), on its own line under the unit. */
 .card-big .card-big-aside { display: block; font-size: 13px; font-weight: 500; color: var(--muted-foreground); margin-top: 2px; }
@@ -379,7 +388,7 @@
 .card-graph-more { display: inline-block; margin-top: 4px; font-size: 11.5px; color: var(--muted-foreground); }
 /* A narrow card that draws a graph (CI line m_01M97R10NJ: titles cut to a few letters at a third and half width): the
    number over the graph as at 390, the graph from the left, each row's repository left to the lane colour and the hover. */
-.card:has(.card-graph) { container: card-graph / inline-size; }
+.card:has(.card-graph) { container: card card-graph / inline-size; }
 @container card-graph (max-width: 560px) {
   .card-m-body { grid-template-columns: 1fr; gap: 8px; align-items: start; }
   .card-graph-rows li .card-graph-repo { display: none; }
@@ -453,16 +462,18 @@
 /* A card's corner: the size the user picks for it (BRIEF-SPEC 5d). Shown on hover or focus where there is a pointer, so it
    never covers the head's scope while reading; always shown, small, on a touch screen. */
 .cards-cell { position: relative; }
-.card-size { position: absolute; top: 4px; right: calc(var(--gap) / 2 + 4px); z-index: 2; opacity: 0; transition: opacity .12s; }
-.cards-cell:hover > .card-size, .card-size:focus-within { opacity: 1; }
-/* The head keeps the corner clear, so the control never lies over a title or a scope (375 px, 12-08). */
-.cards-cell:has(> .card-size) > .card > .card-h { padding-right: 96px; }
-@media (hover: none) { .card-size { opacity: .85; } }
-.card-size { display: flex; gap: 1px; padding: 1px; border-radius: 6px; background: color-mix(in srgb, var(--foreground) 8%, var(--card)); }
-.card-size button { all: unset; box-sizing: border-box; min-width: 20px; padding: 1px 4px; border-radius: 5px; font-size: 10.5px; line-height: 1.4; text-align: center; color: var(--muted-foreground); cursor: pointer; }
+/* The size control (BRIEF-SPEC 5d) floats on the card's top edge, over the gap between rows, and takes no room from the
+ * head: the head keeps its whole width, so its time and refresh stay at the right (Owner 12-08: a padded head pushed
+ * them left). Shown on hover or focus; always on a touch screen. */
+.card-size { position: absolute; top: calc(var(--gap) / -2 - 1px); right: calc(var(--gap) / 2 + 14px); z-index: 3;
+  display: flex; gap: 1px; padding: 1px; border-radius: 999px; border: 1px solid var(--table-rule);
+  background: var(--card-fill-solid, var(--card)); box-shadow: 0 1px 4px rgb(0 0 0 / .25);
+  opacity: 0; transform: translateY(2px); pointer-events: none; transition: opacity .12s, transform .12s; }
+.cards-cell:hover > .card-size, .card-size:focus-within { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover: none) { .card-size { opacity: .9; transform: none; pointer-events: auto; } }
+.card-size button { all: unset; box-sizing: border-box; min-width: 20px; padding: 0 5px; border-radius: 999px; font-size: 10px; line-height: 14px; font-weight: 500; text-align: center; color: var(--muted-foreground); cursor: pointer; }
 .card-size button:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, transparent); }
 .card-size button[aria-pressed=true] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 18%, var(--card)); }
-.card-size button[data-auto] { background: transparent; outline: 1px dotted color-mix(in srgb, var(--foreground) 45%, transparent); outline-offset: -1px; }
+.card-size button[data-auto] { background: color-mix(in srgb, var(--foreground) 9%, var(--card)); }
 .card-size button:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: 0; }
-.card-size[data-note] { outline: 1px dashed color-mix(in srgb, var(--foreground) 35%, transparent); }
-@media (hover: none) { .card-size button { min-width: 28px; padding: 3px 6px; font-size: 12px; } }
+@media (hover: none) { .card-size button { min-width: 26px; padding: 2px 6px; font-size: 11.5px; } }
