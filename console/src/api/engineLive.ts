@@ -71,26 +71,30 @@ export function parseEngineLive(body: unknown): EngineLive | null {
 }
 
 /**
- * The parameters to send a read: where the engine lists what the read takes, only those, and only values whose whole
- * text matches the listed pattern (it answers 400 to anything else, 事故 2026-12-04 PROD: two plan blocks read
- * nothing). What is left out is named (left). An engine with no list: all of them.
+ * The parameters to send a read: where the engine lists what the read takes, only those (it answers 400 to the rest,
+ * 事故 2026-12-04 PROD: two plan blocks read nothing); a parameter it does not list is left out (left). A parameter it
+ * lists whose value its pattern does not match is refused, never dropped: dropping a filter (name=) widens the read to
+ * everything without a word (12-08: 17 reading names, the evaluation read came back whole and timed out). An engine with
+ * no list: all of them.
  */
-export function paramsTheEngineTakes(live: EngineLive | null | undefined, group: string, read: string, params: Record<string, string>): { take: Record<string, string>; left: string[] } {
+export function paramsTheEngineTakes(live: EngineLive | null | undefined, group: string, read: string, params: Record<string, string>): { take: Record<string, string>; left: string[]; refused: { name: string; pattern: string }[] } {
   const takes = live?.params?.[group]?.[read]
-  if (!takes) return { take: params, left: [] }
+  if (!takes) return { take: params, left: [], refused: [] }
   const take: Record<string, string> = {}
   const left: string[] = []
+  const refused: { name: string; pattern: string }[] = []
   for (const [k, v] of Object.entries(params)) {
     const p = takes[k]
-    let fits = p != null
-    if (fits && p.pattern) {
+    if (p == null) { left.push(k); continue }
+    let fits = true
+    if (p.pattern) {
       // The engine's rule: the whole value matches the pattern. A pattern this browser cannot compile is left to the engine.
       try { fits = new RegExp(p.pattern).exec(v)?.[0] === v } catch { fits = true }
     }
     if (fits) take[k] = v
-    else left.push(k)
+    else refused.push({ name: k, pattern: p.pattern! })
   }
-  return { take, left }
+  return { take, left, refused }
 }
 
 /** An engine that did not answer, and why. */

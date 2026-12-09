@@ -58,7 +58,9 @@ async function engineAnswer<T>(group: string, read: string, params: Record<strin
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') given[k] = v
   // Only what the engine lists the read as taking: it answers 400 to the rest.
   // The view then lacks what the parameter was for and says so (a plan block: What changed not measured).
-  const { take } = paramsTheEngineTakes(live, group, read, given)
+  const { take, refused } = paramsTheEngineTakes(live, group, read, given)
+  // A value the engine would refuse is this read's failure, named; sent without it the read would mean something else.
+  if (refused.length) throw engineError(`${read} (engine): ${refused.map(r => `${r.name}= does not fit what the engine takes (${r.pattern})`).join('; ')}`, token)
   const query: Record<string, string> = { read, ...take }
   const a = await readEngine<T>(route, { query, ...(signal ? { signal } : {}), ...(headers ? { headers } : {}) })
   if (!a.reached) throw engineError(`${read} (engine): ${engineUnreachableText(a)}`, token)
