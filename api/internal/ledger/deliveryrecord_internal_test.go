@@ -212,3 +212,26 @@ func TestARecordStandingInSaysItsCountsAreNotRead(t *testing.T) {
 		t.Fatalf("partly read rollup: %+v", r)
 	}
 }
+
+// Origin: PROD 2026-12-09 (the shell line's letter): the page of a line an
+// item was handed to wrote the item's delivery with no line, and the table
+// refused the row (ledger_delivery_line_check) on every read.
+func TestAHandedInItemsDeliveryIsRecordedUnderItsLine(t *testing.T) {
+	t.Parallel()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	rt := Routes{Host: recHost{db: pool}, Evidence: Evidence{Now: func() time.Time { return now }}}
+	v := Version{Entry: Entry{ID: "l/I5", Line: "l", Kind: KindItem, Title: "t", HandedTo: &Handed{Line: "m", At: now}}, Version: 1, At: now.Add(-time.Hour)}
+	latest, all := map[string]Version{v.ID: v}, map[string][]Version{v.ID: {v}}
+	why := ""
+	ctx := withPageMemo(context.WithValue(context.Background(), commitsUnreadKey{}, &why))
+	pageVersions(ctx, all)
+	if d := rt.detail(ctx, "m", latest, all, []Commit{}); len(d.HandedIn) != 1 {
+		t.Fatalf("handed in: %+v", d.HandedIn)
+	}
+	var line string
+	if err := pool.QueryRow(context.Background(), `SELECT line FROM agentrt.ledger_delivery WHERE item_id = 'l/I5'`).Scan(&line); err != nil || line != "l" {
+		t.Fatalf("recorded line %q: %v", line, err)
+	}
+}

@@ -938,7 +938,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
-			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Superseded: v.Superseded, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request, More: v.More}, commits)
+			iv.State = rt.state(ctx, Entry{ID: v.ID, Line: v.Line, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Superseded: v.Superseded, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request, More: v.More}, commits)
 			d.HandedIn = append(d.HandedIn, iv)
 			continue
 		}
