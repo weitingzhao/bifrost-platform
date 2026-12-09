@@ -346,6 +346,7 @@ function tools(c: Ctx): Block {
   const called = order.filter(n => (calls.get(n) ?? 0) > 0)
   const idle = order.filter(n => (calls.get(n) ?? 0) === 0)
   const unused = idle.length
+  const gone = catalog ? called.filter(n => !desc.has(n)) : []
   const out = called.map(n => {
     const k = calls.get(n) ?? 0
     const by = [...(byHarness.get(n) ?? new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]).map(([h]) => h).join(', ')
@@ -373,7 +374,9 @@ function tools(c: Ctx): Block {
     out.push([{ text: `${idle.length} not called${was}`, sub: idle.join(', '), span: 4 }])
   }
   const notes = [
-    `${unused} of ${names.size} tools were not called in the window: the last row names them.`,
+    `${unused} of ${catalog ? catalog.length : names.size} tools were not called in the window: the last row names them.`,
+    // A tool called and since taken out, or another server's, is a row but not one of the catalog's.
+    ...(gone.length ? [`Called, and not in the catalog: ${gone.join(', ')}.`] : []),
     lastRows ? 'Last call: to the minute, Chicago time (mcp_tool_last_called).' : `Last call: ${NOT_MEASURED_TEXT} — ${MISSING.lastCall}.`,
     measuredIn(sizeRows) ? '"read": every answer\'s bytes in the window together, what agents paid to read that tool (mcp_tool_response_bytes).' : `Bytes read: ${NOT_MEASURED_TEXT} — ${sizeRows?.find(r => r.note)?.note ?? MISSING.answerSize}.`,
     measuredIn(timeRows) ? '"median": half the calls took less (mcp_tool_duration_p50); a long-poll tool has none.' : `Time per call: ${NOT_MEASURED_TEXT} — ${timeRows?.find(r => r.note)?.note ?? MISSING.callTime}.`,

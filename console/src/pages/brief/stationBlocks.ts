@@ -603,7 +603,7 @@ function kindCard(b: Block & { id: KindCardId }, spec: BriefSpec, c: StationCtx)
     const idleN = idle ? Number(idle[0]!.text.split(' ')[0]) || 0 : 0
     return one({
       main: { value: String(sumCol(named, 1)), unit: 'MCP calls' },
-      say: `${named.length} of ${named.length + idleN} tools called; most: ${named.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
+      say: `${named.length} tools called, ${idleN} not; most: ${named.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
       exceptions: idle ? [{ key: 'idle', text: `${idleN} tools not called`, aside: '', title: idle[0]!.sub ?? '', href }] : [],
     })
   }

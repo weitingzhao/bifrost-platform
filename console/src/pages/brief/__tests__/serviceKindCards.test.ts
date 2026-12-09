@@ -17,7 +17,7 @@ describe('services kind cards', () => {
   })
   it('tools: calls, and the tools nobody called as one exception', () => {
     const c = serviceCard(blk('services-tools', ['Tool', 'Calls', 'Before', 'Failed'], [[t('get_brief'), t('9'), t('–'), t('0%')], [t('whoami'), t('3'), t('–'), t('0%')], [{ text: '2 not called', sub: 'a, b', span: 4 }]]), spec, src)!
-    expect([c.main.value, c.say, c.exceptions.map(e => e.text)]).toEqual(['12', '2 of 4 tools called; most: get_brief 9 · whoami 3', ['2 tools not called']])
+    expect([c.main.value, c.say, c.exceptions.map(e => e.text)]).toEqual(['12', '2 tools called, 2 not; most: get_brief 9 · whoami 3', ['2 tools not called']])
   })
   it('a block that read nothing is unmeasured, never 0', () => {
     const c = serviceCard(blk('services-users', ['Harness'], [], { empty: 'calls not read: 502' }), spec, src)!
