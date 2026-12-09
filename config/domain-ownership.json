@@ -1542,6 +1542,7 @@
     },
     {
       "id": "audit",
+      "about": "验收：做完的活对着完成标准核一次，写结论和没达到的原因。",
       "name": "Audit",
       "tier": 3,
       "source": "domains/12-audit/charter.md",
@@ -1575,6 +1576,7 @@
     },
     {
       "id": "owner",
+      "about": "Owner：方向和最后的决定；不设席位。",
       "name": "Owner",
       "tier": 0,
       "source": "decision 2026-12-01 (Owner, relayed by the legislation domain): the control surface of CORE-1's six classes, held by the Owner in person; no agent seat",
