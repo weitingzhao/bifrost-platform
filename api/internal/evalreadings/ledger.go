@@ -215,6 +215,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	out = append(out, s.lawLandingReadings(w)...)
 	t.mark("lawLandingReadings")
 	out = append(out, s.mapCheckReadings(w)...)
+	out = append(out, s.mapScoreReadings(w)...)
 	t.mark("mapCheckReadings")
 	out = append(out, s.serverBypassReadings(w)...)
 	t.mark("serverBypassReadings")

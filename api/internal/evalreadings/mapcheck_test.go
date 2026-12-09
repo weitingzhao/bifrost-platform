@@ -50,3 +50,34 @@ func TestMapCheckReadings(t *testing.T) {
 		t.Errorf("no map status: %+v", rs)
 	}
 }
+
+// Origin: 2026-12-09, m_01M9E97QA22CY41T75CXYEFMD2: the map line's standards bind map_off_map and
+// map_unreviewed. Nothing to review is 0; no file at all, or a day kept before the scores, is not.
+func TestMapScoreReadings(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC), 1) // 12-10 06:00Z .. 12-11 06:00Z
+	for _, c := range []struct {
+		score          string
+		off, unreviewd *float64
+	}{
+		{`,"score":{"on_map":{"good":90,"of":100},"reviewed":{"good":7,"of":10}}`, count(10), count(3)},
+		{`,"score":{"on_map":{"good":100,"of":100},"reviewed":{"good":0,"of":0}}`, count(0), count(0)},
+		{`,"score":{"on_map":{"good":0,"of":0},"reviewed":null}`, nil, nil},
+		{``, nil, nil},
+	} {
+		src := ledgerSource{mapStatus: func() ([]byte, error) {
+			return []byte(`{"daily":[{"date":"2026-12-10","at":"2026-12-10T23:50:00Z"` + c.score + `}]}`), nil
+		}}
+		for i, want := range []*float64{c.off, c.unreviewd} {
+			r := src.mapScoreReadings(w)[i]
+			if (want == nil) != (r.Status == StatusUnmeasured) || want != nil && (r.Status != StatusOK || *r.Value != *want) {
+				t.Errorf("%s: %+v", c.score, r)
+			}
+		}
+		if rs := src.mapScoreReadings(ClosedWindow(time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC), 1)); rs[0].Value != nil {
+			t.Errorf("a point after the window: %+v", rs[0])
+		}
+	}
+	if rs := (ledgerSource{}).mapScoreReadings(w); rs[0].Status != StatusUnmeasured {
+		t.Errorf("no map status: %+v", rs)
+	}
+}

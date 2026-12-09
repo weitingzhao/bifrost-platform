@@ -250,7 +250,7 @@ func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Windo
 		for _, r := range installs {
 			installByName[r.Name] = r
 		}
-		for _, name := range append([]string{"ci_unit_install_p50_seconds", "ci_unit_shared_tree_hit_ratio", "ci_unit_install_errors", "ci_run_p50_seconds", "delivery_success_ratio", "owner_actions", "owner_wait_p50_seconds", "prod_deploys", "main_to_prod_p50_seconds", "stg_deploys", "main_to_stg_p50_seconds", "main_advances", "ready_to_main_p50_seconds", "ready_queue_length", "ready_queue_oldest_seconds", "agent_actions", "action_rollback_declared_ratio", "ci_failures", "wall_blocks", "prod_wait_minutes", "guard_blocks", "checkup_coverage", "law_scan_debt", "law_scan_origin", "law_scan_label", "law_scan_clause_refs", "law_scan_words", "law_scan_owner_law", "law_scan_ui_skill_ungenerated", "law_scan_ui_api_direct", "law_scan_ui_api_imports", "law_scan_ui_layer_inverted", "law_scan_ui_layer_unset", "law_scan_ui_layer_order", "law_scan_ui_hardcoded_ids", "law_scan_ui_block_lacks", "law_scan_ui_block_asks_guessed", "law_scan_ui_block_standard", "law_scan_ui_widgets_outside", "law_scan_ui_trade_widgets", "law_scan_ui_routes_no_block", "law_scan_ui_events_unseen", "law_scan_ui_events_off_register", "law_scan_ui_readings_no_block", "law_scan_ui_routes_no_tool", "law_scan_ui_blocks_no_summary", "law_scan_ui_skills_dangling", "law_scan_ui_code_copied", "law_scan_ui_api_copied", "law_scan_ui_page_logic", "law_scan_ui_ledger_counts", "ask_answer_p50_seconds", "ask_answer_max_seconds", "ask_open_over_4h", "domain_edge_letters", "domain_edge_work_orders", "domain_edge_controller_letters", "domain_edge_open_asks", "domain_edge_open_ask_oldest_seconds", "ui_stable_moves", "ui_stable_blocks", "ui_stable_lag_p50_seconds", "land_run_p50_seconds", "land_outcomes", "land_reruns", "land_trailers_added", "line_ci_success_ratio", "line_owner_asks", "line_owner_wait_p50_seconds", "line_owner_daily_cards", "owner_thread_messages", "review_age_days", "line_rollbacks", "line_guard_blocks", "guard_hints", "progress_reply_no_brief_ratio", "ci_reply_no_brief_ratio", "ci_reask_15m", "guard_hint_adoption_ratio", "ledger_wait_cycles", "ledger_waits_unowned", "audit_conclusions", "ledger_shipped_verifying", "ledger_verify_overdue", "maturity_level", "buffer_verify_overdue", "buffer_backlog_items", "buffer_backlog_wait_p50_hours", "buffer_backlog_wait_max_hours", "capability_misses", "law_blocks", "law_wait_minutes", "law_wait_minutes_total", "wall_tier_mismatch", "probe_hits", "probe_misses", "line_out_of_domain", "line_out_of_domain_test_doc", "line_out_of_domain_commits", "line_out_of_domain_shared", "line_out_of_domain_unknown_commits", "line_unknown_share", "law_landing_ratio", "law_landing_eta_days", "law_landings_added", "law_landing_by_domain", "server_assembly_bypass", "post_release_fixes", "post_release_rework", "lane_commits", "lane_last_commit_age_days", "plan_nodes_done", "plan_steps", "plan_step_stuck_days", "plan_round_progress", "plan_round_eta_days"}, mapCheckNames()...) {
+		for _, name := range append([]string{"ci_unit_install_p50_seconds", "ci_unit_shared_tree_hit_ratio", "ci_unit_install_errors", "ci_run_p50_seconds", "delivery_success_ratio", "owner_actions", "owner_wait_p50_seconds", "prod_deploys", "main_to_prod_p50_seconds", "stg_deploys", "main_to_stg_p50_seconds", "main_advances", "ready_to_main_p50_seconds", "ready_queue_length", "ready_queue_oldest_seconds", "agent_actions", "action_rollback_declared_ratio", "ci_failures", "wall_blocks", "prod_wait_minutes", "guard_blocks", "checkup_coverage", "law_scan_debt", "law_scan_origin", "law_scan_label", "law_scan_clause_refs", "law_scan_words", "law_scan_owner_law", "law_scan_ui_skill_ungenerated", "law_scan_ui_api_direct", "law_scan_ui_api_imports", "law_scan_ui_layer_inverted", "law_scan_ui_layer_unset", "law_scan_ui_layer_order", "law_scan_ui_hardcoded_ids", "law_scan_ui_block_lacks", "law_scan_ui_block_asks_guessed", "law_scan_ui_block_standard", "law_scan_ui_widgets_outside", "law_scan_ui_trade_widgets", "law_scan_ui_routes_no_block", "law_scan_ui_events_unseen", "law_scan_ui_events_off_register", "law_scan_ui_readings_no_block", "law_scan_ui_routes_no_tool", "law_scan_ui_blocks_no_summary", "law_scan_ui_skills_dangling", "law_scan_ui_code_copied", "law_scan_ui_api_copied", "law_scan_ui_page_logic", "law_scan_ui_ledger_counts", "ask_answer_p50_seconds", "ask_answer_max_seconds", "ask_open_over_4h", "domain_edge_letters", "domain_edge_work_orders", "domain_edge_controller_letters", "domain_edge_open_asks", "domain_edge_open_ask_oldest_seconds", "ui_stable_moves", "ui_stable_blocks", "ui_stable_lag_p50_seconds", "land_run_p50_seconds", "land_outcomes", "land_reruns", "land_trailers_added", "line_ci_success_ratio", "line_owner_asks", "line_owner_wait_p50_seconds", "line_owner_daily_cards", "owner_thread_messages", "review_age_days", "line_rollbacks", "line_guard_blocks", "guard_hints", "progress_reply_no_brief_ratio", "ci_reply_no_brief_ratio", "ci_reask_15m", "guard_hint_adoption_ratio", "ledger_wait_cycles", "ledger_waits_unowned", "audit_conclusions", "ledger_shipped_verifying", "ledger_verify_overdue", "maturity_level", "buffer_verify_overdue", "buffer_backlog_items", "buffer_backlog_wait_p50_hours", "buffer_backlog_wait_max_hours", "capability_misses", "law_blocks", "law_wait_minutes", "law_wait_minutes_total", "wall_tier_mismatch", "probe_hits", "probe_misses", "line_out_of_domain", "line_out_of_domain_test_doc", "line_out_of_domain_commits", "line_out_of_domain_shared", "line_out_of_domain_unknown_commits", "line_unknown_share", "law_landing_ratio", "law_landing_eta_days", "law_landings_added", "law_landing_by_domain", "server_assembly_bypass", "post_release_fixes", "post_release_rework", "lane_commits", "lane_last_commit_age_days", "plan_nodes_done", "plan_steps", "plan_step_stuck_days", "plan_round_progress", "plan_round_eta_days", "map_off_map", "map_unreviewed"}, mapCheckNames()...) {
 			r := Reading{Name: name, Window: w}
 			if install, ok := installByName[name]; ok {
 				r = install
@@ -273,7 +273,7 @@ func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Windo
 // the handler's 15 seconds (2026-11-20: eight subqueries over 7 days each).
 func promGroups(ctx context.Context, prom Prom, w Window) []Reading {
 	groups := []func(context.Context, Prom, Window) []Reading{
-		promReadings, promGapReadings, coverageByNamespaceReadings, catalogDomainReadings, ciQueueReadings, busEventReadings, busOutageReadings, alertActivationReadings, mcpToolReadings, skillCallReadings, viewReadings,
+		promReadings, promGapReadings, coverageByNamespaceReadings, catalogDomainReadings, ciQueueReadings, busEventReadings, busOutageReadings, alertActivationReadings, mcpToolReadings, skillCallReadings, viewReadings, computeReadings,
 	}
 	res := make([][]Reading, len(groups))
 	var wg sync.WaitGroup
@@ -373,53 +373,82 @@ func ciQueueRuns(span int, at int64) string {
 	return fmt.Sprintf(`max by (prefix, run) (label_replace(label_replace(%s, "run", "$1", "pod", "((ci-[a-z]+|land)-[a-z0-9]{5}).*"), "prefix", "$1", "pod", "(ci-[a-z]+|land)-.*"))`, wait)
 }
 
-// ciQueueReadings: the median of the runs' queues by run prefix (ci-platform,
-// ci-infra, land, ...). The wait a landing spends behind the one before it is
-// inside its steps and not counted. Prometheus keeps 10 days.
+// ciQueueReadings: the median and the 90th percentile of the runs' queues by
+// run prefix (ci-platform, ci-infra, land, ...). The wait a landing spends
+// behind the one before it is inside its steps and not counted. Prometheus
+// keeps 10 days.
 func ciQueueReadings(ctx context.Context, prom Prom, w Window) []Reading {
-	const name = "ci_queue_p50_seconds"
-	d := def("Prometheus kube-state-metrics kube_pod_start_time - kube_pod_created, namespace cicd, pods of ci-* and land-* runs",
-		"median over the window's runs of (the longest pod creation-to-start wait of the run), by run prefix, and over every run (run_prefix=all)")
-	d.Version = QueueDefinitionVersion
+	base := func(name, stat string) Reading {
+		d := def("Prometheus kube-state-metrics kube_pod_start_time - kube_pod_created, namespace cicd, pods of ci-* and land-* runs",
+			stat+" over the window's runs of (the longest pod creation-to-start wait of the run), by run prefix, and over every run (run_prefix=all)")
+		d.Version = QueueDefinitionVersion
+		return Reading{Name: name, Unit: "seconds", Window: w, Definition: d}
+	}
+	p50, p90 := base("ci_queue_p50_seconds", "median"), base("ci_queue_p90_seconds", "90th percentile")
+	none := func(note string) []Reading {
+		p50.Note, p90.Note = note, note
+		return []Reading{finish(p50, true), finish(p90, true)}
+	}
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: notePromUnreachable}, true)}
+		return none(notePromUnreachable)
 	}
 	if outsideRetention(w) {
-		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, true)}
+		return none("Prometheus keeps 10 days")
 	}
 	// One query per day of the window, run side by side: a day is about 12,700
 	// CI pods and answers in about a second, seven days at once passed the
 	// client's 10 seconds (PROD, 2026-12-06). A run whose pods fall in two days
-	// is kept once, at its longest wait. The median and the count per prefix are
-	// taken here; median interpolates as Prometheus' quantile does.
+	// is kept once, at its longest wait. The quantiles and the count per prefix
+	// are taken here; they interpolate as Prometheus' quantile does.
 	runs, err := ciQueueSlices(ctx, prom, w)
 	if err != nil {
-		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus query failed: " + err.Error()}, true)}
+		return none("Prometheus query failed: " + err.Error())
 	}
 	waits := map[string][]float64{}
+	var all []float64
 	for k, v := range runs {
 		waits[k.prefix] = append(waits[k.prefix], v)
+		all = append(all, v)
+	}
+	if len(all) == 0 {
+		return none("no CI pod in the window")
 	}
 	prefixes := make([]string, 0, len(waits))
 	for p := range waits {
 		prefixes = append(prefixes, p)
 	}
 	sort.Strings(prefixes)
+	prefixes = append([]string{AllPipelines}, prefixes...)
+	waits[AllPipelines] = all
 	var out []Reading
-	if len(prefixes) > 0 {
-		var all []float64
+	for _, q := range []struct {
+		base Reading
+		at   float64
+	}{{p50, 0.5}, {p90, 0.9}} {
 		for _, p := range prefixes {
-			all = append(all, waits[p]...)
+			r := q.base
+			r.Labels = map[string]string{"run_prefix": p}
+			r.Value, r.Samples = percentile(waits[p], q.at), len(waits[p])
+			out = append(out, finish(r, true))
 		}
-		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"run_prefix": AllPipelines}, Value: median(all), Unit: "seconds", Samples: len(all), Window: w, Definition: d}, true))
-	}
-	for _, p := range prefixes {
-		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"run_prefix": p}, Value: median(waits[p]), Unit: "seconds", Samples: len(waits[p]), Window: w, Definition: d}, true))
-	}
-	if len(out) == 0 {
-		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "no CI pod in the window"}, true)}
 	}
 	return out
+}
+
+// percentile is percentile_cont(q): linear between the two values around it.
+func percentile(xs []float64, q float64) *float64 {
+	if len(xs) == 0 {
+		return nil
+	}
+	s := append([]float64(nil), xs...)
+	sort.Float64s(s)
+	at := q * float64(len(s)-1)
+	i := int(at)
+	v := s[i]
+	if i+1 < len(s) {
+		v += (s[i+1] - s[i]) * (at - float64(i))
+	}
+	return &v
 }
 
 type queueRun struct{ prefix, run string }

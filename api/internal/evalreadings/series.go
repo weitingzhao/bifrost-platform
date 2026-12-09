@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -53,7 +54,10 @@ func Series(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, win Wind
 
 // seriesProm are the Prometheus readings a series reads per day.
 var seriesProm = map[string]func(context.Context, Prom, Window) []Reading{
-	"ci_queue_p50_seconds": ciQueueReadings,
+	"ci_queue_p50_seconds": func(ctx context.Context, prom Prom, w Window) []Reading {
+		rs := ciQueueReadings(ctx, prom, w)
+		return slices.DeleteFunc(rs, func(r Reading) bool { return r.Name != "ci_queue_p50_seconds" })
+	},
 }
 
 // notSeriesNote is the reason a Prometheus reading is unmeasured in a series.

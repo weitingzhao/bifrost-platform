@@ -172,8 +172,11 @@ func TestCIQueueFromPods(t *testing.T) {
 		return append(out, Sample{Labels: map[string]string{}, Value: 113}), nil
 	}
 	rs := ciQueueReadings(context.Background(), prom, w)
-	if len(rs) != 3 {
+	if len(rs) != 6 {
 		t.Fatalf("readings: %+v", rs)
+	}
+	if r := rs[4]; r.Name != "ci_queue_p90_seconds" || r.Labels["run_prefix"] != "ci-platform" || r.Status != StatusOK || *r.Value != 9 {
+		t.Fatalf("ci-platform p90: %+v", r)
 	}
 	// 2026-12-05, the Design line: the brief had no total row and a page may not
 	// sum rows itself (LAW-8). run_prefix=all is the median over every run, first.
