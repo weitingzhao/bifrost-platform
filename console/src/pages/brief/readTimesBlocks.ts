@@ -107,6 +107,7 @@ function cardOf(ts: ReadTime[] | null, reason: string | null): CardSummary {
     ...base,
     main: { value: String(slow.length), unit: slow.length === 1 ? 'slow read' : 'slow reads', ...(slow.length ? { tone: 'waiting' as const } : {}) },
     say: slow.length ? `p90 ${SLOW_S} s or more, of ${ts.length} engine reads; slowest ${slow[0]!.read} ${secs(slow[0]!.p90)}` : `all ${ts.length} engine reads under ${SLOW_S} s at p90`,
+    gauge: { good: ts.length - slow.length, of: ts.length, what: `engine reads answer within ${SLOW_S} s`, was: null },
     state: slow.length ? 'watch' : 'clear',
     exceptions,
     size: slow.length ? 'm' : 's',

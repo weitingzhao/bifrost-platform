@@ -5,6 +5,8 @@
  * own reads; the page only lays the cards out (card standard, plan-page-story step 3).
  */
 
+import { BLOCK_GOAL } from '../blockRegistry'
+
 /** The six state words, the only colours a card uses (card standard 4). */
 export const CARD_STATES = ['you', 'idle', 'waiting', 'doing', 'todo', 'done'] as const
 export type CardState = (typeof CARD_STATES)[number]
@@ -77,18 +79,17 @@ export const sideText = (s: CardSide) => (typeof s === 'string' ? s : s.text)
  *  it was before it last changed. The card's number is the share (gaugeMain), its colour the grade's. was null: the
  *  system keeps no earlier value, and the card says so. */
 export type CardGauge = { good: number; of: number; /** What was counted ("tests passed"). */ what: string; was?: { good: number; of: number; since: string } | null }
-/** A share of fewer than five says nothing: it is written as a count, with no word. */
-export const isGraded = (g: Pick<CardGauge, 'of'>) => g.of >= 5
+export const isGraded = (g: Pick<CardGauge, 'of'>) => g.of > 0
 /** One rule for every card, so a word means the same on all of them. */
-export const GRADE_RULE = 'Healthy from 95%, Fair from 80%, Poor below'
+export const GRADE_RULE = 'green at 100%, yellow from 80%, red below'
 export function gradeOf(g: Pick<CardGauge, 'good' | 'of'>): { word: 'Healthy' | 'Fair' | 'Poor'; key: CardState } {
   const s = g.of ? g.good / g.of : 1
-  return s >= 0.95 ? { word: 'Healthy', key: 'done' } : s >= 0.8 ? { word: 'Fair', key: 'idle' } : { word: 'Poor', key: 'you' }
+  return s >= 1 ? { word: 'Healthy', key: 'done' } : s >= 0.8 ? { word: 'Fair', key: 'idle' } : { word: 'Poor', key: 'you' }
 }
 /** The share in words; never 100% while something is still short. */
 export function shareText(g: Pick<CardGauge, 'good' | 'of'>): string {
   const p = g.of ? (g.good / g.of) * 100 : 100
-  return p > 99 && p < 100 ? `${Math.min(99.9, Math.floor(p * 10) / 10)}%` : `${Math.round(p)}%`
+  return `${p < 100 ? Math.min(99, Math.round(p)) : 100}%`
 }
 /** Where it came from: up or down from what it was. */
 export function movedText(g: CardGauge): { text: string; dir: 'up' | 'down' | 'none' } | null {
@@ -99,7 +100,15 @@ export function movedText(g: CardGauge): { text: string; dir: 'up' | 'down' | 'n
   const from = g.was.of !== g.of && shareText(g.was) === shareText(g) ? `${g.was.good} of ${g.was.of} → ${g.good} of ${g.of}` : g.was.of === g.of ? `${g.was.good} → ${g.good}` : `${shareText(g.was)} → ${shareText(g)}`
   return { text: `${from} since ${g.was.since}`, dir: up ? 'up' : 'down' }
 }
-export const gaugeMain = (g: Pick<CardGauge, 'good' | 'of'>): CardSummary['main'] => (isGraded(g) ? { value: shareText(g), unit: '', tone: gradeOf(g).key, grade: gradeOf(g).word } : { value: `${g.good} / ${g.of}`, unit: '' })
+/** Now over the goal. */
+export const fracText = (g: Pick<CardGauge, 'good' | 'of'>) => `${g.good} / ${g.of}`
+/** How much nearer the goal than before (+) or further (-), in places; null when nothing was kept. */
+export function movedBy(g: CardGauge): { text: string; dir: 'up' | 'down' | 'none'; title: string } | null {
+  if (!g.was) return null
+  const n = g.was.of - g.was.good - (g.of - g.good)
+  return { text: n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0', dir: n > 0 ? 'up' : n < 0 ? 'down' : 'none', title: movedText(g)!.text }
+}
+export const gaugeMain = (g: Pick<CardGauge, 'good' | 'of'>): CardSummary['main'] => ({ value: shareText(g), unit: '', tone: gradeOf(g).key, grade: gradeOf(g).word })
 
 export type CardSummary = {
   /** The registered block id (plan-items). */
@@ -184,7 +193,7 @@ export function sizeOf(c: CardSummary): CardSize {
 export function cardText(c: CardSummary): string {
   // Still reading: the page draws the place and says so; an empty number with a state would read as a verdict (5j).
   if (c.reading?.length) return `${c.name} · still reading (${c.reading.join(', ')})`
-  const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.gauge ? `${isGraded(c.gauge) ? ` ${gradeOf(c.gauge).word}` : ''} · ${c.gauge.good} of ${c.gauge.of} ${c.gauge.what}${movedText(c.gauge) ? ` (${movedText(c.gauge)!.text})` : ''}` : ''}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
+  const head = `${c.name} [${c.scope}] ${c.gauge ? `${shareText(c.gauge)} · ${fracText(c.gauge)} ${c.gauge.what}${BLOCK_GOAL.has(c.id) ? ` · goal: ${BLOCK_GOAL.get(c.id)}` : ''}${movedBy(c.gauge) ? ` (${movedBy(c.gauge)!.text}: ${movedBy(c.gauge)!.title})` : ''}` : `${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}`}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
   // The lines the page draws beside the number carry numbers too (the CI conclusion's median main → PROD).
   const side = c.side?.length ? `\n  ${c.side.map(sideText).join(' · ')}` : ''
   // A legend of states (legendTone) is numbers too: the sides of a conclusion and how each stands.

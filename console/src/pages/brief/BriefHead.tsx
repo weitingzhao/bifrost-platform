@@ -4,6 +4,7 @@ import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveB
 import type { BriefHeadOf } from './useBriefHead'
 import type { SeatCard } from '@/api/seatCard'
 import type { CardSummary } from './cards/cardTypes'
+import { fracText, gradeOf, isGraded, shareText } from './cards/cardTypes'
 import { agoText, leftText, useNow } from './ticker'
 import { Eye, FileText, House, LayoutGrid, NotebookPen, RotateCw, Square } from 'lucide-react'
 import { UI_BLOCKS } from './blockRegistry'
@@ -30,7 +31,7 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, of, summary, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text }: {
+export function BriefHead({ title, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text }: {
   title: string
   /** The window said whole, on the short form's hover. */
   windowFull?: string | null
@@ -45,6 +46,8 @@ export function BriefHead({ title, of, summary, scope, jumps, window, windowFull
   of: BriefHeadOf
   /** A summary page's widgets in one line (Owner 12-06): each card's number in its colour, a click away from the card. */
   summary?: CardSummary[] | null
+  /** The page draws that line itself, in one frame with its goal (SummaryGoalView). */
+  stripBelow?: boolean
   scope?: ReactNode
   jumps?: HeadJump[]
   /** The time window the page's blocks read (days=), said only when one of them reads it. */
@@ -110,7 +113,7 @@ export function BriefHead({ title, of, summary, scope, jumps, window, windowFull
       </div>
       {/* A board's range (rounds, order, goals) on its own row under who and what, so the head is not one crowded line. */}
       {seat && scope ? <div className="brief-head-scope" data-testid="brief-head-scope">{scope}</div> : null}
-      {summary?.length ? <SummaryStrip cards={summary} picked={picked ?? null} onPick={onPick} /> : null}
+      {summary?.length && !stripBelow ? <SummaryStrip cards={summary} picked={picked ?? null} onPick={onPick} /> : null}
       {/* A board's summary strip names every widget and each widget carries its own ask, so no Ask row (Owner 12-06). */}
       {asks?.length && !summary?.length ? (
         <p className="brief-asks" data-testid="brief-asks" data-open={asksOpen ? '' : undefined} title="How to ask an agent for each block on this page (block registry)">
@@ -213,7 +216,7 @@ function SeatBadge({ seat, card }: { seat: HeadSeat; card: SeatCard | null }) {
 const ASK_OF = new Map(UI_BLOCKS.filter(b => b.ask.length).map(b => [b.id, b.ask]))
 
 /** The parts a tile draws as its small bar: the card's key (legend) or its bar's parts, empty parts left out. */
-const tileParts = (c: CardSummary) => (c.legend ?? (c.chart && (c.chart.kind === 'segments' || c.chart.kind === 'columns') ? c.chart.parts : []) ?? []).filter(p => p.value > 0)
+const tileParts = (c: CardSummary) => c.gauge ? [{ key: isGraded(c.gauge) ? gradeOf(c.gauge).key : 'grey-2' as const, label: c.gauge.what, value: c.gauge.good }, { key: 'todo' as const, label: 'to go', value: c.gauge.of - c.gauge.good }].filter(p => p.value > 0) : (c.legend ?? (c.chart && (c.chart.kind === 'segments' || c.chart.kind === 'columns') ? c.chart.parts : []) ?? []).filter(p => p.value > 0)
 
 export function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; picked: string | null; onPick?: (id: string | null) => void }) {
   // Owner 12-07: each widget a small tile of its own (name, number, a small bar of its parts), not words in a frame; a
@@ -227,14 +230,14 @@ export function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; 
       <div ref={nav} className="brief-summary" data-testid="brief-summary" role="tablist" aria-label="Widgets on this page" {...(picked ? { 'data-picked': '' } : {})}>
         {cards.map(c => {
           // A line's own words are not a state: no tone, drawn dashed (ui-design m_01M97GNTKG).
-          const tone = c.source === 'line' ? undefined : c.main.tone ?? (c.state === 'watch' ? 'you' : c.state === 'unmeasured' ? undefined : 'done')
+          const tone = c.source === 'line' ? undefined : c.gauge ? gradeOf(c.gauge).key : c.main.tone ?? (c.state === 'watch' ? 'you' : c.state === 'unmeasured' ? undefined : 'done')
           const on = picked === c.id
           const parts = tileParts(c)
           const total = parts.reduce((n, p) => n + p.value, 0)
           return (
             <button key={c.id} type="button" role="tab" aria-selected={on} className="brief-tile" {...(c.source === 'line' ? { 'data-line': '' } : {})} onClick={() => onPick?.(on ? null : c.id)} title={`${c.name}: ${c.say}${ASK_OF.get(c.id) ? `\nAsk: ${ASK_OF.get(c.id)!.join(' · ')}` : ''}`}>
               <span className="brief-tile-nm">{c.tab ?? c.name}</span>
-              <span className="brief-tile-main"><b data-tone={tone}>{c.main.value}</b>{c.main.unit ? <span className="brief-tile-u">{c.main.unit.replace(/^of /, '/ ')}</span> : null}</span>
+              <span className="brief-tile-main"><b data-tone={tone}>{c.gauge ? shareText(c.gauge) : c.main.value}</b>{c.gauge ? <span className="brief-tile-u">{fracText(c.gauge)}</span> : c.main.unit ? <span className="brief-tile-u">{c.main.unit.replace(/^of /, '/ ')}</span> : null}</span>
               {total ? (
                 <span className="brief-tile-bar" aria-hidden="true">{parts.map(p => <i key={p.label} data-s={p.key} style={{ flexGrow: p.value }} />)}</span>
               ) : null}

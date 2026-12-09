@@ -3,7 +3,8 @@ import { briefCards } from './briefCards'
 import { type BriefSpec, parseBriefHash } from './briefSpec'
 import { type PlatformGet, readBriefSources } from './briefText'
 import { UI_PRESETS } from './blockRegistry'
-import { type TileCard, conclusionAddress, conclusionOf, lobbyGroups, lobbyText } from './lobby'
+import { type TileCard, conclusionAddress, conclusionOf, lobbyGroups, lobbyText, presetAddress } from './lobby'
+import { type GoalRead, goalOf, goalPresets, goalTile, lobbyGoal } from './lobbyGoal'
 
 /*
  * A lobby tile's conclusion card, worked out by the brief's own builder from the reads its address lists, the same way
@@ -27,7 +28,17 @@ export function tileCardOf(spec: BriefSpec, sources: TileSources): TileCard {
 /** The lobby's text face, every tile's card read now from the platform (get_brief with #brief and nothing else). */
 export async function lobbyTextFromPlatform(line: string | null, get: PlatformGet): Promise<string> {
   const cards = new Map<string, TileCard>()
-  await Promise.all(UI_PRESETS.filter(p => conclusionOf(p)).map(async p => {
+  const goals = new Map<string, GoalRead>()
+  await Promise.all([...goalPresets().map(async p => {
+    const spec = parseBriefHash(presetAddress(p, line))
+    try {
+      const { sources } = await readBriefSources(spec, get)
+      const { tasks: _tasks, prodRecords: _prod, ...rest } = sources
+      goals.set(p.id, goalOf(p, spec, rest))
+    } catch (e) {
+      goals.set(p.id, { kind: 'unread', why: e instanceof Error ? e.message : String(e) })
+    }
+  }), ...UI_PRESETS.filter(p => conclusionOf(p) && !p.goal).map(async p => {
     const spec = parseBriefHash(conclusionAddress(p, line)!)
     try {
       const { sources } = await readBriefSources(spec, get)
@@ -36,6 +47,7 @@ export async function lobbyTextFromPlatform(line: string | null, get: PlatformGe
     } catch (e) {
       cards.set(p.id, { kind: 'unread', why: e instanceof Error ? e.message : String(e) })
     }
-  }))
-  return lobbyText(lobbyGroups(cards, line))
+  })])
+  for (const p of goalPresets()) cards.set(p.id, goalTile(p, goals.get(p.id)))
+  return lobbyText(lobbyGroups(cards, line), lobbyGoal(goals, line))
 }

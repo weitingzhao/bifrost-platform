@@ -1,6 +1,7 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, GRADE_RULE, gradeOf, isGraded, movedText, shareText, sideText, sizeOf } from './cardTypes'
+import { BLOCK_GOAL } from '../blockRegistry'
+import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, fracText, GRADE_RULE, gradeOf, isGraded, movedBy, shareText, sideText, sizeOf } from './cardTypes'
 import { type Columns, type LayoutItem, type Place, columnsAt, familyOf, layout } from './cardLayout'
 import type { Arrangement } from '../arrangement'
 import { StillReading } from './StillReading'
@@ -161,26 +162,31 @@ const CHIP_CLASS: Record<'success' | 'danger' | 'warning' | 'neutral', string> =
   success: 'bg-success/15 text-success', danger: 'bg-danger/15 text-danger', warning: 'bg-warning/15 text-warning', neutral: 'bg-muted text-muted-foreground',
 }
 
-/** How well it stands, in one look: the share with its word, the bar to 100% with a mark where it was, and the move. */
+/** How well it stands, in one look: the share, then now over the goal, the bar to 100% with a mark where it was, and the
+ *  goal in words after them (BRIEF-SPEC 5q: the number first, on every card the same). */
 function GaugeFace({ c, g }: { c: CardSummary; g: NonNullable<CardSummary['gauge']> }) {
   const grade = isGraded(g) ? gradeOf(g) : null
-  const moved = movedText(g)
+  const moved = movedBy(g)
+  const goal = BLOCK_GOAL.get(c.id)
+  const whole = `${g.good} of ${g.of} ${g.what}${moved ? `, ${moved.title}` : ''}. ${GRADE_RULE}.`
   return (
     <div className="card-gauge" data-s={grade?.key ?? 'grey-2'}>
       <a className="card-big" href={c.href} data-state={c.state} {...(grade ? { 'data-tone': grade.key } : {})}>
-        {c.main.value}{grade ? <small className="card-grade" title={GRADE_RULE}>{grade.word}</small> : null}
+        {shareText(g)}<small className="card-frac">{fracText(g)}</small>
       </a>
-      <div className="card-gauge-bar" role="img" aria-label={`${g.good} of ${g.of}${grade ? `, ${shareText(g)}, ${grade.word}` : ''}`} title={`${g.good} of ${g.of} ${g.what}${moved ? `, ${moved.text}` : ''}.${grade ? ` ${GRADE_RULE}.` : ''}`}>
+      <div className="card-gauge-bar" role="img" aria-label={`${g.good} of ${g.of}, ${shareText(g)}`} title={whole}>
         <i style={{ width: `${g.of ? (g.good / g.of) * 100 : 100}%` }} />
         {g.was ? <u style={{ left: `${g.was.of ? (g.was.good / g.was.of) * 100 : 0}%` }} /> : null}
       </div>
-      <p className="card-gauge-line">{grade ? `${g.good} of ${g.of} ` : ''}{g.what}{moved && moved.dir !== 'none' ? <em data-dir={moved.dir}>{moved.dir === 'up' ? '▲ ' : '▼ '}{moved.text}</em> : null}{c.main.aside ? <span className="card-gauge-aside">{c.main.aside}</span> : null}</p>
+      <p className="card-gauge-line" title={whole}>{goal ?? g.what}{moved && moved.dir !== 'none' ? <em data-dir={moved.dir} title={moved.title}>{moved.text}</em> : null}{c.main.aside ? <span className="card-gauge-aside">{c.main.aside}</span> : null}</p>
     </div>
   )
 }
 
 function Big({ c }: { c: CardSummary }) {
   if (c.gauge) return <GaugeFace c={c} g={c.gauge} />
+  // A conclusion under its page's opening keeps its table alone: the opening says the number (summaryGoal.ts).
+  if (!c.main.value) return null
   return (
     <a className="card-big" href={c.href} data-state={c.state} {...(c.main.tone ? { 'data-tone': c.main.tone } : {})}>
       {c.main.value}{c.main.unit ? <small>{c.main.unit}{c.main.pct ? <> · <b className="card-pct">{c.main.pct}</b></> : null}</small> : null}{c.main.aside ? <small className="card-big-aside">{c.main.aside}</small> : null}

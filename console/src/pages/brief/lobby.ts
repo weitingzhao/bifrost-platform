@@ -1,4 +1,5 @@
 import { PRESET_GROUPS, type PresetGroup, type RegisteredBlock, type RegisteredPreset, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
+import { type SummaryGoal, summaryGoalText } from './summaryGoal'
 import { CARD_STATE_WORD, type CardState, type CardSummary } from './cards/cardTypes'
 
 /*
@@ -81,7 +82,7 @@ export function lobbyGroups(cards: ReadonlyMap<string, TileCard>, line: string |
     const tiles = presets.filter(p => p.group === group).map(p => {
       const conclusion = conclusionOf(p)
       const n = conclusionsOf(p).length
-      const card: TileCard = conclusion ? cards.get(p.id) ?? { kind: 'reading' } : n ? { kind: 'gathers', n } : { kind: 'none' }
+      const card: TileCard = conclusion || p.goal ? cards.get(p.id) ?? { kind: 'reading' } : n ? { kind: 'gathers', n } : { kind: 'none' }
       return { preset: p, href: presetAddress(p, line), conclusion, card, ...lightOf(card) }
     }).sort((a, b) => rank(a) - rank(b) || a.preset.name.localeCompare(b.preset.name))
     return { group, ...GROUP_WORDS[group], tiles, you: tiles.filter(t => t.light === 'you').length }
@@ -102,9 +103,9 @@ export function tileText(t: LobbyTile): string {
 }
 
 /** The lobby's text face: the same groups, tiles and order as the page. */
-export function lobbyText(groups: readonly LobbyGroup[], head = 'Summaries · every summary page, by group'): string {
+export function lobbyText(groups: readonly LobbyGroup[], goal: SummaryGoal | null = null, head = 'Summaries · every summary page, by group'): string {
   const totals = lobbyTotals(groups)
-  const out = [head, `Totals: ${totals.map(t => `${t.tiles.length} ${t.word}`).join(' · ')}`]
+  const out = [head, ...(goal ? ['', summaryGoalText(goal), ''] : []), `Totals: ${totals.map(t => `${t.tiles.length} ${t.word}`).join(' · ')}`]
   for (const g of groups) {
     out.push('', `## ${g.title} (${g.tiles.length}${g.you ? ` · ${g.you} ${CARD_STATE_WORD.you}` : ''})`, g.about)
     if (!g.tiles.length) out.push(g.empty)

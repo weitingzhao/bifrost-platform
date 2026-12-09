@@ -15,8 +15,9 @@ import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, not
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { blockModule } from './blockModule'
+import { wasOf } from './sdkDays'
 import { scanPlacesPath, type ScanPlacesOne } from './scanPlaces'
-import { CLAUSE_LIST, STANDARD_READING } from './sdkBook'
+import { checkOf, CLAUSE_LIST, readCheck, STANDARD_READING } from './sdkBook'
 
 export const ALIGNMENT_BLOCKS = defineBlocks('sdk-alignment')
 export type AlignmentId = (typeof ALIGNMENT_BLOCKS)[number]
@@ -85,6 +86,7 @@ function build(_id: AlignmentId, spec: BriefSpec, src: BriefSources): Block {
     ...cardBase,
     main: { value: String(total), unit: total === 1 ? 'miss' : 'misses', ...(Number.isFinite(of) && of > 0 && !line ? { pct: `${Math.round((1 - r.value / of) * 100)}% kept` } : {}), tone: total ? 'idle' : 'done' },
     say: total ? `${blocksMissing} block${blocksMissing === 1 ? '' : 's'} ${line ? 'of this line ' : ''}miss part of the widget standard${trend}` : `every block ${line ? 'of this line ' : ''}keeps the whole widget standard${trend}`,
+    ...(Number.isFinite(of) && of > 0 && !line ? { gauge: { good: of - r.value, of, what: 'checks of the widget standard kept', was: wasOf(src, [readCheck(checkOf(ALIGNMENT_READING)!, [r])]) } } : {}),
     state: total ? 'watch' : 'clear',
     exceptions,
     ...(placesWhy ? { notMeasured: [placesWhy] } : {}),

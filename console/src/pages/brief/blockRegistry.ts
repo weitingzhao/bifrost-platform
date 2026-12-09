@@ -48,7 +48,10 @@ export type RegisteredBlock = {
 export type WidgetFamily = 'S' | 'M' | 'L' | 'XL'
 export const WIDGET_FAMILIES: readonly WidgetFamily[] = ['S', 'M', 'L', 'XL']
 
-export type BlockSummary = { main: string; say: string; state: string; exceptions: string; reads: string[]; chart: string; size: 'hero' | 'list' | 'm' | 's' }
+export type BlockSummary = { main: string; say: string; state: string; exceptions: string; reads: string[]; chart: string; size: 'hero' | 'list' | 'm' | 's'; /** What the block is to reach, in one sentence a person can judge (BRIEF-SPEC 5q); its card's gauge says how far it is. Absent: the block only shows, and its summary names it as having no goal. */ goal?: string; /** The block whose count this one's is already part of (another cut of the same places): the summary names it and does not count it twice. */ counted_in?: string; }
+
+/** Each block's goal in words, where it has one (BRIEF-SPEC 5q). */
+export const BLOCK_GOAL: ReadonlyMap<string, string> = new Map((REGISTRY.blocks as { id: string; summary?: { goal?: string } }[]).flatMap(b => (b.summary?.goal ? [[b.id, b.summary.goal] as const] : [])))
 
 /** The lobby's groups, in the order it draws them (Brief spec S6, 3a). */
 export const PRESET_GROUPS = ['whole', 'domain', 'interface', 'cross'] as const
@@ -58,7 +61,7 @@ export type RegisteredProduct = { id: string; name: string; answers: string; ask
 
 /** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
  *  agent may put its own run together the same way with b=<block>@s,…. */
-export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** Its group in the lobby (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S'; /** Its default groups (BRIEF-SPEC 5i, 5k): each a place holding some of its blocks, drawn L or XL under its title; the page opens grouped, and a user's own arrangement replaces it. */ groups?: { title: string; size: 'L' | 'XL'; blocks: string[] }[] }
+export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** What its theme is to reach, one sentence (BRIEF-SPEC 5q): the page opens with it and with how far its blocks are. */ goal?: string; /** Its group in the lobby (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S'; /** Its default groups (BRIEF-SPEC 5i, 5k): each a place holding some of its blocks, drawn L or XL under its title; the page opens grouped, and a user's own arrangement replaces it. */ groups?: { title: string; size: 'L' | 'XL'; blocks: string[] }[] }
 
 /** What an agent is given to reach a page and answer with it, kept with the page so its use and its gaps are read in one
  *  place: the skills that send an agent here, the MCP tools that fetch it, the hooks that point at it, and the hint kinds

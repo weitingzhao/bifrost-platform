@@ -619,6 +619,7 @@ a.brief-as:hover { text-decoration: underline; }
 .brief-tile-bar i[data-s=you] { background: var(--state-you); } .brief-tile-bar i[data-s=idle] { background: var(--state-idle); }
 .brief-tile-bar i[data-s=waiting] { background: var(--state-waiting); } .brief-tile-bar i[data-s=doing] { background: var(--state-doing); }
 .brief-tile-bar i[data-s=done] { background: var(--state-done); }
+.brief-tile-bar i[data-s=grey-2] { background: color-mix(in srgb, var(--foreground) 55%, transparent); }
 /* All: a small switch beside the tiles, on while every widget shows. */
 .brief-all { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted-foreground); cursor: pointer; user-select: none; }
 .brief-all input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -798,3 +799,46 @@ a.brief-kind-up:hover { text-decoration: underline; }
 .lobby-new { border-style: dashed; }
 .lobby-new-row { display: flex; gap: 6px; margin-top: auto; }
 .lobby-new-row input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; border: 1px solid var(--table-rule); background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; }
+
+/* A summary's opening (BRIEF-SPEC 5q): the number first, then the goal in words; a row per widget in the same order. */
+.summary-goal { container: summary-goal / inline-size; display: grid; gap: 12px; padding: 18px 20px; margin: 0 0 12px; background: var(--card); border: 1px solid var(--card-border, transparent); border-radius: var(--card-radius, 18px); font-variant-numeric: tabular-nums; }
+.summary-goal-top { margin: 0; display: flex; align-items: center; gap: 24px; }
+.summary-goal-top dd { margin: 0; }
+.summary-goal-top dt { font-size: 12px; color: var(--muted-foreground); margin-bottom: 2px; }
+.summary-goal-n { display: flex; align-items: baseline; gap: 14px; white-space: nowrap; }
+.summary-goal-n dd { font-size: 52px; line-height: 1; font-weight: 650; }
+.summary-goal-n dd[data-none] { font-size: 30px; }
+.summary-goal-n dd.summary-goal-frac { font-size: 24px; font-weight: 500; }
+.summary-goal-words { flex: 1 1 0; min-width: 0; padding-left: 24px; border-left: 1px solid var(--table-rule); }
+.summary-goal-words dd { font-size: 16px; line-height: 1.35; max-width: 60ch; }
+.summary-goal-side { text-align: right; }
+.summary-goal-side dd { font-size: 22px; line-height: 1.2; font-weight: 650; }
+.summary-goal [data-none] { color: var(--muted-foreground); font-weight: 400; }
+.summary-goal [data-tone=done], .summary-goal [data-dir=up] { color: var(--state-done); } .summary-goal [data-tone=idle] { color: var(--state-idle); } .summary-goal [data-tone=you], .summary-goal [data-dir=down] { color: var(--state-you); }
+.summary-goal-rows { width: 100%; border-collapse: collapse; font-size: 13px; }
+.summary-goal-rows th, .summary-goal-rows td { text-align: left; padding: 6px 16px 6px 0; border-top: 1px solid var(--table-rule); vertical-align: baseline; font-weight: 400; }
+.summary-goal-rows thead th { border-top: 0; font-size: 12px; color: var(--muted-foreground); }
+.summary-goal-rows tbody th { font-weight: 600; white-space: nowrap; } .summary-goal-rows a { color: inherit; text-decoration: none; } .summary-goal-rows a:hover { text-decoration: underline; }
+.summary-goal-pair { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; min-width: 160px; } .summary-goal-now b { min-width: 60px; font-size: 19px; line-height: 1.1; font-weight: 650; }
+.summary-goal-goal { color: var(--muted-foreground); width: 100%; }
+.summary-goal-rows .summary-goal-gap { white-space: nowrap; font-weight: 600; }
+.summary-goal-tail { margin: 0; font-size: 12px; color: var(--muted-foreground); } .summary-goal-tail b { font-weight: 600; color: var(--foreground); margin-right: 6px; }
+/* A page's widget tabs under its total, in the one frame: each fills its part of the row. */
+.summary-goal > .brief-summary-wrap { margin: 0; padding-top: 12px; border-top: 1px solid var(--table-rule); }
+.summary-goal .brief-tile { flex: 1 0 var(--tab-w); }
+.summary-goal-more > summary { font-size: 12px; color: var(--muted-foreground); cursor: pointer; width: max-content; }
+.summary-goal-more > summary:hover { color: var(--foreground); } .summary-goal-more > table { margin-top: 8px; }
+@container summary-goal (max-width: 640px) {
+  .summary-goal-top { flex-wrap: wrap; gap: 10px 18px; }
+  .summary-goal-n dd { font-size: 40px; } .summary-goal-n dd.summary-goal-frac { font-size: 19px; }
+  .summary-goal-n { flex: 1 1 auto; }
+  .summary-goal-words { order: 1; flex: 1 1 100%; padding-left: 0; border-left: 0; } .summary-goal-words dd { font-size: 14px; }
+  .summary-goal-side dd { font-size: 17px; }
+  .summary-goal-rows thead { display: none; }
+  .summary-goal-rows, .summary-goal-rows tbody { display: block; }
+  .summary-goal-rows tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 10px; align-items: baseline; border-top: 1px solid var(--table-rule); padding: 7px 0; }
+  .summary-goal-rows th, .summary-goal-rows td { border-top: 0; padding: 0; width: auto; }
+  .summary-goal-pair { min-width: 0; } .summary-goal-now b { min-width: 48px; } .summary-goal-rows tbody th { white-space: normal; text-align: right; }
+  .summary-goal-goal { grid-column: 1 / -1; grid-row: 2; font-size: 12px; }
+  .summary-goal-moved { display: none; }
+}

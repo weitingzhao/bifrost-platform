@@ -1,8 +1,9 @@
+import { summaryGoal, summaryGoalText } from './summaryGoal'
 import { readLineTasks, tasksOf, tasksPath } from './handedOut'
 import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
 import { COMPUTE_BLOCKS } from './computeBlocks'
-import { type BlockId, type BriefSpec, MAX_DAYS, applyLayout } from './briefSpec'
+import { type BlockId, type BriefSpec, MAX_DAYS, applyLayout, briefHash } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
 import { type HeadServes, headParts, headServes, servesReadings, servesText } from './headParts'
@@ -62,6 +63,8 @@ export type BriefPlan = {
   owner: boolean
   /** The station's page: the tasks to the station, every thread's unread mail, the hook hints. */
   stationTasks: boolean
+  /** The letters handed out on the division (map-division). */
+  divisionTasks: boolean
   stationAsks: boolean
   /** The compute line's conclusion: the compute readings. */
   compute: boolean
@@ -101,6 +104,12 @@ export type BriefPlan = {
   capabilities: boolean
   /** The map's import graph between domains: line-capabilities by domain. */
   capRefs: boolean
+  /** Each domain's size and cohesion: map-division. */
+  capShape: boolean
+  /** The blocks inside a domain (the payload's applications): map-division. */
+  capParts: boolean
+  /** Which sessions changed another domain's files: map-division. */
+  overlap: boolean
   /** The roster's seats: a session named by its line (services-current, services-reach, needs-owner). */
   seats: boolean
   /** The days of lineage commit graph to read (ci-rhythm, ci-merges: one read for both), else null. */
@@ -152,17 +161,23 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     foundationStatus: needs(b, 'foundation-conclusion', 'foundation-walls'),
     foundationAcceptance: needs(b, 'foundation-conclusion'),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
-    lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
+    // The whole (map-whole) reads each line's goal and scorecard from it too.
+    lines: needs(b, 'lines-plan', 'map-whole', 'map-conclusion') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
     // A conclusion asked as a card (preset=plan puts plan-conclusion in cards, not blocks) or a full form reads it too.
     // The SDK's route probes are shown right against the map: routes in the code with no contract (sdkProbes.ts).
-    capabilities: needs(b, 'line-capabilities', 'sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-assembly', 'sdk-layer-code', 'sdk-rules') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
+    capabilities: needs(b, 'line-capabilities', 'map-whole', 'map-division', 'sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-assembly', 'sdk-layer-code', 'sdk-rules') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
     capRefs: needs(b, 'line-capabilities') && (spec.scope ?? spec.line) === 'domains',
+    capParts: needs(b, 'map-division'),
+    overlap: needs(b, 'map-division'),
+    capShape: needs(b, 'map-division', 'map-conclusion'),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
+    divisionTasks: needs(b, 'map-division'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk', 'station-lines'),
     compute: needs(b, ...COMPUTE_BLOCKS),
     map: needs(b, 'map-conclusion'),
+    // The whole reads how much there is of each kind of thing from it.
     mapStatus: needs(b, ...MAP_BLOCKS),
     alignment: needs(b, 'sdk-alignment', 'sdk-conclusion', 'sdk-orders'),
     mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
@@ -246,6 +261,27 @@ function noteSection(n: BriefNote, pageDays: number): string {
   return 'missing' in n ? `## ${noteByline(n)}` : `## ${noteByline(n)}\n${w ? `(${w})\n` : ''}${n.text}\n(${NOTE_CAVEAT})`
 }
 
+/** How much of a summary's widgets an agent reads in one go, in characters (about 12,000 tokens, what a file or one
+ *  raw read of the map costs). Every summary of 12-09 fits; one that grows past it keeps its problems whole. */
+export const AGENT_BUDGET = 40_000
+
+/** The cards' blocks whole for an agent, the ones with something wrong first. Past the budget the rest stay as their
+ *  one line above, each named here with its address and its size: what was not written is always said. */
+export function wholePart(blocks: Block[], spec: Pick<BriefSpec, 'line'>, budget = AGENT_BUDGET): string {
+  const sorted = [...blocks].sort((x, y) => Number(x.card?.state === 'clear') - Number(y.card?.state === 'clear'))
+  const left: string[] = []
+  const texts: string[] = []
+  let used = 0
+  for (const b of sorted) {
+    const text = briefDigest('', [b], Infinity, true, true).replace(/^\n+/, '')
+    // The first is written whatever its size: a page that answers nothing helps nobody.
+    if (texts.length && used + text.length > budget) { left.push(`${b.title} (${Math.ceil(text.length / 1000)}k characters): #brief?b=${b.id}${spec.line ? `&line=${spec.line}` : ''}`); continue }
+    texts.push(text)
+    used += text.length
+  }
+  return [`## Every widget whole (${texts.length}${left.length ? ` of ${blocks.length}` : ''}), the ones to watch first`, texts.join('\n\n'), ...(left.length ? [`\nnot written here, past ${budget / 1000}k characters: ${left.join('; ')}`] : [])].join('\n')
+}
+
 /** The text face's first line, then the blocks. */
 export function briefText(spec: BriefSpec, all: Block[], head: string, denied = false, notes: readonly (BriefNote | null)[] = [], serves: HeadServes | null = null): string {
   const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: sign in on the Console' : '')
@@ -259,11 +295,21 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const read = /^Read [^·]+/.exec(head)?.[0].trim().replace(/^Read/, 'read')
   const windowPart = h.usesDays ? head.replace(/^Read [^·]+ · /, '') : null
   const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
+  const goal = cards ? summaryGoal(spec.preset, cards.cards) : null
+  const goalPart = goal ? `\n\n${summaryGoalText(goal)}` : ''
   const cardPart = cards ? `\n\n## ${[cards.view?.line ?? spec.line, cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`, `${spec.preset ? `preset ${spec.preset}, ` : ''}summary form`].filter(Boolean).join(' · ')}\n${withGroups(cards.cards, spec).join('\n')}` : ''
   // The cards open in place (open=), each its block's table, in the order opened: what the page draws under their rows.
   // Whole: an opened table is the one asked for, not cut at the digest's rows (map line 12-07: domain lights lost 2).
   const opened = (spec.open ?? []).flatMap(id => all.filter(b => b.id === id))
-  const openPart = opened.length ? `\n\n## Opened under the cards\n${briefDigest('', opened, Infinity, spec.rules).replace(/^\n+/, '')}` : ''
+  // whole=1: every card's block, not only the ones an address opened (the Owner, 12-09: an agent has no screen to fit,
+  // so one read holds what a person drills down to). Without it the cards end with how many rows
+  // each one leaves out and the address that reads them: an agent chooses well once it can see what it does not see
+  // (sdk-widget-shell's test, m_01M9E3WD).
+  const drills = cards ? cards.cards.flatMap(c => all.filter(b => b.id === c.id && !b.sections)) : []
+  const whole = spec.whole ? drills : []
+  const left = drills.map(b => ({ title: b.title, n: b.rows.filter(r => !r[0]?.head).length })).filter(x => x.n)
+  const wholeLine = left.length && !spec.whole ? `\nnot shown above: ${left.map(x => `${x.title} ${x.n} row${x.n === 1 ? '' : 's'}`).join(' · ')}\nwhole: all of them in one read: ${briefHash({ ...spec, as: 'text', whole: true })}` : ''
+  const openPart = whole.length ? `\n\n${wholePart(whole, spec)}` : opened.length ? `\n\n## Opened under the cards\n${briefDigest('', opened, Infinity, spec.rules).replace(/^\n+/, '')}` : ''
   const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group, spec.order), view.scope?.where ?? 'Whole line')}` : ''
   // The head's Ask row (10-cockpit/I39): each block and how to ask for it, from the block registry.
   const askLine = h.asks.length ? `\nask: ${h.asks.map(a => `${a.name} — ${a.ask.join(' · ')}`).join('; ')}` : ''
@@ -271,7 +317,7 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   // Where the answer sits and the addresses up, down and across (whereText), the page head's levels in words.
   const where = whereText(spec, cards?.cards.map(c => c.id) ?? [])
   const whereLine = where ? `\n${where}` : ''
-  const top = `${line1}${extra}${whereLine}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${openPart}${fullPart}`
+  const top = `${line1}${extra}${whereLine}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${goalPart}${cardPart}${wholeLine}${openPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks, DIGEST_ROWS, spec.rules) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]

@@ -6,13 +6,15 @@ import {
 } from '@bifrost/ui'
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
+import { cardsUnderOpening, summaryGoal, tilesUnderOpening } from './summaryGoal'
+import { SummaryGoalView } from './SummaryGoalView'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
 import { ProposalBar } from './ProposalBar'
 import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './summaryProposal'
 import { arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
 import { useBriefPages } from './useBriefPages'
-import { BriefHead } from './BriefHead'
+import { BriefHead, SummaryStrip } from './BriefHead'
 import { UI_PRESETS } from './blockRegistry'
 import { headParts, headServes } from './headParts'
 import { StillReading } from './cards/StillReading'
@@ -457,6 +459,11 @@ export function BriefPage() {
   const nowOnly = nowAsked.length ? new Set(nowAsked) : null
   // Cards that open in place (open=, Foundation 地图's design 12-07): the block's own table under the card's row, from
   // the reads the page already made for the card; the address keeps which are open.
+  // The summary's opening (BRIEF-SPEC 5q): what its goal is and how far its widgets are, above the widgets.
+  const goal = planCardsValue ? summaryGoal(spec.preset, planCardsValue.cards) : null
+  // The opening is the page's conclusion: its card would say the same judgement a second time (one with a table stays).
+  const cardsValue = goal && planCardsValue && !picked ? { ...planCardsValue, cards: cardsUnderOpening(planCardsValue.cards) } : planCardsValue
+  const strip = tiled && planCardsValue ? (goal ? tilesUnderOpening(planCardsValue.cards) : planCardsValue.cards) : null
   const canOpen = opensInPlace(spec)
   const setOpen = (open: CardId[]) => { window.location.hash = briefHash({ ...spec, open }) }
   const opening: CardOpening | null = canOpen && built ? {
@@ -482,7 +489,8 @@ export function BriefPage() {
           written={head?.written ?? null}
           tags={alone ? undefined : head?.tags}
           notes={headNotes}
-          summary={tiled && planCardsValue ? planCardsValue.cards : null}
+          summary={strip}
+          stripBelow={goal != null}
           asks={alone ? undefined : head?.asks}
           every={plan.tasks ? LIVE_REFRESH_MS : null}
           picked={picked}
@@ -491,9 +499,10 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
+      {goal ? <SummaryGoalView s={goal} alone={picked != null} tabs={strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
-      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
+      {cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />

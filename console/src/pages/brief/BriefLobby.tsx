@@ -8,8 +8,10 @@ import { parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
 import { useBriefSources } from './useBriefSources'
 import { CARD_STATE_WORD } from './cards/cardTypes'
-import { type Bucket, GATHERS_SAY, askLobby, lobbyText, type LobbyTile, type TileCard, conclusionAddress, conclusionOf, filterGroups, lobbyGroups, lobbyTotals, totalCards } from './lobby'
+import { type Bucket, GATHERS_SAY, askLobby, lobbyText, type LobbyTile, type TileCard, conclusionAddress, conclusionOf, filterGroups, lobbyGroups, lobbyTotals, presetAddress, totalCards } from './lobby'
 import { tileCardOf } from './lobbyRead'
+import { type GoalRead, goalOf, goalPresets, goalTile, lobbyGoal } from './lobbyGoal'
+import { SummaryGoalView } from './SummaryGoalView'
 import './brief.css'
 
 /*
@@ -54,6 +56,28 @@ function TileReader({ preset, line, onCard }: { preset: RegisteredPreset; line: 
   const key = keyOf(card)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says the card; the card object is new every render
   useEffect(() => { onCard(preset.id, card) }, [preset.id, key, onCard])
+  return null
+}
+
+/** One summary's opening (BRIEF-SPEC 5q), read the way its page reads it. Draws nothing. */
+function GoalReader({ preset, line, onGoal }: { preset: RegisteredPreset; line: string | null; onGoal: (id: string, g: GoalRead) => void }) {
+  const address = presetAddress(preset, line)
+  const spec = useMemo(() => parseBriefHash(address), [address])
+  const plan = useMemo(() => briefPlan(spec), [spec])
+  const reads = useBriefSources(spec, plan)
+  const ev = reads.sources.evaluation
+  let goal: GoalRead = { kind: 'reading' }
+  // Until every read answers, its count would be short of the page's.
+  if (!reads.waiting && !reads.pending.size && ev !== undefined) {
+    try {
+      goal = goalOf(preset, spec, { ...reads.sources, evaluation: ev })
+    } catch (e) {
+      goal = { kind: 'unread', why: e instanceof Error ? e.message : String(e) }
+    }
+  }
+  const key = JSON.stringify(goal)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says the opening; the object is new every render
+  useEffect(() => { onGoal(preset.id, goal) }, [preset.id, key, onGoal])
   return null
 }
 
@@ -120,21 +144,27 @@ export function BriefLobby() {
   const user = useBriefPages()
   const [cards, setCards] = useState<ReadonlyMap<string, TileCard>>(new Map())
   const onCard = useCallback((id: string, c: TileCard) => setCards(m => new Map(m).set(id, c)), [])
-  const all = lobbyGroups(cards, line)
+  const [goals, setGoals] = useState<ReadonlyMap<string, GoalRead>>(new Map())
+  const onGoal = useCallback((id: string, g: GoalRead) => setGoals(m => new Map(m).set(id, g)), [])
+  const withGoal = goalPresets()
+  const opening = lobbyGoal(goals, line)
+  const goalReaders = withGoal.map(p => <GoalReader key={`goal|${p.id}|${line ?? ''}`} preset={p} line={line} onGoal={onGoal} />)
+  const all = lobbyGroups(new Map([...cards, ...withGoal.map(p => [p.id, goalTile(p, goals.get(p.id))] as const)]), line)
   // The totals at the top, drawn as a summary's strip (Owner 12-08): a tile picks its bucket alone, All shows every one.
   const totals = lobbyTotals(all)
   const [picked, setPicked] = useState<string | null>(null)
   const bucket = picked && totals.some(t => `lobby-${t.bucket}` === picked) ? (picked.slice('lobby-'.length) as Bucket) : null
   const groups = filterGroups(all, bucket)
-  const readers = UI_PRESETS.filter(p => conclusionOf(p))
-  const reading = readers.some(p => (cards.get(p.id)?.kind ?? 'reading') === 'reading')
+  const readers = UI_PRESETS.filter(p => conclusionOf(p) && !p.goal)
+  const reading = readers.some(p => (cards.get(p.id)?.kind ?? 'reading') === 'reading') || withGoal.some(p => (goals.get(p.id)?.kind ?? 'reading') === 'reading')
   // The agent's face (W5): the same groups, tiles and totals as text, once every tile has read.
   if (text)
     return (
       <main className="brief" data-testid="brief-lobby-text">
+        {goalReaders}
         {readers.map(p => <TileReader key={`${p.id}|${line ?? ''}`} preset={p} line={line} onCard={onCard} />)}
         <p className="brief-as-head" data-testid="brief-as-head"><span className="brief-as-switch" role="group" aria-label="View"><a className="brief-as" href={lobbyHref(line, false)} title="The same view drawn for a person">Page</a><span className="brief-as" aria-current="page">Agent view</span></span><span>what get_brief gives with neither b nor preset</span></p>
-        <pre className="brief-text" data-testid="brief-text">{reading ? 'reading the system…' : lobbyText(all)}</pre>
+        <pre className="brief-text" data-testid="brief-text">{reading ? 'reading the system…' : lobbyText(all, opening)}</pre>
       </main>
     )
   return (
@@ -151,6 +181,8 @@ export function BriefLobby() {
         onPick={setPicked}
       />
       <AskBox line={line} />
+      {goalReaders}
+      {opening && !bucket ? <SummaryGoalView s={opening} /> : null}
       {bucket ? null : <OwnSummaries user={user} />}
       {readers.map(p => <TileReader key={`${p.id}|${line ?? ''}`} preset={p} line={line} onCard={onCard} />)}
       {groups.map(g => (
