@@ -5277,6 +5277,21 @@
         "owner-said",
         "law-issues"
       ]
+    },
+    {
+      "id": "approvals",
+      "name": "Approvals",
+      "answers": "Who waits on whom, which walls turned work into cards, what the cards asked came to, and how far the capability ladder is, one card per block",
+      "url": "#brief?preset=approvals&line=5-approvals",
+      "owner": "approvals",
+      "line": "5-approvals",
+      "group": "interface",
+      "blocks": [
+        "approvals-waits",
+        "approvals-wall-cards",
+        "approvals-readings",
+        "north-star"
+      ]
     }
   ]
 }
