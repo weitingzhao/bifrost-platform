@@ -3963,6 +3963,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Issues' destination",
+      "tab": "Issues",
       "own_card": true,
       "answers": "Whether each of the Owner's open issues has somewhere to go: those with no destination, who acts on the rest, and which came back after their law",
       "ask": [
