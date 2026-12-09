@@ -87,6 +87,9 @@ describe('ci-rhythm', () => {
     expect(ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW).rows[2][1]).toMatchObject({ text: '–' })
     expect(ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW, RELEASES).lead).toBe('Worse than before: all repos PROD releases 4→3')
     expect(CI_RELEASES_SOURCE.path).toContain('stg_deploys%2Cprod_deploys')
+    // PROD 2026-12-09: 30 days of it took 11 s cold; only the default week is read, and another window draws no days.
+    expect(CI_RELEASES_SOURCE.path).toContain('days=7')
+    expect(ciRhythmModel(LINEAGE, 14, NOW, RELEASES).byDay.every(d => d.prod == null)).toBe(true)
   })
 
   // 2026-12-06, 8-5-ci-brief task m_01M97D44 (ci-rhythm/ci-merges): the worse line names the longer median; the window

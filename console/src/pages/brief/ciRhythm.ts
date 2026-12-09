@@ -104,8 +104,10 @@ const inSpan = (t: number, s: Span) => t >= s.from && t < s.to
 /** The releases reading of each environment: what reached it, in all and by day. */
 const DEPLOYS = { stg: 'stg_deploys', prod: 'prod_deploys' } as const
 
-/** The releases by day. A source's path is fixed, so it reads the most days a window can have here; the model takes its own. */
-const SERIES_PARAMS = { series: 'day', days: String(LINEAGE_MAX_DAYS), name: Object.values(DEPLOYS).join(',') }
+/** The releases by day, for the default window (a source's path is fixed); another window draws no days. Each day costs
+ *  the platform a look back over 30 days: 30 days of it took 11 s cold on PROD, 2026-12-09. */
+export const BY_DAY_OF = 7
+const SERIES_PARAMS = { series: 'day', days: String(BY_DAY_OF), name: Object.values(DEPLOYS).join(',') }
 export const CI_RELEASES_SOURCE = blockSource<Evaluation>({
   name: 'ci-releases', label: 'releases per day', path: `/api/v1/readings/evaluation?${new URLSearchParams(SERIES_PARAMS)}`,
   engine: { group: 'bus', name: 'evaluation', params: SERIES_PARAMS },
@@ -181,7 +183,7 @@ export function ciRhythmModel(data: LineageResponse, days: number, now: number, 
     now: countsOf(graphs, cur, { stg: all('stg')?.value ?? null, prod: all('prod')?.value ?? null }),
     before: beforeMeasured ? countsOf(graphs, prev, { stg: all('stg')?.prev ?? null, prod: all('prod')?.prev ?? null }) : null,
   }
-  const onDay = (env: 'stg' | 'prod', day: string) => (releases.byDay?.ok
+  const onDay = (env: 'stg' | 'prod', day: string) => (w === BY_DAY_OF && releases.byDay?.ok
     ? rowsOf(releases.byDay.data, DEPLOYS[env]).find(r => r.window && CT_KEY.format(new Date(ms(r.window.from))) === day)?.value ?? null : null)
   const byDay: RhythmDay[] = []
   for (let t = cur.from; t < to + 6 * HOUR; t += 6 * HOUR) {
@@ -250,7 +252,7 @@ export function ciRhythmBlock(read: Read<LineageResponse> | undefined, spec: Pic
   const m = ciRhythmModel(read.data, spec.days, now, releaseReads)
   const worse = rhythmWorse(m)
   const notes = [
-    `By day (CT, STG/PROD): ${m.byDay.map(d => `${d.label} ${d.stg ?? '–'}/${d.prod ?? '–'}`).join(', ')}.`,
+    ...(m.days === BY_DAY_OF ? [`By day (CT, STG/PROD): ${m.byDay.map(d => `${d.label} ${d.stg ?? '–'}/${d.prod ?? '–'}`).join(', ')}.`] : [`By day: drawn for the default ${BY_DAY_OF} days only.`]),
     'Releases: per repository, the release runs that deployed (deploys true) a main commit of it the run before had not; the total and the days are the readings stg_deploys and prod_deploys (successful deploys).',
     'Commit main→PROD p50: per repository, per commit, from a commit\'s time on main to the first PROD release built from it or a newer main commit. A commit\'s time is its commit time on main; bifrost-land rebases, so it is about when it landed.',
     'Not on PROD, to yesterday: commits of the window (it ends at today 00:00 CT) no PROD release carried by the time of the read; today\'s are in Stuck in delivery; – for a repository with no PROD release recorded (it reaches PROD by an infra pin or Argo), left out of the total.',

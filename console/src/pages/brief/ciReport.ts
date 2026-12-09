@@ -7,7 +7,7 @@ import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
 import { CARD_STATES, type CardChart, type CardException, type CardState, type CardSummary } from './cards/cardTypes'
 import { CI_LINE, type CiGlance, type FixedStep, type WorseStep, before, ciGlance, fixedSteps, span } from './ciGlance'
-import { CI_RELEASES_SOURCE, CI_REPORT_BLOCKS, CI_REPORT_READINGS, type CiReportBlockId, type ReleaseReads, ciMergesModel, ciReportBlock, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
+import { BY_DAY_OF, CI_RELEASES_SOURCE, CI_REPORT_BLOCKS, CI_REPORT_READINGS, type CiReportBlockId, type ReleaseReads, ciMergesModel, ciReportBlock, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
 import { behindOf, waitText } from './reachBlock'
@@ -132,7 +132,7 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
       main: { value: num(m.total.now.prod), unit: 'PROD releases', aside: `${num(m.total.now.stg)} STG` },
       // One sentence: against the window before; the days with none are the exceptions (CI line m_01M97E4F point 3).
       say: before && before.prod != null && before.stg != null ? `the window before: PROD ${count(before.prod)}, STG ${count(before.stg)}` : 'the window before: not measured',
-      state: m.total.now.prod == null ? 'unmeasured' : gaps.length ? 'watch' : 'clear', chart: chart('prod'), second: { name: 'STG', aside: `${num(m.total.now.stg)} releases`, chart: chart('stg'), legend: [] },
+      state: m.total.now.prod == null ? 'unmeasured' : gaps.length ? 'watch' : 'clear', chart: m.days === BY_DAY_OF ? chart('prod') : null, ...(m.days === BY_DAY_OF ? { second: { name: 'STG', aside: `${num(m.total.now.stg)} releases`, chart: chart('stg'), legend: [] } } : {}),
       exceptions: gaps.slice(-3).reverse().map(d => ({ key: 'idle', text: `${d.label}: no PROD release`, aside: `STG ${d.stg ?? '–'}`, href: '#brief?b=ci-rhythm' })),
       href: '#brief?b=ci-rhythm',
     })
