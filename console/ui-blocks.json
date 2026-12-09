@@ -157,7 +157,8 @@
         "sdk-layer-reads",
         "sdk-layer-blocks",
         "sdk-layer-assembly",
-        "sdk-rules"
+        "sdk-rules",
+        "agent-runners"
       ]
     },
     {
@@ -4018,6 +4019,40 @@
           "/api/v1/readings/evaluation?name=law_scan_ui_layer_unset",
           "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated"
         ]
+      }
+    },
+    {
+      "id": "agent-runners",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Agent runners",
+      "answers": "Are the operator-plane runners that fix nodes up, which one is primary, and do they run the same version",
+      "ask": [
+        "执行口在不在",
+        "operator-plane 活着吗"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=agent-runners",
+      "owner": "compute",
+      "line": "6-compute",
+      "reads": [
+        "/api/v1/agent/bridge"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "runners that answer ok, of all listed (2/2)",
+        "say": "all answer ok and which one is primary, or how many are not ok",
+        "state": "watch when a runner does not say ok or none is listed, clear otherwise; unmeasured when the source is not read or answers an error",
+        "exceptions": "the runners that are not ok, with what they say, at most 3",
+        "reads": [
+          "/api/v1/agent/bridge"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     }
   ],
