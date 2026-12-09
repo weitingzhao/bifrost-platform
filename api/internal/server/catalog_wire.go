@@ -555,20 +555,11 @@ func (s *Server) mountCatalog(r chi.Router) {
 		return s.agentThreads.Titles(ctx)
 	}
 	workforce.Sessions = func(ctx context.Context) (map[string][]catalog.SessionRef, error) {
-		if s.agentThreads == nil {
+		read := s.catalogStatusInputs().Sessions
+		if read == nil {
 			return nil, errors.New("the thread list is not wired")
 		}
-		got, err := s.agentThreads.Sessions(ctx)
-		if err != nil {
-			return nil, err
-		}
-		out := make(map[string][]catalog.SessionRef, len(got))
-		for k, ss := range got {
-			for _, x := range ss {
-				out[k] = append(out[k], catalog.SessionRef{Vendor: x.Vendor, Thread: x.Thread, LastBeat: x.LastBeat.UTC()})
-			}
-		}
-		return out, nil
+		return read(ctx)
 	}
 	// The committers are the sessions in the lineage's commits of the last
 	// 14 days, the same read the signs take their last commit from; a
@@ -716,6 +707,19 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 	}
 	if s.agentThreads != nil {
 		in.HarnessSkills = func(context.Context) ([]string, bool) { return s.agentThreads.ReportedSkills("claude") }
+		in.Sessions = func(ctx context.Context) (map[string][]catalog.SessionRef, error) {
+			got, err := s.agentThreads.Sessions(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out := make(map[string][]catalog.SessionRef, len(got))
+			for k, ss := range got {
+				for _, x := range ss {
+					out[k] = append(out[k], catalog.NewSessionRef(x.Vendor, x.Thread, x.Host, x.HarnessVersion, x.SpawnedFrom, x.LastBeat))
+				}
+			}
+			return out, nil
+		}
 	}
 	if s.agentRuntime != nil {
 		in.EventTypes = func(ctx context.Context) (map[string]int, bool) {

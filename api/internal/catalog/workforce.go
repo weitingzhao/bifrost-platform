@@ -133,6 +133,10 @@ type SessionRef struct {
 	Vendor   string    `json:"vendor"`
 	Thread   string    `json:"thread"`
 	LastBeat time.Time `json:"last_beat"`
+	Host     string    `json:"host,omitempty"`
+	Version  string    `json:"harness_version,omitempty"`
+	// spawnedFrom is the thread that started it.
+	spawnedFrom string
 }
 
 // Member is one seat as the workforce read shows it.

@@ -48,9 +48,11 @@ type ClassCheck struct {
 	Naming []string `json:"naming,omitempty"`
 	// Tiers counts the live repositories of each registry tier (class
 	// repository only).
-	Tiers    map[string]int `json:"tiers,omitempty"`
-	Measured bool           `json:"measured"`
-	Note     string         `json:"note,omitempty"`
+	Tiers map[string]int `json:"tiers,omitempty"`
+	// Running is where the live sessions are (class agent-session only).
+	Running  []RunningOn `json:"running,omitempty"`
+	Measured bool        `json:"measured"`
+	Note     string      `json:"note,omitempty"`
 }
 
 const keptTopology = "topology"

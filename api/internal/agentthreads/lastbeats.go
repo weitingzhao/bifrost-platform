@@ -66,6 +66,11 @@ type Session struct {
 	Vendor   string
 	Thread   string
 	LastBeat time.Time
+	// Host and HarnessVersion are as its beats say; SpawnedFrom is the
+	// desktop thread that started it, "" for none.
+	Host           string
+	HarnessVersion string
+	SpawnedFrom    string
 }
 
 // Sessions is each session key's harness sessions, keyed like LastBeats (the
@@ -87,7 +92,7 @@ func (h *Handler) Sessions(_ context.Context) (map[string][]Session, error) {
 		if k == "" || t.Thread == "" {
 			continue
 		}
-		out[k] = append(out[k], Session{Vendor: t.Vendor, Thread: t.Thread, LastBeat: t.At})
+		out[k] = append(out[k], Session{Vendor: t.Vendor, Thread: t.Thread, LastBeat: t.At, Host: t.Host, HarnessVersion: t.HarnessVersion, SpawnedFrom: t.SpawnedFrom})
 	}
 	for _, ss := range out {
 		sort.Slice(ss, func(i, j int) bool {
