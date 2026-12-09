@@ -19,13 +19,17 @@ const LawScanPlacesVersion = "1"
 
 // LawScanPlace is one place a law scanner found: where it is, what it breaks
 // (target), which domain the map gives the path (owner; "unknown" when no row
-// covers it or the map could not be read) and the commit that added the line
-// when the scanner named one.
+// covers it or the map could not be read), the record's ref when it has one
+// (for ui_ scans target is the kind and ref names what lacks it, e.g.
+// "foundation: GET /api/v1/hosts/{host}/desired"; owner, by file, cannot tell
+// routes or events apart when one file lists them all) and the commit that
+// added the line when the scanner named one.
 type LawScanPlace struct {
 	Repo   string `json:"repo"`
 	File   string `json:"file"`
 	Line   int    `json:"line"`
 	Target string `json:"target"`
+	Ref    string `json:"ref,omitempty"`
 	Owner  string `json:"owner"`
 	Commit string `json:"commit,omitempty"`
 }
@@ -56,7 +60,7 @@ type LawScanPlaces struct {
 	Places     []LawScanPlace      `json:"places"`
 }
 
-const lawScanPlacesDefinition = "The places behind law_scan_<scan> for the same window: per repository the latest law.scan.recorded by checked_at (a record naming its span is placed by since), one row per place it listed. Sum of repos[].count equals the reading's value; a record lists at most 2000 places, so repos[].truncated says when places hold fewer than count. target: clause for clause_refs and words, ref for debt, kind for ui_ scans, else ref and then kind. owner: the domains the map's path owner rows give the file (comma-separated), unknown when none covers it."
+const lawScanPlacesDefinition = "The places behind law_scan_<scan> for the same window: per repository the latest law.scan.recorded by checked_at (a record naming its span is placed by since), one row per place it listed. Sum of repos[].count equals the reading's value; a record lists at most 2000 places, so repos[].truncated says when places hold fewer than count. target: clause for clause_refs and words, ref for debt, kind for ui_ scans, else ref and then kind. ref: the record's ref, left out when it has none. owner: the domains the map's path owner rows give the file (comma-separated), unknown when none covers it."
 
 // lawScanTarget is what one place breaks, by scan.
 func lawScanTarget(scan string, rec map[string]any) string {
@@ -112,7 +116,7 @@ func lawScanPlaces(rows []eventlog.Row, scan, repo string, w Window, owner PathO
 			}
 			line, _ := num(rec, "line")
 			p := LawScanPlace{Repo: r, File: str(rec, "file"), Line: line, Target: lawScanTarget(scan, rec),
-				Owner: "unknown", Commit: str(rec, "commit")}
+				Ref: str(rec, "ref"), Owner: "unknown", Commit: str(rec, "commit")}
 			if owner != nil && ownerErr == nil {
 				d, perceived, err := owner(r, p.File)
 				if err != nil {

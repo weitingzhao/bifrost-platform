@@ -76,8 +76,26 @@ func TestLawScanPlacesSameRecordsAsReading(t *testing.T) {
 	if one := lawScanPlaces(rows, "words", "bifrost-trade-infra", w, nil); len(one.Repos) != 1 || len(one.Places) != 1 {
 		t.Fatalf("repo filter %+v", one)
 	}
+	if d := lawScanPlaces(rows, "debt", "", w, owner); d.Places[0].Ref != "TD-1" || got.Places[0].Ref != "" {
+		t.Fatalf("ref %+v / %+v", d.Places[0], got.Places[0])
+	}
 	if none := lawScanPlaces(rows, "ui_api_direct", "", w, owner); none.Status != StatusUnmeasured || len(none.Places) != 0 {
 		t.Fatalf("no record %+v", none)
+	}
+}
+
+// 2026-12-08 m_01M9C31C8Y: ui_ scans keep the kind as target; the SDK page
+// groups gaps by line from ref, which the place carries beside it.
+func TestLawScanPlacesCarryRef(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 6, 12, 0, 0, 0, Zone), 1)
+	rows := []eventlog.Row{{Body: map[string]any{"scan": "ui_routes_no_block", "repo": "bifrost-platform", "checked_at": w.From.Add(time.Hour).UTC().Format(time.RFC3339Nano), "count": float64(2),
+		"records": []any{
+			map[string]any{"file": "config/domain-ownership.json", "line": float64(3), "kind": "route", "ref": "foundation: GET /api/v1/hosts/{host}/desired"},
+			map[string]any{"file": "console/x.ts", "line": float64(1), "kind": "route"},
+		}}}}
+	got := lawScanPlaces(rows, "ui_routes_no_block", "", w, nil)
+	if len(got.Places) != 2 || got.Places[0].Target != "route" || got.Places[0].Ref != "foundation: GET /api/v1/hosts/{host}/desired" || got.Places[1].Ref != "" {
+		t.Fatalf("places %+v", got.Places)
 	}
 }
 
