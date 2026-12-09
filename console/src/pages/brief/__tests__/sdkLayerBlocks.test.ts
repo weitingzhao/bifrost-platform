@@ -66,6 +66,17 @@ describe('the SDK frame: four layers, three questions', () => {
     expect(b.rows.slice(-4).map(r => r[0]!.text)).toEqual(['Sources', 'Reads', 'Blocks', 'Assembly'])
   })
 
+  // 2026-12-08 evening, the Owner on PROD's card: a bare 720 summed lines, imports and blocks. Counts from the old scan
+  // (RULE 1, lines) have no whole: no sum and no share, each said as the old scan's.
+  it('adds nothing up while the counts have no whole, and says which come from the old scan', () => {
+    const old = (name: string, value: number) => ({ ...scan(name, value), labels: { rule: '1' } })
+    const card = sdkLayerBlock('sdk-conclusion', spec, sources([old('api_direct', 395), old('api_imports', 272), scan('layer_unset', 53), ...calls], lists), now).card!
+    expect(card.main).toMatchObject({ value: '–', unit: 'off the design' })
+    expect(card.main.aside).toMatch(/^3 kinds found, none with its total yet: the next daily scan sends each total/)
+    expect(card.chart).toBeNull()
+    expect(card.table!.rows.slice(0, 3).map(r => r.cells[1]!.text)).toEqual(['395 places · old scan, no total', '272 places · old scan, no total', '53 · no total sent'])
+  })
+
   it('before the first scan the gap is not measured, never 0, and says when it reads first', () => {
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!

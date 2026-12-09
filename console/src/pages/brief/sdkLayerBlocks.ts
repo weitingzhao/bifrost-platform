@@ -16,7 +16,7 @@ import type { ScanPlacesOne } from './scanPlaces'
 import type { CardSummary, CardTable, ChartPart } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { driftOf, SDK_RULE_LIST } from './sdkRulesBlock'
-import { type Ladder, dueText, ladderCount, ladderOf, PROBE_META, PROBE_SINCE } from './sdkProbes'
+import { type Ladder, dueText, ladderCount, ladderOf, PROBE_META, PROBE_SINCE, SCAN_RULE } from './sdkProbes'
 import { rowsOf } from './briefCells'
 import {
   type Gauge, type GridCell, type GridLayer, type GridLayerId, type LayerRead, type UseRead, GRID, GRID_READINGS, QUESTIONS,
@@ -86,7 +86,9 @@ const CHECK_EFFORT: Record<string, Effort> = {
 const IN_STANDARD = new Set(['law_scan_ui_block_lacks', 'law_scan_ui_block_asks_guessed', 'law_scan_ui_blocks_no_summary'])
 
 /** One kind: how many places, of how many looked at (null: the scan sent no whole), whose, how hard, how to fix one. */
-export type Kind = { area: string; label: string; what: string; n: number; of: number | null; unit: string; before: number | null; whose: string; effort: Effort; fix: string; href: string }
+/** old: the scan's rule version when it is not main's (SCAN_RULE): its count is in another unit (RULE 1 counted lines),
+ *  so it has no whole and is not added to anything. */
+export type Kind = { area: string; label: string; what: string; n: number; of: number | null; unit: string; before: number | null; whose: string; effort: Effort; fix: string; href: string; old?: string }
 type Area = { id: 'drift' | 'align' | 'cover'; name: string; asks: string; now: number | null; of: number | null; unmeasured: number; kinds: Kind[]; href: string }
 
 const rowOf = (src: BriefSources, reading: string) => (src.evaluation.ok ? rowsOf(src.evaluation.data, reading)[0] : undefined)
@@ -128,8 +130,10 @@ export function gapAreas(ls: LayerRead[], src: BriefSources): Area[] {
   const alignKinds: Kind[] = clauses.length
     ? clauses.map(({ c, ms }) => ({ area: 'To align', label: c, what: CLAUSES[c]!, n: ms.length, of: blocks, unit: 'blocks', before: null, whose: tally(ms.map(m => m.line)), effort: CLAUSE_EFFORT[c] ?? 'quick', fix: CLAUSE_FIX[c] ?? '', href: '#brief?b=sdk-alignment' }))
     : alignNow ? [{ area: 'To align', label: 'misses', what: 'clauses missed', n: alignNow, of: alignOf, unit: 'checks', before: align?.prev ?? null, whose: !ap?.ok ? 'places not read' : 'by line on Standard alignment', effort: 'quick', fix: 'Open Standard alignment by line', href: '#brief?b=sdk-alignment' }] : []
+  const oldOf = (reading: string) => { const r = rowOf(src, reading)?.labels?.rule; return r && r !== SCAN_RULE ? r : undefined }
   const driftKinds: Kind[] = rules.filter(d => d.value != null).map(d => ({
-    area: 'Drift', label: d.rule.short ?? d.rule.id, what: d.rule.rule, n: d.value!, of: ofOf(src, d.rule.reading!), unit: d.rule.unit ?? '', before: rowOf(src, d.rule.reading!)?.prev ?? null,
+    area: 'Drift', label: d.rule.short ?? d.rule.id, what: d.rule.rule, n: d.value!, of: oldOf(d.rule.reading!) ? null : ofOf(src, d.rule.reading!),
+    ...(oldOf(d.rule.reading!) ? { old: oldOf(d.rule.reading!) } : {}), unit: d.rule.unit ?? '', before: rowOf(src, d.rule.reading!)?.prev ?? null,
     whose: d.value ? whoseOfFiles(placesOf(src, d.rule.reading!)) : '', effort: RULE_EFFORT[d.rule.id] ?? 'quick', fix: d.rule.fix ?? '', href: placesHref(d.rule.reading!) }))
   const coverKinds: Kind[] = gauges.filter(g => g.gaps != null).map(g => {
     const by = gapsByLine(g.check, placesOf(src, g.check.reading))
@@ -150,7 +154,7 @@ export function gapAreas(ls: LayerRead[], src: BriefSources): Area[] {
 const pctText = (n: number, of: number | null) => (of ? `${Math.round((n / of) * 1000) / 10}%` : '')
 const move = (now: number, before: number | null) => (before == null || now === before ? '' : now < before ? `${before - now} fewer` : `${now - before} more`)
 /** A kind's count as a part of its whole: "92 of 1003 files · 9.2%". */
-const offText = (k: Kind) => [k.of != null ? `${k.n} of ${k.of}${k.unit ? ` ${k.unit}` : ''}` : `${k.n} · no whole sent`, pctText(k.n, k.of), move(k.n, k.before)].filter(Boolean).join(' · ')
+const offText = (k: Kind) => [k.of != null ? `${k.n} of ${k.of}${k.unit ? ` ${k.unit}` : ''}` : k.old ? `${k.n} places · old scan, no total` : `${k.n} · no total sent`, pctText(k.n, k.of), move(k.n, k.before)].filter(Boolean).join(' · ')
 
 /** The whole at a glance: what keeps the design, then what does not by how hard it is to fix (the bar), over every
  *  kind that sent its whole. */
@@ -241,7 +245,9 @@ function conclusionBlock(src: BriefSources, now: number): Block {
     main: !kinds.length ? { value: '–', unit: 'off the design', aside: `not measured yet · ${due}` }
       : checked ? { value: pctText(off, checked), unit: 'off the design', tone: off ? 'idle' : 'done',
           aside: [`${off} of ${checked} checked · ${checked - off} keep it`, noWhole.length ? `${noWhole.length} kinds sent no whole` : '', notYet.length ? `${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''].filter(Boolean).join(' · ') }
-      : { value: String(kinds.reduce((n, k) => n + k.n, 0)), unit: 'off the design', tone: 'idle', aside: `no kind sent its whole yet (the scan from RULE 2 does)${notYet.length ? ` · ${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''}` },
+      // Counts with no whole are in units that do not add (lines, imports, blocks): no sum, no share, until the scan
+      // sends each kind's whole (scan.py RULE 2).
+      : { value: '–', unit: 'off the design', aside: `${kinds.filter(k => k.n > 0).length} kinds found, none with its total yet: the next daily scan sends each total${notYet.length ? ` · ${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''}` },
     say: areas.map(a => `${a.name} ${a.now == null ? '–' : `${a.now}${a.of ? ` of ${a.of}` : ''}`}`).join(' · ') + (notYet.length ? ` (${due})` : '') + `. ${known.length ? (every ? 'Every layer is connected.' : `${whole.length} of ${ls.length} layers connected.`) : ''}`.trimEnd(),
     state: off === 0 && kinds.length && !notYet.length && !gap.without.length ? 'clear' : 'watch',
     exceptions: [],
