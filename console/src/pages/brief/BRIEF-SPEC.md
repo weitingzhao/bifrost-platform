@@ -219,7 +219,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 | 1 采数 | `law_scan_ui_events_unseen`：事件的 ref 读口没有积木在读 | 54 种里 44 |
 | 2 读口 | `law_scan_ui_routes_no_block`：GET 读口没有积木读 | 183 个里 147 |
 | 2 读口 | `law_scan_ui_readings_no_block`：读数名没有积木读 | 107 个里 80 |
-| 2 读口（旁边） | `law_scan_ui_routes_no_tool`：GET 读口没有 MCP 工具调 | 98 |
+| 2 读口（旁边） | `law_scan_ui_routes_no_tool`：GET 读口 agent 读不到：没有 MCP 工具调，也没有积木读（`get_brief` 能给），又没登记成不用读 | 98（12-09 改数法后 37：是数对了，不是补了工具） |
 | 3 积木 | `law_scan_ui_widgets_outside`、`law_scan_ui_trade_widgets`、`law_scan_ui_block_lacks`；`law_scan_ui_blocks_no_summary`：brief 积木没进任何 summary | 146、51、23、16 |
 | 4 拼装 | `law_scan_ui_skills_dangling`：skill 里的 `b=`、`preset=` 指向不存在的块 | 0 |
 

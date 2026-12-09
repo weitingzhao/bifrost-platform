@@ -56,8 +56,9 @@ sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
                    no registered block reads (sources)
   readings_no_block  evaluation reading names of api/internal/evalreadings/evalreadings.go's list that no block's
                    reads names with ?name= (reads; the map's check names, added at run time, are not in it)
-  routes_no_tool   GET routes of the contracts that no MCP tool of api/internal/mcp/tools.json calls: an agent
-                   reaches that number only by building a request (reads, the sideways edge)
+  routes_no_tool   GET routes of the contracts an agent cannot read: no MCP tool of api/internal/mcp/tools.json
+                   calls it, no block with a text face reads it, and the registry does not say it needs none; an
+                   agent reaches that number only by building a request (reads, the sideways edge)
   blocks_no_summary  blocks of the brief product that no preset (summary) shows, less those saying why (no_summary)
   skills_dangling  b=<id> and preset=<id> in the skills that name no registered block or preset (assembly)
 
@@ -605,15 +606,24 @@ def readings_no_block(evalreadings_path, registry):
     return [(evalreadings_path, at, n) for n in re.findall(r'"([a-z0-9_]+)"', m.group(1)) if n not in named]
 
 
-def routes_no_tool(ownership_path, tools_path):
-    """(path, line, ref) of every GET route of the contracts no MCP tool calls."""
+def needs_no_reader(registry):
+    """The registered routes neither a block nor an agent has to read (routes_no_block, with why). A route a Console
+    page draws whole (page_only) is not one for an agent: a person sees it and an agent does not."""
+    return {route_key(r['route']) for r in registry.get('routes_no_block') or [] if r.get('why') and not r.get('page_only')}
+
+
+def routes_no_tool(ownership_path, tools_path, registry):
+    """(path, line, ref) of every GET route of the contracts an agent cannot read: no MCP tool calls it, no block with
+    a text face reads it (get_brief b=<block> gives that), and the registry does not say nobody asks it."""
     text = read(ownership_path)
-    called = {route_key(t.get('route') or '') for t in json.loads(read(tools_path)).get('tools', [])}
+    reached = {route_key(t.get('route') or '') for t in json.loads(read(tools_path)).get('tools', [])}
+    reached |= {route_key(r) for b in registry['blocks'] if b.get('product') != 'scene' for r in b.get('reads') or []}
+    reached |= needs_no_reader(registry)
     out = []
     for d in json.loads(text).get('domains', []):
         for r in (d.get('contracts') or {}).get('request_response') or []:
             k = route_key(r['path'])
-            if r.get('method') != 'GET' or PROBE_ROUTE.search(k) or k in called:
+            if r.get('method') != 'GET' or PROBE_ROUTE.search(k) or k in reached:
                 continue
             m = re.search(r'"path":\s*"' + re.escape(r['path']) + '"', text)
             out.append((ownership_path, line_of(text, m.start()) if m else 1, f"{d['id']}: GET {r['path']}"))
@@ -794,7 +804,7 @@ def main():
     api_dir = os.path.join(PLATFORM, 'api')
     off_register = events_off_register(api_dir, rocket_path)
     readings = readings_no_block(evalreadings_path, registry)
-    no_tool = routes_no_tool(ownership_path, tools_path)
+    no_tool = routes_no_tool(ownership_path, tools_path, registry)
     no_summary = blocks_no_summary(registry, registry_path)
     has_skills_dir = os.path.isdir(a.skills)
     dangling = skills_dangling(a.skills, registry) if has_skills_dir else []
@@ -879,7 +889,7 @@ def main():
             # of: the event types the Go code declares.
             'ui_events_off_register': ('event-off-register', off_register, [rocket_path], len(declared_events(api_dir))),
             'ui_readings_no_block': ('reading-no-block', readings, [evalreadings_path], reading_names(evalreadings_path)),
-            'ui_routes_no_tool': ('route-no-tool', no_tool, [ownership_path], gets),
+            'ui_routes_no_tool': ('route-no-tool', no_tool, [ownership_path, registry_path], gets - len(needs_no_reader(registry))),
             'ui_blocks_no_summary': ('block-no-summary', no_summary, [registry_path], brief_blocks(registry)),
             'ui_skills_dangling': ('skill-dangling', dangling, [a.skills] if has_skills_dir else [],
                                    skill_addresses(a.skills) if has_skills_dir else 0),
@@ -909,7 +919,7 @@ def main():
     print(f"GET routes no block reads: {out['routes_no_block']} "
           f"({', '.join(f'{k} {v}' for k, v in out['routes_no_block_by_domain'].items())})")
     print(f"layers: events no block sees {out['events_unseen']}, readings no block names {out['readings_no_block']}, "
-          f"GET routes no MCP tool calls {out['routes_no_tool']}, brief blocks in no summary {out['blocks_no_summary']}, "
+          f"GET routes an agent cannot read {out['routes_no_tool']}, brief blocks in no summary {out['blocks_no_summary']}, "
           f"skill addresses naming nothing {out['skills_dangling'] if out['skills_dangling'] is not None else 'not measured'}")
     for r in out['skills_dangling_refs']:
         print(f'  {r}')

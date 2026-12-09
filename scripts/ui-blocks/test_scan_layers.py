@@ -46,7 +46,16 @@ class Layers(unittest.TestCase):
                 {'method': 'GET', 'path': '/api/v1/things/{id}'}, {'method': 'GET', 'path': '/api/v1/lost'},
                 {'method': 'GET', 'path': '/healthz'}, {'method': 'POST', 'path': '/api/v1/write'}]}}]}))
             tools = write(d, 'tools.json', json.dumps({'tools': [{'name': 't', 'route': '/api/v1/things/{name}'}]}))
-            self.assertEqual([r for _, _, r in scan.routes_no_tool(own, tools)], ['x: GET /api/v1/lost'])
+            lost = lambda reg: [r for _, _, r in scan.routes_no_tool(own, tools, reg)]
+            none = {'blocks': []}
+            self.assertEqual(lost(none), ['x: GET /api/v1/lost'])
+            # A block with a text face gives an agent the number, through get_brief b=<block>; a scene has none.
+            self.assertEqual(lost({'blocks': [{'id': 'b', 'product': 'brief', 'reads': ['/api/v1/lost?days=7']}]}), [])
+            self.assertEqual(lost({'blocks': [{'id': 's', 'product': 'scene', 'reads': ['/api/v1/lost']}]}), ['x: GET /api/v1/lost'])
+            # Registered as needing none, with why; what a Console page alone draws is still out of an agent's reach.
+            self.assertEqual(lost({**none, 'routes_no_block': [{'route': '/api/v1/lost', 'why': 'for programs'}]}), [])
+            self.assertEqual(lost({**none, 'routes_no_block': [{'route': '/api/v1/lost'}]}), ['x: GET /api/v1/lost'])
+            self.assertEqual(lost({**none, 'routes_no_block': [{'route': '/api/v1/lost', 'why': 'drawn', 'page_only': True}]}), ['x: GET /api/v1/lost'])
 
     def test_brief_blocks_no_preset_shows(self):
         with tempfile.TemporaryDirectory() as d:
