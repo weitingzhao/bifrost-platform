@@ -116,7 +116,9 @@
 /* Hero */
 /* The side keeps room for its lines (at least 180px); the number's unit wraps whole under it before the side is cut
  * (frame fixture shots: Rounds' side cut to "closes Th" at L). */
-.card-hero-top { display: grid; grid-template-columns: minmax(0, auto) minmax(180px, 1fr); gap: 18px; align-items: end; margin-top: 8px; }
+/* The number and its side share the width (1.2 : 1, the side at least 220 px): a side squeezed to 180 px wrapped its
+ * legend to four lines and the head of a 2-row hero left no room for its table (ui-console, task m_01M9C9M9B1). */
+.card-hero-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(220px, 1fr); gap: 18px; align-items: end; margin-top: 8px; }
 .card-m-side { display: grid; gap: 2px; margin-top: 4px; font-size: 12px; color: var(--muted-foreground); }
 .card-hero-side { display: grid; gap: 3px; padding-bottom: 8px; font-size: 13px; color: var(--foreground); }
 .card-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; color: var(--foreground); }
@@ -502,3 +504,16 @@
 .card-remove:hover { background: color-mix(in srgb, var(--state-you, #e5484d) 30%, var(--card)); }
 .card-remove:focus-visible { outline: 2px solid var(--ring, var(--primary)); }
 .cards-cell[data-dragging] > .card-remove { display: none; }
+
+/* A hero under 700 px (a 2-row L at 1280 or 768): its head is tightened so its table keeps rows; untightened, the head
+ * of the Board's Delivered card filled both rows and the card drew no item, only "+13 more" (ui-console, task
+ * m_01M9C9M9B1). The side's lines keep one line each (whole on hover); the legend packs closer. */
+@container card (max-width: 700px) {
+  .card[data-size=hero] > .card-hero-top { margin-top: 2px; gap: 12px; }
+  .card[data-size=hero] .card-hero-side { gap: 1px; padding-bottom: 0; font-size: 12px; }
+  .card[data-size=hero] .card-hero-side > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card[data-size=hero] .card-hero-side .card-legend { gap: 0 10px; margin-top: 2px; font-size: 11.5px; }
+  .card[data-size=hero] > .card-table { margin-top: 4px; }
+  .card[data-size=hero] > .card-hero-top > .card-big { font-size: 46px; line-height: 1; }
+  .card[data-size=hero] > .card-hero-top > .card-big > small { display: block; margin-top: 4px; }
+}

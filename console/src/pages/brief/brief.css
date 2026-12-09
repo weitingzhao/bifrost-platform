@@ -618,7 +618,12 @@ a.brief-as:hover { text-decoration: underline; }
 /* A phone: the same tabs, a little narrower, so two and a half show and the cut one says there is more (the fade's padding
    lets the last tab scroll clear of it: 12-audit on 10-cockpit/I20, task m_01M9A99AR9, 'Veri' cut against All). */
 @media (max-width: 640px) {
-  .brief-summary { --tab-w: 128px; }
+  .brief-summary { --tab-w: 128px; scroll-snap-type: x mandatory; }
+  /* All goes first, so nothing stands between the cut tab and the screen's edge: the row runs to the edge and fades
+   * there, the way a row that scrolls reads (ui-console, task m_01M9C9M9B1: at 390 the third tab read as cut, All
+   * against it). The row bleeds into the page's right padding. */
+  .brief-summary-wrap { margin-right: -16px; max-width: none; }
+  .brief-summary-wrap > .brief-all { order: -1; flex-direction: column; gap: 4px; font-size: 10.5px; }
 }
 
 /* The head's read time is a button: a click reads the page again (Owner 12-07); the countdown in tabular figures. */
