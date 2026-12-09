@@ -35,7 +35,7 @@ func TestTableUsesAreAnotherDomainsProductionSQL(t *testing.T) {
 		t.Errorf("write: %+v", b)
 	}
 	row := tableUseRow(&Capabilities{TableUses: out, tablePairs: pairs})
-	if *row.Value != 2 || *row.Of != 4 || row.Why != "table_uses; 1 of them write: plan writes agentrt.message (coordination)" {
+	if *row.Value != 2 || *row.Of != 4 || row.Why != "1 of them write: plan writes agentrt.message (coordination)" {
 		t.Errorf("S12: %+v", row)
 	}
 	if _, _, ok := tableUses(&Uses{Packages: []GoPackage{{Dir: "x", Domain: "plan"}}}, rows); ok {

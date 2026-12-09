@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"sort"
 	"time"
 )
@@ -20,6 +21,8 @@ const keptStandardBest = "capabilities-standard-best"
 // Best only moves toward Target, BestAt is when it last moved. Of is how
 // many things were looked at (OfWhat names them), so a 0 says "0 of 287
 // routes", not nothing measured (m_01M9BXSJZ3); nil when there is no count.
+//
+// Why names what the value counts, for a reader of the page; "" at 0.
 type CapStandard struct {
 	ID       string     `json:"id"`
 	Title    string     `json:"title"`
@@ -51,7 +54,7 @@ type standardOf struct {
 
 // standardRows reads each row's value from the capabilities and the status
 // computed in the same round (st nil: the status rows are not measured).
-func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st *Status, of standardOf) []CapStandard {
+func standardRows(c *Capabilities, toolSplits, namingTools []string, st *Status, of standardOf) []CapStandard {
 	row := func(id, title string, n *int, why string) CapStandard {
 		return CapStandard{ID: id, Title: title, Value: n, Measured: n != nil, Why: why}
 	}
@@ -67,10 +70,15 @@ func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st 
 		}
 		return &n
 	}
-	unused := 0
+	unused, unusedRoutes := 0, []string{}
 	gets := map[string]bool{}
 	for _, l := range c.Lines {
 		unused += len(l.Probes.UnusedRoutes)
+		for _, r := range l.Probes.UnusedRoutes {
+			if !slices.Contains(unusedRoutes, r) {
+				unusedRoutes = append(unusedRoutes, r)
+			}
+		}
 		for _, r := range l.Routes {
 			if r.Method == "GET" {
 				gets[r.Path] = true
@@ -79,17 +87,17 @@ func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st 
 	}
 	g := c.Gaps
 	rows := []CapStandard{
-		ofN(row("S1", "routes the MCP tools call that no domain's contract names", count(g.Unclaimed.Routes.Measured, g.Unclaimed.Routes.Count), "gaps.unclaimed.routes"), of.ToolRoutes, "routes the MCP tools call"),
-		ofN(row("S2", "live MCP tools no domain's contract names", count(g.Unclaimed.Tools.Measured, g.Unclaimed.Tools.Count), "gaps.unclaimed.tools"), of.LiveTools, "live MCP tools"),
-		ofN(row("S3", "tools and routes a contract names that the code does not have", count(g.ClaimedAbsent.Tools.Measured || g.ClaimedAbsent.Routes.Measured, g.ClaimedAbsent.Tools.Count+g.ClaimedAbsent.Routes.Count), "gaps.claimed_absent tools + routes"), of.ContractItems, "contract tools and routes"),
-		ofN(row("S4", "live MCP tools with no route and no judged reason", count(g.NoRoute.Measured, g.NoRoute.Count), "gaps.no_route"), of.LiveTools, "live MCP tools"),
+		ofN(row("S1", "routes the MCP tools call that no domain's contract names", count(g.Unclaimed.Routes.Measured, g.Unclaimed.Routes.Count), joinWhy(g.Unclaimed.Routes.Names)), of.ToolRoutes, "routes the MCP tools call"),
+		ofN(row("S2", "live MCP tools no domain's contract names", count(g.Unclaimed.Tools.Measured, g.Unclaimed.Tools.Count), joinWhy(g.Unclaimed.Tools.Names)), of.LiveTools, "live MCP tools"),
+		ofN(row("S3", "tools and routes a contract names that the code does not have", count(g.ClaimedAbsent.Tools.Measured || g.ClaimedAbsent.Routes.Measured, g.ClaimedAbsent.Tools.Count+g.ClaimedAbsent.Routes.Count), joinWhy(append(append([]string{}, g.ClaimedAbsent.Tools.Names...), g.ClaimedAbsent.Routes.Names...))), of.ContractItems, "contract tools and routes"),
+		ofN(row("S4", "live MCP tools with no route and no judged reason", count(g.NoRoute.Measured, g.NoRoute.Count), joinWhy(g.NoRoute.Names)), of.LiveTools, "live MCP tools"),
 		ofN(row("S5", "MCP tools in another domain's contract than the route they call", count(toolSplits != nil, len(toolSplits)), joinWhy(toolSplits)), of.ContractTools, "contract MCP tools"),
-		ofN(row("S6", "GET routes with 0 calls in the window and no reason kept", count(c.CallsMeasured, unused), "lines[].probes.unused_routes"), len(gets), "contract GET routes"),
-		ofN(row("S7", "naming findings on MCP tools not kept with a reason", namingFindings, "tools.json naming.findings"), of.LiveTools, "live MCP tools"),
+		ofN(row("S6", "GET routes with 0 calls in the window and no reason kept", count(c.CallsMeasured, unused), joinWhy(unusedRoutes)), len(gets), "contract GET routes"),
+		ofN(row("S7", "naming findings on MCP tools not kept with a reason", count(namingTools != nil, len(namingTools)), joinWhy(namingTools)), of.LiveTools, "live MCP tools"),
 	}
 	shapeRow := func(id, title, verdict string) CapStandard {
 		if st == nil || st.Shape == nil || !st.Shape.Measured {
-			return CapStandard{ID: id, Title: title, Why: "status.shape not measured this round"}
+			return CapStandard{ID: id, Title: title, Why: "the domains' shapes were not measured this round"}
 		}
 		n, names := 0, []string{}
 		for _, d := range st.Shape.Domains {
@@ -98,24 +106,26 @@ func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st 
 				names = append(names, d.ID)
 			}
 		}
-		return ofN(row(id, title, &n, "status.shape verdict "+verdict+": "+joinWhy(names)), len(st.Shape.Domains), "domains")
+		return ofN(row(id, title, &n, joinWhy(names)), len(st.Shape.Domains), "domains")
 	}
 	rows = append(rows, shapeRow("S9", "domains judged big", "big"), shapeRow("S10", "domains judged loose", "loose"))
 	if st == nil || st.References == nil {
 		rows = append(rows, CapStandard{ID: "S11", Title: "production imports between domains unregistered or against the layers", Why: "the domain graph is not measured this round"})
 	} else {
-		n, all := 0, 0
+		n, all, pairs := 0, 0, []string{}
 		for _, r := range st.References {
 			if r.Kind != "import" {
 				continue
 			}
 			all += r.ProdImports
 			n += r.Unregistered
+			pairs = append(pairs, r.UnregisteredPairs...)
 			if r.WrongWay {
 				n += r.ProdImports
+				pairs = append(pairs, fmt.Sprintf("%s -> %s against the layers (%d)", r.From, r.To, r.ProdImports))
 			}
 		}
-		rows = append(rows, ofN(row("S11", "production imports between domains unregistered or against the layers", &n, "status.references"), all, "production imports between domains"))
+		rows = append(rows, ofN(row("S11", "production imports between domains unregistered or against the layers", &n, joinWhy(pairs)), all, "production imports between domains"))
 	}
 	rows = append(rows, tableUseRow(c))
 	// S13-S15 measure how far the domain cut is from the ideal, beside the
@@ -145,7 +155,7 @@ func noAboutRow(c *Capabilities) CapStandard {
 	}
 	all := len(c.Domains)
 	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &all, "domains"
-	r.Why = "domains[].about: " + joinWhy(names)
+	r.Why = joinWhy(names)
 	return r
 }
 
@@ -166,7 +176,7 @@ func tableUseRow(c *Capabilities) CapStandard {
 		}
 	}
 	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &all, "domain and table pairs in the SQL"
-	r.Why = fmt.Sprintf("table_uses; %d of them write: %s", len(writes), joinWhy(writes))
+	r.Why = fmt.Sprintf("%d of them write: %s", len(writes), joinWhy(writes))
 	return r
 }
 
@@ -208,7 +218,7 @@ func sharedDomainsRow(c *Capabilities) CapStandard {
 	}
 	all := len(ids)
 	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &all, "domains a line holds"
-	r.Why = "lines[].domains and slices: " + joinWhy(names)
+	r.Why = joinWhy(names)
 	return r
 }
 
@@ -220,7 +230,7 @@ func sharedDomainsRow(c *Capabilities) CapStandard {
 func largestShareRow(st *Status) CapStandard {
 	r := CapStandard{ID: "S14", Title: "the largest domain's share of the Go packages, in percent", Target: 33}
 	if st == nil || st.Shape == nil || !st.Shape.Measured {
-		r.Why = "status.shape not measured this round"
+		r.Why = "the domains' shapes were not measured this round"
 		return r
 	}
 	top, id := 0.0, ""
@@ -232,7 +242,7 @@ func largestShareRow(st *Status) CapStandard {
 	pct := percent(top)
 	all := st.Shape.Packages
 	r.Value, r.Measured, r.Of, r.OfWhat = &pct, true, &all, "Go packages"
-	r.Why = fmt.Sprintf("status.shape package_share: %s %d%%", id, pct)
+	r.Why = fmt.Sprintf("%s %d%%", id, pct)
 	return r
 }
 
@@ -243,7 +253,7 @@ func prefixWhy(ps []CapPrefix) string {
 	for _, p := range ps {
 		parts = append(parts, fmt.Sprintf("%s %d domains", p.Prefix, len(p.Domains)))
 	}
-	return "prefix_spread: " + joinWhy(parts)
+	return joinWhy(parts)
 }
 
 // prefixCount is the URL prefixes the contract routes sit under, spread or not.

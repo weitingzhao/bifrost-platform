@@ -1063,10 +1063,12 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	if !c.Measured {
 		c.Note = "no scanned table names its domains yet"
 	}
-	var naming *int
+	var naming []string
 	if in.Tools != nil && in.Tools.Naming != nil {
-		n := len(in.Tools.Naming.Findings)
-		naming = &n
+		naming = []string{}
+		for _, f := range in.Tools.Naming.Findings {
+			naming = append(naming, f.Tool)
+		}
 	}
 	splits, splitsKept := toolRouteSplits(in.Domains, pathDomains)
 	c.ToolSplitsKept = splitsKept

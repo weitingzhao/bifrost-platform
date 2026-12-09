@@ -26,7 +26,7 @@ func TestStandardDistanceRows(t *testing.T) {
 	for _, r := range standardRows(c, []string{}, nil, st, standardOf{}) {
 		row[r.ID] = r
 	}
-	if r := row["S13"]; !r.Measured || *r.Value != 2 || *r.Of != 3 || r.Why != "lines[].domains and slices: coordination 3 lines; foundation 2 lines" {
+	if r := row["S13"]; !r.Measured || *r.Value != 2 || *r.Of != 3 || r.Why != "coordination 3 lines; foundation 2 lines" {
 		t.Errorf("S13: %+v", r)
 	}
 	if r := row["S14"]; *r.Value != 40 || r.Target != 33 || *r.Of != 10 {
