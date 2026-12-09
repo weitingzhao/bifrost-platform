@@ -158,7 +158,9 @@
         "sdk-layer-blocks",
         "sdk-layer-assembly",
         "sdk-rules",
-        "agent-runners"
+        "agent-runners",
+        "bus-problems",
+        "memory-store"
       ]
     },
     {
@@ -4054,6 +4056,74 @@
         "chart": "none",
         "size": "s"
       }
+    },
+    {
+      "id": "bus-problems",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Problems",
+      "answers": "Which problem letters (alerts, failed deliveries) of the last 7 days still wait for a verdict",
+      "ask": [
+        "问题信判了没有",
+        "告警判了没有"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=bus-problems",
+      "owner": "coordination",
+      "line": "8-2-comm-desk",
+      "reads": [
+        "/api/v1/bus/problems"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "problem letters of the last 7 days with no verdict (cases sent or seen), unit unjudged",
+        "say": "how many of the letters raised have no verdict, and the route's own judged, real, false and closed counts",
+        "state": "watch while a letter has no verdict, clear when none; unmeasured when the source is not read or answers an error",
+        "exceptions": "the three oldest letters with no verdict: subject, receiver, how long ago",
+        "reads": [
+          "/api/v1/bus/problems"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "memory-store",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Memory store",
+      "answers": "How the shared memory store stands: entries by domain, entries with no home, notes said but written nowhere, local files not in the store",
+      "ask": [
+        "记忆库怎么样",
+        "说记下了却没写进库的有多少"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=memory-store",
+      "owner": "coordination",
+      "line": "8-2-comm-desk",
+      "reads": [
+        "/api/v1/agentrt/memories/readings"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "active entries of the memory store, unit entries",
+        "say": "active entries, in how many domains, and the route's writes and cross-domain writes",
+        "state": "watch while an entry has no home, the latest week has notes written nowhere, or a machine has local files not in the store; clear otherwise; unmeasured when the source is not read or answers an error",
+        "exceptions": "entries with no home domain, notes written nowhere this week, local files not in the store",
+        "reads": [
+          "/api/v1/agentrt/memories/readings"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     }
   ],
   "presets": [
@@ -4277,7 +4347,9 @@
         "bus-conclusion",
         "mail-backlog",
         "mail-asks",
-        "bus-traffic"
+        "bus-traffic",
+        "bus-problems",
+        "memory-store"
       ]
     },
     {
