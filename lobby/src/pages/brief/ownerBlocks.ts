@@ -66,15 +66,11 @@ const listOf = (body: unknown, key: string): unknown[] => {
 
 /** The requests out of the platform's answer ({approvals}) or the engine's ({data: {approvals}}). */
 export const requestsOf = (body: unknown) => listOf(body, 'approvals') as OwnerRequest[]
+/** The requests waiting for his decision: the pending route's answer (the platform expires them itself), drills left
+ *  out (a drill is never approved). */
+export const pendingOf = (body: unknown) => requestsOf(body).filter(r => !r.drill)
 /** The questions out of the platform's answer ({questions}) or the engine's ({data: {questions}}). */
 export const questionsOf = (body: unknown) => listOf(body, 'questions') as OwnerQuestion[]
-
-/** A request that still waits for his decision, as Needs you counts one: pending, not expired, not a drill. */
-export function awaitsDecision(r: OwnerRequest, now: number): boolean {
-  if (r.status !== 'pending' || r.drill) return false
-  const end = Date.parse(r.expires_at)
-  return !Number.isFinite(end) || end > now
-}
 
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const session = (thread: string | undefined) => (thread ?? '').replace(/^thread:/, '')
@@ -118,7 +114,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
   else if (!asks.requests.ok) notRead.push(`requests: not read (${asks.requests.reason})`)
   if (!asks.questions) notRead.push('questions: not read')
   else if (!asks.questions.ok) notRead.push(`questions: not read (${asks.questions.reason})`)
-  const requests = asks.requests?.ok ? asks.requests.data.filter(r => awaitsDecision(r, now) && mine(r)) : []
+  const requests = asks.requests?.ok ? asks.requests.data.filter(r => mine(r)) : []
   const questions = asks.questions?.ok ? asks.questions.data.filter(q => q.status === 'open' && mine(q)) : []
   const who = (a: Asker): Cell => {
     const s = lineOf(a)

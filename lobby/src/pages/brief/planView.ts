@@ -214,11 +214,11 @@ export type LinePlanView = {
   recent: { rows: RecentRow[]; reason: string | null }
   /** Round 3 (LANE-FACE3-NOW): what was sent and got no reply, and what the round going on still lacks (its open items). */
   now?: { noReply: NoReplyPart[]; closing: {
-    round: string | null; items: PlanItem[]; conditions: PlanCondition[]
+    round: string | null; items: PlanItem[]
     /** The round's expected close (the line's word in the ledger), and whether the ledger serves items' stage. */
     expectedClose?: string | null; stageServed?: boolean
     /** A past round picked: its standards as they stand now and when it closed; Closes when reads it (impl-brief §8). */
-    past?: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[]
+    past?: { id: string; started?: string | null; ended: string | null
       /** The round's items that move none of its standards, each with how it left the round. */
       items?: MovingFacts[]; ledger?: RoundDelivery | null } | null
     /** The round going on as the ledger counts its delivery (I37); null: no round, or not served. */
@@ -241,9 +241,6 @@ export type LinePlanView = {
   verifying?: PlanVerifying[] | null
   /** The line's verifications as the ledger serves them (null: not served): written while planning, checked after delivery. */
   verifications?: PlanVerification[] | null
-  /** Every standard the goal's (or line's) rounds name, each as its latest round reads it now and the round it is named
-   *  in: the Observations card; the same whatever round the page shows. null: no rounds. */
-  observations?: (PlanCondition & { round: string })[] | null
   /** This line's part of the wait graph; null while the all-lines ledger was not read. */
   waits?: PlanWaits | null
   stages: PlanStages
@@ -314,7 +311,6 @@ export type LeftItem = { id: string; title: string | null; delivery: { delivered
  *  delivered (left_ids, full ids), ready_to_close, the items not read yet (items_unread: while any is, the page says
  *  reading, I41), and every item in it now with its delivery; null numbers: the rollup does not serve them. */
 export type RoundDelivery = { delivered: number | null; total: number | null; pct?: number | null; unread?: number; left: string[]; ready: boolean | null; members: MovingFacts[] }
-export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Each item in movedBy, as served. */ facts?: MovingFacts[]; /** Items whose standards name it, open first. */ movedBy?: string[]; /** Of those, the ones the ledger reads closed. */ closedBy?: string[]; /** The standard's expected date and the round it was put off to (the ledger's, when written). */ expectedBy?: string | null; deferredTo?: string | null }
 /** A verification: what it checks (items), how (reading, audit or self), how long after delivery, who checks, and its state
  *  as the ledger computes it (waiting_delivery, not_due, verifying, passed, short, overdue). */
 export type PlanVerification = { id: string; title: string; verifies: string[]; how: string | null; after: string | null; verifier: string | null; state: string | null; due: string | null; shortOf: string[]; waitingOn: string[]; implicit: boolean }

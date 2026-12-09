@@ -25,6 +25,7 @@ const ledger = {
     { id: R2, title: 'round two aim', state: 'current', parent: `${L}/G2`, goals: [`${L}/G2`], started: '2026-12-05T09:28:00Z', items: [`${L}/I12`], outcomes: { in_round: 1 } },
   ],
   candidates: [],
+  current_round: { id: R2 },
 } as unknown as LedgerLine
 const page = (goal: string | null, round: string | null, data: LedgerLine = ledger) => {
   const b = linePlanBlock(L, { ok: true, data }, at, false, undefined, null, {}, goal, {}, undefined, null, round)

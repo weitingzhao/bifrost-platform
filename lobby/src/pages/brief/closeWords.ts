@@ -1,15 +1,10 @@
 /*
- * The words the plan page reads delivery and effect in, in one place (task m_01M9557W4D and its change of shape,
- * 10-cockpit/I24). Two lists that never mix: Delivered says per item whether its commits are on PROD, within the
- * round; Observations says per standard whether it works once live, across rounds, by its due date.
- * Every card and legend reads these; no card words either any other way.
+ * The words the plan page reads delivery in, in one place (task m_01M9557W4D, 10-cockpit/I24): per item, whether the
+ * ledger reads it delivered. Every card and legend reads these; no card words it any other way. What is checked once
+ * it is live is the ledger's verifying list, on the owed page.
  */
 
-import type { CardState, Mark } from './cards/cardTypes'
-import type { MovingFacts, PlanCondition } from './planView'
-import { CT_DAY as DAY } from './briefKit'
-
-export type EffectKind = 'met' | 'not met' | 'verifying' | 'overdue' | 'no number yet' | 'no reading' | 'not shipped yet'
+import type { MovingFacts } from './planView'
 
 /** The Delivered card's words (task m_01M963PTXW): delivery alone, two ticks. Whether the work holds once live is
  *  the owed page's, behind the card's verify link. */
@@ -71,54 +66,4 @@ export function toneOf(state: string): { role: ToneRole; word: string } | null {
   if (state.startsWith('not started')) return { role: 'neutral', word: 'not started' }
   if (state.startsWith('no commits')) return { role: 'neutral', word: 'no commits' }
   return null
-}
-
-/** Observations' states, one per standard. */
-export const EFFECT_WORDS: { kind: EffectKind; word: string; means: string }[] = [
-  { kind: 'met', word: 'met', means: 'its reading meets the target, or the audit concluded it does' },
-  { kind: 'not met', word: 'not met', means: 'its reading has a number short of the target' },
-  { kind: 'verifying', word: 'verifying · due <date>', means: 'delivered, and the day it is judged has not come' },
-  { kind: 'overdue', word: 'overdue', means: 'past its verify date and still not met' },
-  { kind: 'no number yet', word: 'no number yet', means: 'a reading is bound but has no number yet' },
-  { kind: 'no reading', word: 'no reading', means: 'no reading is bound; the audit concludes on it' },
-  { kind: 'not shipped yet', word: 'not shipped yet', means: 'its delivery is not in yet; not counted' },
-]
-export const OBSERVE_RULE = 'Judged by due date, across rounds; it does not hold a round. Met counts only standards whose delivery is in.'
-
-const day = (iso: string) => DAY.format(new Date(iso))
-
-/** Delivered: every item moving it is on PROD and, where acceptance is served, accepted. owed: acceptance not served. */
-export function deliveryOf(c: PlanCondition): { delivered: boolean; owed: boolean } {
-  const fs = c.facts ?? []
-  if (!fs.length) return { delivered: false, owed: false }
-  return { delivered: fs.every(f => f.shipped && f.acceptedAt !== null), owed: fs.some(f => f.shipped && f.acceptedAt === undefined) }
-}
-
-export type EffectState = { kind: EffectKind; text: string; mark: Mark; hatch?: boolean; /** The number beside the word (0.3 of 0.5). */ detail?: string; due: string | null }
-
-/** Not delivered first (not counted); met wins; a delivered standard is judged by its date; then by its reading. */
-export function effectOf(c: PlanCondition, now: number): EffectState {
-  if (!deliveryOf(c).delivered) {
-    const x = observeOf(c, now, 'of')
-    return { kind: 'not shipped yet', text: 'not shipped yet', mark: 'none', due: x.due, ...(x.detail ? { detail: x.detail } : {}) }
-  }
-  return observeOf(c, now, 'of')
-}
-
-/** The observation alone, whether or not its delivery is in (the owed page: delivery is the punch list's matter, task
- *  m_01M9557W4D part 2, CoS m_01M95ENXB6): met, not met, verifying · due, overdue, no number yet, no reading. The
- *  number beside it reads "<value> vs <target>" there. */
-export function observeOf(c: PlanCondition, now: number, join: 'of' | 'vs' = 'vs'): EffectState {
-  const fs = c.facts ?? []
-  const dues = fs.filter(f => f.shipped && f.verifyDue).map(f => f.verifyDue!).sort()
-  const due = dues[0] ?? c.expectedBy ?? null
-  const detail = c.value != null && c.target != null ? { detail: `${c.value} ${join} ${c.target}` } : {}
-  const s = c.status
-  if (s === 'ok') return { kind: 'met', text: 'met', mark: 'done', due, ...detail }
-  if (fs.some(f => f.overdue) || (s === 'warn' && due != null && Date.parse(due) < now)) return { kind: 'overdue', text: 'overdue', mark: 'idle', due, ...detail }
-  const ahead = dues.filter(d => Date.parse(d) >= now)
-  if (ahead.length) return { kind: 'verifying', text: `verifying · due ${day(ahead[0])}`, mark: 'doing', due: ahead[0], ...detail }
-  if (s === 'fail' || s === 'warn' || s === 'partial') return { kind: 'not met', text: 'not met', mark: 'you' as CardState, due, ...detail }
-  if (c.target != null) return { kind: 'no number yet', text: 'no number yet', mark: 'none', due }
-  return { kind: 'no reading', text: 'no reading', mark: 'none', hatch: true, due }
 }

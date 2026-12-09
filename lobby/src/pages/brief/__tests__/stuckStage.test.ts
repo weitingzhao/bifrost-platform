@@ -37,21 +37,18 @@ const ev = (sha: string, note: string, at = '2026-12-05T01:30:00Z') => ({ kind: 
 describe('stuck stage', () => {
   it('places an item at its furthest-behind commit: ready, then main not STG, then STG not PROD', () => {
     expect(itemStage([ev('eee000005', 'not on main'), ev('ddd000004', 'on main, not on PROD')], reach, held, now)).toMatchObject({ stage: 'ready', count: 1, waitedSeconds: 7200, window: null, text: 'on ready, not on main · 1 commit · waiting 2h' })
-    expect(itemStage([ev('ddd000004', 'on main, not on PROD'), ev('bbb000002', 'on main, not on PROD')], reach, held, now)).toMatchObject({ stage: 'main', count: 1, waitedSeconds: 1800 })
-    const stg = itemStage([ev('bbb000002', 'on main, not on PROD'), ev('aaa000001', 'on PROD')], reach, held, now)
+    expect(itemStage([ev('ddd000004', 'on main, not on PROD'), ev('bbb000002', 'on STG, not on PROD')], reach, held, now)).toMatchObject({ stage: 'main', count: 1, waitedSeconds: 1800 })
+    const stg = itemStage([ev('bbb000002', 'on STG, not on PROD'), ev('aaa000001', 'on PROD')], reach, held, now)
     expect(stg).toMatchObject({ stage: 'stg', waitedSeconds: 7200, window: 'release window held by local_d303ae46 (platform prod) for 30m' })
     expect(itemStage([ev('aaa000001', 'on PROD')], reach, held, now)).toBeNull()
   })
-  // 2026-12-05 PROD: an older infra commit read "not placed: … not among … (list incomplete)" though STG ran a newer
-  // commit on the cut-short list. One not on a cut-short list is older than every listed one: on STG when STG runs a
-  // listed commit. Positive control: the same list marked complete still says it is not among them.
-  it('places a commit older than a cut-short list on STG when STG runs a listed commit', () => {
-    const cut = (complete: boolean): Read<Reach> => ({ ok: true, data: { released: { running: [{ deliverable: 'platform-stg', environment: 'stg', commits: { 'bifrost-platform': 'ccc000003' } }] }, unreleased: { 'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', complete, commits: [{ commit: 'ddd000004', waiting_seconds: 1800 }, { commit: 'ccc000003', waiting_seconds: 3600 }] } } } } })
-    expect(itemStage([ev('old000001', 'on main, not on PROD', '2026-12-04T03:30:00Z')], cut(false), held, now)).toMatchObject({ stage: 'stg', waitedSeconds: 86400 })
-    expect(itemStage([ev('old000001', 'on main, not on PROD')], cut(true), held, now)).toEqual({ unknown: 'old000001 not among bifrost-platform\'s commits not on PROD' })
-    // 2026-12-05, UI chief of staff: "list incomplete" did not say which list; it names the read and how far it goes.
-    const noStg: Read<Reach> = { ok: true, data: { released: { running: [] }, unreleased: { 'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', complete: false, count: 140, commits: [{ commit: 'ddd000004', waiting_seconds: 1800 }] } } } } }
-    expect(itemStage([ev('old000001', 'on main, not on PROD')], noStg, held, now)).toEqual({ unknown: 'old000001 is older than the newest 1 of the 140 commits bifrost-platform\'s main has and PROD lacks: the list GET /api/v1/delivery/unreleased?repo=bifrost-platform serves stops there, and no STG runs a commit on it' })
+  // 2026-12-05 PROD: an older infra commit read "not placed" though STG ran a newer one, because the page worked the
+  // stage out of the list of commits PROD lacks. The ledger says the stage (sdk-widget-shell/I43); the list only says
+  // how long the commit has waited, and one not on it counts from its own time.
+  it('takes the stage the ledger says, whatever the list of commits PROD lacks holds', () => {
+    expect(itemStage([ev('old000001', 'on STG, not on PROD', '2026-12-04T03:30:00Z')], reach, held, now)).toMatchObject({ stage: 'stg', waitedSeconds: 86400 })
+    expect(itemStage([ev('ddd000004', 'on main, not on PROD')], { ok: false, reason: 'HTTP 500' }, held, now)).toMatchObject({ stage: 'main', waitedSeconds: 7200 })
+    expect(itemStage([ev('old000001', 'on main; what PROD runs of bifrost-platform is not read')], reach, held, now)).toEqual({ unknown: 'bifrost-platform@old000001: on main; what PROD runs of bifrost-platform is not read' })
   })
   // 2026-12-09 13:18 CT PROD, the CI line: 3-4-verify-release-ci/I18 read "waiting 739959d", a commit the lineage holds
   // none of, served at 0001-01-01. Positive control: beside a commit that does wait, the item waits at that one.
@@ -61,8 +58,6 @@ describe('stuck stage', () => {
     expect(itemStage([gone, ev('ddd000004', 'on main, not on PROD')], reach, held, now)).toMatchObject({ stage: 'main', count: 1, waitedSeconds: 1800 })
   })
   it('says what it could not read, never 0', () => {
-    expect(itemStage([ev('ddd000004', 'on main, not on PROD')], { ok: false, reason: 'HTTP 500' }, held, now)).toEqual({ unknown: 'delivery not read: HTTP 500' })
-    expect(itemStage([{ kind: 'commit', ref: 'bifrost-ui@x1', note: 'on main, not on PROD' }], reach, held, now)).toEqual({ unknown: 'bifrost-ui not read: HTTP 502' })
     expect(windowWords({ ok: false, reason: 'HTTP 403' }, now)).toBe('release window not read: HTTP 403')
     expect(windowWords({ ok: true, data: { open: false } }, now)).toBe('no release window held')
   })
@@ -74,7 +69,7 @@ describe('stuck stage', () => {
   })
   it('puts the stage on line-plan rows and the summary on top, only when the delivery reads were asked', () => {
     const ledger: LedgerLine = { id: '10-cockpit', items: [
-      { id: '10-cockpit/I1', kind: 'item', title: 'waits release', work: ['LANE-X'], since: '2026-12-04T00:00:00Z', status: 'pending', status_reason: '0 of 1 commits on PROD', progress: { done: 0, total: 1, unit: 'commits_on_prod' }, evidence: [ev('bbb000002', 'on main, not on PROD')] },
+      { id: '10-cockpit/I1', kind: 'item', title: 'waits release', work: ['LANE-X'], since: '2026-12-04T00:00:00Z', status: 'pending', status_reason: '0 of 1 commits on PROD', progress: { done: 0, total: 1, unit: 'commits_on_prod' }, evidence: [ev('bbb000002', 'on STG, not on PROD')] },
     ] }
     const b = linePlanBlock('10-cockpit', { ok: true, data: ledger }, now, false, undefined, null, {}, null, { reach, window: held })
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
@@ -90,7 +85,7 @@ describe('stuck stage', () => {
   // 2026-12-05 PROD (task m_01M925T5JVCBCAGTX4G0ANM6FD): a Skill and a tech-debt commit of bifrost-trade-infra read
   // "on STG, not on PROD · no release window held", though no release carries agent-config/. A commit the ledger reads
   // as having no release step is placed by each host's shared checkout, never STG/PROD or the release window; one whose
-  // release step was not read is not placed. Positive control: the same commit with the plain note still reads STG.
+  // release step was not read is not placed. Positive control: the same commit with the ledger's STG note reads STG.
   it('places a commit no release carries by the shared checkouts, never on STG or PROD', () => {
     const infra = (checkouts?: Reach['checkouts']): Read<Reach> => ({ ok: true, data: { ...(checkouts ? { checkouts } : {}), released: { running: [{ deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-infra': 'i2' } }] }, unreleased: {
       'bifrost-trade-infra': { ok: true, data: { repo: 'bifrost-trade-infra', main: 'i3full', complete: true, commits: [
@@ -107,7 +102,7 @@ describe('stuck stage', () => {
     expect(itemStage(skill, infra(), held, now)).toEqual({ unknown: 'shared checkouts not read' })
     expect(itemStage(skill, infra({ ok: true, data: [] }), held, now)).toEqual({ unknown: 'no session has reported its checkout of bifrost-trade-infra' })
     expect(itemStage([{ ...skill[0], note: 'on main, release step not read' }], behind, held, now)).toEqual({ unknown: 'bifrost-trade-infra@i2full: whether a release carries it was not read' })
-    expect(itemStage([{ ...skill[0], note: 'on main, not on PROD' }], behind, held, now)).toMatchObject({ stage: 'stg' })
+    expect(itemStage([{ ...skill[0], note: 'on STG, not on PROD' }], behind, held, now)).toMatchObject({ stage: 'stg' })
     const sum = stuckSummary([{ since: '2026-12-01T00:00:00Z' }], [s], held, now)
     expect(sum.text).toContain('1 on main not in the shared checkout')
   })

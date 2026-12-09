@@ -6,7 +6,7 @@ import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../brie
 import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
 import { type CheckoutPlace, type HostCheckouts, hostCheckouts, reachBlock, readReach, waitText } from '../reachBlock'
-import { askerSession, needsOwnerBlock } from '../ownerBlocks'
+import { askerSession, pendingOf, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
 import { ledgerOf, linePlanBlock } from '../lineBlocks'
 import { LEDGER_LINE_ENGINE_ASKS, LEDGER_LINES_ENGINE_ASKS } from '@/api/briefReads'
@@ -823,14 +823,14 @@ describe('line-plan', () => {
   const ledger = {
     id: '3-4-verify-release-ci', goal: 'Fast to PROD',
     items: [
-      { id: 'x/I1', kind: 'item', title: 'pending one', work: ['LANE-A'], since: '2026-12-02T22:00:00Z', status: 'pending', status_reason: '1 of 2 commits on PROD or applied', progress: { done: 1, total: 2, unit: 'commits_on_prod' } },
-      { id: 'x/I2', kind: 'item', title: 'unknown one', work: ['LANE-B'], since: '2026-12-03T22:00:00Z', status: 'unknown', status_reason: 'unmeasured' },
-      { id: 'x/I6', kind: 'item', title: 'owner wait', work: ['LANE-B'], since: '2026-12-03T01:00:00Z', status: 'boundary', status_reason: 'waits', waiting_on: 'card #865 (Secret), then the first run' },
-      { id: 'x/I3', kind: 'item', title: 'late one', work: ['LANE-C'], since: '2026-12-03T00:00:00Z', status: 'warn', status_reason: 'waited past', until: '2026-12-04T02:00:00Z' },
+      { id: 'x/I1', kind: 'item', title: 'pending one', work: ['LANE-A'], measured_by: 'commits', since: '2026-12-02T22:00:00Z', status: 'pending', status_reason: '1 of 2 commits on PROD or applied', progress: { done: 1, total: 2, unit: 'commits_on_prod' } },
+      { id: 'x/I2', kind: 'item', title: 'unknown one', work: ['LANE-B'], measured_by: 'commits', since: '2026-12-03T22:00:00Z', status: 'unknown', status_reason: 'unmeasured' },
+      { id: 'x/I6', kind: 'item', title: 'owner wait', work: ['LANE-B'], measured_by: 'commits', since: '2026-12-03T01:00:00Z', status: 'boundary', status_reason: 'waits', waiting_on: 'card #865 (Secret), then the first run' },
+      { id: 'x/I3', kind: 'item', title: 'late one', work: ['LANE-C'], measured_by: 'commits', since: '2026-12-03T00:00:00Z', status: 'warn', status_reason: 'waited on review past 2026-12-04T02:00:00Z; call owner', until: '2026-12-04T02:00:00Z' },
       { id: 'x/I4', kind: 'item', title: 'no key', work: [], since: '2026-12-03T00:00:00Z', status: 'unknown', status_reason: 'no work' },
       { id: 'x/N1', kind: 'note', title: 'a note', work: [] },
     ],
-    done: { count: 1, recent: [{ id: 'x/I5', kind: 'item', title: 'done one', work: ['LANE-D'], since: '2026-12-02T00:00:00Z', status: 'ok' }] },
+    done: { count: 1, recent: [{ id: 'x/I5', kind: 'item', title: 'done one', work: ['LANE-D'], measured_by: 'commits', since: '2026-12-02T00:00:00Z', status: 'ok' }] },
     decided: [{ id: 'x/D1', kind: 'decided', title: 'not doing it', since: '2026-12-02T00:00:00Z' }],
     // The states as the ledger counts them (by_state): the page counts none of its own (10-cockpit/I41).
     rollup: { items_done: 1, items_open: 2, items_unknown: 2, percent_done: 33.3, by_state: { ok: 1, pending: 1, boundary: 1, warn: 1, unknown: 1, nokey: 1 } },
@@ -854,11 +854,8 @@ describe('line-plan', () => {
     expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— How far it got (no item has a commit)', '— Delivery rhythm (not read: the commits were not asked for)', '— Needs you (none)', '— Says it waits on the Owner, no card (1)', '— In progress (2 in progress · 0 waiting)', '— Recent (not read: the commits were not asked for)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1)', '— Handed out (not read — the line has no session in the roster)', '— Depends on (none)', '— Debt (not read: the debt was not asked for)', '— Decisions (1)'])
     expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you –) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4, other lines\' items 0), the line\'s own word 0, nothing 1 · standards 0')
     // 2026-12-04, face 2 (the plan loop): the page says how many open items the system measures and how many rest on
-    // the line's word; an item tied to a standard counts as measured by that standard's reading.
+    // the line's word, as the ledger's measured_by says of each.
     expect(p.measured).toEqual({ reading: 0, commits: 4, items: 0, self: 0, none: 1 })
-    const tied = planOf(linePlanBlock('3-4-verify-release-ci', { ok: true, data: { ...ledger, items: ledger.items.map(e => e.id === 'x/I3' ? { ...e, standards: ['3-4-verify-release-ci/S1'] } : e) } }, at))
-    expect(tied.measured).toEqual({ reading: 1, commits: 3, items: 0, self: 0, none: 1 })
-    expect(tied.inProgress[0].measure).toBe('reading')
     // 2026-12-04: the ledger serves measured_by on each item (dd3b9f9e2); the page reads it and says so.
     const served = linePlanBlock('3-4-verify-release-ci', { ok: true, data: { ...ledger, items: ledger.items.map(e => ({ ...e, measured_by: e.id === 'x/I4' ? 'self' as const : 'commits' as const })) } }, at)
     expect(planOf(served).measured).toEqual({ reading: 0, commits: 4, items: 0, self: 1, none: 0 })
@@ -887,7 +884,7 @@ describe('line-plan', () => {
     expect(planOf(open).inProgress.find(i => i.title === 'owner wait')).toBeUndefined()
     expect(planOf(open).needsYou.map(a => `${a.ref} | ${a.state} | ${a.red}`)).toEqual(['card #865 (Secret), then the first run | card #865: pending · asked by another session | true'])
     expect(planOf(open).tiles.waitingOnYou).toBe(1)
-    expect(wait(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('pending', { expires_at: '2026-12-04T00:00:00Z' }), 'local_ci')).blockedSub).toBe('card #865: expired')
+    expect(wait(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('expired'), 'local_ci')).blockedSub).toBe('card #865: expired')
     // A card the platform cannot show is not counted on the Owner; the item goes to its own section.
     const among = planOf(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, { ok: true, data: [] }, 'local_ci'))
     expect(among.noCard.map(a => a.state)).toEqual(["card #865: not among the platform's newest 500 cards"])
@@ -931,7 +928,7 @@ describe('line-plan', () => {
     ] }
     const executed = { ok: true as const, data: [{ id: 'a', number: 865, action: 'owner_run_command', status: 'executed', requester: 'local_ci', requester_thread: 'thread:local_ci', created_at: '2026-12-03T00:00:00Z', expires_at: '2026-12-05T00:00:00Z', decided_by: 'owner' }] }
     const none = { requests: { ok: true as const, data: [] }, questions: { ok: true as const, data: [] } }
-    const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: two }, at, false, executed, 'local_ci', none)
+    const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: two }, at, false, executed, 'local_ci', none, null, { lines: { ok: true, data: { owner_waits: [{ id: 'x/W2' }] } } })
     const p = planOf(b)
     expect(p.tiles.waitingOnYou).toBe(0)
     expect(p.needsYou).toEqual([])
@@ -1040,9 +1037,9 @@ describe('needs-owner', () => {
   const now = Date.parse('2026-12-04T23:00:00Z')
   const seats = { ok: true as const, data: [{ seat: '3-4-verify-release-ci', title: 'CI', thread: 'thread:local_ci' }] }
   const req = (n: number, extra: Record<string, unknown> = {}) => ({ id: `r${n}`, number: n, action: 'apply_manifest', tier: 'C', env: 'prod', summary: `card ${n}`, status: 'pending', requester: 'agent', requester_thread: 'thread:local_ci', created_at: '2026-12-04T20:00:00Z', expires_at: '2026-12-05T20:00:00Z', ...extra })
-  const requests = { ok: true as const, data: [req(1), req(2, { drill: true }), req(3, { expires_at: '2026-12-04T22:00:00Z' }), req(4, { requester_thread: 'thread:local_other', created_at: '2026-12-04T18:00:00Z' })] }
+  const requests = { ok: true as const, data: pendingOf({ approvals: [req(1), req(2, { drill: true }), req(4, { requester_thread: 'thread:local_other', created_at: '2026-12-04T18:00:00Z' })] }) }
   const questions = { ok: true as const, data: [{ id: 'q1', number: 7, status: 'open', requester: 'agent', requester_thread: 'thread:local_ci', title: 'Which one?', created_at: '2026-12-04T22:30:00Z', expires_at: '2026-12-04T23:20:00Z' }] }
-  it('lists what awaits a decision or an answer, oldest first, leaving drills and expired requests out', () => {
+  it('lists what awaits a decision or an answer, oldest first, leaving drills out (the pending route expires a request itself)', () => {
     const b = needsOwnerBlock({ requests, questions }, seats, null, now)
     expect(b.rows.map(r => `${r[0].text} (${r[0].sub}) | ${r[1].text} | ${r[3].text}`)).toEqual(['card 4 (request #4 · prod) | local_other | 21h left', 'card 1 (request #1 · prod) | 3-4-verify-release-ci | 21h left', 'Which one? (question #7) | 3-4-verify-release-ci | 20m left'])
     expect(b.lead).toBe('2 requests awaiting your decision · 1 question waiting for your answer · oldest waiting 5h')

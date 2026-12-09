@@ -36,6 +36,9 @@ const ORDER: Stage[] = ['ready', 'main', 'checkout', 'stg']
 /** The ledger's notes for a commit no release carries (api/internal/ledger releasestep.go). A governance file of
  *  bifrost-trade-infra takes effect once on main: it reaches the shared checkouts, not STG or PROD. */
 export const NOTE_NO_RELEASE = 'on main, no release step'
+/** Its notes for a commit a release is still to carry: on main alone, or on STG already. */
+export const NOTE_ON_MAIN = 'on main, not on PROD'
+export const NOTE_ON_STG = 'on STG, not on PROD'
 export const NOTE_STEP_NOT_READ = 'on main, release step not read'
 /** How its note for a commit the item names and the lineage holds none of starts: not a commit waiting anywhere. */
 export const NOTE_NAMED_NOT_FOUND = 'named, but the lineage holds no such commit'
@@ -80,25 +83,12 @@ function inCheckouts(repo: string, sha: string, at: number | null, reach: Read<R
   return placed.length === held.length ? { stage: 'reached' } : { stage: 'unknown', why: `a shared checkout of ${repo} is at a commit not on main's list` }
 }
 
-/** Where one commit on main but not on PROD is: on STG when an STG deliverable runs it or a newer commit of main. */
-function onMain(repo: string, sha: string, at: number | null, reach: Read<Reach> | undefined, now: number): Placed {
-  const sinceCommit = at == null ? null : Math.max(0, (now - at) / 1000)
-  if (!reach?.ok) return { stage: 'unknown', why: reach ? `delivery not read: ${reach.reason}` : 'delivery not read' }
-  const u = reach.data.unreleased[repo]
-  if (!u?.ok) return { stage: 'unknown', why: u ? `${repo} not read: ${u.reason}` : `${repo}: no environment runs it` }
-  const list = u.data.commits ?? []
-  const i = list.findIndex(c => sameSha(c.commit, sha))
-  const waited = i >= 0 ? list[i].waiting_seconds : sinceCommit
-  const stgShas = reach.data.released.running.filter(r => r.environment === 'stg' && !r.reason && r.commits?.[repo]).map(r => r.commits![repo])
-  if (i < 0) {
-    // A list cut short holds the newest commits PROD lacks: one not on it is older than all of them, so an STG that runs
-    // a listed commit runs this one too. 2026-12-05 PROD: 98a181a25 read "not placed (list incomplete)".
-    if (u.data.complete === false && stgShas.some(st => list.some(c => sameSha(c.commit, st)))) return { stage: 'stg', waited: sinceCommit }
-    if (u.data.complete === false) return { stage: 'unknown', why: `${sha.slice(0, 9)} is older than the newest ${list.length}${u.data.count != null ? ` of the ${u.data.count}` : ''} commits ${repo}'s main has and PROD lacks: the list GET /api/v1/delivery/unreleased?repo=${repo} serves stops there, and no STG runs a commit on it` }
-    return { stage: 'unknown', why: `${sha.slice(0, 9)} not among ${repo}'s commits not on PROD` }
-  }
-  const onStg = stgShas.some(s => { const k = list.findIndex(c => sameSha(c.commit, s)); return k >= 0 && k <= i })
-  return { stage: onStg ? 'stg' : 'main', waited }
+/** How long a commit PROD lacks has waited: the delivery read's own count, else since the commit's time; null when the
+ *  ledger gives it no time. */
+function waitedOf(repo: string, sha: string, at: number | null, reach: Read<Reach> | undefined, now: number): number | null {
+  const u = reach?.ok ? reach.data.unreleased[repo] : undefined
+  const c = u?.ok ? (u.data.commits ?? []).find(x => sameSha(x.commit, sha)) : undefined
+  return c ? c.waiting_seconds : at == null ? null : Math.max(0, (now - at) / 1000)
 }
 
 /** An item's stage from its commit evidence, or null when none of its commits waits (all live, or none). */
@@ -113,7 +103,8 @@ export function itemStage(evidence: readonly CommitEvidence[] | undefined, reach
     if (e.note?.startsWith(NOTE_NAMED_NOT_FOUND)) return { stage: 'unknown', why: `${repo}@${sha.slice(0, 9)}: the lineage holds no such commit` }
     if (e.note === NOTE_NO_RELEASE) return inCheckouts(repo, sha, t, reach, now)
     if (e.note === NOTE_STEP_NOT_READ) return { stage: 'unknown', why: `${repo}@${sha.slice(0, 9)}: whether a release carries it was not read` }
-    return onMain(repo, sha, t, reach, now)
+    if (e.note === NOTE_ON_STG || e.note === NOTE_ON_MAIN) return { stage: e.note === NOTE_ON_STG ? 'stg' : 'main', waited: waitedOf(repo, sha, t, reach, now) }
+    return { stage: 'unknown', why: `${repo}@${sha.slice(0, 9)}: ${e.note ?? 'the ledger does not say where it is'}` }
   })
   const known = placed.filter((p): p is Extract<Placed, { waited: number | null }> => p.stage !== 'unknown' && p.stage !== 'reached')
   if (known.length === 0) {

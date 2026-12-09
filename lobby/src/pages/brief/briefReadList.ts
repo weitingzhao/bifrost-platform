@@ -15,7 +15,7 @@ import { AUDIT_SEAT } from './auditBlocks'
 import { issuesOf } from './lawBlocks'
 import { ciLineageOf } from './ciRhythm'
 import { allIdleOf } from './teamIdle'
-import { questionsOf, requestsOf } from './ownerBlocks'
+import { pendingOf, questionsOf, requestsOf } from './ownerBlocks'
 import { type Reach, readReach } from './reachBlock'
 import { readScanPlaces, type ScanPlaces as ScanPlacesRead, scanPlacesRead } from './scanPlaces'
 import { ALIGNMENT_READING } from './alignmentBlocks'
@@ -261,7 +261,7 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       page: { key: ['brief', 'cards'], staleTime: 60_000, retry: false },
     }),
     entry({
-      key: 'ownerRequests', on: plan.owner, label: 'requests', engine: { group: 'agents', name: 'approvals', params: { status: 'pending' } }, parse: requestsOf,
+      key: 'ownerRequests', on: plan.owner, label: 'requests', engine: { group: 'agents', name: 'approvals', params: { status: 'pending' } }, parse: pendingOf,
       page: { key: ['brief', 'owner-requests'], staleTime: 30_000, retry: false },
     }),
     entry({

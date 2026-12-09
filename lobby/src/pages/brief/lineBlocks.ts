@@ -16,9 +16,9 @@ import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, addressName, peopleOf, RECENT_HOURS, activityOf, flowWords, peerOf, recentOf, tasksOfItem } from './liveActivity'
 import { type LineDebt, debtView } from './lineDebt'
 import { type PlanStages, clockText, itemReach, rhythmOf, stagesOf } from './deliveryStages'
-import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, type RoundCondition, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
-import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision, ownerAsksOf } from './ownerBlocks'
-import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type PlanCondition, type MovingFacts, type Rollup, type RoundDelivery, type LeftItem, barOf, daysOf, daysText } from './planView'
+import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
+import { type OwnerAsksRead, type OwnerRequest, askerSession, ownerAsksOf } from './ownerBlocks'
+import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type MovingFacts, type Rollup, type RoundDelivery, type LeftItem, barOf, daysOf, daysText } from './planView'
 import { defineBlocks } from './blockRegistry'
 import { planCards } from './planCards'
 import { CT_DAY, clip } from './briefKit'
@@ -45,8 +45,8 @@ export type ReleaseRead = {
   debt?: Read<LineDebt>
   teamIdle?: Read<TeamIdleRead>
   unanswered?: Read<LettersRead>
-  /** The all-lines ledger: its wait graph (structure). */
-  lines?: Read<{ structure?: LedgerStructure }>
+  /** The all-lines ledger: its wait graph (structure) and the items that say they wait on the Owner (owner_waits). */
+  lines?: Read<{ structure?: LedgerStructure; owner_waits?: { id: string }[] }>
 } & LiveRead
 
 /** An item's stage as one line on its row, or nothing when none of its commits waits. */
@@ -148,6 +148,8 @@ export type LedgerLine = {
   /** The line's rounds in id order and its candidates (open items in no round, under a goal a round lists); absent
    *  for a line that writes no round. */
   rounds?: LedgerRound[]
+  /** The line's one current round as the ledger picks it; null: none goes on. */
+  current_round?: { id: string; title?: string; items_delivered?: number; items_total?: number; left_ids?: string[] } | null
   candidates?: LedgerCandidate[]
   /** The line's Backlog: its open items in no round, not delivered, not dropped (5-approvals/I41); absent: not served. */
   backlog?: { count?: number; ids?: string[] }
@@ -195,17 +197,10 @@ export function untilOf(e: Pick<LedgerEntry, 'until' | 'wait'>): string | null {
   return Number.isFinite(since) && e.wait?.max_minutes ? new Date(since + e.wait.max_minutes * 60_000).toISOString() : null
 }
 const waitWhat = (e: LedgerEntry) => e.waiting_on ?? e.wait?.what
-/** Past its date by a date the ledger reads: its wait ran out ("waited on … past …"), its until passed, or its
- *  verify_due passed with the reading short (verification overdue, on a delivered item too). The ledger's warn says
- *  more than that (the audit concluded 部分, an item it is delivered by): those have no date to be past (CoS task
- *  m_01M95J0PNG, PROD 12-06). */
-export function pastDue(e: LedgerEntry, now: number): boolean {
-  if (e.verification?.state === 'overdue') return true
-  if (e.status === 'ok') return false
-  if (/^waited on .+ past /.test(e.status_reason ?? '')) return true
-  const u = untilOf(e)
-  return u != null && Date.parse(u) < now
-}
+/** Past its date, as the ledger reads it: its wait ran out (warn, "waited on … past …"), or its verification is
+ *  overdue, on a delivered item too. The ledger's warn says more than that (the audit concluded 部分, an item it is
+ *  delivered by): those have no date to be past (CoS task m_01M95J0PNG, PROD 12-06). */
+const isLate = (e: LedgerEntry) => e.verification?.state === 'overdue' || (e.status === 'warn' && /^waited on /.test(e.status_reason ?? ''))
 /** The audit's conclusion short of reached (部分: partly, 没达到: not met), with its conclusion's ref (evidence kind
  *  audit): the ledger reads such an item warn or fail whatever its commits say. */
 export function auditShortOf(e: LedgerEntry): { verdict: 'partly' | 'not met'; ref: string | null } | null {
@@ -218,12 +213,6 @@ export const requestOf = (e: LedgerEntry): { kind: 'approval' | 'question'; numb
   const m = /^(approval|question):(\d+)$/.exec(e.request ?? '')
   return m ? { kind: m[1] as 'approval' | 'question', number: Number(m[2]) } : null
 }
-/** Whether an item waits on the Owner. With a request, the ledger decides: it waits while that card or question is
- *  open (status boundary), as Needs you counts it. Without one, the line's words: they name the Owner or a card. */
-export const waitsOnOwner = (e: LedgerEntry) =>
-  requestOf(e) ? e.status === 'boundary' : /\bowner\b|card #?\d+/i.test(waitWhat(e) ?? '')
-
-
 /** The platform's cards, newest 500 in summary (GET /api/v1/approvals?status=all&view=summary&limit=500). */
 export const CARDS_LIMIT = 500
 
@@ -231,22 +220,21 @@ export const CARDS_LIMIT = 500
  *  found, or not read; whether the line's own session asked it. Nothing when the item names no card number. */
 export type CardState = { number: number; text: string; pending: boolean } | { number: null; text: string; pending: false }
 
-export function cardStateOf(e: LedgerEntry, cards: Read<OwnerRequest[]> | undefined, seatSession: string | null, now: number): CardState | null {
+export function cardStateOf(e: LedgerEntry, cards: Read<OwnerRequest[]> | undefined, seatSession: string | null, saysOwner = false): CardState | null {
   const what = waitWhat(e) ?? ''
   const req = requestOf(e)
   if (req?.kind === 'question') return null
   const n = req ? String(req.number) : /card #?(\d+)/i.exec(what)?.[1]
-  if (!n) return waitsOnOwner(e) ? { number: null, text: 'no card number written', pending: false } : null
+  if (!n) return saysOwner ? { number: null, text: 'no card number written', pending: false } : null
   const number = Number(n)
   if (!cards) return { number, text: `card #${number}: not read`, pending: false }
   if (!cards.ok) return { number, text: `card #${number}: not read (${cards.reason})`, pending: false }
   const c = cards.data.find(x => x.number === number)
   if (!c) return { number, text: `card #${number}: not among the platform's newest ${CARDS_LIMIT} cards`, pending: false }
-  const expired = c.status === 'expired' || (c.status === 'pending' && Date.parse(c.expires_at) <= now)
   const withdrawn = c.status === 'rejected' && (c as { decided_by?: string }).decided_by != null && (c as { decided_by?: string }).decided_by !== 'owner'
-  const word = expired ? 'expired' : withdrawn ? 'withdrawn by its requester' : c.status
+  const word = withdrawn ? 'withdrawn by its requester' : c.status
   const other = seatSession && askerSession(c) !== seatSession ? ' · asked by another session' : ''
-  return { number, text: `card #${number}: ${word}${other}`, pending: c.status === 'pending' && !expired }
+  return { number, text: `card #${number}: ${word}${other}`, pending: c.status === 'pending' }
 }
 
 /** The state in the five words, and why beside it when the word alone would mislead. */
@@ -283,7 +271,7 @@ export const deliveredByOf = (e: LedgerEntry): { line: string; items: string[] }
   return [...by].map(([line, items]) => ({ line, items }))
 }
 
-function stateWord(e: LedgerEntry, now: number): { word: string; why: string | null } {
+function stateWord(e: LedgerEntry): { word: string; why: string | null } {
   if (!hasKey(e)) return { word: 'not started', why: 'no Work key' }
   // The audit's 部分 or 没达到 is its own word, not overdue (CoS m_01M95KDD4R, after task m_01M95J0PNG).
   const audit = auditShortOf(e)
@@ -291,8 +279,8 @@ function stateWord(e: LedgerEntry, now: number): { word: string; why: string | n
   switch (e.status) {
     case 'ok': return { word: 'done', why: null }
     case 'fail': return { word: 'in progress', why: `failed${e.status_reason ? `: ${e.status_reason}` : ''}` }
-    // warn is overdue only past a date (pastDue); else the ledger's reason, such as an item delivering it.
-    case 'warn': return pastDue(e, now) ? { word: 'overdue', why: null } : { word: 'in progress', why: e.status_reason ?? null }
+    // warn is overdue only past a date (isLate); else the ledger's reason, such as an item delivering it.
+    case 'warn': return isLate(e) ? { word: 'overdue', why: null } : { word: 'in progress', why: e.status_reason ?? null }
     case 'boundary': return { word: 'waiting', why: null }
     case 'pending': return { word: 'in progress', why: null }
     case 'unknown': return { word: 'not started', why: NO_COMMIT }
@@ -303,8 +291,6 @@ function stateWord(e: LedgerEntry, now: number): { word: string; why: string | n
 export const NO_COMMIT = 'no commit yet'
 
 export type MeasuredBy = 'reading' | 'commits' | 'items' | 'self' | 'none'
-/** What says an item landed: the ledger's measured_by. A ledger that serves none (before 12-04's) is read from the
- *  item's fields the same way: a cited standard, else a Work key or commits, else its own measure text, else none. */
 /** A goal's short name: its title up to the first colon (the ledger's goals read "name：what it means"), else its first
  *  24 characters. */
 export const shortNameOf = (title: string): string => {
@@ -312,8 +298,7 @@ export const shortNameOf = (title: string): string => {
   return head.length && head.length <= 24 ? head : `${title.slice(0, 24).trim()}…`
 }
 
-export const measureOf = (e: LedgerEntry): MeasuredBy =>
-  e.measured_by ?? (e.standards?.length ? 'reading' : e.delivered_by?.length ? 'items' : e.work?.length || e.commits?.length ? 'commits' : e.measure?.trim() ? 'self' : 'none')
+const measuredBy = (e: LedgerEntry): MeasuredBy => e.measured_by ?? 'none'
 
 // The order In progress lists its rows in: what needs a look first.
 const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 2, pending: 3 }
@@ -334,6 +319,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const goals = read.data.goals ?? []
   // Goal, then round (LANE-PLAN-STRUCTURE): a round belongs to one goal, so round=R1 alone names its goal too.
   const allRounds = read.data.rounds ?? []
+  const currentId = read.data.current_round?.id ?? null
   const namedRound = round ? allRounds.find(r => short(r.id) === round) : undefined
   if (!goal && namedRound && goalOfRound(namedRound)) goal = short(goalOfRound(namedRound)!)
   const goalId = goal ? goalIdOf(line, goal) : null
@@ -353,7 +339,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // sprints and stay off. An old goal= address still cuts to that goal's rounds.
   const hereRounds = goalId ? allRounds.filter(r => goalOfRound(r) === goalId) : allRounds.filter(r => !r.implicit)
   // With rounds here, every section counts the picked round's items; its standards are the round's own when it names them.
-  const scope = roundScopeOf(hereRounds, read.data.candidates, round)
+  const scope = roundScopeOf(hereRounds, read.data.candidates, round, currentId)
   const scoped = scope != null
   const inScope = (e: LedgerEntry) => !scope || scope.has(e)
   const stdInScope = (s: LedgerStandard) => scope?.kind !== 'round' || !scope.standards.length || scope.standards.includes(s.id)
@@ -362,11 +348,16 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     ? { ...read.data, items: (read.data.items ?? []).filter(keep), standards: (read.data.standards ?? []).filter(s => (cutByPlatform || under(s)) && stdInScope(s)), decided: (read.data.decided ?? []).filter(d => cutByPlatform || under(d)), done: { recent: (read.data.done?.recent ?? []).filter(keep) } }
     : read.data
   const day = (at: string) => CT_DAY.format(new Date(at))
+  // Who waits on the Owner is the platform's word: a request's item while the ledger reads it open (boundary), else an
+  // item on the all-lines ledger's owner_waits (it says so, with no card or question).
+  const ownerWaits = new Set((release.lines?.ok ? release.lines.data.owner_waits ?? [] : []).map(w => w.id))
+  const saysOwner = (e: LedgerEntry) => ownerWaits.has(e.id)
+  const onOwner = (e: LedgerEntry) => saysOwner(e) || (requestOf(e) != null && e.status === 'boundary')
   const open = (l.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'ok' && e.status !== 'info')
   const done = l.done?.recent ?? []
   const keyed = open.filter(hasKey)
   const started = keyed.filter(e => e.status && e.status in IN_PROGRESS_ORDER)
-    .sort((a, b) => IN_PROGRESS_ORDER[a.status as string] - IN_PROGRESS_ORDER[b.status as string] || Number(waitsOnOwner(b)) - Number(waitsOnOwner(a)) || (b.since ?? '').localeCompare(a.since ?? ''))
+    .sort((a, b) => IN_PROGRESS_ORDER[a.status as string] - IN_PROGRESS_ORDER[b.status as string] || Number(onOwner(b)) - Number(onOwner(a)) || (b.since ?? '').localeCompare(a.since ?? ''))
   const notStarted = open.filter(e => !started.includes(e))
   // The goal switch: each goal with its items and the round it is in now (its current round, else its latest), or
   // "not run in rounds" on a line that runs rounds; picking a goal leaves the round behind.
@@ -378,7 +369,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const roundNowOf = (g: string): string | null => {
     const rs = allRounds.filter(r => goalOfRound(r) === g)
     if (!rs.length) return allRounds.length ? 'not run in rounds' : null
-    const cur = rs.find(r => r.state === 'current')
+    const cur = rs.find(r => r.implicit || r.id === currentId)
     if (cur) return cur.implicit ? 'whole goal' : `${short(cur.id)} now`
     const last = [...rs].sort((a, b) => (a.started ?? '').localeCompare(b.started ?? '')).at(-1)!
     return `${short(last.id)} ${last.state}`
@@ -396,15 +387,15 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     return { text: `${agoText(at, now)} ago`, title }
   }
   // A card an item waits on, as the platform has it; red while it is on the Owner (pending) or cannot be read.
-  const cardOf = (e: LedgerEntry) => (e.status === 'boundary' ? cardStateOf(e, cards, seatSession, now) : null)
+  const cardOf = (e: LedgerEntry) => (e.status === 'boundary' ? cardStateOf(e, cards, seatSession, saysOwner(e)) : null)
   // On the Owner only with a card or question really open on the platform: an item with a request reads the ledger
   // (boundary = still open); one without reads the card the line named, pending and not expired.
   const ownerRedOf = (e: LedgerEntry, card: CardState | null) =>
-    e.status === 'boundary' && waitsOnOwner(e) && (requestOf(e) != null || card?.pending === true)
+    e.status === 'boundary' && (requestOf(e) != null || card?.pending === true)
   // Says it waits on the Owner but names no card the platform shows open or decided: no number, not among the newest
   // cards, or the cards not read. Listed apart, not counted as on him.
   const noCardOf = (e: LedgerEntry, card: CardState | null) =>
-    e.status === 'boundary' && waitsOnOwner(e) && requestOf(e) == null && (!card || card.number == null || /not read|not among/.test(card.text))
+    e.status === 'boundary' && requestOf(e) == null && card != null && (card.number == null || /not read|not among/.test(card.text))
   const subOf = (e: LedgerEntry, card: CardState | null) => {
     const req = requestOf(e)
     if (!req) return card?.text ?? null
@@ -420,15 +411,15 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // When each round of the line ended: the chip on an item carried out of it says so.
   const roundEnds = new Map((read.data.rounds ?? []).map(r => [r.id, r.ended]))
   const planItem = (e: LedgerEntry, live = false): PlanItem => {
-    const st = stateWord(e, now)
+    const st = stateWord(e)
     const stage = e.status === 'ok' ? null : stageOfItem(e)
     const activity = live && liveAsked ? activityOf(e, release, lineTasks, now) : null
     const c = changedOf(e)
     const what = e.status === 'boundary' ? waitWhat(e) ?? e.request : undefined
     const card = cardOf(e)
     const ownerRed = ownerRedOf(e, card)
-    const overdue = pastDue(e, now)
-    const blocked = what ? `${waitsOnOwner(e) ? 'the Owner: ' : ''}${clip(what, 120)}` : e.status === 'fail' ? st.why : e.status === 'boundary' ? 'who: not written in the ledger' : null
+    const overdue = isLate(e)
+    const blocked = what ? `${card || onOwner(e) ? 'the Owner: ' : ''}${clip(what, 120)}` : e.status === 'fail' ? st.why : e.status === 'boundary' ? 'who: not written in the ledger' : null
     return {
       id: short(e.id), title: e.title, work: e.work ?? [], deliveredBy: deliveredByOf(e), state: st.word, stateWhy: st.why,
       progress: e.progress && e.progress.total > 0 ? { done: e.progress.done, total: e.progress.total } : null,
@@ -443,7 +434,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(e.wait_said?.at ? { waitSaid: { at: e.wait_said.at, by: e.wait_said.by ?? null } } : {}),
       ...acceptedOf(e), ledgerStatus: e.status,
       changed: c?.text ?? null, changedTitle: c?.title || null,
-      measure: measureOf(e), ...(e.measured_by ? { measuredBy: e.measured_by } : {}), ...(e.delivery ? { delivery: e.delivery } : {}), ...(e.verification ? { verification: e.verification } : {}),
+      measure: measuredBy(e), ...(e.measured_by ? { measuredBy: e.measured_by } : {}), ...(e.delivery ? { delivery: e.delivery } : {}), ...(e.verification ? { verification: e.verification } : {}),
       stage: stageLine(stage),
       reach: itemReach(e, release.lineage),
       fromRound: fromRoundOf(e, roundEnds),
@@ -470,18 +461,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
 
   // Round 3 (LANE-FACE3-NOW): Now's no-reply and what the round still lacks, who is idle, what is not moving.
   const noReply = noReplyOf(seatSession, tasks, release.unanswered, now)
-  // What the round going on still lacks: its close conditions (the standards it names, each with its state now) and its open items.
+  // What the round going on still lacks: its open items.
   // A scheduled round reads the same way: its items listed with where each stopped (task m_01M96ZKZWB: G1 › R5 said
   // "not delivered: I99" with no list under it).
   const goingOn = scope?.kind === 'round' && (scope.state === 'current' || scope.state === 'scheduled') ? scope : null
   // Task m_01M943ZF6F: what the round lacks is grouped by state, in the order that wants someone first (on you, nobody
-  // moving, waiting on someone else, being done, not started), the longest stopped first in each; each condition names
-  // the items that say they move it (their standards), so a standard and its item do not read as one thing twice.
+  // moving, waiting on someone else, being done, not started), the longest stopped first in each.
   const lacking = goingOn ? [...ownerItems.map(e => planItem(e, true)), ...inProgress, ...notStartedItems] : []
   const nowGroups = NOW_GROUPS.map(g => ({ ...g, items: lacking.filter(i => nowGroupOf(i, ownerItems.some(e => short(e.id) === i.id)) === g.key).sort((a, b) => agoMinutes(b.flow?.ago) - agoMinutes(a.flow?.ago)) })).filter(g => g.items.length)
-  const movers = new Map<string, string[]>()
-  for (const e of [...open, ...done]) for (const sid of e.standards ?? []) movers.set(short(sid), [...(movers.get(short(sid)) ?? []), short(e.id)])
-  const stdOf = new Map((l.standards ?? []).map(x => [short(x.id), x]))
   // Verifying, by time from shipping and not by round: the goal's (or line's) shipped items waiting on a reading, as the
   // ledger sorts them (impl-brief §8). The same whichever round is picked; null while the ledger does not serve the list.
   const entryById = new Map(allItems.map(e => [e.id, e]))
@@ -497,15 +484,13 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       .map(e => ({ id: short(e.id), title: e.title, round: e.round ? short(e.round) : null, shippedAt: e.shipped_at ?? null, verifyDue: e.verification?.verify_due ?? null, reason: e.status_reason ?? '', standards: (e.standards ?? []).map(short), warn: true }))
     verifying.unshift(...overdue)
   }
-  // A condition as the page reads it: the ledger's items on it (other lines' too) before the line's own movers, closed
-  // ones counted as done; expected_by and deferred_to from the condition first, else the standard.
-  // What each moving item is, from the line's own entry or else the standard's own list (another line's item).
+  // What each item of a round is, from the line's own entry.
   const entryByShort = new Map(allItems.map(e => [short(e.id), e]))
-  const factsOf = (id: string, c: RoundCondition): MovingFacts => {
+  const factsOf = (id: string): MovingFacts => {
     const e = entryByShort.get(id)
     if (e) {
       const verify = e.verification?.state ?? ''
-      return { id, line: null, title: e.title, status: e.status ?? 'unknown', shipped: e.status === 'ok' || verify === 'verifying' || verify === 'overdue', verifyDue: e.verification?.verify_due ?? null, overdue: verify === 'overdue',
+      return { id, line: null, title: e.title, status: e.status ?? 'unknown', shipped: e.delivery?.delivered === true, verifyDue: e.verification?.verify_due ?? null, overdue: verify === 'overdue',
         ...acceptedOf(e), ...(e.measured_by ? { measuredBy: e.measured_by } : {}), ...(e.delivery ? { delivery: e.delivery } : {}), until: untilOf(e), waitingOn: e.status === 'boundary' ? waitWhat(e) ?? e.request ?? null : null,
         ...(e.wait?.on?.length ? { waitOn: e.wait.on } : {}),
         ...(e.status !== 'ok' && e.delivered_by?.some(d => entryById.get(d)?.status !== 'ok') ? { by: e.delivered_by.filter(d => entryById.get(d)?.status !== 'ok') } : {}),
@@ -517,25 +502,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
         ...(e.status !== 'ok' && e.delivered_by?.length && e.progress && e.progress.total > 0 && e.progress.done >= e.progress.total
           ? { waitsOn: e.delivered_by.filter(d => entryById.get(d)?.status !== 'ok') } : {}) }
     }
-    const x = (c.items ?? []).find(i => short(i.id) === id)
-    return { id, line: x?.line ?? null, title: x?.title ?? id, status: x?.status ?? 'unknown', shipped: x?.open === false || x?.status === 'ok', verifyDue: null, overdue: false, until: null, waitingOn: null, progress: null }
+    return { id, line: null, title: id, status: 'unknown', shipped: false, verifyDue: null, overdue: false, until: null, waitingOn: null, progress: null }
   }
-  const conditionOf = (c: RoundCondition, by: Map<string, string[]> = movers) => {
-    const movedBy = [...new Set([...(c.items ?? []).filter(x => x.open !== false).map(x => short(x.id)), ...(by.get(short(c.id)) ?? []), ...(c.items ?? []).filter(x => x.open === false).map(x => short(x.id))])]
-    return { id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null,
-    movedBy, facts: movedBy.map(id => factsOf(id, c)),
-    closedBy: (c.items ?? []).filter(x => x.open === false).map(x => short(x.id)),
-    expectedBy: c.expected_by ?? stdOf.get(short(c.id))?.expected_by ?? null, deferredTo: c.deferred_to ?? stdOf.get(short(c.id))?.deferred_to ?? null }
-  }
-  // Observations: every standard the goal's rounds (the line's, under All) name, as its latest round reads it, with
-  // every item of the line that names it (not only the round shown); the same whichever round is picked.
-  const obsRounds = allRounds.filter(r => !r.implicit && (!goalId || goalOfRound(r) === goalId))
-    .sort((a, b) => (a.started ?? a.planned_start ?? '').localeCompare(b.started ?? b.planned_start ?? ''))
-  const moversAll = new Map<string, string[]>()
-  for (const e of allItems) for (const sid of e.standards ?? []) moversAll.set(short(sid), [...(moversAll.get(short(sid)) ?? []), short(e.id)])
-  const obsById = new Map<string, PlanCondition & { round: string }>()
-  for (const r of obsRounds) for (const c of r.standard_states ?? []) if (!c.deferred_to) obsById.set(short(c.id), { ...conditionOf(c, moversAll), round: short(r.id) })
-  const observations = obsRounds.length ? [...obsById.values()] : null
   const pickedPast = scope?.kind === 'round' && scope.state === 'past' && !scope.implicit ? scope : null
   // What a round holds as the ledger counts it (I37): its rollup's items_delivered of items_total and left_ids, and each
   // item in it now with its delivery as served: the line's own whose stay there did not end carried, dropped or left
@@ -547,10 +515,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const inRound = (e: LedgerEntry) => r.implicit
       ? !e.round && !e.rounds?.length && (!r.parent || e.parent === r.parent)
       : e.rounds?.length ? e.rounds.some(st => st.round === r.id && !OUT_OF_ROUND.has(st.outcome ?? '')) : e.round === r.id
-    const none = { id: '', status: 'unknown', reason: '', items: [] } as unknown as RoundCondition
     const own: MovingFacts[] = allItems.filter(inRound).map(e => {
       const st = e.rounds?.find(x => x.round === r.id)
-      return { ...factsOf(short(e.id), none), ...(r.state === 'past' ? { left: st ? { outcome: st.outcome ?? 'unread', to: st.to ? short(st.to) : null } : null } : {}) }
+      return { ...factsOf(short(e.id)), ...(r.state === 'past' ? { left: st ? { outcome: st.outcome ?? 'unread', to: st.to ? short(st.to) : null } : null } : {}) }
     })
     const included: MovingFacts[] = (r.included ?? []).map(i => ({ id: short(i.id), line: i.line, title: i.title, status: i.status ?? 'unknown', shipped: i.delivery?.delivered ?? false, verifyDue: null, overdue: false,
       until: null, waitingOn: null, progress: null, ...(i.delivery ? { delivery: i.delivery } : {}) }))
@@ -568,10 +535,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
         const st = e?.rounds?.find(x => x.round === pickedPast.full)
         return { left: st ? { outcome: st.outcome ?? 'unread', to: st.to ? short(st.to) : null } : null }
       }
-      const conditions = pickedPast.conditions.map(c => conditionOf(c)).map(c => ({ ...c, facts: (c.facts ?? []).map(f => ({ ...f, ...leftOf(f.id) })) }))
-      const moving = new Set(conditions.flatMap(c => c.facts.map(f => f.id)))
-      const items = (r?.items ?? []).map(short).filter(id => !moving.has(id)).map(id => ({ ...factsOf(id, { id: '', status: 'unknown', reason: '', items: [] } as unknown as RoundCondition), ...leftOf(id) }))
-      return { id: pickedPast.id, started: r?.started ?? null, ended: r?.ended ?? null, conditions, items, ledger: roundDelivery(pickedPast.full) }
+      const items = (r?.items ?? []).map(short).map(id => ({ ...factsOf(id), ...leftOf(id) }))
+      return { id: pickedPast.id, started: r?.started ?? null, ended: r?.ended ?? null, items, ledger: roundDelivery(pickedPast.full) }
     })() : null,
     ledger: roundDelivery(goingOn?.full),
     started: goingOn ? allRounds.find(r => r.id === goingOn.full)?.started ?? null : null,
@@ -579,7 +544,6 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     expectedClose: goingOn ? allRounds.find(r => r.id === goingOn.full)?.expected_close ?? null : null,
     // The ledger serves an item's verification with its verifying list: without it "shipped" is not measured.
     stageServed: Array.isArray(read.data.verifying),
-    conditions: (goingOn?.conditions ?? []).map(c => conditionOf(c)),
     at: new Date(now).toISOString(), everySeconds: liveAsked ? LIVE_REFRESH_MS / 1000 : null,
   }
   const idle = idleView(release.teamIdle, seatSession, release.workforce?.ok ? namesOf(release.workforce.data) : {})
@@ -604,7 +568,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const at = e.wait?.since ?? e.since
     return { what: e.title, ref: clip(waitWhat(e) ?? '', 90), state: card?.text ?? 'no card number written', waited: at ? agoText(at, now) : null, red: false }
   })
-  const requests = asks.requests?.ok ? asks.requests.data.filter(r => awaitsDecision(r, now) && mine(r) && !(r.number != null && named.has(r.number))) : []
+  const requests = asks.requests?.ok ? asks.requests.data.filter(r => mine(r) && !(r.number != null && named.has(r.number))) : []
   const questions = asks.questions?.ok ? asks.questions.data.filter(q => q.status === 'open' && mine(q) && !namedQuestions.has(q.number)) : []
   for (const r of requests) needsYou.push({ what: r.summary ?? r.action, ref: `card #${r.number ?? '?'}`, state: 'pending on the platform', waited: r.created_at ? agoText(r.created_at, now) : null, red: true })
   for (const q of questions) needsYou.push({ what: q.title, ref: `question #${q.number}`, state: 'open on the platform', waited: agoText(q.created_at, now), red: true })
@@ -646,7 +610,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // How far the work got by release stage, and when each commit passed (LANE-FACE2-STAGES): the open items and the
   // done items the ledger serves, from their commit evidence and the lineage.
   const doneTotalServed = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
-  const stages = stagesOf([...open, ...done], measureOf, hasKey, release.lineage, { served: done.length, total: doneTotalServed })
+  const stages = stagesOf([...open, ...done], measuredBy, hasKey, release.lineage, { served: done.length, total: doneTotalServed })
   const rhythm = rhythmOf(open, done, hasKey, release.lineage, now)
   // Rounds over the whole line (a round spans goals); its current round's main number is how many of all its items are fully on PROD.
   const roundItems = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
@@ -656,8 +620,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const parentOf = new Map(allItems.map(e => [e.id, e.parent]))
   const hereCandidates = (read.data.candidates ?? []).filter(c => !goalId || parentOf.get(c.id) === goalId)
   const entryOf = new Map(allItems.map(e => [e.id, e]))
-  const rounds: PlanRounds | null = roundsOf(hereRounds, hereCandidates, roundItems, line, round, roundHref,
-    items => stagesOf(items as LedgerEntry[], measureOf, hasKey, release.lineage, { served: 0, total: 0 }), now,
+  const rounds: PlanRounds | null = roundsOf(hereRounds, hereCandidates, roundItems, line, round, currentId, roundHref,
+    items => stagesOf(items as LedgerEntry[], measuredBy, hasKey, release.lineage, { served: 0, total: 0 }), now,
     id => { const e = entryOf.get(id); return e ? aheadText(e, lineTasks, tasks?.ok === true) : null })
   const donePair = /(\d+) of (\d+)/.exec(bar.percentOf ?? '')
   // The Backlog and the scorecard are the whole line's, whatever round or goal the page shows: read from the line, not the cut.
@@ -678,7 +642,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     : goalId && allRounds.length ? 'not run in rounds' : null
   const scopeView = { label: `Showing ${where}${how ? ` · ${how}` : ''} · ${nItems} items`, where }
   const tiles = {
-    scope: r.items_total ?? open.length + doneTotal, inProgress: by('pending') + by('fail') + by('warn'), overdue: keyed.filter(e => pastDue(e, now)).length,
+    scope: r.items_total ?? open.length + doneTotal, inProgress: by('pending') + by('fail') + by('warn'), overdue: keyed.filter(e => isLate(e)).length,
     waiting: by('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: by('unknown') + by('nokey'),
     standards: standardList.length,
   }
@@ -751,7 +715,6 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'now': !round3 ? [] : [head('No reply yet', noReply.reduce((n, p) => n + p.rows.length, 0) || 'none'),
       ...noReply.flatMap(p => p.reason ? [[{ text: `${p.name}: ${p.reason}`, span: 5, tone: 'muted' as const }] as Cell[]] : p.rows.map(r => [{ text: r.what, sub: `${p.name} · ${r.id}` }, { text: r.read ? 'read' : 'not read' }, muted(r.to), muted('–'), { text: r.waitedMinutes != null ? `${r.waitedMinutes} min` : '–' }] as Cell[])),
       ...(closing.round ? [
-        ...(closing.conditions.length ? [head(`${closing.round} closes when`, closing.ledger?.ready == null ? 'ready to close: not served' : closing.ledger.ready ? 'ready to close' : 'not ready to close'), ...closing.conditions.map(c => [{ text: c.title ?? c.id, sub: c.id }, { text: c.status }, { text: c.reason }, muted(c.value != null ? `${c.value}${c.target != null ? ` of ${c.target}` : ''}` : '–'), muted('–')] as Cell[])] : []),
         head(`${closing.round} still lacks`, closing.items.length || 'nothing open'), ...closing.items.map(itemRow)] : [])],
     'happening': !round3 ? [] : [head('Happening now', recent.rows.length ? `${Math.min(recent.rows.length, 12)} newest` : recent.reason ?? 'none'),
       ...recent.rows.slice(0, 12).map(r => [{ text: r.text, sub: `${r.kind} · ${r.item}` }, muted(r.who), muted('–'), muted('–'), { text: `${r.ago} ago` }] as Cell[])],
@@ -778,9 +741,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(l.decided ?? []).map(d => [{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('decided'), muted('–'), muted('–'), d.since ? { text: `${agoText(d.since, now)} ago`, title: day(d.since) } : muted('–')]),
     ],
   }
-  const measures = open.map(measureOf)
+  const measures = open.map(measuredBy)
   const measured = { reading: measures.filter(m => m === 'reading').length, commits: measures.filter(m => m === 'commits').length, items: measures.filter(m => m === 'items').length, self: measures.filter(m => m === 'self').length, none: measures.filter(m => m === 'none').length }
-  const servedBy = open.every(e => e.measured_by != null)
   const delivered = open.filter(e => e.delivered_by?.length)
   const sys = measured.reading + measured.commits + measured.items
 
@@ -827,7 +789,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       return hits.length ? [{ item: short(e.id), on: [...new Set(hits)].join(', ') }] : []
     }),
     outward: [
-      ...open.filter(e => e.status === 'boundary' && !waitsOnOwner(e) && SEAT.test(e.waiting_on ?? '')).map(e => ({ item: short(e.id), on: (e.waiting_on ?? '').match(SEAT)![0] })),
+      ...open.filter(e => e.status === 'boundary' && !onOwner(e) && SEAT.test(e.waiting_on ?? '')).map(e => ({ item: short(e.id), on: (e.waiting_on ?? '').match(SEAT)![0] })),
       ...open.filter(e => e.delivered_by?.length).map(e => ({ item: short(e.id), on: [...new Set(e.delivered_by!.map(x => x.split('/')[0]))].join(', ') })),
       ...handedItems.map(h => ({ item: h.id, on: h.to })),
     ],
@@ -899,7 +861,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(standardList.length ? [`Standards, read by the system: ${standardList.map(s => `${s.id} ${s.title}: ${s.text}${s.status ? ` (${s.status})` : ''}`).join(' · ')}`] : []),
       `Five states: done, in progress, waiting, overdue, not started. Not started counts ${by('unknown')} items whose Work key no commit ${inWindow} names (${NO_COMMIT}) and ${by('nokey')} with no Work key (the ledger's by_state); failed reads in progress, red.`,
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
-      `Measured by: of the ${open.length} open items, ${measured.reading} cite a standard bound to a reading (it says whether they landed), ${measured.commits} are measured by their Work key's commits reaching PROD, ${measured.items} by the items of other lines that deliver them, ${measured.self} only by the line's own word on how (measure), ${measured.none} by nothing. ${servedBy ? "The ledger's measured_by." : "Read from the items' fields: this ledger serves no measured_by."}`,
+      `Measured by: of the ${open.length} open items, ${measured.reading} cite a standard bound to a reading (it says whether they landed), ${measured.commits} are measured by their Work key's commits reaching PROD, ${measured.items} by the items of other lines that deliver them, ${measured.self} only by the line's own word on how (measure), ${measured.none} by nothing. The ledger's measured_by.`,
       ...(delivered.length ? [`Delivered by other lines (their items' states and progress read as the item's own, one level deep): ${delivered.map(e => `${short(e.id)} ← ${deliveredByOf(e).map(d => `${d.line} ${d.items.join(', ')}`).join('; ')}`).join(' · ')}.`] : []),
       ...(goalId ? [cutByPlatform ? `Cut to ${short(goalId)} by the ledger (?parent=), with the goal's rollup.` : `Cut to ${short(goalId)} here, by each item's parent, through nested parents.`] : []),
       ...(bar.commits ? ['Two counts, apart: items done counts items (the ledger\'s rule below), an item only when all of it is done; work landed counts every commit the items name that has reached PROD, done items or not.'] : []),
@@ -947,7 +909,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, verifications: Array.isArray(read.data.verifications) ? read.data.verifications.map(x => ({ id: x.id.startsWith(`${line}/`) ? x.id.slice(line.length + 1) : x.id, title: x.title, verifies: (x.verifies ?? []).map(short), how: x.how ?? null, after: x.after ?? null, verifier: x.check?.verifier ?? x.owner ?? null, state: x.check?.state ?? null, due: x.check?.due ?? null, shortOf: (x.check?.short_of ?? []).map(short), waitingOn: (x.check?.waiting_on_delivery ?? []).map(short), implicit: !!x.implicit })) : null, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, verifying, observations, waits, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems, backlog, scorecard },
+    plan: { kind: 'line', part, line, lastWrite, verifications: Array.isArray(read.data.verifications) ? read.data.verifications.map(x => ({ id: x.id.startsWith(`${line}/`) ? x.id.slice(line.length + 1) : x.id, title: x.title, verifies: (x.verifies ?? []).map(short), how: x.how ?? null, after: x.after ?? null, verifier: x.check?.verifier ?? x.owner ?? null, state: x.check?.state ?? null, due: x.check?.due ?? null, shortOf: (x.check?.short_of ?? []).map(short), waitingOn: (x.check?.waiting_on_delivery ?? []).map(short), implicit: !!x.implicit })) : null, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, verifying, waits, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems, backlog, scorecard },
     notes: sections.flatMap(s => s.notes),
   }
 }
@@ -1017,7 +979,7 @@ export function agoMinutes(ago: string | null | undefined): number {
   return m[2] === 's' ? n / 60 : m[2] === 'h' ? n * 60 : m[2] === 'd' ? n * 1440 : n
 }
 
-/** The line's plan block as line-plan draws it; the owed page reads its observations from the same view. */
+/** The line's plan block as line-plan draws it; the owed page reads its verifying list from the same view. */
 // The two owed blocks read the same view; it is worked out once per set of reads (LAW-7).
 const planBySources = new WeakMap<BriefSources, Block>()
 export function linePlanOf(spec: BriefSpec, src: BriefSources): Block {

@@ -14,7 +14,6 @@ import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { noteLines } from './briefNotes'
 import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
-import { EFFECT_WORDS, OBSERVE_RULE, effectOf } from './closeWords'
 import { briefHash } from './briefSpec'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, PlanGoalRow, PlanItem, PlanMeasure, PlanView } from './planView'
 import { defineBlocks } from './blockRegistry'
@@ -278,7 +277,6 @@ function NowPart({ v }: { v: LinePlanView }) {
   const waiting = n.noReply.reduce((k, p) => k + p.rows.length, 0)
   const allQuiet = n.noReply.every(p => !p.rows.length && !p.reason)
   // Whether the round may close is the ledger's (ready_to_close), not counted here (I41).
-  const ready = c.ledger?.ready ?? null
   const shows = (p: NowPartId) => !only || only.has(p)
   // The line's note alone (plan-note's full form): its own words, byline, when and whether the ledger moved since.
   if (only && !only.has('unanswered') && !only.has('closing'))
@@ -301,16 +299,8 @@ function NowPart({ v }: { v: LinePlanView }) {
         </ul>
       )}
       </> : null}
-      {c.round && shows('closing') ? <>
-        {c.conditions.length ? <>
-          <h4 className="plan-sub">{c.round} closes when <span className="plan-group-n">{ready == null ? 'ready to close: not served' : ready ? 'ready to close' : 'not ready to close'}</span> <span className="plan-sys">system</span></h4>
-          <p className="plan-aside plan-now-q">Whether {c.round} may close, as the ledger reads it, and each condition's state · in the ledger's order</p>
-          <ul className="plan-closing plan-conditions">{c.conditions.map(x => (
-            <li key={x.id} data-status={x.status}><b>{x.title ?? x.id}</b> <code>{x.id}</code> <span className="plan-aside">· {x.status}{x.value != null ? ` · ${x.value}${x.target != null ? ` of ${x.target}` : ''}` : ''} · {x.reason}</span>{x.movedBy?.length ? <span className="plan-now-moved"> moved by {x.movedBy.join(', ')}</span> : null}</li>
-          ))}</ul>
-        </> : null}
-        {c.conditions.length ? null : <p className="plan-aside">The round names no standard in the ledger: what it lacks is its open items.</p>}
-      </> : null}
+      {c.round && shows('closing') && c.ledger?.total != null && c.ledger.delivered != null
+        ? <p className="plan-aside">{c.round} closes when {c.ledger.total} of {c.ledger.total} items are on PROD: {c.ledger.ready ? 'ready to close' : `${c.ledger.total - c.ledger.delivered} left`}</p> : null}
     </Section>
   )
 }
@@ -513,43 +503,22 @@ function RoundList({ items }: { items: NonNullable<PlanRounds['pickedView']>['gr
 }
 
 /** Shipped items waiting on a reading, by when it is due (the ledger's order): by time from shipping, not by round. */
-/** Observations' tracking list (task m_01M9557W4D): every standard of the goal's (line's) rounds, one row each with
- *  its target, its value now, its due date, its state in closeWords' words and the round that delivered it, each row
- *  linking to the items that deliver it. Grouped by due date (overdue first), by round or by state; the same whichever
- *  round the page shows. */
-function ObservationsList({ v }: { v: LinePlanView }) {
-  const [by, setBy] = useState<'due' | 'round' | 'state'>('due')
-  const obs = v.observations ?? null
-  const now = Date.now()
-  if (!obs) return <Section id="verifying" name="Observations" count="not measured"><None text="no rounds here: no standard to observe" /></Section>
-  const rows = obs.map(c => ({ c, e: effectOf(c, now) }))
-  const dueAt = (r: typeof rows[number]) => (r.e.due ? Date.parse(r.e.due) : Infinity)
-  const sorted = [...rows].sort((a, b) => (a.e.kind === 'overdue' ? 0 : 1) - (b.e.kind === 'overdue' ? 0 : 1) || (a.e.kind === 'not shipped yet' ? 1 : 0) - (b.e.kind === 'not shipped yet' ? 1 : 0) || dueAt(a) - dueAt(b))
-  const keyOf = (r: typeof rows[number]) => by === 'round' ? r.c.round : by === 'state' ? r.e.kind : r.e.kind === 'overdue' ? 'overdue' : r.e.kind === 'not shipped yet' ? 'not shipped yet' : r.e.due ? (dueAt(r) - now <= 7 * 86_400_000 ? 'due within 7 days' : 'due later') : 'no due date'
-  const groups = [...new Set(sorted.map(keyOf))].map(k => ({ k, rs: sorted.filter(r => keyOf(r) === k) }))
+function VerifyingList({ v }: { v: LinePlanView }) {
+  const rows = v.verifying
+  if (!rows) return <Section id="verifying" name="Verifying" count="not measured"><None text="the ledger does not serve its verifying list" /></Section>
   const itemHref = (id: string) => briefHash({ blocks: [], full: ['plan-items'], pipeline: null, days: 7, line: v.line, goal: v.goalShown?.id ?? null, row: id })
-  const delivered = rows.filter(r => r.e.kind !== 'not shipped yet')
   return (
-    <Section id="verifying" name="Observations" count={`${delivered.filter(r => r.e.kind === 'met').length} of ${delivered.length} met`}>
-      <p className="plan-aside">{OBSERVE_RULE}</p>
-      <nav className="plan-cards-pills" aria-label="Group observations">
-        {(['due', 'round', 'state'] as const).map(k => <button key={k} type="button" aria-pressed={by === k} onClick={() => setBy(k)}>by {k}</button>)}
-      </nav>
-      {groups.map(g => (
-        <Fragment key={g.k}>
-          <h4 className="plan-sub">{g.k} <span className="plan-group-n">{g.rs.length}</span></h4>
-          <ul className="plan-round-items plan-observations">
-            {g.rs.map(({ c, e }) => (
-              <li key={c.id} id={`obs-${c.id}`} data-effect={e.kind}>
-                <b>{c.title ?? c.id}</b> <code>{c.id}</code>
-                <span className="plan-aside"> · {e.text}{c.target != null ? ` · target ${c.target}` : ''}{c.value != null ? ` · now ${c.value}` : ''} · {e.due ? `due ${CT_DAY.format(new Date(e.due))}` : 'no due date'} · {e.kind === 'not shipped yet' ? `named in ${c.round}` : `shipped in ${c.round}`}</span>
-                {c.facts?.length ? <span className="plan-now-moved"> delivered by {c.facts.map((f, i) => <Fragment key={f.id}>{i ? ', ' : ''}<a href={itemHref(f.id)} title={f.title}>{f.line ? `${f.line}/` : ''}{f.id}</a></Fragment>)}</span> : <span className="plan-aside"> · no item names it</span>}
-              </li>
-            ))}
-          </ul>
-        </Fragment>
-      ))}
-      <p className="plan-aside">{EFFECT_WORDS.map(w => `${w.word}: ${w.means}`).join(' · ')}</p>
+    <Section id="verifying" name="Verifying" count={rows.length || undefined}>
+      {rows.length ? (
+        <ul className="plan-round-items plan-observations">
+          {rows.map(r => (
+            <li key={r.id} id={`obs-${r.id}`} data-effect={r.warn ? 'overdue' : 'verifying'}>
+              <b>{r.title}</b> <a href={itemHref(r.id)}><code>{r.id}</code></a>
+              <span className="plan-aside"> · {r.warn ? 'overdue' : 'verifying'} · {r.verifyDue ? `due ${CT_DAY.format(new Date(r.verifyDue))}` : 'no due date'}{r.shippedAt ? ` · delivered ${CT_DAY.format(new Date(r.shippedAt))}` : ''}{r.round ? ` · ${r.round}` : ''}{r.standards.length ? ` · ${r.standards.join(', ')}` : ''}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <None text="none: nothing delivered waits on a reading" />}
     </Section>
   )
 }
@@ -741,7 +710,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
         ))}</ul>
       ) : <None />}
     </Section>,
-    'verifying': <ObservationsList v={v} />,
+    'verifying': <VerifyingList v={v} />,
     'stages': <Stages st={v.stages} done={{ percent: v.bar.percent, of: v.bar.percentOf }} />,
     'rhythm': <Rhythm r={v.rhythm} last24={v.stuck} days={v.changed.days} />,
     'tiles': <div data-plan-section="tiles">{heroes}<MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid></div>,
@@ -859,7 +828,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
         {content.recent}{notesOf('recent')}
         {content['not-started']}{notesOf('not-started')}
         {v.rounds ? <>{content.candidates}{notesOf('candidates')}</> : null}
-        {v.observations ? <>{content.verifying}{notesOf('verifying')}</> : null}
+        {v.verifying ? <>{content.verifying}{notesOf('verifying')}</> : null}
         {content.done}{notesOf('done')}
       </div>
       <footer className="plan-foot">{method}{notesOf('changed')}</footer>

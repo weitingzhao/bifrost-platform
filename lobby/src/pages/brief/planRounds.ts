@@ -7,11 +7,8 @@ import { type Rollup, unreadText } from './planView'
  * in_round) and its candidates (open items under a goal some round lists, in no round); this module only arranges them.
  * A line with no round reads none of this and its page is as before.
  *
- * Which round the page shows: the address's round= (R1, or next for the candidates); else the current round (started,
- * not ended); two current (the ledger refuses a second, so a stale read) the later started; none current the latest
- * ended. A round's main number is how many of all its items are fully on PROD ("3 of 10"),
- * every item in the denominator, with its bar in parts (fully on PROD, partly, release nothing, no commit); the done
- * share stays a small line with its rule.
+ * Which round the page shows: the address's round= (R1, or next for the candidates); else the current round (the
+ * ledger's current_round); none current the latest ended. A round's main number is the ledger's rollup, delivered of all its items ("3 of 10").
  */
 
 export type LedgerRoundStay = { round: string; joined_at: string; left_at?: string; outcome?: string; to?: string; why?: string; by?: string }
@@ -20,21 +17,12 @@ export type LedgerRound = {
   planned_start?: string; started?: string; ended?: string; decided_by?: string; expected_close?: string
   state: 'past' | 'current' | 'scheduled' | string
   items?: string[]; outcomes?: Record<string, number>; carried_to?: Record<string, number>; rollup?: Rollup | null
-  /** Each standard the round names, with its state now: its close conditions. */
-  standard_states?: RoundCondition[]
-  /** Other lines' items the round counts on (the round's includes), with their own state; not in its numbers. */
+  /** Other lines' items the round counts on (the round's includes), with their own state; its rollup counts them. */
   included?: { id: string; line: string; title: string; status?: string | null; reason?: string | null; delivery?: { delivered: boolean; delivered_at?: string; why?: string } }[]
   /** Every item in it delivered (its rollup's items_delivered equals items_total), whatever its standards read. */
   ready_to_close?: boolean
   /** Not in the ledger: a goal written with no round is drawn as one round, the whole goal (lineBlocks makes it). */
   implicit?: boolean
-}
-export type RoundCondition = {
-  id: string; title?: string; status: string; reason: string; value?: number | null; target?: number | null
-  /** The line's expected date for the standard and the round it was put off to, when written. */
-  expected_by?: string; deferred_to?: string
-  /** Every item naming the standard, other lines' included, open or not. */
-  items?: { id: string; line?: string; title?: string; status?: string; open?: boolean }[]
 }
 export type LedgerCandidate = { id: string; title: string; added_at?: string; status?: string }
 
@@ -46,7 +34,7 @@ export type RoundCardView = {
   bar: { state: 'done' | 'progress' | 'waiting' | 'idle' | 'carry'; n: number; title: string }[]
   lines: string[]; step: { label: string; sub: string | null }
 }
-export type RoundGroup = { key: string; name: string; /** Of items, how many are other lines' (listed, not counted). */ others?: number; items: { id: string; title: string; status: string | null; note: string | null; why?: string | null }[] }
+export type RoundGroup = { key: string; name: string; /** Of items, how many are other lines'. */ others?: number; items: { id: string; title: string; status: string | null; note: string | null; why?: string | null }[] }
 export type PlanRounds = {
   cards: RoundCardView[]
   /** What each round handed to the next, between card i and i+1 ("6 →"); null: nothing counted. */
@@ -81,27 +69,27 @@ const hours = (from: string, to: number) => {
  */
 type Member = { id: string; round?: string; rounds?: LedgerRoundStay[] }
 export type RoundScope =
-  | { kind: 'round'; id: string; full: string; state: string; title: string; implicit: boolean; standards: string[]; conditions: RoundCondition[]; rollup: Rollup | null; has: (e: Member) => boolean }
+  | { kind: 'round'; id: string; full: string; state: string; title: string; implicit: boolean; standards: string[]; rollup: Rollup | null; has: (e: Member) => boolean }
   | { kind: 'next'; has: (e: Member) => boolean }
 
 /** The goal a round belongs to: its parent, else its one goal; null for a round over several goals. */
 export const goalOfRound = (r: LedgerRound): string | null => r.parent ?? (r.goals?.length === 1 ? r.goals[0] : null)
 
-export function roundScopeOf(rounds: readonly LedgerRound[] | undefined, candidates: readonly LedgerCandidate[] | undefined, param: string | null): RoundScope | null {
+export function roundScopeOf(rounds: readonly LedgerRound[] | undefined, candidates: readonly LedgerCandidate[] | undefined, param: string | null, currentId: string | null): RoundScope | null {
   if (!rounds?.length) return null
   const rs = [...rounds].sort((a, b) => num(a.id) - num(b.id))
   if (param === 'next' && !rs.some(r => r.state === 'scheduled')) {
     const ids = new Set((candidates ?? []).map(c => c.id))
     return { kind: 'next', has: e => ids.has(e.id) }
   }
-  const current = rs.filter(r => r.state === 'current').sort((a, b) => (b.started ?? '').localeCompare(a.started ?? ''))[0]
+  const current = rs.find(r => r.id === currentId)
   // No round asked for and none going on: the goal (or line) whole, not a past or scheduled round (I42 rule,
   // ui-design m_01M973NHT5: G1 opened on R5, scheduled, 0 of 1). A goal no round is written for keeps its implicit one.
   const r = rs.find(x => short(x.id) === param) ?? current ?? (param == null && !rs.every(x => x.implicit) ? null : rs[rs.length - 1])
   if (!r) return null
   const items = new Set(r.items ?? [])
   return {
-    kind: 'round', id: short(r.id), full: r.id, state: r.state, title: r.title, implicit: r.implicit === true, standards: r.standards ?? [], conditions: r.standard_states ?? [], rollup: r.rollup ?? null,
+    kind: 'round', id: short(r.id), full: r.id, state: r.state, title: r.title, implicit: r.implicit === true, standards: r.standards ?? [], rollup: r.rollup ?? null,
     // An item taken out of the round (its stay there reads left) is not in it, though the round's list still names it:
     // R3 of 10-cockpit counted I13 and I14 after they left it (PROD 12-06 00:20 CT).
     has: e => {
@@ -123,12 +111,12 @@ export function fromRoundOf(e: Entry, ended: Map<string, string | undefined>): {
 
 export function roundsOf(
   rounds: readonly LedgerRound[] | undefined, candidates: readonly LedgerCandidate[] | undefined, entries: readonly Entry[],
-  line: string, pickedParam: string | null, hrefOf: (round: string | null) => string,
+  line: string, pickedParam: string | null, currentId: string | null, hrefOf: (round: string | null) => string,
   stagesFor: (items: Entry[]) => PlanStages, now: number, aheadOf: (id: string) => string | null = () => null,
 ): PlanRounds | null {
   if (!rounds?.length) return null
   const rs = [...rounds].sort((a, b) => num(a.id) - num(b.id))
-  const current = rs.filter(r => r.state === 'current').sort((a, b) => (b.started ?? '').localeCompare(a.started ?? ''))[0]
+  const current = rs.find(r => r.id === currentId)
   const cands = (candidates ?? []).map(c => ({ id: short(c.id), title: c.title, status: c.status ?? null, added: c.added_at ?? null, ahead: aheadOf(c.id) }))
   const scheduled = rs.filter(r => r.state === 'scheduled')
   let roundStages: PlanStages | null = null
@@ -149,24 +137,15 @@ export function roundsOf(
         step: { label: id, sub: unread ? 'reading' : total ? `${done}/${total} done` : null },
       }
     }
-    // The card counts the same members as the round's two lists below it (membersOf), so the two add up.
-    const members = membersOf(r, entries)
-    const items = members.map(m => m.e)
+    const items = itemsIn(r, entries).map(m => m.e)
     const st = stagesFor(items)
     if (r === current) roundStages = st
     const fromBefore = items.filter(e => (e.rounds ?? []).some(s => s.outcome === 'carried' && s.to === r.id)).length
-    // Every item in the round is in the denominator: the stages' shares leave out the items that release nothing or
-    // have no commit, and a share of what is left read 100% for R2 while 7 of its 10 items were not at PROD.
-    const total = items.length, atProd = st.prod.items, partly = st.prod.of - st.prod.items
-    const noRelease = st.noRelease.length, noCommit = st.noCommit.length + st.notStarted.length
-    const unreadStep = Math.max(0, total - atProd - partly - noRelease - noCommit)
-    const isNow = r.state === 'current'
-    const doneN = members.filter(isDone).length
+    // How many items and how many delivered are the ledger's rollup (other lines' items it counts included), so every
+    // place that shows the round reads one number; null: not served, said, never counted here.
+    const total = r.rollup?.items_total ?? null, doneN = r.rollup?.items_delivered ?? null
+    const isNow = r === current
     const unreadN = r.rollup?.items_unread ?? 0
-    const parts = [
-      [atProd, 'fully on PROD'], [partly, 'partly on PROD'], [noRelease, 'release nothing (on main is their end)'],
-      [noCommit, 'no commit yet'], [unreadStep, 'release step not read'],
-    ] as const
     const whole = r.implicit === true
     // I41: while the ledger reads items after a release, the stages counted here read low (commits not placed yet):
     // the card says reading and draws no count or bar until the rollup has read every item.
@@ -174,20 +153,17 @@ export function roundsOf(
     return {
       id, when: isNow ? 'now' : 'next', tag: whole ? 'One round · whole goal' : isNow ? `${id} · now` : `${id} · next`, title: r.title, href: hrefOf(whole ? null : id),
       dates: whole ? null : isNow && r.started ? `since ${ct(r.started)} CT · ${hours(r.started, now)}` : r.planned_start ? `to start ${ct(r.planned_start)} CT` : null,
-      main: reading ? { value: 'reading', label: unreadText(unreadN) } : total ? { value: `${atProd} of ${total}`, label: 'items fully on PROD' } : { value: '0', label: 'items in it yet' },
-      bar: reading ? [] : [
-        { state: 'done', n: atProd, title: `${atProd} fully on PROD` },
-        { state: 'progress', n: partly + unreadStep, title: `${partly} partly on PROD${unreadStep ? `, ${unreadStep} release step not read` : ''}` },
-        { state: 'waiting', n: noRelease, title: `${noRelease} release nothing (on main is their end)` },
-        { state: 'idle', n: noCommit, title: `${noCommit} no commit yet` },
+      main: reading ? { value: 'reading', label: unreadText(unreadN) } : total == null || doneN == null ? { value: 'not measured', label: 'the round serves no rollup' } : total ? { value: `${doneN} of ${total}`, label: 'items on PROD' } : { value: '0', label: 'items in it yet' },
+      bar: reading || total == null || doneN == null ? [] : [
+        { state: 'done', n: doneN, title: `${doneN} on PROD` },
+        { state: 'idle', n: total - doneN, title: `${total - doneN} not on PROD yet` },
       ],
       lines: [
-        reading ? `${total} item${total === 1 ? '' : 's'} in it; how far each got is being read` : parts.filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · '),
-        unreadN > 0 ? `Finished – (${unreadText(unreadN)})` : `${doneN} of ${total} done (all on PROD and nothing more to come: the list below); fully on PROD counts released commits`,
+        ...(reading && total != null ? [`${total} item${total === 1 ? '' : 's'} in it; how far each got is being read`] : []),
         whole ? 'no round written in the ledger: the whole goal counts as one round'
-          : `${total - fromBefore} new · ${fromBefore} carried in${r.included?.length ? ` · ${r.included.length} from other lines, listed, not counted` : ''}`,
+          : `${items.length - fromBefore} new · ${fromBefore} carried in${r.included?.length ? ` · ${r.included.length} from other lines` : ''}`,
       ],
-      step: { label: whole ? 'Whole goal' : isNow ? `${id} now` : `${id} next`, sub: reading ? 'reading' : total ? `${atProd}/${total} PROD` : null },
+      step: { label: whole ? 'Whole goal' : isNow ? `${id} now` : `${id} next`, sub: reading ? 'reading' : total && doneN != null ? `${doneN}/${total} PROD` : null },
     }
   })
   if (!scheduled.length && !rs.every(r => r.implicit)) {
@@ -209,14 +185,10 @@ export function roundsOf(
   return { cards, links, picked, pickedView, stages: roundStages, candidates: cands, aheadOf: current ? short(current.id) : null }
 }
 type MemberOf = { e: Entry; s?: LedgerRoundStay }
-/** A round's own items: those that stayed in it (rounds[]), are in it now (round), or it lists (items). The card and
- *  both lists count these, and the page's sections count the same set (roundScopeOf's has). */
-function membersOf(r: LedgerRound, entries: readonly Entry[]): MemberOf[] {
+/** A round's own items: the ones the ledger lists in it, each with its stay there. */
+function itemsIn(r: LedgerRound, entries: readonly Entry[]): MemberOf[] {
   const listed = new Set(r.items ?? [])
-  return entries.flatMap(e => {
-    const s = (e.rounds ?? []).find(x => x.round === r.id)
-    return s || e.round === r.id || listed.has(e.id) ? [{ e, s }] : []
-  })
+  return entries.filter(e => listed.has(e.id)).map(e => ({ e, s: (e.rounds ?? []).find(x => x.round === r.id) }))
 }
 /** Done in the round: it left the round done, or is done and still in it. */
 const isDone = ({ e, s }: MemberOf) => s?.outcome === 'done' || ((!s?.outcome || s.outcome === 'in_round') && e.status === 'ok')
@@ -228,7 +200,7 @@ const isDone = ({ e, s }: MemberOf) => s?.outcome === 'done' || ((!s?.outcome ||
  */
 function bodyOf(r: LedgerRound, entries: readonly Entry[], picked: string, rs: readonly LedgerRound[]): RoundGroup[] {
   const ended = new Map(rs.map(x => [x.id, x.ended]))
-  const members = membersOf(r, entries)
+  const members = itemsIn(r, entries)
   const noteOf = ({ e, s }: { e: Entry; s?: LedgerRoundStay }): string | null => {
     if (s?.outcome === 'carried' && s.to) return `→ ${short(s.to)}`
     if (s?.outcome === 'dropped') return `dropped${s.why ? `: ${s.why}` : ''}${s.by ? ` (${s.by})` : ''}`

@@ -24,7 +24,7 @@ const ledger: LedgerLine = {
     item('I3', { commits: ['bifrost-platform@7ca5243'], status: 'pending', ...prod(0, 1) }),
     item('I4', { commits: ['bifrost-platform@b6dad8a', 'bifrost-platform@7ca5243'], status: 'pending', ...prod(1, 2) }),
     item('I5', { work: ['LANE-X'], status: 'unknown', measured_by: 'commits' }),
-    item('I8', { work: ['LANE-LATE'], status: 'warn', until: '2026-12-04T01:00:00Z', measured_by: 'commits' }),
+    item('I8', { work: ['LANE-LATE'], status: 'warn', status_reason: 'waited on review past 2026-12-04T01:00:00Z; call owner', until: '2026-12-04T01:00:00Z', measured_by: 'commits' }),
     item('I9', { work: ['LANE-ON'], status: 'boundary', waiting_on: 'roster:2-lineage cut-over window', measured_by: 'commits' }),
     item('I13', { work: ['LANE-Y'], status: 'boundary', waiting_on: 'I4 lands first', measured_by: 'commits' }),
   ],
@@ -163,12 +163,12 @@ describe('plan cards', () => {
   // CoS m_01M96N1DDY (I37): the whole line's conclusion counts by delivery, the rollup's items_delivered of
   // items_total, in two parts; no done share, no six-colour bar, no commits chart of its own.
   // I20 check 12-08: beside "R6 now" the card said no round was going on; rounds hold no standards since 5-approvals/I41.
-  it('says a round going on has no closing standards rather than that no round is going on', () => {
+  it('says the round going on closes on delivery rather than that no round is going on', () => {
     const v0 = view().v
     const now = { id: '5-approvals/R6', when: 'now' as const, tag: 'R6 · now', title: 'r', href: '#', dates: null, main: null, bar: [], lines: [], step: { label: '', sub: null } }
     const v = { ...v0, now: undefined, rounds: { cards: [now], links: [], picked: 'R6', pickedView: null, stages: null, candidates: [] } }
     const c = planCards(v as typeof v0, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
-    expect(c.say).toBe('R6 has no closing standards: it closes when its items are delivered')
+    expect(c.say).toBe('R6 closes when its items are delivered')
     expect(c.state).toBe('unmeasured')
   })
   // The Board asks plan-conclusion as a card, not a block: its Interface line still needs the map read (12-08: it read
@@ -339,33 +339,24 @@ describe('items full form', () => {
 
 // 2026-12-05, task m_01M947C1CQ round 3 (returned b): the close card said "name no reading yet" for S6 and S7, which have
 // readings bound; a condition not met is one of three: no reading bound, a reading bound with no number, under target.
-describe('the close card says why a condition is not met', () => {
-  it('tells a bound reading with no number from a standard with none, and a number under its target', () => {
-    // Task m_01M9557W4D: effect is read only once the delivery is in, so each standard is moved by I1, on PROD.
-    const delivered = [{ id: '5-approvals/I1', open: false }]
-    const rounds = [{ id: '5-approvals/R1', title: 'R1', state: 'current', goals: ['5-approvals/G1'], started: '2026-12-05T00:00:00Z', items: ['5-approvals/I3', '5-approvals/I4'], standards: ['S6', 'S9', 'S2'],
-      standard_states: [
-        { id: 'S6', status: 'unknown', reason: 'the reading is still being computed', target: 0.5, items: delivered },
-        { id: 'S9', status: 'unknown', reason: 'unmeasured: the standard names no reading and the audit has concluded nothing on it', items: delivered },
-        { id: 'S2', status: 'warn', reason: '0.3 under the target 0.5', value: 0.3, target: 0.5, items: delivered },
-      ] }]
+// sdk-widget-shell/I43, 2026-12-09: a round names no standard since 5-approvals/I41, so the card read "0 of 0 met"; the
+// ledger closes a round on delivery (ready_to_close), and the card reads its rollup.
+describe('the close card', () => {
+  const close = (round: Record<string, unknown>) => {
+    const rounds = [{ id: '5-approvals/R1', title: 'R1', state: 'current', goals: ['5-approvals/G1'], started: '2026-12-05T00:00:00Z', items: ['5-approvals/I3', '5-approvals/I4'], ...round }]
     const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
-    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, rounds } as unknown as LedgerLine }, at, false, undefined, 'me', {}, 'G1', { teamIdle })
+    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, rounds, current_round: { id: '5-approvals/R1' } } as unknown as LedgerLine }, at, false, undefined, 'me', {}, 'G1', { teamIdle })
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
-    const c = planCards(b.plan, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
-    expect(c.say).toBe('S2 not met (0.3 of 0.5) · S6 no number yet · S9 no reading')
-    expect(c.chart?.kind === 'cells' ? c.chart.parts.map(p => p.sub) : null).toEqual(['no number yet', 'no reading', 'not met (0.3 of 0.5)'])
+    return planCards(b.plan, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+  }
+  it('reads how many are on PROD and how many are left from the round\'s rollup', () => {
+    const c = close({ rollup: { items_total: 4, items_delivered: 1, left_ids: ['5-approvals/I3'] }, ready_to_close: false })
+    expect(c.main).toEqual({ value: '1 of 4', unit: 'on PROD' })
+    expect(c.say).toBe('R1 closes when 4 of 4 on PROD · 3 left')
+    expect(close({ rollup: { items_total: 4, items_delivered: 4 }, ready_to_close: true }).say).toContain('ready to close')
   })
-  // Negative control (task m_01M9557W4D): with no delivery in, none of the three is said; the card says not shipped yet.
-  it('says not shipped yet for a standard whose delivery is not in, and no effect word', () => {
-    const rounds = [{ id: '5-approvals/R1', title: 'R1', state: 'current', goals: ['5-approvals/G1'], started: '2026-12-05T00:00:00Z', items: ['5-approvals/I3'], standards: ['S2'],
-      standard_states: [{ id: 'S2', status: 'warn', reason: '0.3 under the target 0.5', value: 0.3, target: 0.5, items: [{ id: '5-approvals/I3', open: true }] }] }]
-    const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
-    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, rounds } as unknown as LedgerLine }, at, false, undefined, 'me', {}, 'G1', { teamIdle })
-    if (b.plan?.kind !== 'line') throw new Error('no line plan')
-    const c = planCards(b.plan, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
-    expect(c.say).toBe('S2 not shipped yet')
-    expect(c.main).toEqual({ value: '0 of 1', unit: 'met' })
+  it('says no rollup is served rather than a number', () => {
+    expect(close({}).main.value).toBe('–')
   })
 })
 
@@ -441,7 +432,7 @@ describe('the plan page keeps what the old page said', () => {
     const stages = { main: st, stg: { ...st, lineageRead: true }, prod: st, noRelease: [], stepNotRead: [], noCommit: [], notStarted: [], doneCut: null }
     const rs = [{ id: '5-approvals/R1', title: 'one', state: 'current', started: '2026-12-05T09:00:00Z', outcomes: {} }]
     const cands = [{ id: '5-approvals/I8', title: 'eight' }, { id: '5-approvals/I9', title: 'nine' }]
-    const card = (ahead: (id: string) => string | null) => planCards({ ...v, rounds: roundsOf(rs, cands, [], '5-approvals', null, () => '#', () => stages, at, ahead) }, ['plan-rounds'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    const card = (ahead: (id: string) => string | null) => planCards({ ...v, rounds: roundsOf(rs, cands, [], '5-approvals', null, '5-approvals/R1', () => '#', () => stages, at, ahead) }, ['plan-rounds'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
     expect(card(id => (id.endsWith('/I9') ? '5 commits' : null)).say).toBe('next: 2 candidates · 1 worked ahead of R1')
     expect(card(() => null).say).toBe('next: 2 candidates')
   })

@@ -1463,7 +1463,7 @@
       "kind": "block",
       "families": ["S"],
       "name": "Owed",
-      "answers": "What delivery left owed, in one count: standards with an observation date not met plus the line's tech debt entries; the plan page's small entry to the owed page",
+      "answers": "What delivery left owed, in one count: the ledger's verifying items plus the line's tech debt entries; the plan page's small entry to the owed page",
       "ask": [
         "验证中",
         "上线了效果呢",
@@ -1495,8 +1495,8 @@
       },
       "shows": "ledger.item",
       "summary": {
-        "main": "owed: observations not met (delivered standards) plus tech debt entries",
-        "say": "overdue observations and the next due date",
+        "main": "owed: the ledger's verifying items plus tech debt entries",
+        "say": "overdue items and the next due date",
         "state": "watch with any overdue",
         "exceptions": "none: the full form lists them",
         "reads": [
@@ -1514,7 +1514,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Closes when",
-      "answers": "What the round going on needs to close: each standard it names and its state now, and the items that move it",
+      "answers": "What the round going on needs to close: how many of its items are on PROD and how many are left",
       "ask": [
         "什么时候收",
         "离收还差什么",
@@ -1545,14 +1545,14 @@
       },
       "shows": "ledger.round",
       "summary": {
-        "main": "close conditions met of named",
-        "say": "each condition met, partly, or with no reading",
-        "state": "watch when one is partly or not met",
-        "exceptions": "the conditions partly or not met",
+        "main": "items of the round on PROD of all (the ledger's rollup)",
+        "say": "how many are left, or ready to close",
+        "state": "unmeasured when no round is going on or it serves no rollup",
+        "exceptions": "none: the full form lists the items",
         "reads": [
           "/api/v1/agentrt/ledger/lines/<line>"
         ],
-        "chart": "one cell per condition",
+        "chart": "two segments: on PROD, left",
         "size": "m"
       }
     },
@@ -4447,7 +4447,7 @@
       "families": ["S", "M"],
       "name": "Owed",
       "own_card": true,
-      "answers": "What delivery left owed and which to pay back first: standards dated and not met, tech debt entries and law scans counting a stock above 0, in one count",
+      "answers": "What delivery left owed and which to pay back first: delivered items still verifying, tech debt entries and law scans counting a stock above 0, in one count",
       "ask": [
         "欠着什么",
         "先还哪条",
@@ -4480,7 +4480,7 @@
         "line": "optional: without it every line"
       },
       "summary": {
-        "main": "owed: plan rows (dated standards not met) + debt entries + stock law scans above 0",
+        "main": "owed: plan rows (the ledger's verifying items) + debt entries + stock law scans above 0",
         "say": "the count per source, overdue, next due",
         "state": "watch with any overdue; unmeasured when no source was read",
         "exceptions": "the three owed longest: overdue first, then the longest owed",

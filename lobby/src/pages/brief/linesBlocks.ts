@@ -2,7 +2,7 @@ import type { CardSummary } from './cards/cardTypes'
 import type { LedgerStructure } from './waitGraph'
 import { type Block, type Cell, type Read, type SeatEntry, muted, seatEntryByThread } from './briefCells'
 import { agoText } from './lineBlocks'
-import { type OwnerAsksRead, askerSession, awaitsDecision, ownerAsksOf } from './ownerBlocks'
+import { type OwnerAsksRead, askerSession, ownerAsksOf } from './ownerBlocks'
 import { type LedgerDay, type Rollup, barOf, barText, daysOf, daysText } from './planView'
 import { defineBlocks } from './blockRegistry'
 import type { Acceptance } from './auditBlocks'
@@ -35,7 +35,7 @@ export type LedgerLinesRow = {
 }
 
 /** The parts of the all-lines read this block reads. */
-export type LedgerLines = { lines: LedgerLinesRow[]; rollup?: Rollup; goal?: string; daily?: LedgerDay[]; /** The wait graph over every line. */ structure?: LedgerStructure }
+export type LedgerLines = { lines: LedgerLinesRow[]; rollup?: Rollup; goal?: string; daily?: LedgerDay[]; /** The wait graph over every line. */ structure?: LedgerStructure; /** The open items that say they wait on the Owner with no card or question. */ owner_waits?: { id: string }[] }
 
 
 export function ledgerLinesOf(body: unknown): LedgerLines {
@@ -63,7 +63,7 @@ export function linesPlanBlock(read: Read<LedgerLines> | undefined, asks: OwnerA
   const seatOf = seatEntryByThread(seats?.ok ? seats.data : [])
   const waiting = new Map<string, number>()
   const add = (a: { requester?: string; requester_thread?: string }) => { const s = seatOf.get(askerSession(a))?.seat; if (s) waiting.set(s, (waiting.get(s) ?? 0) + 1) }
-  if (asks.requests?.ok) for (const r of asks.requests.data) if (awaitsDecision(r, now)) add(r)
+  if (asks.requests?.ok) for (const r of asks.requests.data) add(r)
   if (asks.questions?.ok) for (const q of asks.questions.data) if (q.status === 'open') add(q)
   const lines = d.lines.map(l => ({
     l,

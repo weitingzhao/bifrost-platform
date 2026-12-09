@@ -20,7 +20,7 @@ const ledger: LedgerLine = {
     item('I3', { parent: '5-approvals/G2', commits: ['bifrost-platform@7ca5243'], status: 'pending', ...prod(0, 1) }),
     item('I4', { parent: '5-approvals/G2', commits: ['bifrost-platform@b6dad8a', 'bifrost-platform@7ca5243'], status: 'pending', ...prod(1, 2) }),
     item('I5', { parent: '5-approvals/G2', work: ['LANE-X'], status: 'unknown', measured_by: 'commits' }),
-    item('I8', { parent: '5-approvals/G1', work: ['LANE-LATE'], status: 'warn', until: '2026-12-04T01:00:00Z', measured_by: 'commits' }),
+    item('I8', { parent: '5-approvals/G1', work: ['LANE-LATE'], status: 'warn', status_reason: 'waited on review past 2026-12-04T01:00:00Z; call owner', until: '2026-12-04T01:00:00Z', measured_by: 'commits' }),
     item('I9', { parent: '5-approvals/G1', work: ['LANE-ON'], status: 'boundary', waiting_on: 'roster:2-lineage cut-over window', measured_by: 'commits' }),
     item('I13', { work: ['LANE-Y'], status: 'boundary', waiting_on: 'I4 lands first', measured_by: 'commits' }),
   ],

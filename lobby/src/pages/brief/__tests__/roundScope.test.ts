@@ -29,6 +29,7 @@ const ledger: LedgerLine = {
     { id: R2, title: 'two', state: 'current', goals: [`${L}/G2`], started: '2026-12-05T09:28:00Z', items: [`${L}/I12`, `${L}/I21`], outcomes: { in_round: 2 } },
   ],
   candidates: [],
+  current_round: { id: R2 },
 } as unknown as LedgerLine
 const plan = (round: string | null, goal: string | null = null) => {
   const b = linePlanBlock(L, { ok: true, data: ledger }, at, false, undefined, null, {}, goal, {}, undefined, null, round)
@@ -38,9 +39,9 @@ const plan = (round: string | null, goal: string | null = null) => {
 
 describe('goal, then round', () => {
   it('picks the round going on by default, the named one, and nothing with no rounds', () => {
-    expect(roundScopeOf(ledger.rounds, [], null)).toMatchObject({ kind: 'round', id: 'R2' })
-    expect(roundScopeOf(ledger.rounds, [], 'R1')).toMatchObject({ kind: 'round', id: 'R1', state: 'past' })
-    expect(roundScopeOf(undefined, [], 'R1')).toBeNull()
+    expect(roundScopeOf(ledger.rounds, [], null, R2)).toMatchObject({ kind: 'round', id: 'R2' })
+    expect(roundScopeOf(ledger.rounds, [], 'R1', R2)).toMatchObject({ kind: 'round', id: 'R1', state: 'past' })
+    expect(roundScopeOf(undefined, [], 'R1', R2)).toBeNull()
   })
   // Owner 12-06: rounds are the line's sprints, kept apart from goals, so the whole line shows its round going on.
   it('the whole line shows the line\'s round going on, each goal with the round it is in now', () => {
@@ -85,7 +86,7 @@ describe('goal, then round', () => {
   // the whole goal, drawn with the same card, scope line and two lists, its numbers the sections' below.
   // The ledger serves it (6f17fab4): <goal>/R0 with implicit, the goal's loose items.
   it('a goal not run in rounds is one round, the whole goal, counted as the sections are', () => {
-    const r0 = { id: `${L}/G1/R0`, title: 'one', state: 'current', parent: `${L}/G1`, implicit: true, items: [`${L}/I1`, `${L}/I2`], outcomes: {}, rollup: {} }
+    const r0 = { id: `${L}/G1/R0`, title: 'one', state: 'current', parent: `${L}/G1`, implicit: true, items: [`${L}/I1`, `${L}/I2`], outcomes: {}, rollup: { items_total: 2, items_delivered: 0 } }
     const b = linePlanBlock(L, { ok: true, data: { ...ledger, rounds: [...(ledger.rounds ?? []), r0] } as unknown as LedgerLine }, at, false, undefined, null, {}, 'G1')
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     const p = b.plan
@@ -97,7 +98,7 @@ describe('goal, then round', () => {
   })
   // Its control: a line that writes no round counts the whole line as before; the frame says so in the same words.
   it('a line with no rounds is as before', () => {
-    const b = linePlanBlock(L, { ok: true, data: { ...ledger, rounds: undefined } }, at)
+    const b = linePlanBlock(L, { ok: true, data: { ...ledger, rounds: undefined, current_round: null } }, at)
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     expect(b.plan.tiles.scope).toBe(6)
     expect(b.plan.scope?.label).toBe('Showing Whole line · 6 items')
@@ -133,36 +134,15 @@ describe('round 3 sections', () => {
     expect(b.plan.inProgress.map(i => i.id)).toContain('I30')
   })
 
-  // Letter m_01M93ZQ507, 2026-12-05 PROD 14:55 CT: Now said R2 had no close conditions while the ledger's R2 names
-  // S5, S6, S7, S9, S10 and the line read carries each one's state (rounds[].standard_states).
-  it('lists the round\'s close conditions with their states in Now', () => {
-    const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
-    const withStd = { ...ledger, rounds: (ledger.rounds ?? []).map(r => r.id === R2 ? { ...r, standards: [`${L}/S5`], standard_states: [{ id: `${L}/S5`, title: 'five', status: 'unknown', reason: 'unmeasured: the standard names no reading' }, { id: `${L}/S6`, title: 'six', status: 'ok', reason: 'met', value: 3, target: 3 }] } : r) } as unknown as LedgerLine
-    const b = linePlanBlock(L, { ok: true, data: withStd }, at, false, undefined, 'me', {}, 'G2', { teamIdle })
-    if (b.plan?.kind !== 'line') throw new Error('no line plan')
-    expect(b.plan.now?.closing.conditions).toEqual([
-      { id: 'S5', title: 'five', status: 'unknown', reason: 'unmeasured: the standard names no reading', value: null, target: null, movedBy: [], facts: [], closedBy: [], expectedBy: null, deferredTo: null },
-      { id: 'S6', title: 'six', status: 'ok', reason: 'met', value: 3, target: 3, movedBy: [], facts: [], closedBy: [], expectedBy: null, deferredTo: null },
-    ])
-    const html = renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
-    expect(html).toContain('R2 closes when')
-    expect(html).not.toContain('names no standard')
-  })
-
   // Task m_01M943ZF6F, 2026-12-05 PROD ~16:50 CT: Now could not be read: who made it, when, what each part answers, in
   // what order (still lacks mixed waiting, not moving and doing), S5 and I12 looked like one thing twice, and the line's
   // note gave no age. The column says it is the system's and when; each part its question and order; what is lacking
-  // is grouped by state; a condition names the items that move it.
-  it('says what Now is, groups what the round lacks by state, and ties conditions to their items', () => {
+  // is grouped by state.
+  it('says what Now is, and groups what the round lacks by state', () => {
     const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
-    const withStd = { ...ledger,
-      items: (ledger.items ?? []).map((e, n) => n === 0 ? { ...e, standards: [`${L}/S5`] } : e),
-      rounds: (ledger.rounds ?? []).map(r => r.id === R2 ? { ...r, standard_states: [{ id: `${L}/S5`, title: 'five', status: 'unknown', reason: 'no reading' }] } : r) } as unknown as LedgerLine
-    const b = linePlanBlock(L, { ok: true, data: withStd }, at, false, undefined, 'me', {}, 'G2', { teamIdle })
+    const b = linePlanBlock(L, { ok: true, data: ledger }, at, false, undefined, 'me', {}, 'G2', { teamIdle })
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     const c = b.plan.now!.closing
-    const firstId = (withStd.items ?? [])[0].id.split('/').pop()!
-    if (c.items.some(i => i.id === firstId)) expect(c.conditions[0].movedBy).toContain(firstId)
     const order = ['Waiting on you', 'Nobody moving', 'Waiting on someone else', 'Being done', 'Not started']
     expect(c.groups.map(g => order.indexOf(g.name))).toEqual([...c.groups.map(g => order.indexOf(g.name))].sort((x, y) => x - y))
     expect(c.groups.reduce((n, g) => n + g.items.length, 0)).toBe(c.items.length)

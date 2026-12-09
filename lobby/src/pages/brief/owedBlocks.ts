@@ -1,8 +1,8 @@
 /*
  * The owed page (preset=owed&line=<line>, no line: every line; task m_01M9557W4D part 2, CoS m_01M955X9AE): what
  * delivery left owed and which to pay back first. Three sources in one list, each row marked with its own:
- *   plan  a standard the line's rounds name, dated (expected_by or an item's verify_due) and not met: the same rule
- *         and count as the plan page's Owed card (owedObservations);
+ *   plan  an item of the line's verifying list: delivered, and what it was to move has not been read met; the ledger's
+ *         list and overdue, as the plan page's Owed card counts them;
  *   debt  an entry of TECH_DEBT.md (the ledger debt read): with a line its entries, without one the count per domain;
  *   scan  a law scan that counts a stock (definition.counts) and reads above 0. A flow (hits on the
  *         commits of a window) is no standing debt and is left out.
@@ -16,9 +16,8 @@ import type { Block, BriefSources, Cell, Reading } from './briefCells'
 import { muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, CardTable, CardTableCell, Mark } from './cards/cardTypes'
-import { EFFECT_WORDS, observeOf } from './closeWords'
 import type { DebtEntry } from './lineDebt'
-import type { LinePlanView, PlanCondition } from './planView'
+import type { LinePlanView } from './planView'
 import { placeCellText, placeText, type ScanPlace } from './scanPlaces'
 import { blockModule } from './blockModule'
 import { linePlanOf } from './lineBlocks'
@@ -40,13 +39,6 @@ export type OwedSource = (typeof OWED_SOURCES)[number]
 /** due=: only the rows past their date (overdue) or due within seven days (week). */
 export const OWED_DUES = ['overdue', 'week'] as const
 export type OwedDue = (typeof OWED_DUES)[number]
-
-/** Owed observations: standards with an observation date (expected_by, or an item's verify_due) whose observation is
- *  not met, read alone (observeOf: whether the delivery is in is the punch list's matter). The plan page's Owed card and
- *  this page count by this one rule. */
-export function owedObservations<C extends PlanCondition>(obs: readonly C[], now: number) {
-  return obs.map(c => ({ c, e: observeOf(c, now) })).filter(r => r.e.kind !== 'met' && (r.c.expectedBy != null || (r.c.facts ?? []).some(f => f.verifyDue)))
-}
 
 export type OwedRow = {
   source: OwedSource
@@ -77,20 +69,20 @@ const days = (from: string, now: number) => Math.max(0, Math.floor((now - Date.p
 /** What the page reads, worked out once: the rows of each source, or why a source is not read. */
 export type OwedView = { rows: OwedRow[]; missing: { source: OwedSource; why: string; /** A few words for the small card. */ short: string }[] }
 
-export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView | null, now: number): OwedView {
+export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView | null): OwedView {
   const rows: OwedRow[] = []
   const missing: OwedView['missing'] = []
   const line = spec.line
-  // plan: one line's observations; across lines there is no read of them yet.
-  if (!line) missing.push({ source: 'plan', why: 'not measured across lines: no read serves every line\'s observations; open one line (line=)', short: 'plan: one line at a time' })
+  // plan: one line's verifying list.
+  if (!line) missing.push({ source: 'plan', why: 'not measured across lines: each line\'s page lists its own; open one line (line=)', short: 'plan: one line at a time' })
   else if (!plan) missing.push({ source: 'plan', why: src.ledger && !src.ledger.ok ? `ledger not read (${src.ledger.reason})` : 'ledger not read', short: 'plan: ledger not read' })
-  else if (!plan.observations) missing.push({ source: 'plan', why: 'the line writes no rounds: no observation is dated', short: 'plan: no rounds' })
+  else if (!plan.verifying) missing.push({ source: 'plan', why: 'the ledger does not serve its verifying list', short: 'plan: not served' })
   else
-    for (const { c, e } of owedObservations(plan.observations, now))
+    for (const x of plan.verifying)
       rows.push({
-        source: 'plan', id: c.id, what: c.title ?? c.id, line, due: e.due, overdue: e.kind === 'overdue' || (e.due != null && Date.parse(e.due) < now), since: null,
-        now: `${e.text}${e.detail ? ` (${e.detail})` : ''}`, mark: e.mark, count: 1,
-        href: `#brief?b=plan-verifying&line=${enc(line)}&row=${enc(c.id)}`, title: `${c.id} ${c.title ?? ''} · round ${c.round} · ${c.reason}${c.movedBy?.length ? ` · delivered by ${c.movedBy.join(', ')}` : ''}`,
+        source: 'plan', id: x.id, what: x.title, line, due: x.verifyDue, overdue: x.warn, since: x.verifyDue ? null : x.shippedAt,
+        now: x.warn ? 'overdue' : 'verifying', mark: x.warn ? 'idle' : 'doing', count: 1,
+        href: `#brief?b=plan-verifying&line=${enc(line)}&row=${enc(x.id)}`, title: [`${x.id} ${x.title}`, x.round && `round ${x.round}`, x.standards.join(', '), x.reason].filter(Boolean).join(' · '),
       })
   // debt: the register's entries for the line, or the count per domain for every line.
   const debt = line ? src.debt : src.debtAll
@@ -189,7 +181,7 @@ const SOURCE_WORD: Record<OwedSource, string> = { plan: 'plan', debt: 'debt', sc
 const total = (rows: OwedRow[]) => rows.reduce((n, r) => n + r.count, 0)
 
 export function owedBlock(id: OwedBlockId, spec: BriefSpec, src: BriefSources, plan: LinePlanView | null, now = Date.now()): Block {
-  const v = owedView(spec, src, plan, now)
+  const v = owedView(spec, src, plan)
   const shown = filterOwed(v.rows, spec.of, spec.due, now)
   const rows: Cell[][] = shown.map(r => [
     { text: SOURCE_WORD[r.source] },
@@ -200,7 +192,7 @@ export function owedBlock(id: OwedBlockId, spec: BriefSpec, src: BriefSources, p
   ])
   const base: Block = {
     id, title: BLOCK_NAME.get(id) ?? id, columns: ['Source', 'Owed', 'Line', 'Due / owed for', 'Now vs target'], rows,
-    source: `observations from the line's ledger · debt from the ledger debt read${spec.line ? ' for the line' : ', per domain'} · law scans from the evaluation readout (${OWED_SCANS.length} law_scan_* readings)`,
+    source: `the line's verifying list from its ledger · debt from the ledger debt read${spec.line ? ' for the line' : ', per domain'} · law scans from the evaluation readout (${OWED_SCANS.length} law_scan_* readings)`,
     notes: v.missing.map(m => `${m.source}: ${m.why}`),
     ...(rows.length ? { lead: `${total(shown)} owed: ${OWED_SOURCES.map(s => `${s} ${total(shown.filter(r => r.source === s))}`).join(' · ')} · overdue ${shown.filter(r => r.overdue).length}` } : { empty: 'nothing owed in what was read' }),
   }
@@ -297,8 +289,8 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
       columns: ['', 'Owed', 'Line', 'Due / owed for', 'Now vs target'],
       rows: tableRows,
       legend: {
-        note: 'plan rows: standards with an observation date not met yet. debt rows: TECH_DEBT.md entries. scan rows: law scans counting a stock above 0.',
-        groups: [{ head: 'Observations', words: EFFECT_WORDS.filter(w => w.kind !== 'not shipped yet').map(w => ({ word: w.word, means: w.means })) }],
+        note: 'plan rows: the verifying items the ledger serves, delivered with a reading still to come or short. debt rows: TECH_DEBT.md entries. scan rows: law scans counting a stock above 0.',
+        groups: [{ head: 'Verifying', words: [{ word: 'verifying', means: 'delivered, and the day it is judged has not come or its reading is not in' }, { word: 'overdue', means: 'past its verify date and still not met' }] }],
         fold: true,
       },
     },
@@ -309,5 +301,5 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
   })
 }
 
-/** The owed blocks (Brief spec 3b): with line=, they read the observations from the line's plan view, built once per set of reads. */
+/** The owed blocks (Brief spec 3b): with line=, they read the verifying list from the line's plan view, built once per set of reads. */
 export const OWED = blockModule({ ids: OWED_BLOCKS, readings: OWED_READINGS, build: (id, spec, src) => owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null), card: true })

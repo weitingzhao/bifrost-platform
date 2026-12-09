@@ -8,8 +8,7 @@ import { type LedgerEntry, type LedgerLine, linePlanBlock } from '../lineBlocks'
 import { fullAddress } from '../briefCards'
 import { planCards, rowsOf } from '../planCards'
 import { cardText, sizeOf } from '../cards/cardTypes'
-import { DELIVERY_RULE, DELIVERY_WORDS, EFFECT_WORDS, effectOf } from '../closeWords'
-import type { MovingFacts, PlanCondition } from '../planView'
+import { DELIVERY_RULE, DELIVERY_WORDS } from '../closeWords'
 
 // Task m_01M94T07Q9 (pm-view, impl-brief §7/§8), 2026-12-06: the plan's cards answer when the round closes, what holds
 // it, what to push today and what is shipped and waiting on its reading. Fields the ledger does not serve yet are drawn
@@ -63,10 +62,10 @@ const base = (verifying: unknown) => ({
   done: { recent: [item('I9', { status: 'ok', standards: [`${L}/S6`], round: R1, rounds: [stay(R1, 'done')], delivery: onProd, verification: { state: 'accepted' } } as Partial<LedgerEntry>)], count: 1 },
   rounds: [
     { id: R1, title: 'one', state: 'past', goals: [`${L}/G2`], started: '2026-12-05T00:58:00Z', ended: '2026-12-05T09:28:00Z', items: [`${L}/I9`], outcomes: { done: 1 } },
-    { id: R2, title: 'two', state: 'current', goals: [`${L}/G2`], started: '2026-12-05T09:28:00Z', items: [`${L}/I12`, `${L}/I13`, `${L}/I21`], outcomes: { in_round: 3 },
-      standards: [`${L}/S5`, `${L}/S6`], standard_states: [{ id: `${L}/S5`, title: 'five', status: 'unknown', reason: 'no reading' }, { id: `${L}/S6`, title: 'six', status: 'ok' }] },
+    { id: R2, title: 'two', state: 'current', goals: [`${L}/G2`], started: '2026-12-05T09:28:00Z', items: [`${L}/I12`, `${L}/I13`, `${L}/I21`], outcomes: { in_round: 3 } },
   ],
   candidates: [],
+  current_round: { id: R2 },
   ...(verifying === undefined ? {} : { verifying }),
 }) as unknown as LedgerLine
 const served = (warn = true) => [{ id: `${L}/I13`, title: 'item I13', round: R2, shipped_at: '2026-12-05T10:00:00Z', verify_due: warn ? '2026-12-05T20:00:00Z' : '2026-12-08T20:00:00Z', reason: 'reading bound, no number yet' }]
@@ -170,6 +169,7 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
   it('opens the goal whole, not a scheduled round, when no round is going on and none is named', () => {
     const l = base(served())
     Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, planned_start: '2026-12-07T00:00:00Z' })
+    l.current_round = null
     expect(view(l).scope).toEqual({ label: 'Showing G2 · whole goal: no round going on · 4 items', where: 'G2' })
     expect(view(l, 'R2').scope!.where).toBe('G2 › R2')
   })
@@ -316,25 +316,22 @@ describe('pm-view: Owed', () => {
     expect(now.main.unit).toBe('owed')
     expect(cardText(past)).toBe(cardText(now))
   })
-  // CoS m_01M959BSP1: the card read "1 observations open" while four items were verifying. It counts the standards with
-  // an observation date (expected_by or an item's verify_due) that are not met, delivered or not, and says so.
-  it('counts dated standards not met, whether or not their delivery is in, and says the rule', () => {
+  // sdk-widget-shell/I43, 2026-12-09: the card judged the rounds' standards itself and read 0 on 10-cockpit while the
+  // ledger listed five items verifying; it counts the ledger's verifying list and the items the ledger reads overdue.
+  it('counts the ledger\'s verifying items and says how many are overdue', () => {
     const c = byId(cards(base(served())), 'plan-verifying')
     expect(c.main.value).toBe('1')
-    expect(c.say).toContain('1 dated standards not met')
+    expect(c.say).toContain('1 verifying')
+    expect(byId(cards(base([])), 'plan-verifying').main.value).toBe('0')
+    const l = base([])
+    setItem(l, 'I12', { status: 'warn', shipped_at: '2026-12-05T11:00:00Z', verification: { state: 'overdue', verify_due: '2026-12-05T20:00:00Z' } })
+    expect(byId(cards(l), 'plan-verifying').say).toContain('1 verifying · – debt · overdue 1')
   })
-  // Negative control: a standard with no date (S6, met; and no verify_due) is not counted.
-  it('leaves out a standard with no observation date', () => {
-    const l = base(served())
-    for (const e of l.items!) if (e.id.endsWith('/I13')) delete (e as Partial<LedgerEntry>).verification!.verify_due
-    expect(byId(cards(l), 'plan-verifying').main.value).toBe('0')
-  })
-  it('counts an open observation once its delivery is in: S5 delivered, past due and unmet', () => {
-    const l = base(served())
-    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { status: 'warn', shipped_at: '2026-12-05T11:00:00Z', verification: { state: 'overdue', verify_due: '2026-12-05T20:00:00Z' } })
-    const c = byId(cards(l), 'plan-verifying')
-    expect(c.main.value).toBe('1')
-    expect(c.say).toContain('overdue 1')
+  // Control: a ledger that serves no list reads not measured, never 0.
+  it('says not measured when the ledger serves no verifying list', () => {
+    const c = byId(cards(base(undefined)), 'plan-verifying')
+    expect(c.main.value).toBe('–')
+    expect(c.notMeasured).toContain('verifying')
   })
   it('keeps a verifying item out of Items: the round there holds I12 and I21 only', () => {
     const c = byId(cards(base(served())), 'plan-items')
@@ -494,9 +491,6 @@ describe('pm-view: provenance marks', () => {
 describe('pm-view: Delivered for a past round', () => {
   const past = () => {
     const l = base(served())
-    const r1 = l.rounds![0] as unknown as Record<string, unknown>
-    r1.standards = [`${L}/S6`]
-    r1.standard_states = [{ id: `${L}/S6`, title: 'six', status: 'ok' }]
     return byId(cards(l, 'R1'), 'plan-conclusion')
   }
   it('reads the picked past round: its rows, when it closed and the number now', () => {
@@ -717,39 +711,6 @@ describe('pm-view: delivery words, one case each', () => {
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [byId(cards(base(served())), 'plan-conclusion')] }))
     expect(html).toContain(DELIVERY_RULE)
     for (const w of DELIVERY_WORDS) expect(html).toContain(w.word.replace(/</g, '&lt;').replace(/>/g, '&gt;'))
-  })
-})
-
-describe('closeWords: effect words, one case each', () => {
-  const f = (over: Partial<MovingFacts> = {}): MovingFacts => ({ id: 'I1', line: null, title: 't', status: 'ok', shipped: true, verifyDue: null, overdue: false, until: null, waitingOn: null, progress: null, ...over })
-  const cond = (over: Partial<PlanCondition> = {}, facts = [f()]): PlanCondition => ({ id: 'S1', title: 's', status: 'unknown', reason: '', value: null, target: null, facts, ...over })
-  it('not shipped yet: an item moving it is not on PROD', () => {
-    expect(effectOf(cond({ status: 'ok' }, [f({ shipped: false })]), at).text).toBe('not shipped yet')
-  })
-  // Negative control of the case above: acceptance not served does not hold delivery.
-  it('counts delivery in while accepted_at is not served', () => {
-    expect(effectOf(cond({ status: 'ok' }), at).text).toBe('met')
-  })
-  it('met: its reading meets the target', () => {
-    expect(effectOf(cond({ status: 'ok' }), at)).toMatchObject({ kind: 'met', mark: 'done' })
-  })
-  it('verifying · due <date>: delivered and its day has not come', () => {
-    expect(effectOf(cond({}, [f({ verifyDue: '2026-12-08T20:00:00Z' })]), at).text).toBe('verifying · due Dec 8')
-  })
-  it('overdue: past its verify date and still not met', () => {
-    expect(effectOf(cond({ status: 'warn' }, [f({ verifyDue: '2026-12-05T20:00:00Z', overdue: true })]), at).text).toBe('overdue')
-  })
-  it('not met: a number short of the target, nothing waiting for a date', () => {
-    expect(effectOf(cond({ status: 'warn', value: 0.3, target: 0.5 }), at)).toMatchObject({ text: 'not met', detail: '0.3 of 0.5' })
-  })
-  it('no number yet: a reading bound without a value', () => {
-    expect(effectOf(cond({ target: 0.5 }), at).text).toBe('no number yet')
-  })
-  it('no reading, hatched: nothing bound', () => {
-    expect(effectOf(cond(), at)).toMatchObject({ text: 'no reading', hatch: true })
-  })
-  it('names every effect word in the list the legend reads', () => {
-    expect(EFFECT_WORDS.map(w => w.kind)).toEqual(['met', 'not met', 'verifying', 'overdue', 'no number yet', 'no reading', 'not shipped yet'])
   })
 })
 

@@ -10,11 +10,10 @@ import { defineBlocks, BLOCK_NAME } from './blockRegistry'
 import { type CardException, type CardGroup, type CardState, type CardSummary, type CardTableCell, type ChartPart, CARD_STATE_WORD, type KindFace } from './cards/cardTypes'
 import { IDLE_LABEL } from './teamIdle'
 import { agoMinutes } from './lineBlocks'
-import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, RoundDelivery } from './planView'
+import type { LinePlanView, MovingFacts, PlanItem, PlanSectionId, RoundDelivery } from './planView'
 import type { PlanOrder } from './briefSpec'
 import type { Mark } from './cards/cardTypes'
-import { owedObservations } from './owedBlocks'
-import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryOf, deliveryStateOf, effectOf, toneOf, waitHead } from './closeWords'
+import { DELIVERY_RULE, DELIVERY_WORDS, type DeliveryState, deliveryStateOf, toneOf, waitHead } from './closeWords'
 import { CT_DAY as DAY_CT, clip } from './briefKit'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
@@ -264,7 +263,6 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
   const order: PlanOrder = ctx.order ?? 'urgency'
   const open = total - done
   const parts: ChartPart[] = STATES.map(k => ({ key: k, label: SHORT_WORD[k], value: countOf(k), title: `${CARD_STATE_WORD[k]}: ${countOf(k)} of ${total}`, href: groupHref(k) }))
-  const conditions = v.now?.closing.conditions ?? []
   // The card's name is the block's registered name: one place says what a block is called.
   const card = (id: PlanCardId, rest: Omit<CardSummary, 'id' | 'name' | 'href' | 'at' | 'every' | 'scope' | 'source' | 'state' | 'exceptions'> & Partial<Pick<CardSummary, 'scope' | 'source' | 'state' | 'exceptions' | 'every' | 'at' | 'name'>>): CardSummary => ({
     id, name: BLOCK_NAME.get(id) ?? id, href: href(id), at, every, scope: where, source: 'system', exceptions: [], state: rest.exceptions?.length ? 'watch' : 'clear', ...rest,
@@ -287,13 +285,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
 
   const round = v.now?.closing.round ?? null
   const roundNow = round
-  const conditionsNow = conditions
   const rowById = new Map(rows.map(r => [r.id, r]))
-  const roundStd = new Set(conditions.map(c => c.id))
-  // Delivery and effect in closeWords' words (task m_01M9557W4D): the punch list ticks each item of the round; the
-  // observations judge each standard by its due date, across rounds, from the facts the ledger serves per item.
-  const met = conditions.filter(c => effectOf(c, ctx.now).kind === 'met').length
-  const holds = (r: ItemRow) => (r.item?.standards ?? []).some(x => roundStd.has(x))
   const measuredN = v.measured.reading + v.measured.commits + v.measured.items
   const measuredOf = measuredN + v.measured.self + v.measured.none
 
@@ -322,31 +314,26 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     }).filter(p => p.value > 0))
   }
 
-  /** Items, split by whether they hold the round's closing (an item that names one of its standards) (impl-brief §3). */
-  const itemsByHold = (): CardSummary => {
-    const hold = rows.filter(holds)
-    const rest = rows.filter(r => !holds(r))
-    const openHold = hold.filter(r => r.key !== 'done').length
-    const std = (r: ItemRow) => (r.item?.standards ?? []).filter(x => roundStd.has(x)).join(' ')
+  /** The round's items, in the page's order (impl-brief §3). */
+  const itemsOfRound = (): CardSummary => {
     // One row per group of the page's order (impl-brief §3); a group that mixes states lets each chip draw its own.
-    const section = (list: ItemRow[], name: string, full: boolean, note?: CardGroup['sectionNote']): CardGroup[] => orderGroups(list, order, ctx.now).map(g => ({
+    const section = (list: ItemRow[], name: string, note?: CardGroup['sectionNote']): CardGroup[] => orderGroups(list, order, ctx.now).map(g => ({
       id: g.id, key: g.key, label: g.label, ...(g.title ? { title: g.title } : {}), count: g.rows.length, href: g.mixed ? href('plan-items') : groupHref(g.key), section: name, ...(note ? { sectionNote: note } : {}), ...(g.mixed ? { mixed: true } : {}),
       chips: g.rows.map(r => ({
-        id: r.id, text: full ? clip(shortTitle(r.title), 14) : '', aside: full ? `→ ${std(r)}` : r.item?.until ? lineDate(r.item.until, ctx.now) : r.aside, other: r.other != null,
-        title: `${r.id} ${r.title}${r.other ? ` · ${r.other}'s item` : ''}${std(r) ? ` · moves ${std(r)}` : ''}${r.aside ? ` · ${r.aside}` : ''}${r.item?.until ? ` · until ${TIME_CT.format(new Date(r.item.until))} CT · ${wroteOf(r.item)}` : ''}`, href: ctx.full('plan-items', r.key, r.id),
+        id: r.id, text: '', aside: r.item?.until ? lineDate(r.item.until, ctx.now) : r.aside, other: r.other != null,
+        title: `${r.id} ${r.title}${r.other ? ` · ${r.other}'s item` : ''}${r.aside ? ` · ${r.aside}` : ''}${r.item?.until ? ` · until ${TIME_CT.format(new Date(r.item.until))} CT · ${wroteOf(r.item)}` : ''}`, href: ctx.full('plan-items', r.key, r.id),
         ...(g.mixed ? { key: r.key } : {}),
       })),
     }))
-    const othersIn = rest.some(r => r.other != null && !r.item)
+    const othersIn = rows.some(r => r.other != null && !r.item)
     return card('plan-items', {
       size: 'list',
-      main: { value: String(openHold), unit: `open hold ${round}` },
-      say: `${open} open of ${total} · by ${order}${others ? ` · ${others} from other lines` : ''}`,
+      main: { value: String(open), unit: `open in ${round}` },
+      say: `by ${order}${others ? ` · ${others} from other lines` : ''}`,
       chart: { kind: 'segments', parts: barParts() },
       exceptions: itemExceptions,
       groups: [
-        ...section(hold, `Holds closing ${round} · ${hold.length}`, true),
-        ...section(rest, `In the round, does not hold it · ${rest.length}`, false, othersIn ? { text: "other lines' items:", owed: 'standard link' } : undefined),
+        ...section(rows, `In ${round} · ${rows.length}`, othersIn ? { text: "other lines' items:", owed: 'standard link' } : undefined),
       ],
     })
   }
@@ -356,20 +343,17 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
    *  commit is on PROD, an empty box until then. Delivery words only: whether the work holds once live is the owed
    *  page's, behind the verify link. A timeline from the round's start to its expected close carries today and each
    *  row's until. A past round reads the items it closed on, as they stand now. */
-  const closesWhen = (past: { id: string; started?: string | null; ended: string | null; conditions: PlanCondition[]; items?: MovingFacts[]; ledger?: RoundDelivery | null } | null = null): CardSummary => {
+  const closesWhen = (past: { id: string; started?: string | null; ended: string | null; items?: MovingFacts[]; ledger?: RoundDelivery | null } | null = null): CardSummary => {
     const cl = v.now!.closing
-    const conditions = past ? past.conditions : conditionsNow
     const round = past ? past.id : roundNow
-    type Row = { id: string; line: string | null; title: string; d: DeliveryState; until: string | null; item: PlanItem | null | undefined; party: string; moves: string[]; /** Accepted by the audit: absent when the ledger does not serve it. */ acceptedAt?: string | null; /** A past round's item: how it left the round. */ left?: MovingFacts['left'] }
+    type Row = { id: string; line: string | null; title: string; d: DeliveryState; until: string | null; item: PlanItem | null | undefined; party: string; /** Accepted by the audit: absent when the ledger does not serve it. */ acceptedAt?: string | null; /** A past round's item: how it left the round. */ left?: MovingFacts['left'] }
     // The round's items and their delivery as the ledger counts them (I37): its members, ticked by delivery alone; the
     // number is the rollup's items_delivered of items_total. The page infers no delivery of its own.
     const L = past ? past.ledger ?? null : cl.ledger ?? null
-    const movesOf = new Map<string, string[]>()
-    for (const c of conditions) for (const f of c.facts ?? []) movesOf.set(f.id, [...(movesOf.get(f.id) ?? []), c.id])
     const items: Row[] = (L?.members ?? []).map(f => {
       const item = f.line ? null : rowById.get(f.id)?.item
       return { id: f.id, line: f.line, title: f.title, d: deliveryStateOf({ ...f, waitingOn: f.waitingOn ?? item?.waitingOn ?? null }), until: f.until ?? item?.until ?? null, item, party: punchParty(f, ctx.line),
-        moves: movesOf.get(f.id) ?? [], ...('acceptedAt' in f ? { acceptedAt: f.acceptedAt } : {}), ...('left' in f ? { left: f.left } : {}) }
+        ...('acceptedAt' in f ? { acceptedAt: f.acceptedAt } : {}), ...('left' in f ? { left: f.left } : {}) }
     })
     // Both from the rollup or neither: no number is made up from the rows (I37).
     const counted = L?.total != null && L.delivered != null
@@ -405,7 +389,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const cellsOf = (r: Row) => [
       tickCell(r.d.delivered),
       // The item wraps as the state does (PROD 12-06 15:00 CT, 390 px: "I24 计划页从…").
-      { text: `${r.id} ${clip(shortTitle(r.title), 40)}`, title: `${r.line ? `${r.line}/` : ''}${r.id} ${r.title}${r.moves.length ? ` · moves ${r.moves.join(', ')}` : ''}`, wrap: true, ...(itemHref(r.id) ? { href: itemHref(r.id) } : {}) },
+      { text: `${r.id} ${clip(shortTitle(r.title), 40)}`, title: `${r.line ? `${r.line}/` : ''}${r.id} ${r.title}`, wrap: true, ...(itemHref(r.id) ? { href: itemHref(r.id) } : {}) },
       stateCell(r),
       untilCell(r.until, r.item),
     ] as CardTableCell[]
@@ -461,7 +445,6 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       say: `${round}${past ? ` ended${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''}` : ''} · ${counted ? `${nd} of ${n} items on PROD` : 'delivery not measured'}`,
       side: [
         ...(past ? [past.ended ? `${round} ended ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it ended is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
-        ...conditions.filter(c => c.deferredTo).map(c => `${c.id} goes to ${c.deferredTo!.slice(c.deferredTo!.lastIndexOf('/') + 1)}`),
       ],
       owed: cl.expectedClose || past ? [] : ['round.expected_close'],
       // Conclusion format v1: a number the ledger does not serve reads unmeasured, not clear.
@@ -542,7 +525,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       // The count is the rollup's when it serves one: the page's own list leaves out what past rounds took in from other lines.
       foot: [lineDl ? `${lineDl.of} items in the ledger's rollup` : `${total} items = ${total - others} this line + ${others} other lines`, `measured by the system ${measuredN} of ${measuredOf} open`],
     })),
-    'plan-items': () => (round ? itemsByHold() : card('plan-items', {
+    'plan-items': () => (round ? itemsOfRound() : card('plan-items', {
       size: 'list',
       main: { value: String(open), unit: `open of ${total}` },
       say: `every item once, grouped by state${others ? ` · ${others} from other lines counted` : ''}`,
@@ -590,51 +573,38 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       })
     },
     // Owed (task m_01M9557W4D): what delivery left to pay back, in one small card lighter than Items and Push today:
-    // observations not met (standards whose delivery is in, judged by due date across rounds, the same whichever round
-    // is picked) plus the line's tech debt entries. Its full form lists the observations.
+    // the ledger's verifying items (delivered, a reading still to come or short; whatever round is picked) plus the
+    // line's tech debt entries. Its number opens the owed page for the line.
     'plan-verifying': () => {
-      const obs = v.observations
+      const open = v.verifying
       const debtN = v.debt.count
-      const rs = (obs ?? []).map(c => ({ c, e: effectOf(c, ctx.now) }))
-      // Owed: the owed page's rule (owedObservations), so the two count the same.
-      const open = owedObservations(obs ?? [], ctx.now)
-      const overdue = open.filter(r => r.e.kind === 'overdue').length
-      const next = open.filter(r => r.e.due && r.e.kind !== 'overdue').sort((a, b) => Date.parse(a.e.due!) - Date.parse(b.e.due!))[0]
-      const notRead = [...(obs ? [] : ['observations (no rounds)']), ...(debtN == null ? ['debt'] : [])]
-      // Its number opens the owed page for the line (task m_01M9557W4D part 2), not the plan's own full form.
+      const overdue = (open ?? []).filter(r => r.warn).length
+      const next = (open ?? []).filter(r => r.verifyDue && !r.warn).sort((a, b) => Date.parse(a.verifyDue!) - Date.parse(b.verifyDue!))[0]
+      const notRead = [...(open ? [] : ['verifying']), ...(debtN == null ? ['debt'] : [])]
       return { ...card('plan-verifying', {
         size: 's', scope: `${v.goalShown?.id ?? 'Whole line'} · all rounds`,
-        main: { value: obs || debtN != null ? String(open.length + (debtN ?? 0)) : '–', unit: 'owed' },
-        say: `${open.length} dated standards not met · ${debtN ?? '–'} debt · overdue ${overdue}${next ? ` · next due ${dayCT(next.e.due!)}` : ''}`,
+        main: { value: open || debtN != null ? String((open?.length ?? 0) + (debtN ?? 0)) : '–', unit: 'owed' },
+        say: `${open ? open.length : '–'} verifying · ${debtN ?? '–'} debt · overdue ${overdue}${next ? ` · next due ${dayCT(next.verifyDue!)}` : ''}`,
         chart: null,
         state: overdue ? 'watch' : 'clear',
         ...(notRead.length ? { notMeasured: notRead } : {}),
-        ...(rs.some(r => deliveryOf(r.c).owed) ? { owed: ['accepted_at'] } : {}),
-        zero: open.length === 0 && (debtN ?? 0) === 0 && notRead.length === 0,
+        zero: !open?.length && (debtN ?? 0) === 0 && notRead.length === 0,
       }), href: `#brief?preset=owed&line=${encodeURIComponent(ctx.line)}` }
     },
     'plan-closing': () => {
       // Nothing to close folds into the foot row, not a medium card with a dash (design review 12-06 B5).
-      // A round going on with no closing standards (rounds hold items only since the goal layer went, 5-approvals/I41)
-      // says so, not that no round is going on (I20 check 12-08: the page read "R6 now" beside "no round going on").
-      if (!v.now?.closing.round) {
-        const going = v.rounds?.cards.find(c => c.when === 'now')
-        const say = going ? `${going.id.slice(going.id.lastIndexOf("/") + 1)} has no closing standards: it closes when its items are delivered` : 'no round going on here: nothing to close'
-        return card('plan-closing', { size: 's', main: { value: '–', unit: '' }, say, chart: null, state: 'unmeasured' })
-      }
-      // The closing card reads Effect in closeWords' words (task m_01M9557W4D): the same set as Closes when.
-      const effOf = (c: PlanCondition) => effectOf(c, ctx.now)
-      const word = (c: PlanCondition) => { const x = effOf(c); return x.detail ? `${x.text} (${x.detail})` : x.text }
-      const key = (c: PlanCondition): CardState | 'none' => { const m = effOf(c).mark; return m === 'none' || m.startsWith('grey') ? 'none' : m as CardState }
-      const unmeasured = conditions.filter(c => effOf(c).kind === 'no number yet').map(c => c.id)
-      const unbound = conditions.filter(c => effOf(c).kind === 'no reading').map(c => c.id)
-      const unshipped = conditions.filter(c => effOf(c).kind === 'not shipped yet').map(c => c.id)
+      const cl = v.now?.closing
+      const L = cl?.ledger
+      const going = v.rounds?.cards.find(c => c.when === 'now')
+      if (!cl?.round || L?.delivered == null || L.total == null)
+        return card('plan-closing', { size: 's', main: { value: '–', unit: '' }, say: cl?.round ? `${cl.round}: the ledger serves no rollup for it` : going ? `${shortId(going.id)} closes when its items are delivered` : 'no round going on here: nothing to close', chart: null, state: 'unmeasured' })
+      // A round closes on delivery alone (the ledger's ready_to_close, I37).
+      const left = L.total - L.delivered
       return card('plan-closing', {
         size: 'm',
-        main: { value: `${met} of ${conditions.length}`, unit: 'met' },
-        say: conditions.length ? [...conditions.filter(c => key(c) !== 'none').map(c => `${c.id} ${word(c)}`), ...(unmeasured.length ? [`${unmeasured.join(', ')} no number yet`] : []), ...(unbound.length ? [`${unbound.join(', ')} no reading`] : []), ...(unshipped.length ? [`${unshipped.join(', ')} not shipped yet`] : [])].join(' · ') : 'the round names no standard to close on',
-        chart: { kind: 'cells', parts: conditions.map(c => ({ key: key(c), label: c.id, sub: word(c), title: `${c.id} ${c.title ?? ''}: ${word(c)} · ${c.reason}${c.movedBy?.length ? ` · moved by ${c.movedBy.join(', ')}` : ''}` })) },
-        exceptions: conditions.filter(c => ['not met', 'overdue'].includes(effOf(c).kind)).slice(0, 3).map(c => ({ key: key(c) as CardState, text: `${c.id} ${word(c)}: ${clip(c.reason, 50)}`, aside: c.movedBy?.length ? `by ${c.movedBy.join(', ')}` : '', href: href('plan-closing') })),
+        main: { value: `${L.delivered} of ${L.total}`, unit: 'on PROD' },
+        say: L.ready ? `${cl.round}: all on PROD · ready to close` : `${cl.round} closes when ${L.total} of ${L.total} on PROD · ${left} left`,
+        chart: { kind: 'segments', parts: [{ key: 'done', label: 'on PROD', value: L.delivered, title: `${L.delivered} on PROD` }, { key: 'none', label: 'left', value: left, title: L.left.map(shortId).join(', ') || 'none' }] },
         zero: false,
       })
     },
