@@ -1,4 +1,4 @@
-import type { LedgerDelivery, LedgerScoreRow, LedgerVerification } from './lineBlocks'
+import type { LedgerDelivery, LedgerFlow, LedgerScoreRow, LedgerVerification } from './lineBlocks'
 import type { PlanWaits } from './waitGraph'
 import type { NoReplyPart } from './noReply'
 import type { IdleView } from './teamIdle'
@@ -99,8 +99,10 @@ export type PlanItem = {
   verification?: LedgerVerification
   /** Who is on it and when it last moved (started items only); null for the rest. */
   activity: ItemActivity | null
-  /** Doing, waiting on something named, or not moving: what the records say now (started items, live reads only). */
+  /** Doing, waiting on something named, or not moving (started items, live reads only). */
   flow: ItemFlow | null
+  /** The ledger's flow as served: what holds the item and why it wants someone today; absent: not served. */
+  ledgerFlow?: LedgerFlow
   /** What deliveries of its task letters left unverified, each in its deliverer's own words. */
   unverified: { task: string; by: string; text: string }[]
   /** Its commits through main, STG and PROD (null: no commit names it). */
@@ -327,6 +329,8 @@ export type Rollup = {
   items_unread?: number
   /** Unknown items that name what measures them: not started, counted as 0 done (items-v2). */
   items_not_started?: number
+  /** What percent_done is counted of: done, open and not started. */
+  items_counted?: number
   /** Every item the rollup sums, unmeasured ones included (items-v2). */
   items_total?: number
   by_state?: Partial<Record<string, number>>
@@ -353,10 +357,10 @@ export function barOf(r: Rollup | undefined, counted: Partial<Record<string, num
   const segs = SEG_ORDER.map(state => ({ state, label: SEG_LABEL[state], count: by[state] })).filter(s => s.count > 0)
   const done = r?.items_done ?? by.ok
   const evidenced = done + (r?.items_open ?? 0)
-  // items-v2: the percent's denominator is done + open + not started ("counted"); the items nothing measures are the rest
+  // The percent's denominator is items_counted; the items nothing measures are the rest
   // of items_total, said apart. Writing items_total as the denominator read "7 of 20" beside 38.9% (7 of 18), 2026-12-05.
   const total = typeof r?.items_total === 'number' && r.items_total > 0 ? r.items_total : null
-  const countedN = total != null && typeof r?.items_not_started === 'number' ? done + (r?.items_open ?? 0) + r.items_not_started : null
+  const countedOf = r?.items_counted ?? null
   const unread = r?.items_unread ?? 0
   const delivered = typeof r?.items_delivered === 'number' && typeof r?.items_total === 'number'
     ? { n: r.items_delivered, of: r.items_total, pct: typeof r.percent_delivered === 'number' ? r.percent_delivered : null, left: r.left_ids ?? [] } : null
@@ -364,7 +368,7 @@ export function barOf(r: Rollup | undefined, counted: Partial<Record<string, num
   return {
     segs, delivered,
     percent: typeof r?.percent_done === 'number' ? r.percent_done : null,
-    percentOf: countedN != null && total != null ? `${done} of ${countedN} counted${total > countedN ? ` · ${total - countedN} not counted` : ''}` : total != null ? `${done} of ${total} items` : `${done} of ${evidenced} items with evidence`,
+    percentOf: countedOf != null && total != null ? `${done} of ${countedOf} counted${total > countedOf ? ` · ${total - countedOf} not counted` : ''}` : total != null ? `${done} of ${total} items` : `${done} of ${evidenced} items with evidence`,
     commits: typeof r?.commits_done === 'number' && typeof r?.commits_total === 'number' && r.commits_total > 0 ? { done: r.commits_done, total: r.commits_total } : null,
   }
 }

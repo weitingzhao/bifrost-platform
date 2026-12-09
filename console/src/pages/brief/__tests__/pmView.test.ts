@@ -39,6 +39,11 @@ const rolled = (l: LedgerLine): LedgerLine => {
   }
   const roll = (es: LedgerEntry[]) => { const n = es.filter(e => e.delivery?.delivered).length; return { items_delivered: n, items_total: es.length, percent_delivered: es.length ? (n / es.length) * 100 : null, left_ids: es.filter(e => !e.delivery?.delivered).map(e => e.id) } }
   for (const g of l.goals ?? []) if (!('rollup' in g)) g.rollup = roll(all.filter(e => e.parent === g.id)) as never
+  // The ledger's flow: on every open item, pushed when its until is within a day and it is not delivered.
+  for (const e of l.items ?? []) if (!e.flow) {
+    const left = e.until ? Date.parse(e.until) - at : NaN
+    e.flow = { kind: 'idle', what: '', ...(!e.delivery?.delivered && left <= 86_400_000 ? { push: left < 0 ? 'past' as const : 'due' as const, push_at: e.until! } : {}) }
+  }
   if (!('rollup' in l)) l.rollup = roll(all) as never
   return l
 }
@@ -389,16 +394,23 @@ describe('pm-view: Closes when keeps every line on the card', () => {
 // and one nobody owns first in Push today, and the pairs of lines waiting on each other in Depends on.
 describe('pm-view: the wait graph', () => {
   it('pushes an item in a wait cycle and one waiting on nobody first, each once', () => {
-    const c = byId(cards(base(served()), null, { wait_cycles: [[`${L}/I21`, '11-station/I52']], seat_wait_pairs: [], waits_unowned: { count: 1, ids: [`${L}/I12`] } }), 'plan-push-today')
+    const l = base(served())
+    setItem(l, 'I21', { flow: { kind: 'waiting', what: '', push: 'cycle' } })
+    setItem(l, 'I12', { flow: { kind: 'waiting', what: '', push: 'unowned' } })
+    const c = byId(cards(l, null, { wait_cycles: [[`${L}/I21`, '11-station/I52']], seat_wait_pairs: [], waits_unowned: { count: 1, ids: [`${L}/I12`] } }), 'plan-push-today')
     expect(pushIds(c)).toEqual(['I21', 'I12'])
     expect(c.table!.rows[0].group!.text).toBe('Wait cycle or unowned · 2')
     expect(c.say).toContain('wait cycles 1 · unowned waits 1')
   })
-  it('says the wait graph is not measured when the all-lines ledger was not read, and does not fold', () => {
+  it('says an item whose flow the ledger has not read is not measured, and does not fold', () => {
     const ledger = base([])
     ledger.items = ledger.items!.filter(e => e.id.endsWith('/I21'))
-    const c = byId(cards(ledger, null, null), 'plan-push-today')
-    expect(c.owed).toEqual(['wait graph'])
+    const unread = rolled(ledger)
+    for (const e of unread.items!) delete e.flow
+    const b = linePlanBlock(L, { ok: true, data: unread }, at, false, undefined, null, {}, 'G2', {}, undefined, null, null)
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const c = planCards(b.plan, ['plan-push-today'], { line: L, now: at, full: (id, group, row) => fullAddress(scope, id, group, row) })[0]
+    expect(c.owed).toEqual(['item flow'])
     expect(sizeOf(c)).not.toBe('clear')
   })
   it('names this line\'s pairs in Depends on and leaves other lines\' pairs out', () => {

@@ -1,7 +1,7 @@
 import type { AliveMap } from './aliveBlocks'
 import type { Read, SessionManifest } from './briefCells'
 import { type HandedTask, taskWork } from './handedOut'
-import type { LedgerEntry } from './lineBlocks'
+import type { LedgerEntry, LedgerFlow } from './lineBlocks'
 import { clip } from './briefKit'
 
 /*
@@ -16,9 +16,6 @@ import { clip } from './briefKit'
 /** Two days of commits, so the last 24 hours are whole whatever the hour. The read is cached on the platform for up
  *  to five minutes: a commit can take that long to show; a task letter's read or delivery shows at the next refresh. */
 export const LINEAGE_PATH = '/api/v1/lineage?days=2'
-/** A sign of the item itself this recent reads as moving: someone is doing it. Agents commit, read and deliver in
- *  bursts; half an hour without one is the first point the page calls it not moving. */
-export const MOVING_MINUTES = 30
 export const RECENT_HOURS = 24
 /** The page asks again this often while it is open and in front (a hidden tab does not ask). Each ask reads the
  *  ledger, which reads every commit's release step: 30 s with pages left open multiplied that load (事故 2026-12-05). */
@@ -52,9 +49,8 @@ export type RecentKind = 'commit' | 'main' | 'stg' | 'prod' | 'sent' | 'read' | 
  *  row, its commits in `more`. */
 export type RecentRow = { at: string; ago: string; who: string; item: string; text: string; kind: RecentKind; more?: string[]; unverified?: string }
 
-/** Where an in-progress item stands right now, by the records alone: someone doing it, waiting on something the
- *  records name (a release, another line's delivery, an acceptance, the Owner or what the ledger says it waits on),
- *  or not moving. */
+/** Where an in-progress item stands right now, as the ledger reads it: someone doing it, waiting on something, or not
+ *  moving. */
 export type FlowKind = 'doing' | 'waiting' | 'idle'
 export type ItemFlow = { kind: FlowKind; what: string; ago: string | null; title: string }
 export const FLOW_WORD: Record<FlowKind, string> = { doing: 'doing', waiting: 'waiting', idle: 'not moving' }
@@ -139,13 +135,17 @@ function signsOf(e: LedgerEntry, commits: Map<string, LineageCommit[]>, tasks: r
 }
 
 /**
- * The item's activity. Who: the newest commit's session, else the receiver of its newest open task letter. Moving: a
- * sign of the item itself within MOVING_MINUTES. Otherwise the doer's own state from the map (awake, asleep). No commit
+ * The item's activity. Who: the newest commit's session, else the receiver of its newest open task letter. Moving: the
+ * ledger reads the item doing. Otherwise the doer's own state from the map (awake, asleep). No commit
  * and no task letter: not measured, with what is missing; an unread task letter says it is unread.
  */
 export function activityOf(e: LedgerEntry, live: LiveRead, tasks: readonly HandedTask[], now: number): ItemActivity {
   const keys = e.work ?? []
   const missing = (what: string): ItemActivity => ({ state: 'none', who: null, what, ago: null, at: null, title: what })
+  if (e.flow?.kind === 'doing' && e.flow.at) {
+    const f = e.flow
+    return { state: 'moving', who: f.who ? addressName(peopleOf(live.workforce?.ok ? live.workforce.data : undefined, live.sessions?.ok ? live.sessions.data : undefined), f.who) : null, what: clip(shortSha(f.what), 90), ago: ago(f.at!, now), at: f.at!, title: f.what }
+  }
   if (!keys.length) return missing('not measured: the item names no Work key, so no commit or task letter can be tied to it')
   if (!live.lineage) return missing('not measured: the commits were not read')
   if (!live.lineage.ok) return missing(`not measured: commits not read (${live.lineage.reason})`)
@@ -159,40 +159,28 @@ export function activityOf(e: LedgerEntry, live: LiveRead, tasks: readonly Hande
     const t = open[0]
     return { state: 'none', who, what: `task letter unread, sent ${ago(t.at, now)} ago`, ago: null, at: null, title: `${t.task_id}: ${t.summary}` }
   }
-  const minutes = (now - ms(newest.at)) / 60_000
   const title = `${newest.what} · ${new Date(newest.at).toISOString()}`
-  if (minutes <= MOVING_MINUTES) return { state: 'moving', who, what: newest.what, ago: ago(newest.at, now), at: newest.at, title }
   const session = [...people].find(([, p]) => p.name === who)?.[1]
   const state: ActivityState = !live.workforce?.ok || !session ? 'none' : session.awake === 'awake' ? 'awake' : session.awake === 'asleep' ? 'asleep' : 'none'
   const why = state === 'none' ? (live.workforce?.ok ? ' · awake not measured: the map does not name this session' : ` · awake not measured: ${live.workforce ? live.workforce.ok ? '' : live.workforce.reason : 'the map was not read'}`) : ''
   return { state, who, what: `${newest.what}${why}`, ago: ago(newest.at, now), at: newest.at, title }
 }
 
+const shortSha = (t: string) => t.replace(/@([0-9a-f]{9})[0-9a-f]+/, '@$1')
+
 /**
- * The item's flow. Doing: its activity is moving. Waiting, first match: what the ledger says it waits on (a boundary
- * item; the Owner's cards are in Needs you), a delivery not yet judged, a task letter another session has not
- * delivered, its commits waiting on a release (`release`, from the delivery reads). Otherwise not moving, for as long
- * as its newest sign is old; an item no record ties to a session says that the match is missing, not that nobody is
- * on it.
+ * The item's flow in the page's words: the ledger's reading (items[].flow) with the session or line it names said by
+ * name. Null where the ledger gives none, or reads it not started.
  */
-export function flowOf(e: LedgerEntry, act: ItemActivity | null, release: { text: string; waitedSeconds: number | null } | null, tasks: readonly HandedTask[], self: string | null, live: LiveRead, now: number): ItemFlow {
-  if (act?.state === 'moving') return { kind: 'doing', what: [act.who, act.what].filter(Boolean).join(' · '), ago: act.ago, title: act.title }
+export function flowWords(f: LedgerFlow | undefined, live: LiveRead, now: number): ItemFlow | null {
+  if (!f || f.kind === 'not_started') return null
   const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined, live.sessions?.ok ? live.sessions.data : undefined)
-  const since = (at: string | null | undefined) => (at && Number.isFinite(ms(at)) ? ago(at, now) : null)
-  if (e.status === 'boundary') {
-    const what = e.wait?.what ?? e.waiting_on ?? null
-    return { kind: 'waiting', what: what ? `waits on ${clip(what, 90)}` : 'waits; on what is not written in the ledger', ago: since(e.wait?.since ?? e.since), title: what ?? 'the ledger marks it waiting and names nothing' }
-  }
-  const mine = tasksOfItem(e, tasks)
-  const judged = mine.filter(t => t.delivered_at && !t.verdict).sort((a, b) => ms(b.delivered_at!) - ms(a.delivered_at!))[0]
-  if (judged) return { kind: 'waiting', what: `waits on acceptance: ${nameOf(people, judged.to)} delivered, ${nameOf(people, judged.from)} has not judged`, ago: since(judged.delivered_at), title: `${judged.task_id}: ${judged.summary}` }
-  const out = mine.filter(t => (t.state === 'queued' || t.state === 'claimed') && (self == null || bare(t.to) !== bare(self))).sort((a, b) => ms(b.at) - ms(a.at))[0]
-  if (out) return { kind: 'waiting', what: `waits on ${nameOf(people, out.to)} to deliver (${out.state === 'queued' ? 'unread' : 'read'})`, ago: since(out.at), title: `${out.task_id}: ${out.summary}` }
-  // The stage text already says how long it has waited; ago is not said twice.
-  if (release) return { kind: 'waiting', what: `waits on release: ${release.text}`, ago: null, title: release.text }
-  // ago carries how long; what says only whose the last sign was, so the row does not say the time twice.
-  if (act?.at) return { kind: 'idle', what: act.who ? `last sign: ${act.who}` : 'no sign since', ago: act.ago, title: act.title }
-  return { kind: 'idle', what: act?.what.replace(/^not measured: /, '') ?? 'no record of this item read', ago: null, title: 'No commit, task letter or delivery ties a session to this item: a missing match, not proof that nobody is on it.' }
+  // Held by a line, who is that line's id; else it is a session or an address.
+  const who = !f.who ? null : f.held === 'line' ? f.who : addressName(people, f.who)
+  const aged = f.at ? ago(f.at, now) : null
+  if (f.kind === 'doing') return { kind: 'doing', what: [who, clip(shortSha(f.what), 90)].filter(Boolean).join(' · '), ago: aged, title: f.what }
+  if (f.kind === 'waiting') return { kind: 'waiting', what: `${clip(f.what, 100)}${who && !f.what.includes(who) ? ` (${who})` : ''}`, ago: aged, title: f.what }
+  return f.at ? { kind: 'idle', what: who ? `last sign: ${who}` : 'no sign since', ago: aged, title: f.what } : { kind: 'idle', what: f.what || 'no record of this item read', ago: null, title: f.what }
 }
 
 /** A receiver's own state for a task letter it was handed: awake or asleep and its newest sign, from the map. */

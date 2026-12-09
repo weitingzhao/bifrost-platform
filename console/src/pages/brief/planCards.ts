@@ -92,36 +92,29 @@ const PUSH_CASE_WORD: Record<PushRow['case'], string> = { cycle: 'wait cycles', 
 /** Not delivered as the ledger reads it (I37); a ledger that serves no delivery leaves the done ones out as before. */
 const undelivered = (r: ItemRow): boolean => !!r.item && (r.item.delivery ? !r.item.delivery.delivered : r.key !== 'done')
 
-/** Today's push list: every item not delivered once, under the first case it meets (nobody moving, a wait past its
- *  until, due within a day, its commits stuck on ready or main over a day), by urgency (impl-brief §4). A delivered
- *  item is not pushed here: what it waits on after that is verification, the audit page's. */
-export function pushRowsOf(rows: readonly ItemRow[], now: number, href: (r: ItemRow) => string, waits: PlanWaits | null = null): PushRow[] {
-  const out: PushRow[] = []
-  const seen = new Set<string>()
-  const add = (r: ItemRow, c: PushRow['case'], why: string, who: string) => {
-    if (seen.has(r.id)) return
-    seen.add(r.id)
-    out.push({ id: r.id, title: r.title, key: r.key, case: c, why, who, href: href(r) })
-  }
-  const open = rows.filter(undelivered)
-  // A wait that closes a cycle moves only when someone breaks it, and one nobody owns moves for no one: both first
-  // (the ledger's wait graph, task m_01M94T07Q9 add-on m_01M94WH2XX).
-  if (waits) {
-    for (const r of open.filter(x => waits.inCycle.includes(x.id))) {
-      const cycle = waits.cycles.find(c => c.some(id => id.endsWith(`/${r.id}`))) ?? []
-      add(r, 'cycle', `wait cycle ${cycle.map(id => id.slice(id.lastIndexOf('/') + 1)).join(' → ')}`, 'the lines in it')
+/** Today's push list: every item not delivered that the ledger says wants someone today (items[].flow.push), a wait
+ *  nobody can move first, then by urgency (impl-brief §4). A delivered item is not pushed here: what it waits on after
+ *  that is verification, the audit page's. */
+export function pushList(rows: readonly ItemRow[], href: (r: ItemRow) => string, waits: PlanWaits | null = null): PushRow[] {
+  const line = (r: ItemRow): Pick<PushRow, 'why' | 'who'> | null => {
+    const f = r.item?.ledgerFlow
+    const on = r.item?.waitingOn ? clip(r.item.waitingOn, 30) : 'not named'
+    switch (f?.push) {
+      case 'cycle': {
+        const cycle = waits?.cycles.find(c => c.some(id => id.endsWith(`/${r.id}`)))
+        return { why: cycle ? `wait cycle ${cycle.map(id => id.slice(id.lastIndexOf('/') + 1)).join(' → ')}` : 'in a wait cycle', who: 'the lines in it' }
+      }
+      case 'unowned': return { why: 'waits on something nobody owns', who: 'the line' }
+      case 'idle': return { why: `nobody moving${r.aside ? ` ${r.aside}` : ''}`, who: 'the line' }
+      case 'past': return { why: f.push_at ? `△ past ${dayCT(f.push_at)}` : '△ past', who: on }
+      case 'due': return { why: f.push_at ? `due ${TIME_CT.format(new Date(f.push_at))}` : 'due within a day', who: on }
+      case 'stuck': return { why: r.item?.stage?.text ?? (f.push_at ? `a commit waits since ${dayCT(f.push_at)}` : 'a commit waits'), who: 'the land queue' }
+      default: return null
     }
-    for (const r of open.filter(x => waits.unowned.includes(x.id))) add(r, 'unowned', 'waits on something nobody owns', 'the line')
   }
-  const untilMs = (r: ItemRow) => (r.item?.until ? Date.parse(r.item.until) : NaN)
-  for (const k of ITEM_STATES) for (const r of open.filter(x => x.key === k)) {
-    const u = untilMs(r)
-    if (r.key === 'idle') add(r, 'idle', `nobody moving${r.aside ? ` ${r.aside}` : ''}`, 'the line')
-    else if (Number.isFinite(u) && u < now) add(r, 'past', `△ past ${dayCT(r.item!.until!)}`, r.item?.waitingOn ? clip(r.item.waitingOn, 30) : 'not named')
-    else if (Number.isFinite(u) && u - now <= 86_400_000) add(r, 'due', `due ${TIME_CT.format(new Date(u))}`, r.item?.waitingOn ? clip(r.item.waitingOn, 30) : 'not named')
-    else if (r.item?.stage?.late) add(r, 'stuck', r.item.stage.text, 'the land queue')
-  }
-  return out
+  const pushed = rows.filter(undelivered).flatMap(r => { const l = line(r); return l ? [{ id: r.id, title: r.title, key: r.key, case: r.item!.ledgerFlow!.push!, ...l, href: href(r) }] : [] })
+  const first = (p: PushRow) => (p.case === 'cycle' ? 0 : p.case === 'unowned' ? 1 : 2 + ITEM_STATES.indexOf(p.key))
+  return pushed.sort((a, b) => first(a) - first(b))
 }
 
 /** Every item of the view once, in its group: the round's open items as Now groups them (or, with no round going on,
@@ -552,9 +545,11 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       })),
     })),
     'plan-push-today': () => {
-      const push = pushRowsOf(rows, ctx.now, r => ctx.full('plan-items', r.key, r.id), v.waits ?? null)
+      const push = pushList(rows, r => ctx.full('plan-items', r.key, r.id), v.waits ?? null)
       const by = (c: PushRow['case']) => push.filter(p => p.case === c).length
-      const cases = ([...(v.waits ? ['cycle' as const, 'unowned' as const] : []), 'stuck', 'due', 'idle', 'past'] as const)
+      // An item whose flow the ledger did not serve is not measured, never nothing to push.
+      const served = rows.filter(undelivered).every(r => r.item!.ledgerFlow)
+      const cases = ['cycle', 'unowned', 'stuck', 'due', 'idle', 'past'] as const
       // The round closes on delivery alone (ready_to_close, I37): how many of its items are delivered and how many left.
       const rl = v.now?.closing.ledger
       const closeLine = rl?.ready ? 'all on PROD · ready to close' : rl && rl.total != null && rl.delivered != null ? `closes when ${rl.total} of ${rl.total} on PROD · ${rl.total - rl.delivered} left` : null
@@ -579,9 +574,8 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         say: `${closeLine ? `${closeLine} · ` : ''}${push.length ? cases.map(c => `${PUSH_CASE_WORD[c]} ${by(c)}`).join(' · ') : 'nothing to push'}`,
         ...boardChart(groups),
         ...(push.length ? { table: { columns: ['Item', 'Why', 'Ask'], layout: 'list' as const, rows: boardRows(groups) } } : {}),
-        // Without the wait graph the cycle and unowned cases are not measured, never 0.
-        ...(v.waits ? {} : { owed: ['wait graph'] }),
-        zero: push.length === 0 && v.waits != null,
+        ...(served ? {} : { owed: ['item flow'] }),
+        zero: push.length === 0 && served,
       })
     },
     // Owed (task m_01M9557W4D): what delivery left to pay back, in one small card lighter than Items and Push today:

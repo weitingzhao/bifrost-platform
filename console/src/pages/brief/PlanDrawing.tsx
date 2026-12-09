@@ -143,7 +143,7 @@ function ItemActivityLine({ it }: { it: PlanItem }) {
 /** In progress split by the flow (doing, waiting, not moving), each its own group with its count. */
 function FlowGroups({ items }: { items: PlanItem[] }) {
   if (!items.length) return <None />
-  if (!items.some(i => i.flow)) return <Rows items={items} />
+  if (!items.every(i => i.flow)) return <Rows items={items} />
   return <>{(['doing', 'waiting', 'idle'] as const).map(k => {
     const these = items.filter(i => i.flow?.kind === k)
     return these.length ? <Fragment key={k}><h4 className="plan-sub" data-flow={k}>{FLOW_WORD[k][0].toUpperCase() + FLOW_WORD[k].slice(1)} <span className="plan-group-n">{these.length}</span></h4><Rows items={these} /></Fragment> : null

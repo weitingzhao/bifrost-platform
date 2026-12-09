@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AliveMap } from '../aliveBlocks'
 import type { HandedTask } from '../handedOut'
-import type { LedgerEntry } from '../lineBlocks'
-import { type Lineage, type LiveRead, activityOf, flowOf, peerOf, recentOf } from '../liveActivity'
+import type { LedgerEntry, LedgerFlow } from '../lineBlocks'
+import { type Lineage, type LiveRead, activityOf, flowWords, peerOf, recentOf } from '../liveActivity'
 
 const now = Date.parse('2026-12-05T10:00:00Z')
 const minAgo = (m: number) => new Date(now - m * 60_000).toISOString()
@@ -21,17 +21,16 @@ const live = (l: Lineage, awake = 'awake'): LiveRead => ({ lineage: { ok: true, 
 // LANE-FACE2-LIVE (1), 2026-12-05: a row moves when the session on it commits; the plan page showed no sign of who
 // was on an item or when it last moved.
 describe('activity of an in-progress item', () => {
-  it('moves within ten minutes of a commit naming its Work key, and names the session', () => {
-    const a = activityOf(item, live(lineage(minAgo(3))), [], now)
-    expect(a).toMatchObject({ state: 'moving', who: 'ui-design', ago: '3m' })
-    expect(a.what).toContain('draw the activity row')
+  it('moves when the ledger reads it doing, and names the session, whatever the commits read here', () => {
+    const doing = { ...item, flow: { kind: 'doing', what: 'commit bifrost-platform@abc: draw the activity row', who: 'local_doer', at: minAgo(3) } } as LedgerEntry
+    for (const l of [live(lineage(minAgo(90))), { ...live({ threads: [] }), lineage: { ok: false as const, reason: 'HTTP 502' } }]) {
+      const a = activityOf(doing, l, [], now)
+      expect(a).toMatchObject({ state: 'moving', who: 'ui-design', ago: '3m' })
+      expect(a.what).toContain('draw the activity row')
+    }
   })
 
-  it('reads a still-unread task letter as being worked on when the session commits under the same key', () => {
-    expect(activityOf(item, live(lineage(minAgo(5))), [task()], now).state).toBe('moving')
-  })
-
-  it('is not moving after the window: the doer\'s own state instead', () => {
+  it('is not moving otherwise: the doer\'s own state instead', () => {
     expect(activityOf(item, live(lineage(minAgo(90)), 'asleep'), [], now)).toMatchObject({ state: 'asleep', ago: '1h' })
   })
 
@@ -75,32 +74,19 @@ describe('Recent', () => {
 })
 
 // LANE-FACE2-LIVE (1), 2026-12-05: In progress read the same for an item someone works on, one waiting on a release
-// and one nobody touched; the plan page said in progress while the line had stopped.
+// and one nobody touched. Since 12-09 (8-4-cadence/I18) the ledger says which; the page only says it in words.
 describe('flow of an in-progress item', () => {
-  const quiet = live({ threads: [] })
-  const flow = (e: LedgerEntry, l: LiveRead, tasks: HandedTask[] = [], release: { text: string; waitedSeconds: number | null } | null = null) =>
-    flowOf(e, activityOf(e, l, tasks, now), release, tasks, 'thread:local_chief', l, now)
-
-  it('is doing when a sign of the item is under half an hour old', () => {
-    expect(flow(item, live(lineage(minAgo(20)))).kind).toBe('doing')
+  const flow = (f: LedgerFlow | undefined) => flowWords(f, live({ threads: [] }), now)
+  it('is the ledger\'s kind, naming the session, the line and how long', () => {
+    expect(flow({ kind: 'doing', what: 'commit x@0123456789abcdef: a', who: 'local_doer', at: minAgo(20) })).toMatchObject({ kind: 'doing', what: 'ui-design · commit x@012345678: a', ago: '20m' })
+    expect(flow({ kind: 'waiting', what: 'waits on delivery of m_1', who: 'local_doer', at: minAgo(120) })).toMatchObject({ kind: 'waiting', what: 'waits on delivery of m_1 (ui-design)', ago: '2h' })
+    expect(flow({ kind: 'waiting', what: 'waits on 0-2-catalog to serve the map', who: '0-2-catalog', held: 'line', at: minAgo(180) })).toMatchObject({ what: 'waits on 0-2-catalog to serve the map', ago: '3h' })
+    expect(flow({ kind: 'idle', what: 'commit x@1: a', who: 'local_doer', at: minAgo(300), held: 'nobody' })).toMatchObject({ kind: 'idle', what: 'last sign: ui-design', ago: '5h' })
   })
-
-  it('waits on a release, another line\'s delivery, an acceptance or what the ledger names, saying what and how long', () => {
-    expect(flow(item, live(lineage(minAgo(300))), [], { text: 'on STG, not on PROD · 1 commit · waiting 2d', waitedSeconds: 2 * 86400 })).toMatchObject({ kind: 'waiting', what: 'waits on release: on STG, not on PROD · 1 commit · waiting 2d', ago: null })
-    expect(flow(item, quiet, [task()])).toMatchObject({ kind: 'waiting', what: 'waits on ui-design to deliver (unread)', ago: '2h' })
-    expect(flow(item, quiet, [task({ state: 'delivered', delivered_at: minAgo(45) })]).what).toBe('waits on acceptance: ui-design delivered, unnamed chief has not judged')
-    expect(flow({ ...item, status: 'boundary', wait: { what: 'roster:0-2-catalog to serve the map', since: minAgo(180) } } as LedgerEntry, quiet)).toMatchObject({ kind: 'waiting', what: 'waits on roster:0-2-catalog to serve the map', ago: '3h' })
-  })
-
-  it('is not moving otherwise, saying for how long, or that no record ties a session to it', () => {
-    expect(flow(item, live(lineage(minAgo(300))))).toMatchObject({ kind: 'idle', what: 'last sign: ui-design', ago: '5h' })
-    const none = flow(item, quiet)
-    expect(none.kind).toBe('idle')
-    expect(none.title).toMatch(/missing match, not proof/)
-  })
-
-  it('does not wait on a letter the line itself received', () => {
-    expect(flow(item, quiet, [task({ from: 'thread:local_x', to: 'thread:local_chief' })]).kind).toBe('idle')
+  // Control: nothing served, or not started, is no flow, never "not moving".
+  it('is none when the ledger gives none or reads it not started', () => {
+    expect(flow(undefined)).toBeNull()
+    expect(flow({ kind: 'not_started', what: 'no commit', held: 'nobody' })).toBeNull()
   })
 })
 

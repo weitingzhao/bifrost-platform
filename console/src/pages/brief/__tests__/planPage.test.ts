@@ -13,8 +13,8 @@ const ledger: LedgerLine = {
   id: '5-approvals',
   // Each goal's rollup as the ledger serves it (I41: the page counts none itself); items under no goal get none.
   goals: [
-    { id: '5-approvals/G1', title: 'phone approvals', rollup: { items_done: 1, items_open: 2, items_not_started: 0, items_total: 3, percent_done: 33.3, by_state: { ok: 1, warn: 1, boundary: 1 } } },
-    { id: '5-approvals/G2', title: 'honest ledger', rollup: { items_done: 1, items_open: 3, items_not_started: 0, items_total: 4, percent_done: 25, commits_done: 2, commits_total: 4, by_state: { ok: 1, pending: 2, unknown: 1 } } },
+    { id: '5-approvals/G1', title: 'phone approvals', rollup: { items_done: 1, items_open: 2, items_not_started: 0, items_counted: 3, items_total: 3, percent_done: 33.3, by_state: { ok: 1, warn: 1, boundary: 1 } } },
+    { id: '5-approvals/G2', title: 'honest ledger', rollup: { items_done: 1, items_open: 3, items_not_started: 0, items_counted: 4, items_total: 4, percent_done: 25, commits_done: 2, commits_total: 4, by_state: { ok: 1, pending: 2, unknown: 1 } } },
   ],
   items: [
     item('I3', { parent: '5-approvals/G2', commits: ['bifrost-platform@7ca5243'], status: 'pending', ...prod(0, 1) }),
@@ -30,7 +30,7 @@ const ledger: LedgerLine = {
   ] },
   handed_out: [item('I10', { parent: '5-approvals/G1', title: 'card actions to delivery', handed_to: { line: '10-cockpit', at: '2026-12-04T22:00:00Z' }, status: 'info' })],
   handed_in: [{ id: '11-station/I12', title: 'roster read to UI', from_line: '11-station' }],
-  rollup: { items_done: 2, items_open: 6, items_not_started: 0, items_total: 8, percent_done: 25, commits_done: 3, commits_total: 5, by_state: { ok: 2, pending: 2, unknown: 1, warn: 1, boundary: 2 } },
+  rollup: { items_done: 2, items_open: 6, items_not_started: 0, items_counted: 8, items_total: 8, percent_done: 25, commits_done: 3, commits_total: 5, by_state: { ok: 2, pending: 2, unknown: 1, warn: 1, boundary: 2 } },
 }
 const plan = () => { const b = linePlanBlock('5-approvals', { ok: true, data: ledger }, at); if (b.plan?.kind !== 'line') throw new Error('no line plan'); return { b, p: b.plan } }
 
@@ -75,7 +75,7 @@ describe('plan page', () => {
   })
   // Control: the goals' rollups add up to the line's, so "=" stands.
   it('writes "=" when the goals\' rollups add up to the line\'s', () => {
-    const even = { ...ledger, rollup: { ...ledger.rollup!, items_open: 5, items_total: 7 }, items: ledger.items!.filter(e => e.parent) }
+    const even = { ...ledger, rollup: { ...ledger.rollup!, items_open: 5, items_counted: 7, items_total: 7 }, items: ledger.items!.filter(e => e.parent) }
     const b = linePlanBlock('5-approvals', { ok: true, data: even }, at)
     expect(b.plan?.kind === 'line' && b.plan.composition).toBe('2 of 7 counted = G1 1 of 3 counted + G2 1 of 4 counted')
   })
