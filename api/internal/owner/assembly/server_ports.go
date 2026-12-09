@@ -5,6 +5,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentgovernance"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planpace"
@@ -32,6 +33,9 @@ var (
 	NewGovernanceHandler                     = agentgovernance.NewHandler
 	GovernanceTrustOverrideStoreWithFallback = agentgovernance.NewYAMLTrustOverrideStoreWithFallback
 )
+
+// The Owner card the agent runtime asks with (agentrt/ownercard).
+type OwnerCardAsk = ownercard.Ask
 
 // Approval facts for the plan loop, by card number (agentrt/approvalfacts).
 var (

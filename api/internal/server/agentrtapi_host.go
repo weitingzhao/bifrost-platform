@@ -9,7 +9,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
@@ -23,11 +22,11 @@ import (
 // (ExternalDescription, NotOwnRecord); nothing else here is a domain's.
 type host struct{ a *agentrtAPI }
 
-func (h host) DB() eventlog.DB            { return h.a.DB }
-func (h host) Ask() ownercard.Ask         { return h.a.Ask }
-func (h host) Back() time.Time            { return h.a.back() }
-func (h host) ClaimPoll() time.Duration   { return h.a.ClaimPoll }
-func (h host) Logf(f string, args ...any) { h.a.logf(f, args...) }
+func (h host) DB() eventlog.DB                 { return h.a.DB }
+func (h host) Ask() ownerassembly.OwnerCardAsk { return h.a.Ask }
+func (h host) Back() time.Time                 { return h.a.back() }
+func (h host) ClaimPoll() time.Duration        { return h.a.ClaimPoll }
+func (h host) Logf(f string, args ...any)      { h.a.logf(f, args...) }
 
 func (h host) Sessions() func(context.Context) (any, error) { return h.a.Sessions }
 
