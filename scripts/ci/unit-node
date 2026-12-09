@@ -3,7 +3,10 @@
 # §4.0, §4.4). It runs in the package's directory and needs nothing of the
 # cluster: set the variables below and run it by hand for the same result.
 #
-#   unit-node typecheck|lint|test|build     (or UNIT_TASK, when no argument)
+#   unit-node typecheck|lint|test|build|install     (or UNIT_TASK, when no argument)
+#
+# install stops after the install: bifrost-ci-platform's console steps run it,
+# so they link to the same shared trees the units do.
 #
 #   UNIT_SHARD_INDEX, UNIT_SHARD_TOTAL  this run's part of the tests (test only;
 #                                       default 0 of 1: all of them)
@@ -50,7 +53,7 @@ mkdir -p "$result" || exit 2
 : > "$result/failed-tests"
 : > "$result/fail-class"
 : > "$result/tests"
-case "$task" in typecheck|lint|test|build) ;; *) echo "unit-node: the task is typecheck, lint, test or build, not '$task'" >&2; exit 2 ;; esac
+case "$task" in typecheck|lint|test|build|install) ;; *) echo "unit-node: the task is typecheck, lint, test, build or install, not '$task'" >&2; exit 2 ;; esac
 case "$index$total" in *[!0-9]*) echo "unit-node: the shard index and total are numbers" >&2; exit 2 ;; esac
 [ "$total" -ge 1 ] && [ "$index" -lt "$total" ] || { echo "unit-node: shard $index of $total" >&2; exit 2; }
 [ -f package.json ] || { echo "unit-node: no package.json in $(pwd)" >&2; exit 2; }
@@ -234,6 +237,7 @@ fi
 rm -f "$result/.beside.keep"
 record_install
 echo "unit-node: install $(( $(date +%s) - started ))s"
+[ "$task" != install ] || exit 0
 
 started="$(date +%s)"
 status=0

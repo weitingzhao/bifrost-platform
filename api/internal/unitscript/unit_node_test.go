@@ -63,7 +63,10 @@ for a in "$@"; do case "$a" in --outputFile.json=*) [ -n "${FAKE_VITEST_REPORT:-
 exit "${FAKE_VITEST_EXIT:-0}"
 `, 0o755)
 	log := filepath.Join(result, "calls.log")
-	cmd := exec.Command(script(t, "unit-console-"+task))
+	cmd := exec.Command(script(t, "unit-node"), task)
+	if task != "install" { // the pipeline calls unit-node itself for that one
+		cmd = exec.Command(script(t, "unit-console-"+task))
+	}
 	cmd.Dir = filepath.Join(dir, "pkg")
 	env = append([]string(nil), env...)
 	for i, e := range env {
@@ -178,6 +181,17 @@ func TestUnitNodeSharedTree(t *testing.T) {
 	}
 	if second.tests != first.tests {
 		t.Errorf("the tests differ with the shared tree: %q, %q", second.tests, first.tests)
+	}
+	// The pipeline's console steps install through it and nothing more (I15).
+	only := runNodeRun(t, "install", env...)
+	if only.exit != 0 || only.calls != "" || !strings.Contains(only.install, " hit ") {
+		t.Errorf("install links to the tree and runs nothing: exit %d, calls %q, install %q", only.exit, only.calls, only.install)
+	}
+	if _, err := os.Stat(filepath.Join(only.src, "pkg", "node_modules", "x")); err != nil {
+		t.Errorf("install leaves node_modules linked: %v", err)
+	}
+	if red := runNodeRun(t, "install", "FAKE_NPM_FAIL=ci"); red.exit == 0 {
+		t.Error("install passes though npm ci failed")
 	}
 	off := runNodeRun(t, "test", append(env, "UNIT_NODE_SHARED_TREE=0")...)
 	if installs(off) == 0 || strings.Contains(off.out, "shared tree") {
