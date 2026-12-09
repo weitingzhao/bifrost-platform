@@ -109,7 +109,7 @@ describe('CI report (preset=ci)', () => {
     const c = cards(src())['ci-conclusion']
     expect(c.main).toMatchObject({ value: '263', unit: 'changes main → PROD', tone: 'doing' })
     // The conclusion format v1: the Interface line first (unread here: the fixture serves no capabilities).
-    expect(c.side).toEqual(['Interface: not read', 'median 15m 6s main → PROD', 'target 20m', '−18s against the week before'])
+    expect(c.side).toEqual([{ text: 'Interface: not read', href: expect.stringContaining('3-4-verify-release-ci') }, 'median 15m 6s main → PROD', 'target 20m', '−18s against the week before'])
     expect(c.say).toBe('1 target missed')
     expect(c.state).toBe('watch')
     expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Success · platform 93.8% | target 95.0% · −1.9 pts'])
@@ -119,7 +119,7 @@ describe('CI report (preset=ci)', () => {
   it('draws the Interface line of the CI/CD seat first', () => {
     const capabilities = { ok: true as const, data: { lines: [{ seat: '3-4-verify-release-ci', domains: ['verification', 'delivery'], counts: { routes: 47, tools: 24, actions: 13, events: 11, storage: 0, flagged: 6 } }, { seat: '8-5-ci-brief', domains: ['coordination'], counts: { routes: 0, tools: 0, actions: 0, events: 0, storage: 0, flagged: 0 } }] } }
     const c = cards(src({ capabilities }))['ci-conclusion']
-    expect(c.side?.[0]).toBe('Interface: 47 routes · 24 MCP tools · 13 actions · 6 flagged')
+    expect(c.side?.[0]).toEqual({ text: 'Interface: 47 routes · 24 MCP tools · 13 actions · 6 flagged', href: expect.stringContaining('3-4-verify-release-ci') })
   })
 
   // Round 2 point 3: against the window before in the sentence; a day with no PROD release only as an exception.

@@ -68,7 +68,7 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
   const ev = src.evaluation.ok ? src.evaluation.data : null
   const evWhy = src.evaluation.ok ? null : plainReason(src.evaluation.reason).text
   const glance = ev ? ciGlance(ev, spec, src.ciTargets) : null
-  if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now, interfaceLine(src.capabilities, CONCLUSION_SEAT).text)
+  if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now, interfaceLine(src.capabilities, CONCLUSION_SEAT))
   // Fixed needs the two-window read; unread or failed, the group is left out rather than shown empty.
   const two = src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null
   if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev && two ? fixedSteps(ev, two, spec) : null)
@@ -77,7 +77,7 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
 }
 
 /** How many changes reached PROD and how fast; a target missed is the exception. */
-function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, why: string | null, now: number, iface: string): Block {
+function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, why: string | null, now: number, iface: ReturnType<typeof interfaceLine>): Block {
   const src = 'evaluation readings (main_to_prod_p50_seconds and the CI readings), each against the window before; targets: the CI line\'s standards'
   if (!g || !ev) {
     const c = card('ci-conclusion', spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: `readings not read: ${why ?? 'no answer'}`, state: 'unmeasured', side: [iface], href: page('glance') })
