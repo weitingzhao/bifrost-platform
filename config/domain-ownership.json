@@ -4,6 +4,7 @@
   "domains": [
     {
       "id": "foundation",
+      "about": "代码底座：运行时、身份、配置、集群接口和地图，别的领域都站在上面；不懂任何业务。",
       "name": "Foundation",
       "tier": 0,
       "buildings": [
@@ -173,6 +174,7 @@
     },
     {
       "id": "plan",
+      "about": "立法：法的名录、Owner 的原话和议题簿、法的扫描与落地后的效果读数，管规矩从哪来、落没落地。",
       "name": "Legislation",
       "tier": 3,
       "source": "domains/1-plan/charter.md",
@@ -229,6 +231,7 @@
     },
     {
       "id": "lineage",
+      "about": "血缘：一条改动从会话、提交到上线的来龙去脉，查得到谁改的、改到哪了。",
       "name": "Work registration & lineage",
       "tier": 2,
       "source": "domains/2-lineage/charter.md",
@@ -708,6 +711,7 @@
     },
     {
       "id": "approvals",
+      "about": "审批与台账：哪些动作能直接做、哪些要出卡，以及卡、问题和各线台账的记录；只提供，不决定该不该批。",
       "name": "Approvals",
       "tier": 3,
       "buildings": [
@@ -1029,6 +1033,7 @@
     },
     {
       "id": "compute",
+      "about": "算力：机器怎么分、怎么借、怎么收回，节点和工作负载的运维动作，以及 4090 的唤醒和关机。",
       "name": "Compute",
       "tier": 0,
       "source": "domains/6-compute/charter.md",
@@ -1138,6 +1143,7 @@
     },
     {
       "id": "payload",
+      "about": "载荷接入：平台怎么接、怎么看跑在上面的业务应用（Trade、Research、数据插件、Finance）；不懂里面的业务。",
       "name": "Payload",
       "tier": 2,
       "source": "domains/7-payload/charter.md",
@@ -1218,6 +1224,7 @@
     },
     {
       "id": "coordination",
+      "about": "协作：会话之间怎么说话、事情怎么通知到该知道的人——事件总线、信箱和派单、叫醒、共享记忆，以及平台自己的评估读数。",
       "name": "Seats & communication",
       "tier": 1,
       "source": "domains/8-2-comm-desk/charter.md",
@@ -1528,6 +1535,7 @@
     },
     {
       "id": "assembly",
+      "about": "组装：把各领域的接口接成一个服务启动，自己不做业务。",
       "name": "Assembly",
       "tier": 4,
       "source": "domains/0-foundation-decouple/charter.md",
@@ -1565,6 +1573,7 @@
     },
     {
       "id": "ui",
+      "about": "界面：Console 和 City 的页面、UI 引擎、bifrost-ui 的组件和 widget 标准；只画系统算好的数，不判断。",
       "name": "UI",
       "tier": 1,
       "source": "decision 2026-12-01 (Owner, relayed by the legislation domain): bifrost-ui, bifrost-engine and the console's presentation; seat 10-cockpit; tier 1 because the Trade front end also depends on @bifrost/ui",
