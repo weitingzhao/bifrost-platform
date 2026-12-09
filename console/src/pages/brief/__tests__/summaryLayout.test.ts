@@ -13,7 +13,7 @@ describe('the user\'s own summaries', () => {
     expect(plain.cards).toBe(sdk.cards)
     expect(plain.blocks).toBe(sdk.blocks)
     expect(Object.values(plain.arrangement?.groups ?? {}).map(g => g.title)).toEqual([
-      "By layer: the SDK card's four rows, adding up to it", 'Standard: do the widgets keep it, and read fast', 'Services for agents'])
+      "By layer: the SDK card's five rows, adding up to it", 'Standard: do the widgets keep it, and read fast', 'Services for agents'])
     expect(briefHash(plain)).toBe('#brief?preset=sdk')
     const kept = applyLayout(sdk, { sdk: { blocks: ['widget-inventory', 'services-hooks'] } })
     expect(kept.cards).toEqual(['widget-inventory', 'services-hooks'])

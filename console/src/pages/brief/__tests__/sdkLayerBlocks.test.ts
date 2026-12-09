@@ -23,7 +23,7 @@ const lists: Extra = {
 }
 const calls = [{ name: 'mcp_tool_calls', value: 5, labels: { tool: 'get_brief' } }, { name: 'skill_calls', value: 2, labels: { skill: 'progress-blocks' } }] as Reading[]
 
-describe('the SDK frame: four layers, three questions', () => {
+describe('the SDK frame: five layers, three questions', () => {
   // 2026-12-08 evening, the Owner: the SDK page did not say at a glance how much drifts, how much is to align and how
   // big the gap is. The conclusion's headline is that gap, in three areas that add up; the layers stay on the page.
   // 2026-12-08 evening, the Owner: a count says nothing without its whole; how many are checked, how many keep it, how
@@ -35,20 +35,24 @@ describe('the SDK frame: four layers, three questions', () => {
     widgets_outside: [143, 245], trade_widgets: [51, 51], layer_unset: [85, 102], layer_inverted: [0, 102], layer_order: [0, 102],
     hardcoded_ids: [2, 1094], block_standard: [132, 552], blocks_no_summary: [17, 69], routes_no_tool: [101, 189], skills_dangling: [0, 189],
     skill_ungenerated: [0, 24], block_lacks: [23, 102], block_asks_guessed: [76, 102],
+    page_logic: [39, 39], code_copied: [88, 926], api_copied: [289, 1179],
   }
   const local = () => Object.entries(LOCAL).map(([k, [n, of]]) => ({ ...scan(k, n), labels: { of: String(of), rule: '2' } }))
+  // The checks the map counts (book from: map): rows of its structure standard.
+  const MAP: Record<string, [number, number]> = { S10: [0, 14], S11: [2, 300], S12: [5, 40] }
+  const map = { capabilities: { ok: true, data: { lines: [], standard: Object.entries(MAP).map(([id, [value, of]]) => ({ id, title: id, value, of, measured: true })) } } } as unknown as Extra
   const counts = (aside: string) => { const m = aside.match(/^(\d+) of (\d+)/)!; return [Number(m[1]), Number(m[2])] }
   // A question with no check in a layer (Sources has no SDK rule) is not said: 0 of 0.
   const part = (aside: string, name: string) => { const m = aside.match(new RegExp(`${name} (\\d+) of (\\d+)`)); return m ? [Number(m[1]), Number(m[2])] : [0, 0] }
 
-  it('keeps one book: the four layer cards add up to the SDK card, Rules and guards to its Standard, by construction', () => {
-    const src = sources([...local(), ...calls], lists)
+  it('keeps one book: the layer cards add up to the SDK card, Rules and guards to its Standard, by construction', () => {
+    const src = sources([...local(), ...calls], { ...lists, ...map })
     const sdk = sdkLayerBlock('sdk-conclusion', spec, src, now).card!
     const layers = GRID.map(l => sdkLayerBlock(l.id, spec, src, now).card!)
     const sum = layers.map(c => counts(c.main.aside!)).reduce((a, b) => [a[0]! + b[0]!, a[1]! + b[1]!])
     expect(counts(sdk.main.aside!)).toEqual(sum)
     // Every place of the book, once: block_lacks and asks_guessed are outside it (their blocks are block_standard's).
-    const book = Object.entries(LOCAL).filter(([k]) => !['block_lacks', 'block_asks_guessed'].includes(k))
+    const book = [...Object.entries(LOCAL), ...Object.entries(MAP)].filter(([k]) => !['block_lacks', 'block_asks_guessed'].includes(k))
     const of = book.reduce((n, [, v]) => n + v[1], 0), off = book.reduce((n, [, v]) => n + v[0], 0)
     expect(sum).toEqual([of - off, of])
     expect(sdk.main.value).toBe(`${Math.round(((of - off) / of) * 1000) / 10}%`)
@@ -69,15 +73,15 @@ describe('the SDK frame: four layers, three questions', () => {
 
   it('breaks the widget standard down by clause once its places are read, the clauses adding up to its reading', () => {
     const place = (target: string) => ({ repo: 'bifrost-platform', file: 'console/ui-blocks.json', line: 1, target, owner: 'ui' })
-    const extra: Extra = { ...lists, alignmentPlaces: { ok: true, data: { ok: true, places: [place('8-5-ci-brief/ci-runs: tab'), place('8-5-ci-brief/ci-flaky: ask-said'), place('11-station/desk: ask-said')], count: 3, truncated: false } } }
-    const std = { ...scan('block_standard', 3), labels: { of: '16', rule: '2' } }
+    const extra: Extra = { ...lists, alignmentPlaces: { ok: true, data: { ok: true, places: [place('8-5-ci-brief/ci-runs: tab'), place('8-5-ci-brief/ci-flaky: own-card'), place('11-station/desk: own-card')], count: 3, truncated: false } } }
+    const std = { ...scan('block_standard', 3), labels: { of: '14', rule: '2' } }
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([std, ...calls], extra), now).card!
     const rows = card.table!.rows.map(r => r.cells.map(c => c.text))
-    expect(rows.slice(0, 2).map(r => r.slice(0, 3))).toEqual([['Blocks ask-said', '2 of 2 blocks · 100%', 'Words'], ['Blocks tab', '1 of 2 blocks · 50%', 'Quick']])
+    expect(rows.slice(0, 2).map(r => r.slice(0, 3))).toEqual([['Blocks own-card', '2 of 2 blocks · 100%', 'Build'], ['Blocks tab', '1 of 2 blocks · 50%', 'Quick']])
     expect(rows[0]![3]).toBe('11-station 1 · 8-5-ci-brief 1')
     // Places that do not add up to the reading (a truncated list) leave it one line, never a guessed split.
     const short = sdkLayerBlock('sdk-conclusion', spec, sources([{ ...std, value: 5 }, ...calls], extra), now).card!
-    expect(short.table!.rows[0]!.cells.slice(0, 2).map(c => c.text)).toEqual(['Blocks widget standard', '5 of 16 clause checks · 31.3%'])
+    expect(short.table!.rows[0]!.cells.slice(0, 2).map(c => c.text)).toEqual(['Blocks widget standard', '5 of 14 clause checks · 35.7%'])
   })
 
   // 2026-12-08 evening, the Owner on PROD's card: a bare 720 summed lines, imports and blocks. Counts from the old scan
@@ -86,7 +90,7 @@ describe('the SDK frame: four layers, three questions', () => {
     const old = (name: string, value: number) => ({ ...scan(name, value), labels: { rule: '1' } })
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([old('api_direct', 395), old('api_imports', 272), scan('layer_unset', 53), ...calls], lists), now).card!
     expect(card.main).toMatchObject({ value: '–', unit: 'keep the design' })
-    expect(card.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 3 sent no total · 14 not measured (unknown to the platform)')
+    expect(card.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 3 sent no total · 20 not measured (unknown to the platform)')
     expect(card.chart).toBeNull()
     expect(card.table!.rows.slice(0, 3).map(r => r.cells[1]!.text)).toEqual(['395 places · old scan, no total', '272 places · old scan, no total', '53 · no total sent'])
   })
@@ -94,10 +98,29 @@ describe('the SDK frame: four layers, three questions', () => {
   it('before the first scan the gap is not measured, never 0, and says when it reads first', () => {
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!
-    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'no check with its total yet: the next daily scan sends each total · 17 not measured (due Dec 9)' } })
+    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'no check with its total yet: the next daily scan sends each total · 23 not measured (due Dec 9)' } })
     expect(card.chart).toBeNull()
-    expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['17 checks not measured', 'due Dec 9']])
+    expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['23 checks not measured', 'due Dec 9']])
     expect(card.exceptions).toEqual([])
+  })
+
+  // 2026-12-09, the Owner: the page has to show and score whether the code is reused and whether it is worked out behind
+  // the API (sdk-widget-shell/I43): the Code layer, from the daily scan and the map's structure standard.
+  it('the Code layer scores copies, the page\'s own sums and the domains\' walls, and asks no use', () => {
+    const b = sdkLayerBlock('sdk-layer-code', spec, sources(local(), { ...lists, ...map }), now)
+    expect(b.card!.main).toMatchObject({ value: `${Math.round(1000 - 423 / 2498 * 1000) / 10}%`, unit: 'keep the design' })
+    expect(b.card!.scope).toBe('SDK layer 5 of 5 · Console and Go files, the domains of the map')
+    expect(b.rows.filter(r => r[0]!.head).map(r => r[0]!.text.split(':')[0])).toEqual(['Connected', 'Standard'])
+    // A line for each thing asked, the worst first, so the three answers are not one number.
+    expect(b.card!.table!.rows.map(r => r.cells.slice(0, 4).map(c => c.text))).toEqual([
+      ['Worked out behind the API', '0 of 39', '0%', 'worked out on the page 39'],
+      ['Written once', '1728 of 2105', '82.1%', 'Go files copied 289 · Console files copied 88'],
+      ['Domains keep to themselves', '347 of 354', '98%', "another domain's tables 5 · imports past a contract 2"]])
+    const tables = b.rows.find(r => /tables are read/.test(r[0]!.text))!
+    expect(tables.map(c => c.text).join(' | ')).toContain('map_standard_s12 | a platform reading | tested · sees all')
+    // The map not read: its three checks say why and are in no sum.
+    const without = sdkLayerBlock('sdk-layer-code', spec, sources(local(), lists), now)
+    expect(without.card!.main.aside).toContain('3 not in the sum')
   })
 
   it('a layer page asks its question, then three sections: the checks, the rules, the uses', () => {
@@ -171,7 +194,7 @@ describe('the SDK frame: four layers, three questions', () => {
     const unknown = sdkLayerBlock('sdk-layer-sources', spec, sources([{ name: 'law_scan_ui_events_unseen', value: null } as Reading]), now)
     expect(unknown.card!.say).toContain('probe unknown to the platform')
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
-    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 17 not measured (silent: due Dec 9)')
+    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 23 not measured (silent: due Dec 9)')
   })
 
   // 2026-12-08: every cell of a layer's row opens that layer, the Standard one too (its Standard section); a rule's probe

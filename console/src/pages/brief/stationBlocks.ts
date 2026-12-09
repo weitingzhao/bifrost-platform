@@ -9,7 +9,7 @@
  * (catalog seats), never from matching session ids here.
  */
 
-import { defineBlocks, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
+import { defineBlocks, UI_PRESETS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardChart, CardException, CardSummary, CardTableCell, ChartPart, Mark } from './cards/cardTypes'
@@ -19,14 +19,13 @@ import { peopleOf, unnamed } from './liveActivity'
 import { MISSING, byRule, currentSummary, missesSummary } from './servicesBlocks'
 import { interfaceLine } from './capabilityBlocks'
 import { blockModule } from './blockModule'
-import { CT_DAY as DAY_CT, clip } from './briefKit'
+import { CT_DAY as DAY_CT, clip, CT_TIME } from './briefKit'
 
 export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'station-law-text')
 export type StationBlockId = (typeof STATION_BLOCKS)[number]
 /** The services blocks the station's page shows in their summary form. */
 export const STATION_SERVICE_CARDS = ['services', 'services-current', 'services-reach', 'services-guard', 'services-gaps', 'services-tools', 'services-skills', 'services-hooks', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines'] as const
 export type StationCardId = StationBlockId | (typeof STATION_SERVICE_CARDS)[number]
-
 
 /** The seat whose desk this is: the line the block registry's station preset opens (ui-blocks.json presets), not an id
  *  written here (S16, LANE-NO-HARDCODE). */
@@ -67,7 +66,6 @@ export function stationAsksOf(body: unknown): StationAsks {
   return asks
 }
 
-
 /** A task to the station still waiting for someone: not yet delivered nor closed. */
 const OPEN = new Set(['queued', 'claimed', 'read'])
 /** A queued task past this many minutes wants the station now (the spec's you). */
@@ -75,11 +73,9 @@ export const DESK_LATE_MINUTES = 30
 const DESK_COLUMNS = ['queued', 'claimed', 'delivered', 'accepted', 'returned', 'closed'] as const
 const DESK_MARK: Record<(typeof DESK_COLUMNS)[number], Mark> = { queued: 'todo', claimed: 'doing', delivered: 'waiting', accepted: 'done', returned: 'idle', closed: 'grey-2' }
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 /** A reading's note says its times in UTC; the page says Chicago time. */
 const ctNote = (note: string) => note.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g, t => `${CT_TIME.format(new Date(t))} CT`)
 // hourCycle h23, not hour12 false: some ICU builds (CI's node) then print midnight as 24:00 (ci-platform-qzwhb, 12-07).
-const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const bare = (t: string) => t.replace(/^thread:/, '')
 const minutes = (from: string, now: number) => Math.max(0, Math.round((now - Date.parse(from)) / 60_000))
 const waitText = (min: number) => (min >= 1440 ? `${Math.round(min / 60)} h` : min >= 120 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
@@ -279,7 +275,7 @@ export function stationBlock(id: StationBlockId, spec: BriefSpec, src: BriefSour
 function tableOf(id: StationBlockId, c: StationCtx): Block {
   if (id === 'station-desk') {
     const d = deskOf(c)
-    const base = { id, title: NAME.get(id) ?? id, columns: ['Task', 'From', 'State', 'Waited', 'Need by'], source: `tasks to roster:${STATION_SEAT} (GET /api/v1/agentrt/tasks?for=roster:${STATION_SEAT}&state=all) · asks to it the last week (GET /api/v1/agentrt/letters/asks?to=roster:${STATION_SEAT}) · the station thread's mail unread past 30 min (GET /api/v1/agentrt/team-idle?all=1, unheard)` }
+    const base = { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Task', 'From', 'State', 'Waited', 'Need by'], source: `tasks to roster:${STATION_SEAT} (GET /api/v1/agentrt/tasks?for=roster:${STATION_SEAT}&state=all) · asks to it the last week (GET /api/v1/agentrt/letters/asks?to=roster:${STATION_SEAT}) · the station thread's mail unread past 30 min (GET /api/v1/agentrt/team-idle?all=1, unheard)` }
     if (d.reason) return { ...base, rows: [], empty: d.reason }
     const rows: Cell[][] = d.open.map(t => [
       { text: clip(t.summary, 80), title: `${t.task_id}: ${t.spec.task}` },
@@ -298,7 +294,7 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
   }
   if (id === 'station-doorbell') {
     const b = bellOf(c)
-    const base = { id, title: NAME.get(id) ?? id, columns: ['Session', 'Seat', 'Unread', 'Oldest waited', 'Last sign'], source: 'threads whose oldest unread letter waited past 30 min (GET /api/v1/agentrt/team-idle?all=1, unheard) · seats from the roster (GET /api/v1/catalog/seats)' }
+    const base = { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Session', 'Seat', 'Unread', 'Oldest waited', 'Last sign'], source: 'threads whose oldest unread letter waited past 30 min (GET /api/v1/agentrt/team-idle?all=1, unheard) · seats from the roster (GET /api/v1/catalog/seats)' }
     if (b.reason) return { ...base, rows: [], empty: b.reason }
     return {
       ...base,
@@ -316,7 +312,7 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
   if (id === 'station-hints') {
     const h = hintsOf(c)
     const ad = adoptionOf(c)
-    const base = { id, title: NAME.get(id) ?? id, columns: ['Kind', 'Name', 'Count', 'Before', 'Sessions', 'Followed'], source: 'refusals: guard_blocks by rule, before = the two windows less this one · hints: GET /api/v1/bus/guard-hints?days=N · followed: guard_hint_adoption_ratio (7 closed CT days)' }
+    const base = { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Kind', 'Name', 'Count', 'Before', 'Sessions', 'Followed'], source: 'refusals: guard_blocks by rule, before = the two windows less this one · hints: GET /api/v1/bus/guard-hints?days=N · followed: guard_hint_adoption_ratio (7 closed CT days)' }
     const took = (k: string): Cell => { const t = ad?.byKind.get(k); return t ? { text: `${t[0]} of ${t[1]}` } : muted('–', ad ? 'guard_hint_adoption_ratio does not count this kind, or none in the 7 closed days' : 'guard_hint_adoption_ratio not read') }
     const rows: Cell[][] = []
     if (h.refusals) for (const [k, n] of [...h.refusals].sort((a, b) => b[1] - a[1])) rows.push([{ text: 'refusal' }, { text: k }, { text: String(n) }, h.before ? { text: String(h.before.get(k) ?? 0) } : muted('–'), muted('–', 'the guard ledger counts refusals, not sessions'), muted('–')])
@@ -327,7 +323,7 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
   }
   if (id === 'station-lines') {
     const L = linesOf(c)
-    const base = { id, title: NAME.get(id) ?? id, columns: ['Line', 'Refused', 'Walls', 'Wall hit most', 'Searches found nothing', 'Asked the station'], source: 'line_guard_blocks, line_wall_blocks, capability_misses by labels.line (the roster domain of the session); asks to the station by sender line (GET /api/v1/agentrt/letters/asks, by_from); no_seat and unknown said apart, an upper bound' }
+    const base = { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Line', 'Refused', 'Walls', 'Wall hit most', 'Searches found nothing', 'Asked the station'], source: 'line_guard_blocks, line_wall_blocks, capability_misses by labels.line (the roster domain of the session); asks to the station by sender line (GET /api/v1/agentrt/letters/asks, by_from); no_seat and unknown said apart, an upper bound' }
     const cell = (p: PerLine, n: number | null, why: string): Cell => (p && n != null ? { text: String(n) } : notMeasured(why))
     const asked = (n: number | null): Cell => (L.asks && n != null ? { text: String(n) } : notMeasured(L.asksReason))
     const rows: Cell[][] = L.rows.map(r => [{ text: r.line }, cell(L.refused, r.refused, 'line_guard_blocks not read'), cell(L.walls, r.walls, 'line_wall_blocks not read'), r.top ? { text: r.top } : muted('–'), cell(L.misses, r.misses, L.misses_note ?? 'capability_misses not read'), asked(r.asked)])
@@ -343,13 +339,13 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
   }
   if (id === 'station-law-text') {
     const l = lawOf(c)
-    const base = { id, title: NAME.get(id) ?? id, columns: ['Row of OWNER_LAW.md', 'Where it says it landed'], source: `${LAW_TEXT_READING} (residual_scan's owner_law drift)` }
+    const base = { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Row of OWNER_LAW.md', 'Where it says it landed'], source: `${LAW_TEXT_READING} (residual_scan's owner_law drift)` }
     if (l.drift == null) return { ...base, rows: [], empty: `not measured: ${l.reason}` }
     return { ...base, rows: l.rows.map(r => [{ text: r.text }, muted('gone')]), lead: `${l.drift} rows marked landed whose file or section is gone`, ...(l.rows.length || !l.drift ? {} : { empty: 'the reading counts rows and names none' }) }
   }
   // station-conclusion
   const d = deskOf(c), b = bellOf(c), l = lawOf(c)
-  const base = { id, title: NAME.get(id) ?? id, columns: ['Waits on the station', 'Count', 'Oldest'], source: 'the same reads as the desk, the doorbell and the law text; nothing counted again' }
+  const base = { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Waits on the station', 'Count', 'Oldest'], source: 'the same reads as the desk, the doorbell and the law text; nothing counted again' }
   const oldestTask = d.open[0]
   return {
     ...base,
@@ -366,7 +362,7 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
 // ---- the cards (summary forms) ----
 
 function base(id: StationCardId, c: StationCtx, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'size'>): CardSummary {
-  return { id, name: NAME.get(id) ?? id, scope: STATION_SEAT, at: new Date(c.now).toISOString(), every: '60 s', state: rest.exceptions?.length ? 'watch' : 'clear', exceptions: [], chart: null, href: c.href(id), source: 'system',
+  return { id, name: BLOCK_NAME.get(id) ?? id, scope: STATION_SEAT, at: new Date(c.now).toISOString(), every: '60 s', state: rest.exceptions?.length ? 'watch' : 'clear', exceptions: [], chart: null, href: c.href(id), source: 'system',
     // A sentence under the number and rows beside a chart (Desk, Hints): the row grows to fit (Owner 12-07 screenshot).
     fit: true, ...rest }
 }

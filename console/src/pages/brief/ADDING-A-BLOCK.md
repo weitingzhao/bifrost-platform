@@ -79,7 +79,7 @@ python3 scripts/ui-blocks/new_block.py --id <id> --line <你的席位> --owner <
 | `console/ui-blocks.json` 的 `blocks[]` | 登记条目：families S、XL，`own_card`，`ask_source: guessed`，`reads`，`summary` 七格（带 TODO），有 `--tab` 就写 `tab` |
 | `console/ui-blocks.json` 的 `products[]` | 把 id 加进你的产品（默认 brief）的 `blocks`，不加就进不了目录。登记、产品名单、模块表都插在你这条线最后一块的后面 |
 | 同上的 `presets[]` | 加进 `--preset` 那页；给的是 `--no-summary` 就不加，理由写在块上 |
-| `<驼峰>Block.ts` | 块文件：源或读数表、整表、卡、模块 |
+| `<驼峰>Block.ts` | 块文件：只有源、整表的列和行、卡面；名字、没读到、卡的底子和模块归框架的 `sourceBlock`（BRIEF-SPEC 5p） |
 | `__tests__/<驼峰>Block.test.ts` | 测试骨架 |
 | `blockModules.ts` | import 和 `MODULES` 里的一行（一个模块一行） |
 

@@ -11,7 +11,7 @@
  * repo/file:line, from GET /readings/law-scan/places (10-cockpit/I113); a scan whose places were not read says unknown.
  */
 
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, BLOCK_NAME } from './blockRegistry'
 import type { Block, BriefSources, Cell, Reading } from './briefCells'
 import { muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
@@ -73,7 +73,6 @@ export type OwedRow = {
 const DAY_MS = 86_400_000
 const day = (iso: string) => DAY.format(new Date(iso))
 const days = (from: string, now: number) => Math.max(0, Math.floor((now - Date.parse(from)) / DAY_MS))
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 
 /** What the page reads, worked out once: the rows of each source, or why a source is not read. */
 export type OwedView = { rows: OwedRow[]; missing: { source: OwedSource; why: string; /** A few words for the small card. */ short: string }[] }
@@ -200,7 +199,7 @@ export function owedBlock(id: OwedBlockId, spec: BriefSpec, src: BriefSources, p
     { text: r.now + placesWord(r) },
   ])
   const base: Block = {
-    id, title: NAME.get(id) ?? id, columns: ['Source', 'Owed', 'Line', 'Due / owed for', 'Now vs target'], rows,
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['Source', 'Owed', 'Line', 'Due / owed for', 'Now vs target'], rows,
     source: `observations from the line's ledger · debt from the ledger debt read${spec.line ? ' for the line' : ', per domain'} · law scans from the evaluation readout (${OWED_SCANS.length} law_scan_* readings)`,
     notes: v.missing.map(m => `${m.source}: ${m.why}`),
     ...(rows.length ? { lead: `${total(shown)} owed: ${OWED_SOURCES.map(s => `${s} ${total(shown.filter(r => r.source === s))}`).join(' · ')} · overdue ${shown.filter(r => r.overdue).length}` } : { empty: 'nothing owed in what was read' }),
@@ -209,7 +208,7 @@ export function owedBlock(id: OwedBlockId, spec: BriefSpec, src: BriefSources, p
 }
 
 function cardBase(id: OwedBlockId, spec: BriefSpec, now: number, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'size'>): CardSummary {
-  return { id, name: NAME.get(id) ?? id, scope: spec.line ?? 'every line', at: new Date(now).toISOString(), every: '60 s', state: rest.exceptions?.length ? 'watch' : 'clear', exceptions: [], chart: null, href: owedHref(spec, {}), source: 'system', ...rest }
+  return { id, name: BLOCK_NAME.get(id) ?? id, scope: spec.line ?? 'every line', at: new Date(now).toISOString(), every: '60 s', state: rest.exceptions?.length ? 'watch' : 'clear', exceptions: [], chart: null, href: owedHref(spec, {}), source: 'system', ...rest }
 }
 
 /** The sources not read at all: missing, and no row of theirs (a source with some rows read counts as read). */

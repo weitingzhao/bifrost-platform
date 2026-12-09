@@ -240,6 +240,7 @@
         "sdk-layer-reads",
         "sdk-layer-blocks",
         "sdk-layer-assembly",
+        "sdk-layer-code",
         "sdk-rules",
         "sdk-orders",
         "agent-runners",
@@ -4532,7 +4533,7 @@
       ],
       "name": "SDK",
       "own_card": true,
-      "answers": "How whole the SDK is: four layers (sources, reads, blocks, assembly), each asked the same three questions: Connected (is what the layer has used by the layer above), Standard (does it follow the SDK's rules), Used (did anyone use it in the window)",
+      "answers": "How whole the SDK is: five layers (sources, reads, blocks, assembly, code), each asked the same three questions: Connected (is what the layer has used by the layer above), Standard (does it follow the SDK's rules), Used (did anyone use it in the window)",
       "ask": [
         "SDK 覆盖全了吗",
         "整个系统都看得到吗"
@@ -4548,18 +4549,21 @@
         "/api/v1/mcp/tools",
         "/api/v1/readings/evaluation?name=brief_block_reads",
         "/api/v1/readings/evaluation?name=bus_events",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
         "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
         "/api/v1/readings/evaluation?name=law_scan_ui_api_imports",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_asks_guessed",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
         "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
+        "/api/v1/readings/evaluation?name=law_scan_ui_code_copied",
         "/api/v1/readings/evaluation?name=law_scan_ui_events_off_register",
         "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen",
         "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_inverted",
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_order",
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_unset",
+        "/api/v1/readings/evaluation?name=law_scan_ui_page_logic",
         "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
@@ -4764,6 +4768,47 @@
       }
     },
     {
+      "id": "sdk-layer-code",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Code",
+      "own_card": true,
+      "answers": "Whether the code is written once (Console, Go), what the page works out is behind the API, and each domain keeps to itself (cohesion, contracts, tables), each with its share and where it is off",
+      "ask": [
+        "代码有没有重复",
+        "前后端有没有各写一遍",
+        "后端聚不聚合"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=sdk-layer-code",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/catalog/capabilities",
+        "/api/v1/readings/evaluation?name=law_scan_ui_page_logic",
+        "/api/v1/readings/evaluation?name=law_scan_ui_code_copied",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
+        "/api/v1/readings/law-scan/places"
+      ],
+      "summary": {
+        "main": "the layer's first check, connected of all (the reading's value is the gaps, its label the total)",
+        "say": "what the layer asks and how many gaps it has; before the first daily scan, that Connected is not measured yet",
+        "state": "unmeasured until the daily scan sends a record; watch while any check has gaps; clear otherwise",
+        "exceptions": "the checks with gaps, each linked to its places",
+        "chart": "segments: connected, gaps",
+        "size": "s",
+        "reads": [
+          "/api/v1/readings/evaluation?name=law_scan_ui_page_logic",
+          "/api/v1/readings/evaluation?name=law_scan_ui_code_copied",
+          "/api/v1/readings/evaluation?name=law_scan_ui_api_copied"
+        ]
+      }
+    },
+    {
       "id": "sdk-rules",
       "product": "brief",
       "kind": "block",
@@ -4782,11 +4827,14 @@
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
+        "/api/v1/catalog/capabilities",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
         "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
         "/api/v1/readings/evaluation?name=law_scan_ui_api_imports",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_asks_guessed",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
+        "/api/v1/readings/evaluation?name=law_scan_ui_code_copied",
         "/api/v1/readings/evaluation?name=law_scan_ui_events_off_register",
         "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_inverted",
@@ -5320,7 +5368,7 @@
     {
       "id": "sdk",
       "name": "SDK",
-      "answers": "Whether the SDK's four layers (sources, reads, blocks, assembly) cover the whole system, and what the SDK gives every line (widgets, skills, hooks, MCP tools): how many of each, how much each is used, and which keep the standard, one card per block",
+      "answers": "Whether the SDK's five layers (sources, reads, blocks, assembly, code) cover the whole system, and what the SDK gives every line (widgets, skills, hooks, MCP tools): how many of each, how much each is used, and which keep the standard, one card per block",
       "ask": [
         "SDK 怎么样",
         "系统里有多少个 widget",
@@ -5337,6 +5385,7 @@
         "sdk-layer-reads",
         "sdk-layer-blocks",
         "sdk-layer-assembly",
+        "sdk-layer-code",
         "sdk-alignment",
         "sdk-orders",
         "sdk-rules",
@@ -5350,7 +5399,7 @@
       ],
       "plain": "S",
       "groups": [
-        { "title": "By layer: the SDK card's four rows, adding up to it", "size": "XL", "blocks": ["sdk-layer-sources", "sdk-layer-reads", "sdk-layer-blocks", "sdk-layer-assembly"] },
+        { "title": "By layer: the SDK card's five rows, adding up to it", "size": "XL", "blocks": ["sdk-layer-sources", "sdk-layer-reads", "sdk-layer-blocks", "sdk-layer-assembly", "sdk-layer-code"] },
         { "title": "Standard: do the widgets keep it, and read fast", "size": "XL", "blocks": ["sdk-alignment", "sdk-orders", "sdk-rules", "widget-inventory", "sdk-read-times"] },
         { "title": "Services for agents", "size": "XL", "blocks": ["services-skills", "services-hooks", "services-tools", "map-agent-services", "services-current"] }
       ]

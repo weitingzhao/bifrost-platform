@@ -7,7 +7,7 @@
  */
 
 import type { OwnerIssue, OwnerIssuesAnswer } from '@/api/ownerIssues'
-import { UI_BLOCKS, defineBlocks } from './blockRegistry'
+import { UI_BLOCKS, defineBlocks, BLOCK_NAME } from './blockRegistry'
 import type { Block, BriefSources, Cell } from './briefCells'
 import { muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
@@ -33,10 +33,9 @@ export function issuesOf(body: unknown): IssuesRead {
 
 const NOT_SERVED = ['whether the line named has it on its board (no read links an issue to a ledger item)', 'what the Owner said that no issue cites']
 const day = (iso: string) => DAY.format(new Date(iso))
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 
 export function lawBlock(id: LawBlockId, _spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
-  const name = NAME.get(id) ?? id
+  const name = BLOCK_NAME.get(id) ?? id
   const base = {
     id, title: name, columns: ['Issue', 'Goes to', 'Action', 'Times', 'Last said'],
     source: 'the Owner\'s issues (GET /api/v1/agentrt/owner-issues), kept by the legislation line',

@@ -11,7 +11,7 @@
 import type { ApprovalReadings } from '@/api/readings'
 import { APPROVAL_COLUMNS, APPROVALS_UNREAD_TEXT, NO_APPROVAL_RECORD_TEXT, approvalDays, approvalsDescription, approvalsView, type ApprovalDay, type ApprovalRow, type NumbersCell } from '../shell/ci/approvalReadingsModel'
 import { isApprovalReadings } from '../../api/approvalReadingsShape'
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, READ_MISS_TEXT, failKind, muted, plainReason } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
@@ -30,7 +30,6 @@ export function approvalReadingsOf(body: unknown): ApprovalReadings {
   return body
 }
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const HREF = '#brief?b=approvals-readings'
 /** The days the card's chart shows, newest of them last. */
 const CHART_DAYS = 14
@@ -56,7 +55,7 @@ const numbers = (c: NumbersCell): Cell =>
 /** The full form (XL, as=page, as=text): one row per day and requester, the CI page's columns. */
 function approvalsTable(id: ApprovalsBlockId, a: Assembled): Block {
   const base = {
-    id, title: NAME.get(id) ?? id, columns: [...APPROVAL_COLUMNS], wide: true,
+    id, title: BLOCK_NAME.get(id) ?? id, columns: [...APPROVAL_COLUMNS], wide: true,
     source: `approval readings (GET ${APPROVALS_PATH}); each count lists the request numbers behind it`,
   }
   if (a.kind === 'unread') {
@@ -80,7 +79,7 @@ function approvalsTable(id: ApprovalsBlockId, a: Assembled): Block {
 
 /** The card (S): the newest day's requests, what became of them, and who of that day wants a look. */
 function approvalsCard(id: ApprovalsBlockId, a: Assembled, now: number): CardSummary {
-  const base = { id, name: NAME.get(id) ?? id, scope: 'every requester', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const }
+  const base = { id, name: BLOCK_NAME.get(id) ?? id, scope: 'every requester', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const }
   if (a.kind === 'unread') {
     const { text } = plainReason(a.reason)
     return { ...base, at: new Date(now).toISOString(), main: { value: '–', unit: 'requests' }, say: `${READ_MISS_TEXT[failKind(a.reason)]}: ${text}`, state: 'unmeasured', exceptions: [], chart: null, notMeasured: [APPROVALS_UNREAD_TEXT] }

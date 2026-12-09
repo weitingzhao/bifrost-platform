@@ -88,6 +88,8 @@ export type Capabilities = {
   /** The MCP naming findings on tools no line's contract names: off the map, counted by the map. null: no naming section. */
   mcp_unplaced?: { count: number; findings: CapFinding[] } | null
   gaps?: CapGaps
+  /** The structure standard, a number a row toward 0 (catalog/standard.go): value of of things off it, or why not measured. */
+  standard?: { id: string; title: string; value: number | null; measured: boolean; of?: number; of_what?: string; why?: string }[]
 }
 
 export const CAPABILITIES_PATH = '/api/v1/catalog/capabilities'

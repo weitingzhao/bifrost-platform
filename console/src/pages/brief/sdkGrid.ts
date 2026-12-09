@@ -1,12 +1,13 @@
 /*
- * The SDK's frame of judgement (Brief spec 5b): four layers, each asked the same three questions, so every number on
+ * The SDK's frame of judgement (Brief spec 5b): five layers, each asked the same three questions, so every number on
  * the SDK page says which layer it is of, which question it answers, what its denominator is and whose gap it is.
  *
- * Layers, the path a fact takes to be seen:
+ * Layers, the path a fact takes to be seen, and what they are made of:
  *   Sources   what happens in the system: event types
  *   Reads     what the platform opens: GET routes, reading names
  *   Blocks    what is drawn: registered blocks, Console and Trade widgets
  *   Assembly  where a person or an agent reaches a block: summaries, MCP tools, skills
+ *   Code      what the four are made of: Console and Go files, the domains of the map
  * Questions:
  *   Connected  is what the layer has used by the layer above (have or lack: the hard count)
  *   Standard   does it follow the SDK's rules (drift; the rules and their guards are sdk-rules)
@@ -21,7 +22,7 @@
  */
 
 import { UI_BLOCKS } from './blockRegistry'
-import { BOOK_LAYERS, BOOK_USES, checksOf, type UseId } from './sdkBook'
+import { BOOK_LAYERS, BOOK_USES, checkRows, checksOf, readoutNames, type UseId } from './sdkBook'
 import { type BriefSources, type Reading, failKind, plainReason, rowsOf } from './briefCells'
 import { dueText, type Probe, PROBE_SINCE, probeOf, probeText } from './sdkProbes'
 import { type Drift, type RuleLayer, SDK_RULE_LIST, driftsOf } from './sdkRulesBlock'
@@ -34,18 +35,18 @@ export const QUESTIONS: { id: QuestionId; name: string; asks: string }[] = [
   { id: 'used', name: 'Used', asks: 'did anyone use it in the window' },
 ]
 
-export type GridLayerId = 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-blocks' | 'sdk-layer-assembly'
+export type GridLayerId = 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-blocks' | 'sdk-layer-assembly' | 'sdk-layer-code'
 
 /** One check of Connected: the scan's reading (its value the gaps, its of label the total), its words, and where the
  *  line a gap belongs to is found: the place's ref ("foundation: GET …"), the file's owner, or nowhere. */
 export type Check = { reading: string; short: string; what: string; wired: string; gap: string; by: 'ref' | 'file' | null; /** What clears one gap. */ fix: string }
 /** One measure of Used: a reading counted by a label, or the map's own count, over a list of everything there is. */
 export type Use = { id: UseId; short: string; what: string; used: string; idle: string; reading: string; /** map: read from the map's answer, not from the readout. */ from?: 'map'; label: string; href: string }
-export type GridLayer = { id: GridLayerId; key: RuleLayer; layer: string; asks: string; has: string; wired: Check[]; used: Use[] }
+export type GridLayer = { id: GridLayerId; key: RuleLayer; layer: string; asks: string; has: string; noUse?: string; wired: Check[]; used: Use[] }
 
-/** The four layers, their Connected checks and their uses, from the SDK's book (sdk-checks.json): its one definition. */
+/** The five layers, their Connected checks and their uses, from the SDK's book (sdk-checks.json): its one definition. */
 export const GRID: GridLayer[] = BOOK_LAYERS.map(l => ({
-  id: l.block, key: l.id, layer: l.name, asks: l.asks, has: l.has,
+  id: l.block, key: l.id, layer: l.name, asks: l.asks, has: l.has, ...(l.no_use ? { noUse: l.no_use } : {}),
   wired: checksOf(l.id, 'connected').map(c => ({ reading: c.reading, short: c.short, what: c.unit, wired: c.wired!, gap: c.gap!, by: c.by ?? null, fix: c.fix })),
   used: BOOK_USES.filter(u => u.layer === l.id).map(u => ({ id: u.id, short: u.short, what: u.what, used: u.used, idle: u.idle, reading: u.reading, ...(u.from ? { from: u.from } : {}), label: u.label, href: u.href })),
 }))
@@ -53,7 +54,7 @@ export const GRID: GridLayer[] = BOOK_LAYERS.map(l => ({
 /** The readings each layer reads (its checks, its rules' scans, its uses); the conclusion reads them all. */
 export const gridReadings = (l: GridLayer): string[] => [
   ...l.wired.map(c => c.reading),
-  ...SDK_RULE_LIST.filter(r => r.layer === l.key && r.reading).map(r => r.reading!),
+  ...readoutNames(SDK_RULE_LIST.filter(r => r.layer === l.key && r.reading).map(r => r.reading!)),
   ...l.used.filter(u => u.from !== 'map').map(u => u.reading),
 ]
 export const GRID_READINGS = [...new Set(GRID.flatMap(gridReadings))]
@@ -126,14 +127,14 @@ export function gridRead(src: BriefSources, layers: readonly GridLayer[] = GRID,
   const rules = drifts.ok ? drifts.drifts : []
   return { ok: true, layers: layers.map(layer => ({
     layer,
-    wired: layer.wired.map(c => gaugeOf(c, rowsOf(ev, c.reading), now)),
+    wired: layer.wired.map(c => gaugeOf(c, checkRows(src, c.reading), now)),
     rules: rules.filter(d => d.rule.layer === layer.key),
     used: layer.used.map(u => useOf(u, rowsOf(ev, u.reading), src)),
   })) }
 }
 
 export const pct = (have: number, of: number) => (of > 0 ? Math.round((have / of) * 100) : 100)
-export const placesHref = (reading: string) => `/api/v1/readings/law-scan/places?scan=${reading.replace(/^law_scan_/, '')}`
+export { placesHref } from './sdkBook'
 
 /** A cell's verdict: done (whole), idle (gaps or drift), todo (nothing checks it), none (not measured yet). */
 export type Verdict = 'done' | 'idle' | 'todo' | 'none'
@@ -174,6 +175,7 @@ export function rulesCell(l: LayerRead): GridCell {
 
 /** Used, in one cell: each measure's share used, or that nothing measures it. */
 export function usedCell(l: LayerRead): GridCell {
+  if (l.layer.noUse) return { text: '–', verdict: 'none', title: l.layer.noUse }
   if (!l.used.length) return { text: 'no probe', verdict: 'todo', title: `No reading says whether ${l.layer.has} are used` }
   const text = l.used.map(u => (u.have == null || u.of == null ? `– ${u.use.short}` : `${pct(u.have, u.of)}% ${u.use.short}`)).join(' · ')
   const known = l.used.filter(u => u.have != null)

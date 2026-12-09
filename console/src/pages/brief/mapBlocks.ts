@@ -7,7 +7,7 @@
  */
 
 import type { CatalogIndexResponse, ClassCheck, DomainStatusResponse, DomainStatusRow, PoolResponse } from '@/domains/foundation/catalog/api/domainStatus'
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSide, CardSummary, ChartPart, Mark } from './cards/cardTypes'
@@ -53,7 +53,6 @@ export function mapIndexOf(body: unknown): CatalogIndexResponse {
 
 const LIGHTS = [['alive', 'alive'], ['interfaces', 'interfaces'], ['boundary', 'boundary'], ['fresh', 'fresh']] as const
 const MARK: Record<string, Mark> = { good: 'done', problem: 'waiting', bad: 'idle' }
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const why = (r: Read<unknown> | undefined, what: string) => (!r ? `${what} not read` : r.ok ? '' : `${what}: ${r.reason}`)
 /** Why a read gave nothing: failed (signed out or not), or answered and did not measure. */
 const kindOf = (r: Read<unknown> | undefined, reason: string): ReadMiss => (!r ? 'read-failed' : r.ok ? 'not-measured' : failKind(reason))
@@ -156,7 +155,7 @@ export function mapBlock(id: MapBlockId, spec: BriefSpec, src: BriefSources, now
     ...countsOf(v, src).map((c): Cell[] => [{ text: c.label }, c.got ? { text: c.got.value } : unknown(c.why), c.got ? muted(c.got.detail) : missCell(c.kind, c.why)]),
   ]
   const block: Block = {
-    id, title: NAME.get(id) ?? id, columns: ['What', 'Value', 'Detail'], rows, lead: leadOf(v),
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['What', 'Value', 'Detail'], rows, lead: leadOf(v),
     source: `domain lights and class checks (GET ${mapStatusPath()}) · off-map entries (GET ${mapPoolPath()}) · classes (GET ${mapIndexPath()})`,
     notes: [
       ...(v.pool ? v.pool.entries.map(e => `Off the map: ${e.path} (${e.kind}, ${plural(e.files, 'file')}, first seen ${e.first_seen.slice(0, 10)}${e.review ? `, reviewed: ${e.review.verdict}` : ', unreviewed'}).`) : []),
@@ -168,7 +167,7 @@ export function mapBlock(id: MapBlockId, spec: BriefSpec, src: BriefSources, now
 
 function mapCard(id: MapBlockId, v: MapView, now: number, counts: Counted[], services: AgentServices | null, iface: CardSide): CardSummary {
   const href = `#brief?b=${id}&line=${MAP_LINE}`
-  const base = { id, name: NAME.get(id) ?? id, scope: `${MAP_DOMAIN} · ${MAP_REPO}`, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'hero' as const, fit: true, legendTone: true }
+  const base = { id, name: BLOCK_NAME.get(id) ?? id, scope: `${MAP_DOMAIN} · ${MAP_REPO}`, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'hero' as const, fit: true, legendTone: true }
   const unmeasured = [v.poolWhy, v.statusWhy, v.indexWhy].filter(x => x !== '')
   const eq = v.pool ? eqOf(v.pool) : null
   const unknownPart = (label: string, kind: ReadMiss, why: string): ChartPart => ({ key: 'none', label, value: 0, shown: 'unknown', title: `${READ_MISS_TEXT[kind]}: ${why}`, href })
@@ -223,16 +222,16 @@ function statusOr(id: MapBlockId, src: BriefSources, columns: string[], source: 
   const s = src.mapStatus
   if (s?.ok) return { s: s.data }
   const reason = why(s, 'domain status')
-  return { b: { id, title: NAME.get(id) ?? id, columns, rows: [], empty: `${READ_MISS_TEXT[kindOf(s, reason)]}: ${reason}`, source } }
+  return { b: { id, title: BLOCK_NAME.get(id) ?? id, columns, rows: [], empty: `${READ_MISS_TEXT[kindOf(s, reason)]}: ${reason}`, source } }
 }
 function unread(id: MapBlockId, b: Block, now: number, unit: string, kind: ReadMiss, reason: string, href: string): Block {
-  return { ...b, card: { id, name: NAME.get(id) ?? id, scope: MAP_DOMAIN, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system', size: 'm', fit: true, main: { value: 'unknown', unit }, say: `${READ_MISS_TEXT[kind]}.`, state: 'unmeasured', exceptions: [], notMeasured: [reason] } }
+  return { ...b, card: { id, name: BLOCK_NAME.get(id) ?? id, scope: MAP_DOMAIN, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system', size: 'm', fit: true, main: { value: 'unknown', unit }, say: `${READ_MISS_TEXT[kind]}.`, state: 'unmeasured', exceptions: [], notMeasured: [reason] } }
 }
 
 function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec, src: BriefSources, now: number): Block {
   const href = `#brief?b=${id}&line=${MAP_LINE}`
   const card = (rest: Pick<CardSummary, 'main' | 'say' | 'exceptions'> & Partial<CardSummary>): CardSummary =>
-    ({ id, name: NAME.get(id) ?? id, scope: MAP_DOMAIN, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system', size: 'm', fit: true, state: rest.exceptions.length ? 'watch' : 'clear', ...rest })
+    ({ id, name: BLOCK_NAME.get(id) ?? id, scope: MAP_DOMAIN, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system', size: 'm', fit: true, state: rest.exceptions.length ? 'watch' : 'clear', ...rest })
   const statusSource = `GET ${mapStatusPath()}`
 
   if (id === 'map-off-map') {
@@ -244,14 +243,14 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
     const pool = p?.ok && p.data.measured ? p.data : null
     if (!pool) {
       const reason = p?.ok ? `off-map entries in ${repo} not measured${p.data.note ? `: ${p.data.note}` : ''}` : why(p, `off-map entries in ${repo}`)
-      const b: Block = { id, title: NAME.get(id) ?? id, columns, rows: [], empty: `${READ_MISS_TEXT[kindOf(p, reason)]}: ${reason}`, source }
+      const b: Block = { id, title: BLOCK_NAME.get(id) ?? id, columns, rows: [], empty: `${READ_MISS_TEXT[kindOf(p, reason)]}: ${reason}`, source }
       const u = unread(id, b, now, 'unreviewed', kindOf(p, reason), reason, href)
       return { ...u, card: { ...u.card!, scope: `${MAP_DOMAIN} · ${repo}`, filters } }
     }
     const entries = [...pool.entries].sort((a, b) => Date.parse(a.first_seen) - Date.parse(b.first_seen))
     const open = entries.filter(e => !e.review)
     const b: Block = {
-      id, title: NAME.get(id) ?? id, columns, source,
+      id, title: BLOCK_NAME.get(id) ?? id, columns, source,
       lead: `${plural(entries.length, 'off-map entry', 'off-map entries')} in ${repo}, ${open.length} unreviewed · ${oldestText(pool)}`,
       rows: entries.map(e => [{ text: e.path }, { text: e.kind }, { text: String(e.files) }, { text: `${e.first_seen.slice(0, 10)} (${ago(e.first_seen, now)} d)` }, e.review ? { text: e.review.verdict, ...(e.review.domain ? { title: `${e.review.domain}${e.review.reason ? `: ${e.review.reason}` : ''}` } : {}) } : { text: 'unreviewed', tone: 'down' }]),
       ...(entries.length ? {} : { empty: `everything in ${repo} is on the map` }),
@@ -274,7 +273,7 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
     const notGood = ds.filter(d => d.overall !== 'good')
     const light = (l: { value: string; why: string }): Cell => ({ text: l.value, title: l.why, ...(l.value === 'good' ? {} : { tone: 'down' as const }) })
     const b: Block = {
-      id, title: NAME.get(id) ?? id, columns, source: `domain lights (${statusSource})`,
+      id, title: BLOCK_NAME.get(id) ?? id, columns, source: `domain lights (${statusSource})`,
       lead: `${ds.length - notGood.length} good, ${notGood.length} not good`,
       rows: ds.map(d => [{ text: d.id }, light({ value: d.overall, why: d.overall }), light(d.alive), light(d.interfaces), light(d.boundary), light(d.fresh)]),
       notes: notGood.map(d => `${d.id}: ${LIGHTS.filter(([k]) => d[k].value !== 'good').map(([k, label]) => `${label} ${d[k].value} — ${d[k].why}`).join('; ')}`),
@@ -294,7 +293,7 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
     const got = statusOr(id, src, columns, source)
     if ('b' in got) return unread(id, got.b, now, 'in no domain', kindOf(src.mapStatus, got.b.empty!), got.b.empty!, href)
     const a = got.s.agent_services
-    if (!a || !a.totals) return unread(id, { id, title: NAME.get(id) ?? id, columns, rows: [], empty: 'not measured: the status serves no agent_services', source }, now, 'in no domain', 'not-measured', 'the status serves no agent_services', href)
+    if (!a || !a.totals) return unread(id, { id, title: BLOCK_NAME.get(id) ?? id, columns, rows: [], empty: 'not measured: the status serves no agent_services', source }, now, 'in no domain', 'not-measured', 'the status serves no agent_services', href)
     const mcp = (n: number): Cell => (a.totals.mcp_measured ? { text: String(n) } : missCell('not-measured', 'agent_services: MCP tools not measured'))
     const sk = (n: number, names: string[]): Cell => (a.totals.skills_measured ? { text: String(n), ...(names.length ? { title: names.join(', ') } : {}) } : missCell('not-measured', 'agent_services: skills not measured'))
     const rows = [
@@ -302,7 +301,7 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
       { n: a.unassigned.mcp_tools, cells: [{ text: 'none (unassigned)', tone: 'down' as const, title: [...a.unassigned.mcp_tool_names, ...a.unassigned.skill_names].join(', ') }, mcp(a.unassigned.mcp_tools), sk(a.unassigned.skills, a.unassigned.skill_names)] as Cell[] },
     ].sort((x, y) => y.n - x.n).map(r => r.cells)
     const b: Block = {
-      id, title: NAME.get(id) ?? id, columns, rows, source,
+      id, title: BLOCK_NAME.get(id) ?? id, columns, rows, source,
       lead: `${a.totals.mcp_tools_live} MCP tools live, ${a.totals.mcp_tools_registered} in a domain's contract · ${a.totals.skills} skills on main · in no domain: ${a.unassigned.mcp_tools} MCP tools, ${a.unassigned.skills} skills`,
       notes: [...(a.rule ? [`Rule: ${a.rule}`] : []), ...(a.notes ?? [])],
     }
@@ -329,7 +328,7 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
     const diff = cs.filter(differs)
     const listCell = (xs: string[], note?: string): Cell => ({ text: String(xs.length), ...(xs.length ? { tone: 'down' as const, title: `${xs.join(', ')}${note ? ` (${note})` : ''}` } : {}) })
     const b: Block = {
-      id, title: NAME.get(id) ?? id, columns, source: `classes against the running system (${statusSource}, checks)`,
+      id, title: BLOCK_NAME.get(id) ?? id, columns, source: `classes against the running system (${statusSource}, checks)`,
       lead: `${diff.length} of ${cs.length} classes differ from the running system`,
       rows: cs.map(c => c.measured
         ? [{ text: c.class, ...(c.note ? { title: c.note } : {}) }, { text: String(c.registered) }, { text: String(c.live) }, listCell(c.not_registered), listCell(c.not_live, c.note), listCell(probs(c))]
@@ -351,11 +350,11 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
   const got = statusOr(id, src, columns, source)
   if ('b' in got) return unread(id, got.b, now, 'places with a gap', kindOf(src.mapStatus, got.b.empty!), got.b.empty!, href)
   const inv = got.s.inventory ?? []
-  if (!inv.length) return unread(id, { id, title: NAME.get(id) ?? id, columns, rows: [], empty: 'not measured: the status serves no inventory', source }, now, 'places with a gap', 'not-measured', 'the status serves no inventory', href)
+  if (!inv.length) return unread(id, { id, title: BLOCK_NAME.get(id) ?? id, columns, rows: [], empty: 'not measured: the status serves no inventory', source }, now, 'places with a gap', 'not-measured', 'the status serves no inventory', href)
   const gaps = inv.filter(x => x.measured && x.gap !== 0)
   const stale = inv.filter(x => x.measured && (x.stale_rows ?? 0) > 0)
   const b: Block = {
-    id, title: NAME.get(id) ?? id, columns, source,
+    id, title: BLOCK_NAME.get(id) ?? id, columns, source,
     lead: `${inv.length} places · ${gaps.length} with a gap · ${stale.length} with stale rows`,
     rows: inv.map(x => x.measured
       ? [{ text: x.repo, ...(x.whole ? { title: 'kept as one entry on purpose' } : {}) }, { text: String(x.total) }, { text: String(x.on_map) }, { text: String(x.off_map) }, { text: String(x.gap), ...(x.gap ? { tone: 'down' as const, title: 'not 0: the scan misses or double-counts something' } : {}) }, { text: String(x.stale_rows ?? 0), ...((x.stale_rows ?? 0) ? { tone: 'down' as const } : {}) }]

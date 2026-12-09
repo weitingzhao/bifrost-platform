@@ -145,7 +145,7 @@ def block_file(a: argparse.Namespace, readings: list[str]) -> str:
  * Made by scripts/ui-blocks/new_block.py; the TODOs are the line's to fill in.
  */
 
-import {{ defineBlocks, UI_BLOCKS }} from './blockRegistry'
+import {{ BLOCK_NAME, defineBlocks }} from './blockRegistry'
 import {{ type Block, type BriefSources, type Cell, type Reading, READ_MISS_TEXT, failKind, muted, notMeasured, plainReason, rowsOf, sumOf, valueText }} from './briefCells'
 import type {{ BriefSpec }} from './briefSpec'
 import type {{ CardSummary }} from './cards/cardTypes'
@@ -156,7 +156,6 @@ export type {c[0].upper() + c[1:]}Id = (typeof {C}_BLOCKS)[number]
 /** The evaluation readings it reads; the first is the card's number. */
 export const {C}_READINGS: Record<{c[0].upper() + c[1:]}Id, string[]> = {{ '{a.id}': [{names}] }}
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const HREF = '#brief?b={a.id}'
 
 const labelsText = (r: Reading): Cell => {{
@@ -168,7 +167,7 @@ const labelsText = (r: Reading): Cell => {{
 function table(id: {c[0].upper() + c[1:]}Id, src: BriefSources): Block {{
   const names = {C}_READINGS[id]
   // cols: the two text columns wrap at words; Value stays a narrow number column (Brief spec 1, ADDING step 2).
-  const base = {{ id, title: NAME.get(id) ?? id, columns: ['Reading', 'Labels', 'Value'], cols: [{{ wrap: 'word' as const }}, {{ role: 'text' as const, wrap: 'word' as const }}, undefined], source: `evaluation readings (GET /api/v1/readings/evaluation: ${{names.join(', ')}})` }}
+  const base = {{ id, title: BLOCK_NAME.get(id) ?? id, columns: ['Reading', 'Labels', 'Value'], cols: [{{ wrap: 'word' as const }}, {{ role: 'text' as const, wrap: 'word' as const }}, undefined], source: `evaluation readings (GET /api/v1/readings/evaluation: ${{names.join(', ')}})` }}
   if (!src.evaluation.ok) {{
     const {{ text, raw }} = plainReason(src.evaluation.reason)
     return {{ ...base, rows: [], empty: `readings not read: ${{text}}`, ...(raw ? {{ details: [raw] }} : {{}}) }}
@@ -185,7 +184,7 @@ function table(id: {c[0].upper() + c[1:]}Id, src: BriefSources): Block {{
  *  no number. An all row already counts every part: adding the parts to it would count each twice. */
 function card(id: {c[0].upper() + c[1:]}Id, src: BriefSources, now: number): CardSummary {{
   const name = {C}_READINGS[id][0]!
-  const base = {{ id, name: NAME.get(id) ?? id, scope: 'TODO: what it counts', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString(), exceptions: [], chart: null }}
+  const base = {{ id, name: BLOCK_NAME.get(id) ?? id, scope: 'TODO: what it counts', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString(), exceptions: [], chart: null }}
   if (!src.evaluation.ok) {{
     const {{ text }} = plainReason(src.evaluation.reason)
     return {{ ...base, main: {{ value: '–', unit: name }}, say: `${{READ_MISS_TEXT[failKind(src.evaluation.reason)]}}: ${{text}}`, state: 'unmeasured' }}
@@ -221,32 +220,17 @@ def source_block_file(a: argparse.Namespace) -> str:
  * Made by scripts/ui-blocks/new_block.py; the TODOs are the line's to fill in.
  */
 
-import {{ defineBlocks, UI_BLOCKS }} from './blockRegistry'
-import {{ type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, muted, plainReason }} from './briefCells'
-import type {{ BriefSpec }} from './briefSpec'
-import type {{ CardSummary }} from './cards/cardTypes'
-import {{ blockModule, noReadings }} from './blockModule'
+import {{ defineBlocks }} from './blockRegistry'
 import {{ blockSource }} from './blockSource'
+import {{ type CardFace, type Face, answerRows, sourceBlock, valueCell }} from './sourceBlock'
 
 export const {C}_BLOCKS = defineBlocks('{a.id}')
-export type {T}Id = (typeof {C}_BLOCKS)[number]
 
 /** One row the source answers. TODO: the route's real shape, and the parse below checking it. */
 export type {T}Row = Record<string, unknown>
 
-const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
-
-/** The answer checked: a list of rows, or it throws, so a failed read is a reason, never an empty block. It never
- *  drops what it does not know: a list of strings would read as no rows, and a card of 0 rows as all clear. */
-export function {c}Of(body: unknown): {T}Row[] {{
-  // A route that answers 200 but says it could not look carries error: a reason, not a measurement (LAW-8).
-  if (isObj(body) && typeof body.error === 'string' && body.error) throw new Error(body.error)
-  // A list, or the first list in the answer's fields (most routes answer {{ <things>: [...], ... }}).
-  const list = Array.isArray(body) ? body : isObj(body) ? Object.values(body).find(Array.isArray) : null
-  if (!list) throw new Error('{a.name}: unexpected answer: no list in it (a route that answers one object wants --shape object)')
-  if (!list.every(isObj)) throw new Error('{a.name}: unexpected answer: the list holds values that are not rows')
-  return list
-}}
+/** The answer checked: a list of rows, or it throws, so a failed read is a reason, never an empty block. */
+export const {c}Of = (body: unknown): {T}Row[] => answerRows(body, '{a.name}')
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const {C}_SOURCE = blockSource<{T}Row[]>({{
@@ -254,45 +238,26 @@ export const {C}_SOURCE = blockSource<{T}Row[]>({{
   parse: {c}Of, page: {{ staleTime: 60_000, retry: false }},
 }})
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-const HREF = '#brief?b={a.id}'
 /** TODO: the columns the line wants; the first row's first four keys until then. */
 const columnsOf = (rows: readonly {T}Row[]) => Object.keys(rows[0] ?? {{}}).slice(0, 4)
 // TODO: cols, once the columns are picked: a column of words says {{ role: 'text', wrap: 'word' }}, or it is drawn as a
 // narrow number column (Brief spec 1; ADDING-A-BLOCK step 2).
-/** A value as a cell: a list says how many, an object stands as {{…}} until the line picks what to show of it. */
-const cell = (v: unknown): Cell => (v == null || v === '' ? muted('–') : Array.isArray(v) ? {{ text: `${{v.length}} item${{v.length === 1 ? '' : 's'}}` }} : typeof v === 'object' ? muted('{{…}}') : {{ text: String(v) }})
 
 /** The full form (XL, as=page, as=text): one row per row the source answered. */
-function table(id: {T}Id, src: BriefSources): Block {{
-  const r = {C}_SOURCE.of(src)
-  const base = {{ id, title: NAME.get(id) ?? id, source: `{a.source} (engine {group} · {name})` }}
-  if (!r.ok) {{
-    const {{ text, raw }} = plainReason(r.reason)
-    return {{ ...base, columns: [], rows: [], empty: `{a.name.lower()} not read: ${{text}}`, ...(raw ? {{ details: [raw] }} : {{}}) }}
-  }}
-  const columns = columnsOf(r.data)
-  return {{ ...base, columns, rows: r.data.map(row => columns.map(k => cell(row[k]))), ...(r.data.length ? {{}} : {{ empty: 'none' }}) }}
+function table(rows: {T}Row[]): Face {{
+  const columns = columnsOf(rows)
+  return {{ columns, rows: rows.map(row => columns.map(k => valueCell(row[k]))), ...(rows.length ? {{}} : {{ empty: 'none' }}) }}
 }}
 
-/** The card (S): how many rows, or why there is no number. */
-function card(id: {T}Id, src: BriefSources, now: number): CardSummary {{
-  const r = {C}_SOURCE.of(src)
-  const base = {{ id, name: NAME.get(id) ?? id, scope: 'TODO: what it counts', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString(), exceptions: [], chart: null }}
-  if (!r.ok) {{
-    const {{ text }} = plainReason(r.reason)
-    return {{ ...base, main: {{ value: '–', unit: 'rows' }}, say: `${{READ_MISS_TEXT[failKind(r.reason)]}}: ${{text}}`, state: 'unmeasured' }}
-  }}
-  return {{ ...base, main: {{ value: String(r.data.length), unit: 'rows' }}, say: 'TODO: what the rows are', state: 'clear' }}
+/** The card (S): how many rows. */
+function card(rows: {T}Row[]): CardFace {{
+  return {{ main: {{ value: String(rows.length), unit: 'rows' }}, say: 'TODO: what the rows are', state: 'clear' }}
 }}
 
-export function {c}Block(id: {T}Id, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {{
-  void spec
-  return {{ ...table(id, src), card: card(id, src, now) }}
-}}
-
-/** {a.name} (Brief spec 3b): its blocks, and the source they read. */
-export const {C} = blockModule({{ ids: {C}_BLOCKS, readings: noReadings({C}_BLOCKS), build: {c}Block, card: true, sources: [{C}_SOURCE] }})
+/** {a.name} (Brief spec 3b): its blocks, and the source they read; sourceBlock does the rest (a failed read, the
+ *  card's frame, the module). */
+export const {C} = sourceBlock({{ ids: {C}_BLOCKS, source: {C}_SOURCE, scope: 'TODO: what it counts', unit: 'rows', table, card }})
+export const {c}Block = {C}.build
 """
 
 
@@ -358,26 +323,18 @@ def object_block_file(a: argparse.Namespace) -> str:
  * Made by scripts/ui-blocks/new_block.py --shape object; the TODOs are the line's to fill in.
  */
 
-import {{ defineBlocks, UI_BLOCKS }} from './blockRegistry'
-import {{ type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, muted, plainReason }} from './briefCells'
-import type {{ BriefSpec }} from './briefSpec'
-import type {{ CardSummary }} from './cards/cardTypes'
-import {{ blockModule, noReadings }} from './blockModule'
+import {{ defineBlocks }} from './blockRegistry'
 import {{ blockSource }} from './blockSource'
+import {{ type CardFace, type Face, answerObject, sourceBlock, valueCell }} from './sourceBlock'
 
 export const {C}_BLOCKS = defineBlocks('{a.id}')
-export type {T}Id = (typeof {C}_BLOCKS)[number]
 
 /** What the route answers. TODO: its real fields, and the parse below checking the ones the block uses. */
 export type {T}Answer = Record<string, unknown>
 
-const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
-
 /** The answer checked: one object, or it throws, so a failed read is a reason, never an empty block. */
 export function {c}Of(body: unknown): {T}Answer {{
-  if (!isObj(body)) throw new Error('{a.name}: unexpected answer: not one object')
-  // A route that answers 200 but says it could not look carries error: a reason, not a measurement (LAW-8).
-  if (typeof body.error === 'string' && body.error) throw new Error(body.error)
+  answerObject(body, '{a.name}')
   return body
 }}
 
@@ -387,42 +344,27 @@ export const {C}_SOURCE = blockSource<{T}Answer>({{
   parse: {c}Of, page: {{ staleTime: 60_000, retry: false }},
 }})
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-const HREF = '#brief?b={a.id}'
-/** A value as a cell: a list says how many, an object stands as {{…}} until the line picks what to show of it. */
-const cell = (v: unknown): Cell => (v == null || v === '' ? muted('–') : Array.isArray(v) ? {{ text: `${{v.length}} item${{v.length === 1 ? '' : 's'}}` }} : typeof v === 'object' ? muted('{{…}}') : {{ text: String(v) }})
-
 /** The full form (XL, as=page, as=text): one row per field. TODO: the fields the line wants, in its words. */
-function table(id: {T}Id, src: BriefSources): Block {{
-  const r = {C}_SOURCE.of(src)
-  // cols: both columns are words; without it Value is drawn as a narrow number column (Brief spec 1).
-  const base = {{ id, title: NAME.get(id) ?? id, columns: ['What', 'Value'], cols: [{{ width: '28%', wrap: 'word' as const }}, {{ role: 'text' as const, wrap: 'word' as const }}], source: `{a.source} (engine {group} · {name})` }}
-  if (!r.ok) {{
-    const {{ text, raw }} = plainReason(r.reason)
-    return {{ ...base, rows: [], empty: `{a.name.lower()} not read: ${{text}}`, ...(raw ? {{ details: [raw] }} : {{}}) }}
-  }}
-  return {{ ...base, rows: Object.entries(r.data).map(([k, v]) => [{{ text: k }}, cell(v)]) }}
+function table(answer: {T}Answer): Face {{
+  return {{ rows: Object.entries(answer).map(([k, v]) => [{{ text: k }}, valueCell(v)]) }}
 }}
 
 /** The card (S). TODO: main is the field that answers the question, state from the route's own verdict (never a
  *  threshold of the block's own); until then it says unmeasured, never clear. */
-function card(id: {T}Id, src: BriefSources, now: number): CardSummary {{
-  const r = {C}_SOURCE.of(src)
-  const base = {{ id, name: NAME.get(id) ?? id, scope: 'TODO: what it answers', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString(), exceptions: [], chart: null }}
-  if (!r.ok) {{
-    const {{ text }} = plainReason(r.reason)
-    return {{ ...base, main: {{ value: '–', unit: 'TODO' }}, say: `${{READ_MISS_TEXT[failKind(r.reason)]}}: ${{text}}`, state: 'unmeasured' }}
-  }}
-  return {{ ...base, main: {{ value: '–', unit: 'TODO' }}, say: 'TODO: pick the field that answers', state: 'unmeasured' }}
+function card(answer: {T}Answer): CardFace {{
+  void answer
+  return {{ main: {{ value: '–', unit: 'TODO' }}, say: 'TODO: pick the field that answers', state: 'unmeasured' }}
 }}
 
-export function {c}Block(id: {T}Id, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {{
-  void spec
-  return {{ ...table(id, src), card: card(id, src, now) }}
-}}
-
-/** {a.name} (Brief spec 3b): its blocks, and the source they read. */
-export const {C} = blockModule({{ ids: {C}_BLOCKS, readings: noReadings({C}_BLOCKS), build: {c}Block, card: true, sources: [{C}_SOURCE] }})
+/** {a.name} (Brief spec 3b): its blocks, and the source they read; sourceBlock does the rest (a failed read, the
+ *  card's frame, the module). */
+export const {C} = sourceBlock({{
+  ids: {C}_BLOCKS, source: {C}_SOURCE, scope: 'TODO: what it answers', unit: 'TODO',
+  // cols: both columns are words; without it Value is drawn as a narrow number column (Brief spec 1).
+  frame: {{ columns: ['What', 'Value'], cols: [{{ width: '28%', wrap: 'word' }}, {{ role: 'text', wrap: 'word' }}] }},
+  table, card,
+}})
+export const {c}Block = {C}.build
 """
 
 

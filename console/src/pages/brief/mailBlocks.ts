@@ -15,13 +15,14 @@
 import type { BusObserve, ObserveLink } from '../../domains/foundation/bus/busNerve'
 import { isDeaf } from '../../domains/foundation/bus/busNerve'
 import type { AliveMap, AliveMember } from './aliveBlocks'
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, failKind, missCell, muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { agoText } from './lineBlocks'
 import { interfaceLine } from './capabilityBlocks'
 import { blockModule, noReadings } from './blockModule'
+import { CT_TIME } from './briefKit'
 
 export const MAIL_BLOCKS = defineBlocks('bus-conclusion', 'mail-backlog', 'mail-asks', 'bus-traffic')
 export type MailBlockId = (typeof MAIL_BLOCKS)[number]
@@ -37,9 +38,7 @@ export function busObserveOf(body: unknown): BusObserve {
   return { ...p, links: p.links ?? [], unmeasured: p.unmeasured ?? [] }
 }
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-const ctText = (at: string) => `${CT.format(new Date(at))} CT`
+const ctText = (at: string) => `${CT_TIME.format(new Date(at))} CT`
 const when = (at: string | null | undefined, now: number): Cell => (at ? { text: ctText(at), sub: `${agoText(at, now)} ago` } : muted('–'))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const short = (actor: string) => actor.replace(/^(thread:local_)([0-9a-f]{8}).*/, '$1$2…')
@@ -67,7 +66,7 @@ const missOf = (src: Read<unknown> | undefined, what: string): { kind: ReadMiss;
   !src || src.ok ? { kind: 'read-failed', reason: `${what} not read` } : { kind: failKind(src.reason), reason: `${what} not read: ${src.reason}` }
 
 const cardBase = (id: MailBlockId, scope: string, now: number) => ({
-  id, name: NAME.get(id) ?? id, scope, at: new Date(now).toISOString(), every: '60 s', chart: null,
+  id, name: BLOCK_NAME.get(id) ?? id, scope, at: new Date(now).toISOString(), every: '60 s', chart: null,
   href: `#brief?b=${id}`, source: 'system' as const, size: 's' as const,
 })
 const unread = (id: MailBlockId, scope: string, reason: string, now: number): CardSummary =>
@@ -94,7 +93,7 @@ export function mailboxesOf(body: unknown): Mailboxes {
 function backlog(spec: BriefSpec, src: BriefSources, now: number): Block {
   const id = 'mail-backlog' as const
   const base: Block = {
-    id, title: NAME.get(id) ?? id, columns: ['Mailbox', 'Unread', 'Oldest arrived', 'Last read', 'State'], rows: [],
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['Mailbox', 'Unread', 'Oldest arrived', 'Last read', 'State'], rows: [],
     cols: [{ width: '34%', wrap: 'word' }, undefined, undefined, undefined, undefined] as Block['cols'],
     source: `every mailbox's unread letters (GET ${MAILBOXES_PATH}), summed by the platform; each seat's state from the map's workforce (GET /api/v1/catalog/workforce)`,
   }
@@ -164,7 +163,7 @@ function backlog(spec: BriefSpec, src: BriefSources, now: number): Block {
 function asks(spec: BriefSpec, src: BriefSources, now: number): Block {
   const id = 'mail-asks' as const
   const base: Block = {
-    id, title: NAME.get(id) ?? id, columns: ['Asked by', 'Waits on', 'Asks', 'Oldest asked'], rows: [],
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['Asked by', 'Waits on', 'Asks', 'Oldest asked'], rows: [],
     cols: [{ width: '34%', wrap: 'word' }, { width: '34%', wrap: 'word' }, undefined, undefined] as Block['cols'],
     source: `the bus's picture of the team at work (GET ${busObservePath()}), seats named by the map's workforce`,
   }
@@ -211,7 +210,7 @@ const share = (v: number | undefined) => (v == null ? null : `${Math.round(v * 1
 function traffic(src: BriefSources, now: number): Block {
   const id = 'bus-traffic' as const
   const base: Block = {
-    id, title: NAME.get(id) ?? id, columns: ['Topic', 'Published 24h', 'Heard', 'Followed', 'Readers'], rows: [],
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['Topic', 'Published 24h', 'Heard', 'Followed', 'Readers'], rows: [],
     cols: [{ width: '34%', wrap: 'word' }, undefined, undefined, undefined, { role: 'text', wrap: 'word' }] as Block['cols'],
     source: `the bus's picture (GET ${busObservePath()}): events of the last hour, and of the last day by topic`,
   }
@@ -276,7 +275,7 @@ function conclusion(spec: BriefSpec, src: BriefSources, now: number): Block {
   const iface = interfaceLine(src.capabilities, BUS_LINE)
   const m = mail.card!
   const block: Block = {
-    id, title: NAME.get(id) ?? id, columns: ['Block', 'Number', 'Says'], rows,
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['Block', 'Number', 'Says'], rows,
     cols: [{ width: '22%' }, { width: '26%' }, { role: 'text', wrap: 'word' }] as Block['cols'],
     lead: iface.text,
     source: `${mail.source}; ${ask.source}; the map's capabilities for the Interface line`,

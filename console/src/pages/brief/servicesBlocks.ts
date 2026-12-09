@@ -7,6 +7,7 @@ import { reachBlock } from './reachBlock'
 import { defineBlocks } from './blockRegistry'
 import { blockModule } from './blockModule'
 import { BOOK_USES } from './sdkBook'
+import { CT_TIME } from './briefKit'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('services', 'services-current', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines', 'services-gaps')
@@ -41,7 +42,6 @@ export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
 /** The counts whose window before is the two-window read less this one. ci_failures: the CI report's Fixed steps,
  *  which the compare read cannot show (ciGlance fixedSteps). */
 export const TWO_WINDOW_READINGS = ['mcp_tool_calls', 'agent_actions', 'skill_calls', 'guard_blocks', 'ci_failures']
-
 
 /** Records this platform does not keep unless it is PROD. */
 const PROD_ONLY = new Set(['agent_actions', 'agent_actions_by_action', 'guard_blocks'])
@@ -541,8 +541,6 @@ function usersBlock(c: Ctx): Block {
   const lead = [split, changedLead(calls, both)].filter(Boolean).join(' · ') || undefined
   return { ...base, rows: out, notes: ['Share counts MCP tool calls, not tokens or time.', 'By line: the services-lines block.'], ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
 }
-
-const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /** A session id as people can tell them apart: local_ and the first eight hex, or a harness id's first eight. */
 export function shortSession(id: string): string {

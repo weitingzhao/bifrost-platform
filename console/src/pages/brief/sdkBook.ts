@@ -7,10 +7,11 @@
  */
 
 import BOOK from '../../../sdk-checks.json'
+import { type BriefSources, type Reading, plainReason, rowsOf } from './briefCells'
 
-export type BookLayerId = 'sources' | 'reads' | 'blocks' | 'assembly'
+export type BookLayerId = 'sources' | 'reads' | 'blocks' | 'assembly' | 'code'
 export type BookQuestion = 'connected' | 'standard'
-export type Effort = 'quick' | 'rework' | 'build' | 'words'
+export type Effort = 'quick' | 'rework' | 'build'
 /** How a probe is shown to see the whole: it reads the register itself; the map's off-contract routes are 0; a test
  *  holds the register against the code (checked: the test and what it compares); or a blind spot said in words. */
 export type Population = 'whole' | 'map-routes' | { checked: string; by: string } | { blind: string; why: string }
@@ -20,6 +21,10 @@ export type Clause = { what: string; effort: Effort; fix: string }
  *  counts, its words, how hard one place is to fix and how, and its probe. */
 export type BookCheck = {
   reading: string; layer: BookLayerId; question: BookQuestion; id: string; unit: string; short: string; effort: Effort; fix: string; probe: BookProbe
+  /** map: read from the map's structure standard, its row (S10), not from the readout; href: where its places are. */
+  from?: 'map'; row?: string; href?: string
+  /** The row of its layer's score it adds to, where the layer is scored by what it asks (code). */
+  part?: string
   /** Connected: what a connected one does, what a gap does not, and where the line a gap belongs to is found. */
   wired?: string; gap?: string; by?: 'ref' | 'file' | null
   /** Standard: the rule; the widget standard's check also its clauses, each a part of it. */
@@ -27,7 +32,7 @@ export type BookCheck = {
 }
 export type UseId = 'events' | 'routes' | 'blocks' | 'tools' | 'skills'
 export type BookUse = { layer: BookLayerId; id: UseId; short: string; what: string; used: string; idle: string; reading: string; /** map: read from the map's answer (GET /api/v1/catalog/capabilities), not from the readout. */ from?: 'map'; label: string; href: string; probe: BookProbe }
-export type BookLayer = { id: BookLayerId; block: 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-blocks' | 'sdk-layer-assembly'; name: string; asks: string; has: string }
+export type BookLayer = { id: BookLayerId; block: 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-blocks' | 'sdk-layer-assembly' | 'sdk-layer-code'; name: string; asks: string; has: string; /** Why its use is not asked. */ no_use?: string }
 
 export const BOOK_LAYERS = BOOK.layers as BookLayer[]
 export const BOOK_CHECKS = BOOK.checks as BookCheck[]
@@ -45,6 +50,23 @@ export const CLAUSE_LIST: Record<string, Clause> = checkOf(STANDARD_READING)?.cl
 
 /** scan.py's rule version (RULE): a record under another one was counted by another probe, in another unit. */
 export const SCAN_RULE = '2'
+
+/** Where a check's places are: the scan's list of them, or the map's page. */
+export const placesHref = (reading: string) => checkOf(reading)?.href ?? `/api/v1/readings/law-scan/places?scan=${reading.replace(/^law_scan_/, '')}`
+
+/** A check's rows: the readout's, or the map's row of its structure standard as one, so both read the same way. */
+export function checkRows(src: BriefSources, reading: string): Reading[] {
+  const check = checkOf(reading)
+  if (check?.from !== 'map') return src.evaluation.ok ? rowsOf(src.evaluation.data, reading) : []
+  const base = { name: reading, value: null, definition: { version: 'the map' } }
+  if (!src.capabilities?.ok) return [{ ...base, note: `the map: ${src.capabilities ? plainReason(src.capabilities.reason).text : 'not read'}` }]
+  const row = src.capabilities.data.standard?.find(s => s.id === check.row)
+  if (!row?.measured || row.value == null) return [{ ...base, note: row?.why || `the map has no standard ${check.row}` }]
+  return [{ ...base, value: row.value, labels: row.of != null ? { of: String(row.of) } : {} }]
+}
+
+/** The evaluation readings among some checks' (the map's are none). */
+export const readoutNames = (readings: readonly string[]) => readings.filter(r => checkOf(r)?.from !== 'map')
 
 /** One check as read: its places off (the value), its places checked (the of label), the value before, and why it is
  *  not in a sum. A check is in every sum, or in none: n and of both known, under main's rule version. */

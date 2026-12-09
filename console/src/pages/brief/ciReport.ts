@@ -1,7 +1,7 @@
 import { FULL_CI_DAILY } from './fullCiDailyBlock'
 import { RELEASE_HISTORY } from './releaseHistoryBlock'
 import { STG_SMOKE } from './stgSmokeBlock'
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Evaluation, type Read, NOT_MEASURED, plainReason } from './briefCells'
 import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
@@ -43,7 +43,6 @@ export const CI_CARD_READINGS: Record<CiCardBlockId, string[]> = { 'ci-conclusio
 
 /** The CI page's address, one section of it alone: where a card's › goes. */
 export const CI_PAGE = '#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page'
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 /** The seat the map groups CI/CD's domains (verification, delivery) under: the Interface line counts its routes, tools
  *  and actions. Not the registry's line (8-5-ci-brief): that seat draws the CI blocks and opens no routes of its own
  *  (an empty slice on the map, 12-08), so its line would read 0. */
@@ -55,7 +54,7 @@ const page = (part: string) => `${CI_PAGE}&part=${part}`
 
 function card(id: CiCardBlockId | CiReportBlockId, spec: BriefSpec, now: number, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'state' | 'href'>): CardSummary {
   return {
-    id, name: NAME.get(id) ?? id, scope: `CI · ${spec.days === 1 ? '1 day' : `${spec.days} days`}`, at: new Date(now).toISOString(), every: 'on open',
+    id, name: BLOCK_NAME.get(id) ?? id, scope: `CI · ${spec.days === 1 ? '1 day' : `${spec.days} days`}`, at: new Date(now).toISOString(), every: 'on open',
     exceptions: [], chart: null, source: 'system', size: 'm', fit: true, ...rest,
   }
 }

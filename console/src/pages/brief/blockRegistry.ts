@@ -73,6 +73,8 @@ export type ServesOutcome = { label: string; met: string; missed: string }
 export type LayerScheme = { source: string; parents: Record<string, string | null> }
 
 export const UI_BLOCKS = REGISTRY.blocks as RegisteredBlock[]
+/** A block's name by its id, as the registry has it. */
+export const BLOCK_NAME: ReadonlyMap<string, string> = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 export const LAYERS = REGISTRY.layers as Record<string, LayerScheme>
 export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
 /** The GET routes a line looked at and will not draw, each with why (the scan leaves them out of its gaps). */

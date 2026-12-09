@@ -8,13 +8,13 @@
 
 import { type BriefGroup, type BriefPageDef, isGroupKey } from '../../api/briefPageShape'
 import { isSummaryWidget } from './briefSpec'
+import { isObj } from './briefKit'
 
 export const PROPOSAL_FORMAT = 'bifrost.summary-proposal/1'
 export const proposalPath = (hex: string) => `/api/v1/agentrt/artifacts/sha256:${hex}`
 
 export type SummaryProposal = { page: string; theme: string; why: string; def: BriefPageDef; reasons: Record<string, string>; dropped: string[] }
 
-const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
 /** The proposal in an artifact's text, for the summary `key`; or why it is not drawn. Widgets this Console does not draw

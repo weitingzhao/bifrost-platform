@@ -9,7 +9,7 @@
  * engine.reads.calls, all over PROD's engine. The engine's histogram tops out at 10 s: a value of 10 is "10 s or more".
  */
 
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
@@ -74,7 +74,6 @@ export const readTimesRun = async (get: RunGet) => {
   return { p90, p50, calls }
 }
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const LINE = UI_BLOCKS.find(b => b.id === 'sdk-read-times')?.line ?? ''
 const HREF = `#brief?b=sdk-read-times${LINE ? `&line=${LINE}` : ''}`
 const secs = (s: number | null) => (s == null ? '–' : s >= TOP_S ? `≥ ${TOP_S} s` : s >= 1 ? `${s.toFixed(1)} s` : `${Math.round(s * 1000)} ms`)
@@ -84,7 +83,7 @@ const order = (ts: readonly ReadTime[]) => [...ts].sort((a, b) => (b.p90 ?? -1) 
 
 function build(_id: ReadTimeId, _spec: BriefSpec, src: BriefSources): Block {
   const r = READ_TIMES_SOURCE.of(src)
-  const base = { id: 'sdk-read-times' as const, title: NAME.get('sdk-read-times') ?? 'Slowest reads', columns: ['Read', 'p90', 'Median', 'Reads a day'], source: 'engine_read_seconds on PROD, last day: p90 and median by Prometheus (engine reads infra · telemetry.query)' }
+  const base = { id: 'sdk-read-times' as const, title: BLOCK_NAME.get('sdk-read-times') ?? 'Slowest reads', columns: ['Read', 'p90', 'Median', 'Reads a day'], source: 'engine_read_seconds on PROD, last day: p90 and median by Prometheus (engine reads infra · telemetry.query)' }
   if (!r?.ok) return { ...base, rows: [], empty: `read times not read: ${r?.reason ?? 'not asked'}`, card: cardOf(null, r?.ok === false ? r.reason : 'not asked') }
   const ts = order(r.data)
   const rows: Cell[][] = ts.map(t => [
@@ -98,7 +97,7 @@ function build(_id: ReadTimeId, _spec: BriefSpec, src: BriefSources): Block {
 }
 
 function cardOf(ts: ReadTime[] | null, reason: string | null): CardSummary {
-  const base = { id: 'sdk-read-times', name: NAME.get('sdk-read-times') ?? 'Slowest reads', tab: 'Slow reads', scope: 'PROD engine · last day', at: null, every: '60 s', href: HREF, source: 'system' as const, chart: null,
+  const base = { id: 'sdk-read-times', name: BLOCK_NAME.get('sdk-read-times') ?? 'Slowest reads', tab: 'Slow reads', scope: 'PROD engine · last day', at: null, every: '60 s', href: HREF, source: 'system' as const, chart: null,
     // Half a row, by the widget count (the SDK page's Standard group), measured or not.
     family: 'L' as const }
   if (!ts) return { ...base, main: { value: '–', unit: '' }, say: reason ?? 'not read', state: 'unmeasured', exceptions: [], size: 's' }

@@ -10,7 +10,7 @@
  * (ZONE-2). A reading the readout has no value for says not measured, never 0 (LAW-8).
  */
 
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, notMeasured, plainReason, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
@@ -28,7 +28,6 @@ export const CLAUSES: Record<string, string> = Object.fromEntries(Object.entries
 /** What a line does to keep each clause, for the SDK card's breakdown. */
 export const CLAUSE_FIX: Record<string, string> = Object.fromEntries(Object.entries(CLAUSE_LIST).map(([c, x]) => [c, x.fix]))
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const SELF = UI_BLOCKS.find(b => b.id === 'sdk-alignment')
 const hrefFor = (line?: string | null) => `#brief?b=sdk-alignment${line ? `&line=${encodeURIComponent(line)}` : ''}`
 const PLACES = scanPlacesPath(ALIGNMENT_READING, 1).replace(/&days=1$/, '')
@@ -50,7 +49,7 @@ const by = <T>(xs: readonly T[], key: (x: T) => string) => {
 const cutTo = (spec: BriefSpec) => (spec.line && spec.preset !== 'sdk' ? spec.line : null)
 
 function build(_id: AlignmentId, spec: BriefSpec, src: BriefSources): Block {
-  const title = NAME.get('sdk-alignment') ?? 'Standard alignment'
+  const title = BLOCK_NAME.get('sdk-alignment') ?? 'Standard alignment'
   const line = cutTo(spec)
   const base = { id: 'sdk-alignment' as const, title, source: `${ALIGNMENT_READING} (scripts/ui-blocks/scan.py block_standard, daily laws-checkup); places: ${PLACES}` }
   const cardBase = { id: 'sdk-alignment', name: title, tab: SELF?.tab ?? 'Alignment', scope: line ? `${line}'s blocks` : 'every line\'s blocks', at: null, every: 'daily', href: hrefFor(line), source: 'system' as const, chart: null,
@@ -70,7 +69,7 @@ function build(_id: AlignmentId, spec: BriefSpec, src: BriefSources): Block {
   const placesWhy = !pl ? 'places not asked' : !pl.ok ? `places not read: ${pl.why}` : pl.truncated ? 'the scan kept only its first places' : ''
   // Whole: one row per line; a line's own: one row per block. Either way the clauses it misses, most first.
   const rows: Cell[][] = (line ? by(misses, m => m.block) : by(misses, m => m.line)).map(([k, ms]) => [
-    { text: line ? NAME.get(k) ?? k : k, ...(line ? { sub: k } : { href: hrefFor(k) }) },
+    { text: line ? BLOCK_NAME.get(k) ?? k : k, ...(line ? { sub: k } : { href: hrefFor(k) }) },
     { text: String(new Set(ms.map(m => m.block)).size) },
     { text: String(ms.length), tone: 'down' as const },
     { text: by(ms, m => m.clause).map(([c, cs]) => (line ? c : `${c} ${cs.length}`)).join(', '), title: by(ms, m => m.clause).map(([c]) => `${c}: ${CLAUSES[c] ?? c}`).join('\n') },

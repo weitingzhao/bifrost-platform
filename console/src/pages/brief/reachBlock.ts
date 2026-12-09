@@ -1,5 +1,6 @@
 import { type Block, type Cell, type McpOverview, type Read, type SessionManifest, muted, notMeasured } from './briefCells'
 import { defineBlocks } from './blockRegistry'
+import { CT_TIME, isObj } from './briefKit'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('services-reach')
@@ -36,8 +37,6 @@ export type Reach = { released: Released; unreleased: Record<string, Read<Unrele
 
 /** A read of one platform answer: the engine's group read on the page, the platform path in get_brief. */
 export type ReachGet = (read: 'released' | 'unreleased', params: Record<string, string>, path: string) => Promise<unknown>
-
-const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
 
 /** The environments a reach row is about: STG and PROD, read (no reason) and naming commits. */
 const placed = (r: Released['running'][number]) => r.environment !== '' && !r.reason && r.commits != null
@@ -80,8 +79,6 @@ export function behindOf(commit: string, u: Unreleased): { behind: number; atLea
   if (u.prod && commit === u.prod.commit) return { behind: u.count ?? list.length, atLeast: u.complete === false, ...(u.oldest ? { oldest: u.oldest } : {}) }
   return null
 }
-
-const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 // Records that do not exist yet for the other kinds of "not reached".
 export const REACH_MISSING = {

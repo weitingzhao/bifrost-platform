@@ -31,7 +31,7 @@ One on the code reading data instead of being handed it:
                    "<line>/<block>: <clause>" so a line reads its own (BRIEF-SPEC 5k): S, card, line, ask (1a),
                    tab (its tab, or its name, 14 characters at most: 5e), own-card (it works its own summary out,
                    not the frame's default S face: 3b), big (a size above S, drawn by its own card: 5d),
-                   ask-said (its ask is someone's own words: 1a how good); in-summary is blocks_no_summary's.
+                   in-summary is blocks_no_summary's; whether anyone asked is no clause (a block is shown first).
                    of = brief blocks x clauses; target 0
 
 Two on how much of what is drawn the standard reaches at all (spec 1a: have or lack counts every widget drawn, not
@@ -60,6 +60,8 @@ sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
                    calls it, no block with a text face reads it, and the registry does not say it needs none; an
                    agent reaches that number only by building a request (reads, the sideways edge)
   blocks_no_summary  blocks of the brief product that no preset (summary) shows, less those saying why (no_summary)
+  code_copied, api_copied  files of console/src and of api/ sharing a run of 50 tokens with another file (code written twice)
+  page_logic       entries of console/page-logic.json still worked out on the page, not behind the API
   skills_dangling  b=<id> and preset=<id> in the skills that name no registered block or preset (assembly)
 
 Usage: scan.py [--ui <bifrost-ui checkout>] [--trade <bifrost-trade-frontend checkout>] [--skills <.claude/skills dir>] [--seats <seats.yaml>] [--json]
@@ -73,7 +75,7 @@ measured, not as zero.
 repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
 ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids, ui_block_lacks, ui_block_asks_guessed, ui_block_standard,
 ui_widgets_outside, ui_trade_widgets, ui_routes_no_block, ui_events_unseen, ui_events_off_register, ui_readings_no_block,
-ui_routes_no_tool, ui_blocks_no_summary, ui_skills_dangling), each at
+ui_routes_no_tool, ui_blocks_no_summary, ui_skills_dangling, ui_code_copied, ui_api_copied, ui_page_logic), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 s2_unregistered is printed here and sent as no record: the map reconciles class ui-block with the declarations
 (status.checks), so it is not a reading.
@@ -407,7 +409,7 @@ def block_parts(registry, path):
 # them. A clause added to the standard is added here in the same commit, so no rule goes unmeasured.
 # The widget standard's clauses this scan counts. in-summary (a preset shows the block, spec 5a) is the SDK book's
 # check law_scan_ui_blocks_no_summary (Assembly, Connected): one defect is counted by one check (console/sdk-checks.json).
-STANDARD = ('S', 'card', 'line', 'ask', 'tab', 'own-card', 'big', 'ask-said')
+STANDARD = ('S', 'card', 'line', 'ask', 'tab', 'own-card', 'big')
 TAB_MAX = 14
 
 
@@ -432,7 +434,6 @@ def block_standard(registry, path):
             'tab': len(b.get('tab') or b.get('name') or '') <= TAB_MAX,
             'own-card': own,
             'big': own and any(f in fam for f in ('M', 'L', 'XL')),
-            'ask-said': b.get('ask_source') == 'said',
         }
         for c in STANDARD:
             if not ok[c]:
@@ -642,6 +643,70 @@ def blocks_no_summary(registry, path):
     return out
 
 
+# Code written twice (sdk-widget-shell/I43): a run of COPY_RUN tokens that stands in two files. 50 tokens is six or so
+# lines: under it are imports and short calls anyone would write the same.
+COPY_RUN = 50
+COPY_SKIP = re.compile(r'(__tests__|__fixtures__|/test/|/testdata/|_test\.go$|\.test\.|\.spec\.|generated|\.d\.ts$|\.pb\.go$)')
+TOKEN = re.compile(r'''"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|[A-Za-z_$][\w$]*|\d[\w.]*|\S''')
+NOT_CODE = re.compile(r'/\*.*?\*/|(?<![:"\'`])//[^\n]*|^import \(.*?^\)|^import [^\n]*', re.M | re.S)
+
+
+def tokens(path):
+    """(token, line) of a file's code: comments and imports left out."""
+    text = NOT_CODE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group()), read(path))
+    out, line, pos = [], 1, 0
+    for m in TOKEN.finditer(text):
+        line += text.count('\n', pos, m.start())
+        pos = m.start()
+        out.append((m.group(), line))
+    return out
+
+
+def code_files(root, exts):
+    return [os.path.join(d, f) for d, _, files in os.walk(root) if 'node_modules' not in d for f in sorted(files)
+            if f.endswith(exts) and not COPY_SKIP.search(os.path.join(d, f).replace(os.sep, '/'))]
+
+
+def copied(root, exts):
+    """(path, line, ref) of the first run of COPY_RUN tokens each file shares with another file, the ref naming that
+    other file and how much of this one is copied; and how many files were read."""
+    files = code_files(root, exts)
+    toks = {p: tokens(p) for p in files}
+    at = collections.defaultdict(list)
+    for p in files:
+        words = [w for w, _ in toks[p]]
+        for i in range(len(words) - COPY_RUN + 1):
+            at[hash(tuple(words[i:i + COPY_RUN]))].append((p, i))
+    dup, other = {}, {}
+    for found in at.values():
+        if len(found) < 2 or len({p for p, _ in found}) < 2:
+            continue
+        for p, i in found:
+            dup.setdefault(p, set()).update(range(i, i + COPY_RUN))
+            if p not in other or i < other[p][0]:
+                other[p] = (i, next(q for q, _ in found if q != p))
+    out = []
+    for p in sorted(dup):
+        i, q = other[p]
+        out.append((p, toks[p][i][1], f'{round(100 * len(dup[p]) / len(toks[p]))}% also in {os.path.relpath(q, root)}'))
+    return out, len(files)
+
+
+def page_logic(list_path):
+    """(path, line, ref) of every entry of console/page-logic.json still worked out on the page (its mark stands in its
+    file), and how many entries there are."""
+    entries = json.loads(read(list_path))['entries']
+    top = os.path.dirname(os.path.dirname(list_path))
+    out = []
+    for e in entries:
+        p = os.path.join(top, e['file'])
+        text = read(p) if os.path.isfile(p) else ''
+        k = text.find(e['mark'])
+        if k >= 0:
+            out.append((p, line_of(text, k), f"{e['id']}: {e['what']}" + (f" (the platform has it: {e['api']})" if e.get('api') else '')))
+    return out, len(entries)
+
+
 ADDRESS = re.compile(r'\b(b|preset)=([a-z0-9][a-z0-9,-]*)')
 
 
@@ -813,6 +878,10 @@ def main():
     hard_console = hardcoded_ids([console_src], seats)
     hard_ui = hardcoded_ids([ui_src], seats) if has_ui else []
     counted = ledger_counts(console_src)
+    copied_console, console_files = copied(console_src, ('.ts', '.tsx'))
+    copied_api, api_files = copied(api_dir, ('.go',))
+    logic_path = os.path.join(PLATFORM, 'console', 'page-logic.json')
+    logic, logic_of = page_logic(logic_path)
 
     out = {
         'registered': len(ids),
@@ -853,6 +922,10 @@ def main():
                           'bifrost-ui': len(hard_ui) if has_seats and has_ui else None},
         'hardcoded': [f'{os.path.relpath(p, PLATFORM if p.startswith(PLATFORM) else os.path.dirname(a.ui))}:{n} {r}'
                       for p, n, r in hard_console + hard_ui],
+        'code_copied': [len(copied_console), console_files],
+        'api_copied': [len(copied_api), api_files],
+        'page_logic': [len(logic), logic_of],
+        'copied': [f'{os.path.relpath(p, PLATFORM)}:{n} {r}' for p, n, r in copied_console + copied_api],
         'ledger_counts': len(counted),
         'ledger_counted': [f'{os.path.relpath(p, PLATFORM)}:{n} {r}' for p, n, r in counted],
     }
@@ -895,6 +968,9 @@ def main():
                                    skill_addresses(a.skills) if has_skills_dir else 0),
             'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else [],
                                  lambda r: view_files(r, False), 'file'),
+            'ui_code_copied': ('code-copied', copied_console, [console_src], console_files),
+            'ui_api_copied': ('code-copied', copied_api, [api_dir], api_files),
+            'ui_page_logic': ('page-logic', logic, [console_src], logic_of),
             'ui_ledger_counts': ('ledger-count', counted, [console_src]),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:

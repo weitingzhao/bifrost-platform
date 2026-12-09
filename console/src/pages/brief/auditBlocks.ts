@@ -17,7 +17,7 @@
  * What no read serves is written not measured, never worked out here: what a conclusion says is missing.
  */
 
-import { UI_BLOCKS, UI_PRESETS, defineBlocks } from './blockRegistry'
+import { UI_PRESETS, defineBlocks, BLOCK_NAME } from './blockRegistry'
 import type { Block, BriefSources, Cell, Read } from './briefCells'
 import { muted, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
@@ -64,7 +64,6 @@ export type Acceptance = {
   partly_unfixed?: number; partly_unfixed_ids?: string[] | null
 }
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const day = (iso: string) => DAY.format(new Date(iso))
 const lineOfId = (id: string) => id.slice(0, id.indexOf('/'))
 const shortId = (id: string) => id.slice(id.lastIndexOf('/') + 1)
@@ -186,7 +185,7 @@ const notAcceptedN = (v: AuditView) => v.waiting.length + v.overdue.length + v.u
 export function auditBlock(id: AuditBlockId, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
   const v = auditView(spec, src, now)
   const base: Block = {
-    id, title: NAME.get(id) ?? id, columns: ['Part', 'Item', 'Line', 'Waits for / missing', 'Date'],
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['Part', 'Item', 'Line', 'Waits for / missing', 'Date'],
     rows: sorted(v.rows, spec.auditOrder).map((r): Cell[] => [
       { text: PART_WORD[r.part] },
       { text: r.title ? `${r.id} ${clip(r.title, 70)}` : r.id },
@@ -242,7 +241,7 @@ function withInterface(c: CardSummary, src: BriefSources): CardSummary {
 }
 
 function cardBase(id: AuditBlockId, spec: BriefSpec, now: number, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'size'>): CardSummary {
-  return { id, name: NAME.get(id) ?? id, scope: `${spec.line ?? 'all lines'} · now`, at: new Date(now).toISOString(), every: '60 s', state: 'clear', exceptions: [], chart: null, href: auditHref(spec, {}), source: 'system', ...rest }
+  return { id, name: BLOCK_NAME.get(id) ?? id, scope: `${spec.line ?? 'all lines'} · now`, at: new Date(now).toISOString(), every: '60 s', state: 'clear', exceptions: [], chart: null, href: auditHref(spec, {}), source: 'system', ...rest }
 }
 
 function conclusionCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
@@ -311,7 +310,7 @@ function verdictsCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
 
 /** Across lines, from the reading audit_conclusions: every subject's newest conclusion in the window, by verdict. */
 function judgedAll(base: Block, spec: BriefSpec, src: BriefSources, now: number): Block {
-  const name = NAME.get('audit-verdicts') ?? 'audit-verdicts'
+  const name = BLOCK_NAME.get('audit-verdicts') ?? 'audit-verdicts'
   const card = (rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say'>) => cardBase('audit-verdicts', spec, now, { size: 's', name, scope: `all lines · ${spec.days} d`, ...rest })
   const none = (why: string): Block => ({ ...base, rows: [], notes: [], empty: why, card: card({ main: { value: '–', unit: '' }, say: why, state: 'unmeasured' }) })
   const ev = src.evaluation
@@ -364,7 +363,7 @@ const overdueRows = (v: AuditView) => v.rows.filter(r => r.part === 'short' && !
 
 /** Checks past due with no conclusion (the audit's first score, target 0); beside it, what nobody asked to check. */
 function overdueCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
-  const name = NAME.get('audit-overdue') ?? 'audit-overdue'
+  const name = BLOCK_NAME.get('audit-overdue') ?? 'audit-overdue'
   if (v.reason) return cardBase('audit-overdue', spec, now, { size: 's', name, main: { value: '–', unit: '' }, say: v.reason, state: 'unmeasured' })
   const rows = sorted(overdueRows(v), 'due')
   const next = sorted(v.rows.filter(r => r.part === 'waiting' && r.at), 'due')[0]

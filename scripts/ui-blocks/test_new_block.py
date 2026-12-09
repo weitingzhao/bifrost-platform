@@ -97,7 +97,7 @@ class NewBlock(unittest.TestCase):
         self.assertEqual((b['reads'], b['own_card']), (['/api/v1/approvals/readings'], True))
         block = self.read('console/src/pages/brief/tryDeskBlock.ts')
         self.assertIn("engine: { group: 'agents', name: 'approval-readings', params: {} }", block)
-        self.assertIn('sources: [TRY_DESK_SOURCE]', block)
+        self.assertIn('source: TRY_DESK_SOURCE', block)
         self.assertIn("import { TRY_DESK } from './tryDeskBlock'\n", self.read('console/src/pages/brief/blockModules.ts'))
 
     def test_a_source_without_an_engine_read_is_refused(self):
@@ -128,9 +128,21 @@ class NewBlock(unittest.TestCase):
                '--ask', '桌上有什么', '--source', '/api/v1/x', '--engine', 'agents.x', '--preset', 'sdk', '--made', '2026-12-09']
         self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
         block = self.read('console/src/pages/brief/tryDeskBlock.ts')
-        self.assertIn("if (!list.every(isObj)) throw", block)
-        self.assertNotIn('list.filter(isObj)', block)
-        self.assertIn("typeof body.error === 'string'", block)
+        # The refusals themselves are sourceBlock.ts's answerRows (sourceBlock.test.ts).
+        self.assertIn("=> answerRows(body, 'Desk')", block)
+        self.assertNotIn('filter(', block)
+
+    # Origin: 12-09, the Owner: is the code reused. Seventeen blocks made here each carried their own copy of the failed
+    # read, the card's frame and the module, so a fix to any of them was seventeen edits; the framework has them now.
+    def test_a_made_source_block_copies_nothing_the_framework_has(self):
+        for id_, shape in (('try-list', 'list'), ('try-object', 'object')):
+            src = ['--id', id_, '--line', 'seat-a', '--owner', 'ui', '--name', 'Desk', '--answers', 'What waits', '--ask', 'q',
+                   '--source', '/api/v1/x', '--engine', 'agents.x', '--shape', shape, '--preset', 'sdk']
+            self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
+            block = self.read(f'console/src/pages/brief/{new_block.camel(id_)}Block.ts')
+            for copied in ('plainReason', 'READ_MISS_TEXT', 'new Map(UI_BLOCKS', 'const isObj', "every: '60 s'", 'blockModule('):
+                self.assertNotIn(copied, block)
+            self.assertIn('= sourceBlock({', block)
 
     def test_a_readings_card_takes_the_all_row(self):
         self.assertEqual(self.run_it(), 0)
@@ -159,7 +171,7 @@ class NewBlock(unittest.TestCase):
         path = os.path.join(self.root, 'console/ui-blocks.json')
         reg = json.loads(self.read('console/ui-blocks.json'))
         _, unset, _ = scan.layer_faults(reg, path)
-        return {'standard': [r for _, _, r in scan.block_standard(reg, path)[0] if not r.endswith(': ask-said')],
+        return {'standard': [r for _, _, r in scan.block_standard(reg, path)[0]],
                 'no summary': [r for _, _, r in scan.blocks_no_summary(reg, path)], 'layer': [r for _, _, r in unset]}
 
     def test_a_made_block_misses_nothing(self):

@@ -35,6 +35,7 @@ import type { BlockModule } from './blockModule'
 import { MODULES } from './blockModules'
 import { sourceKey } from './blockSource'
 import type { BriefPlan } from './briefText'
+import { isObj } from './briefKit'
 
 /*
  * The brief's reads, each defined once (widget contract point 3): which BriefSources field it fills, when the recipe
@@ -104,7 +105,6 @@ export type AnyBriefRead = BriefRead<ReadKey, any>
 
 const entry = <K extends ReadKey, C = DataOf<K>>(r: BriefRead<K, C>): AnyBriefRead => r as unknown as AnyBriefRead
 
-const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
 const fail = (what: string): never => {
   throw new Error(`${what}: unexpected answer`)
 }

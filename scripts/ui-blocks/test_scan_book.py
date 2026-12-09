@@ -19,7 +19,7 @@ SENT = set(re.findall(r"'(ui_[a-z_]+)': \(", open(os.path.join(HERE, 'scan.py'),
 
 class Book(unittest.TestCase):
     def test_every_record_sent_is_in_the_book_or_outside_it_with_why(self):
-        checks = {c['reading'] for c in BOOK['checks']}
+        checks = {c['reading'] for c in BOOK['checks'] if c.get('from') != 'map'}
         outside = {o['reading'] for o in BOOK['outside']}
         self.assertFalse(checks & outside)
         self.assertEqual({f'law_scan_{s}' for s in SENT}, checks | outside)
@@ -33,7 +33,7 @@ class Book(unittest.TestCase):
         for c in BOOK['checks']:
             self.assertIn(c['layer'], layers, c['reading'])
             self.assertIn(c['question'], counted, c['reading'])
-            self.assertIn(c['effort'], ('quick', 'rework', 'build', 'words'), c['reading'])
+            self.assertIn(c['effort'], ('quick', 'rework', 'build'), c['reading'])
             self.assertTrue(c['fix'] and c['unit'] and c['short'], c['reading'])
             self.assertTrue(c.get('wired') and c.get('gap') if c['question'] == 'connected' else c.get('rule'), c['reading'])
 
@@ -46,7 +46,7 @@ class Book(unittest.TestCase):
         for c in BOOK['checks']:
             path, name = c['probe']['test'].split('::')
             text = open(os.path.join(PLATFORM, path), encoding='utf-8').read()
-            self.assertIn(f'def {name}(', text, c['reading'])
+            self.assertIn(f'func {name}(' if path.endswith('.go') else f'def {name}(', text, c['reading'])
 
 
 if __name__ == '__main__':

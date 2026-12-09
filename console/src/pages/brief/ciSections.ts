@@ -1,6 +1,6 @@
 import { type Block, type BriefSources, type Evaluation, NOT_MEASURED, plainReason } from './briefCells'
 import type { BriefSpec } from './briefSpec'
-import { UI_BLOCKS, defineBlocks } from './blockRegistry'
+import { UI_BLOCKS, defineBlocks, BLOCK_NAME } from './blockRegistry'
 import { blockModule } from './blockModule'
 import { blockSource } from './blockSource'
 import { CI_BLOCKS, CI_READINGS, type CiBlockId, ciBuilt } from './ciBlocks'
@@ -40,7 +40,6 @@ export const CI_SERIES_SOURCE = blockSource<Evaluation>({
   for: ['ci-trend'], page: { staleTime: 60_000, retry: false },
 })
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const TITLE: Record<CiSectionBlockId, string> = {
   'ci-glance': 'CI at a glance', 'ci-worse': 'Steps that failed more', 'ci-pipelines': 'CI pipelines', 'ci-trend': 'CI by day',
   'ci-flow': 'Merge flow', 'ci-failed-steps': 'Where CI fails, by step',
@@ -53,7 +52,7 @@ const hrefOf = (id: CiSectionBlockId) => UI_BLOCKS.find(b => b.id === id)?.url ?
 const SOURCE = 'the CI page: evaluation readings against the window before; Merge flow also what each environment runs'
 
 function base(id: CiSectionBlockId, spec: BriefSpec): Omit<CardSummary, 'main' | 'say' | 'state' | 'exceptions'> {
-  return { id, name: NAME.get(id) ?? TITLE[id], scope: `CI · ${span(spec.days)}`, at: null, every: 'on open', href: hrefOf(id), source: 'system', chart: null, size: 's', fit: true }
+  return { id, name: BLOCK_NAME.get(id) ?? TITLE[id], scope: `CI · ${span(spec.days)}`, at: null, every: 'on open', href: hrefOf(id), source: 'system', chart: null, size: 's', fit: true }
 }
 const unmeasured = (id: CiSectionBlockId, spec: BriefSpec, why: string): CardSummary => ({ ...base(id, spec), main: { value: NOT_MEASURED, unit: '' }, say: why, state: 'unmeasured', exceptions: [] })
 const watchOr = (ex: CardException[], watch = ex.length > 0) => ({ state: watch ? ('watch' as const) : ('clear' as const), size: ex.length ? ('m' as const) : ('s' as const) })

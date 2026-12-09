@@ -6,26 +6,27 @@
  * on the layer blocks, not here. Each rule names its layer.
  * A rule is held one of three ways:
  *   frame   the frame draws it for every block, so a line cannot drift from it; a test fails if the frame breaks it;
- *   scan    the daily scan (scripts/ui-blocks/scan.py, laws-checkup) counts what drifts: a law_scan_ui_* reading;
+ *   scan    the daily scan (scripts/ui-blocks/scan.py, laws-checkup) counts what drifts: a law_scan_ui_* reading; or
+ *           the map does, each of its rounds (checks of the book from the map);
  *   none    nothing checks it yet: said, so it is a gap anyone can see.
  * Every drift number is a reading's own value (GET /api/v1/readings/evaluation); a reading with no value says not
  * measured, never 0 (LAW-8). This file lists the rules and lays out what the readout computed (ZONE-2).
  */
 
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
-import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, muted, notMeasured, plainReason, rowsOf, sumOf } from './briefCells'
+import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
+import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, muted, notMeasured, plainReason, sumOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, CardTable } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { type Probe, PROBE_SINCE, probeOf, probeText } from './sdkProbes'
-import { BOOK_CHECKS, type BookLayerId, readCheck, SCAN_RULE, shareText, totalOf } from './sdkBook'
+import { BOOK_CHECKS, type BookLayerId, checkRows, placesHref, readCheck, readoutNames, SCAN_RULE, shareText, totalOf } from './sdkBook'
 
 export const SDK_RULES_BLOCKS = defineBlocks('sdk-rules')
 export type SdkRulesId = (typeof SDK_RULES_BLOCKS)[number]
 
 type Held = 'frame' | 'scan' | 'none'
 /** One rule: what it says, how it is held, and the guard (the test, the reading, or what is missing). */
-/** The layer of the SDK a rule holds (sdkGrid: sources, reads, blocks, assembly). */
+/** The layer of the SDK a rule holds (sdkGrid: sources, reads, blocks, assembly, code). */
 export type RuleLayer = BookLayerId
 /** short: the rule in a few words, for a bar's legend; fix: what a line does to clear one place it lists. */
 export type Rule = { id: string; layer: RuleLayer; rule: string; held: Held; guard: string; reading?: string; unit?: string; short?: string; fix?: string }
@@ -44,13 +45,12 @@ export const SDK_RULE_LIST: Rule[] = [
   { id: 'phone', layer: 'blocks', held: 'none', rule: 'A widget reads on a phone: nothing one character a line, nothing cut off', guard: 'nothing checks it yet' },
 ]
 
-export const SDK_RULES_READINGS: Record<SdkRulesId, string[]> = { 'sdk-rules': SDK_RULE_LIST.flatMap(r => (r.reading ? [r.reading] : [])) }
+export const SDK_RULES_READINGS: Record<SdkRulesId, string[]> = { 'sdk-rules': readoutNames(SDK_RULE_LIST.flatMap(r => (r.reading ? [r.reading] : []))) }
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const LINE = UI_BLOCKS.find(b => b.id === 'sdk-rules')?.line ?? ''
 const HREF = `#brief?b=sdk-rules${LINE ? `&line=${LINE}` : ''}`
-const placesHref = (reading: string) => `/api/v1/readings/law-scan/places?scan=${reading.replace(/^law_scan_/, '')}`
 const HELD_WORD: Record<Held, string> = { frame: 'the frame', scan: 'daily scan', none: 'nothing' }
+const heldWord = (r: Rule) => (r.reading?.startsWith('map_') ? 'the map' : HELD_WORD[r.held])
 const COLUMNS = ['Rule', 'Held by', 'Guard', 'Drift now']
 const SOURCE = 'the rules of the SDK standard (sdkRulesBlock.ts) · drift from law_scan_ui_* (GET /api/v1/readings/evaluation; scripts/ui-blocks/scan.py, run by the daily laws-checkup)'
 const NOTES = [
@@ -66,10 +66,9 @@ export type Drift = { rule: Rule; value: number | null; of: number | null; why: 
 
 export function driftsOf(src: BriefSources, now = Date.now()): { ok: true; drifts: Drift[] } | { ok: false; why: string; kind: ReturnType<typeof failKind> } {
   if (!src.evaluation.ok) return { ok: false, why: plainReason(src.evaluation.reason).text, kind: failKind(src.evaluation.reason) }
-  const ev = src.evaluation.data
   return { ok: true, drifts: SDK_RULE_LIST.map(rule => {
     if (!rule.reading) return { rule, value: null, of: null, why: '' }
-    const rs = rowsOf(ev, rule.reading)
+    const rs = checkRows(src, rule.reading)
     const value = sumOf(rs)
     const ofLabel = rs.find(r => r.labels?.of != null)?.labels?.of
     const old = value == null ? undefined : rs.find(r => r.value != null && r.labels?.rule && r.labels.rule !== SCAN_RULE)?.labels?.rule
@@ -101,7 +100,7 @@ function driftCell(d: Drift): Cell {
 const rank = (d: Drift) => (d.rule.held === 'frame' ? 4 : d.rule.held === 'none' ? 1 : d.value == null ? 2 : d.value > 0 ? 0 : 3)
 const ordered = (ds: Drift[]) => [...ds].sort((a, b) => rank(a) - rank(b) || (b.value ?? 0) - (a.value ?? 0))
 
-const rowOf = (d: Drift): Cell[] => [{ text: d.rule.rule }, { text: HELD_WORD[d.rule.held] }, d.rule.reading ? { text: d.rule.reading } : { text: d.rule.guard }, driftCell(d)]
+const rowOf = (d: Drift): Cell[] => [{ text: d.rule.rule }, { text: heldWord(d.rule) }, d.rule.reading ? { text: d.rule.reading } : { text: d.rule.guard }, driftCell(d)]
 
 function cardCell(d: Drift): CardTable['rows'][number]['cells'][number] {
   const x = driftOf(d)
@@ -111,16 +110,16 @@ function cardCell(d: Drift): CardTable['rows'][number]['cells'][number] {
 
 function cardTable(ds: Drift[]): CardTable {
   // Drift in the middle column, which takes the room; who holds it in the narrow last one (the list layout's 72 px).
-  return { columns: ['Rule', 'Drift now', 'Held by'], layout: 'list', rows: ordered(ds).map(d => ({ id: d.rule.id, cells: [{ text: d.rule.rule, title: d.rule.reading ?? d.rule.guard }, cardCell(d), { text: HELD_WORD[d.rule.held] }] })) }
+  return { columns: ['Rule', 'Drift now', 'Held by'], layout: 'list', rows: ordered(ds).map(d => ({ id: d.rule.id, cells: [{ text: d.rule.rule, title: d.rule.reading ?? d.rule.guard }, cardCell(d), { text: heldWord(d.rule) }] })) }
 }
 
 function block(id: SdkRulesId, src: BriefSources, now: number): Block {
-  const title = NAME.get(id) ?? id
+  const title = BLOCK_NAME.get(id) ?? id
   const count = (h: Held) => SDK_RULE_LIST.filter(r => r.held === h).length
   const base = { id, name: title, scope: 'every rule of the SDK standard', every: '60 s', href: HREF, source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString(), chart: null, family: 'L' as const }
   const read = driftsOf(src, now)
   if (!read.ok) {
-    return { id, title, columns: COLUMNS, rows: SDK_RULE_LIST.map(r => [{ text: r.rule }, { text: HELD_WORD[r.held] }, { text: r.reading ?? r.guard }, muted('–')]), source: SOURCE, notes: NOTES,
+    return { id, title, columns: COLUMNS, rows: SDK_RULE_LIST.map(r => [{ text: r.rule }, { text: heldWord(r) }, { text: r.reading ?? r.guard }, muted('–')]), source: SOURCE, notes: NOTES,
       card: { ...base, main: { value: '–', unit: 'rules drift' }, say: `${READ_MISS_TEXT[read.kind]}: ${read.why}`, state: 'unmeasured', exceptions: [] } }
   }
   const ds = read.drifts
@@ -129,7 +128,7 @@ function block(id: SdkRulesId, src: BriefSources, now: number): Block {
   const drifting = measured.filter(d => d.value! > 0).sort((a, b) => b.value! - a.value!)
   const none = count('none')
   // The Standard column of the SDK's book, summed as the SDK card sums it (totalOf), so the two agree.
-  const col = totalOf(BOOK_CHECKS.filter(c => c.question === 'standard').map(c => readCheck(c, rowsOf(src.evaluation.ok ? src.evaluation.data : { readings: [] }, c.reading))))
+  const col = totalOf(BOOK_CHECKS.filter(c => c.question === 'standard').map(c => readCheck(c, checkRows(src, c.reading))))
   const exceptions: CardException[] = drifting.slice(0, 3).map(d => ({ key: 'idle', text: d.rule.rule, aside: `${d.value} ${d.rule.unit}`, href: placesHref(d.rule.reading!), title: `${d.rule.reading}: the places, file and line each` }))
   const card: CardSummary = {
     ...base,

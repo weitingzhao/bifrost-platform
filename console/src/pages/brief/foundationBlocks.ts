@@ -10,7 +10,7 @@
  */
 
 import type { DomainReference, DomainStatusResponse, DomainStatusRow } from '@/domains/foundation/catalog/api/domainStatus'
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted, notMeasured } from './briefCells'
 import { interfaceLine } from './capabilityBlocks'
 import type { CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
@@ -35,7 +35,6 @@ export function foundationStatusOf(body: unknown): DomainStatusResponse {
   return body as DomainStatusResponse
 }
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const LIGHTS = ['alive', 'interfaces', 'boundary', 'fresh'] as const
 const MARK: Record<string, Mark> = { good: 'done', problem: 'waiting', bad: 'idle' }
 const href = (id: string) => `#brief?b=${id}&line=${FOUNDATION_LINE}`
@@ -176,7 +175,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   ].slice(0, 3)
   const known = lightsRead && v.pairs != null
   const card: CardSummary = {
-    id, name: NAME.get(id) ?? id, scope: FOUNDATION_DOMAINS.join(' + '), at: new Date(now).toISOString(), every: '60 s', chart: null, href: href(id), source: 'system', size: 'hero', fit: true, legendTone: true,
+    id, name: BLOCK_NAME.get(id) ?? id, scope: FOUNDATION_DOMAINS.join(' + '), at: new Date(now).toISOString(), every: '60 s', chart: null, href: href(id), source: 'system', size: 'hero', fit: true, legendTone: true,
     main: known ? { value: String(wrong), unit: 'not good', tone: wrong ? 'waiting' : 'done' } : { value: 'unknown', unit: 'not good' },
     say: known ? (wrong ? `${plural(notGood.length, 'light')} not good, ${plural(bad.length, 'wall pair')} broken.` : 'Lights good and walls hold.') : `${READ_MISS_TEXT[(lightsRead ? v.pairsMiss : v.statusMiss).kind]}.`,
     state: !known ? 'unmeasured' : wrong ? 'watch' : 'clear',
@@ -186,7 +185,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
     ...(unread.length ? { notMeasured: unread } : {}),
   }
   return {
-    id, title: NAME.get(id) ?? id, columns: ['What', 'Reading'], cols: [{ width: '28%', wrap: 'word' }, { role: 'text', wrap: 'word' }], rows, lead,
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['What', 'Reading'], cols: [{ width: '28%', wrap: 'word' }, { role: 'text', wrap: 'word' }], rows, lead,
     source: `the map: lights and uses between domains (GET ${foundationStatusPath()}); the decoupling acceptance (GET ${FOUNDATION_ACCEPTANCE_PATH})`,
     notes: [`Off the map: ${offMapOf(v)}. What is off the map is not seen here.`, ...(v.status?.stale ? ['The domain lights are older than three scan rounds.'] : [])],
     card,
@@ -198,10 +197,10 @@ function wallsBlock(src: BriefSources, now: number): Block {
   const v = viewOf(src)
   const columns = ['From → to', 'Kind', 'Prod imports', 'Unregistered', 'Wrong way', 'Test imports', 'Events']
   const source = `uses between domains (GET ${foundationStatusPath()}, references)`
-  const base = { id, name: NAME.get(id) ?? id, scope: FOUNDATION_DOMAINS.join(' + '), at: new Date(now).toISOString(), every: '60 s', chart: null, href: href(id), source: 'system' as const, size: 'm' as const, fit: true }
+  const base = { id, name: BLOCK_NAME.get(id) ?? id, scope: FOUNDATION_DOMAINS.join(' + '), at: new Date(now).toISOString(), every: '60 s', chart: null, href: href(id), source: 'system' as const, size: 'm' as const, fit: true }
   if (!v.pairs) {
     const { kind, why } = v.pairsMiss
-    return { id, title: NAME.get(id) ?? id, columns, rows: [], empty: `${READ_MISS_TEXT[kind]}: ${why}`, source, card: { ...base, main: { value: 'unknown', unit: 'broken' }, say: `${READ_MISS_TEXT[kind]}.`, state: 'unmeasured', exceptions: [], notMeasured: [why] } }
+    return { id, title: BLOCK_NAME.get(id) ?? id, columns, rows: [], empty: `${READ_MISS_TEXT[kind]}: ${why}`, source, card: { ...base, main: { value: 'unknown', unit: 'broken' }, say: `${READ_MISS_TEXT[kind]}.`, state: 'unmeasured', exceptions: [], notMeasured: [why] } }
   }
   const pairs = [...v.pairs].sort((a, b) => Number(broken(b)) - Number(broken(a)) || (b.prod_imports ?? b.imports) - (a.prod_imports ?? a.imports) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
   const bad = pairs.filter(broken)
@@ -214,7 +213,7 @@ function wallsBlock(src: BriefSources, now: number): Block {
   ])
   const baseNote = `Imports of a base domain ask no contract${typeof toBase === 'number' ? ` (${toBase} production imports of every base domain together)` : ''}, so who imports Foundation is not listed here; for one package ask get_package_users.`
   return {
-    id, title: NAME.get(id) ?? id, columns, rows, source,
+    id, title: BLOCK_NAME.get(id) ?? id, columns, rows, source,
     lead: `${bad.length} broken of ${plural(pairs.length, 'pair')} touching ${FOUNDATION_DOMAINS.join(' or ')}`,
     ...(rows.length ? {} : { empty: `no use between domains touches ${FOUNDATION_DOMAINS.join(' or ')}` }),
     notes: [

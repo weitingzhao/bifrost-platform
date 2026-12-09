@@ -1,4 +1,4 @@
-# Bifrost SDK · Brief 规范 v2.2（2026-12-09）
+# Bifrost SDK · Brief 规范 v2.3（2026-12-09）
 
 归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
 这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
@@ -6,6 +6,7 @@
 v2.0（12-09）：照两个冷启动试点（sdk-widget-shell/I17）改了 W2、W4、W5、W6、3b 和 5d 的说法，脚手架会分列表和对象两种路由。
 v2.1（12-09）：`ADDING-A-BLOCK.md` 补上各线照 v2.0 做块时的卡点（拿不到真实答复、本机看不到真数、`lead` 放什么），规则没变。
 v2.2（12-09）：加 5o，agent 怎么读一页，积木因此要守的五条。
+v2.3（12-09，I43）：加 5p，代码只写一份、算在后端，SDK 页加 Code 一层；「有没有人问过」不再是标准（1a、5k）：先有块、先看得见，才有人问。
 怎么在代码里加一块见同目录 `ADDING-A-BLOCK.md`；尺寸、颜色、卡片外观的原文在 bifrost-ui `docs/VISUAL-LANGUAGE.md` 的 Widgets 一节（ui-design 的）。
 
 ## 0. Brief 是什么，为什么
@@ -91,7 +92,7 @@ Agent view 的层级（v1.8，2026-12-08）：页面上能点的上下层，文�
 
 | 质量 | 看什么 |
 |---|---|
-| 问法准 | `ask` 抄自 Owner 原话（`said`），不是猜的 |
+| 问法在 | `ask` 写了人会怎么问；有没有人真问过不算缺（v2.3：块先看得见，才有人问） |
 | 数读得到 | 读不到（not measured）的格子占多少 |
 | 像一家人 | 只用框架的外框、档和颜色（W8） |
 | 被用上 | agent 遇到这类问题先读它，不去扫仓库（台账 I4 的找块命中率），这一条最终说明了价值 |
@@ -148,7 +149,7 @@ export const COMPUTE: BlockModule = { ids: COMPUTE_BLOCKS, readings: COMPUTE_REA
 ```
 
 框架（`briefSpec.ts`、`briefModel.ts`）只遍历一张模块表：`BLOCKS`、卡片判定、读数清单、分派都从表里来，类型从表推，不手写联合、不写 if 链。
-块文件里常用的小工具（芝加哥日期、截断、地址编码）只有一份公共模块，不各抄一份。
+块文件里常用的小工具（芝加哥日期和时间、判断对象、截断、地址编码）只有一份公共模块，不各抄一份。
 现状（I6，12-08 落）：模块表在 `blockModules.ts`，小工具在 `briefKit.ts`。往已有块文件加块只改块文件和登记；新开块文件在表里加一行。
 
 **数据源也由块文件自己声明（v1.24，I36）。** evaluation 读数以外要读的东西（一条线自己的接口），写在块文件里：
@@ -158,11 +159,12 @@ export const DESK_SOURCE = blockSource<DeskRow[]>({
   name: 'desk', label: 'desk', path: '/api/v1/…', engine: { group: 'agents', name: 'desk', params: {} },
   parse: deskOf, page: { staleTime: 60_000 },
 })
-export const DESK = blockModule({ ids, readings: noReadings(ids), build, card: true, sources: [DESK_SOURCE] })
+// 一个源、一张表、一张卡的块（脚手架生成的就是）：框架接管名字、没读到、卡的底子和模块（5p）。
+export const DESK = sourceBlock({ ids, source: DESK_SOURCE, scope: '…', frame: { columns }, table, card })
 ```
 
 框架把各模块的源接在读表末尾（`briefReadList` 的 `moduleSourceReads`）。页面要了 `for` 里的块（作块、卡或整页都算），两面都会读这个源；没要就不读。
-块里用 `DESK_SOURCE.of(src)` 取：读到了是数据，没读到是原因，从来不是 0。新开一个源，不改 `BriefSources`、`briefPlan`、读表、来源测试里的任何一个框架文件。
+块里用 `DESK_SOURCE.of(src)` 取：读到了是数据，没读到是原因，从来不是 0。一块要读几个源的，用 `blockModule` 自己写 build。新开一个源，不改 `BriefSources`、`briefPlan`、读表、来源测试里的任何一个框架文件。
 
 - `engine` 必填（ZONE-2）：页面只经引擎读。引擎还没提供这条读时，页面写「not served by the engine」，不悄悄回到平台去读；`path` 只给文字版（get_brief）用。引擎没有的读，找引擎线加。
 - `name` 用 kebab-case，全部模块里不重名（`blockSources.test.ts` 守）。
@@ -177,7 +179,7 @@ export const DESK = blockModule({ ids, readings: noReadings(ids), build, card: t
 
 找不到对的积木，agent 就会退回去扫代码，Brief 的价值就没了。所以这一节和积木本身一样重要。
 
-1. **问法**：每块的 `ask`（W6）。目标是全部 `said`：从 owner_said 里抄 Owner 真问过的话。
+1. **问法**：每块的 `ask`（W6）。Owner 真问过的话抄进来，`ask_source` 写 `said`；没人问过的块照样要有、照样要看得见（v2.3）。
 2. **skill**：`progress-blocks` 的块目录（`catalog.md`）由登记生成，「按线找块」表把一条线的问法指到它的块；
    `system-structure` 等专题 skill 写明先读哪块，再决定要不要读代码。
 3. **MCP**：`get_ui_blocks ask=<人的话>` 找块，`get_brief` 读块的文字版，`put_brief_note` 让一条线在块上写自己的话（虚线、LINE，不混进系统的数）。
@@ -232,12 +234,12 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 （`sdk-layer-sources`、`-reads`、`-blocks`、`-assembly`），再由 `sdk-conclusion` 报四层里几层是整的（每个数都是 0 孤儿）；
 业务域（Trade、Research）有没有自己的 summary（preset 的 group 是 domain）也写在结论里，各领域自己建。
 
-## 5b. 评价体系：四层 × 三问（v1.9，Owner 12-08 晚）
+## 5b. 评价体系：五层 × 三问（v1.9，Owner 12-08 晚；Code 层 v2.3）
 
 先有分类和评价，才谈得上量。SDK 页上的每个数都要说得出四件事：属于哪一层，回答哪一问，分母是什么，缺口归谁。
-定义只有一份，在 `sdkGrid.ts`；结论卡、四张层卡、sdk-rules 都从它取。
+定义只有一份，在 `sdkGrid.ts`；结论卡、五张层卡、sdk-rules 都从它取。
 
-**分类：四层**，即一件事被看到要走的路（5a 的四层）。
+**分类：五层**，前四层是一件事被看到要走的路（5a 的四层），第五层 Code 是这四层用什么写成的。
 
 | 层 | 这层问 | 这层有什么 |
 |---|---|---|
@@ -245,6 +247,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 | Reads 读口 | 平台开出来的东西有积木读吗 | GET 读口、读数名 |
 | Blocks 积木 | 画出来的东西是登记的积木吗 | 登记的积木，Console 和 Trade 的 widget |
 | Assembly 拼装 | 人和 agent 找得到每块积木和每个读口吗 | summary、MCP 工具、skill |
+| Code 代码（v2.3，5p） | 每样只写一份、算在接口后面吗；不问 Used | Console 和 Go 的文件、地图的领域 |
 
 **评价：每层问同样三件事。**
 - Connected，接上没有：这层的东西有没有被上一层用到。这是有无，硬指标。
@@ -421,8 +424,8 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 规则：
 
 1. **每条规范都有一项检查，每块积木逐条查。**
-   - 每日扫描（scan.py `block_standard`，读数 `law_scan_ui_block_standard`）对每块 Brief 积木逐条查下面九条，缺一条记一处，写成 `<线>/<积木>: <条款>`；分母是积木数 × 条款数。
-   - 条款：S（有 S 档）、card（登记里有卡片摘要）、line（写了归属的线）、ask（写了提问）、tab（Summary 的 tab 不超过 14 个字符：登记里的 `tab`，没有就看名字）、own-card（自己算卡面，不用框架的通用 S 面）、big（有比 S 大的档，而且由自己的卡画）、in-summary（至少一个 Summary 放了它）、ask-said（提问来自有人真问过的话，不是猜的）。
+   - 每日扫描（scan.py `block_standard`，读数 `law_scan_ui_block_standard`）对每块 Brief 积木逐条查下面七条，缺一条记一处，写成 `<线>/<积木>: <条款>`；分母是积木数 × 条款数。
+   - 条款：S（有 S 档）、card（登记里有卡片摘要）、line（写了归属的线）、ask（写了提问）、tab（Summary 的 tab 不超过 14 个字符：登记里的 `tab`，没有就看名字）、own-card（自己算卡面，不用框架的通用 S 面）、big（有比 S 大的档，而且由自己的卡画）、（in-summary 归 5m 的 `blocks_no_summary`；ask-said 在 v2.3 去掉：存在的东西先展示出来，人看得见才问得出来。）
    - 规范加一条，同一个提交里就在 `STANDARD` 加一项检查；没有检查的条款不算立住（同 v1.8 的守法）。
    - 登记里能由代码算出的字段由代码生成，不手写：`reads`（v1.x）、`own_card`（本版，`registryOwnCard.test.ts`）。`tab` 由各线自己写进登记，卡片的 tab 从登记取。
 2. **在 SDK 页上看全貌。** 积木「Standard alignment」（sdk-alignment）：按线列缺几处、缺哪几条、和上一个窗口比多了还是少了。点一条线就只看这条线的积木（`#brief?b=sdk-alignment&line=<线>`），列出每块缺哪几条。数是读数自己的，积木只做分组。
@@ -435,7 +438,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
    - Services for agents：给 agent 的服务。
 
 本机实测（12-08，main 上的登记）：68 块积木，查 612 处，缺 147 处。
-- 按条款：ask-said 62、tab 31、in-summary 17、big 17、card 10、own-card 10。
+- 按条款（当时还查 ask-said，62）：tab 31、in-summary 17、big 17、card 10、own-card 10。
 - 按线：11-station 41、8-5-ci-brief 37、10-cockpit 27、12-audit 10、0-2-catalog 8、sdk-widget-shell 7，其余各 1 到 5。
 - PROD 的读数从 platform 发布后的第一次每日检查开始出。
 
@@ -467,15 +470,31 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 
 ### 5m. 离设计多远：一本账（v1.23，Owner 12-08 晚）
 
-Owner 12-08 晚定：不能写死，定义要清晰，逻辑要自洽，不能重叠；四张层卡加起来必须等于 SDK 卡。哪里对不上就是 bug，要修。数据要是自己有漏洞，就不会有人信，也就没有意义。
+Owner 12-08 晚定：不能写死，定义要清晰，逻辑要自洽，不能重叠；各张层卡加起来必须等于 SDK 卡。哪里对不上就是 bug，要修。数据要是自己有漏洞，就不会有人信，也就没有意义。
 
-- **定义只有一处：`console/sdk-checks.json`**。每项检查写明：读数名、在哪层（Sources、Reads、Blocks、Assembly）、属于哪一问（Connected、Standard）、单位、难度、修法、探针（测试、看什么、盲区、哪天上的 main）。扫描（`scan.py`）、层卡、「Rules and guards」、「Standard alignment」的条款、探针表全从这张表来，代码里没有手写的分类名单。`test_scan_book.py` 断言两件事：扫描发出的每条记录不是在表里，就是在 `outside` 里写明了原因；表里每项都有扫描、都只落在一格。
-- **单位统一：一处 = 一样东西对一项检查查一次**。一个文件对一条规则，一个块对一条条款，一条 GET 路由对「有没有块读它」。所以各项检查的数可以直接相加。同一样东西被两项检查查，算两处（一条路由既查有没有块读、又查有没有工具调）；同一个毛病只由一项检查数。会重复数的检查放在账外，写明原因：缺原料、问法是猜的，查的块已由 `block_standard` 逐条款数过，只留给打分卡 S1、S2 用；in-summary 这条条款归 Assembly 层的 `blocks_no_summary`，`block_standard` 不再数它。
-- **账怎么加**：SDK 卡 = 全部检查相加；层卡 = 它那一行（Connected + Standard）；「Rules and guards」= Standard 那一列。三处都用同一个求和函数（`sdkBook.ts` 的 `totalOf`），不可能各算各的。测试拿本机扫描的真实数断言：四张层卡相加等于 SDK 卡，Connected 加 Standard 等于 SDK 卡，规则卡等于 Standard 列，进度条各段加起来等于总数。
+- **定义只有一处：`console/sdk-checks.json`**。每项检查写明：读数名、在哪层（Sources、Reads、Blocks、Assembly、Code）、属于哪一问（Connected、Standard）、单位、难度、修法、探针（测试、看什么、盲区、哪天上的 main）。扫描（`scan.py`）、层卡、「Rules and guards」、「Standard alignment」的条款、探针表全从这张表来，代码里没有手写的分类名单。`test_scan_book.py` 断言两件事：扫描发出的每条记录不是在表里，就是在 `outside` 里写明了原因；表里每项都有扫描、都只落在一格。
+- **单位统一：一处 = 一样东西对一项检查查一次**。一个文件对一条规则，一个块对一条条款，一条 GET 路由对「有没有块读它」。所以各项检查的数可以直接相加。同一样东西被两项检查查，算两处（一条路由既查有没有块读、又查有没有工具调）；同一个毛病只由一项检查数。会重复数的检查放在账外，写明原因：缺原料的块已由 `block_standard` 逐条款数过，只留给打分卡 S1 用；问法是猜的不算毛病（v2.3）；in-summary 这条条款归 Assembly 层的 `blocks_no_summary`，`block_standard` 不再数它。
+- **账怎么加**：SDK 卡 = 全部检查相加；层卡 = 它那一行（Connected + Standard）；「Rules and guards」= Standard 那一列。三处都用同一个求和函数（`sdkBook.ts` 的 `totalOf`），不可能各算各的。测试拿本机扫描的真实数断言：五张层卡相加等于 SDK 卡，Connected 加 Standard 等于 SDK 卡，规则卡等于 Standard 列，进度条各段加起来等于总数。
 - **进不进总数**：一项检查要么在所有总数里，要么都不在。在，就要有数、有总数（`of`），而且是 main 现在的扫描规则版本。没量的、没发总数的、旧规则的，每张卡上都写「N not in the sum」，不偷偷丢掉。
 - **Used 不进任何比例**：用没用不是毛病，只在层卡上显示。
-- **每一项写难度**：Quick（改一处登记或一行，几分钟）、Rework（搬代码、行为不变，一个文件约一小时）、Build（新做一块积木、一个工具或一张卡，约一天）、Words（要有人的原话，等人）。进度条按难度拆「不守的」，旁边是「守的」。
+- **每一项写难度**：Quick（改一处登记或一行，几分钟）、Rework（搬代码、行为不变，一个文件约一小时）、Build（新做一块积木、一个工具或一张卡，约一天）。进度条按难度拆「不守的」，旁边是「守的」。
 - **卡上一项一行**，最多的在前，标签是层名，写着是谁的、怎么修；块的标准读到逐处以后按条款拆行，各条款加起来等于它的读数，对不上就不拆。
+
+### 5p. 代码只写一份，算在后端（v2.3，2026-12-09，sdk-widget-shell/I43）
+
+SDK 页的 Code 一层（积木 `sdk-layer-code`）量三件事，各有读数、分母和去处，加进 5m 那本账：
+
+| 问什么 | 检查 | 怎么才算对 |
+|---|---|---|
+| 代码有没有重复 | `ui_code_copied`（Console）、`ui_api_copied`（Go）：和别的文件有 50 个词一字不差的文件数 | 两处都要的，收成一份，两处引用 |
+| 前端和后端有没有各算一遍 | `ui_page_logic`：`console/page-logic.json` 里还在页面上算的条数 | 判断和求和在接口后面算，页面只排版；平台已经有的直接读 |
+| 后端聚不聚、藏得住 | 地图的结构标准 S10（领域散不散）、S11（越过合约的调用）、S12（直接读写别的领域的表） | 一个领域的代码在一起，别人只经它的合约用它 |
+
+写块的人因此守两条：
+- **块里只写自己的**：自带源的块用 `sourceBlock`（`sourceBlock.ts`），只交列、行和卡面；名字、地址、没读到时怎么说、卡的底子、模块都归框架。小函数（芝加哥时间、判断对象、截断）在 `briefKit.ts`，块名在 `BLOCK_NAME`，不再各写一份。
+- **判断不写在页面上**：多少算迟、算变差、算达标，由接口回。看到一处写在页面上的，补进 `page-logic.json`。
+
+看不到的：换了说法的重复（检查只认一字不差）、清单里还没列的页面算式。
 
 ### 5o. agent 怎么读一页（v2.2，2026-12-09；owner_said b26430b7、e7357bd0）
 

@@ -17,11 +17,12 @@ import { type BriefNote, NOTE_CAVEAT, latestLineNote, latestLineNotes, noteBylin
 import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './briefReadList'
 import { CONCLUSION_FORMAT, conclusionLines } from './conclusionFormat'
 import { type BriefJson, briefJson } from './briefJson'
-import { CT_DAY } from './briefKit'
+import { CT_DAY, CT_TIME, isObj } from './briefKit'
 import { lobbyTextFromPlatform } from './lobbyRead'
 import { whereText } from './headWhere'
 import { OWED_SCANS } from './owedBlocks'
 import { GRID, gridPlaces, usesSkills, usesTools } from './sdkGrid'
+import { readoutNames } from './sdkBook'
 import { SDK_RULE_LIST } from './sdkRulesBlock'
 
 /*
@@ -29,8 +30,6 @@ import { SDK_RULE_LIST } from './sdkRulesBlock'
  * platform MCP server's get_brief imports this very module (with briefSpec, briefModel, briefCells, servicesBlocks):
  * the page and the tool decide the same reads and draw the same blocks, so both faces carry the same numbers.
  */
-
-const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 const needs = (blocks: readonly BlockId[], ...ids: BlockId[]) => ids.some(id => blocks.includes(id))
 
@@ -145,7 +144,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     debtAll: owed && spec.line == null,
     scanPlaces: [...new Set([...(needs(b, 'owed-list') && (spec.of == null || spec.of === 'scan') ? OWED_SCANS : []), ...GRID.filter(l => needs(b, l.id)).flatMap(gridPlaces),
       // The SDK card breaks its count down by whose each place is: every scanned rule's places and every check's.
-      ...(needs(b, 'sdk-conclusion') ? [...SDK_RULE_LIST.flatMap(r => (r.held === 'scan' && r.reading ? [r.reading] : [])), ...GRID.flatMap(gridPlaces)] : [])])],
+      ...(needs(b, 'sdk-conclusion') ? [...SDK_RULE_LIST.flatMap(r => (r.held === 'scan' && r.reading ? readoutNames([r.reading]) : [])), ...GRID.flatMap(gridPlaces)] : [])])],
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan', 'ci-needs-owner'),
     busObserve: needs(b, 'bus-conclusion', 'mail-asks', 'bus-traffic'),
     mailboxes: needs(b, 'bus-conclusion', 'mail-backlog'),
@@ -157,7 +156,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
     // A conclusion asked as a card (preset=plan puts plan-conclusion in cards, not blocks) or a full form reads it too.
     // The SDK's route probes are shown right against the map: routes in the code with no contract (sdkProbes.ts).
-    capabilities: needs(b, 'line-capabilities', 'sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-assembly') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
+    capabilities: needs(b, 'line-capabilities', 'sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-assembly', 'sdk-layer-code', 'sdk-rules') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
     capRefs: needs(b, 'line-capabilities') && (spec.scope ?? spec.line) === 'domains',
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
@@ -212,7 +211,7 @@ export function windowShort(spec: BriefSpec, from?: string, to?: string): string
  *  naming none the readings know shows no text of its own). */
 export function headLine(spec: BriefSpec, ev: Evaluation | undefined, readAt: number | undefined): string {
   const pipeline = spec.pipeline ? (knownPipeline(ev, spec.pipeline) ? ` · pipeline ${knownPipeline(ev, spec.pipeline)}` : ' · unknown pipeline') : ''
-  return (readAt ? `Read ${CT.format(new Date(readAt))} CT · ` : '') + windowLine(spec, ev?.window?.from, ev?.window?.to) + pipeline
+  return (readAt ? `Read ${CT_TIME.format(new Date(readAt))} CT · ` : '') + windowLine(spec, ev?.window?.from, ev?.window?.to) + pipeline
 }
 
 /** What the page holds, said once at the top: how many blocks, each by title, and how many are the system's numbers
@@ -307,8 +306,6 @@ async function readOne<T>(what: string, run: () => Promise<unknown>, check: (bod
     return { ok: false, reason: `${what}: ${e instanceof Error ? e.message : String(e)}` }
   }
 }
-
-const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
 
 /** One read of the list from the platform directly: its path, or its requests' paths (reach). */
 function readFromPlatform<C, D>(r: ReadDef<C, D>, get: PlatformGet): Promise<Read<D>> {

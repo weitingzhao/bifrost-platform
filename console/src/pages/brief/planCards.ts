@@ -6,7 +6,7 @@ import type { PlanWaits } from './waitGraph'
  * presets.plan and each block's summary); plan-page-story step 2 and 3 are the design.
  */
 
-import { UI_BLOCKS, defineBlocks } from './blockRegistry'
+import { defineBlocks, BLOCK_NAME } from './blockRegistry'
 import { type CardException, type CardGroup, type CardState, type CardSummary, type CardTableCell, type ChartPart, CARD_STATE_WORD } from './cards/cardTypes'
 import { IDLE_LABEL } from './teamIdle'
 import { agoMinutes } from './lineBlocks'
@@ -156,8 +156,6 @@ export function rowsOf(v: LinePlanView): { rows: ItemRow[]; youCount: number; ot
   return { rows, youCount: Math.max(0, v.needsYou.length - youNamed), others }
 }
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-
 /** full: the address of a card block's full form (b=<block>, the page's scope kept); for plan-items, one group's. */
 export type PlanCardContext = { line: string; now: number; /** The page's order (order=); urgency when left out. */ order?: PlanOrder; full: (id: PlanCardId, group?: CardState, row?: string) => string }
 
@@ -276,7 +274,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
   const conditions = v.now?.closing.conditions ?? []
   // The card's name is the block's registered name: one place says what a block is called.
   const card = (id: PlanCardId, rest: Omit<CardSummary, 'id' | 'name' | 'href' | 'at' | 'every' | 'scope' | 'source' | 'state' | 'exceptions'> & Partial<Pick<CardSummary, 'scope' | 'source' | 'state' | 'exceptions' | 'every' | 'at' | 'name'>>): CardSummary => ({
-    id, name: NAME.get(id) ?? id, href: href(id), at, every, scope: where, source: 'system', exceptions: [], state: rest.exceptions?.length ? 'watch' : 'clear', ...rest,
+    id, name: BLOCK_NAME.get(id) ?? id, href: href(id), at, every, scope: where, source: 'system', exceptions: [], state: rest.exceptions?.length ? 'watch' : 'clear', ...rest,
   })
 
   // Exceptions of the items: nobody moving the longest, past due, waiting the longest; worst first, three at most.

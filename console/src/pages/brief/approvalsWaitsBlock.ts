@@ -12,16 +12,15 @@
  * Made by scripts/ui-blocks/new_block.py --shape object.
  */
 
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
-import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, muted, plainReason, secondsText } from './briefCells'
-import type { BriefSpec } from './briefSpec'
-import type { CardException, CardSummary } from './cards/cardTypes'
-import { blockModule, noReadings } from './blockModule'
+import { defineBlocks } from './blockRegistry'
+import { type Cell, muted, secondsText } from './briefCells'
+import type { CardException } from './cards/cardTypes'
 import { blockSource } from './blockSource'
 import { seatName } from './aliveBlocks'
+import { isObj } from './briefKit'
+import { type CardFace, type Face, answerObject, sourceBlock } from './sourceBlock'
 
 export const APPROVALS_WAITS_BLOCKS = defineBlocks('approvals-waits')
-export type ApprovalsWaitsId = (typeof APPROVALS_WAITS_BLOCKS)[number]
 
 /** One thing waited on, as the route serves it (approvalreadings.Wait). */
 export type Wait = {
@@ -41,15 +40,12 @@ export type Wait = {
 /** The reading (approvalreadings.Waits). */
 export type ApprovalsWaitsAnswer = { as_of: string; waits: Wait[]; complete_ratio: number | null; overdue_not_rung: number }
 
-const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
 const isWait = (v: unknown): v is Wait =>
   isObj(v) && typeof v.source === 'string' && typeof v.ref === 'string' && typeof v.waiting_for === 'string' && typeof v.complete === 'boolean' && typeof v.overdue === 'boolean'
 
 /** The answer checked: the reading, or it throws, so a failed read is a reason, never an empty block. */
 export function approvalsWaitsOf(body: unknown): ApprovalsWaitsAnswer {
-  if (!isObj(body)) throw new Error('Who waits on whom: unexpected answer: not one object')
-  // A route that answers 200 but says it could not look carries error: a reason, not a measurement (LAW-8).
-  if (typeof body.error === 'string' && body.error) throw new Error(body.error)
+  answerObject(body, 'Who waits on whom')
   if (typeof body.as_of !== 'string' || !Array.isArray(body.waits) || typeof body.overdue_not_rung !== 'number' || !(body.complete_ratio === null || typeof body.complete_ratio === 'number')) {
     throw new Error('Who waits on whom: unexpected answer: no as_of, waits, complete_ratio or overdue_not_rung')
   }
@@ -63,7 +59,6 @@ export const APPROVALS_WAITS_SOURCE = blockSource<ApprovalsWaitsAnswer>({
   parse: approvalsWaitsOf, page: { staleTime: 60_000, retry: false },
 })
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const HREF = '#brief?b=approvals-waits'
 const SOURCE_WORD: Record<string, string> = { approval: 'card', question: 'question', seat: 'seat' }
 
@@ -96,24 +91,11 @@ const party = (actor: string, seat: string | undefined): string => {
 const who = (w: Wait) => party(w.waiter || w.ref, w.waiter_seat)
 
 /** The full form (XL, as=page, as=text): one row per wait, past the until first. */
-function table(id: ApprovalsWaitsId, src: BriefSources): Block {
-  const r = APPROVALS_WAITS_SOURCE.of(src)
-  const base = {
-    id, title: NAME.get(id) ?? id, columns: ['Who waits', 'On what', 'Since', 'Until', 'Then call'],
-    cols: [{ width: '18%', wrap: 'word' as const }, { role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'word' as const }],
-    source: `/api/v1/readings/waits (engine agents · waits): pending cards, open questions, seats that say they wait`,
-    wholeInText: true as const,
-    rules: ['A wait is complete when it says what it waits for, since when, until when at most and whom to call then (LAW-6 八); overdue when its until has passed. Both are the route\'s.'],
-  }
-  if (!r.ok) {
-    const { text, raw } = plainReason(r.reason)
-    return { ...base, rows: [], empty: `who waits on whom not read: ${text}`, ...(raw ? { details: [raw] } : {}) }
-  }
-  const asOf = Date.parse(r.data.as_of)
-  if (r.data.waits.length === 0) return { ...base, rows: [], empty: 'Nothing is waited on: no card pending, no question to the Owner open, no seat says it waits.' }
+function table(answer: ApprovalsWaitsAnswer): Face {
+  const asOf = Date.parse(answer.as_of)
+  if (answer.waits.length === 0) return { rows: [], empty: 'Nothing is waited on: no card pending, no question to the Owner open, no seat says it waits.' }
   return {
-    ...base,
-    rows: ordered(r.data).map(w => [
+    rows: ordered(answer).map(w => [
       { text: who(w), sub: w.source === 'seat' ? 'seat' : `${SOURCE_WORD[w.source] ?? w.source} ${w.ref}`, title: `${w.source} ${w.ref}` },
       { text: w.waiting_for },
       sinceCell(w, asOf),
@@ -132,17 +114,11 @@ const exceptionOf = (w: Wait): CardException => ({
 })
 
 /** The card (S): how many things are waited on now, how many are past their until, and how many say all four. */
-function card(id: ApprovalsWaitsId, src: BriefSources, now: number): CardSummary {
-  const r = APPROVALS_WAITS_SOURCE.of(src)
-  const base = { id, name: NAME.get(id) ?? id, scope: 'cards, questions and seats, now', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const }
-  if (!r.ok) {
-    const { text } = plainReason(r.reason)
-    return { ...base, at: new Date(now).toISOString(), main: { value: '–', unit: 'waits' }, say: `${READ_MISS_TEXT[failKind(r.reason)]}: ${text}`, state: 'unmeasured', exceptions: [], chart: null }
-  }
-  const a = r.data
+function card(answer: ApprovalsWaitsAnswer): CardFace {
+  const a = answer
   const n = a.waits.length
   if (n === 0) {
-    return { ...base, at: a.as_of, main: { value: '0', unit: 'waits' }, say: 'Nothing is waited on now.', state: 'clear', exceptions: [], chart: null, zero: true }
+    return { at: a.as_of, main: { value: '0', unit: 'waits' }, say: 'Nothing is waited on now.', state: 'clear', exceptions: [], chart: null, zero: true }
   }
   const rows = ordered(a)
   const overdue = rows.filter(w => w.overdue)
@@ -150,7 +126,6 @@ function card(id: ApprovalsWaitsId, src: BriefSources, now: number): CardSummary
   const onTime = rows.filter(w => !w.overdue && w.complete)
   const share = a.complete_ratio == null ? 'not measured' : `${Math.round(a.complete_ratio * 100)}%`
   return {
-    ...base,
     at: a.as_of,
     main: { value: String(n), unit: `wait${n === 1 ? '' : 's'}`, ...(a.overdue_not_rung > 0 ? { tone: 'you' as const, aside: `${a.overdue_not_rung} past until` } : {}) },
     say: `${a.overdue_not_rung} past their until with no bell rung; ${share} say what, since, until and whom to call.`,
@@ -166,10 +141,16 @@ function card(id: ApprovalsWaitsId, src: BriefSources, now: number): CardSummary
   }
 }
 
-export function approvalsWaitsBlock(id: ApprovalsWaitsId, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
-  void spec
-  return { ...table(id, src), card: card(id, src, now) }
-}
-
 /** Who waits on whom (Brief spec 3b): its blocks, and the source they read. */
-export const APPROVALS_WAITS = blockModule({ ids: APPROVALS_WAITS_BLOCKS, readings: noReadings(APPROVALS_WAITS_BLOCKS), build: approvalsWaitsBlock, card: true, sources: [APPROVALS_WAITS_SOURCE] })
+export const APPROVALS_WAITS = sourceBlock({
+  ids: APPROVALS_WAITS_BLOCKS, source: APPROVALS_WAITS_SOURCE, scope: 'cards, questions and seats, now', unit: 'waits',
+  frame: {
+    columns: ['Who waits', 'On what', 'Since', 'Until', 'Then call'],
+    cols: [{ width: '18%', wrap: 'word' as const }, { role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'word' as const }],
+    source: `/api/v1/readings/waits (engine agents · waits): pending cards, open questions, seats that say they wait`,
+    wholeInText: true as const,
+    rules: ['A wait is complete when it says what it waits for, since when, until when at most and whom to call then (LAW-6 八); overdue when its until has passed. Both are the route\'s.'],
+  },
+  table, card,
+})
+export const approvalsWaitsBlock = APPROVALS_WAITS.build

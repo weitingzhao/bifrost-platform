@@ -1,7 +1,7 @@
 import { type Block, type BriefSources, type Evaluation, deltaText, plainReason, prevText, rowsOf, valueText, NOT_MEASURED } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import { CI_LINE, WORSE_ROWS, type CiGlance, type GlanceKey, before, ciGlance, shortPipeline, span, stepName } from './ciGlance'
-import { UI_BLOCKS, defineBlocks } from './blockRegistry'
+import { defineBlocks, BLOCK_NAME } from './blockRegistry'
 import type { CardException, CardSummary } from './cards/cardTypes'
 
 /*
@@ -104,13 +104,12 @@ function highlightsBlock(ev: Evaluation, spec: BriefSpec, src?: BriefSources): B
  * CI page's tiles and ci-highlights' rows carry, so card, page and text face say one number. A card counts nothing of its
  * own: the measure's all row (or the CI line's chosen row), its window before and its target come worked out.
  */
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 /** The measure each reading block's card shows. */
 const MEASURE: Record<Exclude<CiBlockId, 'ci-highlights' | 'ci-failures'>, GlanceKey> = { 'ci-runs': 'success', 'ci-duration': 'time', 'ci-queue': 'queue' }
 const UNIT: Record<GlanceKey, string> = { success: 'success', time: 'median run', queue: 'median wait', failed: 'failed runs', prod: 'main → PROD' }
 
 function cardBase(id: CiBlockId, spec: BriefSpec): Omit<CardSummary, 'main' | 'say' | 'state' | 'exceptions'> {
-  return { id, name: NAME.get(id) ?? id, scope: `CI · ${span(spec.days)}`, at: null, every: 'on open', href: `#brief?b=${id}`, source: 'system', chart: null, size: 's' }
+  return { id, name: BLOCK_NAME.get(id) ?? id, scope: `CI · ${span(spec.days)}`, at: null, every: 'on open', href: `#brief?b=${id}`, source: 'system', chart: null, size: 's' }
 }
 
 function unread(id: CiBlockId, spec: BriefSpec, why: string): CardSummary {

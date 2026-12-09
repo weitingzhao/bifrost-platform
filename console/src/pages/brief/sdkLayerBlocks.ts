@@ -1,6 +1,6 @@
 /*
- * The SDK's conclusion and its four layer blocks (#brief?preset=sdk; Brief spec 5b), drawn from the frame of
- * sdkGrid.ts: four layers × three questions (Connected, Standard, Used).
+ * The SDK's conclusion and its five layer blocks (#brief?preset=sdk; Brief spec 5b), drawn from the frame of
+ * sdkGrid.ts: five layers × three questions (Connected, Standard, Used).
  *   sdk-conclusion   the matrix: a row a layer, a cell a question, each cell its share and its verdict
  *   sdk-layer-*      one layer: what it asks and has, then the three questions as three sections; under Connected
  *                    each check's gaps by the line they belong to, linked to the places (file and line each)
@@ -9,7 +9,7 @@
  */
 
 import { ALIGNMENT_READING, missOf } from './alignmentBlocks'
-import { BOOK_CHECKS, BOOK_LAYERS, BOOK_OUTSIDE, BOOK_UNIT, type BookQuestion, type CheckRead, type Effort, readCheck, shareText, type Total, totalOf } from './sdkBook'
+import { BOOK_CHECKS, BOOK_LAYERS, BOOK_OUTSIDE, BOOK_UNIT, type BookQuestion, checkRows, type CheckRead, type Effort, readCheck, shareText, type Total, totalOf } from './sdkBook'
 import { defineBlocks, ROUTES_NO_BLOCK, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Reading, READ_MISS_TEXT, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
@@ -24,7 +24,7 @@ import {
   byLineText, gapsByLine, gridRead, gridReadings, mapRoutes, pct, placesHref, probeText, rulesCell, usedCell, wiredCell,
 } from './sdkGrid'
 
-export const SDK_LAYER_BLOCKS = defineBlocks('sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-blocks', 'sdk-layer-assembly')
+export const SDK_LAYER_BLOCKS = defineBlocks('sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-blocks', 'sdk-layer-assembly', 'sdk-layer-code')
 export type SdkLayerId = (typeof SDK_LAYER_BLOCKS)[number]
 
 export const SDK_LAYER_READINGS: Record<SdkLayerId, string[]> = {
@@ -50,7 +50,7 @@ export function businessGap(presets: readonly { id: string; name: string; owner:
 const businessText = (g: ReturnType<typeof businessGap>) => `Business domains: ${g.summaries} ${g.summaries === 1 ? 'summary' : 'summaries'}${g.without.length ? `; ${g.without.join(', ')} ${g.without.length === 1 ? 'has' : 'have'} none (each domain builds its own)` : ''}`
 
 const SOURCE = 'law_scan_ui_* readings, brief_block_reads, mcp_tool_calls, skill_calls (GET /api/v1/readings/evaluation) · the MCP tool list, the skills main declares, the block registry · places: GET /api/v1/readings/law-scan/places'
-const CONCEPT = 'A fact reaches a person or an agent through four layers: it happens (Sources), the platform opens it (Reads), a block draws it (Blocks), a summary, a tool or a skill leads to the block (Assembly). Each layer is asked the same three questions.'
+const CONCEPT = 'A fact reaches a person or an agent through four layers: it happens (Sources), the platform opens it (Reads), a block draws it (Blocks), a summary, a tool or a skill leads to the block (Assembly). A fifth, Code, is what the four are made of. Each layer is asked the same three questions.'
 const QUESTION_NOTES = QUESTIONS.map(q => `${q.name}: ${q.asks}.`)
 const DENOMINATOR = 'Denominator: every thing is connected, a gap (listed by the line it belongs to), or exempt with a registered reason (ui-blocks.json routes_no_block for a route, no_summary for a block), which is in no count.'
 
@@ -71,15 +71,13 @@ export const EFFORT: Record<Effort, { word: string; means: string; key: ChartPar
   quick: { word: 'Quick', means: 'an edit to a registry entry or a line: minutes a place', key: 'grey-1' },
   rework: { word: 'Rework', means: 'code moves, what it does stays: an hour or so a file', key: 'grey-2' },
   build: { word: 'Build', means: 'a new block, tool or face: a day or so each', key: 'grey-3' },
-  words: { word: 'Words', means: "needs someone's own words: waits on people", key: 'waiting' },
 }
 
 /** One line of the breakdown: a check, or a clause of the widget standard's check when its places are read. */
 export type Kind = { layer: string; label: string; what: string; n: number; of: number | null; unit: string; before: number | null; whose: string; effort: Effort; fix: string; href: string; old?: string }
 
-const evRows = (src: BriefSources, reading: string) => (src.evaluation.ok ? rowsOf(src.evaluation.data, reading) : [])
 /** Every check of the book as read, in the book's order. */
-export const bookReads = (src: BriefSources): CheckRead[] => BOOK_CHECKS.map(c => readCheck(c, evRows(src, c.reading)))
+export const bookReads = (src: BriefSources): CheckRead[] => BOOK_CHECKS.map(c => readCheck(c, checkRows(src, c.reading)))
 const LAYER_NAME = new Map(BOOK_LAYERS.map(l => [l.id, l.name]))
 
 /** Whose the places are, most first: a line or owner and its count. */
@@ -114,6 +112,7 @@ export function kindsOf(reads: CheckRead[], src: BriefSources): Kind[] {
       }
       return [{ ...base, label: c.short, what: c.rule!, whose: 'by line on Standard alignment', href: '#brief?b=sdk-alignment' }]
     }
+    if (c.from === 'map') return [{ ...base, label: c.short, what: c.rule!, whose: r.n ? 'the map names them' : '' }]
     if (c.question === 'connected') {
       const g = gapsByLine({ reading: c.reading, short: c.short, what: c.unit, wired: c.wired!, gap: c.gap!, by: c.by ?? null, fix: c.fix }, placesOf(src, c.reading))
       return [{ ...base, label: `${c.short} ${c.gap}`, what: `${c.unit} ${c.gap}`, whose: !r.n ? '' : g.by.length ? byLineText(g.by, 3) : g.why.startsWith('places not read') ? 'places not recorded yet' : g.why }]
@@ -172,7 +171,7 @@ function gapTable(kinds: Kind[], notRead: CheckRead[], due: string): CardTable {
   }
 }
 
-/** The page under the card: every line, most first, then the four layers. */
+/** The page under the card: every line, most first, then the five layers. */
 function breakdownRows(kinds: Kind[]): Cell[][] {
   return [...kinds].sort((a, b) => b.n - a.n).map(k => [
     { text: `${k.layer} · ${k.label}`, href: k.href, sub: k.what },
@@ -223,7 +222,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
     side: [businessText(gap)],
     table: gapTable(kinds, notRead, due),
   }
-  const layerHead: Cell[] = [{ text: 'The four layers · Connected · Standard · Used (each opens its layer)', head: true, span: 5 }]
+  const layerHead: Cell[] = [{ text: 'The five layers · Connected · Standard · Used (each opens its layer)', head: true, span: 5 }]
   const layerRowsOf: Cell[][] = ls.map(l => [
     { text: l.layer.layer, href: href(l.layer.id), sub: l.layer.asks },
     gridCellOf(wiredCell(l), href(l.layer.id)),
@@ -294,7 +293,7 @@ function layerRows(l: LayerRead, src: BriefSources, days: number, now: number): 
   return [
     head(`${q(0)}${l.layer.key === 'reads' && ROUTES_NO_BLOCK.length ? ` · ${ROUTES_NO_BLOCK.length} GET routes exempt, each with why` : ''}`), ...l.wired.map(g => wiredRow(g, src, ladder.get(g.check.reading)!)),
     head(q(1)), ...rules,
-    head(`${q(2)} (last ${days} days)`), ...used,
+    ...(l.layer.noUse ? [] : [head(`${q(2)} (last ${days} days)`), ...used]),
   ]
 }
 
@@ -311,8 +310,8 @@ function layerLadders(layer: GridLayer, src: BriefSources, now: number): { q: nu
   const rows = (r: string) => (ev ? rowsOf(ev, r) : [])
   const rules = SDK_RULE_LIST.filter(r => r.layer === layer.key && r.reading).map(r => r.reading!)
   return [
-    ...layer.wired.map(c => ({ q: 0, l: ladderOf(c.reading, rows(c.reading), src, now) })),
-    ...rules.map(r => ({ q: 1, l: ladderOf(r, rows(r), src, now) })),
+    ...layer.wired.map(c => ({ q: 0, l: ladderOf(c.reading, checkRows(src, c.reading), src, now) })),
+    ...rules.map(r => ({ q: 1, l: ladderOf(r, checkRows(src, r), src, now) })),
     ...layer.used.map(u => ({ q: 2, l: ladderOf(u.reading, u.from === 'map' ? mapRows(u.reading, src) : rows(u.reading), src, now) })),
   ]
 }
@@ -322,6 +321,29 @@ const shortName = (r: string) => r.replace(/^law_scan_ui_/, '')
 
 /** The card's table: each Connected probe a row (the layer's own question), then Standard and Used a row each with
  *  their probes counted step by step; every probe a row on the layer's page. A question with no probe is a row too. */
+/** A layer scored by what it asks (its checks' parts) in place of its probes: how many keep it, the share, what is off
+ *  check by check, how to fix the worst; the worst part first. */
+function scoreTable(reads: CheckRead[]): CardTable {
+  const share = (t: Total) => (t.of ? t.keep / t.of : 2)
+  const parts = [...new Set(reads.flatMap(r => r.check.part ?? []))].map(part => {
+    const mine = reads.filter(r => r.check.part === part)
+    return { part, mine, t: totalOf(mine) }
+  }).sort((a, b) => share(a.t) - share(b.t))
+  return { columns: ['What', 'Keep it', 'Share', 'What is off', 'How to fix'], layout: 'breakdown', rows: parts.map(({ part, mine, t }) => {
+    const off = mine.filter(r => r.n).sort((a, b) => b.n! - a.n!)
+    const missing = mine.filter(r => r.n == null)
+    const said = [...off.map(r => `${r.check.gap ?? r.check.short} ${r.n}`), ...(missing.length ? [`${missing.length} not measured`] : [])].join(' · ')
+    const worst = off[0] ?? missing[0]
+    return { id: part, cells: [
+      { text: part, title: mine.map(r => r.check.rule ?? `${r.check.unit} ${r.check.wired}`).join('; ') },
+      { text: t.in ? `${t.keep} of ${t.of}` : 'not measured', muted: !t.in, title: mine.map(r => `${r.check.short}: ${r.n == null ? r.why : `${r.n} off${r.of == null ? '' : ` of ${r.of} ${r.check.unit}`}`}`).join('; ') },
+      t.in ? { text: shareText(t), mark: t.off ? 'idle' as const : 'done' as const } : { text: '–', muted: true },
+      { text: said || 'none', title: said, ...(worst ? { href: placesHref(worst.check.reading) } : {}) },
+      { text: worst?.check.fix ?? '', muted: true, title: off.map(r => r.check.fix).join('; ') },
+    ] }
+  }) }
+}
+
 function ladderTable(ls: { q: number; l: Ladder }[]): CardTable {
   const rows: CardTable['rows'] = []
   const of = (n: number, all: number) => ({ text: `${n} of ${all}`, mark: (n === all ? 'done' : 'idle') as 'done' | 'idle' })
@@ -355,11 +377,11 @@ function ladderTable(ls: { q: number; l: Ladder }[]): CardTable {
 function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: number): Block {
   const { id } = layer
   const title = NAME.get(id) ?? id
-  // A layer card is a row of the SDK card opened up: it says which of the four it is and links back up, so a summary
-  // that lays every card side by side still reads as one SDK and its four layers.
+  // A layer card is a row of the SDK card opened up: it says which of the five it is and links back up, so a summary
+  // that lays every card side by side still reads as one SDK and its five layers.
   const nth = GRID.findIndex(l => l.id === id) + 1
   const base = { id, name: title, scope: `SDK layer ${nth} of ${GRID.length} · ${layer.has}`, every: '60 s', href: href(id), source: 'system' as const, size: 'hero' as const, at: new Date(now).toISOString(),
-    link: { text: 'SDK ›', href: href('sdk-conclusion'), title: 'the SDK card: this layer is one of its four rows' } }
+    link: { text: 'SDK ›', href: href('sdk-conclusion'), title: 'the SDK card: this layer is one of its five rows' } }
   // Probe first, then what it measured: whether there is a probe and whether it has measured are two questions.
   // Each probe in order (Owner 12-08): it exists (Has), it is right (Right), then what it measured (Now, Gap, Whose).
   const columns = ['Check', 'Probe', 'Has', 'Right', 'Now', 'Gap', 'Whose']
@@ -375,7 +397,7 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
   const known = l.wired.filter(g => g.gaps != null)
   const gapped = known.filter(g => g.gaps! > 0)
   // The layer's row of the book: its Connected and its Standard checks, summed as the SDK card sums them (totalOf), so
-  // the four layer cards add up to the SDK card (Owner 12-08 evening).
+  // the five layer cards add up to the SDK card (Owner 12-08 evening).
   const reads = bookReads(src).filter(r => r.check.layer === layer.key)
   const row = totalOf(reads)
   const conn = totalOf(reads.filter(r => r.check.question === 'connected'))
@@ -406,8 +428,8 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
     state: unright.length || gapped.length || drifting(l) ? 'watch' : known.length ? 'clear' : 'watch',
     exceptions: [],
     chart,
-    table: ladderTable(ladders),
-    // Half a row each (Owner 12-08 evening): the four layers read two by two under the SDK card, not one a row.
+    table: reads.some(r => r.check.part) ? scoreTable(reads) : ladderTable(ladders),
+    // Half a row each (Owner 12-08 evening): the layers read two by two under the SDK card, not one a row.
     family: 'L',
     // The bar sits by the number, so the table below keeps every row.
     keyFirst: true,

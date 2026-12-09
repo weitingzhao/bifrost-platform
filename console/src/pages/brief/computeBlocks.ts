@@ -14,7 +14,7 @@ import type { TelemetryMetricResult, TelemetryOverviewResponse } from '@/api/clu
 // Relative, not '@/': get_brief loads the brief modules through tsx in the MCP server, where the alias does not resolve
 // (mcp/platform/src/briefTool.test.ts).
 import { formatReading } from '../shell/infrastructure/computeReadingsModel'
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
 import { interfaceLine } from './capabilityBlocks'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
@@ -40,8 +40,6 @@ export function computeReadingsOf(body: unknown): TelemetryOverviewResponse {
 
 /** The pain line that is information only (the reading's note): it is listed, not counted in the main number. */
 const INFO_ONLY = /GuestLoad/
-
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 
 /** One reading as the block uses it: its points, or why it has none to give. */
 type Got = { m: TelemetryMetricResult; points: TelemetryMetricResult['points'] } | { m?: TelemetryMetricResult; reason: string; kind: ReadMiss }
@@ -122,7 +120,7 @@ export function computeBlock(id: ComputeBlockId, spec: BriefSpec, src: BriefSour
   ]
   const count = (g: Extract<Got, { points: unknown }>) => String(Math.round(sum(g)))
   const block: Block = {
-    id, title: NAME.get(id) ?? id, columns: ['Reading', 'Value', 'Target'],
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['Reading', 'Value', 'Target'],
     source: `compute readings (GET ${computeReadingsPath()}); each row names its reading id`,
     rows: [
       row('Pain lines crossed now', c.pain, 'compute_pain_lines_now', () => (c.firing.length || c.info.length ? [...c.firing, ...c.info.map(x => `${x} (info)`)].join(', ') : '0'), '0'),
@@ -145,7 +143,7 @@ function computeCard(id: ComputeBlockId, c: Conclusion, all: BriefSources, now: 
   const src = all.computeReadings
   const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
   const page = `#brief?preset=compute&line=${COMPUTE_LINE}`
-  const base = { id, name: NAME.get(id) ?? id, scope: COMPUTE_LINE, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'hero' as const }
+  const base = { id, name: BLOCK_NAME.get(id) ?? id, scope: COMPUTE_LINE, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'hero' as const }
   if (!has(c.pain)) return { ...base, main: { value: '–', unit: '' }, say: `${missOf(c.pain)}: ${reasonOf(c.pain)}`, state: 'unmeasured', exceptions: [], side: [interfaceLine(all.capabilities, COMPUTE_LINE)], notMeasured: [reasonOf(c.pain)] }
   const part = (label: string, g: Got, rid: string, value: (g: Extract<Got, { points: unknown }>) => number, bad: (n: number) => boolean, title?: (g: Extract<Got, { points: unknown }>) => string): ChartPart =>
     has(g)
@@ -302,17 +300,17 @@ function detailBlock(id: DetailId, src: Read<TelemetryOverviewResponse> | undefi
   const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
   const d = DETAIL[id], wide = WIDE[id]
   const source = `compute readings (GET ${computeReadingsPath()}); each column and row names its reading id`
-  const base = { id, name: NAME.get(id) ?? id, scope: COMPUTE_LINE, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'm' as const }
+  const base = { id, name: BLOCK_NAME.get(id) ?? id, scope: COMPUTE_LINE, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'm' as const }
   const all = got(src, d.cols[0]?.id ?? wide[0]!.id)
   if (!src || !src.ok) {
     const kind = 'kind' in all ? all.kind : 'read-failed'
     const why = reasonOf(all)
-    return { id, title: NAME.get(id) ?? id, columns: ['Reading', 'Value'], rows: [], empty: `${READ_MISS_TEXT[kind]}: ${why}`, source,
+    return { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Reading', 'Value'], rows: [], empty: `${READ_MISS_TEXT[kind]}: ${why}`, source,
       card: { ...base, main: { value: '–', unit: '' }, say: `${READ_MISS_TEXT[kind]}: ${why}`, state: 'unmeasured', exceptions: [], notMeasured: [why] } }
   }
   const { rows, wideRows, over, missing, unread } = judge(id, src)
   const block: Block = {
-    id, title: NAME.get(id) ?? id,
+    id, title: BLOCK_NAME.get(id) ?? id,
     columns: d.cols.length ? [d.perDisk ? 'Node, disk' : 'Node', ...d.cols.map(c => c.head)] : ['Reading', 'Value', 'Target'],
     rows: d.cols.length ? [...rows, ...wideRows.map(r => [r[0]!, r[1]!, ...d.cols.slice(1).map(() => muted(''))])] : wideRows,
     ...(rows.length === 0 && d.cols.length && wideRows.length === 0 ? { empty: 'no node in these readings' } : {}),

@@ -15,16 +15,13 @@
  * Made by scripts/ui-blocks/new_block.py --shape object.
  */
 
-import { defineBlocks, UI_BLOCKS } from './blockRegistry'
-import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, muted, plainReason } from './briefCells'
-import type { BriefSpec } from './briefSpec'
-import type { CardSummary } from './cards/cardTypes'
-import { blockModule, noReadings } from './blockModule'
+import { defineBlocks } from './blockRegistry'
+import { type Cell, muted } from './briefCells'
 import { blockSource } from './blockSource'
-import { CT_DAY, clip } from './briefKit'
+import { CT_DAY, clip, isObj } from './briefKit'
+import { type CardFace, type Face, answerObject, sourceBlock } from './sourceBlock'
 
 export const APPROVALS_WALL_CARDS_BLOCKS = defineBlocks('approvals-wall-cards')
-export type ApprovalsWallCardsId = (typeof APPROVALS_WALL_CARDS_BLOCKS)[number]
 
 /** One card a wall made (approvalreadings.Block); seat "" is not measured. */
 export type WallCard = { card: number; seat: string; at: string; status: string; decided_by?: string; scope?: string }
@@ -33,16 +30,13 @@ export type Wall = { wall: string; action: string; tier: string; count: number; 
 /** The reading (approvalreadings.BlocksReading). */
 export type ApprovalsWallCardsAnswer = { definition_version: string; from: string; to: string; total: number; walls: Wall[]; seat_unmeasured: number }
 
-const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
 const isWall = (v: unknown): v is Wall =>
   isObj(v) && typeof v.wall === 'string' && typeof v.tier === 'string' && typeof v.count === 'number' && isObj(v.by_seat) && Array.isArray(v.blocks)
   && v.blocks.every(b => isObj(b) && typeof b.card === 'number' && typeof b.status === 'string')
 
 /** The answer checked: the reading, or it throws, so a failed read is a reason, never an empty block. */
 export function approvalsWallCardsOf(body: unknown): ApprovalsWallCardsAnswer {
-  if (!isObj(body)) throw new Error('Walls that made cards: unexpected answer: not one object')
-  // A route that answers 200 but says it could not look carries error: a reason, not a measurement (LAW-8).
-  if (typeof body.error === 'string' && body.error) throw new Error(body.error)
+  answerObject(body, 'Walls that made cards')
   if (typeof body.from !== 'string' || typeof body.to !== 'string' || typeof body.total !== 'number' || !Array.isArray(body.walls) || typeof body.seat_unmeasured !== 'number') {
     throw new Error('Walls that made cards: unexpected answer: no from, to, total, walls or seat_unmeasured')
   }
@@ -56,8 +50,6 @@ export const APPROVALS_WALL_CARDS_SOURCE = blockSource<ApprovalsWallCardsAnswer>
   parse: approvalsWallCardsOf, page: { staleTime: 60_000, retry: false },
 })
 
-const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
-const HREF = '#brief?b=approvals-wall-cards'
 /** Cards shown in a wall's row, newest first; the rest are said as +N. */
 const CARDS_SHOWN = 4
 /** Walls in the card's chart, the most first (the route's order). */
@@ -81,23 +73,11 @@ const cardsCell = (w: Wall): Cell => {
 }
 
 /** The full form (XL, as=page, as=text): one row per wall, the most cards first (the route's order). */
-function table(id: ApprovalsWallCardsId, src: BriefSources): Block {
-  const r = APPROVALS_WALL_CARDS_SOURCE.of(src)
-  const base = {
-    id, title: NAME.get(id) ?? id, columns: ['Wall', 'Tier', 'Cards', 'By seat', 'Newest cards'],
-    cols: [{ width: '26%', wrap: 'word' as const }, undefined, undefined, { role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'word' as const }],
-    source: `/api/v1/readings/wall-blocks (engine agents · wall-blocks): the event ledger's approval_seen, the last 30 days`,
-    rules: ['A wall is one tier of one platform action (action.<id>, or action.<id>.<tier> where its parameters raise it); every card is one time a wall stopped an action. Counted by the route.'],
-  }
-  if (!r.ok) {
-    const { text, raw } = plainReason(r.reason)
-    return { ...base, rows: [], empty: `walls that made cards not read: ${text}`, ...(raw ? { details: [raw] } : {}) }
-  }
-  const a = r.data
+function table(answer: ApprovalsWallCardsAnswer): Face {
+  const a = answer
   const notes = [`Window ${windowText(a)}, dates in Chicago, ending when it was read; definition ${a.definition_version}.`, ...(a.seat_unmeasured > 0 ? [`${a.seat_unmeasured} card${a.seat_unmeasured === 1 ? '' : 's'} with the seat unmeasured: no requester on the record, or a requester no seat sits as.`] : [])]
-  if (a.walls.length === 0) return { ...base, rows: [], empty: `No wall made a card in ${windowText(a)}.`, notes }
+  if (a.walls.length === 0) return { rows: [], empty: `No wall made a card in ${windowText(a)}.`, notes }
   return {
-    ...base,
     notes,
     rows: a.walls.map(w => [{ text: w.wall, title: w.action }, { text: w.tier }, { text: String(w.count) }, seatsCell(w), cardsCell(w)]),
   }
@@ -105,21 +85,14 @@ function table(id: ApprovalsWallCardsId, src: BriefSources): Block {
 
 /** The card (S): how many cards the walls made in the window, and which wall made the most. Reported, not judged:
  *  a wall making a card is the tier doing its work, so the card is clear whenever it is read. */
-function card(id: ApprovalsWallCardsId, src: BriefSources, now: number): CardSummary {
-  const r = APPROVALS_WALL_CARDS_SOURCE.of(src)
-  const base = { id, name: NAME.get(id) ?? id, scope: 'every wall and seat · 30 d', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, exceptions: [] }
-  if (!r.ok) {
-    const { text } = plainReason(r.reason)
-    return { ...base, at: new Date(now).toISOString(), main: { value: '–', unit: 'cards' }, say: `${READ_MISS_TEXT[failKind(r.reason)]}: ${text}`, state: 'unmeasured', chart: null }
-  }
-  const a = r.data
+function card(answer: ApprovalsWallCardsAnswer): CardFace {
+  const a = answer
   const side = a.seat_unmeasured > 0 ? [`${a.seat_unmeasured} with the seat unmeasured`] : []
   if (a.walls.length === 0) {
-    return { ...base, at: a.to, main: { value: '0', unit: 'cards', aside: windowText(a) }, say: 'No wall made a card in the window.', state: 'clear', chart: null, zero: true }
+    return { at: a.to, main: { value: '0', unit: 'cards', aside: windowText(a) }, say: 'No wall made a card in the window.', state: 'clear', chart: null, zero: true }
   }
   const top = a.walls[0]!
   return {
-    ...base,
     at: a.to,
     main: { value: String(a.total), unit: `card${a.total === 1 ? '' : 's'} from ${a.walls.length} wall${a.walls.length === 1 ? '' : 's'}`, aside: windowText(a) },
     say: `Most from ${top.wall} (tier ${top.tier}): ${top.count}.`,
@@ -129,10 +102,15 @@ function card(id: ApprovalsWallCardsId, src: BriefSources, now: number): CardSum
   }
 }
 
-export function approvalsWallCardsBlock(id: ApprovalsWallCardsId, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
-  void spec
-  return { ...table(id, src), card: card(id, src, now) }
-}
-
 /** Walls that made cards (Brief spec 3b): its blocks, and the source they read. */
-export const APPROVALS_WALL_CARDS = blockModule({ ids: APPROVALS_WALL_CARDS_BLOCKS, readings: noReadings(APPROVALS_WALL_CARDS_BLOCKS), build: approvalsWallCardsBlock, card: true, sources: [APPROVALS_WALL_CARDS_SOURCE] })
+export const APPROVALS_WALL_CARDS = sourceBlock({
+  ids: APPROVALS_WALL_CARDS_BLOCKS, source: APPROVALS_WALL_CARDS_SOURCE, scope: 'every wall and seat · 30 d', unit: 'cards',
+  frame: {
+    columns: ['Wall', 'Tier', 'Cards', 'By seat', 'Newest cards'],
+    cols: [{ width: '26%', wrap: 'word' as const }, undefined, undefined, { role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'word' as const }],
+    source: `/api/v1/readings/wall-blocks (engine agents · wall-blocks): the event ledger's approval_seen, the last 30 days`,
+    rules: ['A wall is one tier of one platform action (action.<id>, or action.<id>.<tier> where its parameters raise it); every card is one time a wall stopped an action. Counted by the route.'],
+  },
+  table, card,
+})
+export const approvalsWallCardsBlock = APPROVALS_WALL_CARDS.build
