@@ -213,7 +213,7 @@ export function rhythmWorse(m: RhythmModel): string[] {
   return out
 }
 
-const BASE_RHYTHM = { id: 'ci-rhythm' as const, title: 'Release rhythm', columns: ['Repo', 'STG releases', 'PROD releases', 'To PROD (n)', 'Commit main→PROD p50', 'Not on PROD yet'] }
+const BASE_RHYTHM = { id: 'ci-rhythm' as const, title: 'Release rhythm', columns: ['Repo', 'STG releases', 'PROD releases', 'To PROD (n)', 'Commit main→PROD p50', 'Not on PROD, to yesterday'] }
 
 /** Why a block has no lineage to count: never read, or the read's reason in plain words. */
 function unread(read: Read<LineageResponse> | undefined): { empty: string; details?: string[] } | null {
@@ -235,7 +235,7 @@ export function ciRhythmBlock(read: Read<LineageResponse> | undefined, spec: Pic
     `By day (CT, STG/PROD): ${m.byDay.map(d => `${d.label} ${d.stg}/${d.prod}`).join(', ')}.`,
     'Releases: per repository, the release runs that deployed (deploys true) a main commit of it the run before had not; the total counts every distinct release run once.',
     'Commit main→PROD p50: per repository, per commit, from a commit\'s time on main to the first PROD release built from it or a newer main commit. A commit\'s time is its commit time on main; bifrost-land rebases, so it is about when it landed.',
-    'Not on PROD yet: commits of the window no PROD release carried by the time of the read; – for a repository with no PROD release recorded (it reaches PROD by an infra pin or Argo), left out of the total.',
+    'Not on PROD, to yesterday: commits of the window (it ends at today 00:00 CT) no PROD release carried by the time of the read; today\'s are in Stuck in delivery; – for a repository with no PROD release recorded (it reaches PROD by an infra pin or Argo), left out of the total.',
     ...(m.beforeMeasured ? ['Before: the window before, the same length, beside each count.'] : [`Window before: not measured; ${spec.days} days × 2 is past the lineage read's ${LINEAGE_MAX_DAYS} days.`]),
     ...(spec.days > LINEAGE_MAX_DAYS ? [`The window is cut to the lineage read's ${LINEAGE_MAX_DAYS} days.`] : []),
     ...(m.quiet.length ? [`No release or main commit in the window: ${m.quiet.join(', ')}.`] : []),
