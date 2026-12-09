@@ -181,4 +181,17 @@ describe('audit page: the menu', () => {
     expect(html).toContain('Verified')
     expect(html).toContain('owed ›')
   })
+  // 2026-12-09 13:15 CT (12-audit m_01M9E3WKY9): get_brief b=audit-unasked,audit-desk,audit-refused printed one table
+  // three times; each of the three draws its own.
+  it('draws its own table for never asked, the desk and the refusals', () => {
+    const tasks = { ok: true, data: { tasks: [{ state: 'queued', at: '2026-12-06T10:00:00Z', summary: 'check the thing' }, { state: 'done', at: '2026-12-05T10:00:00Z', summary: 'old' }] } } as never
+    const ev = { ok: true, data: { readings: [{ name: 'guard_blocks', value: 4, labels: {} }, { name: 'wall_blocks', value: 3, labels: { wall: 'w1' } }] } } as never
+    const mk = (id: Parameters<typeof auditBlock>[0]) => auditBlock(id, parseBriefHash(`#brief?b=${id}`), src({ auditTasks: tasks, evaluation: ev }), now)
+    const un = mk('audit-unasked'), desk = mk('audit-desk'), ref = mk('audit-refused')
+    expect(un.columns).toEqual(['Item', 'Line'])
+    expect(desk.columns).toEqual(['Task', 'State', 'Since'])
+    expect(desk.rows).toHaveLength(1)
+    expect(ref.columns[0]).toBe('Kind')
+    expect(new Set([un, desk, ref].map(b => JSON.stringify(b.columns))).size).toBe(3)
+  })
 })

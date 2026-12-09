@@ -204,6 +204,30 @@ export function auditBlock(id: AuditBlockId, spec: BriefSpec, src: BriefSources,
     const late = sorted(overdueRows(v), 'due').map((r): Cell[] => [{ text: r.title ? `${r.id} ${clip(r.title, 70)}` : r.id }, { text: r.line }, r.what ? { text: r.what } : muted('–', 'not served'), r.at ? { text: day(r.at) } : muted('–', 'no date served')])
     return { ...base, columns: ['Item', 'Line', 'Waits for / missing', 'Due'], rows: late, ...(v.reason || late.length ? {} : { empty: 'none past due' }), notes: [`outside the count: ${v.unasked.length} on PROD nobody asked to check`, ...v.missing], card: overdueCard(spec, v, now) }
   }
+  // Each of these three draws its own table: the shared one above (every part of every line) is the verify page's, and
+  // the three read apart from it (12-09 13:15 CT, 12-audit m_01M9E3WKY9: get_brief b=audit-unasked,audit-desk,audit-refused
+  // printed one table three times).
+  if (id === 'audit-unasked') {
+    const rows = [...v.unasked].sort((a, b) => lineOfId(a).localeCompare(lineOfId(b)) || a.localeCompare(b)).map((x): Cell[] => [{ text: x }, { text: lineOfId(x) }])
+    return { ...base, columns: ['Item', 'Line'], rows, ...(v.reason || rows.length ? {} : { empty: 'none: every item on PROD was asked to be checked or is measured' }), card: unaskedCard(spec, v, now) }
+  }
+  if (id === 'audit-desk') {
+    const t = src.auditTasks
+    const open = t?.ok ? t.data.tasks.filter(x => OPEN.has(x.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : []
+    return { ...base, columns: ['Task', 'State', 'Since'], rows: open.map((x): Cell[] => [{ text: clip(x.summary, 90) }, { text: x.state }, { text: day(x.at) }]),
+      source: `the tasks to roster:${AUDIT_SEAT} (GET /api/v1/agentrt/tasks), queued, claimed or read`,
+      ...(t?.ok ? (open.length ? {} : { empty: 'nothing waits on the audit' }) : { empty: t ? `tasks not read: ${t.reason}` : 'tasks not read' }), notes: [], card: deskCard(spec, t, now) }
+  }
+  if (id === 'audit-refused') {
+    const ev = src.evaluation
+    const sum = (n: string) => { const rs = ev.ok ? rowsOf(ev.data, n).filter(r => r.value != null) : []; return rs.length ? rs.reduce((a, r) => a + (r.value ?? 0), 0) : null }
+    const count = (n: number | null): Cell => (n == null ? muted('–', 'not measured') : { text: String(n) })
+    const walls = ev.ok ? rowsOf(ev.data, 'wall_blocks').filter(r => r.value != null && r.labels?.wall).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)) : []
+    const rows: Cell[][] = ev.ok ? [[{ text: 'hooks' }, { text: 'all' }, count(sum('guard_blocks'))], [{ text: 'walls' }, { text: 'all' }, count(sum('wall_blocks'))],
+      ...walls.map((r): Cell[] => [{ text: 'walls' }, { text: String(r.labels!.wall) }, { text: String(r.value) }])] : []
+    return { ...base, columns: ['Kind', 'Which', `Refused, ${spec.days} d`], rows, source: 'guard_blocks and wall_blocks (GET /api/v1/readings/evaluation); which refusals were right: not measured',
+      ...(ev.ok ? {} : { empty: `readings not read: ${ev.reason}` }), notes: [], card: refusedCard(spec, src, now) }
+  }
   const card = id === 'audit-conclusion' ? withInterface(conclusionCard(spec, v, now), src)
     : id === 'audit-verdicts' ? verdictsCard(spec, v, now)
     : id === 'audit-unasked' ? unaskedCard(spec, v, now)
