@@ -12,12 +12,16 @@ import (
 // window just before it, of the same length. Prev is that window's value,
 // Delta the change; both are null when either side has no value or the two
 // were computed by different definition versions (PrevNote says which).
+// PrevLabels are the earlier window's labels where they differ: a reading
+// paired by its name alone carries its breakdown there (guard_blocks by_rule).
 type Compared struct {
 	Reading
 	Prev       *float64 `json:"prev"`
 	PrevStatus string   `json:"prev_status"`
 	Delta      *float64 `json:"delta"`
 	PrevNote   string   `json:"prev_note,omitempty"`
+
+	PrevLabels map[string]string `json:"prev_labels,omitempty"`
 }
 
 // readingKey names a reading by its name and sorted labels.
@@ -69,6 +73,9 @@ func Compare(cur, prev []Reading) []Compared {
 		if ok {
 			c.PrevStatus = p.Status
 			c.Prev = p.Value
+			if readingKey(p) != readingKey(r) {
+				c.PrevLabels = p.Labels
+			}
 			switch {
 			case p.Definition.Version != r.Definition.Version:
 				c.PrevNote = "definition version " + p.Definition.Version + " then, " + r.Definition.Version + " now: not compared"

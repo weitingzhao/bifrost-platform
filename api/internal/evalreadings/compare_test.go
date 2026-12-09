@@ -56,6 +56,13 @@ func TestCompare(t *testing.T) {
 	if c := got["owner_actions|approvals_decided=44"]; c.Delta == nil || *c.Delta != 4 {
 		t.Errorf("a one-row reading pairs whatever its labels: %+v", c)
 	}
+	// 2026-12-09, m_01M9E9ZVMV: the station page compares guard_blocks rule by rule.
+	if c := got["owner_actions|approvals_decided=44"]; c.PrevLabels["approvals_decided"] != "40" {
+		t.Errorf("the earlier window's breakdown: %+v", c)
+	}
+	if c := got["ci_failures|failed_task=test-api|pipeline=p"]; c.PrevLabels != nil {
+		t.Errorf("the same labels are not said twice: %+v", c)
+	}
 }
 
 // Origin: 2026-12-01, compare=1 answers the window before beside the window.
