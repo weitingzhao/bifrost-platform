@@ -567,7 +567,8 @@ describe('pm-view: state tags, one case each', () => {
   it('keeps a long wait sentence out of the state, whole in the title', () => {
     const long = 'UI 参谋长（thread:local_716b8924）：交付卡、审计页、Earlier 下拉上 PROD 后重新评一遍，12-08 CT 前'
     const x = cellOf({ status: 'boundary', waiting_on: long })
-    expect(x.text).toBe('not started')
+    // Mockup v4 (8-4-cadence/I1): the wait's head only, cut at its first separator; the whole sentence on hover.
+    expect(x.text).toBe('not started · waits on UI 参谋长')
     expect(x.title).toContain('12-08 CT 前')
   })
   // PROD 12-06 15:30 CT, R2 I18 (I7 check): the state never shows a thread id.
@@ -577,6 +578,22 @@ describe('pm-view: state tags, one case each', () => {
   })
   it('waits on in warning', () => expect(cellOf({ delivery: { delivered: false, why: 'not delivered yet: 8-3-metrics/I9' } }).chip).toEqual({ role: 'warning', word: 'waits on' }))
   it('not started in neutral', () => expect(cellOf({}).chip).toEqual({ role: 'neutral', word: 'not started' }))
+  // Mockup v4 (8-4-cadence/I1): "not started · waits on ui-design", in neutral, grouped under Waiting on others.
+  it('not started names whom it waits on, and sits with the waiting', () => {
+    const l = base(served(false))
+    setItem(l, 'I12', { status: 'boundary', waiting_on: 'ui-design（12-09 PROD 批次上线并交三宽截图）' })
+    const t = byId(cards(l), 'plan-conclusion').table!
+    const cell = t.rows.find(r => r.id === 'i-I12')!.cells[2]
+    expect(cell.text).toBe('not started · waits on ui-design')
+    expect(cell.chip).toEqual({ role: 'neutral', word: 'not started' })
+    const heads = t.rows.filter(r => r.group).map(r => r.group!.text)
+    const at = t.rows.findIndex(r => r.id === 'i-I12')
+    const groupAbove = [...t.rows.slice(0, at)].reverse().find(r => r.group)!
+    expect(heads).toContain(groupAbove.group!.text)
+    expect(groupAbove.id).toContain('waiting')
+  })
+  // Negative control: no wait written, no "waits on".
+  it('not started with no wait says no one', () => expect(cellOf({}).text).toBe('not started'))
   // Negative control: a state none of the tags names gets none.
   it('no tag for k of n commits live', () => expect(cellOf({ delivery: { delivered: false, why: '1 of 3 commits live' } }).chip).toBeUndefined())
 })
@@ -813,8 +830,9 @@ describe('pm-view: Delivered under due and who', () => {
     expect(groupsOf('who')).toEqual(['8-3-metrics', `${L} · not waiting`])
   })
   // Board (BOARD_RULES 2): urgency groups by state too, never one flat list.
+  // I12 is not started but its line wrote a wait: it sits with the waiting (mockup v4, 8-4-cadence/I1).
   it('groups by state under urgency', () => {
-    expect(groupsOf('urgency')[0]).toBe('Not started · 4')
+    expect(groupsOf('urgency')).toEqual(['Waiting on others · 1', 'Not started · 3'])
   })
 })
 
@@ -858,6 +876,17 @@ describe('pm-view: done apart from going on', () => {
     // Board: rounds are picked without a goal (goals have their own block), so the pill names no goal.
     expect(html).toContain('href="#brief?preset=plan&amp;line=10-cockpit&amp;round=R1"')
     expect(html).toMatch(/aria-label="Round">.*<\/summary>.*R2 now/)
+  })
+  // Mockup v4 (8-4-cadence/I1): the picked round's id and title in words beside the pills, not on hover only.
+  it('writes the picked round\'s title beside the pills', () => {
+    const l = base(served())
+    const html = scopeHtml(l, '#brief?preset=plan&line=10-cockpit')
+    const r2 = l.rounds!.find(r => r.id.endsWith('/R2'))!
+    expect(html).toContain(`data-testid="plan-round-title"`)
+    expect(html).toContain(`R2 · ${r2.title}`)
+    // Picking the past round names that one instead.
+    const r1 = l.rounds!.find(r => r.id.endsWith('/R1'))!
+    expect(scopeHtml(l, '#brief?preset=plan&line=10-cockpit&round=R1')).toContain(`R1 · ${r1.title}`)
   })
   it('marks Earlier when the picked round is inside it', () => {
     expect(scopeHtml(base(served()), '#brief?preset=plan&line=10-cockpit&goal=G2&round=R1')).toContain('aria-current="page">R1 · Earlier (1) ▾</summary>')

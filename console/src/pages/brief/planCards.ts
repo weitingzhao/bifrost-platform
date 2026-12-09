@@ -439,7 +439,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     })() : [...going].sort(cmp[order]).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) }))
     // By urgency (the default), the board's groups (BOARD_RULES): in progress, waiting on others, not started (the queue),
     // and on PROD folded; each in its state colour, three rows shown, the rest under +N more.
-    const stageOf = (r: Row): 'doing' | 'waiting' | 'todo' => (r.d.text.startsWith('waits on') ? 'waiting' : r.d.rank >= 2 ? 'doing' : 'todo')
+    const stageOf = (r: Row): 'doing' | 'waiting' | 'todo' => (r.d.text.startsWith('waits on') || r.d.text.includes(' · waits on ') ? 'waiting' : r.d.rank >= 2 ? 'doing' : 'todo')
     const boardGroups: BoardGroup[] = [
       { id: 'doing', label: 'In progress', mark: 'doing', rows: going.filter(r => stageOf(r) === 'doing').sort(cmp.urgency).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) })) },
       { id: 'waiting', label: 'Waiting on others', mark: 'waiting', rows: going.filter(r => stageOf(r) === 'waiting').sort(cmp.urgency).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) })) },

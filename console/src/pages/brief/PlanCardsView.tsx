@@ -20,6 +20,10 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
   // reads them; the page judges none itself.
   const roundOf = (c: (typeof rounds)[number]) => ({ id: c.when === 'next' ? 'next' : c.id, current: v.rounds?.picked === c.id || (c.when === 'next' && v.rounds?.picked === 'next') })
   const roundsDone = rounds.filter(c => c.when === 'past')
+  // The picked round's title in words beside its pill (mockup v4, 8-4-cadence/I1: "R6 · 先提效…"); before this it showed
+  // on hover only. The ledger's title as served, cut at 60 characters, whole on hover.
+  const picked = rounds.find(c => roundOf(c).current)
+  const head = picked?.title?.trim() ? `${picked.when === 'next' ? 'Next' : picked.id} · ${picked.title.trim()}` : null
   return (
     <span className="plan-cards-scope">
       {rounds.length ? (
@@ -31,6 +35,7 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
           })}
         </nav>
       ) : null}
+      {head ? <span className="plan-cards-pills-l" data-testid="plan-round-title" title={head}>{head.length > 60 ? `${head.slice(0, 59)}…` : head}</span> : null}
       {/* One order for the whole page (impl-brief §3): every block that lists items follows it; the fixed ones say so. */}
       <nav className="plan-cards-pills" aria-label="Order" data-testid="plan-order">
         <span className="plan-cards-pills-l">Order</span>

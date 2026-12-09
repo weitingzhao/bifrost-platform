@@ -45,8 +45,12 @@ export function deliveryStateOf(f: Pick<MovingFacts, 'delivery' | 'measuredBy' |
   const on = /^not delivered yet: (.+)$/.exec(why)
   if (on) return { delivered: false, text: `waits on ${on[1]}`, rank: 3, title }
   if (/more to come/.test(why)) return { delivered: false, text: 'more to come', rank: 3, title }
-  if (/^no commit measures it/.test(why)) return { delivered: false, text: noCommitsWord(f.measuredBy) ?? 'no commits · nothing measures it', rank: 1, title }
-  if (/^no commit names /.test(why)) return { delivered: false, text: 'not started', rank: 1, title }
+  // No commit yet but the line wrote whom it waits on: the head of that wait after the word (mockup v4,
+  // 8-4-cadence/I1), cut at its first separator so the sentence and any thread id stay on hover (PROD 12-06 R2 I18).
+  const head = f.waitingOn ? waitHead(f.waitingOn) : ''
+  const who = head ? ` · waits on ${head.length > 24 ? `${head.slice(0, 23)}…` : head}` : ''
+  if (/^no commit measures it/.test(why)) return { delivered: false, text: `${noCommitsWord(f.measuredBy) ?? 'no commits · nothing measures it'}${who}`, rank: 1, title }
+  if (/^no commit names /.test(why)) return { delivered: false, text: `not started${who}`, rank: 1, title }
   const live = /^(\d+) of (\d+) commits live(?:: (.+))?$/.exec(why)
   if (live) return { delivered: false, text: `${live[1]} of ${live[2]} commits live${live[3] ? ` · ${live[3]}` : ''}`, rank: Number(live[1]) > 0 ? 2 : 1, title }
   return { delivered: false, text: why || 'not delivered', rank: 1, title }
