@@ -5243,7 +5243,7 @@
     {
       "id": "foundation",
       "name": "Foundation",
-      "answers": "How Foundation stands: what hurts, its walls, what it opens to others, its round and what waits on you, one card per block",
+      "answers": "How Foundation stands: what hurts, its walls, what it opens to others, its round and what waits on you, and the data lanes it keeps for Payload, one card per block",
       "url": "#brief?preset=foundation&line=0-foundation-decouple",
       "owner": "foundation",
       "line": "0-foundation-decouple",
@@ -5256,7 +5256,9 @@
         "plan-needs-you",
         "pg-backups",
         "telemetry-alerts",
-        "self-health"
+        "self-health",
+        "data-husbandry",
+        "market-data-freshness"
       ]
     }
   ]
