@@ -42,9 +42,49 @@ import { MARKET_DATA_FRESHNESS } from './marketDataFreshnessBlock'
 /*
  * The table of block modules (Brief spec 3b): the one place the framework learns which blocks there are. The ids,
  * the card blocks, the readings and the builder all come from here, and so do their types. A block added to a module
- * touches only its own file and ui-blocks.json; a new block file adds its module to this list.
+ * touches only its own file and ui-blocks.json; a new block file adds its module to this list, one a line, after its
+ * own line's last (new_block.py does), so two lines adding a block at once touch different lines.
  */
-export const MODULES = [SERVICES, CI, CI_REPORT, LINES_PLAN, LINE_PLAN, NEEDS_OWNER, LINE_ALIVE, BRIEF_USE, STATION, OWED, AUDIT, LAW, LAW_STANDARDS, LAW_MAINTENANCE, OWNER_SAID, CI_CARD, COMPUTE, MAP, CAPABILITY, MAIL, FOUNDATION, WIDGET, APPROVALS, SDK_LAYER, READ_TIMES, ALIGNMENT, SDK_RULES, AGENT_RUNNERS, BUS_PROBLEMS, MEMORY_STORE, PG_BACKUPS, APPROVALS_WAITS, APPROVALS_WALL_CARDS, NORTH_STAR, TELEMETRY_ALERTS, SELF_HEALTH, DATA_HUSBANDRY, MARKET_DATA_FRESHNESS] as const
+export const MODULES = [
+  SERVICES,
+  CI,
+  CI_REPORT,
+  LINES_PLAN,
+  LINE_PLAN,
+  NEEDS_OWNER,
+  LINE_ALIVE,
+  BRIEF_USE,
+  STATION,
+  OWED,
+  AUDIT,
+  LAW,
+  LAW_STANDARDS,
+  LAW_MAINTENANCE,
+  OWNER_SAID,
+  CI_CARD,
+  COMPUTE,
+  MAP,
+  CAPABILITY,
+  MAIL,
+  FOUNDATION,
+  WIDGET,
+  APPROVALS,
+  SDK_LAYER,
+  READ_TIMES,
+  ALIGNMENT,
+  SDK_RULES,
+  AGENT_RUNNERS,
+  BUS_PROBLEMS,
+  MEMORY_STORE,
+  PG_BACKUPS,
+  APPROVALS_WAITS,
+  APPROVALS_WALL_CARDS,
+  NORTH_STAR,
+  TELEMETRY_ALERTS,
+  SELF_HEALTH,
+  DATA_HUSBANDRY,
+  MARKET_DATA_FRESHNESS,
+] as const
 
 type Module = (typeof MODULES)[number]
 type IdsOf<M> = M extends { ids: readonly (infer I)[] } ? I : never

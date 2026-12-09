@@ -52,7 +52,7 @@ const businessText = (g: ReturnType<typeof businessGap>) => `Business domains: $
 const SOURCE = 'law_scan_ui_* readings, brief_block_reads, mcp_tool_calls, skill_calls (GET /api/v1/readings/evaluation) · the MCP tool list, the skills main declares, the block registry · places: GET /api/v1/readings/law-scan/places'
 const CONCEPT = 'A fact reaches a person or an agent through four layers: it happens (Sources), the platform opens it (Reads), a block draws it (Blocks), a summary, a tool or a skill leads to the block (Assembly). Each layer is asked the same three questions.'
 const QUESTION_NOTES = QUESTIONS.map(q => `${q.name}: ${q.asks}.`)
-const DENOMINATOR = 'Denominator: every thing is connected, a gap (listed by the line it belongs to), or exempt with a registered reason (ui-blocks.json routes_no_block), which is in no count.'
+const DENOMINATOR = 'Denominator: every thing is connected, a gap (listed by the line it belongs to), or exempt with a registered reason (ui-blocks.json routes_no_block for a route, no_summary for a block), which is in no count.'
 
 const VERDICT_TONE = { done: undefined, idle: 'down', todo: 'muted', none: 'muted' } as const
 const gridCellOf = (c: GridCell, link?: string): Cell => ({ text: c.text, title: c.title, ...(VERDICT_TONE[c.verdict] ? { tone: VERDICT_TONE[c.verdict] } : {}), ...(link ? { href: link } : {}) })

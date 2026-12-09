@@ -14,3 +14,13 @@ describe('a matrix card in the text face', () => {
     expect(cardText({ ...card, table: { ...card.table!, layout: 'list' } })).toContain('Blocks | not measured · after the daily scan | 1 of 11 drift | 51% blocks')
   })
 })
+
+// 2026-12-09, sdk-map-ui (m_01M9E0YE96): while a card's reads were out, the page drew "still reading" and the text face
+// wrote an empty number with a state, which an agent takes for a verdict.
+describe('a card still reading in the text face', () => {
+  it('says what it waits for, and no state', () => {
+    const card = { id: 'x', name: 'Division', scope: '', every: '', href: '#brief?b=x', source: 'system', size: 's', at: null, main: { value: '' }, say: '', state: 'watch', exceptions: [], chart: null, reading: ['capabilities'] } as unknown as CardSummary
+    expect(cardText(card)).toBe('Division · still reading (capabilities)')
+    expect(cardText({ ...card, reading: undefined })).toContain('watch')
+  })
+})

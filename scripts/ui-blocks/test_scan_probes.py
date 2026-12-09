@@ -93,12 +93,15 @@ class Blocks(unittest.TestCase):
     def test_layer_unset_inverted_and_out_of_order(self):
         reg = {'layers': {'ledger': {'parents': {'line': None, 'goal': 'line', 'round': 'goal'}}},
                'blocks': [{'id': 'g', 'shows': 'ledger.goal'}, {'id': 'r', 'shows': 'ledger.round', 'within': 'g'},
-                          {'id': 'up', 'shows': 'ledger.line', 'within': 'r'}, {'id': 'none'}],
-               'products': [{'id': 'plan', 'shows': 'ledger.line', 'blocks': ['r', 'g']}]}
+                          {'id': 'up', 'shows': 'ledger.line', 'within': 'r'}, {'id': 'none', 'product': 'plan'},
+                          # A block of a product of separate answers owes no layer, one that names a wrong one does.
+                          {'id': 'free', 'product': 'brief'}, {'id': 'wrong', 'product': 'brief', 'shows': 'ledger.nowhere'}],
+               'products': [{'id': 'plan', 'shows': 'ledger.line', 'blocks': ['r', 'g']}, {'id': 'brief', 'blocks': ['free', 'wrong']}]}
         with tempfile.TemporaryDirectory() as d:
             p = write(d, 'ui-blocks.json', json.dumps(reg, indent=1))
             inverted, unset, order = scan.layer_faults(reg, p)
-            self.assertEqual([r for _, _, r in unset], ['none'])
+            self.assertEqual([r for _, _, r in unset], ['none', 'wrong'])
+            self.assertEqual(scan.layered_blocks(reg), {'g', 'r', 'up', 'none', 'wrong'})
             self.assertEqual([r for _, _, r in inverted], ['up (ledger.line) within r (ledger.round)'])
             self.assertEqual(order, [])  # r sits within g, so the two are not one group
             # A round drawn above its goal in the same group is out of order; the goal first is not.

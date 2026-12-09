@@ -1,4 +1,4 @@
-# 怎么加一块积木（v2.1，2026-12-09）
+# 怎么加一块积木（v2.2，2026-12-09）
 
 每条线自己写自己的块文件（2026-12-07 起）。卡片外框和取数地址归 ui-console；登记结构、检查、文本版、脚手架和本页归
 SDK · Architecture（席位 sdk-widget-shell）。
@@ -7,7 +7,8 @@ SDK · Architecture（席位 sdk-widget-shell）。
 规范 5b–5m 是 SDK 自己的评价体系、探针和编辑器，写块不用读。尺寸和颜色的原文在 bifrost-ui `docs/VISUAL-LANGUAGE.md`。
 
 v2.0 按两个冷启动试点改（12-09，sdk-widget-shell/I17：一块读 evaluation 读数，一块读回单个对象的路由）：他们只拿文档做，
-卡在哪、猜了什么，下面逐条补上了。v2.1 补第二轮（各线照 v2.0 做块）报回来的卡点。
+卡在哪、猜了什么，下面逐条补上了。v2.1 补第二轮（各线照 v2.0 做块）报回来的卡点。v2.2：新块一生成就守全标准（必须说它在哪个 summary），登记插在自己那条线
+的最后一块后面，两条线同时加块不再撞车。
 
 ## 谁写哪里
 
@@ -56,7 +57,7 @@ v2.0 按两个冷启动试点改（12-09，sdk-widget-shell/I17：一块读 eval
 # evaluation 读数
 python3 scripts/ui-blocks/new_block.py --id <id> --line <你的席位> --owner <领域> \
   --name "<Name>" [--tab "<短名>"] --answers "<一句英文：回答什么>" --ask "<人会怎么问>" \
-  --readings <读数>,<读数> [--preset <summary>] [--dry-run]
+  --readings <读数>,<读数> --preset <summary> | --no-summary "<为什么哪页都不放>" [--said] [--dry-run]
 
 # 路由回一个列表（每行一条）
 ... --source /api/v1/<路由> --engine <group>.<name>
@@ -68,18 +69,19 @@ python3 scripts/ui-blocks/new_block.py --id <id> --line <你的席位> --owner <
 - `id`：kebab-case，至少两段，全登记唯一；前缀不查，写这块讲的东西（`pg-backups`、`compute-queue`）。
 - `--product` 默认 `brief`；只有你的线在 `products[]` 里有自己的产品，才填它。
 - `--name` 长于 14 个字符就要给 `--tab`（tab 上的短名，规范 5e），不给就拒绝。
-- `--ask` 可以重复；问法不是从 owner_said 抄的，就是 `guessed`（任务信里转述的话也算 guessed）。
+- `--preset` 和 `--no-summary` 必须给一个：块要么在一个 summary 里，要么写明为什么哪页都不放（规范 S8）。都不给就拒绝。
+- 提问是别人原话问过的加 `--said`。`--ask` 可以重复；问法不是从 owner_said 抄的，就是 `guessed`（任务信里转述的话也算 guessed）。
 
 它一次写四个文件，不改任何框架文件：
 
 | 写到哪 | 写了什么 |
 |---|---|
 | `console/ui-blocks.json` 的 `blocks[]` | 登记条目：families S、XL，`own_card`，`ask_source: guessed`，`reads`，`summary` 七格（带 TODO），有 `--tab` 就写 `tab` |
-| `console/ui-blocks.json` 的 `products[]` | 把 id 加进你的产品（默认 brief）的 `blocks`，不加就进不了目录 |
-| 同上的 `presets[]` | 给了 `--preset` 才加进那页 |
+| `console/ui-blocks.json` 的 `products[]` | 把 id 加进你的产品（默认 brief）的 `blocks`，不加就进不了目录。登记、产品名单、模块表都插在你这条线最后一块的后面 |
+| 同上的 `presets[]` | 加进 `--preset` 那页；给的是 `--no-summary` 就不加，理由写在块上 |
 | `<驼峰>Block.ts` | 块文件：源或读数表、整表、卡、模块 |
 | `__tests__/<驼峰>Block.test.ts` | 测试骨架 |
-| `blockModules.ts` | import 和 `MODULES` 里的一项（排最后，就是页面不点名时的位置） |
+| `blockModules.ts` | import 和 `MODULES` 里的一行（一个模块一行） |
 
 id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数名 readout 里没有、`--source` 不是 `/api/v1/…`、缺 `--engine`、
 名字太长没给 `--tab`，它就拒绝，**一个文件都不写**。`--engine` 不在测试认识的引擎读里时，它照写，但打一行 warning，

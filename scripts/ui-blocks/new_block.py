@@ -5,13 +5,18 @@ and the evaluation readings it reads; what the block says and how it lays them o
 
   python3 scripts/ui-blocks/new_block.py --id <product>-<thing> --line <seat> --owner <domain> \\
       --name "<Name>" [--tab "<≤14 chars>"] --answers "<one sentence>" --ask "<a question people ask>" \\
-      --readings <reading>,<reading> [--preset <summary>] [--dry-run]
+      --readings <reading>,<reading> --preset <summary> | --no-summary "<why>" [--said] [--dry-run]
 
 It writes, in the platform checkout it sits in:
   console/ui-blocks.json                          the entry, families S and XL, ask_source guessed, its reads and summary
   console/src/pages/brief/<camel>Block.ts         defineBlocks, the readings, build(), the module (card: true)
   console/src/pages/brief/__tests__/<camel>Block.test.ts  a read, a reading not measured, a failed read
-  console/src/pages/brief/blockModules.ts         the import and the module in MODULES (last: the page's order)
+  console/src/pages/brief/blockModules.ts         the import and the module in MODULES
+The entry, the module and the id in its product's list go after the line's own last one (last when the line has none),
+so two lines adding a block at the same time edit different places and land without a conflict.
+
+A made block keeps the whole widget standard (sdk-widget-shell/I40): it names a summary that shows it, or says why none
+does (--no-summary). Only its question stays guessed, until someone asks it in their own words (--said).
 
 A block that reads its line's own route instead gives --source <platform path> --engine <group>.<name> in place of
 --readings: the block file then declares that source itself (blockSource.ts, sdk-widget-shell/I36), read through the
@@ -23,7 +28,8 @@ what the route answers: list (rows, the default) or object (one status or report
 that stays unmeasured until the line picks the field that answers).
 
 It refuses, writing nothing, when the id is taken, not kebab-case, or the product, preset, domain or a reading name is
-not what the registry and the readout know, or the name is longer than a tab holds (14) and no --tab is given.
+not what the registry and the readout know, the name is longer than a tab holds (14) and no --tab is given, or neither
+--preset nor --no-summary says where the block is read.
 Exit 0 written (or would be, --dry-run), 2 refused.
 """
 from __future__ import annotations
@@ -110,7 +116,8 @@ def entry(a: argparse.Namespace, readings: list[str]) -> dict:
     tab = {'tab': a.tab} if a.tab else {}
     return {
         'id': a.id, 'product': a.product, 'kind': 'block', 'families': ['S', 'XL'],
-        'name': a.name, **tab, 'answers': a.answers, 'ask': a.ask, 'ask_source': 'guessed',
+        'name': a.name, **tab, 'answers': a.answers, 'ask': a.ask, 'ask_source': 'said' if a.said else 'guessed',
+        **({'no_summary': a.no_summary} if a.no_summary else {}),
         'url': f'#brief?b={a.id}', 'owner': a.owner, 'line': a.line, 'reads': reads,
         # The module it writes works its own card out (card: true); registryOwnCard.test holds the two together.
         'own_card': True,
@@ -502,35 +509,66 @@ describe('{a.id}', () => {{
 """
 
 
-def insert_block(text: str, e: dict) -> str:
-    """The entry as the last of blocks[], in the file's own layout (two-space indent, four inside blocks[])."""
-    end = text.index('\n  ],\n  "presets"')
+def line_last(reg: dict, line: str, product: str) -> str | None:
+    """The line's own last registered block of the product: a new one goes after it."""
+    own = [b['id'] for b in reg['blocks'] if b.get('line') == line and b.get('product') == product]
+    return own[-1] if own else None
+
+
+def insert_block(text: str, e: dict, after: str | None = None) -> str:
+    """The entry after the block after (as the last of blocks[] when none), in the file's own layout (two-space
+    indent, four inside blocks[])."""
     body = json.dumps(e, ensure_ascii=False, indent=2).replace('\n', '\n    ')
-    return text[:end] + ',\n    ' + body + text[end:]
+    blocks = text.index('\n  "blocks": [')
+    last = text.index('\n  ],\n  "presets"')
+    at = last
+    if after is not None:
+        m = re.search(r'\n    \{\n      "id": "' + re.escape(after) + r'",.*?\n    \}', text[blocks:last], re.S)
+        if m:
+            at = blocks + m.end()
+    return text[:at] + ',\n    ' + body + text[at:]
 
 
-def insert_listed(text: str, section: str, owner: str, id_: str) -> str:
-    """The id as the last of the blocks list of the entry owner of products[] or presets[]."""
+def insert_listed(text: str, section: str, owner: str, id_: str, after: str | None = None) -> str:
+    """The id in the blocks list of the entry owner of products[] or presets[]: after the id after, else last."""
     start = text.index(f'\n  "{section}"')
     m = re.compile(r'\n    \{\n      "id": "' + re.escape(owner) + r'",.*?\n      "blocks": \[(.*?)\n      \]', re.S).search(text, start)
     if not m:
         raise ValueError(f'{section} {owner}: no blocks list found')
     at = m.end(1)
+    if after is not None:
+        k = re.search(r'\n        "' + re.escape(after) + '"', m.group(1))
+        if k:
+            at = m.start(1) + k.end()
     return text[:at] + f',\n        "{id_}"' + text[at:]
 
 
-def insert_preset(text: str, preset: str, id_: str) -> str:
-    return insert_listed(text, 'presets', preset, id_)
+def module_of(brief: Path, mod_text: str, id_: str | None) -> str | None:
+    """The constant MODULES lists for the file whose defineBlocks names id_ (None when none does, or it holds several)."""
+    if id_ is None:
+        return None
+    for f in sorted(brief.glob('*.ts')):
+        if not any(re.search(r"['\"]" + re.escape(id_) + r"['\"]", call) for call in re.findall(r'defineBlocks\(([^)]*)\)', f.read_text())):
+            continue
+        m = re.search(r"^import \{ ([A-Z][A-Z0-9_]*) \} from '\./" + re.escape(f.stem) + r"'$", mod_text, re.M)
+        if m:
+            return m.group(1)
+    return None
 
 
-def insert_module(text: str, c: str, C: str) -> str:
+def insert_module(text: str, c: str, C: str, after: str | None = None) -> str:
+    """The module's import and its row of MODULES, each after the module after (the last of them when none)."""
     imports = list(re.finditer(r"^import \{[^}]*\} from '\./[A-Za-z]+'\n", text, re.M))
-    at = imports[-1].end()
+    own = [m for m in imports if after and re.search(r'\b' + after + r'\b', m.group(0))]
+    at = (own or imports)[-1].end()
     text = text[:at] + f"import {{ {C} }} from './{c}Block'\n" + text[at:]
-    m = re.search(r'export const MODULES = \[(.*?)\] as const', text, re.S)
-    if not m:
-        raise ValueError('blockModules.ts: no MODULES list')
-    return text[:m.end(1)] + f', {C}' + text[m.end(1):]
+    m = re.search(r'export const MODULES = \[\n(?:  [A-Z][A-Z0-9_]*,\n)*', text)
+    if not m or not text.startswith('] as const', m.end()):
+        raise ValueError('blockModules.ts: no MODULES list, one module a line')
+    row = f'  {after},\n' if after else ''
+    k = text.find(row, m.start(), m.end()) if row else -1
+    at = k + len(row) if k >= 0 else m.end()
+    return text[:at] + f'  {C},\n' + text[at:]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -548,7 +586,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--shape', choices=['list', 'object'], default='list', help='with --source: what the route answers, rows (list) or one object')
     p.add_argument('--tab', help=f'a short name for the tab, at most {TAB_MAX} characters; needed when --name is longer')
     p.add_argument('--product', default='brief')
-    p.add_argument('--preset', help='a summary page (preset id) to add the block to')
+    p.add_argument('--preset', help='the summary page (preset id) that shows the block')
+    p.add_argument('--no-summary', dest='no_summary', help='in place of --preset: why no summary shows it, one sentence')
+    p.add_argument('--said', action='store_true', help='the --ask is how someone asked it, in their own words (else it reads as guessed)')
     p.add_argument('--made', default='', help='the date in the test\'s origin line (YYYY-MM-DD); default today')
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--root', type=Path, default=ROOT, help=argparse.SUPPRESS)
@@ -572,7 +612,12 @@ def main(argv: list[str] | None = None) -> int:
     if a.product not in {x['id'] for x in reg['products']}:
         refused.append(f'product {a.product}: not in the registry ({", ".join(x["id"] for x in reg["products"])})')
     if a.preset and a.preset not in {x['id'] for x in reg.get('presets', [])}:
-        refused.append(f'preset {a.preset}: not in the registry')
+        refused.append(f'preset {a.preset}: not in the registry ({", ".join(x["id"] for x in reg.get("presets", []))})')
+    if a.product == 'brief' and not a.preset and not (a.no_summary or '').strip():
+        refused.append('summary: give --preset <summary> (' + ', '.join(x['id'] for x in reg.get('presets', []))
+                       + '), or --no-summary "<why no summary shows it>"')
+    if a.preset and a.no_summary:
+        refused.append('summary: --preset or --no-summary, not both')
     own = root / 'config' / 'domain-ownership.json'
     if own.exists() and a.owner not in domains(json.loads(own.read_text())):
         refused.append(f'owner {a.owner}: not a domain of config/domain-ownership.json')
@@ -596,6 +641,10 @@ def main(argv: list[str] | None = None) -> int:
             refused.append(f'reading {r}: snake_case')
         elif known is not None and r not in known:
             refused.append(f'reading {r}: the readout (api/internal/evalreadings) does not name it')
+    if re.search(r"['`$\\\n]", a.name):
+        refused.append(f'name {a.name}: no quote, backtick, dollar or backslash (the made code writes it inside quotes)')
+    if '*/' in a.answers:
+        refused.append('answers: it goes in a comment, so no */')
     if len(a.name) > TAB_MAX and not a.tab:
         refused.append(f'tab: the name is {len(a.name)} characters, a tab holds {TAB_MAX}: give --tab (Brief spec 5e)')
     if a.tab and len(a.tab) > TAB_MAX:
@@ -609,13 +658,15 @@ def main(argv: list[str] | None = None) -> int:
 
     from datetime import date
     made = a.made or date.today().isoformat()
-    new_reg = insert_block(reg_text, entry(a, readings))
+    last = line_last(reg, a.line, a.product)
+    new_reg = insert_block(reg_text, entry(a, readings), last)
     # Its product lists it, or the catalog draws it under none (test_gen_catalog, 12-06).
-    new_reg = insert_listed(new_reg, 'products', a.product, a.id)
+    new_reg = insert_listed(new_reg, 'products', a.product, a.id, last)
     if a.preset:
-        new_reg = insert_preset(new_reg, a.preset, a.id)
+        new_reg = insert_listed(new_reg, 'presets', a.preset, a.id)
     json.loads(new_reg)  # still JSON, or this raises before anything is written
-    new_mod = insert_module(mod_path.read_text(), c, C)
+    mod_text = mod_path.read_text()
+    new_mod = insert_module(mod_text, c, C, module_of(brief, mod_text, last))
     block_text, test_text = ((object_block_file(a), object_test_file(a, made)) if a.source and a.shape == 'object'
                              else (source_block_file(a), source_test_file(a, made)) if a.source
                              else (block_file(a, readings), test_file(a, readings, made)))

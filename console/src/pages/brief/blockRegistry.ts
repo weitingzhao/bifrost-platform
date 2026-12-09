@@ -38,6 +38,8 @@ export type RegisteredBlock = {
   shows?: string
   within?: string | null
   confused_with?: Record<string, string>
+  /** Why no summary shows it, when none does and none should (BRIEF-SPEC S8): the scan then does not count it as a gap. */
+  no_summary?: string
   /** Its summary form (the card): what its one number, sentence, state and exceptions are, and the reads they come
    *  from; size is the card it asks for with nothing to watch. Absent: the block has no summary form yet. */
   summary?: BlockSummary

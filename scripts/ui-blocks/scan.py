@@ -12,7 +12,8 @@
 Two more on the registry itself, from its layers table (each scheme's parent of each layer):
   layer_inverted   blocks whose within names a block showing a lower layer than theirs (a goal drawn inside
                    an item), or a block the registry does not have (target 0)
-  layer_unset      blocks with no shows, or a shows naming no layer of the layers table
+  layer_unset      blocks of a product that has layers (its own shows) with no shows, or any block whose shows names no
+                   layer of the layers table
   layer_order      in a product that shows a layer itself (plan), blocks drawn after a block of a lower
                    layer with the same within, in the product's order (rounds above their goal; target 0)
 
@@ -57,7 +58,7 @@ sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
                    reads names with ?name= (reads; the map's check names, added at run time, are not in it)
   routes_no_tool   GET routes of the contracts that no MCP tool of api/internal/mcp/tools.json calls: an agent
                    reaches that number only by building a request (reads, the sideways edge)
-  blocks_no_summary  blocks of the brief product that no preset (summary) shows (blocks)
+  blocks_no_summary  blocks of the brief product that no preset (summary) shows, less those saying why (no_summary)
   skills_dangling  b=<id> and preset=<id> in the skills that name no registered block or preset (assembly)
 
 Usage: scan.py [--ui <bifrost-ui checkout>] [--trade <bifrost-trade-frontend checkout>] [--skills <.claude/skills dir>] [--seats <seats.yaml>] [--json]
@@ -324,6 +325,13 @@ def depth(layers, shows):
     return n
 
 
+def layered_blocks(registry):
+    """The blocks that owe a data layer: those of a product that says its own (shows), and any that names one. A
+    product of separate answers (brief, ci, scene) has no layers, so its blocks owe none."""
+    layered = {p['id'] for p in registry.get('products', []) if p.get('shows')}
+    return {b['id'] for b in registry['blocks'] if b.get('shows') or b.get('product') in layered}
+
+
 def layer_faults(registry, path):
     """(path, line, id) of the blocks drawn inside a lower layer, of the blocks with no known layer, and of
     the blocks drawn after a lower layer in a product's order."""
@@ -336,9 +344,10 @@ def layer_faults(registry, path):
         return line_of(text, m.start()) if m else 1
 
     inverted, unset = [], []
+    owed = layered_blocks(registry)
     for b in registry['blocks']:
         d = depth(layers, b.get('shows'))
-        if d is None:
+        if d is None and b['id'] in owed:
             unset.append((path, where(b['id']), b['id']))
         w = b.get('within')
         if not w:
@@ -612,12 +621,12 @@ def routes_no_tool(ownership_path, tools_path):
 
 
 def blocks_no_summary(registry, path):
-    """(path, line, ref) of every block of the brief product that no preset shows."""
+    """(path, line, ref) of every block of the brief product that no preset shows and that does not say why (no_summary)."""
     text = read(path)
     shown = {b for p in registry.get('presets', []) for b in p.get('blocks', [])}
     out = []
     for b in registry['blocks']:
-        if b.get('product') == 'brief' and b['id'] not in shown:
+        if b.get('product') == 'brief' and b['id'] not in shown and not b.get('no_summary'):
             m = re.search(r'"id":\s*"' + re.escape(b['id']) + '"', text)
             out.append((path, line_of(text, m.start()) if m else 1, f"{b.get('line') or 'no line'}: {b['id']}"))
     return out
@@ -627,8 +636,8 @@ ADDRESS = re.compile(r'\b(b|preset)=([a-z0-9][a-z0-9,-]*)')
 
 
 def brief_blocks(registry):
-    """The number of blocks of the brief product: what blocks_no_summary counts against."""
-    return sum(1 for b in registry['blocks'] if b.get('product') == 'brief')
+    """The number of blocks of the brief product owed a summary: what blocks_no_summary counts against."""
+    return sum(1 for b in registry['blocks'] if b.get('product') == 'brief' and not b.get('no_summary'))
 
 
 def skill_addresses(skills):
@@ -856,7 +865,7 @@ def main():
                               lambda r: view_files(r, r == console_src), 'file'),
             'ui_api_imports': ('api-client-import', imports, [console_src], lambda r: view_files(r, True), 'file'),
             'ui_layer_inverted': ('layer-inverted', inverted, [registry_path], len(registry['blocks'])),
-            'ui_layer_unset': ('layer-unset', unset, [registry_path], len(registry['blocks'])),
+            'ui_layer_unset': ('layer-unset', unset, [registry_path], len(layered_blocks(registry))),
             'ui_layer_order': ('layer-order', order, [registry_path], len(registry['blocks'])),
             'ui_block_lacks': ('block-lacks', lacking, [registry_path], len(ids)),
             'ui_block_asks_guessed': ('block-asks-guessed', guessed, [registry_path], len(ids)),

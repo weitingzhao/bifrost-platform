@@ -152,6 +152,8 @@ export function sizeOf(c: CardSummary): CardSize {
 
 /** The card in one line of text (as=text, get_brief): the same four things the card draws. */
 export function cardText(c: CardSummary): string {
+  // Still reading: the page draws the place and says so; an empty number with a state would read as a verdict (5j).
+  if (c.reading?.length) return `${c.name} · still reading (${c.reading.join(', ')})`
   const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
   // The lines the page draws beside the number carry numbers too (the CI conclusion's median main → PROD).
   const side = c.side?.length ? `\n  ${c.side.map(sideText).join(' · ')}` : ''

@@ -129,6 +129,7 @@ Agent view 的层级（v1.8，2026-12-08）：页面上能点的上下层，文�
 - S5 `serves` 写清哪些 skill、MCP 工具、钩子会把 agent 送到这页。
 - S6（v1.1）`group` 写它在大厅里归哪一组：`domain`（一个业务领域的页）、`interface`（接口线：地图、算力、工坊、审计、信箱、底座）、`cross`（横向：SDK、欠账、验收）、`whole`（全局：计划、架构）。
 - S7（v1.1）大厅的瓦片带这页结论的灯：取 summary 里第一块 `*-conclusion` 卡片的 `state`；没有结论块的写「没有结论」，不自己算。
+- S8（v2.2，2026-12-09，sdk-widget-shell/I40）每块积木至少在一个 summary 里；哪页都不该放的，在块登记上写 `no_summary`，一句说为什么，扫描就不再算它是缺口。新块由 `new_block.py` 当场写好：不给 `--preset` 也不给 `--no-summary` 就不生成。
 
 ## 3a. 大厅（v1.1）
 
