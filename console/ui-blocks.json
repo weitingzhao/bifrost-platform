@@ -147,6 +147,7 @@
         "law-conclusion",
         "law-standards",
         "law-maintenance",
+        "owner-said",
         "law-issues",
         "ci-conclusion",
         "ci-issues",
@@ -3720,6 +3721,42 @@
         "exceptions": "the newest versions due a check with no verdict, at most 3",
         "reads": [
           "/api/v1/agentrt/laws/maintenance"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "owner-said",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Owner's words",
+      "answers": "What the Owner said last, how long ago, and whether he has gone to sleep",
+      "ask": [
+        "Owner 最近说了什么",
+        "Owner 在睡吗",
+        "他上一句话是什么时候"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=owner-said",
+      "owner": "plan",
+      "line": "1-plan",
+      "reads": [
+        "/api/v1/agentrt/owner-said",
+        "/api/v1/agentrt/owner-said?limit=50&latest=true"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "when the Owner last said something (Chicago time)",
+        "say": "awake, or gone to sleep (no card for him until he is up); how many messages were read",
+        "state": "clear when read (nothing for anyone to do); unmeasured when the source is not read or answers an error",
+        "exceptions": "none: his words are not a fault",
+        "reads": [
+          "/api/v1/agentrt/owner-said?limit=50&latest=true"
         ],
         "chart": "none",
         "size": "s"
