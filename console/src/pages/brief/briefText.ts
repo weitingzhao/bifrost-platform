@@ -2,7 +2,7 @@ import { readLineTasks, tasksOf, tasksPath } from './handedOut'
 import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
 import { COMPUTE_BLOCKS } from './computeBlocks'
-import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
+import { type BlockId, type BriefSpec, MAX_DAYS, applyLayout } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
 import { type HeadServes, headParts, headServes, servesReadings, servesText } from './headParts'
@@ -349,8 +349,10 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
   // The lobby (#brief and nothing else) says its groups and tiles, as the page draws them (Brief spec 3a, W5).
   if (spec.lobby) return lobbyTextFromPlatform(spec.line, get)
-  const r = await briefFromPlatform(spec, get, now, getText)
-  return briefText(spec, r.blocks, r.head, false, r.notes, r.serves)
+  // The preset's own groups, as the page opens them (applyLayout); a user's kept arrangement is the user's, not read here.
+  const drawn = spec.page ? spec : applyLayout(spec, {})
+  const r = await briefFromPlatform(drawn, get, now, getText)
+  return briefText(drawn, r.blocks, r.head, false, r.notes, r.serves)
 }
 
 /** The cards' text in their order, each group of the user's (BRIEF-SPEC 5i) under its name: a line "Group: <name>

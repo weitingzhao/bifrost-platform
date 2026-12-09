@@ -55,10 +55,13 @@ const agentText = (hash: string) => briefTextFromPlatform(parseBriefHash(hash), 
  *  difference; every other word, number and line must match. */
 const failed = (t: string) => t
   .replace(/ ?[\w.-]+(?: [\w.-]+)? \(engine\): (?:unavailable \(HTTP \d+\)|not served by the engine)/g, ' <read failed>')
+  .replace(/ ?[\w.-]+ [\w.-]+: unavailable$/gm, ' <read failed>')
   .replace(/ ?[\w.-]+(?: [\w.-]+)?: HTTP \d+/g, ' <read failed>')
 
 describe('Agent view: the page shows what get_brief gives', () => {
-  for (const hash of ['#brief?b=ci-runs&as=text', '#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=text', '#brief?b=line-plan&line=10-cockpit&as=text', '#brief?preset=station&as=text']) {
+  for (const hash of ['#brief?b=ci-runs&as=text', '#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=text', '#brief?b=line-plan&line=10-cockpit&as=text', '#brief?preset=station&as=text',
+    // 2026-12-09, 11-station (m_01M9E2ZMM5): a preset with groups said them on the page and not to get_brief.
+    '#brief?preset=sdk&as=text']) {
     it(hash, async () => {
       vi.useFakeTimers({ toFake: ['Date'], now: NOW })
       const page = await pageText(hash)

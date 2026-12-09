@@ -1937,6 +1937,7 @@
       "params": {
         "days": 7
       },
+      "no_summary": "the station page's station-hints counts the same refusals (m_01M9E2ZMM5)",
       "summary": {
         "main": "refusals by the boundary hook in the window",
         "say": "the rule refused most, beside the window before",
