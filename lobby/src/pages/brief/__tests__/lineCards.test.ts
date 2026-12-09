@@ -3,6 +3,8 @@ import { needsOwnerBlock, type OwnerQuestion, type OwnerRequest } from '../owner
 import { lineAliveBlock, type AliveMap } from '../aliveBlocks'
 import { linesPlanBlock, type LedgerLines } from '../linesBlocks'
 import type { SeatEntry } from '../briefCells'
+import { cardText, sideText } from '../cards/cardTypes'
+import { briefDigest } from '../briefModel'
 
 // 2026-12-09, UI 秘书's task (m_01M9CRGJ5E): the 12 blocks without a card get their own under ADDING-A-BLOCK v2.0
 // step 4: main, say, state, exceptions in the six state words; a read that failed is unmeasured, never 0 (LAW-8).
@@ -25,6 +27,44 @@ describe('needs-owner card', () => {
     expect([none.card?.main.value, none.card?.state, none.card?.zero]).toEqual(['0', 'clear', true])
     const off = needsOwnerBlock({ requests: { ok: false, reason: 'HTTP 401' }, questions: { ok: false, reason: 'HTTP 401' } }, seats, null, NOW)
     expect([off.card?.main.value, off.card?.state]).toEqual(['–', 'unmeasured'])
+  })
+})
+
+// 2026-12-09, UI 秘书 (m_01M9E4253Y): 15 ledger items said they waited on the Owner with no card, and a reader of
+// needs-owner could not answer "is anything waiting for me" whole. They are listed apart and never counted.
+describe('needs-owner, items that say they wait with no card', () => {
+  const empty = { requests: { ok: true as const, data: [] }, questions: { ok: true as const, data: [] } }
+  const waits = { ok: true as const, data: { owner_waits: [
+    { line: '10-cockpit', id: '10-cockpit/I111', title: 'move 35 items', what: 'owner restarts', since: ago(23), by: 'words' },
+    { line: '1-plan', id: '1-plan/I9', title: 'the law', what: 'owner', by: 'on', until: ago(1) },
+    { line: '6-compute', id: '6-compute/I48', title: 'the node', by: 'on' },
+  ] } }
+  it('leaves the number alone, says how many on the card, and lists each by line and id', () => {
+    const b = needsOwnerBlock(empty, seats, null, NOW, waits)
+    expect([b.card?.main.value, b.card?.main.tone, b.card?.state, b.card?.zero]).toEqual(['0', undefined, 'clear', undefined])
+    expect(b.card?.side?.map(sideText)).toEqual(['2 say they wait on the Owner, with no card ›'])
+    expect(b.rows.slice(1).map(r => [r[0]!.sub, r[1]?.text, r[3]?.text])).toEqual([['1-plan/I9', '1-plan', 'overdue'], ['6-compute/I48', '6-compute', '–'], [undefined, undefined, undefined], ['10-cockpit/I111', '10-cockpit', '–']])
+    expect(b.lead).toContain('2 say they wait on the Owner, with no card (not counted) · 1 more mentions the Owner')
+    const text = briefDigest('head', [b])
+    expect(text).toContain('move 35 items (10-cockpit/I111)')
+    expect(text).toContain('the law (1-plan/I9)')
+    expect(cardText(b.card!)).toContain('2 say they wait on the Owner')
+  })
+  // UI 秘书 12-09 (m_01M9E4NPBR): only an item whose wait names the Owner is on the card; one that mentions him is not.
+  it('keeps an item that only mentions the Owner off the card', () => {
+    const b = needsOwnerBlock(empty, seats, '10-cockpit', NOW, waits)
+    expect([b.card?.side, b.card?.zero]).toEqual([undefined, true])
+    expect(b.rows.map(r => r[0]!.sub ?? r[0]!.text)).toEqual(['Mention the Owner (1): the words of their wait mention him; he may not be needed', '10-cockpit/I111'])
+  })
+  it('keeps one line with line=, and counts cards alone beside them', () => {
+    const b = needsOwnerBlock({ ...empty, requests: { ok: true, data: [request(1, 2, 'local_a')] } }, seats, '1-plan', NOW, waits)
+    expect(b.card?.side?.map(sideText)).toEqual(['1 says it waits on the Owner, with no card ›'])
+    expect(needsOwnerBlock({ ...empty, requests: { ok: true, data: [request(1, 2, 'local_a')] } }, seats, null, NOW, waits).card?.main.value).toBe('1')
+  })
+  it('says not read where the platform does not serve them, never none', () => {
+    const b = needsOwnerBlock(empty, seats, null, NOW, { ok: true, data: {} })
+    expect([b.card?.side, b.rows.length]).toEqual([undefined, 0])
+    expect(b.notes?.join(' ')).toContain('not read, this platform\'s ledger does not serve owner_waits')
   })
 })
 

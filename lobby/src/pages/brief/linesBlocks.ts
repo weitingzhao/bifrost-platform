@@ -35,7 +35,10 @@ export type LedgerLinesRow = {
 }
 
 /** The parts of the all-lines read this block reads. */
-export type LedgerLines = { lines: LedgerLinesRow[]; rollup?: Rollup; goal?: string; daily?: LedgerDay[]; /** The wait graph over every line. */ structure?: LedgerStructure; /** The open items that say they wait on the Owner with no card or question. */ owner_waits?: { id: string }[] }
+export type LedgerLines = { lines: LedgerLinesRow[]; rollup?: Rollup; goal?: string; daily?: LedgerDay[]; /** The wait graph over every line. */ structure?: LedgerStructure; /** Open items that say they wait on the Owner with no card or question named; absent: a platform before the field (not read, never none). */ owner_waits?: OwnerWait[] }
+
+/** One item of owner_waits: by on, its wait names owner; by words, its wait's words only mention him. */
+export type OwnerWait = { line: string; id: string; title: string; what?: string; since?: string; until?: string; by?: string }
 
 
 export function ledgerLinesOf(body: unknown): LedgerLines {

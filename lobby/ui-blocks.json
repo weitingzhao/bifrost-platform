@@ -3097,6 +3097,7 @@
       "shows": "ledger.task",
       "within": null,
       "reads": [
+        "/api/v1/agentrt/ledger/lines",
         "/api/v1/approvals",
         "/api/v1/catalog/seats",
         "/api/v1/questions"
@@ -3106,7 +3107,7 @@
       },
       "summary": {
         "main": "how many cards and questions wait on the Owner, and how many alerts are firing that only he can clear (owner_hands)",
-        "say": "what he is to do about an alert, in the rule's own words; cards to decide and questions to answer, and how long the oldest has waited",
+        "say": "what he is to do about an alert, in the rule's own words; cards to decide and questions to answer, and how long the oldest has waited; beside it, the ledger items whose wait names him with no card, not counted",
         "state": "clear; watch while any waits or a read failed; unmeasured when neither was read",
         "exceptions": "the oldest three, red",
         "chart": "none",

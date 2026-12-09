@@ -155,8 +155,9 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     foundationStatus: needs(b, 'foundation-conclusion', 'foundation-walls'),
     foundationAcceptance: needs(b, 'foundation-conclusion'),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).
+    // needs-owner reads it for the items that say they wait on the Owner with no card (owner_waits).
     // The whole (map-whole) reads each line's goal and scorecard from it too.
-    lines: needs(b, 'lines-plan', 'map-whole', 'map-conclusion') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends', 'needs-you', 'in-progress')),
+    lines: needs(b, 'lines-plan', 'needs-owner', 'map-whole', 'map-conclusion') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends', 'needs-you', 'in-progress')),
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
     // A conclusion asked as a card (preset=plan puts plan-conclusion in cards, not blocks) or a full form reads it too.
     // The SDK's route probes are shown right against the map: routes in the code with no contract (sdkProbes.ts).
