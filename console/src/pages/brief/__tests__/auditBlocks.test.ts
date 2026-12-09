@@ -158,9 +158,9 @@ describe('audit page: the small cards', () => {
     expect([c.main.value, c.state]).toEqual(['1', 'watch'])
     expect(c.table!.rows.map(r => r.id)).toEqual(['10-cockpit/I18'])
   })
-  it('Waiting on audit counts the open tasks and pushes one queued past 30 min', () => {
-    const t = (state: string, at: string) => ({ task_id: `t-${state}`, from: 'x', to: 'roster:12-audit', summary: `a ${state} task`, spec: { task: '' }, at, state, need_by: null, overdue: false })
-    const c = card('#brief?preset=verify', 'audit-desk', { auditTasks: { ok: true, data: { for: 'roster:12-audit', tasks: [t('queued', '2026-12-06T18:00:00Z'), t('claimed', '2026-12-06T19:50:00Z'), t('accepted', '2026-12-05T10:00:00Z')] } } as never })
+  it('Waiting on audit counts the open tasks and pushes one the read calls late', () => {
+    const t = (state: string, at: string, late = false) => ({ task_id: `t-${state}`, from: 'x', to: 'roster:12-audit', summary: `a ${state} task`, spec: { task: '' }, at, state, need_by: null, overdue: false, late })
+    const c = card('#brief?preset=verify', 'audit-desk', { auditTasks: { ok: true, data: { for: 'roster:12-audit', tasks: [t('queued', '2026-12-06T18:00:00Z', true), t('claimed', '2026-12-06T19:50:00Z'), t('accepted', '2026-12-05T10:00:00Z')] } } as never })
     expect([c.main.value, c.state]).toEqual(['2', 'watch'])
     expect(c.exceptions.map(e => e.text)).toEqual(['a queued task'])
   })

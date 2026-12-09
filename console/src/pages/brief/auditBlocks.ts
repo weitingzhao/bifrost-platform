@@ -399,7 +399,7 @@ function deskCard(spec: BriefSpec, t: Read<TaskList> | undefined, now: number): 
   const name = 'Waiting on audit'
   if (!t?.ok) return cardBase('audit-desk', spec, now, { size: 's', name, scope: `${AUDIT_SEAT} · now`, main: { value: '–', unit: '' }, say: t ? `tasks not read: ${t.reason}` : 'tasks not read', state: 'unmeasured' })
   const open = t.data.tasks.filter(x => OPEN.has(x.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-  const late = open.filter(x => x.state === 'queued' && now - Date.parse(x.at) > 30 * 60_000)
+  const late = open.filter(x => x.late)
   return cardBase('audit-desk', spec, now, {
     size: late.length ? 'm' : 's', name, scope: `${AUDIT_SEAT} · now`,
     main: { value: String(open.length), unit: 'open' },
