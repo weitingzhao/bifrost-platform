@@ -186,7 +186,7 @@ id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数�
 - `#brief?b=<id>`：单独打开（整表）；
 - `#brief?b=<id>@s`：S 卡；再在卡角把四档都点一遍；
 - `#brief?preset=<你的页>`：在 summary 里（进了 summary 才有）；
-- `#brief?b=<id>&as=text`：agent 看到的文字。**发布前以这个为准**：MCP `get_brief` 读的是 PROD 正在跑的代码，块上了 PROD 才看得到。
+- `#brief?b=<id>&as=text`：agent 看到的文字。**发布前以这个为准**：MCP `get_brief` 读 PROD 的数，跑的是你会话所在共享检出里的代码：检出旧了就没有新块，要以 PROD 页面上的 as=text 为准。
 
 本机 Console 怎么拿到 PROD 的数（端口先挑空的：`lsof -iTCP:<端口> -sTCP:LISTEN` 没输出才用；5190、8796 这些默认端口常被别的会话占着）：
 
@@ -202,7 +202,7 @@ id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数�
 
 ### 8. 进 main
 
-块在 bifrost-platform：在临时 worktree 里提交，推 `ready/<名字>`（`release-and-approvals`）。上了 PROD 之后用 `get_brief b=<id>` 再核一次文字版。
+块在 bifrost-platform：在临时 worktree 里提交，推 `ready/<名字>`（`release-and-approvals`）。上了 PROD 之后打开 `#brief?b=<id>&as=text` 再核一次文字版。
 
 ## 一条线的 conclusion（格式 v1，2026-12-08）
 
