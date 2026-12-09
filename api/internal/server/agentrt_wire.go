@@ -8,7 +8,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/schemawatch"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"io"
 	"log/slog"
@@ -187,8 +186,10 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	}
 	// The stall and team watches' inputs (coord.ActivityOf, coord.LinesOpenOf):
 	// a thread's signs of life are its mailbox, its heartbeats and its
-	// commits of the last 14 days (waited for 3 seconds, as the workforce
-	// read does: a cold lineage build goes on and serves the next read); a
+	// commits of the last 14 days (not waited for: in a new process they are
+	// unread while the lineage builds. Waited for, 3 seconds each time a read
+	// asked, they took a new pod's first team-idle past its caller's 10
+	// seconds, 2026-12-09); a
 	// team is the thread list's side sessions; an opener's ledger is the
 	// open items of the seats it sits.
 	rt.api.Activity = coordassembly.CoordActivityOf(func(ctx context.Context, threads []string) (map[string]time.Time, error) {
@@ -202,49 +203,34 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		if s.lineage == nil {
 			return nil, false
 		}
-		got := make(chan []lineageassembly.Commit, 1)
-		go func() {
-			defer safego.Recover("thread-activity.commits")
-			got <- s.lineage.Commits(14)
-		}()
-		select {
-		case cs := <-got:
-			last := map[string]time.Time{}
-			for _, c := range cs {
-				if c.Session != "" && c.At.After(last[c.Session]) {
-					last[c.Session] = c.At
-				}
-			}
-			return last, true
-		case <-time.After(3 * time.Second):
-		case <-ctx.Done():
+		cs, ok := s.lineage.CachedCommits(14)
+		if !ok {
+			return nil, false
 		}
-		return nil, false
+		last := map[string]time.Time{}
+		for _, c := range cs {
+			if c.Session != "" && c.At.After(last[c.Session]) {
+				last[c.Session] = c.At
+			}
+		}
+		return last, true
 	})
-	// Who waits on CI: the sessions' commits of the last day, waited for 3
-	// seconds as above.
+	// Who waits on CI: the sessions' commits, from the same build.
 	rt.api.Commits = func(ctx context.Context) ([]coordassembly.CoordSessionCommit, bool) {
 		if s.lineage == nil {
 			return nil, false
 		}
-		got := make(chan []lineageassembly.Commit, 1)
-		go func() {
-			defer safego.Recover("thread-waits.commits")
-			got <- s.lineage.Commits(1)
-		}()
-		select {
-		case cs := <-got:
-			out := make([]coordassembly.CoordSessionCommit, 0, len(cs))
-			for _, c := range cs {
-				if c.Session != "" {
-					out = append(out, coordassembly.CoordSessionCommit{Session: c.Session, SHA: c.SHA})
-				}
-			}
-			return out, true
-		case <-time.After(3 * time.Second):
-		case <-ctx.Done():
+		cs, ok := s.lineage.CachedCommits(14)
+		if !ok {
+			return nil, false
 		}
-		return nil, false
+		out := make([]coordassembly.CoordSessionCommit, 0, len(cs))
+		for _, c := range cs {
+			if c.Session != "" {
+				out = append(out, coordassembly.CoordSessionCommit{Session: c.Session, SHA: c.SHA})
+			}
+		}
+		return out, true
 	}
 	rt.api.Sides = func(ctx context.Context, since time.Time) ([]coordassembly.CoordSide, bool) {
 		if s.agentThreads == nil {
