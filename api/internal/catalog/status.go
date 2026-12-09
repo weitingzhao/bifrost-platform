@@ -868,6 +868,7 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if k, ok := s.keptSections(); ok {
 		s.keepShapeSteps(st.Shape, s.now(), k.Commit)
 	}
+	st.Claims = s.claims(st.Domains)
 	judged := s.keepCapabilities(ctx, in, &st)
 	if k, ok := s.keptSections(); ok {
 		var domains []contractDomain
@@ -886,7 +887,6 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 		st.Walls, st.Policies = &w, &p
 	}
 	st.Homes = s.homes()
-	st.Claims = s.claims(st.Domains)
 	var clauses []LawClause
 	if in.LawClauses != nil {
 		if c, ok := in.LawClauses(ctx); ok {

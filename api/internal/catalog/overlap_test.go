@@ -181,3 +181,22 @@ func TestOverlapRouteServesFromMemoryAndFilters(t *testing.T) {
 		t.Errorf("days=99: %d", w.Code)
 	}
 }
+
+// m_01M9E7T7EY: after a release the paths are read from what was kept, and
+// the wiring every line edits is no crossing.
+func TestOverlapKeepsThePathsAcrossARestart(t *testing.T) {
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	s := overlapScanner(t, t0.Add(24*time.Hour))
+	f := newOverlapFixture(t0)
+	s.overlap(context.Background(), f.inputs(), OverlapDays, &overlapFiles{}, 100)
+	doc := s.overlap(context.Background(), f.inputs(), OverlapDays, &overlapFiles{}, 1)
+	if f.reads != 4 || doc.Totals.CommitsUnread != 0 || doc.Totals.OutOfDomainFiles != 1 {
+		t.Fatalf("reads %d totals %+v", f.reads, doc.Totals)
+	}
+	for p, want := range map[string]bool{"api/internal/server/mount_x.go": true, "api/internal/server/testdata/route_y.json": true,
+		"config/domain-ownership.json": true, "api/internal/server/server.go": false, "api/internal/a/a.go": false} {
+		if everyonesFile(p) != want {
+			t.Errorf("%s: %v", p, !want)
+		}
+	}
+}

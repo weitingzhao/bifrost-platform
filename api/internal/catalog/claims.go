@@ -122,6 +122,8 @@ type ClaimsReading struct {
 	WideList  []string `json:"wide_list"`
 	WeakList  []string `json:"weak_list"`
 	MixedList []string `json:"mixed_list"`
+	// MixedBy is each domain's files that another domain also owns.
+	MixedBy map[string]int `json:"mixed_by"`
 }
 
 // RepoClaimSum is one repository's line of the reading.
@@ -145,7 +147,7 @@ func (s *Scanner) claims(domains []DomainStatus) *ClaimsReading {
 		known[d.ID] = true
 	}
 	r := &ClaimsReading{Rule: ClaimsRule, Rules: ClaimsRules, Unknown: map[string]int{}, Repos: []RepoClaimSum{}, OutOfScope: []string{},
-		WideList: []string{}, WeakList: []string{}, MixedList: []string{}}
+		WideList: []string{}, WeakList: []string{}, MixedList: []string{}, MixedBy: map[string]int{}}
 	type named struct {
 		line  string
 		files int
@@ -181,6 +183,9 @@ func (s *Scanner) claims(domains []DomainStatus) *ClaimsReading {
 				sum.MixedRows++
 				r.MixedFiles += row.Files
 				mixed = append(mixed, line)
+				for _, d := range row.Domains {
+					r.MixedBy[d] += row.Files
+				}
 			}
 			for _, d := range row.Domains {
 				if len(known) > 0 && !known[d] {

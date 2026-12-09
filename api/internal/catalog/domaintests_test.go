@@ -2,8 +2,8 @@ package catalog
 
 import "testing"
 
-// m_01M9E5RA3K: the five tests of a domain, judged once.
-func TestADomainsFiveTests(t *testing.T) {
+// m_01M9E5RA3K: the tests of a domain, judged once.
+func TestADomainsTests(t *testing.T) {
 	c := &Capabilities{
 		Domains: []CapDomainSense{{ID: "plan", About: "plans"}, {ID: "owner"}, {ID: "ui", About: "pages"}},
 		Lines: []CapLine{
@@ -14,6 +14,7 @@ func TestADomainsFiveTests(t *testing.T) {
 		TableUses: []CapTableUse{{Domain: "plan", Table: "agentrt.x", Owner: "ui", Writes: []string{"p"}}},
 	}
 	st := &Status{
+		Claims:     &ClaimsReading{MixedBy: map[string]int{"plan": 3}},
 		Shape:      &Shape{Measured: true, Domains: []DomainShape{{ID: "plan", Packages: 9, Verdict: "big"}, {ID: "owner"}}},
 		References: []Reference{{Kind: "import", From: "plan", To: "ui", Unregistered: 1}, {Kind: "event", From: "ui", To: "plan", Unregistered: 1}},
 	}
@@ -24,18 +25,18 @@ func TestADomainsFiveTests(t *testing.T) {
 			got[d.ID+" "+x.Key] = x
 		}
 	}
-	if len(got) != 15 {
+	if len(got) != 18 {
 		t.Fatalf("%+v", got)
 	}
 	for key, gap := range map[string]string{
 		"plan line": "2 lines hold the same part: a, b", "plan size": "judged big", "plan links": "links outside contracts to ui",
-		"plan tables": "uses other domains' tables: agentrt.x (ui, written)", "owner about": "says nothing of what it is",
+		"plan tables": "uses other domains' tables: agentrt.x (ui, written)", "plan files": "3 files another domain owns too", "owner about": "says nothing of what it is",
 	} {
 		if x := got[key]; x.Met == nil || *x.Met || x.NA || x.Gap != gap {
 			t.Errorf("%s fails: %+v", key, x)
 		}
 	}
-	for _, key := range []string{"plan about", "ui line", "ui links", "ui tables"} {
+	for _, key := range []string{"plan about", "ui line", "ui links", "ui tables", "owner files"} {
 		if x := got[key]; x.Met == nil || !*x.Met || x.Gap != "" {
 			t.Errorf("%s passes: %+v", key, x)
 		}
@@ -48,7 +49,7 @@ func TestADomainsFiveTests(t *testing.T) {
 	if x := got["ui size"]; x.NA || x.Met != nil || x.Gap != "" {
 		t.Errorf("not measured: %+v", x)
 	}
-	if g := domainTestsScore(c.Domains); g == nil || *g != (GoodOf{5, 10}) {
+	if g := domainTestsScore(c.Domains); g == nil || *g != (GoodOf{7, 13}) {
 		t.Errorf("score %+v", g)
 	}
 	if g := classesScore([]ClassCheck{{Measured: true}, {Measured: true, NotLive: []string{"x"}}, {}}); g == nil || *g != (GoodOf{1, 2}) {

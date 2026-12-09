@@ -137,7 +137,7 @@ func standardRows(c *Capabilities, toolSplits, namingTools []string, st *Status,
 	// unclear, and no one will move the paths (m_01M9E1XNBX, m_01M9E0YD50).
 	// Their ids are not used again.
 	rows = append(rows, largestShareRow(st), contestedRow(c))
-	rows = append(rows, noAboutRow(c))
+	rows = append(rows, noAboutRow(c), mixedFilesRow(st))
 	return rows
 }
 
@@ -209,6 +209,19 @@ func contestedRow(c *Capabilities) CapStandard {
 	sort.Strings(names)
 	n, all := len(names), len(held)
 	r.Value, r.Measured, r.Of, r.OfWhat, r.Why = &n, true, &all, "domains a line holds", joinWhy(names)
+	return r
+}
+
+// mixedFilesRow (S19): files two or more domains own, so no one domain keeps
+// them (m_01M9E7T7EY).
+func mixedFilesRow(st *Status) CapStandard {
+	r := CapStandard{ID: "S19", Title: "files two or more domains own"}
+	if st == nil || st.Claims == nil {
+		r.Why = "the files' owners were not read this round"
+		return r
+	}
+	n, all := st.Claims.MixedFiles, st.Claims.Files
+	r.Value, r.Measured, r.Of, r.OfWhat, r.Why = &n, true, &all, "files", joinWhy(st.Claims.MixedList)
 	return r
 }
 

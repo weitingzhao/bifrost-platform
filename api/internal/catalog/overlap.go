@@ -92,6 +92,9 @@ type OverlapTotals struct {
 	Sessions         int `json:"sessions"`
 	SessionsCrossing int `json:"sessions_crossing"`
 	OutOfDomainFiles int `json:"out_of_domain_files"`
+	// EveryonesFiles are crossings into a file every line edits
+	// (everyonesFile), counted apart.
+	EveryonesFiles int `json:"everyones_files"`
 	// DomainsShared are domains two or more sessions changed in spans that
 	// overlap.
 	DomainsShared int `json:"domains_shared"`
@@ -111,6 +114,7 @@ type OverlapSession struct {
 	// include one of the session's domains is not a crossing, nor a path no
 	// row covers (Unperceived).
 	OutOfDomain int            `json:"out_of_domain_files"`
+	Everyones   int            `json:"everyones_files"`
 	Unperceived int            `json:"unperceived_files"`
 	Touched     []OverlapTouch `json:"touched,omitempty"`
 }
@@ -154,13 +158,17 @@ type OverlapPair struct {
 
 const overlapRule = "Agent commits (Claude-Session trailer) of the window, each changed path's owner by the map's newest scan. " +
 	"A session's domains are its seat's domain and also_domains (a thread that sat a seat before reads as that seat's). " +
-	"out_of_domain_files: paths whose owners include none of them; a path no row covers is unperceived, not a crossing; an unseated session crosses nothing. " +
+	"out_of_domain_files: paths whose owners include none of them; a file every line edits (the wiring and the registers) counts in everyones_files instead; a path no row covers is unperceived, not a crossing; an unseated session crosses nothing. " +
 	"A domain's sessions overlap when the spans between their first and last change of it intersect. Record only: nothing reads it as a gate."
 
 // overlapFiles keeps the paths of the commits read: a commit never changes.
 type overlapFiles struct {
 	mu    sync.Mutex
 	paths map[string][]string // repo@sha -> paths
+	// loaded is whether the kept paths were read; dirty the shards changed
+	// since they were kept.
+	loaded bool
+	dirty  map[int]bool
 }
 
 func (f *overlapFiles) get(key string) ([]string, bool) {
@@ -177,6 +185,7 @@ func (f *overlapFiles) put(key string, p []string) {
 		f.paths = map[string][]string{}
 	}
 	f.paths[key] = p
+	f.touch(key)
 }
 
 // keep drops the commits no longer in the window.
@@ -186,6 +195,7 @@ func (f *overlapFiles) keep(live map[string]bool) {
 	for k := range f.paths {
 		if !live[k] {
 			delete(f.paths, k)
+			f.touch(k)
 		}
 	}
 }
@@ -214,6 +224,8 @@ func (s *Scanner) overlap(ctx context.Context, in OverlapInputs, days int, files
 		commits = append(commits, c)
 	}
 	if budget > 0 {
+		files.load(s.kept())
+		defer files.store(s.kept())
 		// Only a build prunes: a request for a shorter window must not drop
 		// the files the default window still needs.
 		files.keep(seen)
@@ -318,6 +330,10 @@ func (s *Scanner) overlap(ctx context.Context, in OverlapInputs, days int, files
 			if own {
 				continue
 			}
+			if everyonesFile(p) {
+				a.Everyones++
+				continue
+			}
 			a.OutOfDomain++
 			t := a.touched[o.Domains[0]]
 			if t == nil {
@@ -350,6 +366,7 @@ func (s *Scanner) overlap(ctx context.Context, in OverlapInputs, days int, files
 			out.Totals.SessionsCrossing++
 		}
 		out.Totals.OutOfDomainFiles += a.OutOfDomain
+		out.Totals.EveryonesFiles += a.Everyones
 	}
 	sort.Slice(out.Sessions, func(i, j int) bool {
 		if out.Sessions[i].OutOfDomain != out.Sessions[j].OutOfDomain {

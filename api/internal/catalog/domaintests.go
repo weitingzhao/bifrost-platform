@@ -7,12 +7,13 @@ import (
 	"strings"
 )
 
-// DomainTest is one test of a domain's cut (S9-S12, S16 and S18 for one
+// DomainTest is one test of a domain's cut (S9-S12, S16, S18 and S19 for one
 // domain): the only place it is judged; pages show it (m_01M9E5RA3K).
 type DomainTest struct {
 	// Key: about (says what it is), line (no part two lines both hold), size
 	// (the shape's verdict is ok), links (every import is in a contract and
-	// down the layers), tables (no SQL on another domain's tables).
+	// down the layers), tables (no SQL on another domain's tables),
+	// files (no file another domain owns too).
 	Key string `json:"key"`
 	// Met is null when not measured.
 	Met *bool `json:"met"`
@@ -67,6 +68,10 @@ func testDomains(c *Capabilities, st *Status) {
 				used = append(used, fmt.Sprintf("%s (%s%s)", u.Table, u.Owner, how))
 			}
 		}
+		mixed := 0
+		if st != nil && st.Claims != nil {
+			mixed = st.Claims.MixedBy[d.ID]
+		}
 		links := st != nil && st.References != nil
 		tables := c.TableUses != nil
 		d.Tests = []DomainTest{
@@ -75,6 +80,7 @@ func testDomains(c *Capabilities, st *Status) {
 			domainTest("size", sized, shape.Verdict == "ok", noCode, "judged "+shape.Verdict),
 			domainTest("links", links, len(out) == 0, noCode, "links outside contracts to "+strings.Join(out, ", ")),
 			domainTest("tables", tables, len(used) == 0, noCode && len(used) == 0, "uses other domains' tables: "+strings.Join(used, ", ")),
+			domainTest("files", st != nil && st.Claims != nil, mixed == 0, false, fmt.Sprintf("%d files another domain owns too", mixed)),
 		}
 	}
 }
