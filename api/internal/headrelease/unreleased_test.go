@@ -176,6 +176,15 @@ func TestUnreleasedRoute(t *testing.T) {
 	if oldest := out["oldest"].(map[string]any); oldest["commit"] != "c1" {
 		t.Errorf("oldest %v", oldest)
 	}
+	// m_01M9EH4TBWWBWT801APV1H4WHW: how far each environment is behind, and a
+	// commit held elsewhere.
+	if pl := out["places"].([]any); len(pl) != 1 || pl[0].(map[string]any)["environment"] != "prod" || pl[0].(map[string]any)["behind"] != float64(2) ||
+		pl[0].(map[string]any)["oldest"].(map[string]any)["commit"] != "c1" || out["at"] != nil {
+		t.Errorf("places %v", out["places"])
+	}
+	if _, held := call("?repo=bifrost-platform&at=0123abc"); held["at"].([]any)[0].(map[string]any)["behind"] != float64(3) {
+		t.Errorf("at %v", held["at"])
+	}
 	if strings.Join(asked, ",") != mainSHA+",c1" {
 		t.Errorf("landings asked for %v", asked)
 	}
@@ -190,7 +199,7 @@ func TestUnreleasedRoute(t *testing.T) {
 		out["commits"].([]any)[1].(map[string]any)["entered_main_source"] != EnteredCommitted {
 		t.Errorf("landings unread %d %v", code, out)
 	}
-	for _, bad := range []string{"", "?repo=", "?repo=../x", "?repo=bifrost-platform.git"} {
+	for _, bad := range []string{"", "?repo=", "?repo=../x", "?repo=bifrost-platform.git", "?repo=bifrost-platform&at=main"} {
 		if code, _ = call(bad); code != 400 {
 			t.Errorf("%q: %d", bad, code)
 		}

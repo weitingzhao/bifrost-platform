@@ -116,8 +116,10 @@ func EnteredMain(commits []deliveryview.GiteaCommit, runs []deliveryview.Run) []
 // UnreleasedRoute is GET /api/v1/delivery/unreleased?repo=…: the commits
 // main has that PROD does not run, how many, each with when it entered main
 // and how long it has waited, the oldest apart. A repository whose PROD the
-// platform does not read is answered with the reason. Read-only; viewer and
-// above.
+// platform does not read is answered with the reason. places says how far
+// each environment that runs the repository is behind main; at=<commit>,…
+// (7 to 40 hex digits each) asks the same of commits held elsewhere, a
+// shared checkout's HEAD for one. Read-only; viewer and above.
 type UnreleasedRoute struct {
 	RepoOK func(string) bool
 	// Now is the clock; nil is time.Now.
@@ -143,6 +145,11 @@ func (rt UnreleasedRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	repo := strings.TrimSpace(r.URL.Query().Get("repo"))
 	if repo == "" || !rt.RepoOK(repo) || strings.HasSuffix(repo, ".git") {
 		writeRouteJSON(w, http.StatusBadRequest, map[string]string{"error": "repo is required: a repository name"})
+		return
+	}
+	heads, headsErr := askedHeads(r.URL.Query().Get("at"))
+	if headsErr != nil {
+		writeRouteJSON(w, http.StatusBadRequest, map[string]string{"error": headsErr.Error()})
 		return
 	}
 	world := rt.World()
@@ -171,7 +178,8 @@ func (rt UnreleasedRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		out["reason"] = reason
 		writeRouteJSON(w, http.StatusOK, out)
 	}
-	prods, why := ProdOf(RunningOf(ctx, Sources{World: world, Table: table, Records: rec}, repo, now), repo)
+	running := RunningOf(ctx, Sources{World: world, Table: table, Records: rec}, repo, now)
+	prods, why := ProdOf(running, repo)
 	if why != "" {
 		answer(why)
 		return
@@ -232,6 +240,11 @@ func (rt UnreleasedRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out["commits"] = list
 	if oldest != nil {
 		out["oldest"] = *oldest
+	}
+	gap := mainGap{main: main, prod: prods[pick].Commit, commits: list, complete: complete, oldest: oldest}
+	out["places"] = gap.places(running, repo)
+	if len(heads) > 0 {
+		out["at"] = gap.at(heads)
 	}
 	writeRouteJSON(w, http.StatusOK, out)
 }
