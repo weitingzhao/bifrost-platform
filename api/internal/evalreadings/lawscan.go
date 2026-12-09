@@ -25,7 +25,7 @@ const LawScanDefinitionVersion = "3"
 // block of a lower data layer, blocks with no layer, and blocks drawn after
 // a block of a lower layer in a product's order. ui_hardcoded_ids counts code
 // lines naming a roster seat or ledger entry id in a string literal.
-var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block", "ui_events_unseen", "ui_readings_no_block", "ui_routes_no_tool", "ui_blocks_no_summary", "ui_skills_dangling"}
+var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block", "ui_events_unseen", "ui_readings_no_block", "ui_routes_no_tool", "ui_blocks_no_summary", "ui_skills_dangling", "ui_ledger_counts"}
 
 // lawFlowScans count hits on the commits that entered main in a span (git
 // log --since/--until); the others count what main's head holds.
@@ -72,6 +72,7 @@ var uiScanWhat = map[string]string{
 	"ui_skills_dangling":    "ZONE-2 block registry, Brief spec 5a (assembly layer): b=<id> and preset=<id> addresses in bifrost-trade-infra agent-config/claude/skills naming no block or preset of console/ui-blocks.json; target 0.",
 	"ui_layer_unset":        "ZONE-2 layers two: blocks of bifrost-platform console/ui-blocks.json with no shows, or a shows naming no layer of its layers table.",
 	"ui_hardcoded_ids":      "ZONE-2 views read data, not ids: code lines of bifrost-platform console/src and bifrost-ui src, tests left out, whose string literals name a seat of the roster (bifrost-trade-infra agent-config/charters/seats.yaml, the whole literal) or a ledger entry (<seat>/<G|S|I|N|D|R><n>); comments do not count. A page that writes which line it serves reads the wrong line once seats change; target 0.",
+	"ui_ledger_counts":      "ZONE-2 views show what reads give, R6 I41 the front end does not count the ledger: code lines of bifrost-platform console/src, tests left out, in a file handling ledger entries (it names the ledger read or a type the console gives entries: LedgerEntry, PlanItem, PlanGoal, LinePlanView, PlanStages, RoundDelivery, Rollup), that count a filtered collection of entries (entries, items, members, goals, rounds, rel, cs, tasks: .filter(..).length) or take a share of done over a total. The ledger read gives such numbers itself; target 0.",
 	"ui_api_imports":        "ZONE-2 s1 two: imports, by bifrost-platform console/src files outside console/src/api/, of an api/ client other than engine.ts that requests /api/v1, tests left out.",
 }
 

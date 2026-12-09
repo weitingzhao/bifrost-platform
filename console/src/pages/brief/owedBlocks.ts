@@ -31,6 +31,7 @@ export type OwedBlockId = (typeof OWED_BLOCKS)[number]
 export const OWED_SCANS = [
   'law_scan_debt', 'law_scan_clause_refs', 'law_scan_words', 'law_scan_owner_law', 'law_scan_ui_hardcoded_ids', 'law_scan_ui_api_direct',
   'law_scan_ui_api_imports', 'law_scan_ui_skill_ungenerated', 'law_scan_ui_layer_inverted', 'law_scan_ui_layer_unset', 'law_scan_ui_layer_order',
+  'law_scan_ui_ledger_counts',
 ]
 export const OWED_READINGS: Record<OwedBlockId, string[]> = { 'owed-conclusion': OWED_SCANS, 'owed-list': OWED_SCANS }
 

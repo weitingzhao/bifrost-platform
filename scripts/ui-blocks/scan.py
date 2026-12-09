@@ -20,6 +20,9 @@ One on the code reading data instead of being handed it:
   hardcoded_ids    code lines in console/src and bifrost-ui/src (tests left out) whose string literals name a
                    seat of the roster (infra agent-config/charters/seats.yaml, as a whole literal) or a ledger
                    entry (<seat>/<G|S|I|N|D|R><n>); comments do not count (target 0)
+  ledger_counts    code lines in console/src (tests left out) of a file handling ledger entries that count a filtered
+                   collection of entries or take a share of done over a total: the ledger read is to give those numbers
+                   (R6 I41; target 0)
   block_lacks      registered blocks lacking a part: S, a card (summary), an ask, a line (Brief spec 1a, have or
                    lack; target 0)
   block_asks_guessed  blocks with every part whose ask is not the Owner's words (spec 1a, how good; lower is better)
@@ -238,6 +241,38 @@ def hardcoded_ids(roots, seats):
                     refs += [e.group(0) for e in entry.finditer(body)]
                 if refs:
                     out.append((p, n, ', '.join(refs)))
+    return out
+
+
+# What marks a file as handling ledger entries: it names the ledger's read or a type the console gives its entries.
+LEDGER_READ = re.compile(r'\bLedger(?:Entry|Line|Item)\b|\bledgerLines?\b|ledger-lines?\b'
+                         r'|\b(?:PlanItem|PlanGoal|LinePlanView|PlanStages|RoundDelivery|Rollup)\b')
+# The names the console gives a collection of ledger entries.
+LEDGER_SETS = r'(?:entries|items|allItems|members|goals|rounds|rel|cs|tasks)'
+# A count of such a collection (filtered or whole) or a share of a total.
+# Checking a collection is empty, or capping rows, is not counting: only a filtered count is.
+LEDGER_COUNT = re.compile(r'\b' + LEDGER_SETS + r'\b[\w.?]*\.filter\([^;]*\)\.length\b')
+SHARE = re.compile(r'\b(?:done|delivered|closed|verified)\w*\s*(?:\*\s*100\s*)?/\s*\w*(?:total|all|cs|items)\w*(?:\.length)?\b')
+
+
+def ledger_counts(src):
+    """(path, line, what) of every code line in console/src, tests left out, of a file that handles ledger entries
+    (LEDGER_READ), that counts a collection of ledger entries (.length of it,
+    filtered or whole) or takes a share of a total (* 100, / total). The ledger read is to give such numbers itself."""
+    out = []
+    for p in sources(src):
+        if TEST.search(os.path.relpath(p, src)):
+            continue
+        text = read(p)
+        if not LEDGER_READ.search(text):
+            continue
+        in_block = False
+        for n, line in enumerate(text.splitlines(), 1):
+            code, in_block = code_of(line, in_block)
+            bare = LITERAL_ANY.sub('""', code)
+            what = 'count' if LEDGER_COUNT.search(bare) else 'share' if SHARE.search(bare) else ''
+            if what:
+                out.append((p, n, what))
     return out
 
 
@@ -617,6 +652,7 @@ def main():
     seats = seat_ids(a.seats) if has_seats else set()
     hard_console = hardcoded_ids([console_src], seats)
     hard_ui = hardcoded_ids([ui_src], seats) if has_ui else []
+    counted = ledger_counts(console_src)
 
     out = {
         'registered': len(ids),
@@ -653,6 +689,8 @@ def main():
                           'bifrost-ui': len(hard_ui) if has_seats and has_ui else None},
         'hardcoded': [f'{os.path.relpath(p, PLATFORM if p.startswith(PLATFORM) else os.path.dirname(a.ui))}:{n} {r}'
                       for p, n, r in hard_console + hard_ui],
+        'ledger_counts': len(counted),
+        'ledger_counted': [f'{os.path.relpath(p, PLATFORM)}:{n} {r}' for p, n, r in counted],
     }
     if not has_seats:
         out['seats_note'] = f'hardcoded_ids not measured: no roster at {a.seats}'
@@ -686,6 +724,7 @@ def main():
             'ui_skills_dangling': ('skill-dangling', dangling, [a.skills] if has_skills_dir else [],
                                    skill_addresses(a.skills) if has_skills_dir else 0),
             'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else []),
+            'ui_ledger_counts': ('ledger-count', counted, [console_src]),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:
             json.dump(recs, f, ensure_ascii=False)
@@ -721,6 +760,9 @@ def main():
     print(f"code lines naming a seat or ledger id: console {h['console'] if h['console'] is not None else 'not measured'}, "
           f"bifrost-ui {h['bifrost-ui'] if h['bifrost-ui'] is not None else 'not measured'}")
     for r in out['hardcoded']:
+        print(f'  {r}')
+    print(f"code lines counting ledger entries in the browser: console {out['ledger_counts']}")
+    for r in out['ledger_counted']:
         print(f'  {r}')
 
 
