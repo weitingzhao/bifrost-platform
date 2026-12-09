@@ -88,7 +88,7 @@ export type CardSummary = {
   at: string | null
   every: string
   /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
-  main: { value: string; unit: string; pct?: string; /** The number's colour, one of the state colours: green all well, yellow something stalled or waiting, red something wants someone. Grey or none: plain. */ tone?: Mark; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }
+  main: { value: string; unit: string; pct?: string; /** The number's colour, one of the state colours: green all well, yellow something stalled or waiting, red something wants someone. Grey or none: plain. */ tone?: Mark; /** The number is a verdict, and this is its word (Poor, Fair, Healthy): its colour says how good, not what state some work is in, so nothing reads it as Waiting on you or Nobody moving. */ grade?: string; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }
   say: string
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
   link?: { text: string; href: string; title?: string }

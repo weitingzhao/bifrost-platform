@@ -89,6 +89,19 @@ describe('lobby totals and filter (Owner 12-08: the lobby says the whole at its 
     expect(bucketOf(groups[2]!.tiles.find(t => t.preset.id === 'foundation')!)).toBe('unread')
   })
 
+  // 2026-12-09, the map's line: its Poor summary read Waiting on you in the lobby, with nothing waiting on the Owner; a
+  // verdict borrows the state colours, and the lobby read the colour as a state.
+  it('reads a verdict as its own word, in its colour and order, never as work waiting on someone', () => {
+    const g = lobbyGroups(new Map<string, TileCard>([
+      ['map', card('map-conclusion', { state: 'watch', main: { value: '0 / 4', unit: '', tone: 'you', grade: 'Poor' } })],
+      ['bus', card('bus-conclusion', { state: 'clear', main: { value: '4 / 4', unit: '', tone: 'done', grade: 'Healthy' } })],
+      ['ci', card('ci-conclusion', { state: 'watch', main: { value: '2', unit: '', tone: 'waiting' } })],
+    ]), null, PRESETS).find(x => x.group === 'interface')!
+    expect(g.tiles.slice(0, 3).map(t => [t.preset.id, t.word, t.colour, t.light, bucketOf(t)])).toEqual([
+      ['map', 'Poor', 'you', null, 'look'], ['ci', 'Waiting on others', 'waiting', 'waiting', 'waiting'], ['bus', 'Healthy', 'done', null, 'clear']])
+    expect(g.you).toBe(0)
+  })
+
   it('cuts the groups to one bucket and leaves out a group with none of it', () => {
     expect(filterGroups(groups, 'waiting').map(g => [g.group, g.tiles.map(t => t.preset.id)])).toEqual([['interface', ['bus', 'map']]])
     // Positive control: no bucket keeps every group, the empty one too.

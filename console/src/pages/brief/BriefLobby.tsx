@@ -64,7 +64,7 @@ function Tile({ t }: { t: LobbyTile }) {
   const quiet = c.kind === 'none' ? 'no conclusion' : c.kind === 'reading' ? 'reading…' : c.kind === 'unread' ? 'not read' : card ? null : 'not read'
   const why = c.kind === 'unread' ? c.why : c.kind === 'card' && c.card.state === 'unmeasured' ? c.card.say : null
   return (
-    <a className="lobby-tile" href={t.href} data-preset={t.preset.id} title={t.preset.answers} data-kind={c.kind} {...(c.kind === 'card' ? { 'data-state': c.card.state } : {})} {...(t.light ? { 'data-light': t.light } : {})} {...(quiet ? { 'data-quiet': c.kind } : {})}>
+    <a className="lobby-tile" href={t.href} data-preset={t.preset.id} title={t.preset.answers} data-kind={c.kind} {...(c.kind === 'card' ? { 'data-state': c.card.state } : {})} {...(t.colour ? { 'data-light': t.colour } : {})} {...(quiet ? { 'data-quiet': c.kind } : {})}>
       <span className="lobby-tile-h">
         <b>{t.preset.name}</b>
       </span>
@@ -80,7 +80,7 @@ function Tile({ t }: { t: LobbyTile }) {
         </>
       )}
       <span className="lobby-tile-foot">
-        {t.light ? <span className="lobby-light"><i aria-hidden="true" />{CARD_STATE_WORD[t.light]}</span> : <span title="the seat this page is">{t.preset.line}</span>}
+        {t.word ? <span className="lobby-light"><i aria-hidden="true" />{t.word}</span> : <span title="the seat this page is">{t.preset.line}</span>}
         <span className="lobby-tile-go">Open ›</span>
       </span>
     </a>

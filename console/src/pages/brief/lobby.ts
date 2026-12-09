@@ -28,7 +28,7 @@ const ORDER: readonly CardState[] = ['you', 'doing', 'waiting', 'idle', 'todo', 
  *  first would only repeat that line's tile). */
 export type TileCard = { kind: 'card'; card: CardSummary } | { kind: 'reading' } | { kind: 'unread'; why: string } | { kind: 'none' } | { kind: 'gathers'; n: number }
 
-export type LobbyTile = { preset: RegisteredPreset; href: string; conclusion: string | null; card: TileCard; light: CardState | null }
+export type LobbyTile = { preset: RegisteredPreset; href: string; conclusion: string | null; card: TileCard; /** The state some work is in, when the card's number says one. */ light: CardState | null; /** The tile's colour, its number's: a state's, or a verdict's (grade). */ colour: CardState | null; /** The words by the tile's dot: the verdict, else the state; null when the card has neither. */ word: string | null }
 export type LobbyGroup = { group: PresetGroup; title: string; about: string; empty: string; tiles: LobbyTile[]; you: number }
 
 /** Every *-conclusion block the page shows, in its order. */
@@ -55,15 +55,19 @@ export function conclusionAddress(p: RegisteredPreset, line: string | null): str
   return `#brief?b=${c}@s${at ? `&line=${encodeURIComponent(at)}` : ''}`
 }
 
-/** A card's light: its number's colour when that is a state; a card that could not read its number has none. */
-export function lightOf(c: TileCard): CardState | null {
-  if (c.kind !== 'card' || c.card.state === 'unmeasured') return null
-  const t = c.card.main.tone
-  return t && (ORDER as readonly string[]).includes(t) ? (t as CardState) : null
+/** A tile's light, colour and word (LobbyTile). A verdict's colour is no state: a Poor summary is red with nothing
+ *  waiting on anyone (sdk-widget-shell/I43). A card that could not read its number has none of the three. */
+export function lightOf(c: TileCard): Pick<LobbyTile, 'light' | 'colour' | 'word'> {
+  const none = { light: null, colour: null, word: null }
+  if (c.kind !== 'card' || c.card.state === 'unmeasured') return none
+  const { tone, grade } = c.card.main
+  const colour = tone && (ORDER as readonly string[]).includes(tone) ? (tone as CardState) : null
+  if (grade) return { light: null, colour, word: grade }
+  return colour ? { light: colour, colour, word: CARD_STATE_WORD[colour] } : none
 }
 
 function rank(t: LobbyTile): number {
-  if (t.light) return ORDER.indexOf(t.light)
+  if (t.colour) return ORDER.indexOf(t.colour)
   // A card that wants a look (watch) with no state colour comes before the clear ones, right after the lit.
   if (t.card.kind === 'card') return t.card.card.state === 'unmeasured' ? ORDER.length + 1 : t.card.card.state === 'watch' ? ORDER.length - 0.5 : ORDER.length
   if (t.card.kind === 'gathers') return ORDER.length
@@ -78,7 +82,7 @@ export function lobbyGroups(cards: ReadonlyMap<string, TileCard>, line: string |
       const conclusion = conclusionOf(p)
       const n = conclusionsOf(p).length
       const card: TileCard = conclusion ? cards.get(p.id) ?? { kind: 'reading' } : n ? { kind: 'gathers', n } : { kind: 'none' }
-      return { preset: p, href: presetAddress(p, line), conclusion, card, light: lightOf(card) }
+      return { preset: p, href: presetAddress(p, line), conclusion, card, ...lightOf(card) }
     }).sort((a, b) => rank(a) - rank(b) || a.preset.name.localeCompare(b.preset.name))
     return { group, ...GROUP_WORDS[group], tiles, you: tiles.filter(t => t.light === 'you').length }
   })
@@ -93,7 +97,7 @@ export function tileText(t: LobbyTile): string {
   if (t.card.kind === 'unread') return `${t.preset.name} (${at}): not read · ${t.card.why}`
   const c = t.card.card
   if (c.state === 'unmeasured') return `${t.preset.name} (${at}): not read · ${c.say}`
-  const light = t.light ? `${CARD_STATE_WORD[t.light]} · ` : ''
+  const light = t.word ? `${t.word} · ` : ''
   return `${t.preset.name} (${at}): ${light}${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''} · ${c.say}`
 }
 
@@ -110,7 +114,7 @@ export function lobbyText(groups: readonly LobbyGroup[], head = 'Summaries · ev
 }
 
 /** The lobby's totals (Owner 12-08: the lobby, like a summary, says the whole at its top and filters by it): each tile
- *  falls in one bucket, its light when it has one, else how its conclusion stands. Order: the lights in Lists' order,
+ *  falls in one bucket, its light when it has one, else how its conclusion stands (a verdict is all well or wants a look). Order: the lights in Lists' order,
  *  then wants a look, all well, not read, no conclusion of its own. */
 export const BUCKETS = [...ORDER, 'look', 'clear', 'unread', 'reading', 'none'] as const
 export type Bucket = (typeof BUCKETS)[number]
@@ -119,6 +123,7 @@ export const BUCKET_WORD: Record<Bucket, string> = { ...CARD_STATE_WORD, look: '
 export function bucketOf(t: LobbyTile): Bucket {
   if (t.light) return t.light
   const c = t.card
+  if (c.kind === 'card' && c.card.main.grade && c.card.state !== 'unmeasured') return t.colour === 'done' ? 'clear' : 'look'
   if (c.kind === 'card') return c.card.state === 'watch' ? 'look' : c.card.state === 'clear' ? 'clear' : 'unread'
   return c.kind === 'unread' ? 'unread' : c.kind === 'reading' ? 'reading' : 'none'
 }

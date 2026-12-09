@@ -208,7 +208,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
     ...base,
     // The share that keeps the design over every place checked, 100% when nothing is off (Owner 12-08 evening), and
     // the two columns it is the sum of, so it reads against the cards under it.
-    main: all.in ? { value: shareText(all), unit: 'keep the design', tone: all.off ? 'idle' : 'done',
+    main: all.in ? { value: shareText(all), unit: 'keep the design', tone: all.off ? 'idle' : 'done', grade: all.off ? 'Off the design' : 'Keeps the design',
         aside: [`${all.keep} of ${all.of}`, partText('Connected', byQ('connected')), partText('Standard', byQ('standard')), ...outText].filter(Boolean).join(' · ') }
       : { value: '–', unit: 'keep the design', aside: [`no check with its total yet: the next daily scan sends each total`, ...outText].join(' · ') },
     say: `${BOOK_LAYERS.map(l => { const t = totalOf(reads.filter(r => r.check.layer === l.id)); return `${l.name} ${t.in ? `${t.keep} of ${t.of}` : '–'}` }).join(' · ')}${all.in ? ` · SDK ${all.keep} of ${all.of}` : ''}.${outText.length ? ` Not in the sum: ${outText.join(', ')}.` : ''}`,
@@ -420,7 +420,7 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
     ...base,
     // The share that keeps the design over the layer's places, 100% when none is off; its two parts beside it.
     main: row.in
-      ? { value: shareText(row), unit: 'keep the design', tone: row.off ? 'idle' as const : 'done' as const,
+      ? { value: shareText(row), unit: 'keep the design', tone: row.off ? 'idle' as const : 'done' as const, grade: row.off ? 'Off the design' : 'Keeps the design',
           // Short enough for half a row: the probes are the table's rows.
           aside: [`${row.keep} of ${row.of}`, partText('Connected', conn, false), partText('Standard', std, false), out].filter(Boolean).join(' · ') }
       : { value: '–', unit: 'keep the design', aside: `not measured yet · ${dueText(first.probe)} · ${probes}` },
