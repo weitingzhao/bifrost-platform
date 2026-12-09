@@ -55,6 +55,8 @@ type DomainShape struct {
 	// the base once the parts other lines hold are taken out).
 	BySeat     []ShapePart `json:"by_seat,omitempty"`
 	ByBuilding []ShapePart `json:"by_building,omitempty"`
+	// Steps is its size's last changes, oldest first (steps.go).
+	Steps []Step[DomainSize] `json:"steps"`
 }
 
 // ShapePart is one group of a domain's packages. ImportsIn are production

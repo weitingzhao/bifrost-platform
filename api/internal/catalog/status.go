@@ -808,6 +808,9 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if len(st.Domains) == 0 {
 		return // nothing scanned yet: the route says so without a kept file
 	}
+	if k, ok := s.keptSections(); ok {
+		s.keepShapeSteps(st.Shape, s.now(), k.Commit)
+	}
 	s.keepCapabilities(ctx, in, &st)
 	if k, ok := s.keptSections(); ok {
 		var domains []contractDomain

@@ -31,6 +31,8 @@ type CapStandard struct {
 	BestAt   *time.Time `json:"best_at"`
 	Measured bool       `json:"measured"`
 	Why      string     `json:"why"`
+	// Steps is the value's last changes, oldest first (steps.go).
+	Steps []Step[int] `json:"steps"`
 }
 
 type standardBest struct {
@@ -227,12 +229,14 @@ func largestShareRow(st *Status) CapStandard {
 			top, id = d.PackageShare, d.ID
 		}
 	}
-	pct := int(math.Round(top * 100))
+	pct := percent(top)
 	all := st.Shape.Packages
 	r.Value, r.Measured, r.Of, r.OfWhat = &pct, true, &all, "Go packages"
 	r.Why = fmt.Sprintf("status.shape package_share: %s %d%%", id, pct)
 	return r
 }
+
+func percent(share float64) int { return int(math.Round(share * 100)) }
 
 func prefixWhy(ps []CapPrefix) string {
 	parts := make([]string, 0, len(ps))

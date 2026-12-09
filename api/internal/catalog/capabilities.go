@@ -1348,6 +1348,7 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Sta
 	ci.Status = st
 	c := buildCapabilities(ci, s.now())
 	s.keepStandardBest(c.Standard, c.At)
+	s.keepStandardSteps(c.Standard, c.At, k.Commit)
 	c.Commit = k.Commit
 	raw, err := json.Marshal(c)
 	if err != nil {
