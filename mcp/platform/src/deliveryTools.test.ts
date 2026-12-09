@@ -11,6 +11,7 @@ import {
   getReleased,
   policyCheckPath,
   waitForPipelineRun,
+  withStgUIRevision,
 } from './deliveryTools.js'
 import { PLATFORM_STDIO_TOOL_NAMES } from './stdioToolNames.js'
 import { WRITE_SPECS } from './actionTiers.js'
@@ -59,6 +60,25 @@ describe('check_release_policy', () => {
     assert.deepEqual(JSON.parse(url.searchParams.get('params') ?? ''), { uiRevision: SHA })
     // URL-encoded: no raw brace, quote or space reaches the query.
     assert.equal(/[{}" ]/.test(r.paths[0]), false)
+  })
+
+  // sdk-map-ui, 2026-12-09: a PROD start refused "the request pins no commit" for bifrost-ui while STG had run one.
+  it('gives a platform PROD request without uiRevision the ui commit STG ran, and no other request', async () => {
+    const ui = 'b'.repeat(40)
+    const ask = { name: 'bifrost-deliver-platform-prod', revision: SHA }
+    const r = recorder({ shippable_revision: SHA, ui_revision: ui })
+    assert.deepEqual(await withStgUIRevision(ask, r.get), { ...ask, params: { uiRevision: ui } })
+    assert.deepEqual(r.paths, [`/api/v1/delivery/shippable?commit=${SHA}`])
+    const named = { ...ask, params: { uiRevision: SHA } }
+    for (const other of [named, { ...ask, name: 'bifrost-deliver-platform' }, { ...ask, revision: 'main' }]) {
+      assert.equal(await withStgUIRevision(other, r.get), other)
+    }
+    assert.equal(r.paths.length, 1)
+    // A newer commit is the one that ships, no ui commit, or no answer: as it came.
+    for (const answer of [{ shippable_revision: 'c'.repeat(40), ui_revision: ui }, { shippable_revision: SHA }, null]) {
+      assert.equal(await withStgUIRevision(ask, recorder(answer).get), ask)
+    }
+    assert.equal(await withStgUIRevision(ask, async () => { throw new Error('HTTP 502') }), ask)
   })
 
   it('leaves out every empty query key', () => {

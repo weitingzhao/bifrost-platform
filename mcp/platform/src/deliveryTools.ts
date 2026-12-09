@@ -41,9 +41,29 @@ export function policyCheckPath(input: PipelineRunRequest): string {
   return q.length > 0 ? `${base}?${q.join('&')}` : base
 }
 
+/**
+ * A platform PROD request that names no uiRevision gets the bifrost-ui commit
+ * STG ran that revision with (GET /api/v1/delivery/shippable, ui_revision):
+ * the policy pins PROD to what STG shipped, so any other is refused
+ * (sdk-map-ui, 2026-12-09). Left as it came when the caller named one, or
+ * shippable does not answer for exactly this revision.
+ */
+export async function withStgUIRevision<T extends PipelineRunRequest>(input: T, get: Get = platformGet): Promise<T> {
+  const revision = trimmed(input.revision)
+  if (input.name !== 'bifrost-deliver-platform-prod' || input.params?.uiRevision != null || !/^[0-9a-f]{40}$/.test(revision)) return input
+  try {
+    const at = (await get(`/api/v1/delivery/shippable?commit=${revision}`)) as { shippable_revision?: unknown; ui_revision?: unknown } | null
+    const ui = at?.ui_revision
+    if (at?.shippable_revision !== revision || typeof ui !== 'string' || !/^[0-9a-f]{40}$/.test(ui)) return input
+    return { ...input, params: { ...input.params, uiRevision: ui } }
+  } catch {
+    return input
+  }
+}
+
 /** Judge one run request against the signed release policy. Starts nothing. */
 export async function checkReleasePolicy(input: PipelineRunRequest, get: Get = platformGet): Promise<unknown> {
-  return get(policyCheckPath(input))
+  return get(policyCheckPath(await withStgUIRevision(input, get)))
 }
 
 export const DELIVERY_ONE_OF_ERROR = 'name exactly one of commit or task'

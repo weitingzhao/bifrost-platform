@@ -1,7 +1,7 @@
 import { actionTraceFields } from './actionTraceFields.js'
 import { z } from 'zod'
 import { jsonResult, platformDelete, platformGet, platformPost } from './platformClient.js'
-import { RUN_POLL_DEFAULT_SECONDS, RUN_POLL_MIN_SECONDS, RUN_WAIT_DEFAULT_SECONDS, RUN_WAIT_MAX_SECONDS, checkReleasePolicy, getDelivery, getReleased, waitForPipelineRun } from './deliveryTools.js'
+import { RUN_POLL_DEFAULT_SECONDS, RUN_POLL_MIN_SECONDS, RUN_WAIT_DEFAULT_SECONDS, RUN_WAIT_MAX_SECONDS, checkReleasePolicy, getDelivery, getReleased, waitForPipelineRun, withStgUIRevision } from './deliveryTools.js'
 import { SHIPPABLE_POLL_MIN_SECONDS, SHIPPABLE_WAIT_DEFAULT_SECONDS, SHIPPABLE_WAIT_MAX_SECONDS, waitForShippable } from './shippableWait.js'
 import type { Reg } from './toolRegistry.js'
 
@@ -52,7 +52,7 @@ export function registerDeliveryTools(reg: Reg): void {
 
   reg(
     'start_pipeline_run',
-    'Start Tekton PipelineRun (operator) and return {ok, action, target, message, run}. The call goes to the run route itself and never creates an approval request. A tier C (PROD) run starts only when the signed release policy covers this exact request; otherwise nothing starts and the answer is {started: false, error: "approval required", action, release_policy: [the policy\'s reasons], note} (ask first with check_release_policy). Pass revision (Gitea tag) to pin deploy version. Pass who (same value as release.sh hold prints) when a release window is open — the server refuses without it. For bifrost-deliver-research, pass tag (semver image pin, e.g. 0.48.4) — default tag is the moving smoke tag `dev` and must not pin k8s. For bifrost-build-research-dagster, pass the same semver: the `-dagster` suffix is appended for you, because both research image lines share one repository and a bare tag would build the Dagster image over the one research-api runs.',
+    'Start Tekton PipelineRun (operator) and return {ok, action, target, message, run}. The call goes to the run route itself and never creates an approval request. A tier C (PROD) run starts only when the signed release policy covers this exact request; otherwise nothing starts and the answer is {started: false, error: "approval required", action, release_policy: [the policy\'s reasons], note} (ask first with check_release_policy). Pass revision (Gitea tag) to pin deploy version. For bifrost-deliver-platform-prod, a request with no uiRevision in params gets the bifrost-ui commit STG ran that revision with. Pass who (same value as release.sh hold prints) when a release window is open — the server refuses without it. For bifrost-deliver-research, pass tag (semver image pin, e.g. 0.48.4) — default tag is the moving smoke tag `dev` and must not pin k8s. For bifrost-build-research-dagster, pass the same semver: the `-dagster` suffix is appended for you, because both research image lines share one repository and a bare tag would build the Dagster image over the one research-api runs.',
     {
       ...actionTraceFields,
       name: z.string(),
@@ -61,8 +61,9 @@ export function registerDeliveryTools(reg: Reg): void {
       who: z.string().optional(),
       params: z.record(z.string(), z.string()).optional().describe('Pinned git revisions only: revision or *Revision params the Pipeline declares, each a 40-character lowercase SHA. Source, registry, image and tag are not settable.'),
     },
-    async ({ name, revision, tag, who, params, reason, unchecked, rollback }) =>
-      jsonResult(
+    async ({ reason, unchecked, rollback, ...asked }) => {
+      const { name, revision, tag, who, params } = await withStgUIRevision(asked)
+      return jsonResult(
         await platformPost(`/api/v1/delivery/pipelines/${encodeURIComponent(name)}/runs`, {
           reason, unchecked, rollback,
           revision: revision ?? '',
@@ -70,7 +71,8 @@ export function registerDeliveryTools(reg: Reg): void {
           ...(who != null && who.trim() !== '' ? { who: who.trim() } : {}),
           ...(params != null && Object.keys(params).length > 0 ? { params } : {}),
         }),
-      ),
+      )
+    },
     { level: 'routine', method: 'POST', route: '/api/v1/delivery/pipelines/{name}/runs', role: 'operator', phase: 'P3' },
   )
 
