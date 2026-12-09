@@ -145,7 +145,8 @@ describe('plan cards', () => {
     }
     const plan = UI_PRESETS.find(p => p.id === 'plan')!
     expect(plan.blocks[0]).toBe('plan-conclusion')
-    expect(plan.blocks.every(b => (PLAN_CARD_BLOCKS as readonly string[]).includes(b))).toBe(true)
+    // The one block of the Board that is not the ledger's: what the line's sessions run (8-4-cadence/I16).
+    expect(plan.blocks.filter(b => !(PLAN_CARD_BLOCKS as readonly string[]).includes(b))).toEqual(['line-background'])
   })
 
   it('counts every item once in six groups in the items card', () => {
@@ -257,7 +258,7 @@ describe('plan card addresses', () => {
   it('opens the preset plan: every preset block as a card, the line-plan block built but not drawn', () => {
     const s = parseBriefHash('#brief?preset=plan&line=10-cockpit&goal=G2')
     expect(s.cards).toEqual(UI_PRESETS.find(p => p.id === 'plan')!.blocks)
-    expect(s.blocks).toEqual(['line-plan'])
+    expect(s.blocks).toEqual(['line-plan', 'line-background'])
     expect(s.planFull).toBe(false)
     expect(s.part).toBeNull()
     expect(s.ignored).toBe(0)
@@ -299,9 +300,10 @@ describe('plan card addresses', () => {
   // Owner 12-06: the plan page is the Board, with Verify and Goals as widgets of their own beside Delivered.
   // 8-4-cadence/I1 (mockup v4, 12-08): the ledger has no goal layer (5-approvals/I41), so Goals gives its place to the
   // Backlog and the scorecard; plan-goals stays registered.
-  it('runs the Board preset as seven widgets, and keeps the dropped blocks registered', () => {
+  // 8-4-cadence/I16: what the line's sessions run in the background joins once sessions report it (12-09).
+  it('runs the Board preset as eight widgets, and keeps the dropped blocks registered', () => {
     expect(UI_PRESETS.find(p => p.id === 'plan')!.name).toBe('Board')
-    expect(UI_PRESETS.find(p => p.id === 'plan')!.blocks).toEqual(['plan-conclusion', 'plan-push-today', 'plan-verify', 'plan-backlog', 'plan-scorecard', 'plan-needs-you', 'plan-note'])
+    expect(UI_PRESETS.find(p => p.id === 'plan')!.blocks).toEqual(['plan-conclusion', 'plan-push-today', 'plan-verify', 'plan-backlog', 'plan-scorecard', 'plan-needs-you', 'line-background', 'plan-note'])
     for (const id of ['plan-goals', 'plan-verifying', 'plan-items', 'plan-idle', 'plan-rhythm', 'plan-happening', 'plan-decisions', 'plan-handed-out', 'plan-depends', 'plan-debt']) expect(UI_BLOCKS.some(x => x.id === id), id).toBe(true)
   })
   it('works out the cards from the built blocks, the items cut to one group with group=', () => {

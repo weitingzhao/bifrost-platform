@@ -2618,6 +2618,7 @@
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
+        "/api/v1/agent/threads",
         "/api/v1/agentrt/artifacts",
         "/api/v1/agentrt/ledger/debt",
         "/api/v1/agentrt/ledger/lines",
@@ -5578,7 +5579,6 @@
         "它后台还在跑什么、跑了多久"
       ],
       "ask_source": "guessed",
-      "no_summary": "no session reports its background jobs yet (8-4-cadence/I16); joins the Board when they do",
       "url": "#brief?b=line-background",
       "owner": "ui",
       "line": "8-4-cadence",
@@ -5656,6 +5656,7 @@
         "plan-backlog",
         "plan-scorecard",
         "plan-needs-you",
+        "line-background",
         "plan-note"
       ],
       "serves": {

@@ -1154,7 +1154,7 @@ describe('brief-use', () => {
   // platform's counter reads it (format page or text).
   it('names the face and blocks in one view header', () => {
     expect(briefViewHeader(parseBriefHash('#brief?b=line-plan,ci-runs&line=10-cockpit'))).toBe('page=brief; format=page; blocks=line-plan,ci-runs')
-    expect(briefViewHeader(parseBriefHash('#brief?b=line-plan&line=x&as=text'))).toBe('page=brief; format=text; blocks=line-plan')
+    expect(briefViewHeader(parseBriefHash('#brief?b=line-plan&line=x&as=text'))).toBe('page=brief; format=text; blocks=line-plan,line-background')
   })
 })
 

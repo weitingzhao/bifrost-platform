@@ -87,11 +87,11 @@ export function lineBackgroundBlock(id: LineBackgroundId, spec: BriefSpec, src: 
   const title = BLOCK_NAME.get(id) ?? id
   const href = `#brief?b=${id}${line ? `&line=${encodeURIComponent(line)}` : ''}`
   const base = {
-    id, title, columns: ['Session', 'Job', 'Running for', 'Reported'],
+    id, title, columns: ['Session', 'Job', 'Running for', 'As of'],
     cols: [{ width: '24%', role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'word' as const }, undefined, undefined],
     source: `the sessions' heartbeats (GET ${LINE_BACKGROUND_SOURCE.path}, background) and the map's workforce (GET ${WORKFORCE_PATH})`,
     wholeInText: true as const,
-    rules: ['A job is what the session itself last said it left running: its own words for it, never the command. Reported: how long ago the session said so, at the end of a turn; a session closed since then may have stopped it.'],
+    rules: ['A job is what the session itself last said it left running: its own words for it, never the command. As of: how long ago the session said so, at the end of a turn; a session closed since then may have stopped it.'],
   }
   const face = { id, name: title, scope: line ?? 'every line', at: new Date(now).toISOString(), every: '60 s', href, source: 'system' as const, size: 's' as const, chart: null, exceptions: [] }
   const unmeasured = (say: string): CardSummary => ({ ...face, main: { value: '–', unit: 'jobs' }, say, state: 'unmeasured' })
