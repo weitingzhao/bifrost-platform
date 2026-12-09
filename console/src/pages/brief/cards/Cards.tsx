@@ -1,6 +1,7 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BLOCK_GOAL } from '../blockRegistry'
+import { BLOCK_GOAL, KIND_OF } from '../blockRegistry'
+import { KindName, KindTexture } from './KindMark'
 import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, fracText, GRADE_RULE, gradeOf, isGraded, movedBy, notJudged, shareText, sideText, sizeOf } from './cardTypes'
 import { type Columns, type LayoutItem, type Place, columnsAt, familyOf, layout } from './cardLayout'
 import type { Arrangement } from '../arrangement'
@@ -119,9 +120,12 @@ const AT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour:
 const timeOf = (at: string | null) => (at ? AT.format(new Date(at)) : '–')
 
 function Head({ c, small }: { c: CardSummary; small?: boolean }) {
+  const kind = KIND_OF.get(c.id)
   return (
-    <div className="card-h">
+    <div className="card-h" {...(kind ? { 'data-kind': kind } : {})}>
+      {kind ? <KindName kind={kind} /> : null}
       <span className="card-nm">{c.name}</span>
+      {kind ? <KindTexture kind={kind} /> : null}
       <CardAsk id={c.id} />
       {c.source === 'line' ? <span className="card-src" title="The line's own words, not computed by the system">line</span> : null}
       {small ? null : <span className="card-scope">{c.scope}</span>}

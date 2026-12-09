@@ -11,7 +11,7 @@ import { type Arrangement, arrangementOf, widgetsOf } from './arrangement'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
-import { type BandKind, UI_BLOCKS, UI_PRESETS, type WidgetFamily } from './blockRegistry'
+import { UI_BLOCKS, UI_PRESETS, type WidgetFamily } from './blockRegistry'
 import { OWED_DUES, OWED_SOURCES, type OwedDue, type OwedSource } from './owedBlocks'
 import { AUDIT_STATES, type AuditOrder, type AuditState } from './auditBlocks'
 import { CI_BLOCKS } from './ciBlocks'
@@ -132,8 +132,8 @@ export type BriefSpec = {
   planFull: boolean
   /** One group of the items (group=idle): the items card lists only it, the full form only its section. */
   group: CardState | null
-  /** One band of a preset that draws bands (band=now); null: all. */
-  band?: BandKind | null
+  /** One band of a preset that draws bands (band=now), or one of its blocks (band=ci-issues); null: all. */
+  band?: string | null
   /** One item's row in the items' full form (row=I25): the card's chip lands on it (design review 12-06 B3). */
   row: string | null
   /** The owed page's filters: one source (of=plan|debt|scan), and only overdue or due within a week (due=). */
@@ -299,7 +299,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     else ignored++
   }
   const bd = q.get('band')
-  const band = bd === 'now' || bd === 'health' || bd === 'build' || bd === 'debt' ? bd : null
+  const band = bd && (bd === 'now' || bd === 'health' || bd === 'build' || bd === 'debt' || about?.blocks.includes(bd)) ? bd : null
   if (bd && !band) ignored++
   const rw = q.get('row')
   let row: string | null = null
@@ -398,7 +398,7 @@ export function parseBriefHash(hash: string): BriefSpec {
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; whole?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; proposal?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; band?: BandKind | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; whole?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; proposal?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; band?: string | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.

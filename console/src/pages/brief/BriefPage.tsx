@@ -16,7 +16,7 @@ import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './su
 import { arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
 import { useBriefPages } from './useBriefPages'
 import { BriefHead, SummaryStrip } from './BriefHead'
-import { UI_PRESETS } from './blockRegistry'
+import { UI_PRESETS, KIND_OF } from './blockRegistry'
 import { headParts, headServes } from './headParts'
 import { StillReading } from './cards/StillReading'
 import { type BriefCards, blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
@@ -481,6 +481,7 @@ export function BriefPage() {
         <BriefHead
           title={spec.pageTitle ?? head?.title ?? 'Brief'}
           of={headOf}
+          mark={planCardsValue == null && [...spec.full, ...spec.blocks].length === 1 ? KIND_OF.get([...spec.full, ...spec.blocks][0]!) : undefined}
           text={viewHref(spec, 'text')}
           // A widget alone keeps its scope, ask and source under its own head (FullHead): not twice.
           scope={alone ? null : planView && (planCardsValue || spec.full.length) ? (planCardsValue?.cards.some(c => c.id === 'plan-conclusion') ? null : <PlanScope spec={spec} view={planView} />) : spec.preset === 'verify' ? <AuditScope spec={spec} lines={(ledgerLines?.ok ? ledgerLines.data.lines : []).map(l => l.id)} /> : null}
@@ -505,7 +506,8 @@ export function BriefPage() {
       {goal ? <SummaryGoalView s={goal} alone={bands != null || picked != null} tabs={bands ? <BandTabs bands={bands} spec={spec} /> : strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
-      {bands ? <BandsView bands={spec.band ? bands.filter(b => b.kind === spec.band) : bands} /> : cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
+      {bands && planCardsValue && spec.band && planCardsValue.cards.some(c => c.id === spec.band) ? <PlanCardsView value={planCardsValue} spec={spec} only={spec.band} opening={opening} keep />
+        : bands ? <BandsView bands={spec.band ? bands.filter(b => b.kind === spec.band) : bands} /> : cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />

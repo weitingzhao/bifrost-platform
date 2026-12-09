@@ -7,7 +7,8 @@ import type { CardSummary } from './cards/cardTypes'
 import { fracText, gradeOf, notJudged, isGraded, shareText } from './cards/cardTypes'
 import { agoText, leftText, useNow } from './ticker'
 import { Eye, FileText, House, LayoutGrid, NotebookPen, RotateCw, Square } from 'lucide-react'
-import { UI_BLOCKS } from './blockRegistry'
+import { UI_BLOCKS, type BandKind } from './blockRegistry'
+import { KindName } from './cards/KindMark'
 
 /*
  * Every #brief page's head, one line: on the left what the page answers (one block: its name; several: the preset's
@@ -31,7 +32,7 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text }: {
+export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text }: {
   title: string
   /** The window said whole, on the short form's hover. */
   windowFull?: string | null
@@ -46,6 +47,8 @@ export function BriefHead({ title, of, summary, stripBelow, scope, jumps, window
   of: BriefHeadOf
   /** A summary page's widgets in one line (Owner 12-06): each card's number in its colour, a click away from the card. */
   summary?: CardSummary[] | null
+  /** A widget alone: its kind, the mark its card carries (KindMark). */
+  mark?: BandKind
   /** The page draws that line itself, in one frame with its goal (SummaryGoalView). */
   stripBelow?: boolean
   scope?: ReactNode
@@ -89,7 +92,7 @@ export function BriefHead({ title, of, summary, stripBelow, scope, jumps, window
               {seat.awake ? <span className="brief-seat-awake" data-awake={seat.awake} title="awake when the newest of heartbeat, mail read and commit is recent (the map's workforce)"><i aria-hidden="true" />{seat.awake}{seat.awakeAgo ? ` ${seat.awakeAgo}` : ''}</span> : null}
             </span>
           </span>
-        ) : <h1 title={title} className="brief-title-line">{kind ? <KindChip kind={kind} /> : null}{title}</h1>}
+        ) : <h1 title={title} className="brief-title-line">{kind ? <KindChip kind={kind} /> : null}{mark ? <span className="brief-title-kind"><KindName kind={mark} /></span> : null}{title}</h1>}
         {seat ? null : scope}
       </div>
       {jumps && jumps.length > 1 ? (

@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { BLOCK_GOAL, UI_PRESETS, type BandKind } from './blockRegistry'
 import { type BriefSpec, briefHash } from './briefSpec'
 import { type CardSummary, type FlowLane, fracText, gradeOf, shareText } from './cards/cardTypes'
+import { KindIcon, KindName, KindTexture } from './cards/KindMark'
 import './bands.css'
 
 /*
@@ -19,50 +20,63 @@ export function bandsOf(spec: Pick<BriefSpec, 'preset' | 'page'>, cards: readonl
   return out.length ? out : null
 }
 
-const ICON: Record<BandKind, ReactNode> = {
-  now: <><circle cx="9" cy="9" r="2.2" fill="currentColor" /><path d="M4.5 4.5a6.4 6.4 0 0 0 0 9M13.5 4.5a6.4 6.4 0 0 1 0 9" /></>,
-  health: <path d="M1.5 9h4l2-5 3.5 10 2-5h3.500" />,
-  build: <path d="M2.5 11h4v4.500h-4zM7 6.500h4V15.500H7zM11.500 2.500h4v13h-4z" />,
-  debt: <path d="M3 4.500h12M3 9h8M3 13.500h4" />,
-}
-const Icon = ({ kind }: { kind: BandKind }) => <svg className="band-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">{ICON[kind]}</svg>
-
 const unread = (c: CardSummary) => c.reading != null || c.state === 'unmeasured'
 /** The flow of a band's cards, and the names of its cards that were not read. */
 const lanesOf = (b: Band): FlowLane[] => b.cards.flatMap(c => c.flow ?? [])
-const listOf = (b: Band) => b.cards.flatMap(c => (c.table?.rows ?? []).filter(r => !r.group))
 /** A round's items by state: the board's own counts, done first. */
 const ORDER = ['done', 'doing', 'waiting', 'idle', 'you', 'todo']
 const stepsOf = (c: CardSummary) => [...(c.legend ?? [])].sort((x, y) => ORDER.indexOf(x.key) - ORDER.indexOf(y.key))
 
-/** The band in a few words, for its tab. */
-function brief(b: Band): string {
-  if (b.cards.some(c => c.reading)) return 'reading'
-  if (b.cards.length && b.cards.every(unread)) return 'not read'
-  if (b.kind === 'now') return lanesOf(b).filter(l => l.rows.length).map(l => `${l.rows.length} ${l.label.split(' ')[0]!.toLowerCase()}`).join(' · ') || 'nothing going on'
-  if (b.kind === 'health') { const g = b.cards.filter(c => c.gauge); return `${g.filter(c => c.gauge!.good === c.gauge!.of).length} / ${b.cards.length} at goal` }
-  if (b.kind === 'build') return b.cards.map(c => (c.legend ? `${c.main.value} ${c.main.unit}` : 'no round')).join(' · ')
-  const n = listOf(b).length
-  return n ? `${n} left` : 'none left'
+/** A line's plan, on a page that is not its board. */
+const nameOf = (c: CardSummary) => (c.id === 'plan-conclusion' ? 'Plan' : c.name)
+
+/** A block in two words, for its place in the page's head: its number, then what it counts. */
+function tile(b: Band, c: CardSummary): { value: string; unit: string; tone?: string } {
+  if (c.reading) return { value: '–', unit: 'reading' }
+  if (unread(c) && !c.flow) return { value: '–', unit: 'not read' }
+  if (c.flow) {
+    const going = c.flow.filter(l => l.rows.length)
+    const n = going.reduce((a, l) => a + l.rows.length, 0)
+    return going.every(l => l.bad) ? { value: String(n), unit: going[0]?.rows[0]?.aside ?? '', ...(n ? { tone: 'you' } : {}) } : { value: String(n), unit: going.length === 1 ? going[0]!.label.split(' ')[0]!.toLowerCase() : 'going on' }
+  }
+  if (b.kind === 'debt') return { value: String((c.table?.rows ?? []).filter(r => !r.group).length), unit: 'left' }
+  if (b.kind === 'health' && c.gauge) return { value: shareText(c.gauge), unit: fracText(c.gauge), tone: gradeOf(c.gauge).key }
+  if (b.kind === 'build' && !c.legend) return { value: 'No round', unit: '' }
+  return { value: c.main.value, unit: c.main.unit.length > 12 ? c.main.unit.split(' ')[0]! : c.main.unit, ...(c.main.tone === 'you' ? { tone: 'you' } : {}) }
 }
 
-/** The bands as tabs under the page's goal: one picked shows it alone, and the address says which. */
+/** The page's blocks under its goal, in their kinds: a block's place shows it alone, its kind's name shows that kind,
+ *  All shows every one; the address says which. Every block is one click away, from any other. */
 export function BandTabs({ bands, spec }: { bands: Band[]; spec: BriefSpec }) {
-  const to = (k: BandKind | null) => briefHash({ ...spec, band: k })
+  const to = (k: string | null) => briefHash({ ...spec, band: k })
+  const on = (k: string) => (spec.band === k ? { 'aria-current': 'true' as const } : {})
   return (
     <nav className="band-tabs" aria-label="Parts of the page">
-      <a href={to(null)} {...(spec.band ? {} : { 'aria-current': 'true' as const })}><b>All</b></a>
-      {bands.map(b => <a key={b.kind} href={to(b.kind)} {...(spec.band === b.kind ? { 'aria-current': 'true' as const } : {})}><Icon kind={b.kind} /><span><b>{b.title}</b><em>{brief(b)}</em></span></a>)}
+      <a className="band-all" href={to(null)} {...(spec.band ? {} : { 'aria-current': 'true' as const })}>All</a>
+      {bands.map(b => (
+        <div key={b.kind} className="band-set" style={{ flexGrow: b.cards.length, '--n': b.cards.length } as CSSProperties}>
+          <a className="band-set-h" href={to(b.kind)} {...on(b.kind)}><KindName kind={b.kind} /><KindTexture kind={b.kind} /></a>
+          <div className="band-set-blocks">
+            {b.cards.map(c => {
+              const t = tile(b, c)
+              return <a key={c.id} href={to(c.id)} {...on(c.id)} title={`${c.name}: ${c.say}`}><span>{c.id === 'plan-conclusion' ? nameOf(c) : c.tab ?? c.name}</span><span><b {...(t.tone ? { 'data-tone': t.tone } : {})}>{t.value}</b>{t.unit ? <em>{t.unit}</em> : null}</span></a>
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   )
 }
+
+/** A block's head in a band: the same mark its card carries alone. */
+const BlockHead = ({ kind, c }: { kind: BandKind; c: CardSummary }) => <span className="card-h band-h" data-kind={kind}><KindName kind={kind} /><span className="card-nm">{nameOf(c)}</span><KindTexture kind={kind} /></span>
 
 export function BandsView({ bands }: { bands: Band[] }) {
   return (
     <div className="bands" data-testid="bands">
       {bands.map(b => (
         <section key={b.kind} className="band" data-kind={b.kind} aria-labelledby={`band-${b.kind}`}>
-          <div className="band-rail"><h2 id={`band-${b.kind}`}><Icon kind={b.kind} />{b.title}</h2>{b.span ? <span className="band-span">{b.span}</span> : null}</div>
+          <div className="band-rail"><h2 id={`band-${b.kind}`}><KindIcon kind={b.kind} />{b.title}</h2>{b.span ? <span className="band-span">{b.span}</span> : null}</div>
           <div className="band-body">{FACE[b.kind](b)}</div>
         </section>
       ))}
@@ -86,6 +100,7 @@ function now(b: Band) {
   const lanes = lanesOf(b)
   return (
     <div className="band-card">
+      {b.cards[0] ? <BlockHead kind="now" c={b.cards[0]} /> : null}
       {lanes.length ? (
         <div className="band-flow">
           {lanes.map(l => (
@@ -108,7 +123,7 @@ function health(b: Band) {
     <div className="band-two">
       {b.cards.map(c => (
         <a key={c.id} className="band-card" href={c.href}>
-          <span className="band-name">{c.name}</span>
+          <BlockHead kind="health" c={c} />
           {c.gauge && !unread(c) ? <>
             <span className="band-share" data-tone={gradeOf(c.gauge).key} title={`${c.gauge.good} of ${c.gauge.of} ${c.gauge.what}`}><b>{shareText(c.gauge)}</b><span>{fracText(c.gauge)}</span></span>
             <span className="band-bar" data-tone={gradeOf(c.gauge).key}><i style={{ width: `${c.gauge.of ? (c.gauge.good / c.gauge.of) * 100 : 0}%` }} /></span>
@@ -123,12 +138,13 @@ function health(b: Band) {
 /** Build: the round's items as steps, the ones being done named. */
 function build(b: Band) {
   return <>{b.cards.map(c => {
-    if (unread(c)) return <div key={c.id} className="band-card">{notRead(c)}</div>
-    if (!c.legend) return <a key={c.id} className="band-card" href={c.href}><span className="band-count"><b>No round</b></span><span className="band-goal">The whole line: {c.say}</span></a>
+    if (unread(c)) return <div key={c.id} className="band-card"><BlockHead kind="build" c={c} />{notRead(c)}</div>
+    if (!c.legend) return <a key={c.id} className="band-card" href={c.href}><BlockHead kind="build" c={c} /><span className="band-count"><b>No round</b></span><span className="band-goal">The whole line: {c.say}</span></a>
     const steps = stepsOf(c)
     const doing = c.table?.rows.find(r => r.under == null && !r.group)
     return (
       <a key={c.id} className="band-card" href={c.href}>
+        <BlockHead kind="build" c={c} />
         <span className="band-count"><b>{c.main.value}</b>{c.main.unit}</span>
         <span className="band-steps" role="img" aria-label={steps.map(s => `${s.label}: ${s.value}`).join(', ')}>{steps.flatMap(s => Array.from({ length: s.value }, (_, i) => <i key={`${s.key}-${i}`} data-step={s.key} title={s.label} />))}</span>
         <span className="band-goal">{doing ? doing.cells.map(x => x.text).filter(Boolean).slice(0, 2).join(' · ') : c.say}</span>
@@ -140,11 +156,12 @@ function build(b: Band) {
 /** Debt: what is left, the oldest first. */
 function debt(b: Band) {
   return <>{b.cards.map(c => {
-    if (unread(c)) return notRead(c)
+    if (unread(c)) return <div key={c.id} className="band-card"><BlockHead kind="debt" c={c} />{notRead(c)}</div>
     const rows = (c.table?.rows ?? []).filter(r => !r.group)
     return (
-      <div key={c.id} className="band-list">
-        <a href={c.href} className="band-count"><b {...(rows.length ? {} : { 'data-tone': 'done' })}>{rows.length}</b>{c.name.toLowerCase()} · goal: {BLOCK_GOAL.get(c.id) ?? 'none set'}</a>
+      <div key={c.id} className="band-card band-list">
+        <BlockHead kind="debt" c={c} />
+        <a href={c.href} className="band-count"><b {...(rows.length ? {} : { 'data-tone': 'done' })}>{rows.length}</b>left · goal: {BLOCK_GOAL.get(c.id) ?? 'none set'}</a>
         <ul>{rows.map(r => <li key={r.id} title={r.cells[0]?.title}><span>{r.cells[0]?.text}</span><em>{r.cells.at(-1)?.text}</em></li>)}</ul>
       </div>
     )

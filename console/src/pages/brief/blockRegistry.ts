@@ -85,6 +85,8 @@ export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
 /** The GET routes a line looked at and will not draw, each with why (the scan leaves them out of its gaps). */
 export const ROUTES_NO_BLOCK = REGISTRY.routes_no_block as { route: string; line: string; why: string; /** A Console page draws it whole, so a person sees it and an agent does not: it still counts as out of an agent's reach. */ page_only?: boolean }[]
 export const UI_PRESETS = ((REGISTRY as { presets?: RegisteredPreset[] }).presets ?? []) as RegisteredPreset[]
+/** A block's kind, where a preset's group says one: the mark its card carries on every page. */
+export const KIND_OF: ReadonlyMap<string, BandKind> = new Map(UI_PRESETS.flatMap(p => (p.groups ?? []).flatMap(g => (g.kind ? g.blocks.map(id => [id, g.kind!] as const) : []))))
 
 /** The registered ids a module draws. Returns them as given; it exists so the scanner can find them. */
 export function defineBlocks<T extends string>(...ids: T[]): readonly T[] {
