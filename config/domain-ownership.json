@@ -164,6 +164,33 @@
             "held_by": "eventlog TestReadShapeIsTheTable (declaration equals the table), TestReadShapeChangesOnlyWithItsVersion (fingerprint lock); codeguard ledgerSQL lists the readers"
           },
           {
+            "table": "agentrt.event_stream",
+            "owner": "api/internal/agentrt/eventlog",
+            "write": "eventlog.Append only",
+            "read": "a projection may name the columns of eventlog.StreamReadShape and no others",
+            "read_shape": "eventlog.StreamReadShape",
+            "read_shape_version": 1,
+            "held_by": "eventlog TestReadShapeIsTheTable (declaration equals the table)"
+          },
+          {
+            "table": "agentrt.artifact",
+            "owner": "api/internal/agentrt/artifact",
+            "write": "the artifact package only",
+            "read": "a projection may join it by artifact_id and name the columns of artifact.ReadShape and no others; a row never changes",
+            "read_shape": "artifact.ReadShape",
+            "read_shape_version": 1,
+            "held_by": "artifact TestReadShapeIsTheTable (declaration equals the table)"
+          },
+          {
+            "table": "agentrt.artifact_blob",
+            "owner": "api/internal/agentrt/artifact",
+            "write": "the artifact package only",
+            "read": "a projection may join it by artifact_id and name the columns of artifact.BlobReadShape and no others; a row never changes",
+            "read_shape": "artifact.BlobReadShape",
+            "read_shape_version": 1,
+            "held_by": "artifact TestReadShapeIsTheTable (declaration equals the table)"
+          },
+          {
             "table": "agentrt.actor",
             "owner": "api/internal/agentrt/actor",
             "write": "actor.Ensure and actor.RegisterController; one insert remains outside (coord: a seat), counted by codeguard ledgerWrites",

@@ -95,37 +95,37 @@ func TestReadShapeIsTheTable(t *testing.T) {
 	ctx := context.Background()
 	db := agentrttest.Migrated(t)
 	conn := db.Connect(t, db.Owner)
-	rows, err := conn.Query(ctx, `SELECT column_name, data_type, is_nullable = 'YES' FROM information_schema.columns
-	  WHERE table_schema = 'agentrt' AND table_name = 'event' ORDER BY ordinal_position`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	var table []eventlog.Column
-	for rows.Next() {
-		var c eventlog.Column
-		if err = rows.Scan(&c.Name, &c.Type, &c.Nullable); err != nil {
+	for name, shape := range map[string][]eventlog.Column{
+		"event": eventlog.ReadShape, "event_stream": eventlog.StreamReadShape,
+	} {
+		rows, err := conn.Query(ctx, `SELECT column_name, data_type, is_nullable = 'YES' FROM information_schema.columns
+		  WHERE table_schema = 'agentrt' AND table_name = $1 ORDER BY ordinal_position`, name)
+		if err != nil {
 			t.Fatal(err)
 		}
-		table = append(table, c)
-	}
-	if err = rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if len(table) == 0 {
-		t.Fatal("the table has no columns: the check read nothing")
-	}
-	if len(table) != len(eventlog.ReadShape) {
-		t.Fatalf("the table has %d columns, the read shape declares %d", len(table), len(eventlog.ReadShape))
-	}
-	for i, want := range table {
-		got := eventlog.ReadShape[i]
-		if got.Name != want.Name || got.Type != want.Type || got.Nullable != want.Nullable {
-			t.Errorf("column %d: the table has %s %s nullable=%v, the read shape declares %s %s nullable=%v",
-				i+1, want.Name, want.Type, want.Nullable, got.Name, got.Type, got.Nullable)
+		var table []eventlog.Column
+		for rows.Next() {
+			var c eventlog.Column
+			if err = rows.Scan(&c.Name, &c.Type, &c.Nullable); err != nil {
+				t.Fatal(err)
+			}
+			table = append(table, c)
 		}
-		if got.Meaning == "" {
-			t.Errorf("column %s is declared without a meaning", got.Name)
+		if err = rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		if len(table) == 0 || len(table) != len(shape) {
+			t.Fatalf("%s: the table has %d columns, the read shape declares %d", name, len(table), len(shape))
+		}
+		for i, want := range table {
+			got := shape[i]
+			if got.Name != want.Name || got.Type != want.Type || got.Nullable != want.Nullable {
+				t.Errorf("%s column %d: the table has %s %s nullable=%v, the read shape declares %s %s nullable=%v",
+					name, i+1, want.Name, want.Type, want.Nullable, got.Name, got.Type, got.Nullable)
+			}
+			if got.Meaning == "" {
+				t.Errorf("%s column %s is declared without a meaning", name, got.Name)
+			}
 		}
 	}
 }

@@ -50,6 +50,15 @@ var ReadShape = []Column{
 	{"at", "timestamp with time zone", false, "when it was written, by the database's clock"},
 }
 
+// StreamReadShape is the read shape of agentrt.event_stream, one row a
+// stream; its version is ReadShapeVersion too.
+var StreamReadShape = []Column{
+	{"event_stream_id", "text", false, "the stream"},
+	{"last_seq", "bigint", false, "the place of its newest event"},
+	{"last_sha256", "text", false, "its newest event's hash; a reader does not check the chain"},
+	{"created_at", "timestamp with time zone", false, "when its first event was written"},
+}
+
 // ReadShapeFingerprint is a stable fingerprint of the declared shape, the
 // meanings included: a change of any of it changes the fingerprint.
 func ReadShapeFingerprint() string {
