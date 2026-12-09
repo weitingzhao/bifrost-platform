@@ -23,7 +23,6 @@
   {"id": "not-moving", "file": "console/src/pages/brief/notMoving.ts", "mark": "export function notMovingOf(", "what": "what keeps an item from moving"},
   {"id": "push-today", "file": "console/src/pages/brief/planCards.ts", "mark": "export function pushRowsOf(", "what": "what to push today"},
   {"id": "stage-late", "file": "console/src/pages/brief/stuckStage.ts", "mark": "waitedSeconds > DAY", "what": "whether a commit is late at its stage (1 day)"},
-  {"id": "desk-late", "file": "console/src/pages/brief/stationBlocks.ts", "mark": "export const DESK_LATE_MINUTES", "what": "whether a queued task is late (30 minutes)"},
   {"id": "audit-mail-late", "file": "console/src/pages/brief/auditBlocks.ts", "mark": "> 30 * 60_000", "what": "whether a task in the audit's mail is late (30 minutes)"},
   {"id": "ci-worse", "file": "console/src/pages/brief/ciPage.ts", "mark": "sd < -0.0005", "what": "whether CI got worse"},
   {"id": "ci-steps-worse", "file": "console/src/pages/brief/ciGlance.ts", "mark": "export function worseSteps(", "what": "which CI steps got worse or were fixed"},

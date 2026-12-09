@@ -68,8 +68,6 @@ export function stationAsksOf(body: unknown): StationAsks {
 
 /** A task to the station still waiting for someone: not yet delivered nor closed. */
 const OPEN = new Set(['queued', 'claimed', 'read'])
-/** A queued task past this many minutes wants the station now (the spec's you). */
-export const DESK_LATE_MINUTES = 30
 const DESK_COLUMNS = ['queued', 'claimed', 'delivered', 'accepted', 'returned', 'closed'] as const
 const DESK_MARK: Record<(typeof DESK_COLUMNS)[number], Mark> = { queued: 'todo', claimed: 'doing', delivered: 'waiting', accepted: 'done', returned: 'idle', closed: 'grey-2' }
 
@@ -126,7 +124,7 @@ function deskOf(c: StationCtx): Desk {
     counts[k]++
   }
   const open = t.data.tasks.filter(x => OPEN.has(x.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-  const late = open.filter(x => x.state === 'queued' && minutes(x.at, c.now) > DESK_LATE_MINUTES)
+  const late = open.filter(x => x.late)
   return { tasks: t.data.tasks, open, late, counts, letters, lettersRead: Boolean(idle?.ok && st), reason: null, asks, asksReason }
 }
 

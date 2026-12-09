@@ -16,6 +16,8 @@ export type HandedTask = {
   state: string
   need_by: string | null
   overdue: boolean
+  /** Queued and unread longer than the platform allows (late_after_minutes). */
+  late?: boolean
   /** Its receiver's first deliver letter's cost part, when one says. */
   cost?: string
   /** What its receiver's first deliver letter says was not verified, in the receiver's words; empty when none says. */

@@ -16,7 +16,7 @@ function sources(over: Partial<BriefSources> = {}): BriefSources {
   return {
     evaluation: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 63, labels: { by_rule: 'owner 31, approval 10, push-main 10' } }] } },
     seats: { ok: true, data: [{ seat: '11-station', title: 'Station', thread: 'thread:local_station' }, { seat: '3-4-verify-release-ci', title: 'CI', thread: 'thread:local_ci' }] },
-    stationTasks: { ok: true, data: { for: 'roster:11-station', tasks: [task('m_1', 'queued', 113), task('m_2', 'claimed', 20), task('m_3', 'accepted', 900), task('m_4', 'returned', 800), task('m_5', 'delivered', 700)] } },
+    stationTasks: { ok: true, data: { for: 'roster:11-station', tasks: [{ ...task('m_1', 'queued', 113), late: true }, task('m_2', 'claimed', 20), task('m_3', 'accepted', 900), task('m_4', 'returned', 800), task('m_5', 'delivered', 700)] } },
     stationAsks: { ok: true, data: { to: 'roster:11-station', since: ago(7 * 1440), asked: 6, answered: 5, unanswered: 1, reply_median_seconds: 600, open_oldest_seconds: 3600 } },
     allIdle: { ok: true, data: { unheard: [
       { thread: 'thread:local_station', unread: 3, oldest_at: ago(252), waiting_minutes: 252, busy: true },
@@ -63,6 +63,13 @@ describe('the station page', () => {
     expect(desk.say).toBe('1 task unread for 113 min')
     expect(desk.exceptions[0]!.key).toBe('idle') // red is only for what waits on the Owner (design review 12-05 #1)
     expect(desk.foot).toEqual(['returned 1 of 3 delivered', 'asked 6 in 7 d · answered 5 · unanswered 1 (oldest 60 min) · reply median 10 min'])
+  })
+
+  // m_01M9EJWW0P (12-09): late is the read's word; the page has no threshold of its own.
+  it('the desk calls a task late only when the read does', () => {
+    const desk = cardsOf('#brief?b=station-desk@s&line=11-station', sources({ stationTasks: { ok: true, data: { for: 'roster:11-station', tasks: [task('m_1', 'queued', 113)] } } })).cards!.cards[0]!
+    expect(desk.say).toBe('1 open, oldest 113 min')
+    expect(desk.exceptions).toEqual([])
   })
 
   it('the doorbell counts sessions with mail and no sign of life; a seated one is the exception, named by the roster', () => {
