@@ -30,7 +30,7 @@ One on the code reading data instead of being handed it:
                    "<line>/<block>: <clause>" so a line reads its own (BRIEF-SPEC 5k): S, card, line, ask (1a),
                    tab (its tab, or its name, 14 characters at most: 5e), own-card (it works its own summary out,
                    not the frame's default S face: 3b), big (a size above S, drawn by its own card: 5d),
-                   in-summary (a preset shows it: 5a), ask-said (its ask is someone's own words: 1a how good).
+                   ask-said (its ask is someone's own words: 1a how good); in-summary is blocks_no_summary's.
                    of = brief blocks x clauses; target 0
 
 Two on how much of what is drawn the standard reaches at all (spec 1a: have or lack counts every widget drawn, not
@@ -392,7 +392,9 @@ def block_parts(registry, path):
 
 # The widget standard's clauses one block is checked against (BRIEF-SPEC 5k), in the order the alignment block lists
 # them. A clause added to the standard is added here in the same commit, so no rule goes unmeasured.
-STANDARD = ('S', 'card', 'line', 'ask', 'tab', 'own-card', 'big', 'in-summary', 'ask-said')
+# The widget standard's clauses this scan counts. in-summary (a preset shows the block, spec 5a) is the SDK book's
+# check law_scan_ui_blocks_no_summary (Assembly, Connected): one defect is counted by one check (console/sdk-checks.json).
+STANDARD = ('S', 'card', 'line', 'ask', 'tab', 'own-card', 'big', 'ask-said')
 TAB_MAX = 14
 
 
@@ -404,7 +406,6 @@ def block_standard(registry, path):
         m = re.search(r'"id":\s*"' + re.escape(i) + '"', text)
         return line_of(text, m.start()) if m else 1
 
-    shown = {b for p in registry.get('presets', []) for b in p.get('blocks', [])}
     blocks = [b for b in registry['blocks'] if b.get('product') == 'brief']
     out = []
     for b in blocks:
@@ -418,7 +419,6 @@ def block_standard(registry, path):
             'tab': len(b.get('tab') or b.get('name') or '') <= TAB_MAX,
             'own-card': own,
             'big': own and any(f in fam for f in ('M', 'L', 'XL')),
-            'in-summary': b['id'] in shown,
             'ask-said': b.get('ask_source') == 'said',
         }
         for c in STANDARD:

@@ -21,6 +21,7 @@
  */
 
 import { UI_BLOCKS } from './blockRegistry'
+import { BOOK_LAYERS, BOOK_USES, checksOf } from './sdkBook'
 import { type BriefSources, type Reading, failKind, plainReason, rowsOf } from './briefCells'
 import { dueText, type Probe, PROBE_SINCE, probeOf, probeText } from './sdkProbes'
 import { type Drift, type RuleLayer, SDK_RULE_LIST, driftsOf } from './sdkRulesBlock'
@@ -42,33 +43,12 @@ export type Check = { reading: string; short: string; what: string; wired: strin
 export type Use = { id: 'blocks' | 'tools' | 'skills'; short: string; what: string; used: string; idle: string; reading: string; label: string; href: string }
 export type GridLayer = { id: GridLayerId; key: RuleLayer; layer: string; asks: string; has: string; wired: Check[]; used: Use[] }
 
-const SERVICES_TOOLS = '#brief?b=services-tools'
-const SERVICES_SKILLS = '#brief?b=services-skills'
-const BRIEF_USE = '#brief?b=brief-use'
-
-export const GRID: GridLayer[] = [
-  { id: 'sdk-layer-sources', key: 'sources', layer: 'Sources', asks: 'Is what happens in the system seen?', has: 'event types', wired: [
-    { reading: 'law_scan_ui_events_unseen', short: 'events', what: 'event types', wired: 'a block sees', gap: 'no block sees', by: 'ref', fix: 'A block shows the event type, or it is registered as needing none' },
-  ], used: [] },
-  { id: 'sdk-layer-reads', key: 'reads', layer: 'Reads', asks: 'Is what the platform opens read by a block?', has: 'GET routes, reading names', wired: [
-    { reading: 'law_scan_ui_routes_no_block', short: 'routes', what: 'GET routes', wired: 'a block reads', gap: 'no block reads', by: 'ref', fix: 'A block reads the route, or it is registered as needing none' },
-    { reading: 'law_scan_ui_readings_no_block', short: 'readings', what: 'reading names', wired: 'a block names', gap: 'no block names', by: null, fix: 'A block names the reading' },
-  ], used: [] },
-  { id: 'sdk-layer-blocks', key: 'blocks', layer: 'Blocks', asks: 'Is what is drawn a registered block?', has: 'registered blocks, Console and Trade widgets', wired: [
-    { reading: 'law_scan_ui_widgets_outside', short: 'Console', what: 'Console widgets', wired: 'registered', gap: 'drawn outside the registry', by: 'file', fix: 'Register the section as a block in ui-blocks.json, or move it into one' },
-    { reading: 'law_scan_ui_trade_widgets', short: 'Trade', what: 'Trade panels', wired: 'registered', gap: 'in no registry', by: 'file', fix: 'Register the panel as a block, or move it into one' },
-  ], used: [
-    { id: 'blocks', short: 'blocks', what: 'registered blocks', used: 'an agent read', idle: 'no agent read', reading: 'brief_block_reads', label: 'block', href: BRIEF_USE },
-  ] },
-  { id: 'sdk-layer-assembly', key: 'assembly', layer: 'Assembly', asks: 'Can a person or an agent reach each block and read?', has: 'summaries, MCP tools, skills', wired: [
-    { reading: 'law_scan_ui_blocks_no_summary', short: 'blocks', what: 'brief blocks', wired: 'a summary shows', gap: 'in no summary', by: 'ref', fix: 'Put the block in a summary preset' },
-    { reading: 'law_scan_ui_routes_no_tool', short: 'routes', what: 'GET routes', wired: 'an MCP tool calls', gap: 'no MCP tool calls', by: 'ref', fix: 'An MCP tool calls the route, or it is registered as needing none' },
-    { reading: 'law_scan_ui_skills_dangling', short: 'skills', what: 'skill addresses', wired: 'name a block', gap: 'name nothing', by: 'ref', fix: "Point the skill's address at a block that exists" },
-  ], used: [
-    { id: 'tools', short: 'tools', what: 'MCP tools', used: 'called', idle: 'not called', reading: 'mcp_tool_calls', label: 'tool', href: SERVICES_TOOLS },
-    { id: 'skills', short: 'skills', what: 'skills', used: 'run', idle: 'not run', reading: 'skill_calls', label: 'skill', href: SERVICES_SKILLS },
-  ] },
-]
+/** The four layers, their Connected checks and their uses, from the SDK's book (sdk-checks.json): its one definition. */
+export const GRID: GridLayer[] = BOOK_LAYERS.map(l => ({
+  id: l.block, key: l.id, layer: l.name, asks: l.asks, has: l.has,
+  wired: checksOf(l.id, 'connected').map(c => ({ reading: c.reading, short: c.short, what: c.unit, wired: c.wired!, gap: c.gap!, by: c.by ?? null, fix: c.fix })),
+  used: BOOK_USES.filter(u => u.layer === l.id).map(u => ({ id: u.id, short: u.short, what: u.what, used: u.used, idle: u.idle, reading: u.reading, label: u.label, href: u.href })),
+}))
 
 /** The readings each layer reads (its checks, its rules' scans, its uses); the conclusion reads them all. */
 export const gridReadings = (l: GridLayer): string[] => [

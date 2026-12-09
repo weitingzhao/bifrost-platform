@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { businessGap, sdkLayerBlock } from '../sdkLayerBlocks'
+import { sdkRulesBlock } from '../sdkRulesBlock'
 import { GRID, gapsByLine } from '../sdkGrid'
 import { UI_BLOCKS } from '../blockRegistry'
 import { parseBriefHash } from '../briefSpec'
@@ -27,57 +28,65 @@ describe('the SDK frame: four layers, three questions', () => {
   // big the gap is. The conclusion's headline is that gap, in three areas that add up; the layers stay on the page.
   // 2026-12-08 evening, the Owner: a count says nothing without its whole; how many are checked, how many keep it, how
   // many do not, the share, and of what kind and how hard each is to fix.
-  // 2026-12-08 evening, the Owner: the SDK card and the groups under it must be one book. Every place counts once, under
-  // the reading the page shows it by: Coverage is the four layer cards' checks, Standard the scanned rules, and of the
-  // widget standard only the clauses no reading counts (tab, own-card, big).
-  it('the conclusion keeps one book with the groups under it: the share that keeps the design, by group, kind by kind', () => {
-    const align = { name: 'law_scan_ui_block_standard', value: 3, prev: 5, labels: { of: '18' } } as Reading
-    const place = (target: string, owner = '', file = 'console/src/x.ts', line = 1) => ({ repo: 'bifrost-platform', file, line, target, owner })
-    const extra: Extra = {
-      ...lists,
-      // Two lines of one file count once: the rule is kept or broken by a file.
-      scanPlaces: { ok: true, data: { law_scan_ui_api_direct: { ok: true, places: [place('/api/v1', 'ui-console', 'a.ts', 1), place('/api/v1', 'ui-console', 'a.ts', 9), place('/api/v1', 'foundation', 'b.ts')], count: 3, truncated: false } } },
-      alignmentPlaces: { ok: true, data: { ok: true, places: [place('8-5-ci-brief/ci-runs: tab'), place('8-5-ci-brief/ci-flaky: ask-said'), place('11-station/station-desk: ask-said')], count: 3, truncated: false } },
+  // 2026-12-08 evening, the Owner: the SDK card and the cards under it must be one book; every total adds up, or the
+  // numbers mean nothing. The readings are the local scan's of that evening (scan.py --records), each with its total.
+  const LOCAL: Record<string, [number, number]> = {
+    events_unseen: [44, 54], routes_no_block: [151, 189], readings_no_block: [70, 109], api_direct: [92, 1004], api_imports: [209, 817],
+    widgets_outside: [143, 245], trade_widgets: [51, 51], layer_unset: [85, 102], layer_inverted: [0, 102], layer_order: [0, 102],
+    hardcoded_ids: [2, 1094], block_standard: [132, 552], blocks_no_summary: [17, 69], routes_no_tool: [101, 189], skills_dangling: [0, 189],
+    skill_ungenerated: [0, 24], block_lacks: [23, 102], block_asks_guessed: [76, 102],
+  }
+  const local = () => Object.entries(LOCAL).map(([k, [n, of]]) => ({ ...scan(k, n), labels: { of: String(of), rule: '2' } }))
+  const counts = (aside: string) => { const m = aside.match(/^(\d+) of (\d+)/)!; return [Number(m[1]), Number(m[2])] }
+  // A question with no check in a layer (Sources has no SDK rule) is not said: 0 of 0.
+  const part = (aside: string, name: string) => { const m = aside.match(new RegExp(`${name} (\\d+) of (\\d+)`)); return m ? [Number(m[1]), Number(m[2])] : [0, 0] }
+
+  it('keeps one book: the four layer cards add up to the SDK card, Rules and guards to its Standard, by construction', () => {
+    const src = sources([...local(), ...calls], lists)
+    const sdk = sdkLayerBlock('sdk-conclusion', spec, src, now).card!
+    const layers = GRID.map(l => sdkLayerBlock(l.id, spec, src, now).card!)
+    const sum = layers.map(c => counts(c.main.aside!)).reduce((a, b) => [a[0]! + b[0]!, a[1]! + b[1]!])
+    expect(counts(sdk.main.aside!)).toEqual(sum)
+    // Every place of the book, once: block_lacks and asks_guessed are outside it (their blocks are block_standard's).
+    const book = Object.entries(LOCAL).filter(([k]) => !['block_lacks', 'block_asks_guessed'].includes(k))
+    const of = book.reduce((n, [, v]) => n + v[1], 0), off = book.reduce((n, [, v]) => n + v[0], 0)
+    expect(sum).toEqual([of - off, of])
+    expect(sdk.main.value).toBe(`${Math.round(((of - off) / of) * 1000) / 10}%`)
+    // Each layer card is its Connected and its Standard; the columns add up to the SDK card too.
+    for (const c of layers) {
+      const [k, o] = counts(c.main.aside!), cs = part(c.main.aside!, 'Connected'), ss = part(c.main.aside!, 'Standard')
+      expect([cs[0]! + ss[0]!, cs[1]! + ss[1]!]).toEqual([k, o])
     }
-    const checks = GRID.flatMap(l => l.wired.map(c => ({ name: c.reading, value: c.reading === 'law_scan_ui_events_unseen' ? 3 : 0, labels: { of: '10' } }) as Reading))
-    const direct = { ...scan('api_direct', 2, 100), labels: { of: '100', rule: '2' } }
-    const lacks = { ...scan('block_lacks', 4, 2), labels: { of: '6', rule: '2' } }
-    const b = sdkLayerBlock('sdk-conclusion', spec, sources([...checks, direct, lacks, align, ...calls], extra), now)
-    const card = b.card!
-    // Coverage: every layer check, 8 of 10 each. Standard: 100 files, 6 blocks, and the tab clause over 2 blocks × 3
-    // clauses (ask-said is the asks reading's: not counted twice).
-    const cover = 10 * checks.length
-    const standard = 100 + 6 + 6
-    const checked = cover + standard
-    expect(card).toMatchObject({ size: 'hero', family: 'XL', keyFirst: true, state: 'watch', main: { value: `${Math.round(((checked - 10) / checked) * 1000) / 10}%`, unit: 'keep the design' } })
-    const pct = (n: number, of: number) => `${Math.round((n / of) * 1000) / 10}%`
-    expect(card.main.aside).toBe(`${checked - 10} of ${checked} · Coverage ${cover - 3} of ${cover} (${pct(cover - 3, cover)}) · Standard ${standard - 7} of ${standard} (${pct(standard - 7, standard)})`)
-    expect(card.say).toBe(`Drift 6 of 106 · To align 1 of 6 · Not covered 3 of ${cover}. 3 of 4 layers connected.`)
-    // The bar: what keeps the design, then what does not by how hard it is to fix.
-    const parts = (card.chart as { parts: { label: string; value: number }[] }).parts
-    expect(parts.map(p => [p.label, p.value])).toEqual([['Keep it', checked - 10], ['Quick', 5], ['Rework', 2], ['Build', 3], ['Words', 0]])
-    const t = card.table!
-    expect(t.columns).toEqual(['What', 'Off the design', 'Effort', 'Whose', 'How to fix'])
-    expect(t.layout).toBe('breakdown')
-    const rows = t.rows.map(r => r.cells.map(c => c.text))
-    expect(rows.map(r => r[0])).toEqual(['Drift missing parts', 'Not covered events no block sees', 'Drift direct /api/v1', 'To align tab'])
-    expect(rows[2]!.slice(1, 4)).toEqual(['2 of 100 files · 2%', 'Rework', 'foundation 1 · ui-console 1'])
-    expect(rows[2]![4]).toMatch(/^Read through the engine/)
-    expect(rows[1]!.slice(1, 3)).toEqual(['3 of 10 event types · 30%', 'Build'])
-    // The page: every kind, then the four layers.
-    expect(b.columns).toEqual(['What', 'Off the design', 'Effort', 'Whose', 'How to fix'])
-    const heads = b.rows.filter(r => r[0]!.head).map(r => r[0]!.text)
-    expect(heads).toEqual(['Off the design, kind by kind, most first', 'The four layers · Connected · Standard · Used (each opens its layer)'])
-    expect(b.rows.slice(-4).map(r => r[0]!.text)).toEqual(['Sources', 'Reads', 'Blocks', 'Assembly'])
+    const conn = part(sdk.main.aside!, 'Connected'), std = part(sdk.main.aside!, 'Standard')
+    expect([conn[0]! + std[0]!, conn[1]! + std[1]!]).toEqual(sum)
+    const rules = sdkRulesBlock('sdk-rules', parseBriefHash('#brief?b=sdk-rules'), src, now).card!
+    expect(counts(rules.main.aside!)).toEqual(std)
+    expect(rules.main.value).toBe(`${Math.round((std[0]! / std[1]!) * 1000) / 10}%`)
+    // The bar splits the same places: what keeps it, then what does not by effort.
+    const parts = (sdk.chart as { parts: { value: number }[] }).parts
+    expect(parts.reduce((n, p) => n + p.value, 0)).toBe(of)
+  })
+
+  it('breaks the widget standard down by clause once its places are read, the clauses adding up to its reading', () => {
+    const place = (target: string) => ({ repo: 'bifrost-platform', file: 'console/ui-blocks.json', line: 1, target, owner: 'ui' })
+    const extra: Extra = { ...lists, alignmentPlaces: { ok: true, data: { ok: true, places: [place('8-5-ci-brief/ci-runs: tab'), place('8-5-ci-brief/ci-flaky: ask-said'), place('11-station/desk: ask-said')], count: 3, truncated: false } } }
+    const std = { ...scan('block_standard', 3), labels: { of: '16', rule: '2' } }
+    const card = sdkLayerBlock('sdk-conclusion', spec, sources([std, ...calls], extra), now).card!
+    const rows = card.table!.rows.map(r => r.cells.map(c => c.text))
+    expect(rows.slice(0, 2).map(r => r.slice(0, 3))).toEqual([['Blocks ask-said', '2 of 2 blocks · 100%', 'Words'], ['Blocks tab', '1 of 2 blocks · 50%', 'Quick']])
+    expect(rows[0]![3]).toBe('11-station 1 · 8-5-ci-brief 1')
+    // Places that do not add up to the reading (a truncated list) leave it one line, never a guessed split.
+    const short = sdkLayerBlock('sdk-conclusion', spec, sources([{ ...std, value: 5 }, ...calls], extra), now).card!
+    expect(short.table!.rows[0]!.cells.slice(0, 2).map(c => c.text)).toEqual(['Blocks widget standard', '5 of 16 clause checks · 31.3%'])
   })
 
   // 2026-12-08 evening, the Owner on PROD's card: a bare 720 summed lines, imports and blocks. Counts from the old scan
-  // (RULE 1, lines) have no whole: no sum and no share, each said as the old scan's.
-  it('adds nothing up while the counts have no whole, and says which come from the old scan', () => {
+  // (RULE 1, lines) have no total: no sum and no share, each said as the old scan's.
+  it('adds nothing up while the counts have no total, and says which come from the old scan', () => {
     const old = (name: string, value: number) => ({ ...scan(name, value), labels: { rule: '1' } })
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([old('api_direct', 395), old('api_imports', 272), scan('layer_unset', 53), ...calls], lists), now).card!
     expect(card.main).toMatchObject({ value: '–', unit: 'keep the design' })
-    expect(card.main.aside).toMatch(/^3 kinds found, none with its total yet: the next daily scan sends each total/)
+    expect(card.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 3 sent no total · 13 not measured (unknown to the platform)')
     expect(card.chart).toBeNull()
     expect(card.table!.rows.slice(0, 3).map(r => r.cells[1]!.text)).toEqual(['395 places · old scan, no total', '272 places · old scan, no total', '53 · no total sent'])
   })
@@ -85,26 +94,27 @@ describe('the SDK frame: four layers, three questions', () => {
   it('before the first scan the gap is not measured, never 0, and says when it reads first', () => {
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!
-    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'not measured yet · due Dec 10' } })
+    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'no check with its total yet: the next daily scan sends each total · 16 not measured (due Dec 10)' } })
     expect(card.chart).toBeNull()
-    expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['Drift, To align, Not covered: not measured', 'due Dec 10']])
+    expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['16 checks not measured', 'due Dec 10']])
     expect(card.exceptions).toEqual([])
   })
 
   it('a layer page asks its question, then three sections: the checks, the rules, the uses', () => {
-    const b = sdkLayerBlock('sdk-layer-blocks', spec, sources([scan('widgets_outside', 143, 242), scan('trade_widgets', null), scan('block_lacks', 23), { name: 'brief_block_reads', value: 4, labels: { block: UI_BLOCKS[0]!.id } } as Reading]), now)
+    const b = sdkLayerBlock('sdk-layer-blocks', spec, sources([scan('widgets_outside', 143, 242), scan('trade_widgets', null), scan('layer_unset', 23, 102), { name: 'brief_block_reads', value: 4, labels: { block: UI_BLOCKS[0]!.id } } as Reading]), now)
     expect(b.lead).toBe('Is what is drawn a registered block? It has registered blocks, Console and Trade widgets.')
     expect(b.rows.filter(r => r[0]!.head).map(r => r[0]!.text.split(':')[0])).toEqual(['Connected', 'Standard', 'Used'])
     expect(b.rows[1]!.map(c => c.text)).toEqual(['Console widgets registered', 'law_scan_ui_widgets_outside', 'on main since Dec 8', 'tested · blind: <OpsSection> only', '99 of 242 (41%)', '143 drawn outside the registry', 'not known'])
     expect(b.rows[2]![4]!.text).toBe('first reading Dec 10')
     // The card leads with the gaps measured, and says what is not measured and how many probes are shown right; the two
     // widget probes are blind to widgets drawn another way, so not right.
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '40.9%', unit: 'connected', aside: '99 of 242 · 143 gaps · 1 of 2 checks not measured · 9 probes · 7 right' } })
+    // The card is the layer's row of the book: its Connected and its Standard checks that sent a total.
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '51.7%', unit: 'keep the design', aside: '178 of 344 · Connected 99 of 242 · Standard 79 of 102 · 5 not in the sum' } })
   })
 
   it('a layer nothing measures says so in its section, and a failed read says why', () => {
     const b = sdkLayerBlock('sdk-layer-sources', spec, sources([scan('events_unseen', null)]), now)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'connected', aside: 'not measured yet · due Dec 10 · 1 probe, 1 right' } })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'not measured yet · due Dec 10 · 1 probe · 1 right' } })
     expect(b.rows.find(r => r[0]!.text === 'whether event types are used')![1]!.text).toBe('no probe')
     expect(b.rows.map(r => r[0]!.text)).toContain('no SDK rule is written for sources yet')
     const failed = sdkLayerBlock('sdk-layer-reads', spec, sources(null), now)
@@ -142,18 +152,18 @@ describe('the SDK frame: four layers, three questions', () => {
     const unknown = sdkLayerBlock('sdk-layer-sources', spec, sources([{ name: 'law_scan_ui_events_unseen', value: null } as Reading]), now)
     expect(unknown.card!.say).toContain('probe unknown to the platform')
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
-    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('not measured yet · silent: due Dec 10')
+    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 16 not measured (silent: due Dec 10)')
   })
 
   // 2026-12-08: every cell of a layer's row opens that layer, the Standard one too (its Standard section); a rule's probe
   // with no number says when it is due, like a check's.
   it('opens the layer from every cell of its row, and a rule probe says when it reads first', () => {
     const at = Date.parse('2026-12-09T05:00:00Z')
-    const b = sdkLayerBlock('sdk-conclusion', spec, sources([scan('block_lacks', null), scan('block_asks_guessed', null)], lists), at)
+    const b = sdkLayerBlock('sdk-conclusion', spec, sources([scan('block_standard', null)], lists), at)
     const blocks = b.rows.find(r => r[0]!.text === 'Blocks')!
     // Layer, Connected, Standard (two columns wide), Used.
     expect(blocks.slice(1).map(c => c.href)).toEqual(Array(3).fill(blocks[0]!.href))
-    expect(blocks[2]!.text).toContain('2 due')
+    expect(blocks[2]!.text).toContain('1 due')
   })
 
   it('says whose each gap is from its places: the ref first, the file owner for widgets, never a guess', () => {

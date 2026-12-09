@@ -16,31 +16,17 @@ import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { scanPlacesPath, type ScanPlacesOne } from './scanPlaces'
+import { CLAUSE_LIST, STANDARD_READING } from './sdkBook'
 
 export const ALIGNMENT_BLOCKS = defineBlocks('sdk-alignment')
 export type AlignmentId = (typeof ALIGNMENT_BLOCKS)[number]
 
-export const ALIGNMENT_READING = 'law_scan_ui_block_standard'
-/** The clauses in the scanner's order (scan.py STANDARD), each with what keeping it means, for the rows' titles. */
-export const CLAUSES: Record<string, string> = {
-  'S': 'draws an S face (1a)',
-  'card': 'has a summary form in the registry (1a)',
-  'line': 'names the line that keeps its words (1a)',
-  'ask': 'says the questions it answers (1a)',
-  'tab': 'a Summary tab of 14 characters at most: the registry\'s tab, or its name (5e)',
-  'own-card': 'works its own card out, not the frame\'s default S face (3b)',
-  'big': 'a size above S, drawn by its own card (5d)',
-  'in-summary': 'a preset shows it (5a)',
-  'ask-said': 'its questions are someone\'s own words, not guessed (1a)',
-}
+export const ALIGNMENT_READING = STANDARD_READING
+/** The clauses in the scanner's order (scan.py STANDARD; the book, sdk-checks.json), each with what keeping it means. */
+export const CLAUSES: Record<string, string> = Object.fromEntries(Object.entries(CLAUSE_LIST).map(([c, x]) => [c, x.what]))
 
 /** What a line does to keep each clause, for the SDK card's breakdown. */
-export const CLAUSE_FIX: Record<string, string> = {
-  'S': 'Give the block an S face', 'card': 'Write its summary form in the registry', 'line': 'Name the line that keeps its words',
-  'ask': 'Write the questions it answers', 'tab': 'Write a tab of 14 characters at most in the registry',
-  'own-card': 'Build its own card in the block module', 'big': 'Draw a size above S from its own card',
-  'in-summary': 'Put it in a summary preset', 'ask-said': "Replace the guessed ask with someone's own words (ask_source said)",
-}
+export const CLAUSE_FIX: Record<string, string> = Object.fromEntries(Object.entries(CLAUSE_LIST).map(([c, x]) => [c, x.fix]))
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const SELF = UI_BLOCKS.find(b => b.id === 'sdk-alignment')

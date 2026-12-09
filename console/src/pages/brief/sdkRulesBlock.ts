@@ -18,6 +18,7 @@ import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, CardTable } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { type Probe, PROBE_SINCE, probeOf, probeText } from './sdkProbes'
+import { BOOK_CHECKS, type BookLayerId, readCheck, shareText, totalOf } from './sdkBook'
 
 export const SDK_RULES_BLOCKS = defineBlocks('sdk-rules')
 export type SdkRulesId = (typeof SDK_RULES_BLOCKS)[number]
@@ -25,7 +26,7 @@ export type SdkRulesId = (typeof SDK_RULES_BLOCKS)[number]
 type Held = 'frame' | 'scan' | 'none'
 /** One rule: what it says, how it is held, and the guard (the test, the reading, or what is missing). */
 /** The layer of the SDK a rule holds (sdkGrid: sources, reads, blocks, assembly). */
-export type RuleLayer = 'sources' | 'reads' | 'blocks' | 'assembly'
+export type RuleLayer = BookLayerId
 /** short: the rule in a few words, for a bar's legend; fix: what a line does to clear one place it lists. */
 export type Rule = { id: string; layer: RuleLayer; rule: string; held: Held; guard: string; reading?: string; unit?: string; short?: string; fix?: string }
 
@@ -37,15 +38,8 @@ export const SDK_RULE_LIST: Rule[] = [
   { id: 'one-build', layer: 'blocks', held: 'frame', rule: 'The agent view and the page come from one build of the blocks', guard: 'briefText over buildBlocks · __tests__/widgetContract.test.ts' },
   { id: 'not-zero', layer: 'blocks', held: 'frame', rule: 'Not measured is said, never drawn as 0', guard: 'the not-read face · cards/__tests__/CardGrid.test.tsx' },
   { id: 'width', layer: 'blocks', held: 'frame', rule: 'A page uses the screen width; number columns stay narrow', guard: 'brief.css · no test: checked by eye' },
-  { id: 'parts', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_block_lacks', unit: 'blocks', rule: 'Every block has every part: an S card, a summary, an ask, a line', short: 'missing parts', fix: "Add the missing part to the block's registry entry (ui-blocks.json): an S card, a summary, an ask, a line", guard: '' },
-  { id: 'asks', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_block_asks_guessed', unit: 'blocks', rule: "A block's ask is a question people asked, not guessed", short: 'guessed asks', fix: "Replace the guessed ask with words someone asked (owner_said) and set ask_source to said", guard: '' },
-  { id: 'catalog', layer: 'assembly', held: 'scan', reading: 'law_scan_ui_skill_ungenerated', unit: 'files', rule: 'Skills list blocks from the generated catalog only', short: 'hand-listed blocks', fix: "List blocks from the generated catalog (progress-blocks), not by hand", guard: '' },
-  { id: 'engine', layer: 'reads', held: 'scan', reading: 'law_scan_ui_api_direct', unit: 'files', rule: 'Views read through the engine, never /api/v1 directly', short: 'direct /api/v1', fix: "Read through the engine; path constants and ReadDef fallbacks go into the engine's read registry (sdk-widget-shell with ui-console)", guard: '' },
-  { id: 'imports', layer: 'reads', held: 'scan', reading: 'law_scan_ui_api_imports', unit: 'files', rule: 'Views import no API client but the engine', short: 'API client imports', fix: "Import the engine, not the API client: move the call into an engine read", guard: '' },
-  { id: 'layer-unset', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_unset', unit: 'blocks', rule: 'Every block says which data layer it shows', short: 'no data layer', fix: "Write shows: <layer> on the block in ui-blocks.json; new_block.py writes it from now on", guard: '' },
-  { id: 'layer-inverted', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_inverted', unit: 'blocks', rule: 'No block draws a higher layer inside a lower one', short: 'layer inside lower', fix: "Move the higher layer's block out of the lower one", guard: '' },
-  { id: 'layer-order', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_order', unit: 'blocks', rule: 'A product orders its blocks by data layer', short: 'blocks out of order', fix: "Order the product's blocks by data layer", guard: '' },
-  { id: 'ids', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_hardcoded_ids', unit: 'files', rule: 'Views name no seat or ledger id', short: 'hard-coded ids', fix: "Read the seat or ledger id from the registry or the ledger, never write it in a view", guard: '' },
+  // Every rule a daily scan measures: the Standard checks of the SDK's book (sdk-checks.json), its one definition.
+  ...BOOK_CHECKS.filter(c => c.question === 'standard').map(c => ({ id: c.id, layer: c.layer, held: 'scan' as const, reading: c.reading, unit: c.unit, rule: c.rule!, short: c.short, fix: c.fix, guard: '' })),
   { id: 'links', layer: 'blocks', held: 'none', rule: 'Every link on a card opens a page that draws', guard: 'nothing checks it yet' },
   { id: 'phone', layer: 'blocks', held: 'none', rule: 'A widget reads on a phone: nothing one character a line, nothing cut off', guard: 'nothing checks it yet' },
 ]
@@ -129,15 +123,14 @@ function block(id: SdkRulesId, src: BriefSources, now: number): Block {
   const measured = scanned.filter(d => d.value != null)
   const drifting = measured.filter(d => d.value! > 0).sort((a, b) => b.value! - a.value!)
   const none = count('none')
-  const withOf = measured.filter(d => d.of != null)
-  const checked = withOf.reduce((n, d) => n + d.of!, 0)
-  const kept = checked - withOf.reduce((n, d) => n + d.value!, 0)
+  // The Standard column of the SDK's book, summed as the SDK card sums it (totalOf), so the two agree.
+  const col = totalOf(BOOK_CHECKS.filter(c => c.question === 'standard').map(c => readCheck(c, rowsOf(src.evaluation.ok ? src.evaluation.data : { readings: [] }, c.reading))))
   const exceptions: CardException[] = drifting.slice(0, 3).map(d => ({ key: 'idle', text: d.rule.rule, aside: `${d.value} ${d.rule.unit}`, href: placesHref(d.rule.reading!), title: `${d.rule.reading}: the places, file and line each` }))
   const card: CardSummary = {
     ...base,
     // The share that keeps the rules over every file and block they checked (Owner 12-08 evening), the part of the SDK
     // card's Standard; the count of rules drifting beside it.
-    main: withOf.length ? { value: `${Math.round((kept / checked) * 1000) / 10}%`, unit: 'keep the rules', aside: `${kept} of ${checked} · ${drifting.length} of ${measured.length} rules drifting`, tone: drifting.length ? 'idle' : 'done' }
+    main: col.in ? { value: shareText(col), unit: 'keep the rules', aside: [`${col.keep} of ${col.of}`, `${drifting.length} of ${measured.length} rules drifting`, col.out.length ? `${col.out.length} not in the sum` : ''].filter(Boolean).join(' · '), tone: drifting.length ? 'idle' : 'done' }
       : measured.length ? { value: `${drifting.length} of ${measured.length}`, unit: 'drifting', aside: 'of the rules measured', tone: drifting.length ? 'idle' : 'done' } : { value: '–', unit: 'drifting', aside: scanned[0]?.probe ? probeText(scanned[0].probe) : 'no probe has read' },
     say: `${count('frame')} rules the frame holds; ${scanned.length} a daily scan measures (${measured.length} read so far); ${none} nothing checks yet.`,
     state: drifting.length || none ? 'watch' : measured.length ? 'clear' : 'unmeasured',

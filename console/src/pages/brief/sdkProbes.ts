@@ -8,16 +8,10 @@
 
 import type { BriefSources, Reading } from './briefCells'
 import { CT_DAY } from './briefKit'
+import { BOOK_CHECKS, BOOK_USES, type Population, SCAN_RULE } from './sdkBook'
 
-export const PROBE_SINCE: Record<string, string> = {
-  law_scan_ui_api_direct: '2026-12-05', law_scan_ui_api_imports: '2026-12-05', law_scan_ui_skill_ungenerated: '2026-12-05',
-  law_scan_ui_layer_unset: '2026-12-05', law_scan_ui_layer_inverted: '2026-12-05', law_scan_ui_layer_order: '2026-12-05',
-  law_scan_ui_hardcoded_ids: '2026-12-06',
-  law_scan_ui_block_lacks: '2026-12-08', law_scan_ui_block_asks_guessed: '2026-12-08',
-  law_scan_ui_widgets_outside: '2026-12-08', law_scan_ui_trade_widgets: '2026-12-08', law_scan_ui_routes_no_block: '2026-12-08',
-  law_scan_ui_events_unseen: '2026-12-08', law_scan_ui_readings_no_block: '2026-12-08', law_scan_ui_routes_no_tool: '2026-12-08',
-  law_scan_ui_blocks_no_summary: '2026-12-08', law_scan_ui_skills_dangling: '2026-12-08',
-}
+/** The day each probe landed on main, from the SDK's book (sdk-checks.json), its one definition. */
+export const PROBE_SINCE: Record<string, string> = Object.fromEntries([...BOOK_CHECKS, ...BOOK_USES].flatMap(c => (c.probe.since ? [[c.reading, c.probe.since]] : [])))
 
 /**
  * Whether there is a probe, and whether it has measured: two questions, never one "not measured" (Owner 12-08).
@@ -62,37 +56,11 @@ export function probeText(p: Probe): string {
  *             checkout than the platform's says the probe drifted
  * A probe that is not right is shown so, whatever it measured.
  */
-const T_LAYERS = 'scripts/ui-blocks/test_scan_layers.py'
-const T_PROBES = 'scripts/ui-blocks/test_scan_probes.py'
-const T_DIRECT = 'scripts/ui-blocks/test_scan_direct.py'
-/** How a probe is shown to see the whole: it reads the register itself; the map's off-contract routes are 0; a test
- *  holds the register against the code (checked: the test and what it compares); or a blind spot said in words. */
-export type Population = 'whole' | 'map-routes' | { checked: string; by: string } | { blind: string; why: string }
+export type { Population } from './sdkBook'
 export type ProbeMeta = { test: string; ci: boolean; looks: string; population: Population }
-/** scan.py's rule version (RULE): a record under another one was counted by another probe. */
-export const SCAN_RULE = '2'
-export const PROBE_META: Record<string, ProbeMeta> = {
-  law_scan_ui_events_unseen: { test: `${T_LAYERS}::test_events_whose_ref_no_block_reads`, ci: false, looks: 'event types of api/internal/bus/registry/rocket.yaml', population: { checked: 'code: 0 types off rocket.yaml', by: `${T_PROBES}::test_the_platform_declares_no_event_type_off_the_register: every bus event type the Go code declares in a *Type* constant is in rocket.yaml; a type built at run time is not checked` } },
-  law_scan_ui_routes_no_block: { test: `${T_PROBES}::test_routes_no_block_reads`, ci: false, looks: 'GET routes of the contracts (config/domain-ownership.json), liveness left out', population: 'map-routes' },
-  law_scan_ui_readings_no_block: { test: `${T_LAYERS}::test_readings_no_block_names`, ci: false, looks: "reading names of evalreadings.go's list, the list the readout serves", population: 'whole' },
-  law_scan_ui_widgets_outside: { test: `${T_PROBES}::test_sections_drawn_outside_the_registry`, ci: false, looks: '<OpsSection> drawn in console/src, tests left out', population: { blind: '<OpsSection> only', why: 'a Console widget drawn another way is not counted' } },
-  law_scan_ui_trade_widgets: { test: `${T_PROBES}::test_trade_panels`, ci: false, looks: '<SectionPanel> drawn in bifrost-trade-frontend src', population: { blind: '<SectionPanel> only', why: 'a Trade panel drawn another way is not counted' } },
-  law_scan_ui_blocks_no_summary: { test: `${T_LAYERS}::test_brief_blocks_no_preset_shows`, ci: false, looks: 'brief blocks of console/ui-blocks.json against its presets', population: 'whole' },
-  law_scan_ui_routes_no_tool: { test: `${T_LAYERS}::test_routes_no_tool_calls`, ci: false, looks: 'GET routes of the contracts against the routes of api/internal/mcp/tools.json', population: 'map-routes' },
-  law_scan_ui_skills_dangling: { test: `${T_LAYERS}::test_skill_addresses_naming_nothing`, ci: false, looks: 'block addresses written in every skill of agent-config/claude/skills', population: 'whole' },
-  law_scan_ui_api_direct: { test: `${T_DIRECT}::test_comments_and_the_test_helpers_are_left_out`, ci: false, looks: 'code lines of console/src and bifrost-ui src', population: 'whole' },
-  law_scan_ui_api_imports: { test: `${T_PROBES}::test_api_imports_of_clients_but_the_engine`, ci: false, looks: 'imports of console/src', population: 'whole' },
-  law_scan_ui_layer_unset: { test: `${T_PROBES}::test_layer_unset_inverted_and_out_of_order`, ci: false, looks: 'blocks of console/ui-blocks.json', population: 'whole' },
-  law_scan_ui_layer_inverted: { test: `${T_PROBES}::test_layer_unset_inverted_and_out_of_order`, ci: false, looks: 'blocks of console/ui-blocks.json', population: 'whole' },
-  law_scan_ui_layer_order: { test: `${T_PROBES}::test_layer_unset_inverted_and_out_of_order`, ci: false, looks: 'products of console/ui-blocks.json', population: 'whole' },
-  law_scan_ui_hardcoded_ids: { test: `${T_PROBES}::test_hardcoded_seat_and_entry_ids`, ci: false, looks: 'string literals of console/src and bifrost-ui src against seats.yaml', population: 'whole' },
-  law_scan_ui_block_lacks: { test: `${T_PROBES}::test_block_lacks_a_part_and_asks_guessed`, ci: false, looks: 'blocks of console/ui-blocks.json', population: 'whole' },
-  law_scan_ui_block_asks_guessed: { test: `${T_PROBES}::test_block_lacks_a_part_and_asks_guessed`, ci: false, looks: 'blocks of console/ui-blocks.json', population: 'whole' },
-  law_scan_ui_skill_ungenerated: { test: `${T_PROBES}::test_skill_rows_naming_a_block_by_hand`, ci: false, looks: 'lines of every skill of agent-config/claude/skills', population: 'whole' },
-  brief_block_reads: { test: 'api/internal/httpmetrics/views_test.go::TestViewsCountBlocksAndPages', ci: true, looks: 'reads of each block, every harness (platform-api counter)', population: 'whole' },
-  mcp_tool_calls: { test: 'api/internal/evalreadings/mcp_test.go::TestMCPToolReadings', ci: true, looks: 'calls of every MCP tool', population: 'whole' },
-  skill_calls: { test: 'api/internal/evalreadings/skills_test.go::TestSkillCallReadings', ci: true, looks: 'runs of every skill', population: 'whole' },
-}
+export { SCAN_RULE } from './sdkBook'
+/** Each probe's test, what it looks at and how it sees the whole, from the SDK's book. */
+export const PROBE_META: Record<string, ProbeMeta> = Object.fromEntries([...BOOK_CHECKS, ...BOOK_USES].map(c => [c.reading, { test: c.probe.test, ci: c.probe.ci, looks: c.probe.looks, population: c.probe.population }]))
 
 export type Step = { ok: boolean | null; text: string; title?: string }
 export type Ladder = { reading: string; has: Step; right: Step; measured: Step & { value: number | null } }

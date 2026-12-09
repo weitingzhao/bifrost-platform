@@ -3902,6 +3902,7 @@
         "/api/v1/readings/evaluation?name=brief_block_reads",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_asks_guessed",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
         "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
         "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_inverted",
@@ -3992,6 +3993,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_api_imports",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_asks_guessed",
         "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
         "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_inverted",
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_order",
@@ -4052,7 +4054,7 @@
       ],
       "plain": "S",
       "groups": [
-        { "title": "Coverage: what the SDK sees of the system", "size": "XL", "blocks": ["sdk-layer-sources", "sdk-layer-reads", "sdk-layer-blocks", "sdk-layer-assembly"] },
+        { "title": "By layer: the SDK card's four rows, adding up to it", "size": "XL", "blocks": ["sdk-layer-sources", "sdk-layer-reads", "sdk-layer-blocks", "sdk-layer-assembly"] },
         { "title": "Standard: do the widgets keep it, and read fast", "size": "XL", "blocks": ["sdk-alignment", "sdk-rules", "widget-inventory", "sdk-read-times"] },
         { "title": "Services for agents", "size": "XL", "blocks": ["services-skills", "services-hooks", "services-tools", "map-agent-services", "services-current"] }
       ]
