@@ -136,5 +136,11 @@ describe('fromRoundOf', () => {
     expect(r.cards[0].main).toEqual({ value: 'reading', label: '11 items being read after a release' })
     expect(r.cards[0].lines[0]).not.toMatch(/0 done|open/)
     expect(r.cards[1].lines).toContain('Finished – (3 items being read after a release)')
+    // I41 (12-08): the round's own count and bar come from stages the page counts, which read low while the lineage is
+    // not built; the card says reading and draws neither until the ledger has read every item.
+    expect(r.cards[1].main).toEqual({ value: 'reading', label: '3 items being read after a release' })
+    expect(r.cards[1].bar).toEqual([])
+    expect(r.cards[1].step.sub).toBe('reading')
+    expect(r.cards[1].lines[0]).not.toMatch(/fully on PROD/)
   })
 })

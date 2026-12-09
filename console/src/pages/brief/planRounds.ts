@@ -168,23 +168,26 @@ export function roundsOf(
       [noCommit, 'no commit yet'], [unreadStep, 'release step not read'],
     ] as const
     const whole = r.implicit === true
+    // I41: while the ledger reads items after a release, the stages counted here read low (commits not placed yet):
+    // the card says reading and draws no count or bar until the rollup has read every item.
+    const reading = unreadN > 0
     return {
       id, when: isNow ? 'now' : 'next', tag: whole ? 'One round · whole goal' : isNow ? `${id} · now` : `${id} · next`, title: r.title, href: hrefOf(whole ? null : id),
       dates: whole ? null : isNow && r.started ? `since ${ct(r.started)} CT · ${hours(r.started, now)}` : r.planned_start ? `to start ${ct(r.planned_start)} CT` : null,
-      main: total ? { value: `${atProd} of ${total}`, label: 'items fully on PROD' } : { value: '0', label: 'items in it yet' },
-      bar: [
+      main: reading ? { value: 'reading', label: unreadText(unreadN) } : total ? { value: `${atProd} of ${total}`, label: 'items fully on PROD' } : { value: '0', label: 'items in it yet' },
+      bar: reading ? [] : [
         { state: 'done', n: atProd, title: `${atProd} fully on PROD` },
         { state: 'progress', n: partly + unreadStep, title: `${partly} partly on PROD${unreadStep ? `, ${unreadStep} release step not read` : ''}` },
         { state: 'waiting', n: noRelease, title: `${noRelease} release nothing (on main is their end)` },
         { state: 'idle', n: noCommit, title: `${noCommit} no commit yet` },
       ],
       lines: [
-        parts.filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · '),
+        reading ? `${total} item${total === 1 ? '' : 's'} in it; how far each got is being read` : parts.filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · '),
         unreadN > 0 ? `Finished – (${unreadText(unreadN)})` : `${doneN} of ${total} done (all on PROD and nothing more to come: the list below); fully on PROD counts released commits`,
         whole ? 'no round written in the ledger: the whole goal counts as one round'
           : `${total - fromBefore} new · ${fromBefore} carried in${r.included?.length ? ` · ${r.included.length} from other lines, listed, not counted` : ''}`,
       ],
-      step: { label: whole ? 'Whole goal' : isNow ? `${id} now` : `${id} next`, sub: total ? `${atProd}/${total} PROD` : null },
+      step: { label: whole ? 'Whole goal' : isNow ? `${id} now` : `${id} next`, sub: reading ? 'reading' : total ? `${atProd}/${total} PROD` : null },
     }
   })
   if (!scheduled.length && !rs.every(r => r.implicit)) {
