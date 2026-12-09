@@ -449,3 +449,17 @@
 .card-line-note { margin: 6px 0 0; padding: 4px 8px; border: 1px dashed var(--cs-line-2); border-radius: 6px; font-size: 12px; color: var(--muted-foreground);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-line-note > .card-src { margin-right: 6px; }
+
+/* A card's corner: the size the user picks for it (BRIEF-SPEC 5d). Shown on hover or focus where there is a pointer, so it
+   never covers the head's scope while reading; always shown, small, on a touch screen. */
+.cards-cell { position: relative; }
+.card-size { position: absolute; top: 4px; right: calc(var(--gap) / 2 + 4px); z-index: 2; opacity: 0; transition: opacity .12s; }
+.cards-cell:hover > .card-size, .card-size:focus-within { opacity: 1; }
+/* The head keeps the corner clear, so the control never lies over a title or a scope (375 px, 12-08). */
+.cards-cell:has(> .card-size) > .card > .card-h { padding-right: 64px; }
+.card-size-face { display: block; padding: 1px 6px; font-size: 11px; line-height: 1.3; white-space: nowrap; color: var(--muted-foreground);
+  border: 1px solid var(--table-rule); border-radius: 6px; background: var(--card-fill-solid, var(--card)); }
+.card-size select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.card-size[data-note] .card-size-face { border-style: dashed; }
+.card-size:focus-within .card-size-face { outline: 2px solid var(--ring, var(--primary)); outline-offset: 1px; }
+@media (hover: none) { .card-size { opacity: .85; } }

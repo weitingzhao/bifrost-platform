@@ -1,3 +1,5 @@
+import { sizePage } from '@/api/briefSizes'
+import { useCardSizes } from './cards/useCardSizes'
 import type { SyntheticEvent } from 'react'
 import { type CardOpening, CardGrid } from './cards/Cards'
 import type { BriefCards } from './briefCards'
@@ -89,10 +91,12 @@ export function AuditScope({ spec, lines }: { spec: BriefSpec; lines: string[] }
 /** opening: the page's cards open in place (open=); see CardGrid. */
 export function PlanCardsView({ value, spec, only = null, opening = null }: { value: BriefCards; spec?: BriefSpec; only?: string | null; opening?: CardOpening | null }) {
   const cards = only ? value.cards.filter(c => c.id === only) : value.cards
+  // The user's sizes are kept per page (BRIEF-SPEC 5d): the preset, else the blocks the page names.
+  const sizes = useCardSizes(sizePage(spec?.preset, spec?.blocks ?? value.cards.map(c => c.id)))
   const tools = spec && value.view && value.cards.some(c => c.id === 'plan-conclusion') ? { 'plan-conclusion': <PlanScope spec={spec} view={value.view} /> } : undefined
   return (
     <section className="plan-cards" aria-label={`${value.view?.line ?? 'page'}: one card per block`} data-testid="plan-cards">
-      <CardGrid cards={cards.length ? cards : value.cards} tools={tools} one={!!only && cards.length === 1} opening={opening} />
+      <CardGrid cards={cards.length ? cards : value.cards} tools={tools} one={!!only && cards.length === 1} opening={opening} sizes={sizes} />
     </section>
   )
 }

@@ -6,6 +6,7 @@ import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
 import { MergeGraph } from './MergeGraph'
+import type { CardSizes } from './useCardSizes'
 import { CT_DAY } from '../briefKit'
 
 /** A line beside the number; one that names where it goes is a link (a conclusion's Interface line). */
@@ -647,16 +648,37 @@ function useColumns(): Columns {
   return n
 }
 
+/** A card's corner: the size the user picks for it, S to XL, or its default (Auto: the registry's family). */
+function SizePick({ card, sizes }: { card: CardSummary; sizes: CardSizes }) {
+  const chosen = sizes.chosen(card.id)
+  const fallback = familyOf(card)
+  return (
+    <label className="card-size" title={sizes.note ?? 'Size of this widget, kept for you on this page'} {...(sizes.note ? { 'data-note': '' } : {})}>
+      <span className="sr-only">{`Size of ${card.name}`}</span>
+      {/* The face says the size small; the native select lies over it, unseen, so a touch screen's 16 px form text
+          (no zoom on focus) never widens the corner. */}
+      <span className="card-size-face" aria-hidden="true">{chosen ?? `${fallback === 'clear' ? '' : fallback} auto`} ▾</span>
+      <select value={chosen ?? 'default'} onChange={e => sizes.choose(card.id, e.target.value as Family | 'default')} data-testid={`card-size-${card.id}`}>
+        <option value="default">{`Auto${fallback === 'clear' ? '' : ` (${fallback})`}`}</option>
+        {FAMILIES.map(f => <option key={f} value={f}>{f}</option>)}
+      </select>
+    </label>
+  )
+}
+
+const FAMILIES: readonly Family[] = ['S', 'M', 'L', 'XL']
+
 /** The cards in their order, each in its family's cells (cardLayout.layout); the zeros fold into one All-clear row
  *  under the grid. tools: controls a card owns, by card id (a hero draws them under its head). one: one card picked
  *  alone, drawn XL. opening: cards that open in place (open=): each open card's detail is XL, under its card's band. */
-export function CardGrid({ cards, tools, one, opening }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null }) {
+export function CardGrid({ cards, tools, one, opening, sizes }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null; /** The user's sizes (BRIEF-SPEC 5d): a band picked for a card wins over its family, and each card's corner changes it. */ sizes?: CardSizes }) {
   const n = useColumns()
   const clear = cards.filter(c => familyOf(c) === 'clear')
   const drawn = cards.filter(c => familyOf(c) !== 'clear')
   const open = (opening?.open ?? []).filter(id => drawn.some(c => c.id === id))
   // In reading order: by row, then from the left, so a detail follows the cards of its band.
-  const places = layout(drawn.map(c => ({ id: c.id, family: one && drawn.length === 1 ? 'XL' : familyOf(c) as Family, short: c.state === 'unmeasured' })), n, open.map(id => [id, `detail:${id}`] as const)).sort((a, b) => a.row - b.row || a.x - b.x)
+  const familyFor = (c: CardSummary): Family => sizes?.chosen(c.id) ?? familyOf(c) as Family
+  const places = layout(drawn.map(c => ({ id: c.id, family: one && drawn.length === 1 ? 'XL' : familyFor(c), short: c.state === 'unmeasured' })), n, open.map(id => [id, `detail:${id}`] as const)).sort((a, b) => a.row - b.row || a.x - b.x)
   // At two columns a card is as tall as its content, up to its family's height (widget standard 0.122.0, rule 1): each
   // start row becomes one auto row and the family's height is the card's cap (--cap, in rows).
   const rank = new Map([...new Set(places.map(p => p.row))].map((r, i) => [r, i]))
@@ -670,6 +692,7 @@ export function CardGrid({ cards, tools, one, opening }: { cards: CardSummary[];
         {places.map(p => (
           <div key={p.id} className="cards-cell" data-family={p.family} style={at(p)} {...(p.detail ? { 'data-detail-cell': '' } : {})}>
             {p.detail ? opening?.detail(p.id.slice('detail:'.length)) : cardOf(byId.get(p.id)!, tools?.[p.id])}
+            {sizes && !p.detail && !one ? <SizePick card={byId.get(p.id)!} sizes={sizes} /> : null}
           </div>
         ))}
       </div>
