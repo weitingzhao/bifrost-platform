@@ -22,7 +22,6 @@
   {"id": "flow", "file": "console/src/pages/brief/liveActivity.ts", "mark": "export function flowOf(", "what": "whether an item is done, waiting or not moving"},
   {"id": "not-moving", "file": "console/src/pages/brief/notMoving.ts", "mark": "export function notMovingOf(", "what": "what keeps an item from moving"},
   {"id": "push-today", "file": "console/src/pages/brief/planCards.ts", "mark": "export function pushRowsOf(", "what": "what to push today"},
-  {"id": "due-bucket", "file": "console/src/pages/brief/planCards.ts", "mark": "export function dueBucket(", "what": "how soon an item is due"},
   {"id": "stage-late", "file": "console/src/pages/brief/stuckStage.ts", "mark": "waitedSeconds > DAY", "what": "whether a commit is late at its stage (1 day)"},
   {"id": "desk-late", "file": "console/src/pages/brief/stationBlocks.ts", "mark": "export const DESK_LATE_MINUTES", "what": "whether a queued task is late (30 minutes)"},
   {"id": "audit-mail-late", "file": "console/src/pages/brief/auditBlocks.ts", "mark": "> 30 * 60_000", "what": "whether a task in the audit's mail is late (30 minutes)"},
@@ -35,9 +34,7 @@
   {"id": "rhythm-worse", "file": "console/src/pages/brief/ciRhythm.ts", "mark": "export function rhythmWorse(", "what": "whether releases slowed"},
   {"id": "over-target", "file": "console/src/pages/brief/computeBlocks.ts", "mark": "function overTarget(", "what": "whether a compute number is over its target"},
   {"id": "scan-owed", "file": "console/src/pages/brief/owedBlocks.ts", "mark": "!/A flow/.test", "what": "which scan counts are owed work"},
-  {"id": "no-reply", "file": "console/src/pages/brief/noReply.ts", "mark": "export const NO_REPLY_HOURS", "what": "which letters got no reply (48 hours)"},
   {"id": "handed-cost", "file": "console/src/pages/brief/handedOut.ts", "mark": "export function costMinutes(", "what": "what handed-out work cost, in minutes"},
-  {"id": "round-lacks", "file": "console/src/pages/brief/lineBlocks.ts", "mark": "function nowGroupOf(", "what": "what the round going on still lacks"},
   {"id": "plan-done-share", "file": "console/src/pages/brief/planView.ts", "mark": "const countedN =", "what": "what a plan's share is counted of"}
  ]
 }
