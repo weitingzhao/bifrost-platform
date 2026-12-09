@@ -65,4 +65,19 @@ func TestAgentServicesCountsEachDomain(t *testing.T) {
 	if u := a.Unassigned; u.MCPTools != 1 || u.MCPToolNames[0] != "get_new" || u.Skills != 1 || u.SkillNames[0] != "line-comm" {
 		t.Errorf("unassigned: %+v", u)
 	}
+
+	// a row for the skills directory claims the ones without a row of their
+	// own (m_01M9E4QREZ: get_owner said so, this count did not)
+	src[OwnershipPath] = strings.Replace(own, `"agent-config/claude":{`, `"agent-config/claude/skills":{"domains":["plan"]},"agent-config/claude":{`, 1)
+	tr.Commit = "c2"
+	if _, err := s.ScanOnce(context.Background(), "infra"); err != nil {
+		t.Fatal(err)
+	}
+	a = s.agentServices(domains)
+	for _, d := range a.Domains {
+		got[d.Domain] = d
+	}
+	if a.Unassigned.Skills != 0 || strings.Join(got["plan"].SkillNames, ",") != "line-comm,shared" || got["foundation"].Skills != 1 {
+		t.Errorf("under the skills row: %+v %+v", a.Unassigned, got)
+	}
 }

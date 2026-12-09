@@ -13,10 +13,11 @@ import (
 // An MCP tool belongs to the domain whose contract names it (commands of kind
 // mcp_tool); a live tool no contract names is unassigned. A skill belongs to
 // the domains of the row of the roster repository's ownership table that
-// covers its own directory (agent-config/claude/skills/<name>, or deeper);
-// a skill only the wide agent-config/claude row covers is unassigned, since
-// that row says who keeps the harness, not whose topic the skill is. To claim
-// a skill, its domain adds that path row to bifrost-trade-infra's table.
+// covers the skills directory or deeper (a row for all skills' text, or one
+// skill's own), as get_owner answers; a skill only the wider
+// agent-config/claude row covers is unassigned, since that row says who keeps
+// the harness. To claim a skill, its domain adds its own path row to
+// bifrost-trade-infra's table.
 type AgentServices struct {
 	Domains    []DomainServices `json:"domains"`
 	Unassigned UnassignedAgent  `json:"unassigned"`
@@ -35,8 +36,8 @@ type DomainServices struct {
 	SkillNames      []string `json:"skill_names"`
 }
 
-// UnassignedAgent are the live tools in no contract and the skills no row of
-// their own claims, with their names.
+// UnassignedAgent are the live tools in no contract and the skills no row
+// of skills covers, with their names.
 type UnassignedAgent struct {
 	MCPTools     int      `json:"mcp_tools"`
 	Skills       int      `json:"skills"`
@@ -56,7 +57,7 @@ type AgentTotals struct {
 	SkillsMeasured     bool `json:"skills_measured"`
 }
 
-const agentServicesRule = "mcp_tools: the domain contract's commands of kind mcp_tool; unassigned: live tools in no contract. skills: the domains of the ownership row covering " + claudeSkillsRoot + "<name>; unassigned: covered only by a wider row"
+const agentServicesRule = "mcp_tools: the domain contract's commands of kind mcp_tool; unassigned: live tools in no contract. skills: the domains of the ownership row covering " + claudeSkillsRoot + " or deeper; unassigned: covered only by a wider row"
 
 func (s *Scanner) agentServices(domains []contractDomain) *AgentServices {
 	out := &AgentServices{Domains: []DomainServices{}, Rule: agentServicesRule, Notes: []string{},
@@ -115,10 +116,9 @@ func (s *Scanner) agentServices(domains []contractDomain) *AgentServices {
 	}
 	out.Totals.SkillsMeasured, out.Totals.Skills = true, len(m.Claude.Skills)
 	for _, name := range m.Claude.Skills {
-		dir := claudeSkillsRoot + name
-		o := owner(dir + "/SKILL.md")
+		o := owner(claudeSkillsRoot + name + "/SKILL.md")
 		row, _ := strings.CutPrefix(o.By, "path ")
-		if !o.Perceived || (row != dir && !strings.HasPrefix(row, dir+"/")) || len(o.Domains) == 0 {
+		if !o.Perceived || !strings.HasPrefix(row+"/", claudeSkillsRoot) || len(o.Domains) == 0 {
 			out.Unassigned.SkillNames = append(out.Unassigned.SkillNames, name)
 			continue
 		}
