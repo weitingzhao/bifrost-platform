@@ -176,8 +176,11 @@ function computeCard(id: ComputeBlockId, c: Conclusion, all: BriefSources, now: 
     // The conclusion format v1 (ADDING-A-BLOCK.md): the Interface line first, in every line's words.
     side: [
       interfaceLine(all.capabilities, COMPUTE_LINE),
-      `Least room: CPU ${edge(c.cpuRoom, true)} · memory ${edge(c.memRoom, true)}`,
-      `Disk write p99, worst ${edge(c.diskP99, false)} · root disk growing fastest ${edge(c.rootGrowth, false)} · ${gpuText(c)}`,
+      // One short line per fact: the column beside the number cuts a longer one (1280 wide, 12-09).
+      `CPU room, least ${edge(c.cpuRoom, true)}`,
+      `Memory room, least ${edge(c.memRoom, true)}`,
+      `Disk p99, worst ${edge(c.diskP99, false)}`,
+      gpuText(c),
     ],
     ...(unmeasured.length ? { notMeasured: unmeasured } : {}),
   }

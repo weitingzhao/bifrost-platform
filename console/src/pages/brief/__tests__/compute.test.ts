@@ -63,7 +63,7 @@ describe('compute-conclusion', () => {
     // The node without a home is the legend's, named on hover, not a second exception saying the same (local 5195, 12-07).
     expect(card.exceptions.map(e => e.text)).toEqual(['ComputePainDiskFlush'])
     expect(card.legend?.find(p => p.label === 'nodes without a home')?.title).toContain('gpu-server')
-    expect(card.side?.join(' · ')).toContain('CPU n2 1.5 cores')
+    expect(card.side?.join(' · ')).toContain('CPU room, least n2 1.5 cores')
     expect(card.side?.join(' · ')).toContain('worst n3 140 ms')
     expect(card.side?.join(' · ')).toContain('4090 0.0 h on')
     expect(card.legend?.find(p => p.label === 'pain lines')?.title).toContain('compute_pain_lines_now')

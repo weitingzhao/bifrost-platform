@@ -2968,7 +2968,7 @@
         "reads": [
           "/api/v1/telemetry/overview"
         ],
-        "chart": "none; side: the Interface line (what the compute line opens, by the map), then least CPU and memory headroom; worst disk write p99, fastest root disk growth and the 4090; legend: pain lines, over a stated target (what the five detail blocks find), pods waiting (average), CI guests on the database homes, nodes without a home (named on hover)",
+        "chart": "none; side: the Interface line (what the compute line opens, by the map), then least CPU room, least memory room, worst disk write p99 and the 4090, one line each; legend: pain lines, over a stated target (what the five detail blocks find), pods waiting (average), CI guests on the database homes, nodes without a home (named on hover)",
         "size": "hero"
       }
     },
