@@ -344,6 +344,9 @@ type ItemView struct {
 	GoalState    string `json:"state,omitempty"`
 	NotedIn      string `json:"noted_in,omitempty"`
 	SupersededBy string `json:"superseded_by,omitempty"`
+	// Flow is where an open item stands now (flow.go); only on a line's own
+	// page.
+	Flow *Flow `json:"flow,omitempty"`
 	State
 }
 
@@ -360,6 +363,8 @@ type Rollup struct {
 	// (a Work id, commits, delivering items or a standard with a reading)
 	// and have no evidence yet: not started, counted as 0 done.
 	ItemsNotStarted int `json:"items_not_started"`
+	// ItemsCounted is PercentDone's denominator: done, open and not started.
+	ItemsCounted int `json:"items_counted"`
 	// ItemsTotal is every item the rollup sums, unmeasured ones included.
 	ItemsTotal int `json:"items_total"`
 	// ItemsUnread are the items whose state was not read on this page
@@ -417,10 +422,11 @@ const RollupRule = "items-v3: items_done / (items_done + items_open + items_not_
 func (r *Rollup) finish() {
 	r.Rule = RollupRule
 	r.PercentDone, r.PercentDelivered = nil, nil
+	r.ItemsCounted = r.ItemsDone + r.ItemsOpen + r.ItemsNotStarted
 	if r.ItemsUnread > 0 {
 		return
 	}
-	if n := r.ItemsDone + r.ItemsOpen + r.ItemsNotStarted; n > 0 {
+	if n := r.ItemsCounted; n > 0 {
 		p := math.Round(float64(r.ItemsDone)*1000/float64(n)) / 10
 		r.PercentDone = &p
 	}
@@ -1273,6 +1279,7 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Daily = daily(line, daysParam(r), rt.now(), latest, all, commits)
 	d.Debt = rt.readDebt(r.Context()).count(line)
+	setFlows(&d, latest, structure(latest, all, rt.now()), rt.now())
 	// ?parent= named a goal; goals are gone (5-approvals/I41) and it is
 	// ignored: the page is the whole line.
 	if q := strings.TrimSpace(r.URL.Query().Get("done")); q != "" {

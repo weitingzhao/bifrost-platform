@@ -47,6 +47,8 @@ type Commit struct {
 	AppliedAt time.Time
 	ApplyRun  string
 	Subject   string
+	// Session is the thread that made the commit, as its trailer says.
+	Session string `json:",omitempty"`
 	// NoRelease marks a landed commit no release carries (ReleaseStepOf
 	// StepNone): it takes effect once on main, so it counts as live.
 	NoRelease bool
