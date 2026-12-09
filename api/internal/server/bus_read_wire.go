@@ -6,6 +6,7 @@ import (
 	"fmt"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/guardblock"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/observe"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/privilege"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/regressions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
@@ -105,7 +107,15 @@ func (s *Server) busRunDetail() subscribe.Detail {
 				"tekton.dev/pipelineRun="+run+",tekton.dev/pipelineTask="+task)
 		}
 	}
-	return subscribe.RunDetail(s.busRegressions().OpenDetail, taskRuns)
+	read := subscribe.RunDetail(s.busRegressions().OpenDetail, taskRuns)
+	return func(ctx context.Context, row registry.Subscription, ev subscribe.Event) (map[string]string, error) {
+		values, err := read(ctx, row, ev)
+		// A landing's refusal also says what its CI run failed on.
+		if refusal := values["refusal"]; refusal != "" {
+			values["refusal"] = verificationassembly.RefusalDetail(ctx, s.landingCI(), refusal)
+		}
+		return values, err
+	}
 }
 
 // openRegressions is the release context's reader: repo's known regressions

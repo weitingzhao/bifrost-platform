@@ -59,3 +59,9 @@ type RunsKept struct{ cache cirunview.Cache }
 func (k *RunsKept) Read(ctx context.Context, ci CILent, now time.Time, repo string, limit int) (cirunview.Answer, error) {
 	return k.cache.Read(ctx, ci.client().RecentRuns, now, repo, limit)
 }
+
+// RefusalDetail is a landing's refusal with what its CI run failed on, for the
+// letter to the pusher.
+func RefusalDetail(ctx context.Context, ci CILent, refusal string) string {
+	return ci.client().RefusalDetail(ctx, refusal)
+}
