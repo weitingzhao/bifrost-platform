@@ -577,8 +577,15 @@ a.brief-as:hover { text-decoration: underline; }
 /* A summary page's line (Owner 12-06): each card's number in its colour; the page read from its head. */
 /* The board's summary: a tile per widget (name, number, a small bar of its parts) and an All switch beside (Owner 12-07). */
 .brief-summary-wrap { flex-basis: 100%; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; }
-.brief-summary { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; }
-.brief-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 7px 10px 8px; border-radius: 10px; border: 1px solid var(--table-rule); background: color-mix(in srgb, var(--foreground) 3%, var(--card)); cursor: pointer; transition: border-color 0.15s, background 0.15s, opacity 0.15s, transform 0.15s; }
+/* BRIEF-SPEC 5e (Owner 12-08): the row has one tab format at every width: each tab the same width and height, its three
+   lines (name, number and unit, bar) never wrapping, cut with an ellipsis; tabs that do not fit scroll sideways, the row
+   fading at its right edge so a cut tab reads as more to scroll to. 140 px holds a short name of 14 characters and a
+   unit of 12 beside a number. */
+.brief-summary { --tab-w: 140px; --tab-h: 64px; flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity;
+  scrollbar-width: none; padding: 2px 28px 2px 0; mask-image: linear-gradient(to right, var(--foreground) calc(100% - 28px), transparent); }
+.brief-summary::-webkit-scrollbar { display: none; }
+.brief-tile { all: unset; box-sizing: border-box; flex: 0 0 var(--tab-w); height: var(--tab-h); scroll-snap-align: start; overflow: hidden;
+  display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 7px 10px 8px; border-radius: 10px; border: 1px solid var(--table-rule); background: color-mix(in srgb, var(--foreground) 3%, var(--card)); cursor: pointer; transition: border-color 0.15s, background 0.15s, opacity 0.15s, transform 0.15s; }
 .brief-tile:hover { border-color: color-mix(in srgb, var(--foreground) 28%, transparent); transform: translateY(-1px); }
 .brief-tile:focus-visible { outline: 2px solid color-mix(in srgb, var(--foreground) 45%, transparent); outline-offset: 2px; }
 .brief-tile[aria-selected=true] { border-color: color-mix(in srgb, var(--foreground) 55%, transparent); background: color-mix(in srgb, var(--foreground) 8%, var(--card)); box-shadow: var(--brief-lift); }
@@ -590,9 +597,11 @@ a.brief-as:hover { text-decoration: underline; }
 .brief-tile-main b { font-size: 20px; line-height: 1.1; font-weight: 650; color: var(--foreground); font-variant-numeric: tabular-nums; }
 .brief-tile-main b[data-tone=done] { color: var(--state-done); } .brief-tile-main b[data-tone=you] { color: var(--state-you); }
 .brief-tile-main b[data-tone=idle] { color: var(--state-idle); } .brief-tile-main b[data-tone=waiting] { color: var(--state-waiting); }
-/* A unit that does not fit beside its number goes under it, whole ('38% deliv…' at 768, task m_01M9A6EBDH). */
-.brief-tile-main { flex-wrap: wrap; row-gap: 0; }
-.brief-tile-u { min-width: 0; font-size: 11px; color: var(--muted-foreground); white-space: normal; }
+/* The unit stays on its number's line, cut with an ellipsis (5e: a tab never wraps; units are 12 characters at most). */
+.brief-tile-main { flex-wrap: nowrap; }
+.brief-tile-main b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.brief-tile-u { flex: 1 1 0; }
+.brief-tile-u { min-width: 0; font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brief-tile-bar { display: flex; gap: 2px; height: 4px; margin-top: 2px; }
 .brief-tile-bar i { min-width: 3px; border-radius: 2px; background: var(--state-todo); }
 .brief-tile-bar i[data-s=you] { background: var(--state-you); } .brief-tile-bar i[data-s=idle] { background: var(--state-idle); }
@@ -606,14 +615,10 @@ a.brief-as:hover { text-decoration: underline; }
 .brief-all input:checked + .brief-all-track { background: var(--state-done); }
 .brief-all input:checked + .brief-all-track .brief-all-thumb { transform: translateX(12px); }
 .brief-all input:focus-visible + .brief-all-track { outline: 2px solid color-mix(in srgb, var(--foreground) 45%, transparent); outline-offset: 2px; }
-/* A phone: the tiles in one row that scrolls sideways, snapping; the switch stays at the end of the row. */
+/* A phone: the same tabs, a little narrower, so two and a half show and the cut one says there is more (the fade's padding
+   lets the last tab scroll clear of it: 12-audit on 10-cockpit/I20, task m_01M9A99AR9, 'Veri' cut against All). */
 @media (max-width: 640px) {
-  /* The row fades out at its right edge, so a tile cut there reads as more to scroll to, and the padding lets the last
-     tile scroll clear of the fade (12-audit on 10-cockpit/I20, task m_01M9A99AR9: 'Veri' cut against All). */
-  .brief-summary { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 2px 28px 2px 0;
-    mask-image: linear-gradient(to right, var(--foreground) calc(100% - 28px), transparent); }
-  .brief-summary::-webkit-scrollbar { display: none; }
-  .brief-tile { flex: 0 0 128px; scroll-snap-align: start; }
+  .brief-summary { --tab-w: 128px; }
 }
 
 /* The head's read time is a button: a click reads the page again (Owner 12-07); the countdown in tabular figures. */

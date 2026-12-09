@@ -74,6 +74,8 @@ export type CardSummary = {
   /** The registered block id (plan-items). */
   id: string
   name: string
+  /** The short name the Summary row's tab shows, 14 characters at most (BRIEF-SPEC 5e); absent: name. */
+  tab?: string
   /** What it counts: G2 › R2, whole line, whole line · 30 d. */
   scope: string
   /** When it was worked out (ISO), and how often the page works it out again ("60 s", "when written"). */

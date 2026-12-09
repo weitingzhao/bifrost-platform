@@ -210,7 +210,7 @@ const ASK_OF = new Map(UI_BLOCKS.filter(b => b.ask.length).map(b => [b.id, b.ask
 /** The parts a tile draws as its small bar: the card's key (legend) or its bar's parts, empty parts left out. */
 const tileParts = (c: CardSummary) => (c.legend ?? (c.chart && (c.chart.kind === 'segments' || c.chart.kind === 'columns') ? c.chart.parts : []) ?? []).filter(p => p.value > 0)
 
-function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; picked: string | null; onPick?: (id: string | null) => void }) {
+export function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; picked: string | null; onPick?: (id: string | null) => void }) {
   // Owner 12-07: each widget a small tile of its own (name, number, a small bar of its parts), not words in a frame; a
   // tile picks its widget alone, a second click or the All switch beside shows them all again. Its second line is the
   // small bar or nothing: the words stay on the card and in the tile's hover (CI line m_01M97QGR4V: cut sentences).
@@ -228,7 +228,7 @@ function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; picked:
           const total = parts.reduce((n, p) => n + p.value, 0)
           return (
             <button key={c.id} type="button" role="tab" aria-selected={on} className="brief-tile" {...(c.source === 'line' ? { 'data-line': '' } : {})} onClick={() => onPick?.(on ? null : c.id)} title={`${c.name}: ${c.say}${ASK_OF.get(c.id) ? `\nAsk: ${ASK_OF.get(c.id)!.join(' · ')}` : ''}`}>
-              <span className="brief-tile-nm">{c.name}</span>
+              <span className="brief-tile-nm">{c.tab ?? c.name}</span>
               <span className="brief-tile-main"><b data-tone={tone}>{c.main.value}</b>{c.main.unit ? <span className="brief-tile-u">{c.main.unit.replace(/^of /, '/ ')}</span> : null}</span>
               {total ? (
                 <span className="brief-tile-bar" aria-hidden="true">{parts.map(p => <i key={p.label} data-s={p.key} style={{ flexGrow: p.value }} />)}</span>
