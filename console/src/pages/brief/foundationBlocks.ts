@@ -74,8 +74,9 @@ function acceptanceCell(r: Read<FoundationAcceptance> | undefined): Cell {
   const fail = items.map((x, i) => [x, i + 1] as const).filter(([x]) => x !== 'pass')
   const when = (a.read_at ?? a.recorded_at ?? '').slice(0, 10)
   return {
-    text: `${a.score}${a.ruler != null ? ` (ruler ${a.ruler})` : ''}`,
-    sub: [when && `measured ${when}`, fail.length ? `not passing: ${fail.map(([x, i]) => `#${i} ${x}`).join(', ')}` : items.length ? 'all items pass' : ''].filter(x => x).join(' · '),
+    // The items go in the text: the text face drops a long sub line.
+    text: [`${a.score}${a.ruler != null ? ` (ruler ${a.ruler})` : ''}`, fail.length ? `not passing: ${fail.map(([x, i]) => `#${i} ${x}`).join(', ')}` : items.length ? 'all items pass' : ''].filter(x => x).join(' · '),
+    ...(when ? { sub: `measured ${when}` } : {}),
     ...(fail.length ? { tone: 'down' as const } : {}),
   }
 }
@@ -180,7 +181,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
     say: known ? (wrong ? `${plural(notGood.length, 'light')} not good, ${plural(bad.length, 'wall pair')} broken.` : 'Lights good and walls hold.') : `${READ_MISS_TEXT[(lightsRead ? v.pairsMiss : v.statusMiss).kind]}.`,
     state: !known ? 'unmeasured' : wrong ? 'watch' : 'clear',
     exceptions, legend,
-    side: [interfaceLine(src.capabilities, FOUNDATION_LINE).text, `Acceptance: ${acceptance.text}${acceptance.sub ? ` · ${acceptance.sub}` : ''}.`, `Off the map: ${offMapOf(v)}.`],
+    side: [interfaceLine(src.capabilities, FOUNDATION_LINE), `Acceptance: ${acceptance.text}${acceptance.sub ? ` · ${acceptance.sub}` : ''}.`, `Off the map: ${offMapOf(v)}.`],
     ...(FOUNDATION_NOT_SERVED.length ? { owed: FOUNDATION_NOT_SERVED.map(x => x.what) } : {}),
     ...(unread.length ? { notMeasured: unread } : {}),
   }
