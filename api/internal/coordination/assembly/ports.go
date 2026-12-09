@@ -94,6 +94,9 @@ var EvalLawScanPlacesHandler = evalreadings.LawScanPlacesHandler
 
 type EvalLookups = evalreadings.Lookups
 
+// EvalTarget is a ledger standard bound to one of the readout's readings.
+type EvalTarget = evalreadings.Target
+
 // EvalReadD10 reads the D10 status beside ops-context.yaml for maturity_level.
 var EvalReadD10 = evalreadings.ReadD10
 

@@ -114,6 +114,9 @@ type Reading struct {
 	Definition Definition        `json:"definition"`
 	Provenance string            `json:"provenance"`
 	Note       string            `json:"note,omitempty"`
+
+	// Goal is the target a ledger standard sets this row; nil when none does.
+	*Goal
 }
 
 // Sample is one Prometheus sample: its labels and value.
@@ -214,6 +217,9 @@ type Lookups struct {
 	// UnitInstalls is verification's read of the unit runs, for ci_unit_install_*;
 	// nil leaves them unmeasured.
 	UnitInstalls UnitInstalls
+	// Targets reads the ledger's standards bound to readings, for each row's
+	// target and met; nil leaves every row without.
+	Targets Targets
 }
 
 // Compute returns every reading of the window. db nil leaves the ledger

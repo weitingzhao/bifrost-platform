@@ -31,6 +31,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 		now = time.Now
 	}
 	cache := newResultCache(now)
+	targets := keptTargets(lk.Targets, now)
 	// What the pages ask first: the last day, and brief's default of the
 	// last 7 days beside the 7 before (compare=1); cold, each is 5 to 9 s.
 	cache.warm(db, prom, lk, func() []Window {
@@ -105,7 +106,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 				"window":             win,
 				"series":             "day",
 				"definition_version": DefinitionVersion,
-				"readings":           keep(list),
+				"readings":           withGoals(keep(list), targets(ctx)),
 				"note":               "LAW-8: numbers come only from the system. One reading per day; each carries its own day's window. A series reads the event ledger; of the Prometheus readings only ci_queue_p50_seconds is read per day, the others are unmeasured in it.",
 			})
 			return
@@ -169,13 +170,14 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 			return
 		}
-		list = keep(list)
+		goals := targets(ctx)
+		list = withGoals(keep(list), goals)
 		if compare {
 			writeJSON(w, http.StatusOK, map[string]any{
 				"window":             win,
 				"previous_window":    prevWin,
 				"definition_version": DefinitionVersion,
-				"readings":           Compare(list, prevList),
+				"readings":           Compare(list, withGoals(prevList, goals)),
 				"note":               "LAW-8: numbers come only from the system. prev and delta are the same reading over the window before; absent there means the reading had no row then.",
 			})
 			return

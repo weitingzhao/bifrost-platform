@@ -53,6 +53,12 @@ var (
 	LedgerDayEnds                = lineledger.DayEnds
 )
 
+// LedgerRead is every ledger entry's newest version, by id.
+var LedgerRead = lineledger.Read
+
+// LedgerKindStandard is the kind of a scorecard's standard.
+const LedgerKindStandard = lineledger.KindStandard
+
 // LedgerReadingPoint is a reading's value over one day and when it ended.
 type LedgerReadingPoint = lineledger.ReadingPoint
 

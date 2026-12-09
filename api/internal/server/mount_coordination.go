@@ -130,6 +130,21 @@ func (s *Server) mountCoordination(r chi.Router) {
 			st, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.StructureAt(ctx, at)
 			return coordassembly.EvalLedgerWaitState{Cycles: st.WaitCycles, Unowned: st.WaitsUnowned.IDs}, err
 		},
+		// A row's target and met: the ledger's standards bound to it.
+		Targets: func(ctx context.Context) ([]coordassembly.EvalTarget, error) {
+			if s.agentRuntime == nil || s.agentRuntime.api == nil || s.agentRuntime.api.DB == nil {
+				return nil, errors.New("agent runtime not wired")
+			}
+			entries, err := ownerassembly.LedgerRead(ctx, s.agentRuntime.api.DB)
+			var out []coordassembly.EvalTarget
+			for id, e := range entries {
+				if r := e.Reading; r != nil && r.Source == "evaluation" && e.Kind == ownerassembly.LedgerKindStandard && e.Dropped == "" && e.Archived == "" {
+					out = append(out, coordassembly.EvalTarget{Standard: id, Name: r.Name, Labels: r.Labels, Target: r.Target, Better: r.Better})
+				}
+			}
+			slices.SortFunc(out, func(a, b coordassembly.EvalTarget) int { return strings.Compare(a.Standard, b.Standard) })
+			return out, err
+		},
 		// audit_conclusions: the threads that sit an audit seat now and the
 		// ones that sat it before (the roster's successions).
 		Auditors: func() []string {

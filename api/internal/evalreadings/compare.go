@@ -20,6 +20,9 @@ type Compared struct {
 	PrevStatus string   `json:"prev_status"`
 	Delta      *float64 `json:"delta"`
 	PrevNote   string   `json:"prev_note,omitempty"`
+	// PrevMet is whether the earlier window met the target; absent when
+	// either is unknown.
+	PrevMet *bool `json:"prev_met,omitempty"`
 
 	PrevLabels map[string]string `json:"prev_labels,omitempty"`
 }
@@ -73,6 +76,9 @@ func Compare(cur, prev []Reading) []Compared {
 		if ok {
 			c.PrevStatus = p.Status
 			c.Prev = p.Value
+			if p.Goal != nil {
+				c.PrevMet = p.Goal.Met
+			}
 			if readingKey(p) != readingKey(r) {
 				c.PrevLabels = p.Labels
 			}
