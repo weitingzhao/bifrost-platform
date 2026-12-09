@@ -648,21 +648,20 @@ function useColumns(): Columns {
   return n
 }
 
-/** A card's corner: the size the user picks for it, S to XL, or its default (Auto: the registry's family). */
+/** A card's corner: the size the user picks for it, one click (Owner 12-08: a menu took two). S to XL side by side; the
+ *  size it is drawn in is lit. Not picked yet, the default (the registry's family) is lit with a dotted ring; clicking
+ *  the lit pick again goes back to the default. */
 function SizePick({ card, sizes }: { card: CardSummary; sizes: CardSizes }) {
   const chosen = sizes.chosen(card.id)
   const fallback = familyOf(card)
+  const drawn = chosen ?? (fallback === 'clear' ? null : fallback)
   return (
-    <label className="card-size" title={sizes.note ?? 'Size of this widget, kept for you on this page'} {...(sizes.note ? { 'data-note': '' } : {})}>
-      <span className="sr-only">{`Size of ${card.name}`}</span>
-      {/* The face says the size small; the native select lies over it, unseen, so a touch screen's 16 px form text
-          (no zoom on focus) never widens the corner. */}
-      <span className="card-size-face" aria-hidden="true">{chosen ?? `${fallback === 'clear' ? '' : fallback} auto`} ▾</span>
-      <select value={chosen ?? 'default'} onChange={e => sizes.choose(card.id, e.target.value as Family | 'default')} data-testid={`card-size-${card.id}`}>
-        <option value="default">{`Auto${fallback === 'clear' ? '' : ` (${fallback})`}`}</option>
-        {FAMILIES.map(f => <option key={f} value={f}>{f}</option>)}
-      </select>
-    </label>
+    <div className="card-size" role="group" aria-label={`Size of ${card.name}`} title={sizes.note ?? 'Size of this widget, kept for you on this page; click the lit one again for the default'} {...(sizes.note ? { 'data-note': '' } : {})} data-testid={`card-size-${card.id}`}>
+      {FAMILIES.map(f => (
+        <button key={f} type="button" aria-pressed={drawn === f} {...(drawn === f && !chosen ? { 'data-auto': '' } : {})}
+          onClick={() => sizes.choose(card.id, chosen === f ? 'default' : f)} title={chosen === f ? `${f}, picked: click for the default (${fallback})` : drawn === f ? `${f}, the default` : f}>{f}</button>
+      ))}
+    </div>
   )
 }
 

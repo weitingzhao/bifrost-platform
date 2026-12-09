@@ -1491,7 +1491,9 @@
           {"method": "GET", "path": "/engine/v1/tenant", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
           {"method": "GET", "path": "/engine/check", "handler": "bifrost-engine:src/server.ts", "consumers": ["operators"]},
           {"method": "GET", "path": "/api/v1/agentrt/brief/sizes", "handler": "api/internal/briefsizes.Handlers.Get", "consumers": ["console", "engine"]},
-          {"method": "PUT", "path": "/api/v1/agentrt/brief/sizes", "handler": "api/internal/briefsizes.Handlers.Put", "consumers": ["console"]}
+          {"method": "PUT", "path": "/api/v1/agentrt/brief/sizes", "handler": "api/internal/briefsizes.Handlers.Put", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/agentrt/brief/pages", "handler": "api/internal/briefpages.Handlers.Get", "consumers": ["console", "engine"]},
+          {"method": "PUT", "path": "/api/v1/agentrt/brief/pages", "handler": "api/internal/briefpages.Handlers.Put", "consumers": ["console"]}
         ],
         "events": [],
         "event_streams": [],
@@ -2016,6 +2018,13 @@
       ],
       "status": "assigned",
       "basis": "2026-12-08 BRIEF-SPEC 5d (Owner): each user's choice of a brief widget's size, the console's presentation; ui-console line"
+    },
+    "api/internal/briefpages": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08 BRIEF-SPEC 5f (Owner): each user's own summaries, which widgets a summary shows; sdk-widget-shell line"
     },
     "api/internal/homelayout": {
       "domains": [

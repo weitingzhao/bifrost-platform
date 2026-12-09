@@ -70,6 +70,8 @@ var intendedRouteAdditions = map[string][]string{
 	// 2026-12-08 (BRIEF-SPEC 5d): each user's brief widget sizes; every reader reads its own, a writer changes its own.
 	"GET /api/v1/agentrt/brief/sizes": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	"PUT /api/v1/agentrt/brief/sizes": {"operator", "admin", "trade-satellite"},
+	"GET /api/v1/agentrt/brief/pages": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	"PUT /api/v1/agentrt/brief/pages": {"operator", "admin", "trade-satellite"},
 	// 2026-12-06 (5-approvals/I38): the ledger's reads of one computation, read as the ledger is.
 	"GET /api/v1/agentrt/ledger/snapshot": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	// 2026-12-03 (ledger 8-2-comm-desk/I27): a seat's reports' last status and hand-over, summaries only; every reader reads.

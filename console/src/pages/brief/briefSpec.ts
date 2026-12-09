@@ -36,8 +36,8 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules'])
-const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
+const KEYS = new Set(['page', 'b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules'])
+export const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = isOwnCard
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
 export type CardBlockId = PlanCardId | OwnCardId
@@ -106,6 +106,12 @@ export type BriefSpec = {
   cardOnly: BlockId[]
   /** The preset the address named (preset=plan), kept on the links the page makes. */
   preset: string | null
+  /** A summary of the user's own (page=my-<name>, BRIEF-SPEC 5f): its widgets come from the user's kept pages. */
+  page?: string | null
+  /** The widgets the user's kept list gave this summary (applyLayout), in order: what the address does not repeat. */
+  layout?: CardId[] | null
+  /** The title of a summary of the user's own. */
+  pageTitle?: string | null
   /** Cards opened in place, oldest first, at most OPEN_MAX (open=map-domains,map-checks): each card's block table under
    *  its row. Only on a page of cards that are not a board (OPEN_BOARDS); written only when some are open. */
   open?: CardId[]
@@ -179,6 +185,9 @@ export function parseBriefHash(hash: string): BriefSpec {
   const drawIn: Partial<Record<CardId, WidgetFamily>> = {}
   const full: PlanCardId[] = []
   let preset: string | null = null
+  const pg = q.get('page')
+  const page = pg != null && /^my-[a-z0-9][a-z0-9-]{0,60}$/.test(pg) ? pg : null
+  if (pg != null && page == null) ignored++
   const pr = q.get('preset')
   if (pr != null && pr !== '') {
     const p = UI_PRESETS.find(x => x.id === pr)
@@ -203,7 +212,7 @@ export function parseBriefHash(hash: string): BriefSpec {
       raw = null
     }
   }
-  if ((raw == null || raw.trim() === '') && preset == null) blocks.push(...DEFAULT_BLOCKS)
+  if ((raw == null || raw.trim() === '') && preset == null && page == null) blocks.push(...DEFAULT_BLOCKS)
   else if (raw != null)
     for (const part of raw.split(',')) {
       const id = part.trim()
@@ -358,15 +367,17 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
+  return { ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(page ? { page } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
-  const presetCards = new Set(spec.preset ? UI_PRESETS.find(p => p.id === spec.preset)?.blocks ?? [] : [])
+  // A summary the user keeps a list for (applyLayout): its list is its own, as a preset's is.
+  const presetCards = new Set<string>(spec.layout ?? (spec.preset ? UI_PRESETS.find(p => p.id === spec.preset)?.blocks ?? [] : []))
+  if (spec.page) q.set('page', spec.page)
   if (spec.preset) q.set('preset', spec.preset)
   for (const c of spec.cards ?? []) if (!presetCards.has(c) || spec.drawIn?.[c]) items.push(`${c}@${spec.drawIn?.[c] ?? 's'}`)
   for (const f of spec.full ?? []) items.push(f)
@@ -381,7 +392,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
     items.push(b)
   })
   for (const n of spec.notes ?? []) if (n.at >= spec.blocks.length) items.push(token(n))
-  if (items.length || !spec.preset) q.set('b', items.join(','))
+  if (items.length || (!spec.preset && !spec.page)) q.set('b', items.join(','))
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
   if (spec.domain) q.set('domain', spec.domain)
   if (spec.repo) q.set('repo', spec.repo)
@@ -413,4 +424,36 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
 export function briefViewHeader(spec: Pick<BriefSpec, 'blocks' | 'as'>): string {
   const names = [...new Set(spec.blocks)].slice(0, 20)
   return `page=brief; format=${spec.as === 'text' ? 'text' : 'page'}${names.length ? `; blocks=${names.join(',')}` : ''}`
+}
+
+/** The widgets a summary may hold: a card, or a block drawn in its S face (a preset with plain S draws those). */
+export const isSummaryWidget = (id: string): boolean => isCardBlock(id) || isBlockId(id)
+
+/** The page key the user's list for this summary is kept under: its preset, or its own page; null on other pages. */
+export const layoutKey = (spec: Pick<BriefSpec, 'preset' | 'page'>): string | null => spec.page ?? spec.preset ?? null
+
+/** The summary's widgets by default: a preset's registered list; a page of the user's own starts empty. */
+export function defaultLayout(spec: Pick<BriefSpec, 'preset' | 'page'>): string[] {
+  if (spec.page) return []
+  const p = spec.preset ? UI_PRESETS.find(x => x.id === spec.preset) : undefined
+  return p ? p.blocks.filter(b => isCardBlock(b) || (p.plain === 'S' && isBlockId(b))) : []
+}
+
+/** The spec with the user's kept list for its summary (BRIEF-SPEC 5f): the cards are the list, in its order; cards the
+ *  address added beyond the preset stay after them. No list kept: the spec as it was. The list is read as an address
+ *  that names each widget (b=<id>@s), so what the address works out for a card (the blocks it is built from, its reads)
+ *  is worked out for a listed one too; the preset, the page and its title are then put back. */
+export function applyLayout(spec: BriefSpec, pages: Record<string, { title?: string; blocks: string[] }>): BriefSpec {
+  const key = layoutKey(spec)
+  const kept = key ? pages[key] : undefined
+  const title = spec.page ? kept?.title ?? null : null
+  if (!kept) return spec.page ? { ...spec, pageTitle: title, layout: [] } : spec
+  const list = kept.blocks.filter(isSummaryWidget) as CardId[]
+  const preset = new Set(defaultLayout(spec))
+  const added = (spec.cards ?? []).filter(c => !preset.has(c) && !list.includes(c))
+  const cards = [...list, ...added]
+  const back = { preset: spec.preset, ...(spec.page ? { page: spec.page } : {}), layout: list, pageTitle: title, ignored: spec.ignored }
+  if (!cards.length) return { ...spec, cards: null, blocks: spec.page ? [] : spec.blocks, ...back }
+  const named = parseBriefHash(briefHash({ ...spec, preset: null, page: null, layout: null, cards, drawIn: spec.drawIn ?? {} }))
+  return { ...named, ...back }
 }

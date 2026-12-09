@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/weitingzhao/bifrost-platform/api/internal/briefpages"
 	"github.com/weitingzhao/bifrost-platform/api/internal/briefsizes"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
@@ -289,6 +290,10 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		sizes := briefsizes.Handlers{DB: func() eventlog.DB { return a.DB }, Who: actorOf}
 		r.With(read, cfg).Get("/brief/sizes", sizes.Get)
 		r.With(propose, cfg).Put("/brief/sizes", sizes.Put)
+		// Each user's own summaries (BRIEF-SPEC 5f): which widgets a summary shows, read and changed by the user alone.
+		pages := briefpages.Handlers{DB: func() eventlog.DB { return a.DB }, Who: actorOf}
+		r.With(read, cfg).Get("/brief/pages", pages.Get)
+		r.With(propose, cfg).Put("/brief/pages", pages.Put)
 		r.With(read, cfg).Get("/artifacts", records.HandleSearchArtifacts)
 		r.With(read, cfg).Get("/artifacts/{id}", records.HandleGetArtifact)
 		r.With(propose, cfg).Post("/messages", coordination.HandleSendMessage)

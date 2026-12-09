@@ -19,6 +19,8 @@ allow	POST /api/v1/agent/threads/heartbeat
 deny	GET /api/v1/agentrt/artifacts
 deny	GET /api/v1/agentrt/brief/sizes
 deny	PUT /api/v1/agentrt/brief/sizes
+deny	GET /api/v1/agentrt/brief/pages
+deny	PUT /api/v1/agentrt/brief/pages
 allow	GET /api/v1/agentrt/artifacts/{id}
 allow	PUT /api/v1/agentrt/artifacts/{id}
 deny	POST /api/v1/agentrt/controls

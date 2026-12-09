@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
 import {
@@ -7,6 +7,8 @@ import {
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
+import { SummaryEditor } from './SummaryEditor'
+import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
 import { headParts, headServes } from './headParts'
 import { blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
@@ -23,7 +25,7 @@ import { reloadIfNewer } from './briefReload'
 import { readLineTasks } from './handedOut'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Evaluation, type Read, buildBlocks } from './briefModel'
-import { type BlockId, type BriefSpec, type CardId, briefHash, briefViewHeader, opensInPlace, parseBriefHash, toggleOpen } from './briefSpec'
+import { type BlockId, type BriefSpec, type CardId, applyLayout, briefHash, layoutKey, briefViewHeader, opensInPlace, parseBriefHash, toggleOpen } from './briefSpec'
 import type { CardOpening } from './cards/Cards'
 import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
 import { headWhere, viewHref } from './headWhere'
@@ -238,7 +240,10 @@ export function BlockView({ block, days, named = true, fullHead }: { block: Bloc
 }
 
 export function BriefPage() {
-  const spec = useSpec()
+  // The user's own list for this summary, or a summary of their own (BRIEF-SPEC 5f), laid over what the address says.
+  const user = useBriefPages()
+  const asked = useSpec()
+  const spec = useMemo(() => applyLayout(asked, user.pages), [asked, user.pages])
   const plan = briefPlan(spec)
   // One read per opening says the brief was viewed, on which face and with which blocks (brief-use). A failure costs
   // the page nothing.
@@ -398,7 +403,7 @@ export function BriefPage() {
       {/* Every level draws the same head (Owner 12-07): a widget alone too, its own name and faces under it. */}
       {(
         <BriefHead
-          title={head?.title ?? 'Brief'}
+          title={spec.pageTitle ?? head?.title ?? 'Brief'}
           of={headOf}
           text={viewHref(spec, 'text')}
           // A widget alone keeps its scope, ask and source under its own head (FullHead): not twice.
@@ -418,6 +423,7 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
+      {!alone && layoutKey(spec) ? <SummaryEditor spec={spec} user={user} /> : null}
       {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}

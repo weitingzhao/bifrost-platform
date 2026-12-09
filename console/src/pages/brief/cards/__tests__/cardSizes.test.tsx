@@ -19,15 +19,20 @@ describe('the user\'s widget sizes', () => {
     expect(fam).toEqual(['S', 'M'])
   })
 
-  it('changes a card\'s size from its corner, and takes it back to the default', () => {
+  it('changes a card\'s size with one click at its corner, and the lit one again takes it back to the default', () => {
+    // Owner 12-08: a menu took two clicks; the sizes sit side by side.
     const choose = vi.fn()
-    const { getByTestId } = render(<CardGrid cards={[card('rhythm', 'm')]} sizes={sizesFrom({}, choose)} />)
-    const pick = getByTestId('card-size-rhythm') as HTMLSelectElement
-    expect(pick.value).toBe('default')
-    expect([...pick.options].map(o => o.text)).toEqual(['Auto (M)', 'S', 'M', 'L', 'XL'])
-    expect(pick.parentElement!.querySelector('.card-size-face')!.textContent).toBe('M auto ▾')
-    fireEvent.change(pick, { target: { value: 'XL' } })
-    fireEvent.change(pick, { target: { value: 'default' } })
+    const { getByTestId, rerender } = render(<CardGrid cards={[card('rhythm', 'm')]} sizes={sizesFrom({}, choose)} />)
+    const pick = () => getByTestId('card-size-rhythm')
+    const buttons = () => [...pick().querySelectorAll('button')]
+    expect(buttons().map(b => b.textContent)).toEqual(['S', 'M', 'L', 'XL'])
+    // Nothing picked: the default is lit, marked as the default.
+    expect(buttons().map(b => [b.getAttribute('aria-pressed'), b.hasAttribute('data-auto')])).toEqual([['false', false], ['true', true], ['false', false], ['false', false]])
+    fireEvent.click(buttons()[3]!)
+    rerender(<CardGrid cards={[card('rhythm', 'm')]} sizes={sizesFrom({ rhythm: 'XL' }, choose)} />)
+    expect(buttons()[3]!.getAttribute('aria-pressed')).toBe('true')
+    expect(buttons()[3]!.hasAttribute('data-auto')).toBe(false)
+    fireEvent.click(buttons()[3]!)
     expect(choose.mock.calls).toEqual([['rhythm', 'XL'], ['rhythm', 'default']])
   })
 

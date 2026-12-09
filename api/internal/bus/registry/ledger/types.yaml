@@ -30,6 +30,7 @@ types:
   - {type: attempt_stale, domain: compute}
   - {type: attempt_started, domain: compute}
   - {type: attempt_submitted, domain: compute}
+  - {type: brief_page_set, domain: ui, note: "a user set, made or took back a brief summary's list of widgets; the body holds the whole map after it (briefpages, migration 0066)"}
   - {type: brief_size_set, domain: ui, note: "a user set or took back the size a brief widget is drawn at; the body holds the whole map after it (briefsizes, migration 0065)"}
   - {type: budget_charged, domain: compute}
   - {type: candidate_status_changed, domain: compute}
