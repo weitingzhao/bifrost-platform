@@ -70,3 +70,7 @@ rules:
     lane: market-data
     env: image
     deploys: false
+  - match: { pipeline: bifrost-build-flex-query }
+    lane: flex-query
+    env: image
+    deploys: false

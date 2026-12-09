@@ -23,10 +23,16 @@ lanes:
         deployments:
           - namespace: plugin-market-data
             name: market-data-api
-          - namespace: plugin-flex-query
-            name: flex-query-api
           - namespace: data
             name: ib-gateway
+  # Its image is a build of its own: judged in market-data's lane, no record
+  # there could ever match it (3-4/I86).
+  - lane: flex-query
+    envs:
+      - env: prod
+        deployments:
+          - namespace: plugin-flex-query
+            name: flex-query-api
   - lane: agent
     envs:
       - env: prod
