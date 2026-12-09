@@ -140,8 +140,11 @@ type CapTotals struct {
 
 // CapLine is one line: an owner seat and what its domains open.
 type CapLine struct {
-	Seat    string              `json:"seat"`
-	Title   string              `json:"title,omitempty"`
+	Seat  string `json:"seat"`
+	Title string `json:"title,omitempty"`
+	// KeptBy is the seat that keeps this one while no session sits it: its
+	// liaison's own seat.
+	KeptBy  string              `json:"kept_by,omitempty"`
 	Domains []string            `json:"domains"`
 	Shared  map[string][]string `json:"shared"`
 	Routes  []CapRoute          `json:"routes"`
@@ -816,7 +819,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		noBlock := 0
 		cl := CapLine{Seat: seat, Title: l.seat.Title, Domains: l.domains, Shared: map[string][]string{},
 			Routes: []CapRoute{}, Tools: []CapTool{}, Actions: []CapAction{}, Events: []CapEvent{}, Storage: []CapStorage{},
-			Slices: append([]CapSlice{}, lineSlices[seat]...)}
+			Slices: append([]CapSlice{}, lineSlices[seat]...), KeptBy: keptBy(l.seat, in.Seats)}
 		if card, ok := in.Cards[seat]; ok {
 			cl.Card = &card
 		}
@@ -1092,6 +1095,20 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	of := standardOf{ToolRoutes: len(toolRoutes), LiveTools: len(in.Live), ContractTools: len(contractTools), ContractItems: len(contractTools) + len(contractPaths)}
 	c.Standard = standardRows(&c, splits, naming, in.Status, of)
 	return c
+}
+
+// keptBy is the seat the liaison of an unsat seat sits itself; "" for a sat
+// seat, or a liaison sitting none.
+func keptBy(st Seat, seats []Seat) string {
+	if st.Via != "liaison" {
+		return ""
+	}
+	for _, x := range seats {
+		if x.Thread == st.Thread && x.Via == "" && x.Ended == "" && x.Kind == "owner" {
+			return x.Seat
+		}
+	}
+	return ""
 }
 
 // capCards reads the business half of each seat card the roster scan kept

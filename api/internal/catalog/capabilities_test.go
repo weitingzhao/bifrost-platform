@@ -485,3 +485,18 @@ func TestAContractWildcardCoversThePathsUnderIt(t *testing.T) {
 		t.Fatalf("off-map routes: %+v", c.OffMap.Routes.Names)
 	}
 }
+
+// m_01M9E3ED6T: a seat no session sits reads as kept by its liaison's seat.
+func TestKeptByIsTheLiaisonsOwnSeat(t *testing.T) {
+	seats := []Seat{
+		{Seat: "7-payload", Thread: "thread:a", Via: "liaison", Kind: "owner"},
+		{Seat: "visit", Thread: "thread:a", Kind: "temporary"},
+		{Seat: "0-foundation", Thread: "thread:a", Kind: "owner"},
+		{Seat: "2-lineage", Thread: "thread:b", Via: "liaison", Kind: "owner"},
+	}
+	for i, want := range []string{"0-foundation", "", "", ""} {
+		if got := keptBy(seats[i], seats); got != want {
+			t.Errorf("%s: %q, want %q", seats[i].Seat, got, want)
+		}
+	}
+}
