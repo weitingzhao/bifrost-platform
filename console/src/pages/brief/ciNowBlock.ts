@@ -13,7 +13,7 @@ import { blockSource } from './blockSource'
 import { type Block, type BriefSources, type Read, plainReason } from './briefCells'
 import { isObj } from './briefKit'
 import type { BriefSpec } from './briefSpec'
-import type { CardSummary, FlowLane } from './cards/cardTypes'
+import type { CardSummary, FlowLane, KindFace } from './cards/cardTypes'
 import { type BoardGroup, boardChart, boardRows } from './planCards'
 import { waitText } from './reachBlock'
 import { shortActor } from '../../lib/delivery/releaseWindowWords'
@@ -58,7 +58,7 @@ function short(pipeline: string): string {
   return pipeline.replace(/^bifrost-(ci|deliver)-/, '').replace(/^platform-prod$/, 'platform PROD').replace(/^platform$/, pipeline.includes('deliver') ? 'platform STG' : 'platform').replace(/^(stg|prod)$/, s => `Trade ${s.toUpperCase()}`)
 }
 
-type Going = { id: string; what: string; title: string; wait: number | null }
+type Going = { id: string; what: string; title: string; wait: number | null; /** Releasing to PROD. */ prod?: boolean }
 export type CiNow = { at: string | null; queued: Going[]; ci: Going[]; landing: Going[]; releasing: Going[]; unread: string[] }
 
 const since = (at: string | undefined, to: string) => { const s = (Date.parse(to) - Date.parse(at ?? '')) / 1000; return Number.isFinite(s) ? Math.max(0, s) : null }
@@ -81,7 +81,7 @@ export function ciNow(src: BriefSources): CiNow {
       const b = branches.find(x => run.revision && (x.head === run.revision || x.head.startsWith(run.revision)))
       if (into === 'ci' && b) inCi.add(b.head)
       const what = `${short(d!.pipeline)} · ${b ? b.branch.replace(/^ready\//, '') : run.revision?.slice(0, 9) ?? run.name}`
-      out[run.start_time ? into : 'queued'].push({ id: run.name, what, title: b?.title ?? run.name, wait: since(run.start_time, d!.generated_at) })
+      out[run.start_time ? into : 'queued'].push({ id: run.name, what, title: b?.title ?? run.name, wait: since(run.start_time, d!.generated_at), prod: /-prod$|-research$/.test(d!.pipeline) })
     }
   }
   CI_RUNS.forEach(s => runsOf(s, 'ci'))
@@ -102,6 +102,17 @@ export function ciNow(src: BriefSources): CiNow {
   return out
 }
 
+/** The stations a change passes, in order; what stands still between two is at the one it left (ci-stuck). */
+export const CI_STATIONS = ['Queue', 'CI', 'main', 'STG', 'PROD']
+function stations(m: CiNow, at: string): KindFace {
+  const at_ = (xs: Going[], station: (g: Going) => number, state: 'moving' | 'waiting') => xs.map(g => ({ id: g.id, text: g.what, title: g.title, station: station(g), seconds: g.wait, state }))
+  // A held window says no place it releases to, so it has no station.
+  return { kind: 'stations', at, stations: CI_STATIONS, runs: [
+    ...at_(m.queued, () => 0, 'waiting'), ...at_(m.ci, () => 1, 'moving'), ...at_(m.landing, () => 2, 'moving'),
+    ...at_(m.releasing.filter(g => !g.id.startsWith('window-')), g => (g.prod ? 4 : 3), 'moving'),
+  ] }
+}
+
 const STAGES = [['queued', 'Queued', 'waiting'], ['ci', 'In CI', 'doing'], ['landing', 'Landing on main', 'doing'], ['releasing', 'Releasing', 'doing']] as const
 
 export function ciNowBlock(id: (typeof CI_NOW_BLOCKS)[number], _spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
@@ -116,7 +127,7 @@ export function ciNowBlock(id: (typeof CI_NOW_BLOCKS)[number], _spec: BriefSpec,
   const none = all.length === 0 && m.unread.length > 0
   const card: CardSummary = {
     id, name, scope: 'right now', at: m.at ?? new Date(now).toISOString(), every: '30 s', href: `#brief?b=${id}`, source: 'system', size: 'm', fit: true, exceptions: [], chart: null,
-    ...(none ? {} : { flow: [lane('Waiting', [...m.queued]), lane('Running CI', [...m.ci, ...m.landing], true), lane('Releasing', m.releasing, true)] }),
+    ...(none ? {} : { face: stations(m, m.at ?? new Date(now).toISOString()), flow: [lane('Waiting', [...m.queued]), lane('Running CI', [...m.ci, ...m.landing], true), lane('Releasing', m.releasing, true)] }),
     main: none ? { value: '–', unit: 'under way' } : { value: String(all.length), unit: 'under way', ...(top?.wait != null ? { aside: `longest so far ${waitText(top.wait)}, ${top.what}` } : {}), ...(all.length ? { tone: m.queued.length ? 'waiting' as const : 'doing' as const } : {}) },
     say: none ? 'not read' : all.length ? `${counts}${top?.wait != null ? `; longest ${top.what}` : ''}` : 'nothing is queued, in CI, landing or releasing',
     state: none ? 'unmeasured' : m.queued.length ? 'watch' : 'clear',

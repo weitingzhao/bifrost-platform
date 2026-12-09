@@ -8,7 +8,7 @@ import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { cardsUnderOpening, summaryGoal, tilesUnderOpening } from './summaryGoal'
 import { SummaryGoalView } from './SummaryGoalView'
-import { BandTabs, BandsView, bandsOf } from './BandsView'
+import { BandTabs, BandsView, BlockAlone, bandsOf } from './BandsView'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
 import { ProposalBar } from './ProposalBar'
@@ -506,7 +506,7 @@ export function BriefPage() {
       {goal ? <SummaryGoalView s={goal} alone={bands != null || picked != null} tabs={bands ? <BandTabs bands={bands} spec={spec} /> : strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
-      {bands && planCardsValue && spec.band && planCardsValue.cards.some(c => c.id === spec.band) ? <PlanCardsView value={planCardsValue} spec={spec} only={spec.band} opening={opening} keep />
+      {bands && spec.band && bands.some(b => b.cards.some(c => c.id === spec.band)) ? <BlockAlone bands={bands} id={spec.band} block={built?.find(b => b.id === spec.band)} whole={b => <BlockView block={b} days={spec.days} named={false} />} />
         : bands ? <BandsView bands={spec.band ? bands.filter(b => b.kind === spec.band) : bands} /> : cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}

@@ -2,6 +2,9 @@ import type { CSSProperties, ReactNode } from 'react'
 import { BLOCK_GOAL, UI_PRESETS, type BandKind } from './blockRegistry'
 import { type BriefSpec, briefHash } from './briefSpec'
 import { type CardSummary, type FlowLane, fracText, gradeOf, shareText } from './cards/cardTypes'
+import type { Block } from './briefCells'
+import { CardMore } from './cards/Cards'
+import { KindFace } from './cards/KindFace'
 import { KindIcon, KindName, KindTexture } from './cards/KindMark'
 import './bands.css'
 
@@ -83,6 +86,53 @@ export function BandsView({ bands }: { bands: Band[] }) {
     </div>
   )
 }
+
+/** One block alone, in its kind's shape and with everything it holds: its face, its charts and rows, then its own table. */
+export function BlockAlone({ bands, id, block, whole }: { bands: Band[]; id: string; block: Block | undefined; whole: (b: Block) => ReactNode }) {
+  const b = bands.find(x => x.cards.some(c => c.id === id))
+  const c = b?.cards.find(x => x.id === id)
+  if (!b || !c) return null
+  const face = faceOf(b, c)
+  // What the kind's shape shows already is not drawn again under it: a build's and a debt's rows are its table's.
+  const rest = !face ? c : b.kind === 'health' ? { ...c, exceptions: [] } : null
+  return (
+    <div className="bands band-alone" data-testid="band-alone">
+      <div className="band-body">{!face ? b.kind === 'now' && !c.flow ? moment(c) : FACE[b.kind]({ ...b, cards: [c] }) : (
+        <div className="band-card">
+          <BlockHead kind={b.kind} c={c} />
+          {b.kind === 'now' ? null : <AloneNumber b={b} c={c} />}
+          <KindFace face={face} />
+          {b.kind === 'now' ? missing(c) : null}
+        </div>
+      )}</div>
+      {c.flow || (b.kind === 'debt' && !face) || unread(c) || !rest ? null : <CardMore c={rest} />}
+      {block && block.rows.length && block.columns.length > 2 && face?.kind !== 'stations' && b.kind !== 'debt' && b.kind !== 'build' ? whole(block) : null}
+    </div>
+  )
+}
+
+/** A block's face alone. What stands still in the band's other blocks is on the same board. */
+function faceOf(b: Band, c: CardSummary): CardSummary['face'] {
+  if (unread(c) || c.face?.kind !== 'stations') return unread(c) ? undefined : c.face
+  const still = b.cards.flatMap(o => (o !== c && o.face?.kind === 'stations' ? o.face.runs.filter(r => r.state === 'stopped') : []))
+  return { ...c.face, runs: [...c.face.runs, ...still] }
+}
+
+/** The number over a face: a share and what it counts, a plan's, or what is left. */
+function AloneNumber({ b, c }: { b: Band; c: CardSummary }) {
+  if (b.kind === 'health' && c.gauge) return <p className="band-share" data-tone={gradeOf(c.gauge).key}><b>{shareText(c.gauge)}</b><span>{fracText(c.gauge)}</span><span className="band-goal">{BLOCK_GOAL.get(c.id)}</span></p>
+  if (b.kind === 'build') return <p className="band-count"><b>{c.legend ? c.main.value : 'No round'}</b>{c.legend ? c.main.unit : 'no finish date · '}{c.say}</p>
+  const n = (c.table?.rows ?? []).filter(r => !r.group).length
+  return <p className="band-count"><b>{n}</b>left{c.face?.kind === 'ageing' && c.face.rows.length !== n ? `, ${c.face.rows.length} branches` : ''} · goal: {BLOCK_GOAL.get(c.id) ?? 'none set'}</p>
+}
+
+/** A Now block with no steps, alone: its number and its sentence. */
+const moment = (c: CardSummary) => (
+  <div className="band-card">
+    <BlockHead kind="now" c={c} />
+    {unread(c) ? notRead(c) : <><span className="band-count"><b {...(c.main.tone === 'you' ? { 'data-tone': 'you' } : {})}>{c.main.value}</b>{c.main.unit}{c.main.aside ? `, ${c.main.aside}` : ''}</span><span className="band-goal">{c.say}</span></>}
+  </div>
+)
 
 const notRead = (c: CardSummary) => <p key={c.id} className="band-none"><a href={c.href}>{c.name}</a>: {c.reading ? 'reading' : c.say}</p>
 

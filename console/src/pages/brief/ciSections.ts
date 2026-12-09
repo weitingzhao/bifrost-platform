@@ -37,7 +37,7 @@ export const CI_SERIES_SOURCE = blockSource<Evaluation>({
     if (typeof body === 'object' && body != null && Array.isArray((body as { readings?: unknown }).readings)) return body as Evaluation
     throw new Error('per-day readings: the answer has no readings')
   },
-  for: ['ci-trend'], page: { staleTime: 60_000, retry: false },
+  for: ['ci-trend', 'ci-issues'], page: { staleTime: 60_000, retry: false },
 })
 
 const TITLE: Record<CiSectionBlockId, string> = {

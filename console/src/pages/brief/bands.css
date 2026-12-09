@@ -54,3 +54,12 @@ a.band-card:hover { border-color: color-mix(in srgb, var(--foreground) 24%, tran
   .band-lane + .band-lane::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .band-lane[data-live] li { animation: none; } }
+
+/* One block alone: its face, then all it holds, down the page. */
+.band-alone { gap: 12px; margin-top: 12px; } .band-alone > * { min-width: 0; }
+.bands .card-more { display: block; margin-inline: 0; } .bands .card-more > .card { overflow: visible; height: auto; }
+.card-more-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px 32px; margin-bottom: 8px; }
+.card-more-charts > div { min-width: 0; } .card-more-charts > div > span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted-foreground); }
+.card-more-charts > div > *, .card-more-charts .card-segs { max-width: none; width: 100%; }
+.card-more .card-table[data-layout=list] th:last-child:not(:first-child) { text-align: right; }
+.band-alone .band-share { flex-wrap: wrap; } .band-alone .band-share > .band-goal { font-size: 14px; font-weight: 400; color: var(--muted-foreground); } .band-alone .band-share > span { white-space: nowrap; } .band-alone .band-share > .band-goal { white-space: normal; }

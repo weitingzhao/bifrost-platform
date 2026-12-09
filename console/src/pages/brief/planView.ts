@@ -309,7 +309,7 @@ export type MovingFacts = {
   left?: { outcome: string; to: string | null } | null
 }
 /** An item the rollup leaves undelivered (left_ids), with what the ledger serves of it; null: not served. */
-export type LeftItem = { id: string; title: string | null; delivery: { delivered: boolean; delivered_at?: string; why?: string } | null; until: string | null; waitingOn: string | null }
+export type LeftItem = { id: string; title: string | null; delivery: { delivered: boolean; delivered_at?: string; why?: string } | null; until: string | null; waitingOn: string | null; /** Its first commit; null: none. */ begun?: string | null; /** When it was written. */ since?: string | null; progress?: { done: number; total: number } | null }
 /** A round's delivery as the ledger counts it (I37): items_delivered of items_total, percent_delivered, the ids not
  *  delivered (left_ids, full ids), ready_to_close, the items not read yet (items_unread: while any is, the page says
  *  reading, I41), and every item in it now with its delivery; null numbers: the rollup does not serve them. */

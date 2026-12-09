@@ -22,3 +22,38 @@
 @container card (max-width: 240px) { .card-h .kind-tx { display: none; } }
 .brief-title-kind { margin-right: 10px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
 .brief-title-kind .kind-name { vertical-align: middle; }
+
+/* A widget alone, drawn as its kind is read (KindFace). */
+.kf-count { margin: 0 0 12px; font-size: 14px; color: var(--muted-foreground); } .kf-count b { margin: 0 8px 0 0; font-size: 26px; font-weight: 700; color: var(--foreground); } .kf-count b:not(:first-child) { margin-left: 24px; } .kf-count b[data-tone=you] { color: var(--state-you); }
+.kf-stations { display: flex; justify-content: space-between; padding-bottom: 6px; font-size: 12px; color: var(--muted-foreground); }
+.kf-track { position: relative; height: 46px; border-top: 1px solid var(--band-line); }
+.kf-track::before { content: ''; position: absolute; inset: 22px 0 auto; height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--foreground) 26%, transparent) 0 6px, transparent 6px 12px); }
+.kf-car { --p: calc(var(--at) / (var(--n) - 1) * 100%); position: absolute; left: var(--p); translate: calc(var(--p) * -1); top: 8px; max-width: 72%; display: flex; gap: 10px; align-items: center; height: 30px; padding: 0 11px; font-size: 13px; border-radius: 9px; background: color-mix(in srgb, var(--foreground) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--foreground) 45%, transparent); white-space: nowrap; }
+.kf-car > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .kf-car b { flex: none; font-weight: 600; }
+.kf-track[data-run=moving]::before { animation: kf-go 1s linear infinite; background-size: 12px 2px; }
+.kf-track[data-run=moving] .kf-car { animation: kf-ride 5s ease-in-out infinite alternate; }
+@keyframes kf-go { to { background-position-x: 12px; } }
+@keyframes kf-ride { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
+.kf-track[data-run=waiting] .kf-car { background: var(--card); border-style: dashed; }
+.kf-track[data-run=stopped] .kf-car { border-color: var(--state-you); background: color-mix(in srgb, var(--state-you) 16%, var(--card)); } .kf-track[data-run=stopped] .kf-car b { color: var(--state-you); }
+.kf-vital { display: grid; grid-template-columns: 170px minmax(0, 1fr) 110px; gap: 20px; align-items: center; padding: 11px 0; border-top: 1px solid var(--band-line); }
+.kf-vital:first-child { border-top: 0; } .kf-vital svg { width: 100%; height: 58px; }
+.kf-vital rect { fill: color-mix(in srgb, var(--state-done) 16%, transparent); } .kf-vital path { fill: none; stroke: var(--foreground); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.kf-name { min-width: 0; overflow-wrap: anywhere; font-size: 14px; } .kf-name small, .kf-value small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.kf-value { text-align: right; } .kf-value b { font-size: 22px; font-weight: 700; } .kf-value small { color: var(--state-done); } .kf-vital[data-out] .kf-value :is(b, small) { color: var(--state-you); }
+.kf-row { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr) 96px; gap: 16px; align-items: center; min-height: 36px; border-top: 1px solid var(--band-line); }
+.kf-axis { border-top: 0; min-height: 26px; font-size: 12px; color: var(--muted-foreground); }
+.kf-lane { position: relative; align-self: stretch; min-height: 26px; display: flex; align-items: center; } .kf-lane > i { font-style: normal; }
+.kf-aside { text-align: right; font-size: 13px; color: var(--muted-foreground); }
+.kf-time .kf-lane::after { content: ''; position: absolute; left: var(--today); top: 0; bottom: 0; width: 2px; background: var(--foreground); }
+.kf-time .kf-axis .kf-lane::after { display: none; }
+.kf-today { position: absolute; left: var(--today); transform: translateX(-50%); color: var(--foreground); } .kf-due { position: absolute; right: 0; }
+.kf-time .kf-bar { position: absolute; height: 17px; border-radius: 4px; background: color-mix(in srgb, var(--foreground) 55%, transparent); min-width: 4px; }
+.kf-time .kf-bar[data-step=todo] { background: none; border: 1.5px dashed color-mix(in srgb, var(--foreground) 40%, transparent); }
+.kf-age .kf-bar { height: 14px; border-radius: 0 4px 4px 0; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--foreground) 60%, transparent) 0 5px, color-mix(in srgb, var(--foreground) 34%, transparent) 5px 10px); }
+@media (max-width: 720px) {
+  .kf-vital { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; } .kf-vital svg { grid-row: 2; grid-column: 1 / -1; } 
+  .kf-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 7px 0; } .kf-row .kf-lane { grid-row: 2; grid-column: 1 / -1; } .kf-axis { padding: 0; } .kf-age .kf-axis { display: none; }
+  .kf-stations { font-size: 11px; } .kf-car { padding: 0 8px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .kf-track::before, .kf-track .kf-car { animation: none !important; } }

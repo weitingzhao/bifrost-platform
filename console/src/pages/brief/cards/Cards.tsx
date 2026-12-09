@@ -396,6 +396,32 @@ function legendOf(parts: ChartPart[]): ChartPart[] {
   return [...by.values()]
 }
 
+/** A group row that only says how many rows it folds. */
+const MORE = /^\+\d+ more$/
+
+/** What a card holds besides its number, whole: its charts, what stands out, and its table with every row open. */
+export function CardMore({ c }: { c: CardSummary }) {
+  const [shut, setShut] = useState<ReadonlySet<string>>(() => new Set())
+  const toggle = (id: string) => setShut(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const rows = (c.table?.rows ?? []).filter(r => !MORE.test(r.group?.text ?? ''))
+  const open = new Set(rows.filter(r => r.group && !shut.has(r.id)).map(r => r.id))
+  if (!c.chart && !c.second && !c.exceptions.length && !c.table) return null
+  return (
+    <div className="cards card-more">
+      <div className="card" data-size="hero">
+        {c.chart || c.second ? (
+          <div className="card-more-charts">
+            {c.chart ? <div>{c.chartName ? <span>{c.chartName}</span> : null}<Chart chart={c.chart} /></div> : null}
+            {c.second ? <div><span>{c.second.name} · {c.second.aside}</span><Chart chart={c.second.chart} /></div> : null}
+          </div>
+        ) : null}
+        <Exceptions c={c} />
+        {c.table ? <Table t={{ ...c.table, rows }} opened={open} toggle={toggle} /> : null}
+      </div>
+    </div>
+  )
+}
+
 export function Chart({ chart }: { chart: CardChart | null }) {
   if (!chart) return null
   switch (chart.kind) {

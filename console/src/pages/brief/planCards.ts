@@ -7,7 +7,7 @@ import type { PlanWaits } from './waitGraph'
  */
 
 import { defineBlocks, BLOCK_NAME } from './blockRegistry'
-import { type CardException, type CardGroup, type CardState, type CardSummary, type CardTableCell, type ChartPart, CARD_STATE_WORD } from './cards/cardTypes'
+import { type CardException, type CardGroup, type CardState, type CardSummary, type CardTableCell, type ChartPart, CARD_STATE_WORD, type KindFace } from './cards/cardTypes'
 import { IDLE_LABEL } from './teamIdle'
 import { agoMinutes } from './lineBlocks'
 import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, RoundDelivery } from './planView'
@@ -506,6 +506,17 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     ]
   }
 
+  /** The items not delivered, in time: from the first commit (or when it was written) to today, then to its date if the
+   *  ledger has one; the ones begun first. */
+  const timeline = (): KindFace | undefined => {
+    const rows = (lineDl?.items ?? []).flatMap(it => {
+      const start = Date.parse(it.begun ?? it.since ?? '')
+      if (!Number.isFinite(start)) return []
+      return [{ id: it.id, text: `${shortId(it.id)} ${shortTitle(it.title ?? '')}`, title: `${it.id} ${it.title ?? ''} · ${it.delivery?.why ?? ''}`, start, end: it.until ? Date.parse(it.until) : null, state: it.begun ? 'doing' as const : 'todo' as const, aside: !it.begun ? 'not begun' : it.progress ? `${it.progress.done} of ${it.progress.total}` : '' }]
+    })
+    return rows.length ? { kind: 'timeline', now: ctx.now, due: null, rows: rows.sort((a, b) => Number(a.state === 'todo') - Number(b.state === 'todo') || a.start - b.start) } : undefined
+  }
+
   // The conclusion format v1: the Interface line first, the same words on every line's conclusion (capabilityBlocks),
   // carried on the view by the block that read the map (briefModel.linePlanBuilt).
   const withInterface = (c: CardSummary): CardSummary => ({ ...c, side: [v.iface ?? 'Interface: not read', ...(c.side ?? [])] })
@@ -526,7 +537,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         { key: 'done', label: 'delivered', value: lineDl.n, title: `${lineDl.n} items delivered` },
         { key: 'none', label: 'not delivered', value: lineDl.left.length, title: lineDl.left.map(shortId).join(', ') || 'none' },
       ] } : null,
-      ...(lineDl?.left.length ? { table: leftTable() } : {}),
+      ...(lineDl?.left.length ? { table: leftTable(), ...(reading ? {} : { face: timeline() }) } : {}),
       ...notClearOf(lineDl?.left ?? []),
       // The count is the rollup's when it serves one: the page's own list leaves out what past rounds took in from other lines.
       foot: [lineDl ? `${lineDl.of} items in the ledger's rollup` : `${total} items = ${total - others} this line + ${others} other lines`, `measured by the system ${measuredN} of ${measuredOf} open`],

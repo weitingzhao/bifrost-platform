@@ -641,7 +641,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // them (task m_01M96ZKZWB): the line's own items, then what its rounds took in from other lines; else the id alone.
   if (bar.delivered?.left.length) {
     const seen = new Map<string, LeftItem>()
-    for (const e of allItems) seen.set(e.id, { id: e.id, title: e.title, delivery: e.delivery ?? null, until: e.until ?? null, waitingOn: e.waiting_on ?? null })
+    for (const e of allItems) seen.set(e.id, { id: e.id, title: e.title, delivery: e.delivery ?? null, until: e.until ?? null, waitingOn: e.waiting_on ?? null, since: e.since ?? null, begun: (e.evidence ?? []).filter(x => x.kind === 'commit' && x.at).map(x => x.at!).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null, progress: e.progress ?? null })
     for (const rd of allRounds) for (const i of rd.included ?? []) if (!seen.has(i.id)) seen.set(i.id, { id: i.id, title: i.title, delivery: i.delivery ?? null, until: null, waitingOn: null })
     bar.delivered = { ...bar.delivered, items: bar.delivered.left.map(id => seen.get(id) ?? seen.get(`${line}/${id}`) ?? { id, title: null, delivery: null, until: null, waitingOn: null }) }
   }

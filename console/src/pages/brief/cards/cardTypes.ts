@@ -113,6 +113,17 @@ export const gaugeMain = (g: Pick<CardGauge, 'good' | 'of'>): CardSummary['main'
 /** One step of what is going on now: how many are at it, and each with how long. bad: a step nothing should be at. */
 export type FlowLane = { label: string; live?: boolean; bad?: boolean; rows: { id: string; text: string; aside: string; title?: string; href?: string }[] }
 
+/** A widget alone, drawn the way its kind is read (KindFace); what the block has no reading for is left out. */
+export type KindFace =
+  /** Now: things at stations, in order. seconds: how long at this one, as of at. */
+  | { kind: 'stations'; at: string; stations: string[]; runs: { id: string; text: string; title?: string; station: number; seconds: number | null; state: 'moving' | 'waiting' | 'stopped' }[] }
+  /** Health: measures by day. limit and side: the normal range is above or under it; null: none is set. */
+  | { kind: 'vitals'; rows: { id: string; name: string; normal: string | null; limit: number | null; side: 'above' | 'under'; points: { label: string; value: number | null; text?: string }[]; value: string; out: boolean }[] }
+  /** Build: work in time (ms); end null: no finish date. due: when the whole is due. */
+  | { kind: 'timeline'; now: number; due: number | null; rows: { id: string; text: string; title?: string; start: number; end: number | null; state: 'doing' | 'todo'; aside: string }[] }
+  /** Debt: how long each has been owed. what: what a row is. */
+  | { kind: 'ageing'; what: string; rows: { id: string; text: string; title?: string; seconds: number; age: string }[] }
+
 export type CardSummary = {
   /** The registered block id (plan-items). */
   id: string
@@ -130,8 +141,12 @@ export type CardSummary = {
   /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
   main: { value: string; unit: string; pct?: string; /** The number's colour, one of the state colours: green all well, yellow something stalled or waiting, red something wants someone. Grey or none: plain. */ tone?: Mark; /** The number is a verdict, and this is its word (Poor, Fair, Healthy): its colour says how good, not what state some work is in, so nothing reads it as Waiting on you or Nobody moving. */ grade?: string; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }
   say: string
+  /** What the chart counts, over it where a second chart stands beside it. */
+  chartName?: string
   /** What is going on now, step by step (a Now band draws the lanes of its cards side by side). */
   flow?: FlowLane[]
+  /** How the widget is drawn alone, in its kind's shape. */
+  face?: KindFace
   /** How well it stands (CardGauge); its card's main comes from gaugeMain. */
   gauge?: CardGauge
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
