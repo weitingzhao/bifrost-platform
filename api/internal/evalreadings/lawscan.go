@@ -25,7 +25,7 @@ const LawScanDefinitionVersion = "3"
 // block of a lower data layer, blocks with no layer, and blocks drawn after
 // a block of a lower layer in a product's order. ui_hardcoded_ids counts code
 // lines naming a roster seat or ledger entry id in a string literal.
-var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block", "ui_events_unseen", "ui_readings_no_block", "ui_routes_no_tool", "ui_blocks_no_summary", "ui_skills_dangling", "ui_ledger_counts"}
+var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_block_standard", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block", "ui_events_unseen", "ui_readings_no_block", "ui_routes_no_tool", "ui_blocks_no_summary", "ui_skills_dangling", "ui_ledger_counts"}
 
 // lawFlowScans count hits on the commits that entered main in a span (git
 // log --since/--until); the others count what main's head holds.
@@ -62,6 +62,7 @@ var uiScanWhat = map[string]string{
 	"ui_layer_order":        "ZONE-2 layers three: in a product of bifrost-platform console/ui-blocks.json that shows a layer itself (plan), blocks drawn after a block of a lower data layer with the same within, in the product's order (rounds above their goal).",
 	"ui_block_lacks":        "ZONE-2 block registry, Brief spec 1a have or lack: blocks of bifrost-platform console/ui-blocks.json lacking a part (S among families, a card summary, an ask, a line); target 0.",
 	"ui_block_asks_guessed": "ZONE-2 block registry, Brief spec 1a how good: blocks of bifrost-platform console/ui-blocks.json with every part whose ask_source is not said (the ask is not the Owner's words); lower is better.",
+	"ui_block_standard":     "ZONE-2 block registry, Brief spec 5k alignment: one place per brief block of bifrost-platform console/ui-blocks.json and clause of the widget standard it misses (S, card, line, ask, tab of 14 characters at most, own card, a size above S drawn by its own card, shown by a preset, ask in someone's own words), each ref <line>/<block>: <clause> so each line reads its own; of = brief blocks x clauses; target 0.",
 	"ui_widgets_outside":    "ZONE-2 block registry, Brief spec 1a have or lack over every widget drawn: <OpsSection> sections bifrost-platform console/src draws outside console/ui-blocks.json (tests left out); target 0.",
 	"ui_trade_widgets":      "ZONE-2 block registry, Brief spec 1a have or lack over every widget drawn: <SectionPanel> panels bifrost-trade-frontend src draws, none of them in a block registry yet (tests left out); lower is better.",
 	"ui_routes_no_block":    "ZONE-2 block registry, Brief spec 0 (an agent sees the whole system on the blocks): GET routes of bifrost-platform config/domain-ownership.json's contracts that no block of console/ui-blocks.json reads (liveness probes left out); each record's ref names the domain; lower is better.",

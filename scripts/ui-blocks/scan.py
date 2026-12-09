@@ -26,6 +26,12 @@ One on the code reading data instead of being handed it:
   block_lacks      registered blocks lacking a part: S, a card (summary), an ask, a line (Brief spec 1a, have or
                    lack; target 0)
   block_asks_guessed  blocks with every part whose ask is not the Owner's words (spec 1a, how good; lower is better)
+  block_standard   one place per brief block and clause of the widget standard it misses, each named
+                   "<line>/<block>: <clause>" so a line reads its own (BRIEF-SPEC 5k): S, card, line, ask (1a),
+                   tab (its tab, or its name, 14 characters at most: 5e), own-card (it works its own summary out,
+                   not the frame's default S face: 3b), big (a size above S, drawn by its own card: 5d),
+                   in-summary (a preset shows it: 5a), ask-said (its ask is someone's own words: 1a how good).
+                   of = brief blocks x clauses; target 0
 
 Two on how much of what is drawn the standard reaches at all (spec 1a: have or lack counts every widget drawn, not
 only the registered ones):
@@ -61,7 +67,7 @@ measured, not as zero.
 
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
 repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
-ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids, ui_block_lacks, ui_block_asks_guessed,
+ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids, ui_block_lacks, ui_block_asks_guessed, ui_block_standard,
 ui_widgets_outside, ui_trade_widgets, ui_routes_no_block, ui_events_unseen, ui_readings_no_block,
 ui_routes_no_tool, ui_blocks_no_summary, ui_skills_dangling), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
@@ -377,6 +383,43 @@ def block_parts(registry, path):
     return lacks, guessed
 
 
+# The widget standard's clauses one block is checked against (BRIEF-SPEC 5k), in the order the alignment block lists
+# them. A clause added to the standard is added here in the same commit, so no rule goes unmeasured.
+STANDARD = ('S', 'card', 'line', 'ask', 'tab', 'own-card', 'big', 'in-summary', 'ask-said')
+TAB_MAX = 14
+
+
+def block_standard(registry, path):
+    """(path, line, "<line>/<block>: <clause>") per brief block and clause it misses, and the number checked."""
+    text = read(path)
+
+    def where(i):
+        m = re.search(r'"id":\s*"' + re.escape(i) + '"', text)
+        return line_of(text, m.start()) if m else 1
+
+    shown = {b for p in registry.get('presets', []) for b in p.get('blocks', [])}
+    blocks = [b for b in registry['blocks'] if b.get('product') == 'brief']
+    out = []
+    for b in blocks:
+        fam = b.get('families') or []
+        own = b.get('own_card') is True
+        ok = {
+            'S': 'S' in fam,
+            'card': bool(b.get('summary')),
+            'line': bool(b.get('line')),
+            'ask': bool(b.get('ask')),
+            'tab': len(b.get('tab') or b.get('name') or '') <= TAB_MAX,
+            'own-card': own,
+            'big': own and any(f in fam for f in ('M', 'L', 'XL')),
+            'in-summary': b['id'] in shown,
+            'ask-said': b.get('ask_source') == 'said',
+        }
+        for c in STANDARD:
+            if not ok[c]:
+                out.append((path, where(b['id']), f"{b.get('line') or '-'}/{b['id']}: {c}"))
+    return out, len(blocks) * len(STANDARD)
+
+
 def drawn(root, tag, actions=None):
     """(path, line, ref) of every <tag ...> a source file under root draws, tests left out; a file of actions
     (console actionAreas.json: where the Owner approves or answers, not a widget) leaves its first that many out."""
@@ -633,6 +676,7 @@ def main():
     imports = client_imports(console_src)
     inverted, unset, order = layer_faults(registry, registry_path)
     lacking, guessed = block_parts(registry, registry_path)
+    standard, standard_of = block_standard(registry, registry_path)
     actions_path = os.path.join(console_src, 'pages', 'brief', 'actionAreas.json')
     outside = drawn(console_src, 'OpsSection', json.loads(read(actions_path)) if os.path.isfile(actions_path) else {})
     trade = drawn(trade_src, 'SectionPanel') if has_trade else []
@@ -669,6 +713,9 @@ def main():
         'layer_order': len(order),
         'block_lacks': len(lacking),
         'block_asks_guessed': len(guessed),
+        'block_standard': len(standard),
+        'block_standard_of': standard_of,
+        'block_standard_places': [r for _, _, r in standard],
         'widgets_outside': len(outside),
         'trade_widgets': len(trade) if has_trade else None,
         'routes_no_block': len(unseen),
@@ -713,6 +760,7 @@ def main():
             'ui_layer_order': ('layer-order', order, [registry_path]),
             'ui_block_lacks': ('block-lacks', lacking, [registry_path], len(ids)),
             'ui_block_asks_guessed': ('block-asks-guessed', guessed, [registry_path]),
+            'ui_block_standard': ('block-standard', standard, [registry_path], standard_of),
             # of: the widgets drawn, registered blocks and sections outside; the Trade panels, none registered yet.
             'ui_widgets_outside': ('widget-outside', outside, [console_src], len(ids) + len(outside)),
             'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else [], len(trade)),

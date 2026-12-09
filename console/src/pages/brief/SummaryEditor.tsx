@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Ellipsis, Group, Pencil, Search } from 'lucide-react'
 import { OWN_PREFIX, ownKey } from '@/api/briefPages'
 import { UI_BLOCKS } from './blockRegistry'
-import { type BriefSpec, defaultLayout, isPlanCard, isSummaryWidget, layoutKey } from './briefSpec'
+import { type BriefSpec, isPlanCard, isSummaryWidget, layoutKey, presetArrangement } from './briefSpec'
 import type { UserPages } from './useBriefPages'
 import { type Arrangement, addGroup, arrangementOf, widgetsOf } from './arrangement'
 
@@ -22,7 +22,8 @@ export const widgetName = (id: string) => NAME.get(id) ?? id
 /** The summary's arrangement as the user keeps it, else its default list with no group (BRIEF-SPEC 5f, 5i). */
 export const summaryArrangement = (spec: BriefSpec, user: UserPages): Arrangement => {
   const key = layoutKey(spec)
-  return arrangementOf(key ? user.pages[key] : undefined, defaultLayout(spec).filter(isSummaryWidget))
+  const kept = key ? user.pages[key] : undefined
+  return kept ? arrangementOf(kept, []) : presetArrangement(spec)
 }
 
 /** Every widget on the summary, a group's where the group stands. */

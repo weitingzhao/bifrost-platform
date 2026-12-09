@@ -12,6 +12,8 @@ import type { LinePlanView } from './planView'
 import { UI_BLOCKS } from './blockRegistry'
 
 const NAMES = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
+/** The tabs the registry gives (BRIEF-SPEC 5e): a line writes its block's short tab there, not in code. */
+const TABS = new Map(UI_BLOCKS.flatMap(b => (b.tab ? [[b.id, b.tab] as const] : [])))
 
 /** A card whose reads have not answered yet (BRIEF-SPEC 5j): its name and what it waits for; the frame draws the rest. */
 export function readingCard(id: string, reading: string[], name = NAMES.get(id) ?? id): CardSummary {
@@ -53,7 +55,8 @@ export function briefCards(spec: BriefSpec, blocks: readonly Block[], now = Date
   const cut = spec.group ? cards.map(c => (c.groups ? { ...c, groups: c.groups.filter(g => g.key === spec.group) } : c)) : cards
   // A widget opened from a summary carries it (from=), so its head leads back here (Owner 12-08).
   const from = spec.preset ? cut.map(c => (c.href && /^#brief\?b=/.test(c.href) && !/[?&]from=/.test(c.href) ? { ...c, href: `${c.href}&from=${encodeURIComponent(spec.preset!)}` } : c)) : cut
-  return { cards: from, view }
+  const tabbed = from.map(c => (c.tab || !TABS.has(c.id) ? c : { ...c, tab: TABS.get(c.id)! }))
+  return { cards: tabbed, view }
 }
 
 /** The frame's default S face for a block with no summary of its own: its name, how many rows it has (in its first

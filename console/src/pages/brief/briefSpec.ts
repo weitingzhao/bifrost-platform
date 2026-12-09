@@ -443,6 +443,29 @@ export function defaultLayout(spec: Pick<BriefSpec, 'preset' | 'page'>): string[
   return p ? p.blocks.filter(b => isCardBlock(b) || (p.plain === 'S' && isBlockId(b))) : []
 }
 
+/** A preset's default arrangement (BRIEF-SPEC 5k): its list, its groups standing together in the preset's order where
+ *  the first grouped widget would, each holding its widgets that the list has. A preset with no group: its list alone. */
+export function presetArrangement(spec: Pick<BriefSpec, 'preset' | 'page'>): Arrangement {
+  const list = defaultLayout(spec).filter(isSummaryWidget)
+  const p = spec.preset && !spec.page ? UI_PRESETS.find(x => x.id === spec.preset) : undefined
+  const groups: Arrangement['groups'] = {}
+  const of = new Map<string, string>()
+  ;(p?.groups ?? []).forEach((g, i) => {
+    const blocks = g.blocks.filter(b => list.includes(b) && !of.has(b))
+    if (!blocks.length) return
+    const key = `group-${i + 1}`
+    groups[key] = { title: g.title, size: g.size, blocks }
+    blocks.forEach(b => of.set(b, key))
+  })
+  // The groups stand together, in the order the preset gives them, where its first grouped widget would.
+  const order: string[] = []
+  for (const id of list) {
+    if (!of.has(id)) order.push(id)
+    else if (!order.some(o => o in groups)) order.push(...Object.keys(groups))
+  }
+  return { order, groups }
+}
+
 /** The spec with the user's kept list for its summary (BRIEF-SPEC 5f): the cards are the list, in its order; cards the
  *  address added beyond the preset stay after them. No list kept: the spec as it was. The list is read as an address
  *  that names each widget (b=<id>@s), so what the address works out for a card (the blocks it is built from, its reads)
@@ -451,7 +474,11 @@ export function applyLayout(spec: BriefSpec, pages: Record<string, BriefPageDef>
   const key = layoutKey(spec)
   const kept = key ? pages[key] : undefined
   const title = spec.page ? kept?.title ?? null : null
-  if (!kept) return spec.page ? { ...spec, pageTitle: title, layout: [] } : spec
+  if (!kept) {
+    if (spec.page) return { ...spec, pageTitle: title, layout: [] }
+    const grouped = presetArrangement(spec)
+    return Object.keys(grouped.groups).length ? { ...spec, arrangement: grouped } : spec
+  }
   const arrangement = arrangementOf(kept, [])
   const list = widgetsOf(arrangement).filter(isSummaryWidget) as CardId[]
   const preset = new Set(defaultLayout(spec))

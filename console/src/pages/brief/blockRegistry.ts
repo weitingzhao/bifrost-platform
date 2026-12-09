@@ -18,6 +18,11 @@ export type RegisteredBlock = {
   /** The widget families it can be drawn in, S always (bifrost-ui docs/VISUAL-LANGUAGE.md, Widgets). */
   families: WidgetFamily[]
   name: string
+  /** The Summary tab's short name, 14 characters at most, when the name is longer (BRIEF-SPEC 5e); the line writes it. */
+  tab?: string
+  /** It works its own summary out (its module's card: true), not the frame's default S face (BRIEF-SPEC 3b, 5k).
+   *  Written from the code: WRITE_READS=1 npx vitest run src/pages/brief/__tests__/registryOwnCard.test.ts. */
+  own_card?: boolean
   answers: string
   ask: string[]
   ask_source: string
@@ -51,7 +56,7 @@ export type RegisteredProduct = { id: string; name: string; answers: string; ask
 
 /** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
  *  agent may put its own run together the same way with b=<block>@s,…. */
-export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** Its group in the lobby (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S' }
+export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** Its group in the lobby (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S'; /** Its default groups (BRIEF-SPEC 5i, 5k): each a place holding some of its blocks, drawn L or XL under its title; the page opens grouped, and a user's own arrangement replaces it. */ groups?: { title: string; size: 'L' | 'XL'; blocks: string[] }[] }
 
 /** What an agent is given to reach a page and answer with it, kept with the page so its use and its gaps are read in one
  *  place: the skills that send an agent here, the MCP tools that fetch it, the hooks that point at it, and the hint kinds

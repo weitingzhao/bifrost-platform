@@ -116,6 +116,7 @@
         "line-capabilities",
         "widget-inventory",
         "sdk-read-times",
+        "sdk-alignment",
         "brief-use",
         "station-conclusion",
         "station-desk",
@@ -1424,6 +1425,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Services for agents",
+      "own_card": true,
       "answers": "Which kinds of service agents have, and how much each is used",
       "ask": [
         "有哪些服务",
@@ -1479,6 +1481,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Have the services reached every line",
+      "own_card": true,
       "answers": "Whether each line's session runs the latest MCP, hooks and skills",
       "ask": [
         "服务到没到各线",
@@ -1517,6 +1520,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Has what landed on main reached where it goes",
+      "own_card": true,
       "answers": "How many commits each repository is behind on STG and PROD, and for how long",
       "ask": [
         "进了 main 的到没到",
@@ -1557,6 +1561,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "MCP tools, most used first",
+      "own_card": true,
       "answers": "Which tool is used most, which nobody uses, and what each costs",
       "ask": [
         "哪个工具用得多",
@@ -1604,6 +1609,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Skills",
+      "own_card": true,
       "answers": "Which skills are in use",
       "ask": [
         "哪个 Skill 在用"
@@ -1639,6 +1645,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Hooks",
+      "own_card": true,
       "answers": "Which hooks the hosts run",
       "ask": [
         "有哪些钩子"
@@ -1671,6 +1678,7 @@
       "kind": "block",
       "families": ["S"],
       "name": "Boundary hook refusals",
+      "own_card": true,
       "answers": "Which boundary rules refused how often",
       "ask": [
         "被拦了几次",
@@ -1704,6 +1712,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "What a line can do",
+      "own_card": true,
       "answers": "What a domain may do itself and what becomes a card",
       "ask": [
         "我能自己做什么",
@@ -1738,6 +1747,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Platform actions",
+      "own_card": true,
       "answers": "Which platform actions there are, by tier and domain",
       "ask": [
         "有哪些平台动作"
@@ -1776,6 +1786,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Action outcomes",
+      "own_card": true,
       "answers": "How often actions were done, failed or refused",
       "ask": [
         "动作做成了几次",
@@ -1809,6 +1820,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Who calls the MCP tools",
+      "own_card": true,
       "answers": "Which harness calls the tools, and its share",
       "ask": [
         "谁在用 MCP"
@@ -1844,6 +1856,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "MCP use by line",
+      "own_card": true,
       "answers": "How much each line calls MCP, reads and waits",
       "ask": [
         "各线用了多少 MCP"
@@ -1880,6 +1893,7 @@
       "kind": "block",
       "families": ["S"],
       "name": "What agents wanted and did not find",
+      "own_card": true,
       "answers": "What agents looked for and did not find",
       "ask": [
         "Agent 找不到什么",
@@ -1911,6 +1925,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "What stands out in CI",
+      "own_card": false,
       "answers": "Which rows of the four CI blocks got worst against the window before",
       "ask": [
         "CI 有什么特别的问题"
@@ -1938,6 +1953,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "CI runs and success",
+      "own_card": false,
       "answers": "How many runs, and whether success changed",
       "ask": [
         "CI 跑了几次",
@@ -1964,6 +1980,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "CI run time (median)",
+      "own_card": false,
       "answers": "Whether runs got slower",
       "ask": [
         "CI 变慢了没有"
@@ -1989,6 +2006,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "CI queue before start (median)",
+      "own_card": false,
       "answers": "Whether the queue got longer",
       "ask": [
         "排队变长了没有"
@@ -2011,6 +2029,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Where CI fails",
+      "own_card": false,
       "answers": "Which step fails most",
       "ask": [
         "失败在哪一步最多"
@@ -2037,6 +2056,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "Release rhythm",
+      "own_card": true,
       "answers": "How often each repository released to STG and PROD, and how long a commit on main takes to reach PROD, beside the window before",
       "ask": [
         "这周发了几次 PROD",
@@ -2071,6 +2091,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "Merges in the last 24 hours",
+      "own_card": true,
       "answers": "What was merged into main in the last 24 hours per repository, and what still waits on open branches and how old",
       "ask": [
         "今天合了什么",
@@ -2101,6 +2122,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Every line: plan and progress",
+      "own_card": false,
       "answers": "Every line's goal, progress, what waits on the Owner and what is overdue",
       "ask": [
         "整个项目进展",
@@ -2129,6 +2151,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "A line's plan and progress",
+      "own_card": false,
       "answers": "One line's plan page: goal, measures, needs you, in progress, done, debt, decisions",
       "ask": [
         "计划怎么样",
@@ -2171,6 +2194,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "What waits on the Owner",
+      "own_card": false,
       "answers": "Which cards and questions wait on the Owner, by the line that asked",
       "ask": [
         "有没有等我的",
@@ -2198,6 +2222,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Is each line working",
+      "own_card": false,
       "answers": "Whether each line is awake and working, and on what",
       "ask": [
         "各线在干吗",
@@ -2221,6 +2246,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "What each line opens",
+      "own_card": true,
       "answers": "Each line's API routes, MCP tools, actions with their tier, events and storage, from the map's contracts, with what the probes flag and how much is off the map",
       "ask": [
         "这条线有哪些 API 和 MCP",
@@ -2253,6 +2279,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Widgets",
+      "own_card": true,
       "answers": "How many widgets the Console draws, how many report to the block registry and keep the widget standard, what each line's blocks miss of it, and how many sections are drawn outside the registry where no standard reaches",
       "ask": [
         "系统里有多少个 widget",
@@ -2283,6 +2310,7 @@
       "kind": "block",
       "families": ["S", "M", "L"],
       "name": "Slowest reads",
+      "own_card": true,
       "answers": "Which engine reads take longest over the last day on PROD (p90 and median, as the engine records them), how often each is read, and how many are slow enough to keep their card waiting",
       "ask": ["哪个读数最慢", "页面为什么慢", "哪个 widget 加载慢"],
       "ask_source": "guessed",
@@ -2304,11 +2332,41 @@
       }
     },
     {
+      "id": "sdk-alignment",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Standard alignment",
+      "tab": "Alignment",
+      "own_card": true,
+      "answers": "How far every line's blocks keep the widget standard: the checks missed, by line and by clause (S, card, line, ask, tab, own card, a big size, shown by a summary, asks in someone's own words), and how that moved since the window before; with line=, one line's own blocks",
+      "ask": ["各线的 widget 守没守标准", "我的 widget 还缺什么", "标准对齐到哪了"],
+      "ask_source": "said",
+      "url": "#brief?b=sdk-alignment",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "within": null,
+      "reads": [
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
+        "/api/v1/readings/law-scan/places"
+      ],
+      "summary": {
+        "main": "misses: checks of the widget standard the blocks miss, of blocks x clauses",
+        "say": "how many blocks miss part of the standard, and the change since the window before",
+        "state": "watch while any block misses a clause",
+        "exceptions": "the three lines (or, cut to a line, blocks) with the most misses",
+        "reads": [],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
       "id": "foundation-conclusion",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
       "name": "Foundation",
+      "own_card": true,
       "answers": "Does anything of Foundation's domains hurt, do its walls hold, and how much is off the map",
       "ask": [
         "底座怎么样",
@@ -2349,6 +2407,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "Walls",
+      "own_card": true,
       "answers": "Which uses between domains touch Foundation or its assembly, and does any import skip a contract or go up the tiers",
       "ask": [
         "墙破没破",
@@ -2380,6 +2439,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "How much the brief is used, by block and face",
+      "own_card": false,
       "answers": "Which blocks agents and the Console read, and how often",
       "ask": [
         "brief 用了多少",
@@ -2485,6 +2545,7 @@
       "kind": "block",
       "families": ["S", "L", "XL"],
       "name": "Station",
+      "own_card": true,
       "answers": "Does anyone wait on the station, and has what it hands out arrived and worked",
       "ask": [
         "工坊顺不顺",
@@ -2530,6 +2591,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Desk",
+      "own_card": true,
       "answers": "Tasks and letters waiting on the station, and how long",
       "ask": [
         "有没有单压在工坊",
@@ -2570,6 +2632,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Doorbell",
+      "own_card": true,
       "answers": "Do letters reach the sessions: who has mail and no sign of life",
       "ask": [
         "信送得到吗",
@@ -2606,6 +2669,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Hints and refusals",
+      "own_card": true,
       "answers": "How often the hooks hinted and refused, by rule and by hint",
       "ask": [
         "钩子提示了多少次",
@@ -2643,6 +2707,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Where lines were stopped",
+      "own_card": true,
       "answers": "Which lines were stopped in the window, and where: refused by a hook, held by a wall (CI red, landing or PROD refused, delivery failed), searched for a capability in vain",
       "ask": [
         "各线卡在哪",
@@ -2678,6 +2743,7 @@
       "kind": "block",
       "families": ["S"],
       "name": "Law text",
+      "own_card": true,
       "answers": "Does the rule text agree with the registered law",
       "ask": [
         "规矩文字和法对得上吗"
@@ -2711,6 +2777,7 @@
       "kind": "block",
       "families": ["S", "M", "L"],
       "name": "Compute",
+      "own_card": true,
       "answers": "Does anything hurt the compute now, does work wait for a node, and how much room is left",
       "ask": [
         "算力够不够",
@@ -2744,6 +2811,7 @@
       "kind": "block",
       "families": ["S", "L", "XL"],
       "name": "Map",
+      "own_card": true,
       "answers": "Is everything on the map, and how do the lights of the domain the map sits in stand",
       "ask": [
         "地图怎么样",
@@ -2784,6 +2852,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Off the map",
+      "own_card": true,
       "answers": "What the map cannot place in one place, each entry with its kind, files, first seen and review",
       "ask": [
         "图外有什么",
@@ -2818,6 +2887,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "Domain lights",
+      "own_card": true,
       "answers": "Every domain's four lights (alive, interfaces, boundary, fresh) and why",
       "ask": [
         "哪个领域不健康",
@@ -2848,6 +2918,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "MCP tools and skills by domain",
+      "own_card": true,
       "answers": "How many MCP tools and skills each domain owns, and how many no domain owns",
       "ask": [
         "哪个领域的工具多",
@@ -2878,6 +2949,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "Class checks",
+      "own_card": true,
       "answers": "Each class of things against the running system: registered, live, not registered, not live",
       "ask": [
         "哪类对不上",
@@ -2908,6 +2980,7 @@
       "kind": "block",
       "families": ["S", "M", "XL"],
       "name": "Coverage by place",
+      "own_card": true,
       "answers": "Each repository's, the platform database's and the cluster's total, on map, off map, gap and stale rows",
       "ask": [
         "哪个仓库没上图",
@@ -2938,6 +3011,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Owed",
+      "own_card": true,
       "answers": "What delivery left owed and which to pay back first: standards dated and not met, tech debt entries and law scans counting a stock above 0, in one count",
       "ask": [
         "欠着什么",
@@ -2989,6 +3063,7 @@
       "kind": "block",
       "families": ["S", "L", "XL"],
       "name": "Owed list",
+      "own_card": true,
       "answers": "Every owed row, each with its source, line, due date or how long it is owed, now against target and a link back; overdue first, then by due date; filtered by source, due and line",
       "ask": [
         "欠账清单",
@@ -3042,6 +3117,7 @@
       "kind": "block",
       "families": ["S", "L", "XL"],
       "name": "Verified",
+      "own_card": true,
       "answers": "Of the items on PROD, how many the audit has not accepted yet: waiting on time, short (past due, or judged partly and not fixed), never asked; the short and the waiting listed, the accepted folded",
       "ask": [
         "审计怎么样了",
@@ -3083,6 +3159,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Overdue checks",
+      "own_card": true,
       "answers": "Items on PROD past their check date with no conclusion (target 0), and beside it what nobody asked to check",
       "ask": [
         "过期没验的 V",
@@ -3117,6 +3194,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Judged, 7 days",
+      "own_card": true,
       "answers": "What the audit concluded in the last days, each subject's newest conclusion: met, partly, not met; across lines from the reading (whole days), one line from its page",
       "ask": [
         "审计判了什么",
@@ -3155,6 +3233,7 @@
       "kind": "block",
       "families": ["S"],
       "name": "Never asked",
+      "own_card": true,
       "answers": "Items on PROD that nobody asked the audit to check and no reading measures",
       "ask": [
         "没人请验的",
@@ -3190,6 +3269,7 @@
       "kind": "block",
       "families": ["S"],
       "name": "Waiting on audit",
+      "own_card": true,
       "answers": "Tasks sent to the audit seat that are not delivered yet, and how long",
       "ask": [
         "有没有单压在审计"
@@ -3222,6 +3302,7 @@
       "kind": "block",
       "families": ["S"],
       "name": "Rules refused, 7 days",
+      "own_card": true,
       "answers": "How often the hooks and the walls refused a change in the window, and which wall the most",
       "ask": [
         "规则拦了几次"
@@ -3256,6 +3337,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Legislation",
+      "own_card": true,
       "answers": "The legislation line at a glance: how many of the Owner's open issues have no destination, with the line's Interface (routes, MCP tools, flagged) under it",
       "ask": [
         "立法怎么样",
@@ -3289,6 +3371,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Issues' destination",
+      "own_card": true,
       "answers": "Whether each of the Owner's open issues has somewhere to go: those with no destination, who acts on the rest, and which came back after their law",
       "ask": [
         "议题有没有去向",
@@ -3320,6 +3403,7 @@
       "kind": "block",
       "families": ["S", "M", "L"],
       "name": "CI conclusion",
+      "own_card": true,
       "answers": "How many changes went main → PROD in the window, how long main → PROD took against the window before, and which CI target is missed",
       "ask": [
         "昨天 CI 怎么样？",
@@ -3360,6 +3444,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "CI issues",
+      "own_card": true,
       "answers": "The steps whose failed runs rose most against the window before, each with what the CI line's brief note says of it",
       "ask": [
         "出了什么问题",
@@ -3399,6 +3484,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Stuck in delivery",
+      "own_card": true,
       "answers": "Places behind main that are stuck, longest first, and where; Trade's releases wait on the Owner and are said apart, not stuck",
       "ask": [
         "卡在哪",
@@ -3431,6 +3517,7 @@
       "kind": "block",
       "families": ["S"],
       "name": "CI needs you",
+      "own_card": true,
       "answers": "What the CI line waits on the Owner for: its requests and questions",
       "ask": [
         "要我做什么",
@@ -3468,6 +3555,7 @@
         "L"
       ],
       "name": "Bus",
+      "own_card": true,
       "answers": "Do letters wait unread or unanswered, is the bus carrying events anyone hears, and what the Bus line opens",
       "ask": [
         "信箱怎么样",
@@ -3510,6 +3598,7 @@
         "XL"
       ],
       "name": "Unread mail",
+      "own_card": true,
       "answers": "Which mailboxes hold unread letters, how many, and when the oldest arrived",
       "ask": [
         "谁没读信",
@@ -3547,6 +3636,7 @@
         "XL"
       ],
       "name": "Asks with no answer",
+      "own_card": true,
       "answers": "Who asked another line and got no letter back, and since when",
       "ask": [
         "谁在等回话",
@@ -3582,6 +3672,7 @@
         "XL"
       ],
       "name": "Bus traffic",
+      "own_card": true,
       "answers": "How many events the bus carries now, and which topics were published and heard by nobody",
       "ask": [
         "总线忙不忙",
@@ -3616,6 +3707,7 @@
         "XL"
       ],
       "name": "Approvals",
+      "own_card": true,
       "answers": "What approval cards were asked, by day and by who asked: how many, how many were approved and how fast, and what the approved ones came to",
       "ask": [
         "最近提了多少张审批卡",
@@ -3651,6 +3743,7 @@
         "XL"
       ],
       "name": "SDK",
+      "own_card": true,
       "answers": "Whether the SDK's four layers (sources, reads, blocks, assembly) cover the whole system: how much of each layer is wired to the next, and the orphans",
       "ask": [
         "SDK 覆盖全了吗",
@@ -3702,6 +3795,7 @@
         "XL"
       ],
       "name": "Sources",
+      "own_card": true,
       "answers": "Which event types a block sees, of all the event types the bus registers (Brief spec 5a, sources layer)",
       "ask": [
         "事件都有块看吗",
@@ -3735,6 +3829,7 @@
         "XL"
       ],
       "name": "Reads",
+      "own_card": true,
       "answers": "Which GET routes and reading names a block reads, and which GET routes an MCP tool calls, of all the contracts open (Brief spec 5a, reads layer)",
       "ask": [
         "哪些读口没有块读",
@@ -3772,6 +3867,7 @@
         "XL"
       ],
       "name": "Blocks",
+      "own_card": true,
       "answers": "Which blocks a summary shows, which widgets are in a block registry (Console and Trade), and which blocks have every part (Brief spec 5a, blocks layer)",
       "ask": [
         "哪些块没进 summary",
@@ -3811,6 +3907,7 @@
         "XL"
       ],
       "name": "Assembly",
+      "own_card": true,
       "answers": "Which block and summary addresses in the skills name something registered (Brief spec 5a, assembly layer)",
       "ask": [
         "skill 里的块地址都对吗"
@@ -3856,6 +3953,7 @@
         "sdk-layer-reads",
         "sdk-layer-blocks",
         "sdk-layer-assembly",
+        "sdk-alignment",
         "widget-inventory",
         "sdk-read-times",
         "services-skills",
@@ -3864,7 +3962,13 @@
         "map-agent-services",
         "services-current"
       ],
-      "plain": "S"
+      "plain": "S",
+      "groups": [
+        { "title": "Coverage: what the SDK sees of the system", "size": "XL", "blocks": ["sdk-layer-sources", "sdk-layer-reads", "sdk-layer-blocks", "sdk-layer-assembly"] },
+        { "title": "Standard: do the widgets keep it", "size": "XL", "blocks": ["sdk-alignment", "widget-inventory"] },
+        { "title": "Speed", "size": "L", "blocks": ["sdk-read-times"] },
+        { "title": "Services for agents", "size": "XL", "blocks": ["services-skills", "services-hooks", "services-tools", "map-agent-services", "services-current"] }
+      ]
     },
     {
       "id": "plan",

@@ -66,6 +66,7 @@ export type BriefPlan = {
   /** Any map block: the catalog status (lights, checks, MCP tools and skills by domain, coverage). */
   mapStatus: boolean
   readTimes: boolean
+  alignment: boolean
   /** The off-map block: the place whose off-map entries it shows. */
   mapOff: string | null
   /** The tasks to the audit seat (audit-desk). */
@@ -157,6 +158,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     map: needs(b, 'map-conclusion'),
     mapStatus: needs(b, ...MAP_BLOCKS),
     readTimes: needs(b, 'sdk-read-times'),
+    alignment: needs(b, 'sdk-alignment'),
     mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
     auditTasks: needs(b, 'audit-desk'),
     issues: needs(b, 'law-conclusion', 'law-issues'),
