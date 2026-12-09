@@ -76,14 +76,17 @@ export const EFFORT: Record<Effort, { word: string; means: string; key: ChartPar
   build: { word: 'Build', means: 'a new block, tool or face: a day or so each', key: 'grey-3' },
   words: { word: 'Words', means: "needs someone's own words: waits on people", key: 'waiting' },
 }
-const RULE_EFFORT: Record<string, Effort> = { engine: 'rework', imports: 'rework', 'layer-inverted': 'rework', 'layer-unset': 'quick', 'layer-order': 'quick', catalog: 'quick', ids: 'quick' }
+const RULE_EFFORT: Record<string, Effort> = { parts: 'quick', asks: 'words', engine: 'rework', imports: 'rework', 'layer-inverted': 'rework', 'layer-unset': 'quick', 'layer-order': 'quick', catalog: 'quick', ids: 'quick' }
 const CLAUSE_EFFORT: Record<string, Effort> = { S: 'build', 'own-card': 'build', big: 'build', card: 'quick', line: 'quick', ask: 'quick', tab: 'quick', 'in-summary': 'quick', 'ask-said': 'words' }
 const CHECK_EFFORT: Record<string, Effort> = {
   law_scan_ui_events_unseen: 'build', law_scan_ui_routes_no_block: 'build', law_scan_ui_readings_no_block: 'build', law_scan_ui_routes_no_tool: 'build',
-  law_scan_ui_widgets_outside: 'rework', law_scan_ui_trade_widgets: 'rework', law_scan_ui_skills_dangling: 'quick',
+  law_scan_ui_widgets_outside: 'rework', law_scan_ui_trade_widgets: 'rework', law_scan_ui_skills_dangling: 'quick', law_scan_ui_blocks_no_summary: 'quick',
 }
-/** Kinds the widget standard counts too (its clauses card, ask-said, in-summary): left out of drift and coverage. */
-const IN_STANDARD = new Set(['law_scan_ui_block_lacks', 'law_scan_ui_block_asks_guessed', 'law_scan_ui_blocks_no_summary'])
+/** One book (Owner 12-08 evening: the SDK card and the groups under it must add up). Every place is counted once, by
+ *  the reading the page shows it under: Coverage is the four layer cards' checks, Standard the Rules and guards
+ *  readings, and of the widget standard's clauses only those no reading counts (the others: S, card, line, ask are
+ *  law_scan_ui_block_lacks; ask-said law_scan_ui_block_asks_guessed; in-summary law_scan_ui_blocks_no_summary). */
+const CLAUSES_OWN = ['tab', 'own-card', 'big']
 
 /** One kind: how many places, of how many looked at (null: the scan sent no whole), whose, how hard, how to fix one. */
 /** old: the scan's rule version when it is not main's (SCAN_RULE): its count is in another unit (RULE 1 counted lines),
@@ -116,8 +119,8 @@ const whoseOfFiles = (one: ScanPlacesOne | undefined) => {
 }
 
 export function gapAreas(ls: LayerRead[], src: BriefSources): Area[] {
-  const rules = ls.flatMap(l => l.rules).filter(d => d.rule.held === 'scan' && d.rule.reading && !IN_STANDARD.has(d.rule.reading))
-  const gauges = ls.flatMap(l => l.wired).filter(g => !IN_STANDARD.has(g.check.reading))
+  const rules = ls.flatMap(l => l.rules).filter(d => d.rule.held === 'scan' && d.rule.reading)
+  const gauges = ls.flatMap(l => l.wired)
   const align = rowOf(src, ALIGNMENT_READING)
   const alignNow = align?.value ?? null
   const alignOf = ofOf(src, ALIGNMENT_READING)
@@ -126,10 +129,11 @@ export function gapAreas(ls: LayerRead[], src: BriefSources): Area[] {
   const ap = src.alignmentPlaces?.ok ? src.alignmentPlaces.data : undefined
   const misses = ap?.ok ? ap.places.flatMap(p => { const m = missOf(p.target); return m ? [m] : [] }) : []
   const blocks = alignOf != null ? Math.round(alignOf / Object.keys(CLAUSES).length) : null
-  const clauses = Object.keys(CLAUSES).map(c => ({ c, ms: misses.filter(m => m.clause === c) })).filter(x => x.ms.length).sort((a, b) => b.ms.length - a.ms.length)
+  const clauses = CLAUSES_OWN.map(c => ({ c, ms: misses.filter(m => m.clause === c) })).filter(x => x.ms.length).sort((a, b) => b.ms.length - a.ms.length)
   const alignKinds: Kind[] = clauses.length
     ? clauses.map(({ c, ms }) => ({ area: 'To align', label: c, what: CLAUSES[c]!, n: ms.length, of: blocks, unit: 'blocks', before: null, whose: tally(ms.map(m => m.line)), effort: CLAUSE_EFFORT[c] ?? 'quick', fix: CLAUSE_FIX[c] ?? '', href: '#brief?b=sdk-alignment' }))
-    : alignNow ? [{ area: 'To align', label: 'misses', what: 'clauses missed', n: alignNow, of: alignOf, unit: 'checks', before: align?.prev ?? null, whose: !ap?.ok ? 'places not read' : 'by line on Standard alignment', effort: 'quick', fix: 'Open Standard alignment by line', href: '#brief?b=sdk-alignment' }] : []
+    // Without the places the total cannot be split by clause: shown, not added (most clauses are counted by a reading).
+    : alignNow && !ap?.ok ? [{ area: 'To align', label: 'misses', what: 'clauses missed, places not read: not added', n: alignNow, of: null, unit: 'checks', before: align?.prev ?? null, whose: !ap?.ok ? 'places not read' : 'by line on Standard alignment', effort: 'quick', fix: 'Open Standard alignment by line', href: '#brief?b=sdk-alignment' }] : []
   const oldOf = (reading: string) => { const r = rowOf(src, reading)?.labels?.rule; return r && r !== SCAN_RULE ? r : undefined }
   const driftKinds: Kind[] = rules.filter(d => d.value != null).map(d => ({
     area: 'Drift', label: d.rule.short ?? d.rule.id, what: d.rule.rule, n: d.value!, of: oldOf(d.rule.reading!) ? null : ofOf(src, d.rule.reading!),
@@ -145,10 +149,23 @@ export function gapAreas(ls: LayerRead[], src: BriefSources): Area[] {
   return [
     area('drift', 'Drift', 'code that breaks a rule of the SDK', RULES_HREF, driftKinds, rules.filter(d => d.value == null).length,
       sumOrNull(rules.map(d => d.value)), wholeOf(driftKinds.map(k => k.of))),
-    area('align', 'To align', "clauses of the widget standard the lines' blocks miss", '#brief?b=sdk-alignment', alignKinds, alignNow == null ? 1 : 0, alignNow, alignOf),
+    area('align', 'To align', "clauses of the widget standard no reading counts, the lines' blocks miss", '#brief?b=sdk-alignment', alignKinds, alignNow == null ? 1 : 0,
+      ap?.ok ? alignKinds.reduce((n, k) => n + k.n, 0) : alignNow, ap?.ok && blocks != null ? blocks * CLAUSES_OWN.length : null),
     area('cover', 'Not covered', 'what the SDK does not reach yet: events, routes, readings, widgets', href('sdk-conclusion'), coverKinds,
       gauges.filter(g => g.gaps == null).length, sumOrNull(gauges.map(g => g.gaps)), wholeOf(coverKinds.map(k => k.of))),
   ]
+}
+
+/** The SDK card by the page's groups, so it adds up with them: Coverage (the four layer cards), Standard (Rules and
+ *  guards, and the clauses only the standard counts). */
+function groupTexts(areas: Area[]): string[] {
+  const g = (name: string, ids: Area['id'][]) => {
+    const as = areas.filter(a => ids.includes(a.id) && a.of != null && a.now != null)
+    if (!as.length) return ''
+    const of = as.reduce((n, a) => n + a.of!, 0), keep = of - as.reduce((n, a) => n + a.now!, 0)
+    return `${name} ${keep} of ${of} (${pctText(keep, of)})`
+  }
+  return [g('Coverage', ['cover']), g('Standard', ['drift', 'align'])].filter(Boolean)
 }
 
 const pctText = (n: number, of: number | null) => (of ? `${Math.round((n / of) * 1000) / 10}%` : '')
@@ -245,7 +262,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
     main: !kinds.length ? { value: '–', unit: 'keep the design', aside: `not measured yet · ${due}` }
       // Said the way it reads best (Owner 12-08 evening): the share that keeps the design, 100% when nothing is off.
       : checked ? { value: pctText(checked - off, checked), unit: 'keep the design', tone: off ? 'idle' : 'done',
-          aside: [`${checked - off} of ${checked} · ${off} off`, noWhole.length ? `${noWhole.length} kinds sent no whole` : '', notYet.length ? `${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''].filter(Boolean).join(' · ') }
+          aside: [`${checked - off} of ${checked}`, ...groupTexts(areas), noWhole.length ? `${noWhole.length} kinds sent no whole` : '', notYet.length ? `${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''].filter(Boolean).join(' · ') }
       // Counts with no whole are in units that do not add (lines, imports, blocks): no sum, no share, until the scan
       // sends each kind's whole (scan.py RULE 2).
       : { value: '–', unit: 'keep the design', aside: `${kinds.filter(k => k.n > 0).length} kinds found, none with its total yet: the next daily scan sends each total${notYet.length ? ` · ${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''}` },

@@ -27,7 +27,10 @@ describe('the SDK frame: four layers, three questions', () => {
   // big the gap is. The conclusion's headline is that gap, in three areas that add up; the layers stay on the page.
   // 2026-12-08 evening, the Owner: a count says nothing without its whole; how many are checked, how many keep it, how
   // many do not, the share, and of what kind and how hard each is to fix.
-  it('the conclusion says the share off the design over everything checked, kind by kind, with whose and how hard', () => {
+  // 2026-12-08 evening, the Owner: the SDK card and the groups under it must be one book. Every place counts once, under
+  // the reading the page shows it by: Coverage is the four layer cards' checks, Standard the scanned rules, and of the
+  // widget standard only the clauses no reading counts (tab, own-card, big).
+  it('the conclusion keeps one book with the groups under it: the share that keeps the design, by group, kind by kind', () => {
     const align = { name: 'law_scan_ui_block_standard', value: 3, prev: 5, labels: { of: '18' } } as Reading
     const place = (target: string, owner = '', file = 'console/src/x.ts', line = 1) => ({ repo: 'bifrost-platform', file, line, target, owner })
     const extra: Extra = {
@@ -38,27 +41,29 @@ describe('the SDK frame: four layers, three questions', () => {
     }
     const checks = GRID.flatMap(l => l.wired.map(c => ({ name: c.reading, value: c.reading === 'law_scan_ui_events_unseen' ? 3 : 0, labels: { of: '10' } }) as Reading))
     const direct = { ...scan('api_direct', 2, 100), labels: { of: '100', rule: '2' } }
-    const b = sdkLayerBlock('sdk-conclusion', spec, sources([...checks, direct, scan('block_lacks', 4, 2), align, ...calls], extra), now)
+    const lacks = { ...scan('block_lacks', 4, 2), labels: { of: '6', rule: '2' } }
+    const b = sdkLayerBlock('sdk-conclusion', spec, sources([...checks, direct, lacks, align, ...calls], extra), now)
     const card = b.card!
-    // Checked: 100 files, 18 clause checks, 7 checks of 10 (blocks with no summary is the standard's in-summary: left out).
-    const checked = 100 + 18 + 70
-    expect(card).toMatchObject({ size: 'hero', family: 'XL', keyFirst: true, state: 'watch', main: { value: `${Math.round(((checked - 8) / checked) * 1000) / 10}%`, unit: 'keep the design' } })
-    expect(card.main.aside).toBe(`${checked - 8} of ${checked} · 8 off`)
-    expect(card.say).toMatch(/^Drift 2 of 100 · To align 3 of 18 · Not covered 3 of 70\. 3 of 4 layers connected\.$/)
+    // Coverage: every layer check, 8 of 10 each. Standard: 100 files, 6 blocks, and the tab clause over 2 blocks × 3
+    // clauses (ask-said is the asks reading's: not counted twice).
+    const cover = 10 * checks.length
+    const standard = 100 + 6 + 6
+    const checked = cover + standard
+    expect(card).toMatchObject({ size: 'hero', family: 'XL', keyFirst: true, state: 'watch', main: { value: `${Math.round(((checked - 10) / checked) * 1000) / 10}%`, unit: 'keep the design' } })
+    const pct = (n: number, of: number) => `${Math.round((n / of) * 1000) / 10}%`
+    expect(card.main.aside).toBe(`${checked - 10} of ${checked} · Coverage ${cover - 3} of ${cover} (${pct(cover - 3, cover)}) · Standard ${standard - 7} of ${standard} (${pct(standard - 7, standard)})`)
+    expect(card.say).toBe(`Drift 6 of 106 · To align 1 of 6 · Not covered 3 of ${cover}. 3 of 4 layers connected.`)
     // The bar: what keeps the design, then what does not by how hard it is to fix.
     const parts = (card.chart as { parts: { label: string; value: number }[] }).parts
-    expect(parts.map(p => [p.label, p.value])).toEqual([['Keep it', checked - 8], ['Quick', 1], ['Rework', 2], ['Build', 3], ['Words', 2]])
+    expect(parts.map(p => [p.label, p.value])).toEqual([['Keep it', checked - 10], ['Quick', 5], ['Rework', 2], ['Build', 3], ['Words', 0]])
     const t = card.table!
     expect(t.columns).toEqual(['What', 'Off the design', 'Effort', 'Whose', 'How to fix'])
     expect(t.layout).toBe('breakdown')
     const rows = t.rows.map(r => r.cells.map(c => c.text))
-    expect(rows.map(r => r[0])).toEqual(['Not covered events no block sees', 'Drift direct /api/v1', 'To align ask-said', 'To align tab'])
-    expect(rows[1]!.slice(1, 4)).toEqual(['2 of 100 files · 2%', 'Rework', 'foundation 1 · ui-console 1'])
-    expect(rows[1]![4]).toMatch(/^Read through the engine/)
-    expect(rows[2]!.slice(1, 4)).toEqual(['2 of 2 blocks · 100%', 'Words', '11-station 1 · 8-5-ci-brief 1'])
-    expect(rows[0]!.slice(1, 3)).toEqual(['3 of 10 event types · 30%', 'Build'])
-    // Missing parts are the standard's clauses too: not counted twice.
-    expect(rows.some(r => r[0]!.includes('missing parts'))).toBe(false)
+    expect(rows.map(r => r[0])).toEqual(['Drift missing parts', 'Not covered events no block sees', 'Drift direct /api/v1', 'To align tab'])
+    expect(rows[2]!.slice(1, 4)).toEqual(['2 of 100 files · 2%', 'Rework', 'foundation 1 · ui-console 1'])
+    expect(rows[2]![4]).toMatch(/^Read through the engine/)
+    expect(rows[1]!.slice(1, 3)).toEqual(['3 of 10 event types · 30%', 'Build'])
     // The page: every kind, then the four layers.
     expect(b.columns).toEqual(['What', 'Off the design', 'Effort', 'Whose', 'How to fix'])
     const heads = b.rows.filter(r => r[0]!.head).map(r => r[0]!.text)

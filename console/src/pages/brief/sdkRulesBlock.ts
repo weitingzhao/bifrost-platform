@@ -129,10 +129,16 @@ function block(id: SdkRulesId, src: BriefSources, now: number): Block {
   const measured = scanned.filter(d => d.value != null)
   const drifting = measured.filter(d => d.value! > 0).sort((a, b) => b.value! - a.value!)
   const none = count('none')
+  const withOf = measured.filter(d => d.of != null)
+  const checked = withOf.reduce((n, d) => n + d.of!, 0)
+  const kept = checked - withOf.reduce((n, d) => n + d.value!, 0)
   const exceptions: CardException[] = drifting.slice(0, 3).map(d => ({ key: 'idle', text: d.rule.rule, aside: `${d.value} ${d.rule.unit}`, href: placesHref(d.rule.reading!), title: `${d.rule.reading}: the places, file and line each` }))
   const card: CardSummary = {
     ...base,
-    main: measured.length ? { value: `${drifting.length} of ${measured.length}`, unit: 'drifting', aside: 'of the rules measured', tone: drifting.length ? 'idle' : 'done' } : { value: '–', unit: 'drifting', aside: scanned[0]?.probe ? probeText(scanned[0].probe) : 'no probe has read' },
+    // The share that keeps the rules over every file and block they checked (Owner 12-08 evening), the part of the SDK
+    // card's Standard; the count of rules drifting beside it.
+    main: withOf.length ? { value: `${Math.round((kept / checked) * 1000) / 10}%`, unit: 'keep the rules', aside: `${kept} of ${checked} · ${drifting.length} of ${measured.length} rules drifting`, tone: drifting.length ? 'idle' : 'done' }
+      : measured.length ? { value: `${drifting.length} of ${measured.length}`, unit: 'drifting', aside: 'of the rules measured', tone: drifting.length ? 'idle' : 'done' } : { value: '–', unit: 'drifting', aside: scanned[0]?.probe ? probeText(scanned[0].probe) : 'no probe has read' },
     say: `${count('frame')} rules the frame holds; ${scanned.length} a daily scan measures (${measured.length} read so far); ${none} nothing checks yet.`,
     state: drifting.length || none ? 'watch' : measured.length ? 'clear' : 'unmeasured',
     exceptions,

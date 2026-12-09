@@ -43,6 +43,13 @@ describe('sdk-rules', () => {
     expect(b.rows.find(row => row[2]!.text === 'law_scan_ui_block_lacks')![3]!.text).toContain('probe unknown to the platform')
   })
 
+  // 2026-12-08 evening, the Owner: the share, not a count of rules, so the card adds up with the SDK card's Standard.
+  it('says the share that keeps the rules over every file and block they checked, once the scan sends its wholes', () => {
+    const w = (scan: string, value: number, of: number): Reading => ({ name: `law_scan_ui_${scan}`, value, labels: { of: String(of), rule: '2' } })
+    const b = sdkRulesBlock('sdk-rules', spec, sources([w('api_direct', 92, 1003), w('api_imports', 209, 816), w('hardcoded_ids', 0, 1093)]), now)
+    expect(b.card!.main).toMatchObject({ value: '89.7%', unit: 'keep the rules', aside: '2611 of 2912 · 2 of 3 rules drifting' })
+  })
+
   it('a failed read says why and draws no drift', () => {
     const b = sdkRulesBlock('sdk-rules', spec, sources(null), now)
     expect(b.card).toMatchObject({ state: 'unmeasured', say: 'read failed: readings: HTTP 502' })
