@@ -1141,6 +1141,12 @@
       "name": "Payload",
       "tier": 2,
       "source": "domains/7-payload/charter.md",
+      "parts": [
+        {"id": "trade", "name": "Trade", "repositories": ["bifrost-trade-core", "bifrost-trade-worker", "bifrost-trade-api", "bifrost-trade-frontend"], "workloads": ["bifrost-dev", "bifrost-stg", "bifrost-prod", "data/ib-gateway", "data/redis-dev", "data/redis-ib", "data/redis-live-prod", "data/redis-live-stg"]},
+        {"id": "research", "name": "Research", "repositories": ["bifrost-research"], "workloads": ["research"]},
+        {"id": "data-plugins", "name": "Data plugins", "repositories": ["bifrost-platform-plugin", "bifrost-platform-plugin-market-data", "bifrost-platform-plugin-flex-query"], "workloads": ["plugin-market-data", "plugin-flex-query"]},
+        {"id": "finance", "name": "Finance", "repositories": ["bifrost-finance"], "workloads": ["finance-prod", "finance-stg", "data/finance-backup", "data/finance-prod-validation-backup", "data/finance-prod-validation-restore-drill", "data/finance-restore-drill"]}
+      ],
       "contracts": {
         "measured_at": "2e93ae09",
         "go_surface": [

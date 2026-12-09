@@ -183,6 +183,9 @@ type Status struct {
 	// and of the cluster: total = on map + off map, gap 0 (2026-11-20,
 	// perceive first). A gap that is not 0 turns every fresh light bad.
 	Inventory []RepoCount `json:"inventory"`
+	// Parts is each domain's blocks with their files and workloads, for the
+	// domains whose table row names parts (m_01M9DZTFRH).
+	Parts []DomainPart `json:"parts"`
 	// OffMapByDomain counts the pool's entries by the domain a review claims
 	// them for; "unclaimed" have none (no review, or delete or unknown).
 	OffMapByDomain map[string]int `json:"off_map_by_domain"`
@@ -283,6 +286,9 @@ type contractDomain struct {
 	// NoSeat says why no agent seat sits the domain by decision (the
 	// Owner's domain); the domain check does not ask it a seat.
 	NoSeat string `json:"no_seat"`
+	// Parts names the blocks inside a domain that stays one domain (the
+	// payload): the repositories and the workload rows of each (DomainPart).
+	Parts []domainPartRow `json:"parts"`
 	// Buildings are the domain's named parts, each a list of path prefixes
 	// (the shape groups its packages by them).
 	Buildings []struct {
@@ -365,6 +371,7 @@ func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 	if len(k.LineSlices) > 0 {
 		_ = json.Unmarshal(k.LineSlices, &slices)
 	}
+	st.Parts = domainParts(domains, st.Inventory, s.workloadKeysOf(in))
 	st.Shape = domainShapes(domains, uses, s.workloadsByDomain(in), slices)
 	st.Checks = []ClassCheck{s.nodeCheck(ctx, in.ClusterNodes), s.seatCheck(domains), s.mcpToolCheck(domains), s.ruleCheck(ctx, in.RuleGroups), eventCheck(ctx, in.EventTypes)}
 	st.Checks = append(st.Checks, s.placeChecks(ctx, in.Namespaces)...)
