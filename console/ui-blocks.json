@@ -4213,6 +4213,7 @@
         "XL"
       ],
       "name": "Asks with no answer",
+      "tab": "No answer yet",
       "own_card": true,
       "answers": "Who asked another line and got no letter back, and since when",
       "ask": [
