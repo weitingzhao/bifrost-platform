@@ -1,12 +1,13 @@
 /**
  * How many alerts are firing, counted the one way every view counts them (the metrics line's rule,
- * 2026-11-23, m_01M84K76…; its recording rules bifrost_alerts:firing{severity} and
- * bifrost_alerts:firing_total carry the same rule once they take effect):
+ * 2026-11-23, m_01M84K76…):
  *   counted      alertstate firing (pending has not held its `for` yet)
  *   not counted  severity none (the alert chain's own heartbeat: Watchdog, InfoInhibitor), drill="true"
  *   info         counted, a grade of its own; a severity the rules do not name reads info
  *   one series   one alert: the same rule firing in two namespaces counts 2
  *   silenced     still counted (a silence does not make the alert go away)
+ *   inhibited    not counted: Alertmanager holds it back because another alert, which counts, explains it
+ *                (2026-12-09: one sleeping node was 19 of the alerts firing)
  *   worst        critical > warning > info; none when nothing fires
  * Read from GET /api/v1/telemetry/alerts. The City's alerts corner and the Console count with this, so one
  * minute reads one number on every view (2026-11-23: the City said 6 firing, the Console 5 warning).
@@ -14,11 +15,11 @@
 export type AlertGrade = 'critical' | 'warning' | 'info'
 export const ALERT_GRADES: readonly AlertGrade[] = ['critical', 'warning', 'info']
 
-type Alert = { labels: Record<string, string>; state: string }
+type Alert = { labels: Record<string, string>; state: string; inhibited?: boolean }
 
 /** Whether the rule counts this alert. */
 export const counted = (a: Alert): boolean =>
-  a.state === 'firing' && a.labels.severity !== 'none' && a.labels.drill !== 'true'
+  a.state === 'firing' && a.labels.severity !== 'none' && a.labels.drill !== 'true' && !a.inhibited
 
 /** The grade an alert counts under. */
 export const gradeOf = (a: Alert): AlertGrade =>

@@ -16,6 +16,13 @@ describe('alertCount', () => {
     expect(c).toEqual({ count: 1, worst: 'warning', by_severity: { critical: 0, warning: 1, info: 0 } })
   })
 
+  // 2026-12-09, the SDK line's finding (m_01M9E3WJS4): gpu-server on standby was counted once for its marker and
+  // 19 times more for what the marker inhibits, and real failures were lost among them.
+  it('leaves out what Alertmanager inhibits, and counts the alert that inhibits it', () => {
+    const c = alertCount([a('info'), { ...a('warning'), inhibited: true }, { ...a('warning'), inhibited: false }])
+    expect(c).toEqual({ count: 2, worst: 'warning', by_severity: { critical: 0, warning: 1, info: 1 } })
+  })
+
   it('reads an unnamed severity as info, and has no worst when nothing fires', () => {
     expect(alertCount([a('page')]).by_severity.info).toBe(1)
     expect(alertCount([])).toEqual({ count: 0, worst: null, by_severity: { critical: 0, warning: 0, info: 0 } })
