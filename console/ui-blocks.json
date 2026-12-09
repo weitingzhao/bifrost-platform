@@ -4767,6 +4767,7 @@
       "kind": "block",
       "families": ["S", "L", "XL"],
       "name": "Rules and guards",
+      "tab": "Rules",
       "own_card": true,
       "answers": "The Standard question of the SDK: which rules the frame holds, which a daily scan measures and how far they drift, and which nothing checks yet, each rule under its layer",
       "ask": [
