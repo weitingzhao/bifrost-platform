@@ -39,7 +39,7 @@ describe('CI cards', () => {
   it('answers how many wait to land and the oldest, from the all row at the end of the last whole day', () => {
     const none = card('ci-flow')
     expect([none.main.value, none.main.unit, none.main.aside, none.state, none.zero]).toEqual(['0', 'waiting to land', 'end of Dec 8', 'clear', undefined])
-    expect(none.say).toMatch(/^at the end of Dec 8: ready → main 3m 56s median/)
+    expect(none.say).toBe('ready → main 3m 56s median')
     const two = card('ci-flow', ev(2, 5400))
     expect([two.main.value, two.state]).toEqual(['2', 'watch'])
     expect(two.say).toContain('oldest 1h 30m')
@@ -67,9 +67,9 @@ describe('CI cards', () => {
     const DAY = 86_400_000
     const end = Date.parse(window.to)
     const day = (ago: number, value: number | null): Reading => ({ ...r('ci_success_ratio', { pipeline: 'bifrost-ci-platform' }, value, null, 'ratio'), window: { from: new Date(end - ago * DAY).toISOString(), to: new Date(end - (ago - 1) * DAY).toISOString(), days: 1 } } as Reading)
-    const series: Evaluation = { window: { from: '2026-11-25T06:00:00Z', to: window.to, days: 14 }, readings: [day(3, 0.9), day(2, null), day(1, 0.95)] }
+    const series: Evaluation = { window: { from: '2026-11-25T06:00:00Z', to: window.to, days: 14 }, readings: [day(3, 0.9), day(2, null), day(1, 0.933)] }
     const c = buildBlock('ci-trend', spec, { ...src(ev(0, 0)), 'src:ci-series': { ok: true, data: series } } as unknown as BriefSources).card!
-    expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.value)).toEqual([90, 95])
+    expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.value)).toEqual([90, 93.3])
     expect([c.main.value, c.state]).toEqual(['93.4%', 'watch'])
     expect(c.say).toContain('5 days not measured, left out')
   })

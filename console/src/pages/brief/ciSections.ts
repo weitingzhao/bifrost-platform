@@ -127,7 +127,7 @@ function trend(id: CiSectionBlockId, spec: BriefSpec, p: CiPage): { block: Omit<
   const days = success.spark.now
   // A day with too few runs or no reading is left out, never drawn as 0 (LAW-8); the sentence says how many.
   const left = days.filter(v => typeof v !== 'number').length
-  const chart: CardChart = { kind: 'days', parts: days.flatMap((v, i) => (typeof v === 'number' ? [{ label: t.ticks[i] ?? '', value: v, title: `${t.ticks[i] ?? ''}: ${v.toFixed(1)}%` }] : [])) }
+  const chart: CardChart = { kind: 'days', parts: days.flatMap((v, i) => (typeof v === 'number' ? [{ label: t.ticks[i] ?? '', value: Math.round(v * 10) / 10, title: `${t.ticks[i] ?? ''}: ${v.toFixed(1)}%` }] : [])) }
   const worseDelta = success.delta?.tone != null
   return {
     block,
@@ -162,7 +162,7 @@ function flow(id: CiSectionBlockId, spec: BriefSpec, p: CiPage, end?: string): {
     card: {
       ...base(id, spec),
       main: { value: ready.value, unit: 'waiting to land', tone: queued > 0 ? 'waiting' : 'done', ...(end ? { aside: `end of ${end}` } : {}) },
-      say: `${end ? `at the end of ${end}` : 'at the window\'s end'}: ${ready.note.trim().replace(/^waiting to land( · )?/, '') || 'no wait measured'}${f.meta ? ` · ${f.meta}` : ''}`, exceptions: ex, ...watchOr(ex, queued > 0 || ex.length > 0),
+      say: ready.note.trim().replace(/^waiting to land( · )?/, '') || 'no wait measured', exceptions: ex, ...watchOr(ex, queued > 0 || ex.length > 0),
     },
   }
 }
@@ -181,7 +181,7 @@ function failedSteps(id: CiSectionBlockId, spec: BriefSpec, p: CiPage): { block:
     block,
     card: {
       ...base(id, spec),
-      main: { value: failed.value, unit: 'failed runs', aside: failed.shortSub, tone: steps.length ? 'you' : 'done' },
+      main: { value: failed.value, unit: 'failed runs', aside: failed.shortSub, tone: failed.delta?.tone ? 'idle' : 'done' },
       say: steps.length ? `${plural(steps.length, 'step')} failed; ${failed.delta?.text ?? 'no window before to compare'}` : (p.failures.empty ?? 'no failed CI run in the window'), exceptions: ex, ...watchOr(ex),
     },
   }

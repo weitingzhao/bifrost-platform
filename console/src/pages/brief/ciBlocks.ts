@@ -117,7 +117,7 @@ function unread(id: CiBlockId, spec: BriefSpec, why: string): CardSummary {
   return { ...cardBase(id, spec), main: { value: NOT_MEASURED, unit: '' }, say: `readings not read: ${why}`, state: 'unmeasured', exceptions: [] }
 }
 
-/** One measure's card: its value, against the window before, a missed target the one thing to watch. */
+/** One measure's card: its value, against the window before, red when its target is missed, amber when it only got worse. */
 function measureCard(id: CiBlockId, spec: BriefSpec, g: CiGlance, key: GlanceKey, exceptions: CardException[]): CardSummary {
   const m = g.measures.find(x => x.key === key)
   if (!m || m.text == null) return { ...cardBase(id, spec), main: { value: NOT_MEASURED, unit: '' }, say: m?.why ?? 'no reading in the window', state: 'unmeasured', exceptions }
@@ -125,7 +125,7 @@ function measureCard(id: CiBlockId, spec: BriefSpec, g: CiGlance, key: GlanceKey
   const was = m.change ? (m.change.text === 'same' ? `same as ${before(spec.days)}` : `${m.change.text} against ${before(spec.days)}`) : m.before
   return {
     ...cardBase(id, spec),
-    main: { value: m.text, unit: UNIT[key], aside: m.where, tone: missed ? 'you' : 'done' },
+    main: { value: m.text, unit: UNIT[key], aside: m.where, tone: missed ? 'you' : m.change?.worse ? 'idle' : 'done' },
     say: `${was}${m.target ? ` · target ${m.target.text}${missed ? ', missed' : ''}` : ''}`,
     state: missed || exceptions.length ? 'watch' : 'clear', exceptions, size: exceptions.length ? 'm' : 's',
   }
