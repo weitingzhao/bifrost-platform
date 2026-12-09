@@ -1279,7 +1279,12 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Daily = daily(line, daysParam(r), rt.now(), latest, all, commits)
 	d.Debt = rt.readDebt(r.Context()).count(line)
-	setFlows(&d, latest, structure(latest, all, rt.now()), rt.now())
+	var tasks []TaskLetter
+	if rt.Evidence.Tasks != nil {
+		// Not read: the flows go without them.
+		tasks, _ = rt.Evidence.Tasks(r.Context(), line)
+	}
+	setFlows(&d, latest, structure(latest, all, rt.now()), tasks, rt.now())
 	// ?parent= named a goal; goals are gone (5-approvals/I41) and it is
 	// ignored: the page is the whole line.
 	if q := strings.TrimSpace(r.URL.Query().Get("done")); q != "" {

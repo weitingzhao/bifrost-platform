@@ -43,13 +43,46 @@ func TestFlowOfOpenItems(t *testing.T) {
 	} {
 		tc.iv.Kind = KindItem
 		d := LineDetail{ID: "5-approvals", Items: []ItemView{tc.iv, {Kind: KindNote}, {Kind: KindItem, State: State{Unread: true}}}}
-		setFlows(&d, latest, Structure{WaitCycles: [][]string{{"5-approvals/I7", "5-approvals/I8"}}, WaitsUnowned: StructureCount{IDs: []string{"5-approvals/I8", "5-approvals/I9"}}}, now)
+		setFlows(&d, latest, Structure{WaitCycles: [][]string{{"5-approvals/I7", "5-approvals/I8"}}, WaitsUnowned: StructureCount{IDs: []string{"5-approvals/I8", "5-approvals/I9"}}}, nil, now)
 		if d.Items[1].Flow != nil || d.Items[2].Flow != nil {
 			t.Fatalf("%s: a note or an unread item has a flow", tc.name)
 		}
 		f := d.Items[0].Flow
 		if f == nil || f.Kind != tc.kind || f.Who != tc.who || f.Held != tc.held || f.Push != tc.push {
 			t.Errorf("%s: %+v, want %s who %q held %q push %q", tc.name, f, tc.kind, tc.who, tc.held, tc.push)
+		}
+	}
+}
+
+// The same task: an item whose task letter another session has not
+// delivered, or whose delivery waits on a verdict, waits; a letter the
+// line's own thread is to deliver does not.
+func TestFlowReadsTaskLetters(t *testing.T) {
+	now := time.Date(2026, 12, 9, 23, 0, 0, 0, time.UTC)
+	old, fresh := now.Add(-3*time.Hour), now.Add(-5*time.Minute)
+	open := TaskLetter{ID: "m_1", From: "thread:me", To: "thread:other", Work: "W", At: old, Open: true}
+	mine, read, judge, other := open, open, open, open
+	mine.Own = true
+	read.ReadAt = &fresh
+	judge.Open, judge.ReadAt, judge.DeliveredAt = false, &old, &old
+	done := judge
+	done.Judged = true
+	other.Work = "X"
+	for _, tc := range []struct {
+		name      string
+		l         TaskLetter
+		kind, who string
+	}{
+		{"unread by another", open, FlowWaiting, "other"},
+		{"the line's own to deliver", mine, FlowNotStarted, ""},
+		{"read five minutes ago", read, FlowDoing, "other"},
+		{"delivered, no verdict", judge, FlowWaiting, "me"},
+		{"judged", done, FlowNotStarted, "other"},
+		{"another Work id", other, FlowNotStarted, ""},
+	} {
+		f := flowOf(ItemView{Work: []string{"W"}, State: State{Status: StateUnknown}}, "5-approvals", nil, []TaskLetter{tc.l}, now)
+		if f.Kind != tc.kind || f.Who != tc.who {
+			t.Errorf("%s: %+v, want %s who %q", tc.name, f, tc.kind, tc.who)
 		}
 	}
 }

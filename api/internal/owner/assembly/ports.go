@@ -19,6 +19,7 @@ type (
 	LedgerCommit       = lineledger.Commit
 	LedgerLiveness     = lineledger.Liveness
 	LedgerReadingRef   = lineledger.ReadingRef
+	LedgerTaskLetter   = lineledger.TaskLetter
 	LedgerVerdict      = lineledger.Verdict
 	LedgerRequestState = lineledger.RequestState
 	LedgerDebt         = lineledger.Debt

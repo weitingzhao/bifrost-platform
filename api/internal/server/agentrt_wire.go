@@ -439,7 +439,50 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return out, applies, nil
 	}
+	// The roster's seats, and every seat's last status, read once per ledger
+	// page (ledger PageMemo): each read of the roster decodes all its cards,
+	// and a page asks once per item and per line.
+	pageSeats := func(ctx context.Context) []catalog.Seat {
+		v, paged, _ := ownerassembly.LedgerPageMemo(ctx, "seats", func() (any, error) { return s.catalogScanner().Seats().Seats, nil })
+		if !paged {
+			return s.catalogScanner().Seats().Seats
+		}
+		return v.([]catalog.Seat)
+	}
+	lineThread := func(ctx context.Context, line string) string {
+		th := ""
+		for _, st := range pageSeats(ctx) {
+			if st.Seat == line && st.Thread != "" && st.Ended == "" {
+				th = st.Thread
+			}
+		}
+		return th
+	}
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
+		// The task letters to or from the line's thread that name a Work id
+		// (request_work writes it as a context entry "work: <id>").
+		Tasks: func(ctx context.Context, line string) ([]ownerassembly.LedgerTaskLetter, error) {
+			db, th := rt.api.DB, lineThread(ctx, line)
+			if db == nil || th == "" {
+				return nil, nil
+			}
+			ro := rt.api.Roster()
+			tasks, err := coordassembly.CoordReadTasks(ctx, db, th, false, time.Now(), ro.Successors, ro.LineMates)
+			if err != nil {
+				return nil, err
+			}
+			var out []ownerassembly.LedgerTaskLetter
+			for _, t := range tasks {
+				for _, c := range t.Spec.Context {
+					if k, work, ok := strings.Cut(c, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "work") {
+						out = append(out, ownerassembly.LedgerTaskLetter{ID: t.ID, From: t.From, To: t.To, Work: strings.TrimSpace(work),
+							At: t.At, ReadAt: t.ReadAt, DeliveredAt: t.DeliveredAt, Open: t.Open(), Judged: t.Verdict != "", Own: ro.Successors.Same(t.To, th)})
+						break
+					}
+				}
+			}
+			return out, nil
+		},
 		Raw:   raw,
 		Reach: func() *ownerassembly.LedgerGitopsReach { return reach },
 		Commits: func(ctx context.Context) ([]ownerassembly.LedgerCommit, error) {
@@ -570,11 +613,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		// last commit (the lineage), last read of its mailbox, last status.
 		Live: func(ctx context.Context, line string) (ownerassembly.LedgerLiveness, error) {
 			var l ownerassembly.LedgerLiveness
-			for _, st := range s.catalogScanner().Seats().Seats {
-				if st.Seat == line && st.Thread != "" && st.Ended == "" {
-					l.Thread = st.Thread
-				}
-			}
+			l.Thread = lineThread(ctx, line)
 			if l.Thread == "" {
 				return l, nil
 			}
@@ -596,14 +635,20 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			if mail, err := coordassembly.CoordReadRecipientMail(ctx, db, l.Thread, "", now); err == nil {
 				l.Unread, l.LastMailReadAt = mail.Unread, mail.LastReadAt
 			}
-			if sts, err := coordassembly.CoordSeatStatuses(ctx, db, now.AddDate(0, 0, -30)); err == nil {
-				for _, st := range sts {
-					if st.Seat == l.Thread {
-						at := st.At
-						l.LastStatusAt = &at
-						break
-					}
+			statuses := func() (any, error) {
+				sts, err := coordassembly.CoordSeatStatuses(ctx, db, now.AddDate(0, 0, -30))
+				last := map[string]time.Time{}
+				for _, st := range sts { // one per seat, its latest
+					last[st.Seat] = st.At
 				}
+				return last, err
+			}
+			v, paged, err := ownerassembly.LedgerPageMemo(ctx, "statuses", statuses)
+			if !paged {
+				v, err = statuses()
+			}
+			if at, ok := v.(map[string]time.Time)[l.Thread]; err == nil && ok {
+				l.LastStatusAt = &at
 			}
 			return l, nil
 		},
@@ -648,7 +693,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			// The audit line's own items are concluded by the plan line's
 			// seats (no line judges itself); every other line's by the audit.
 			line, _, _ := strings.Cut(item, "/")
-			seats := s.catalogScanner().Seats().Seats
+			seats := pageSeats(ctx)
 			judge := ""
 			for _, st := range seats {
 				if st.Seat == line && st.Domain == ownerassembly.PlanAuditDomain {

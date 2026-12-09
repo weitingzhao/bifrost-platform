@@ -8,20 +8,21 @@ import (
 )
 
 // Flow is where an open item stands at the time of the read, from the
-// ledger's own records: its commits, its wait and how far its commits got.
-// Task letters are coordination's and are not read here. It is served on a
-// line's page (GET /ledger/lines/{line}) for each open item and left out
-// while the item's state is not read (State.Unread).
+// records: its commits, its wait, how far its commits got, and the task
+// letters to or from the line's thread that name its Work id. It is served
+// on a line's page (GET /ledger/lines/{line}) for each open item and left
+// out while the item's state is not read (State.Unread).
 type Flow struct {
-	// Kind is doing (a commit of the item within flowDoing), waiting (on
-	// what it names, or its commits on a release), idle (started, neither)
-	// or not_started (nothing measured yet).
+	// Kind is doing (a commit of the item, or its task letter read or
+	// delivered, within flowDoing), waiting (on what it names, on a task
+	// letter to be delivered or judged, or its commits on a release), idle
+	// (started, neither) or not_started (nothing measured yet).
 	Kind string `json:"kind"`
 	What string `json:"what"`
-	// Who is the session of the newest commit when doing or idle, the line
-	// waited on when waiting on one.
+	// Who is whose the newest sign was when doing or idle, and the line or
+	// thread waited on when waiting on one.
 	Who string `json:"who,omitempty"`
-	// At is the newest commit's time, or when the wait began; nil when no
+	// At is the newest sign's time, or when the wait began; nil when no
 	// record gives it.
 	At *time.Time `json:"at,omitempty"`
 	// Held is what keeps an item from moving: line (it waits on another
@@ -61,7 +62,7 @@ const (
 var seatWord = regexp.MustCompile(`[0-9]+-[a-z0-9][a-z0-9-]*`)
 
 // setFlows gives each open item of d its Flow.
-func setFlows(d *LineDetail, latest map[string]Version, s Structure, now time.Time) {
+func setFlows(d *LineDetail, latest map[string]Version, s Structure, tasks []TaskLetter, now time.Time) {
 	known := map[string]bool{}
 	for _, v := range latest {
 		known[v.Line] = true
@@ -71,7 +72,7 @@ func setFlows(d *LineDetail, latest map[string]Version, s Structure, now time.Ti
 		if iv.Kind != KindItem || iv.Unread {
 			continue
 		}
-		f := flowOf(*iv, d.ID, known, now)
+		f := flowOf(*iv, d.ID, known, tasks, now)
 		switch {
 		case iv.Delivery != nil && iv.Delivery.Delivered:
 		case slices.ContainsFunc(s.WaitCycles, func(c []string) bool { return slices.Contains(c, iv.ID) }):
@@ -93,7 +94,7 @@ func setFlows(d *LineDetail, latest map[string]Version, s Structure, now time.Ti
 	}
 }
 
-func flowOf(iv ItemView, line string, known map[string]bool, now time.Time) Flow {
+func flowOf(iv ItemView, line string, known map[string]bool, tasks []TaskLetter, now time.Time) Flow {
 	f := Flow{Kind: FlowIdle}
 	if len(iv.mine) > 0 { // newest first
 		c := iv.mine[0]
@@ -101,6 +102,29 @@ func flowOf(iv ItemView, line string, known map[string]bool, now time.Time) Flow
 		f.At, f.Who, f.What = &at, c.Session, "commit "+c.Repo+"@"+c.SHA
 		if c.Subject != "" {
 			f.What += ": " + c.Subject
+		}
+	}
+	// The newest letters of the item's Work ids: one delivered and not
+	// judged, and one someone else is to deliver.
+	var judge, out *TaskLetter
+	for i, t := range tasks {
+		if !slices.Contains(iv.Work, t.Work) {
+			continue
+		}
+		for _, x := range []struct {
+			at   *time.Time
+			what string
+		}{{t.ReadAt, "task letter read"}, {t.DeliveredAt, "task letter delivered"}} {
+			if x.at != nil && (f.At == nil || x.at.After(*f.At)) {
+				at := x.at.UTC()
+				f.At, f.Who, f.What = &at, strings.TrimPrefix(t.To, "thread:"), x.what+" ("+t.ID+")"
+			}
+		}
+		if t.DeliveredAt != nil && !t.Judged && (judge == nil || t.DeliveredAt.After(*judge.DeliveredAt)) {
+			judge = &tasks[i]
+		}
+		if t.Open && !t.Own && (out == nil || t.At.After(out.At)) {
+			out = &tasks[i]
 		}
 	}
 	waits := ""
@@ -121,6 +145,12 @@ func flowOf(iv ItemView, line string, known map[string]bool, now time.Time) Flow
 		}
 		f.What = "waits on " + waits
 		f.Who = otherLine(iv, waits, line, known)
+	case judge != nil:
+		at := judge.DeliveredAt.UTC()
+		f = Flow{Kind: FlowWaiting, What: "waits on acceptance of " + judge.ID, Who: strings.TrimPrefix(judge.From, "thread:"), At: &at}
+	case out != nil:
+		at := out.At.UTC()
+		f = Flow{Kind: FlowWaiting, What: "waits on delivery of " + out.ID, Who: strings.TrimPrefix(out.To, "thread:"), At: &at}
 	case iv.Status == StateUnknown && iv.Progress == nil:
 		f.Kind = FlowNotStarted
 		if f.What == "" {
@@ -135,7 +165,7 @@ func flowOf(iv ItemView, line string, known map[string]bool, now time.Time) Flow
 		f.What = iv.Reason
 	}
 	switch {
-	case f.Kind == FlowWaiting && f.Who != "":
+	case f.Kind == FlowWaiting && known[f.Who]:
 		f.Held = HeldLine
 	case f.Kind == FlowDoing:
 	case len(iv.Work) == 0:

@@ -87,6 +87,10 @@ type Evidence struct {
 	ReadingBefore func(ctx context.Context, r ReadingRef) (at time.Time, prev *ReadingPoint, err error)
 	// Live is what the platform's own records say of a line's thread.
 	Live func(ctx context.Context, line string) (Liveness, error)
+	// Tasks are the task letters to or from a line's thread that name a
+	// Work id (nil: not read); what is open and judged is coordination's
+	// reading.
+	Tasks func(ctx context.Context, line string) ([]TaskLetter, error)
 	// Request is the state of the approval card or question an item names
 	// (kind "approval" or "question", ref its number or id); found false when
 	// there is none.
@@ -103,6 +107,16 @@ type Evidence struct {
 	// to the same reads (snapshot.go).
 	Raw   func(ctx context.Context) ([]Commit, []ManifestApply, error)
 	Reach func() *GitopsReach
+}
+
+// TaskLetter is a task letter as an item's flow reads it: Work the Work id
+// it names, Open while its receiver has not delivered it, Judged once its
+// sender gave a verdict. Own marks one the line's own thread is to deliver.
+type TaskLetter struct {
+	ID, From, To, Work  string
+	At                  time.Time
+	ReadAt, DeliveredAt *time.Time
+	Open, Judged, Own   bool
 }
 
 // RequestState is an approval card's or a question's state as an item's

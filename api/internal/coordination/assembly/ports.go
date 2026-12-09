@@ -24,6 +24,9 @@ var CoordPostMessage = coord.PostMessage
 type CoordProblemsRoute = coord.ProblemsRoute
 
 var CoordOpenTasksExecutedBy = coord.OpenTasksExecutedBy
+// CoordReadTasks reads the task letters of an actor for the ledger's line
+// page, read-only (5-approvals/I59).
+var CoordReadTasks = coord.ReadTasks
 var CoordReadLetters = coord.ReadLetters
 var CoordLettersAbout = coord.LettersAbout
 var CoordReadRecipientMail = coord.ReadRecipientMail
