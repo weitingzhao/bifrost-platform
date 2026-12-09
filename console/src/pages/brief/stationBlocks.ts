@@ -404,7 +404,9 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const h = hintsOf(c)
     const ranked = h.refusals ? [...h.refusals].sort((a, b) => b[1] - a[1]) : []
     const hintTotal = h.hints?.total ?? null
-    const grew = h.before ? ranked.filter(([k, n]) => n >= 2 * Math.max(1, h.before!.get(k) ?? 0) && n - (h.before!.get(k) ?? 0) >= 3) : []
+    // The two rules whose refusals rose most over the window before, by the read's own counts: no threshold here.
+    const was = (k: string) => h.before?.get(k) ?? 0
+    const rose = h.before ? ranked.filter(([k, n]) => n > was(k)).sort((a, b) => b[1] - was(b[0]) - (a[1] - was(a[0]))).slice(0, 2) : []
     // At most three rules and one hint by name, the rest as others: eight columns' words ran into each other at 1440 too
     // (design review 12-05 #5; design re-review 6131e356).
     const rest = (xs: [string, number][], n: number, key: Mark, what: string): ChartPart[] => {
@@ -420,7 +422,9 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
       size: 'm',
       main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason && !h.hintsReason.startsWith('hints not read') ? `hints: ${h.hintsReason}` : 'hints not read') : `${hintTotal} hint${hintTotal === 1 ? '' : 's'}${h.hintsSince ? ` · ${h.hintsSince}` : ''}`}` },
       say: ranked[0] ? `${ranked[0][0]} refused ${ranked[0][1]} times` : h.refusals ? 'no refusal in the window' : 'refusals not read',
-      exceptions: grew.slice(0, 2).map(([k, n]) => ({ key: 'idle' as const, text: `${k}: ${n}, was ${h.before!.get(k) ?? 0}`, aside: 'doubled', href: c.href(id) })),
+      // A rise is listed, not judged: the rows leave the card clear.
+      state: 'clear',
+      exceptions: rose.map(([k, n]) => ({ key: 'grey-2' as const, text: `${k}: ${n}, was ${was(k)}`, aside: `+${n - was(k)}`, href: c.href(id) })),
       ...(ad ? { side: [followedShort(ad)] } : {}),
       chart: parts.length ? { kind: 'columns', parts } : null,
       notMeasured: notMeasuredParts,
@@ -686,8 +690,6 @@ function servicesCard(b: Block, spec: BriefSpec, c: StationCtx): CardSummary {
   const tableRows = kinds.map(k => ({ id: k.name, href: `#brief?b=${SERVICE_KIND_BLOCK[k.name] ?? 'services'}`, cells: k.row.slice(0, 5).map((x, i) => (i === 0 ? { text: k.name } : cellOf(x, k.name, COLS[i]!))) }))
   const mcp = kinds.find(k => k.name === 'MCP tools')
   const acts = kinds.find(k => k.name === 'Platform actions')
-  // What wants a look: a kind most of whose items nobody used in the window.
-  const unused = kinds.filter(k => k.listed != null && k.inUse != null && k.listed > 0 && k.inUse / k.listed < 0.5)
   return base(id, c, {
     size: 'hero', scope: `every agent · ${spec.days} d`, name: 'Services for agents',
     main: { value: String(listed), unit: 'services for agents' },
@@ -696,7 +698,6 @@ function servicesCard(b: Block, spec: BriefSpec, c: StationCtx): CardSummary {
       ...(mcp?.uses != null ? [`${mcp.uses} MCP calls this window`] : []),
       ...(acts?.uses != null ? [`${acts.uses} platform action records`] : []),
     ],
-    exceptions: unused.slice(0, 3).map(k => ({ key: 'idle' as const, text: `${k.name}: ${k.inUse} of ${k.listed} used`, aside: `${k.listed! - k.inUse!} not used in ${spec.days} d`, href: `#brief?b=${SERVICE_KIND_BLOCK[k.name] ?? 'services'}` })),
     table: { columns: COLS, rows: tableRows },
     ...(unread.length ? { notMeasured: unread } : {}),
     // The table's columns said in words, one short line each (the block's own source line ran past the card at 1280).

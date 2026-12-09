@@ -183,13 +183,15 @@ describe('the station page', () => {
   // m_01M9E9YFHA (12-09): the window before by rule is the reading's, not two windows less this one.
   it.each([
     [{ prev_status: 'ok', prev: 12, prev_labels: { by_rule: 'owner 2, approval 10' } }, ['owner: 31, was 2', 'push-main: 10, was 0']],
+    [{ prev_status: 'ok', prev: 48, prev_labels: { by_rule: 'owner 30, approval 8, push-main 10' } }, ['approval: 10, was 8', 'owner: 31, was 30']],
     [{ prev_status: 'ok', prev: 51 }, []],
     [{ prev_status: 'unmeasured', prev: null }, []],
     [{}, []],
-  ])('says which rule doubled from the reading of the window before: %j', (was, want) => {
+  ])('lists the two rules that rose most over the window before, without judging them: %j', (was, want) => {
     const src = sources({ evaluation: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 51, labels: { by_rule: 'owner 31, approval 10, push-main 10' }, ...was }] } } })
     const h = cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!
     expect(h.exceptions!.map(e => e.text)).toEqual(want)
+    expect(h.state).toBe('clear')
   })
 
   it('b=station-desk without @s draws the desk\'s table', () => {
