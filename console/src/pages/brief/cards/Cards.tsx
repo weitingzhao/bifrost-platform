@@ -1,7 +1,7 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BLOCK_GOAL } from '../blockRegistry'
-import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, fracText, GRADE_RULE, gradeOf, isGraded, movedBy, shareText, sideText, sizeOf } from './cardTypes'
+import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, fracText, GRADE_RULE, gradeOf, isGraded, movedBy, notJudged, shareText, sideText, sizeOf } from './cardTypes'
 import { type Columns, type LayoutItem, type Place, columnsAt, familyOf, layout } from './cardLayout'
 import type { Arrangement } from '../arrangement'
 import { StillReading } from './StillReading'
@@ -183,8 +183,20 @@ function GaugeFace({ c, g }: { c: CardSummary; g: NonNullable<CardSummary['gauge
   )
 }
 
+/** The same face with a goal and no number against it: said so where the share would be; the number it has comes after. */
+function UnjudgedFace({ c }: { c: CardSummary }) {
+  const has = `${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}`
+  return (
+    <div className="card-gauge" data-unjudged="">
+      <a className="card-big" href={c.href} title="It has a goal, and no read says yet how far it is">not measured</a>
+      <p className="card-gauge-line">{BLOCK_GOAL.get(c.id)}<span className="card-gauge-aside">{has}{c.main.aside ? ` · ${c.main.aside}` : ''}</span></p>
+    </div>
+  )
+}
+
 function Big({ c }: { c: CardSummary }) {
   if (c.gauge) return <GaugeFace c={c} g={c.gauge} />
+  if (c.main.value && notJudged(c)) return <UnjudgedFace c={c} />
   // A conclusion under its page's opening keeps its table alone: the opening says the number (summaryGoal.ts).
   if (!c.main.value) return null
   return (
@@ -650,6 +662,7 @@ function NotRead({ c }: { c: CardSummary }) {
         <i className="card-notread-mark" aria-hidden="true" />
         <span>{reasons[0] ?? 'not read'}</span>
       </a>
+      {notJudged(c) ? <p className="card-gauge-line">{BLOCK_GOAL.get(c.id)}</p> : null}
     </article>
   )
 }

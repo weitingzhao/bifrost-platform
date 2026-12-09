@@ -110,6 +110,9 @@ export function movedBy(g: CardGauge): { text: string; dir: 'up' | 'down' | 'non
 }
 export const gaugeMain = (g: Pick<CardGauge, 'good' | 'of'>): CardSummary['main'] => ({ value: shareText(g), unit: '', tone: gradeOf(g).key, grade: gradeOf(g).word })
 
+/** One step of what is going on now: how many are at it, and each with how long. bad: a step nothing should be at. */
+export type FlowLane = { label: string; live?: boolean; bad?: boolean; rows: { id: string; text: string; aside: string; title?: string; href?: string }[] }
+
 export type CardSummary = {
   /** The registered block id (plan-items). */
   id: string
@@ -127,6 +130,8 @@ export type CardSummary = {
   /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
   main: { value: string; unit: string; pct?: string; /** The number's colour, one of the state colours: green all well, yellow something stalled or waiting, red something wants someone. Grey or none: plain. */ tone?: Mark; /** The number is a verdict, and this is its word (Poor, Fair, Healthy): its colour says how good, not what state some work is in, so nothing reads it as Waiting on you or Nobody moving. */ grade?: string; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }
   say: string
+  /** What is going on now, step by step (a Now band draws the lanes of its cards side by side). */
+  flow?: FlowLane[]
   /** How well it stands (CardGauge); its card's main comes from gaugeMain. */
   gauge?: CardGauge
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
@@ -190,10 +195,13 @@ export function sizeOf(c: CardSummary): CardSize {
 }
 
 /** The card in one line of text (as=text, get_brief): the same four things the card draws. */
+/** It has a goal and no number against it yet: no share, and its own state judges something else, so nothing says clear. */
+export const notJudged = (c: Pick<CardSummary, 'id' | 'gauge' | 'reading' | 'source'>) => !c.gauge && !c.reading?.length && c.source !== 'line' && BLOCK_GOAL.has(c.id)
 export function cardText(c: CardSummary): string {
   // Still reading: the page draws the place and says so; an empty number with a state would read as a verdict (5j).
   if (c.reading?.length) return `${c.name} · still reading (${c.reading.join(', ')})`
-  const head = `${c.name} [${c.scope}] ${c.gauge ? `${shareText(c.gauge)} · ${fracText(c.gauge)} ${c.gauge.what}${BLOCK_GOAL.has(c.id) ? ` · goal: ${BLOCK_GOAL.get(c.id)}` : ''}${movedBy(c.gauge) ? ` (${movedBy(c.gauge)!.text}: ${movedBy(c.gauge)!.title})` : ''}` : `${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}`}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
+  const unjudged = notJudged(c)
+  const head = `${c.name} [${c.scope}] ${unjudged ? `not measured · goal: ${BLOCK_GOAL.get(c.id)} · ` : ''}${c.gauge ? `${shareText(c.gauge)} · ${fracText(c.gauge)} ${c.gauge.what}${BLOCK_GOAL.has(c.id) ? ` · goal: ${BLOCK_GOAL.get(c.id)}` : ''}${movedBy(c.gauge) ? ` (${movedBy(c.gauge)!.text}: ${movedBy(c.gauge)!.title})` : ''}` : `${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''}${c.main.pct ? ` · ${c.main.pct}` : ''}`}${c.main.aside ? ` · ${c.main.aside}` : ''}${c.link ? ` · ${c.link.text}` : ''} · ${c.say} · ${unjudged && c.state === 'clear' ? 'not measured' : c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
   // The lines the page draws beside the number carry numbers too (the CI conclusion's median main → PROD).
   const side = c.side?.length ? `\n  ${c.side.map(sideText).join(' · ')}` : ''
   // A legend of states (legendTone) is numbers too: the sides of a conclusion and how each stands.

@@ -1,5 +1,5 @@
 import { defineBlocks } from './blockRegistry'
-import { type Block, type Cell, type Evaluation, type Read, muted, plainReason, rowsOf } from './briefCells'
+import { type Block, type Cell, type Evaluation, type Read, type Reading, muted, plainReason, rowsOf } from './briefCells'
 import { blockSource } from './blockSource'
 import type { BriefSpec } from './briefSpec'
 import type { LineageGraphCommit, LineageRepoGraph, LineageResponse } from '@/api/lineage'
@@ -14,9 +14,9 @@ import { CT_DAY } from './briefKit'
  * and by day, is not counted here: the evaluation readings stg_deploys and prod_deploys say it (LAW-8).
  */
 
-export const CI_REPORT_BLOCKS = defineBlocks('ci-rhythm', 'ci-merges')
+export const CI_REPORT_BLOCKS = defineBlocks('ci-rhythm', 'ci-merges', 'ci-branches')
 export type CiReportBlockId = (typeof CI_REPORT_BLOCKS)[number]
-export const CI_REPORT_READINGS: Record<CiReportBlockId, string[]> = { 'ci-rhythm': ['stg_deploys', 'prod_deploys'], 'ci-merges': [] }
+export const CI_REPORT_READINGS: Record<CiReportBlockId, string[]> = { 'ci-rhythm': ['stg_deploys', 'prod_deploys'], 'ci-merges': [], 'ci-branches': [] }
 
 /** The engine's lineage read takes days up to 30 (days INT(30)). */
 export const LINEAGE_MAX_DAYS = 30
@@ -25,12 +25,14 @@ export const LINEAGE_MAX_DAYS = 30
 export const MERGES_HOURS = 24
 const MERGES_READ_DAYS = 14
 
+const readsMerges = (spec: Pick<BriefSpec, 'blocks'>) => spec.blocks.includes('ci-merges') || spec.blocks.includes('ci-branches')
+
 /** The days of lineage the recipe reads, or null when it asks for neither block: ci-rhythm wants its window and the
  *  one before (days × 2), ci-merges 14 days; at most 30. */
 export function ciLineageDays(spec: Pick<BriefSpec, 'blocks' | 'days'>): number | null {
   // + 1: the report's rhythm card ends its window at the start of today (CT), up to a day before the read's end.
-  if (spec.blocks.includes('ci-rhythm')) return Math.min(Math.max(spec.days * 2 + 1, spec.blocks.includes('ci-merges') ? MERGES_READ_DAYS : 0), LINEAGE_MAX_DAYS)
-  if (spec.blocks.includes('ci-merges')) return MERGES_READ_DAYS
+  if (spec.blocks.includes('ci-rhythm')) return Math.min(Math.max(spec.days * 2 + 1, readsMerges(spec) ? MERGES_READ_DAYS : 0), LINEAGE_MAX_DAYS)
+  if (readsMerges(spec)) return MERGES_READ_DAYS
   return null
 }
 
@@ -94,6 +96,8 @@ export type RhythmModel = {
   total: RhythmRow
   /** Per Chicago day of the window, oldest first: releases to STG and to PROD, the readings' own (null: not measured). */
   byDay: RhythmDay[]
+  /** Per day of byDay: the report's main → PROD reading, with its target and whether it is met (undefined: no row). */
+  toProdByDay: (Reading | undefined)[]
   /** Repositories the read served with nothing in the window. */
   quiet: string[]
 }
@@ -104,10 +108,13 @@ const inSpan = (t: number, s: Span) => t >= s.from && t < s.to
 /** The releases reading of each environment: what reached it, in all and by day. */
 const DEPLOYS = { stg: 'stg_deploys', prod: 'prod_deploys' } as const
 
+/** The report's main → PROD time, a day's of it in the same read: the rhythm's goal is judged a day at a time. */
+const MAIN_TO_PROD = 'main_to_prod_p50_seconds'
+
 /** The releases by day, for the default window (a source's path is fixed); another window draws no days. Each day costs
  *  the platform a look back over 30 days: 30 days of it took 11 s cold on PROD, 2026-12-09. */
 export const BY_DAY_OF = 7
-const SERIES_PARAMS = { series: 'day', days: String(BY_DAY_OF), name: Object.values(DEPLOYS).join(',') }
+const SERIES_PARAMS = { series: 'day', days: String(BY_DAY_OF), name: [...Object.values(DEPLOYS), MAIN_TO_PROD].join(',') }
 export const CI_RELEASES_SOURCE = blockSource<Evaluation>({
   name: 'ci-releases', label: 'releases per day', path: `/api/v1/readings/evaluation?${new URLSearchParams(SERIES_PARAMS)}`,
   engine: { group: 'bus', name: 'evaluation', params: SERIES_PARAMS },
@@ -183,16 +190,16 @@ export function ciRhythmModel(data: LineageResponse, days: number, now: number, 
     now: countsOf(graphs, cur, { stg: all('stg')?.value ?? null, prod: all('prod')?.value ?? null }),
     before: beforeMeasured ? countsOf(graphs, prev, { stg: all('stg')?.prev ?? null, prod: all('prod')?.prev ?? null }) : null,
   }
-  const onDay = (env: 'stg' | 'prod', day: string) => (w === BY_DAY_OF && releases.byDay?.ok
-    ? rowsOf(releases.byDay.data, DEPLOYS[env]).find(r => r.window && CT_KEY.format(new Date(ms(r.window.from))) === day)?.value ?? null : null)
+  const readOn = (name: string, day: string) => (w === BY_DAY_OF && releases.byDay?.ok
+    ? rowsOf(releases.byDay.data, name).find(r => r.window && CT_KEY.format(new Date(ms(r.window.from))) === day) : undefined)
   const byDay: RhythmDay[] = []
   for (let t = cur.from; t < to + 6 * HOUR; t += 6 * HOUR) {
     const at = Math.min(t, to - 1)
     const day = CT_KEY.format(new Date(at))
     if (byDay.some(d => d.day === day)) continue
-    byDay.push({ day, label: CT_DAY.format(new Date(at)), stg: onDay('stg', day), prod: onDay('prod', day) })
+    byDay.push({ day, label: CT_DAY.format(new Date(at)), stg: readOn(DEPLOYS.stg, day)?.value ?? null, prod: readOn(DEPLOYS.prod, day)?.value ?? null })
   }
-  return { days: w, beforeMeasured, from: cur.from, to, rows, total, byDay, quiet: graphs.filter(g => !active(g)).map(g => g.repo) }
+  return { days: w, beforeMeasured, from: cur.from, to, rows, total, byDay, toProdByDay: byDay.map(d => readOn(MAIN_TO_PROD, d.day)), quiet: graphs.filter(g => !active(g)).map(g => g.repo) }
 }
 
 const beforeSub = (v: string | null) => (v == null ? {} : { sub: `before ${v}` })
@@ -299,7 +306,7 @@ export function ciMergesModel(data: LineageResponse, now: number): MergesModel {
   return { from, to, readDays: data.days, rows, total: { repo: 'Total', merged: rows.reduce((s, r) => s + r.merged, 0), open: rows.reduce((s, r) => s + r.open, 0), oldestOpenAt: oldest }, commits, quiet }
 }
 
-const BASE_MERGES = { id: 'ci-merges' as const, title: 'Merges in the last 24 hours', columns: ['Repo', 'Merged to main 24h', 'On open branches', 'Oldest open'] }
+const BASE_MERGES = { id: 'ci-merges' as const, title: 'Merged today', columns: ['Repo', 'Merged to main 24h', 'On open branches', 'Oldest open'] }
 
 export function ciMergesBlock(read: Read<LineageResponse> | undefined, now: number): Block {
   const source = 'lineage graph (graph=true): main commits and open branch lanes per repository'
@@ -325,5 +332,7 @@ export function ciMergesBlock(read: Read<LineageResponse> | undefined, now: numb
 }
 
 export function ciReportBlock(id: CiReportBlockId, spec: Pick<BriefSpec, 'days'>, read: Read<LineageResponse> | undefined, now: number, releaseReads?: ReleaseReads): Block {
-  return id === 'ci-rhythm' ? ciRhythmBlock(read, spec, now, releaseReads) : ciMergesBlock(read, now)
+  if (id === 'ci-rhythm') return ciRhythmBlock(read, spec, now, releaseReads)
+  const b = ciMergesBlock(read, now)
+  return id === 'ci-branches' ? { ...b, id, title: 'Old branches' } : b
 }

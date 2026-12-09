@@ -48,6 +48,12 @@ export type Reading = {
   /** The window before's labels, when they differ from this window's. */
   prev_labels?: Record<string, string>
   delta?: number | null
+  /** Only a row a standard sets a target on: whether it is met (null: not measured), and the window before's. */
+  standard?: string
+  target?: number
+  better?: 'higher' | 'lower'
+  met?: boolean | null
+  prev_met?: boolean | null
   definition?: { code?: string; version?: string; /** How it is counted, in words; a stock or a flow says so. */ rule?: string }
   /** The reading's own window (a per-day series gives each day its own). */
   window?: { from: string; to: string; days?: number }

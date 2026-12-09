@@ -183,6 +183,8 @@
         "ci-failures",
         "ci-rhythm",
         "ci-merges",
+        "ci-branches",
+        "ci-now",
         "lines-plan",
         "line-plan",
         "needs-owner",
@@ -2500,6 +2502,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/lineage",
+        "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
         "/api/v1/readings/evaluation?name=prod_deploys",
         "/api/v1/readings/evaluation?name=stg_deploys"
       ],
@@ -2507,8 +2510,9 @@
         "days": 7
       },
       "summary": {
-        "main": "PROD releases in the window, STG releases beside it",
-        "say": "the window before: its PROD and STG releases",
+        "goal": "Every day, changes get from main to PROD as fast as the CI standard asks",
+        "main": "days whose main → PROD median meets its target, of the 7",
+        "say": "PROD and STG releases; the window before: its PROD and STG releases",
         "state": "watch with a day that had no PROD release, clear otherwise",
         "exceptions": "the last three days with no PROD release, newest first, each with its STG count",
         "reads": [
@@ -2523,7 +2527,7 @@
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
-      "name": "Merges in the last 24 hours",
+      "name": "Merged today",
       "tab": "Merges 24 h",
       "own_card": true,
       "answers": "What was merged into main in the last 24 hours per repository, and what still waits on open branches and how old",
@@ -2540,14 +2544,88 @@
       ],
       "summary": {
         "main": "commits merged to main in the last 24 hours",
-        "say": "how many are on open branches, and how old the oldest is",
-        "state": "watch with an open branch, clear otherwise",
-        "exceptions": "the oldest open branch: repository, branch, age and subject",
+        "say": "how many commits are on open branches",
+        "state": "clear",
+        "exceptions": "none",
         "reads": [
           "/api/v1/lineage"
         ],
         "chart": "the merge graph of the last 24 hours",
         "size": "m"
+      }
+    },
+    {
+      "id": "ci-branches",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "XL"],
+      "name": "Old branches",
+      "tab": "Old branches",
+      "own_card": true,
+      "answers": "Which repositories leave a branch open too long, and how old the oldest is",
+      "ask": [
+        "哪些分支拖太久了"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-branches",
+      "owner": "coordination",
+      "line": "8-5-ci-brief",
+      "reads": [
+        "/api/v1/lineage"
+      ],
+      "summary": {
+        "goal": "No repository leaves a branch open for more than 7 days",
+        "main": "repositories with no branch open over 7 days, of all the lineage reads",
+        "say": "how many repositories have one, and how old the oldest is",
+        "state": "watch with a branch open over 7 days, clear otherwise",
+        "exceptions": "the oldest open branch: repository, branch, age and subject",
+        "reads": [
+          "/api/v1/lineage"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "ci-now",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L", "XL"],
+      "name": "CI right now",
+      "tab": "Right now",
+      "own_card": true,
+      "answers": "What is queued, in CI, landing on main and releasing at this moment, and how long each has been at it",
+      "ask": [
+        "现在有没有在排队的",
+        "谁在做",
+        "谁在发布"
+      ],
+      "ask_source": "said",
+      "url": "#brief?b=ci-now",
+      "owner": "ui",
+      "line": "8-5-ci-brief",
+      "reads": [
+        "/api/v1/delivery/pipelines/bifrost-ci-engine/runs",
+        "/api/v1/delivery/pipelines/bifrost-ci-frontend/runs",
+        "/api/v1/delivery/pipelines/bifrost-ci-infra/runs",
+        "/api/v1/delivery/pipelines/bifrost-ci-platform/runs",
+        "/api/v1/delivery/pipelines/bifrost-ci-python/runs",
+        "/api/v1/delivery/pipelines/bifrost-deliver-platform-prod/runs",
+        "/api/v1/delivery/pipelines/bifrost-deliver-platform/runs",
+        "/api/v1/delivery/pipelines/bifrost-deliver-prod/runs",
+        "/api/v1/delivery/pipelines/bifrost-deliver-research/runs",
+        "/api/v1/delivery/pipelines/bifrost-deliver-stg/runs",
+        "/api/v1/delivery/ready-queue",
+        "/api/v1/delivery/release-window"
+      ],
+      "summary": {
+        "main": "how many are queued, in CI, landing or releasing now, and the longest wait",
+        "say": "how many are at each stage, and which has been at it longest",
+        "state": "watch with anything queued, clear otherwise",
+        "exceptions": "none",
+        "reads": [],
+        "chart": "the counts by stage",
+        "size": "hero"
       }
     },
     {
@@ -4368,7 +4446,8 @@
         "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds"
       ],
       "summary": {
-        "main": "steps whose failed runs rose",
+        "goal": "Every CI pipeline meets its target, or where it has none, does no worse than before",
+        "main": "CI pipelines that meet their target, or with none do no worse than before",
         "say": "the one added most",
         "state": "watch with any",
         "exceptions": "the top three, each with the CI line's note on it or that it has not said why",
@@ -4402,7 +4481,7 @@
         "/api/v1/delivery/unreleased"
       ],
       "summary": {
-        "main": "places behind main, Trade PROD left out",
+        "main": "places behind main, Trade left out, and the longest wait",
         "say": "the one waiting longest",
         "state": "watch with any",
         "exceptions": "the three waiting longest, with the stretch they are stuck on",
@@ -5753,18 +5832,18 @@
     {
       "id": "ci",
       "name": "CI/CD",
+      "goal": "Every change reaches PROD fast and safely, and nothing gets stuck on the way",
       "answers": "How CI is doing, as a department manager reports: what reached PROD and how fast, the rhythm of deploys, what got worse and why, what is stuck, what waits on you, what merged",
       "url": "#brief?preset=ci",
       "owner": "ui",
       "line": "8-5-ci-brief",
       "group": "interface",
-      "blocks": [
-        "ci-conclusion",
-        "ci-issues",
-        "ci-stuck",
-        "ci-rhythm",
-        "ci-merges",
-        "ci-needs-owner"
+      "blocks": ["ci-conclusion", "ci-now", "ci-stuck", "ci-merges", "ci-needs-owner", "ci-issues", "ci-rhythm", "plan-conclusion", "ci-branches"],
+      "groups": [
+        { "title": "Now", "size": "XL", "kind": "now", "span": "live", "blocks": ["ci-now", "ci-stuck", "ci-merges", "ci-needs-owner"] },
+        { "title": "Health", "size": "XL", "kind": "health", "span": "7 days", "blocks": ["ci-issues", "ci-rhythm"] },
+        { "title": "Build", "size": "XL", "kind": "build", "span": "this round", "blocks": ["plan-conclusion"] },
+        { "title": "Debt", "size": "XL", "kind": "debt", "span": "should only fall", "blocks": ["ci-branches"] }
       ],
       "about_line": "3-4-verify-release-ci"
     },

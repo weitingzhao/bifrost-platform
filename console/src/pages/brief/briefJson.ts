@@ -6,7 +6,7 @@
 import type { Block, Cell } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import { blocksBesideCards, briefCards } from './briefCards'
-import type { CardSummary } from './cards/cardTypes'
+import { type CardSummary, notJudged } from './cards/cardTypes'
 
 export type BriefJsonCard = Pick<CardSummary, 'id' | 'name' | 'scope' | 'at' | 'main' | 'say' | 'state' | 'source' | 'href'> & {
   exceptions: { key: string; text: string; aside: string; href: string }[]
@@ -32,7 +32,7 @@ export type BriefJson = { head: string; preset?: string; line?: string; days: nu
 
 export function jsonCard(c: CardSummary): BriefJsonCard {
   return {
-    id: c.id, name: c.name, scope: c.scope, at: c.at, main: c.main, say: c.say, state: c.state, source: c.source, href: c.href,
+    id: c.id, name: c.name, scope: c.scope, at: c.at, main: c.main, say: c.say, state: notJudged(c) && c.state === 'clear' ? 'unmeasured' : c.state, source: c.source, href: c.href,
     exceptions: c.exceptions.map(e => ({ key: e.key, text: e.text, aside: e.aside, href: e.href })),
     ...(c.side?.length ? { side: c.side.map(s => (typeof s === 'string' ? s : s.text)) } : {}),
   }

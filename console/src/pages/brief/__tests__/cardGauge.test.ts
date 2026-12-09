@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { type CardSummary, cardText, gaugeMain, gradeOf, isGraded, movedBy, movedText, shareText } from '../cards/cardTypes'
+import { BLOCK_GOAL } from '../blockRegistry'
+import { jsonCard } from '../briefJson'
+import { type CardSummary, cardText, gaugeMain, gradeOf, isGraded, movedBy, movedText, notJudged, shareText } from '../cards/cardTypes'
 
 /*
  * 2026-12-09, the Owner: the numbers alone did not show whether a card's thing is healthy, how far it is, or which way it
@@ -28,5 +30,22 @@ describe('how well a card stands', () => {
     const gauge = { good: 14, of: 16, what: 'classes match', was: { good: 13, of: 16, since: '12-07' } }
     expect(gaugeMain(gauge)).toMatchObject({ value: '88%', tone: 'idle', grade: 'Fair' })
     expect(cardText({ id: 'x', name: 'Class checks', scope: 's', href: '#', say: 'w', state: 'watch', exceptions: [], chart: null, size: 'm', main: gaugeMain(gauge), gauge } as unknown as CardSummary)).toContain('88% · 14 / 16 classes match (+1: 13 → 14 since 12-07)')
+  })
+})
+
+// Origin: 12-09, sdk-audit: the Compute page's blocks with a goal and no reading read "clear".
+describe('a card with a goal and no number against it', () => {
+  const [id, goal] = [...BLOCK_GOAL][0]!
+  const card = (over: Partial<CardSummary> = {}) => ({ id, name: 'Room', scope: 's', href: '#', at: null, every: '', source: 'system', say: 'w', state: 'clear', exceptions: [], chart: null, size: 'm', main: { value: '1.2', unit: 'cores' }, ...over }) as CardSummary
+  it('says not measured and its goal, and clear nowhere', () => {
+    expect(cardText(card())).toContain(`not measured · goal: ${goal} · 1.2 cores`)
+    expect(cardText(card())).not.toContain('clear')
+    expect(jsonCard(card()).state).toBe('unmeasured')
+  })
+  it('control: a measured one, one with no goal, one still reading and a line\'s own words stay as they are', () => {
+    const measured = card({ gauge: { good: 1, of: 1, what: 'x', was: null } })
+    expect([measured, card({ id: 'no-such' }), card({ reading: ['nodes'] }), card({ source: 'line' })].map(notJudged)).toEqual([false, false, false, false])
+    expect([cardText(measured), jsonCard(measured).state]).toEqual([expect.stringContaining('clear'), 'clear'])
+    expect(cardText(card({ state: 'watch' }))).toContain('watch')
   })
 })

@@ -63,7 +63,10 @@ function rowOf(c: CardSummary, goal: string): GoalRow {
 /** The opening of a preset's page from its cards; null when the preset has no goal. */
 export function summaryGoal(presetId: string | null | undefined, cards: readonly CardSummary[], preset: RegisteredPreset | undefined = UI_PRESETS.find(p => p.id === presetId), goals: ReadonlyMap<string, string> = BLOCK_GOAL, countedIn: ReadonlySet<string> = COUNTED_IN): SummaryGoal | null {
   if (!preset?.goal) return null
-  const counted = cards.filter(c => !isConclusion(c.id))
+  // A moment and a round being built have no goal: in a preset of bands only Health and Debt count.
+  const kinds = (preset.groups ?? []).filter(g => g.kind)
+  const measured = new Set(kinds.filter(g => g.kind === 'health' || g.kind === 'debt').flatMap(g => g.blocks))
+  const counted = cards.filter(c => !isConclusion(c.id) && (!kinds.length || measured.has(c.id)))
   const withGoal = counted.filter(c => goals.has(c.id))
   const ready = withGoal.filter(c => !c.reading)
   return {

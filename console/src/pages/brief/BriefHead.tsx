@@ -4,7 +4,7 @@ import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveB
 import type { BriefHeadOf } from './useBriefHead'
 import type { SeatCard } from '@/api/seatCard'
 import type { CardSummary } from './cards/cardTypes'
-import { fracText, gradeOf, isGraded, shareText } from './cards/cardTypes'
+import { fracText, gradeOf, notJudged, isGraded, shareText } from './cards/cardTypes'
 import { agoText, leftText, useNow } from './ticker'
 import { Eye, FileText, House, LayoutGrid, NotebookPen, RotateCw, Square } from 'lucide-react'
 import { UI_BLOCKS } from './blockRegistry'
@@ -230,14 +230,14 @@ export function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; 
       <div ref={nav} className="brief-summary" data-testid="brief-summary" role="tablist" aria-label="Widgets on this page" {...(picked ? { 'data-picked': '' } : {})}>
         {cards.map(c => {
           // A line's own words are not a state: no tone, drawn dashed (ui-design m_01M97GNTKG).
-          const tone = c.source === 'line' ? undefined : c.gauge ? gradeOf(c.gauge).key : c.main.tone ?? (c.state === 'watch' ? 'you' : c.state === 'unmeasured' ? undefined : 'done')
+          const tone = c.source === 'line' || notJudged(c) ? undefined : c.gauge ? gradeOf(c.gauge).key : c.main.tone ?? (c.state === 'watch' ? 'you' : c.state === 'unmeasured' ? undefined : 'done')
           const on = picked === c.id
           const parts = tileParts(c)
           const total = parts.reduce((n, p) => n + p.value, 0)
           return (
             <button key={c.id} type="button" role="tab" aria-selected={on} className="brief-tile" {...(c.source === 'line' ? { 'data-line': '' } : {})} onClick={() => onPick?.(on ? null : c.id)} title={`${c.name}: ${c.say}${ASK_OF.get(c.id) ? `\nAsk: ${ASK_OF.get(c.id)!.join(' · ')}` : ''}`}>
               <span className="brief-tile-nm">{c.tab ?? c.name}</span>
-              <span className="brief-tile-main"><b data-tone={tone}>{c.gauge ? shareText(c.gauge) : c.main.value}</b>{c.gauge ? <span className="brief-tile-u">{fracText(c.gauge)}</span> : c.main.unit ? <span className="brief-tile-u">{c.main.unit.replace(/^of /, '/ ')}</span> : null}</span>
+              <span className="brief-tile-main"><b data-tone={tone}>{c.gauge ? shareText(c.gauge) : notJudged(c) ? '–' : c.main.value}</b>{c.gauge ? <span className="brief-tile-u">{fracText(c.gauge)}</span> : notJudged(c) ? <span className="brief-tile-u">not measured</span> : c.main.unit ? <span className="brief-tile-u">{c.main.unit.replace(/^of /, '/ ')}</span> : null}</span>
               {total ? (
                 <span className="brief-tile-bar" aria-hidden="true">{parts.map(p => <i key={p.label} data-s={p.key} style={{ flexGrow: p.value }} />)}</span>
               ) : null}

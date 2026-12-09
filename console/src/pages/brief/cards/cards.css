@@ -626,6 +626,8 @@
 .card[data-size=m][data-fit]:has(.card-gauge) .card-ex li a, .card[data-size=m][data-fit]:has(.card-gauge) .card-ex li em { grid-column: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card[data-size=m]:has(.card-gauge) .card-m-body { grid-template-columns: minmax(150px, 1fr) minmax(0, 1fr); }
 .card[data-size=m]:has(.card-gauge)[data-nochart] .card-m-body { grid-template-columns: minmax(0, 1fr); }
+/* A goal with no number against it: the words stand where the share would, quiet. */
+.card[data-size] .card-gauge[data-unjudged] .card-big { font-size: 20px; line-height: 1.2; font-weight: 500; letter-spacing: 0; color: var(--muted-foreground); }
 .card-gauge-line > .card-gauge-aside { display: block; color: var(--muted-foreground); }
 /* What falls short stands where the sentence was; the sentence is on the text face and the widget alone. */
 .card[data-size=m]:has(.card-gauge):has(.card-ex) .card-say { display: none; }

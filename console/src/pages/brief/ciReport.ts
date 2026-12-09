@@ -2,11 +2,11 @@ import { FULL_CI_DAILY } from './fullCiDailyBlock'
 import { RELEASE_HISTORY } from './releaseHistoryBlock'
 import { STG_SMOKE } from './stgSmokeBlock'
 import { defineBlocks, BLOCK_NAME } from './blockRegistry'
-import { type Block, type BriefSources, type Evaluation, type Read, NOT_MEASURED, plainReason } from './briefCells'
+import { type Block, type BriefSources, type Evaluation, type Read, type Reading, NOT_MEASURED, pct, plainReason, rowsOf, secondsText } from './briefCells'
 import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
-import { CARD_STATES, type CardChart, type CardException, type CardState, type CardSummary } from './cards/cardTypes'
-import { CI_LINE, type CiGlance, type FixedStep, type WorseStep, before, ciGlance, fixedSteps, span } from './ciGlance'
+import { CARD_STATES, type CardChart, type CardException, type CardGauge, type CardState, type CardSummary, gaugeMain } from './cards/cardTypes'
+import { CI_LINE, type CiGlance, type FixedStep, type WorseStep, before, ciGlance, fixedSteps, shortPipeline, span } from './ciGlance'
 import { BY_DAY_OF, CI_RELEASES_SOURCE, CI_REPORT_BLOCKS, CI_REPORT_READINGS, type CiReportBlockId, type ReleaseReads, ciMergesModel, ciReportBlock, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
@@ -70,9 +70,22 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
   if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now, interfaceLine(src.capabilities, CONCLUSION_SEAT))
   // Fixed needs the two-window read; unread or failed, the group is left out rather than shown empty.
   const two = src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null
-  if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev && two ? fixedSteps(ev, two, spec) : null)
+  if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev && two ? fixedSteps(ev, two, spec) : null, ev ? passing(ev, spec) : null)
   if (id === 'ci-stuck') return stuck(spec, src, now)
   return needsOwner(spec, src, now)
+}
+
+/** ci-issues' goal: a CI pipeline a standard sets a target on meets it (the reading says met); one with none passes at
+ *  least last window's share. Not measured now, or with nothing to judge it by, is not at it. */
+function passing(ev: Evaluation, spec: Pick<BriefSpec, 'days'>): { gauge: CardGauge; under: { name: string; text: string; target: string }[] } | null {
+  const all = rowsOf(ev, 'ci_success_ratio').filter(r => r.labels?.pipeline && r.labels.pipeline !== 'all')
+    .map(r => ({ r, met: r.standard ? r.met === true : r.delta != null && r.delta >= 0 }))
+  if (!all.length) return null
+  const bar = (r: Reading) => (r.target != null ? `target ${pct(r.target)}` : r.prev != null ? `${pct(r.prev)} ${before(spec.days)}` : `${before(spec.days)} not measured`)
+  return {
+    gauge: { good: all.filter(x => x.met).length, of: all.length, what: 'CI pipelines pass their target, or where they have none, no less than before', was: null },
+    under: all.filter(x => !x.met).map(({ r }) => ({ name: shortPipeline(r.labels!.pipeline), text: r.value == null ? 'too few runs' : pct(r.value), target: bar(r) })),
+  }
 }
 
 /** How many changes reached PROD and how fast; a target missed is the exception. */
@@ -120,6 +133,11 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
     const end = windowTo && Number.isFinite(Date.parse(windowTo)) ? Date.parse(windowTo) : ctDayStart(Date.parse(read.data.generated_at) || now)
     const m = ciRhythmModel({ ...read.data, generated_at: new Date(end).toISOString() }, spec.days, now, releases)
     const gaps = m.byDay.filter(d => d.prod === 0)
+    // The goal: each day, the main → PROD reading meets its standard's target; a day not measured is not at it.
+    const judged = m.days === BY_DAY_OF ? m.toProdByDay.find(x => x?.target != null) : undefined
+    const limit = judged?.target
+    const slow = judged ? m.byDay.flatMap((d, i) => { const x = m.toProdByDay[i]; return x?.met === false && x.value != null ? [{ d, v: x.value }] : [] }) : []
+    const gauge: CardGauge | null = limit != null ? { good: m.toProdByDay.filter(x => x?.met === true).length, of: m.byDay.length, what: `days with the main → PROD median within ${secondsText(limit)}`, was: null } : null
     // A label a bar: the day of the month; the month once, on the bar where it changes, else on the first (eight
     // "Nov 29" labels ran together at 390 px; "Nov 30" beside "Dec 1" still did, CI line m_01M97R10NJ).
     const month = (i: number) => m.byDay[i].label.split(' ')[0]
@@ -129,25 +147,44 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
     const before = m.total.before
     const num = (n: number | null) => (n == null ? NOT_MEASURED : count(n))
     return card(id, spec, now, {
-      main: { value: num(m.total.now.prod), unit: 'PROD releases', aside: `${num(m.total.now.stg)} STG` },
+      ...(gauge ? { main: gaugeMain(gauge), gauge } : { main: { value: num(m.total.now.prod), unit: 'PROD releases', aside: `${num(m.total.now.stg)} STG` } }),
       // One sentence: against the window before; the days with none are the exceptions (CI line m_01M97E4F point 3).
-      say: before && before.prod != null && before.stg != null ? `the window before: PROD ${count(before.prod)}, STG ${count(before.stg)}` : 'the window before: not measured',
-      state: m.total.now.prod == null ? 'unmeasured' : gaps.length ? 'watch' : 'clear', chart: m.days === BY_DAY_OF ? chart('prod') : null, ...(m.days === BY_DAY_OF ? { second: { name: 'STG', aside: `${num(m.total.now.stg)} releases`, chart: chart('stg'), legend: [] } } : {}),
-      exceptions: gaps.slice(-3).reverse().map(d => ({ key: 'idle', text: `${d.label}: no PROD release`, aside: `STG ${d.stg ?? '–'}`, href: '#brief?b=ci-rhythm' })),
+      say: `${gauge ? `PROD ${num(m.total.now.prod)} releases, STG ${num(m.total.now.stg)}; ` : ''}${before && before.prod != null && before.stg != null ? `the window before: PROD ${count(before.prod)}, STG ${count(before.stg)}` : 'the window before: not measured'}`,
+      state: m.total.now.prod == null ? 'unmeasured' : gaps.length || slow.length ? 'watch' : 'clear', chart: m.days === BY_DAY_OF ? chart('prod') : null, ...(m.days === BY_DAY_OF ? { second: { name: 'STG', aside: `${num(m.total.now.stg)} releases`, chart: chart('stg'), legend: [] } } : {}),
+      exceptions: [
+        ...slow.map(({ d, v }) => ({ key: 'idle' as const, text: `${d.label}: ${secondsText(v)} main → PROD`, aside: `target ${secondsText(limit!)}`, href: '#brief?b=ci-rhythm' })),
+        ...gaps.slice(-3).reverse().map(d => ({ key: 'idle' as const, text: `${d.label}: no PROD release`, aside: `STG ${d.stg ?? '–'}`, href: '#brief?b=ci-rhythm' })),
+      ].slice(0, MAX_EXCEPTIONS),
       href: '#brief?b=ci-rhythm',
     })
   }
   const m = ciMergesModel(read.data, now)
-  const oldest = m.commits.filter(c => c.on !== 'main').sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0]
   const graph = mergeGraph(m)
-  return card(id, spec, now, {
+  // The goal counts every repository the lineage reads: one with no branch commit older than the limit is at it.
+  const old = m.rows.filter(r => r.oldestOpenAt && m.to - Date.parse(r.oldestOpenAt) > OLD_BRANCH_MS).sort((a, b) => Date.parse(a.oldestOpenAt!) - Date.parse(b.oldestOpenAt!))
+  const of = (read.data.graph ?? []).length
+  const gauge: CardGauge | null = of ? { good: of - old.length, of, what: `repositories have no branch open over ${OLD_BRANCH_DAYS} days`, was: null } : null
+  if (id === 'ci-merges') return card(id, spec, now, {
     main: { value: count(m.total.merged), unit: m.total.merged === 1 ? 'commit merged to main' : 'commits merged to main', aside: 'last 24 h' },
-    say: `${count(m.total.open)} on open branches${m.total.oldestOpenAt ? `, the oldest ${spanText(m.to - Date.parse(m.total.oldestOpenAt))} old` : ''}`,
-    state: oldest ? 'watch' : 'clear', scope: 'CI · 24 h',
-    exceptions: oldest ? [{ key: 'waiting', text: `${oldest.repo.replace(/^bifrost-/, '')} · ${oldest.on}`, aside: `${spanText(m.to - Date.parse(oldest.at))} old · ${clip(oldest.subject, 60)}`, href: '#work?tab=lineage' }] : [],
-    href: '#work?tab=lineage', ...(graph ? { chart: graph } : {}), ...(m.total.merged === 0 && !oldest ? { zero: true } : {}),
+    say: `${count(m.total.open)} commits on open branches, not merged`,
+    state: 'clear', scope: 'CI · 24 h',
+    href: '#work?tab=lineage', ...(graph ? { chart: graph } : {}), ...(m.total.merged === 0 ? { zero: true } : {}),
+  })
+  return card(id, spec, now, {
+    ...(gauge ? { main: gaugeMain(gauge), gauge } : { main: { value: NOT_MEASURED, unit: '' } }),
+    say: `${count(old.length)} ${old.length === 1 ? 'repository has' : 'repositories have'} one${m.total.oldestOpenAt ? `, the oldest ${spanText(m.to - Date.parse(m.total.oldestOpenAt))} old` : ''}`,
+    state: old.length ? 'watch' : 'clear', scope: `${m.readDays} days read`,
+    ...(old.length ? { table: { columns: ['Branch', 'Open for'], layout: 'list' as const, rows: old.map(r => {
+      const c = m.commits.find(x => x.repo === r.repo && x.on !== 'main' && x.at === r.oldestOpenAt)
+      return { id: r.repo, cells: [{ text: `${r.repo.replace(/^bifrost-/, '')}${c ? ` · ${c.on}` : ''}`, title: c?.subject, wrap: true }, { text: spanText(m.to - Date.parse(r.oldestOpenAt!)) }] }
+    }) } } : {}),
+    href: '#work?tab=lineage',
   })
 }
+
+/** A branch commit open this long is work nobody merged or dropped. */
+const OLD_BRANCH_DAYS = 7
+const OLD_BRANCH_MS = OLD_BRANCH_DAYS * 86_400_000
 
 /** The merges' git graph rows at most (CI line m_01M97QKVJ4; 12, m_01M97R10NJ: 30 stretched the row's rhythm card at a
  *  third width); the rest are said as +N, the whole in Work → Lineage. */
@@ -188,7 +225,7 @@ export function noteOn(note: BriefSources['ciNote'], w: WorseStep): string | nul
 }
 
 /** The steps whose failed runs rose most, three at most, each with what the CI line said of it. */
-function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: BriefSources['ciNote'], now: number, fixed: FixedStep[] | null): Block {
+function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: BriefSources['ciNote'], now: number, fixed: FixedStep[] | null, goal: ReturnType<typeof passing>): Block {
   const src = 'evaluation reading ci_failures against the window before (a step\'s tests counted under it); why: the CI line\'s newest brief note'
   if (!g) {
     const c = card('ci-issues', spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: `readings not read: ${why ?? 'no answer'}`, state: 'unmeasured', href: page('worse') })
@@ -233,9 +270,10 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
   const top = g.worse.slice(0, 3)
   const noteLine = !note ? 'the CI line\'s note: not read yet' : 'missing' in note ? `the CI line's note: ${note.missing}` : anySaid ? `the CI line's note, ${DAY.format(new Date(note.at))}` : 'The CI line has not said why yet'
   const c = card('ci-issues', spec, now, {
-    main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step worse' : 'steps worse', aside: `than ${before(spec.days)}`, tone: worstOf(groups) },
+    ...(goal ? { main: gaugeMain(goal.gauge), gauge: goal.gauge } : { main: { value: count(g.worse.length), unit: g.worse.length === 1 ? 'step worse' : 'steps worse', aside: `than ${before(spec.days)}`, tone: worstOf(groups) } }),
+    exceptions: (goal?.under ?? []).slice(0, MAX_EXCEPTIONS).map(p => ({ key: 'todo' as const, text: `${p.name} ${p.text}`, aside: p.target, href: page('pipelines') })),
     say: top.length ? `most added: ${top[0].where} ${top[0].name} +${count(top[0].added)}` : `no step failed more than ${before(spec.days)}`,
-    state: top.length ? 'watch' : 'clear', href: page('worse'), lines: [noteLine],
+    state: top.length || goal?.under.length ? 'watch' : 'clear', href: page('worse'), lines: [noteLine],
     ...(top.length ? { size: 'hero' as const, ...boardChart(groups), table: { columns: anySaid ? ['Step', 'Why', 'Added'] : ['Step', 'Added'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
   })
   return blockOf('ci-issues', c, src, top.map(w => [{ text: `${w.where} · ${w.name}` }, { text: `+${w.added}` }]))
@@ -270,11 +308,14 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
     if (r.environment === '' || r.reason || !r.commits) continue
     for (const [repo, commit] of Object.entries(r.commits)) {
       if (!shipsRepo(r.deliverable, repo)) continue
+      const owner = r.deliverable.startsWith('trade-')
       const u = reach.data.unreleased[repo]
       if (!u?.ok || u.data.reason) continue
       const b = behindOf(commit, u.data)
-      if (!b || b.behind === 0) continue
-      places.push({ repo, deliverable: r.deliverable, env: r.environment, behind: `${b.behind}${b.atLeast ? '+' : ''}`, wait: b.oldest?.entered_main_at ? b.oldest.waiting_seconds : -1, owner: r.deliverable.startsWith('trade-') })
+      if (!b) continue
+      const wait = b.behind === 0 ? 0 : b.oldest?.entered_main_at ? b.oldest.waiting_seconds : -1
+      if (b.behind === 0) continue
+      places.push({ repo, deliverable: r.deliverable, env: r.environment, behind: `${b.behind}${b.atLeast ? '+' : ''}`, wait, owner })
     }
   }
   const stuckOnes = places.filter(p => !p.owner).sort((a, b) => b.wait - a.wait)
@@ -297,9 +338,10 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   // The number counts the stuck places only, so its colour is theirs: Trade's waiting on the Owner is not stuck.
   const any = places.length > 0
   const c = card('ci-stuck', spec, now, {
-    main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck', tone: worstOf(groups.filter(x => x.id !== 'owner')) },
-    say: `${stuckOnes.length ? `the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : 'every place but Trade\'s runs main'}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
+    main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck', tone: worstOf(groups.filter(x => x.id !== 'owner')), ...(stuckOnes[0] && stuckOnes[0].wait >= 0 ? { aside: `longest ${waitText(stuckOnes[0].wait)}` } : {}) },
+    say: `${stuckOnes.length ? `${stuckOnes.length} behind main, the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : 'every place but Trade\'s runs main'}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
     state: stuckOnes.length ? 'watch' : 'clear', href: '#brief?b=services-reach',
+    flow: [{ label: 'Stuck over a day', bad: true, rows: stuckOnes.filter(over).map(p => ({ id: `${p.deliverable}-${p.repo}`, text: `${p.repo.replace(/^bifrost-/, '')} → ${p.env.toUpperCase()}`, aside: waitText(p.wait), title: `${p.behind} behind main on ${p.deliverable}` })) }],
     ...(any ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Repository', 'Place', 'Behind'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
   })
   return blockOf('ci-stuck', c, sourceText, stuckOnes.map(p => [{ text: `${p.repo} on ${p.deliverable}` }, { text: `${p.behind} behind` }]))

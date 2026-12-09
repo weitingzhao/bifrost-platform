@@ -11,7 +11,7 @@ import { type Arrangement, arrangementOf, widgetsOf } from './arrangement'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
-import { UI_BLOCKS, UI_PRESETS, type WidgetFamily } from './blockRegistry'
+import { type BandKind, UI_BLOCKS, UI_PRESETS, type WidgetFamily } from './blockRegistry'
 import { OWED_DUES, OWED_SOURCES, type OwedDue, type OwedSource } from './owedBlocks'
 import { AUDIT_STATES, type AuditOrder, type AuditState } from './auditBlocks'
 import { CI_BLOCKS } from './ciBlocks'
@@ -38,7 +38,7 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['page', 'proposal', 'b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
+const KEYS = new Set(['page', 'proposal', 'b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'band', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
 export const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = isOwnCard
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
@@ -132,6 +132,8 @@ export type BriefSpec = {
   planFull: boolean
   /** One group of the items (group=idle): the items card lists only it, the full form only its section. */
   group: CardState | null
+  /** One band of a preset that draws bands (band=now); null: all. */
+  band?: BandKind | null
   /** One item's row in the items' full form (row=I25): the card's chip lands on it (design review 12-06 B3). */
   row: string | null
   /** The owed page's filters: one source (of=plan|debt|scan), and only overdue or due within a week (due=). */
@@ -275,7 +277,9 @@ export function parseBriefHash(hash: string): BriefSpec {
   const pipeline = named('pipeline')
   const domain = named('domain')
   const repo = named('repo')
-  const line = named('line')
+  // A preset about one line's work (about_line) that lists plan cards reads that line's plan unless the address names one.
+  const about = preset ? UI_PRESETS.find(x => x.id === preset) : undefined
+  const line = named('line') ?? (about?.about_line && about.blocks.some(isPlanCard) ? about.about_line : null)
   const scope = named('scope')
   const fromRaw = named('from')
   const from = fromRaw && UI_PRESETS.some(p => p.id === fromRaw) ? fromRaw : null
@@ -294,6 +298,9 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((CARD_STATES as readonly string[]).includes(gr)) group = gr as CardState
     else ignored++
   }
+  const bd = q.get('band')
+  const band = bd === 'now' || bd === 'health' || bd === 'build' || bd === 'debt' ? bd : null
+  if (bd && !band) ignored++
   const rw = q.get('row')
   let row: string | null = null
   if (rw != null && rw !== '') {
@@ -387,11 +394,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { ...(noSuch ? { noSuch } : {}), ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, ...(whole ? { whole } : {}), lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(page ? { page } : {}), ...(proposal ? { proposal } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, row, of, due, auditState, auditOrder, ignored }
+  return { ...(noSuch ? { noSuch } : {}), ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, ...(whole ? { whole } : {}), lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(page ? { page } : {}), ...(proposal ? { proposal } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, ...(band ? { band } : {}), row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; whole?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; proposal?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; whole?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; proposal?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; band?: BandKind | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
@@ -430,6 +437,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)
   if (spec.group) q.set('group', spec.group)
+  if (spec.band) q.set('band', spec.band)
   if (spec.row) q.set('row', spec.row)
   if (spec.of) q.set('of', spec.of)
   if (spec.due) q.set('due', spec.due)

@@ -7,6 +7,7 @@ import { buildBlocks } from '../briefModel'
 import { parseBriefHash } from '../briefSpec'
 import { briefText } from '../briefText'
 import { ciGlance } from '../ciGlance'
+import { summaryGoal } from '../summaryGoal'
 import { MERGE_GRAPH_ROWS, ctDayStart, noteOn, shipsRepo } from '../ciReport'
 
 // The CI report (preset=ci), task m_01M979QGHS in the shape the CI line sent on 12-06 (m_01M97D3T4H): the Owner asked
@@ -22,7 +23,7 @@ const ev: Evaluation = {
   previous_window: { from: '2026-11-22T06:00:00Z', to: '2026-11-29T06:00:00Z', days: 7 },
   readings: [
     r('ci_success_ratio', { pipeline: 'all' }, 0.944, 0.968, 'ratio', 5633),
-    r('ci_success_ratio', { pipeline: 'bifrost-ci-platform' }, 0.938, 0.957, 'ratio', 3623),
+    { ...r('ci_success_ratio', { pipeline: 'bifrost-ci-platform' }, 0.938, 0.957, 'ratio', 3623), standard: '3-4-verify-release-ci/S2', target: 0.95, better: 'higher', met: false, prev_met: true },
     r('ci_success_ratio', { pipeline: 'bifrost-ci-infra' }, 0.946, 0.988, 'ratio', 1654),
     r('ci_run_p50_seconds', { pipeline: 'all' }, 245, 195, 'seconds'),
     r('ci_queue_p50_seconds', { run_prefix: 'all' }, null, null, 'seconds', 0),
@@ -95,9 +96,9 @@ const spec = parseBriefHash('#brief?preset=ci')
 const cards = (s: BriefSources) => Object.fromEntries(buildBlocks(spec, s).filter(b => b.card).map(b => [b.id, b.card!]))
 
 describe('CI report (preset=ci)', () => {
-  it('opens six cards in the report\'s order', () => {
+  it('opens its cards a band after another', () => {
     // m_01M97MRVKZ: the conclusion's row, the two tables, then the three small cards.
-    expect(spec.cards).toEqual(['ci-conclusion', 'ci-issues', 'ci-stuck', 'ci-rhythm', 'ci-merges', 'ci-needs-owner'])
+    expect(spec.cards).toEqual(['ci-conclusion', 'ci-now', 'ci-stuck', 'ci-merges', 'ci-needs-owner', 'ci-issues', 'ci-rhythm', 'plan-conclusion', 'ci-branches'])
   })
 
   // 2026-12-07, CI line m_01M98NAWJX: the conclusion took the whole row as a hero and used its left half, and cards.css
@@ -106,7 +107,7 @@ describe('CI report (preset=ci)', () => {
   it('sizes the conclusion by its content and leaves placement to the shared size rules', () => {
     const cs = cards(src())
     expect(cs['ci-conclusion']).toMatchObject({ size: 'm', wide: true })
-    expect(Object.values(cs).every(c => c.fit)).toBe(true)
+    expect(Object.values(cs).filter(c => c.id.startsWith('ci-')).every(c => c.fit)).toBe(true)
     const css = readFileSync(new URL('../cards/cards.css', import.meta.url), 'utf8')
     expect(css).not.toMatch(/data-card[\^]?=["']?ci-/)
   })
@@ -146,7 +147,10 @@ describe('CI report (preset=ci)', () => {
     c.table!.rows.filter(r => !r.under).map(r => (r.group ? `[${r.group.mark ?? ''} ${r.group.text}]` : r.cells.map(x => x.text).join(' | ')))
   it('groups the steps that rose into worse and new, each with the CI line\'s note on it or that it has said nothing', () => {
     const c = cards(src())['ci-issues']
-    expect(c.main).toMatchObject({ value: '4', tone: 'doing' })
+    // BRIEF-SPEC 5q: the number is the goal's, the pipelines at the success target, against the window before.
+    // The platform's target is its own and comes with its reading (m_01M9EGX2Y): infra has none, so it is judged against the week before.
+    expect(c.gauge).toMatchObject({ good: 0, of: 2, was: null })
+    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['platform 93.8% | target 95.0%', 'infra 94.6% | 98.8% the week before'])
     expect(c.wide).toBeUndefined()
     // The note speaks of test-console and the infra check: the Why column carries its sentence there, blank elsewhere.
     expect(c.table?.columns).toEqual(['Step', 'Why', 'Added'])
@@ -189,7 +193,6 @@ describe('CI report (preset=ci)', () => {
       'infra · lint |  | −2 (under)',
     ])
     expect(c.table!.rows.at(-1)!.id).toBe('fixed-infra/lint')
-    expect(c.main.tone).toBe('doing')
     expect(c.legend?.map(p => `${p.key} ${p.label} ${p.value}`)).toEqual(['doing Worse 3', 'todo New 1', 'done Fixed 2'])
   })
 
@@ -201,8 +204,9 @@ describe('CI report (preset=ci)', () => {
     const trade = src().reach as Extract<BriefSources['reach'], { ok: true }>
     const withStg = { ...trade.data, released: { running: [...trade.data.released.running, { deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-api': 'a0' } }] } }
     const c = cards(src({ reach: { ok: true, data: withStg } }))['ci-stuck']
-    expect(c.main).toMatchObject({ value: '1', unit: 'place stuck', tone: 'doing' })
-    expect(c.say).toBe('the longest 2h · 2 wait on the Owner\'s Trade release, not stuck')
+    expect(c.main).toMatchObject({ value: '1', aside: 'longest 2h' })
+    expect(c.flow![0]!.rows).toEqual([])
+    expect(c.say).toBe('1 behind main, the longest 2h · 2 wait on the Owner\'s Trade release, not stuck')
     expect(rowsOf(c)).toEqual([
       '[waiting Waiting on the Owner\'s Trade release · 2]',
       'trade-api | trade-prod | 2 behind · 2h 30m',
@@ -219,8 +223,34 @@ describe('CI report (preset=ci)', () => {
   it('says none when nothing waits on the Owner, and counts the last day\'s merges with the oldest open branch', () => {
     const all = cards(src())
     expect(all['ci-needs-owner'].main.value).toBe('none')
-    expect(all['ci-merges'].main).toMatchObject({ value: '2', unit: 'commits merged to main' })
-    expect(all['ci-merges'].exceptions.map(e => e.text)).toEqual(['platform · feat-report'])
+    expect(all['ci-branches'].gauge).toMatchObject({ good: 1, of: 1 })
+    expect(all['ci-merges'].gauge).toBeUndefined()
+    expect(all['ci-merges'].main.value).toBe('2')
+    expect(all['ci-merges'].exceptions).toEqual([])
+  })
+
+  // 2026-12-09, BRIEF-SPEC 5q (owner_said ef4a30cd, 3938a775): the page opens with its goal, and every widget but the
+  // conclusion says how far it is; one not measured is not at its goal.
+  it('opens with the goal: every widget that can be judged has one, and an unmeasured one is not at it', () => {
+    const all = Object.values(cards(src()))
+    const g = summaryGoal('ci', all)!
+    // 2026-12-09 (owner_said aeb2ae4c): Now and Build have no goal; only Health and Debt count.
+    expect(g.noGoal).toEqual([])
+    expect(g.of).toBe(3)
+    // The fixture's per-day read has no main → PROD median: the rhythm is not measured.
+    expect(g.open.filter(x => x.state === 'unmeasured').map(x => x.id)).toEqual(['ci-rhythm'])
+    const gone = summaryGoal('ci', Object.values(cards(src({ evaluation: { ok: false, reason: 'HTTP 503' } }))))!
+    expect(gone.of).toBe(3)
+    expect(gone.open.filter(x => x.state === 'unmeasured').map(x => x.id).sort()).toEqual(['ci-issues', 'ci-rhythm'])
+  })
+
+  // The rhythm's goal, a day at a time: a day over the target, or with no median, is not at it (never counted as met).
+  it('counts the days the main → PROD median kept the target', () => {
+    const day = (i: number, value: number | null): Reading => ({ name: 'main_to_prod_p50_seconds', value, standard: 'S1', target: 1200, better: 'lower', met: value == null ? null : value <= 1200, window: { from: new Date(Date.parse(W.from) + i * 86_400_000).toISOString(), to: '' } })
+    const base = src()[sourceKey('ci-releases')] as { ok: true; data: Evaluation }
+    const c = cards(src({ [sourceKey('ci-releases')]: { ok: true, data: { readings: [...base.data.readings!, ...[900, 1200, null, 1201, 600, 600, 600].map((v, i) => day(i, v))] } } }))['ci-rhythm']
+    expect(c.gauge).toMatchObject({ good: 5, of: 7 })
+    expect(c.exceptions[0]).toMatchObject({ text: 'Dec 2: 20m 1s main → PROD', aside: 'target 20m' })
   })
 
   // CI line m_01M97QKVJ4: the merges card draws the last day as a git graph, a lane a repository and a sub-lane an open
@@ -238,10 +268,10 @@ describe('CI report (preset=ci)', () => {
     expect(big.more).toBe(34 - MERGE_GRAPH_ROWS)
   })
 
-  it('gives the text face the same six cards in the same order, the median with them', () => {
+  it('gives the text face the same cards in the same order, the median with them', () => {
     const text = briefText(spec, buildBlocks(spec, src()), 'Read now · this week')
-    const names = ['CI conclusion', 'CI issues', 'Stuck in delivery', 'Release rhythm', 'Merges in the last 24 hours', 'CI needs you']
-    const at = names.map(n => text.indexOf(`\n${n} [`))
+    const names = ['CI conclusion', 'CI right now', 'Stuck in delivery', 'Merged today', 'CI needs you', 'CI issues', 'Release rhythm', 'Old branches']
+    const at = names.map(n => text.search(new RegExp(`\\n *${n} \\[`)))
     expect(at.every(i => i > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(text).toContain('263 changes main → PROD')
