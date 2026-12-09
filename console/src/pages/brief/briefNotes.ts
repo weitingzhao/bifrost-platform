@@ -166,7 +166,7 @@ export async function readNotes(ids: readonly string[], list: ListGet, text: Tex
   }))
 }
 
-const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /** The line over a note: whose words and when (Chicago time). */
 export function noteByline(n: BriefNote): string {

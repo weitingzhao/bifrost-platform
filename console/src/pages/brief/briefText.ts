@@ -30,7 +30,7 @@ import { SDK_RULE_LIST } from './sdkRulesBlock'
  * the page and the tool decide the same reads and draw the same blocks, so both faces carry the same numbers.
  */
 
-const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 const needs = (blocks: readonly BlockId[], ...ids: BlockId[]) => ids.some(id => blocks.includes(id))
 

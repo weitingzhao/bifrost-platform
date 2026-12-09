@@ -81,7 +81,7 @@ export function behindOf(commit: string, u: Unreleased): { behind: number; atLea
   return null
 }
 
-const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 // Records that do not exist yet for the other kinds of "not reached".
 export const REACH_MISSING = {

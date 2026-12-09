@@ -51,7 +51,7 @@ export const OWNER_SAID_SOURCE = blockSource<OwnerSaidAnswer>({
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const HREF = '#brief?b=owner-said'
-const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const when = (iso: string) => CT_TIME.format(Date.parse(iso))
 /** The words on one line, cut; a message the collector cut says so. */
 const said = (m: SaidRow) => `${clip(m.text.replace(/\s+/g, ' ').trim(), 90)}${m.truncated ? ' …(cut)' : ''}`

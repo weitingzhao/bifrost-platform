@@ -51,7 +51,7 @@ export const LAW_MAINTENANCE_SOURCE = blockSource<LawMaintenanceAnswer>({
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const HREF = '#brief?b=law-maintenance'
-const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const when = (iso: string) => { const t = Date.parse(iso); return Number.isNaN(t) ? iso : CT_TIME.format(t) }
 /** A version due a check that has no verdict yet. */
 const unchecked = (v: UpkeepVersion) => v.mustCheck && !v.verdict

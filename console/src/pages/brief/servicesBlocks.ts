@@ -542,7 +542,7 @@ function usersBlock(c: Ctx): Block {
   return { ...base, rows: out, notes: ['Share counts MCP tool calls, not tokens or time.', 'By line: the services-lines block.'], ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
 }
 
-const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /** A session id as people can tell them apart: local_ and the first eight hex, or a harness id's first eight. */
 export function shortSession(id: string): string {
