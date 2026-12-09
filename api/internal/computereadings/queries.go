@@ -49,8 +49,10 @@ func Queries() []telemetry.QuerySpec {
 	// The database homes as a node set, and the CI guests running on them now.
 	databaseHomes := `max by (node) (label_replace(bifrost_node:home_info{home=~"database-.*"}` +
 		` * on (instance) group_left (nodename) node_uname_info, "node", "$1", "nodename", "(.*)"))`
+	// node!="": kube-state-metrics writes a pod's kube_pod_info once before it has a node and once after; with the
+	// first not yet stale the join fails with "duplicate series" (PROD 2026-12-09, right after a Prometheus restart).
 	guestsOnDatabaseHomes := `(kube_pod_status_phase{namespace="cicd",phase="Running"} == 1)` +
-		` * on (namespace, pod) group_left (node) kube_pod_info{namespace="cicd",created_by_kind="TaskRun"}` +
+		` * on (namespace, pod) group_left (node) kube_pod_info{namespace="cicd",created_by_kind="TaskRun",node!=""}` +
 		` * on (node) group_left () ` + databaseHomes
 	return []telemetry.QuerySpec{
 		{
