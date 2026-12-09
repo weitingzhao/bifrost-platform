@@ -86,9 +86,9 @@ func Queries() []telemetry.QuerySpec {
 			Title:  "Pods waiting for a node, average",
 			Unit:   "pods",
 			Target: "0",
-			Note:   "Work waiting at the scheduler. It does not see Agent sessions queueing on the Agent host or CI tasks run one after another on one node.",
+			Note:   "Work waiting at the scheduler; a pod already placed and pulling its image is not counted. It does not see Agent sessions queueing on the Agent host or CI tasks run one after another on one node.",
 			// 1h steps: at 5m (2026-11-21) and 15m (2026-11-22) the readings, all queried at once, ran past the 10s client timeout on PROD ("context deadline exceeded").
-			Build: fixed(`avg_over_time(sum(kube_pod_status_phase{phase="Pending"})[` + w + `:1h])`),
+			Build: fixed(`avg_over_time(sum(kube_pod_status_scheduled{condition="false"})[` + w + `:1h])`),
 		},
 		{
 			ID:     "compute_schedule_p99",
@@ -208,10 +208,10 @@ func Queries() []telemetry.QuerySpec {
 			ID:     "compute_nodes_without_home_now",
 			Title:  "Cluster nodes missing from the home register",
 			Unit:   "list",
-			Target: "only nodes powered off on purpose",
-			Note:   "Nodes Kubernetes knows that have no home reading: powered off, their node exporter gone, or never registered. The elastic GPU node stays here until it is woken.",
+			Target: "0",
+			Note:   "Nodes Kubernetes knows that have no home reading: down, their node exporter gone, or never registered. A cordoned node is left out: powering a node off through the platform cordons it first.",
 			Build: fixed(`max by (node) (kube_node_info) unless on (node) max by (node) (label_replace(bifrost_node:home_info` +
-				` * on (instance) group_left (nodename) node_uname_info, "node", "$1", "nodename", "(.*)"))`),
+				` * on (instance) group_left (nodename) node_uname_info, "node", "$1", "nodename", "(.*)")) unless on (node) (max by (node) (kube_node_spec_unschedulable) == 1)`),
 		},
 		// What each node's disks are and how they behave under the real load
 		// (ISSUE-70: placing a fast-disk job on a slow disk is the mistake to
@@ -249,7 +249,7 @@ func Queries() []telemetry.QuerySpec {
 			ID:     "compute_cpu_headroom_cores",
 			Title:  "CPU headroom per node, cores",
 			Unit:   "cores",
-			Target: "a signal, no target",
+			Target: ">= 1",
 			Note:   "Allocatable CPU minus the highest container use over the window, from the recording rule bifrost_node:container_cpu_used_cores (one point a minute). Peaks on different nodes need not coincide; this is not a budget.",
 			Build:  fixed(`max by (node) (kube_node_status_allocatable{resource="cpu"}) - max_over_time(bifrost_node:container_cpu_used_cores[` + w + `])`),
 		},
@@ -257,7 +257,7 @@ func Queries() []telemetry.QuerySpec {
 			ID:     "compute_memory_headroom_gib",
 			Title:  "Memory headroom per node, GiB",
 			Unit:   "GiB",
-			Target: "a signal, no target",
+			Target: ">= 2",
 			Note:   "Allocatable memory minus the highest container working set over the window, from the recording rule bifrost_node:container_memory_working_set_bytes.",
 			Build:  fixed(`(max by (node) (kube_node_status_allocatable{resource="memory"}) - max_over_time(bifrost_node:container_memory_working_set_bytes[` + w + `])) / 2^30`),
 		},
@@ -265,8 +265,8 @@ func Queries() []telemetry.QuerySpec {
 			ID:     "compute_root_disk_used_now",
 			Title:  "Root disk in use per cluster node, now",
 			Unit:   "ratio",
-			Target: "a signal, no target",
-			Note:   "Current share of / unavailable to applications (1 - available bytes / total bytes). Read with the growth row to spot nodes running out of root-disk space.",
+			Target: "<= 0.8",
+			Note:   "Current share of / unavailable to applications (1 - available bytes / total bytes). The kubelet starts deleting images at 0.85. Read with the growth row to spot nodes running out of root-disk space.",
 			Build:  fixed(perHost(`1 - node_filesystem_avail_bytes{mountpoint="/",pod!=""} / node_filesystem_size_bytes{mountpoint="/",pod!=""}`)),
 		},
 		{
@@ -301,7 +301,7 @@ func Queries() []telemetry.QuerySpec {
 			ID:     "compute_gpu_utilization_avg",
 			Title:  "4090 GPU busy while on, average",
 			Unit:   "ratio",
-			Target: "high while on",
+			Target: ">= 0.5",
 			Note:   "Share of time the GPU computed, averaged over the samples while it was on. Low means it is kept on waiting for work.",
 			Build:  fixed(`max(avg_over_time(bifrost_gpu_utilization_percent[` + w + `])) / 100`),
 		},
