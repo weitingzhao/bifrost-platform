@@ -121,3 +121,29 @@ func TestDailyRunRetriesAStartThatFailed(t *testing.T) {
 		t.Fatalf("%v %v", err, m.starts)
 	}
 }
+
+// 2026-12-09 PROD: the walk for the introducing commit stopped at walkLimit, so
+// the commit it named moved with main and each morning blamed another author.
+// The regression already open on the task keeps its commit.
+// Positive control: without the open regression's commit the second day names
+// another commit and the Introduced check fails.
+func TestDailyRunKeepsTheCommitWhenTheWalkRunsOut(t *testing.T) {
+	ctx := context.Background()
+	chicago, _ := time.LoadLocation("America/Chicago")
+	m := &fakeMain{head: walkLimit + 50, keyFrom: 1, verdict: evidence.EvidenceRed, now: time.Date(2026, 11, 19, 5, 0, 0, 0, chicago)}
+	d := m.daily(t)
+	if err := d.Pass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	first := openDaily(t, d)
+	if len(first) != 1 {
+		t.Fatalf("open = %+v", first)
+	}
+	m.now, m.head = m.now.Add(24*time.Hour), m.head+20
+	if err := d.Pass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if open := openDaily(t, d); len(open) != 1 || open[0].Introduced != first[0].Introduced {
+		t.Fatalf("the second day: %+v, the first: %+v", open, first)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -15,10 +16,11 @@ import (
 
 // The daily unit run (2026-11-18, the coordinator, after the one-off run that
 // caught an undeclared input): once a day, in the quiet hour, the units of
-// main's head that have no verdict run. It is information and blocks nothing.
+// main's head that have no verdict, or a red one, run. It is information and blocks nothing.
 // A task that fails on main is a known regression, introduced by the commit
 // that gave the task its present inputs, so the existing wake reaches whoever
-// made it. The ledger's regressions with dailyPrefix are what a week's
+// made it; when that commit is further back than walkLimit the regression
+// already open on the task keeps its commit. The ledger's regressions with dailyPrefix are what a week's
 // review counts.
 
 const (
@@ -38,7 +40,7 @@ type Daily struct {
 	DB          eventlog.DB
 	Head        func(ctx context.Context, repo string) (string, error)
 	FirstParent func(ctx context.Context, repo, commit string) (string, error)
-	// Start has the commit's units without a verdict run.
+	// Start has the commit's units without a verdict, and its red ones, run.
 	Start func(ctx context.Context, repo, commit string) error
 	// Tasks is the commit's plan.
 	Tasks func(ctx context.Context, repo, commit string) ([]DailyTask, error)
@@ -107,18 +109,27 @@ func (d *Daily) Pass(ctx context.Context) error {
 // report records one regression per introducing commit and closes the daily
 // ones whose commit no longer has a failing task.
 func (d *Daily) report(ctx context.Context, failed []DailyTask) error {
-	byCommit := map[string][]string{}
-	plans := map[string]map[string]string{}
-	for _, t := range failed {
-		introduced, err := d.introducedBy(ctx, t, plans)
-		if err != nil {
-			return err
-		}
-		byCommit[introduced] = append(byCommit[introduced], t.name())
-	}
 	open, err := regressions.List(ctx, d.DB, watchedRepo, true)
 	if err != nil {
 		return err
+	}
+	byCommit := map[string][]string{}
+	plans := map[string]map[string]string{}
+	for _, t := range failed {
+		introduced, found, err := d.introducedBy(ctx, t, plans)
+		if err != nil {
+			return err
+		}
+		if !found {
+			// The commit the walk stopped at moves with main every day.
+			for _, g := range open {
+				if namesTask(g.Impact, t) {
+					introduced = g.Introduced
+					break
+				}
+			}
+		}
+		byCommit[introduced] = append(byCommit[introduced], t.name())
 	}
 	known := map[string]bool{}
 	for _, g := range open {
@@ -144,16 +155,17 @@ func (d *Daily) report(ctx context.Context, failed []DailyTask) error {
 }
 
 // introducedBy walks main back from the run's commit to the oldest commit of
-// the unbroken run in which the task has these same inputs.
-func (d *Daily) introducedBy(ctx context.Context, t DailyTask, plans map[string]map[string]string) (string, error) {
+// the unbroken run in which the task has these same inputs; found is false when
+// the walk ran out at walkLimit: the run begins at that commit or earlier.
+func (d *Daily) introducedBy(ctx context.Context, t DailyTask, plans map[string]map[string]string) (introduced string, found bool, err error) {
 	commit := d.commit
 	for read := 1; read < walkLimit; read++ {
 		parent, err := d.FirstParent(ctx, watchedRepo, commit)
 		if err != nil {
-			return "", fmt.Errorf("the parent of %s: %w", commit, err)
+			return "", false, fmt.Errorf("the parent of %s: %w", commit, err)
 		}
 		if parent == "" {
-			return commit, nil
+			return commit, true, nil
 		}
 		keys, ok := plans[parent]
 		if !ok {
@@ -161,7 +173,7 @@ func (d *Daily) introducedBy(ctx context.Context, t DailyTask, plans map[string]
 			if err != nil {
 				// A commit whose plan cannot be built has no inputs to compare.
 				slog.Warn("units: daily run: a plan could not be read", "commit", parent, "error", err)
-				return commit, nil
+				return commit, true, nil
 			}
 			keys = map[string]string{}
 			for _, p := range tasks {
@@ -170,11 +182,20 @@ func (d *Daily) introducedBy(ctx context.Context, t DailyTask, plans map[string]
 			plans[parent] = keys
 		}
 		if keys[t.name()] != t.Key {
-			return commit, nil
+			return commit, true, nil
 		}
 		commit = parent
 	}
-	return commit, nil
+	return commit, false, nil
+}
+
+// namesTask says whether a daily regression's impact names the task.
+func namesTask(impact string, t DailyTask) bool {
+	if !strings.HasPrefix(impact, dailyPrefix) {
+		return false
+	}
+	_, names, _ := strings.Cut(impact, " failing on main: ")
+	return slices.Contains(strings.Split(names, ", "), t.name())
 }
 
 func dailyImpact(names []string) string {

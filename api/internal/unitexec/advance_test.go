@@ -290,6 +290,13 @@ func TestUnitsRedLostAndCapacity(t *testing.T) {
 	if again, err := Advance(ctx, pool, trees, cl, cfg, "r", red, "branch"); err != nil || len(again.Created)+len(again.Retried) != 0 {
 		t.Fatalf("red content was run again: %+v %v", again, err)
 	}
+	// 2026-12-09 PROD: a package red once by chance on 12-08 stayed red, and the
+	// daily run reported it again each morning. The daily run asks for the red too.
+	rerun := cfg
+	rerun.RerunRed = true
+	if again, err := Advance(ctx, pool, trees, &fakeUnitCluster{runs: map[string]*TaskRun{}}, rerun, "r", red, "nightly"); err != nil || len(again.Created) != 1 {
+		t.Fatalf("RerunRed did not run the red task: %+v %v", again, err)
+	}
 
 	// Lost twice: nothing more is started, and it is said.
 	lost := &fakeUnitCluster{runs: map[string]*TaskRun{}}

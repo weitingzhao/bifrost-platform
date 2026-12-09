@@ -38,6 +38,7 @@ func DailySource(deps DailyDeps) func(context.Context) error {
 			if err != nil {
 				return err
 			}
+			cfg.RerunRed = true
 			_, err = unitexec.Advance(ctx, deps.DB(), deps.Trees(), deps.Cluster(), cfg, repo, commit, "nightly")
 			return err
 		},

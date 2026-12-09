@@ -58,6 +58,9 @@ type Config struct {
 	MaxRunning   int
 	GiteaBase    string
 	Namespace    string
+	// RerunRed runs the tasks whose verdict is red too. A red task is not run
+	// again otherwise: a failure that was chance stays red until its inputs change.
+	RerunRed bool
 }
 
 func ConfigFromEnv(namespace string) Config {
@@ -134,7 +137,7 @@ func Advance(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, c
 		return out, err
 	}
 	out.Plan, out.Tasks = PlanID(plan), len(plan.Units)
-	// The tasks the ledger has no verdict on, with their first job number
+	// The tasks the ledger has no verdict on (with RerunRed the red ones too), with their first job number
 	// and number of parts; asked before the cluster is, outside the lock.
 	type pending struct {
 		u            unitplan.PlannedTask
@@ -153,7 +156,8 @@ func Advance(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, c
 		if err != nil {
 			return out, err
 		}
-		if evidence.EvidenceVerdict(rows) != evidence.EvidenceNone {
+		verdict := evidence.EvidenceVerdict(rows)
+		if verdict == evidence.EvidenceGreen || verdict == evidence.EvidenceRed && !cfg.RerunRed {
 			continue
 		}
 		toRun = append(toRun, pending{u: u, first: first, parts: parts})
