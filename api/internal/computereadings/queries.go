@@ -59,7 +59,9 @@ func Queries() []telemetry.QuerySpec {
 			Unit:   "ratio",
 			Target: "a signal, no target",
 			Note:   "Share of the cluster's CPU threads busy, median. With the next two rows this is the signal for \"is compute getting tight\": it is not a goal to raise.",
-			Build:  fixed(`quantile_over_time(0.5, ` + clusterBusy + `[` + w + `:5m]) / ` + clusterThreads),
+			// 15m steps: at 5m this ran past the 10s client timeout on PROD beside the other 7-day readings
+			// (2026-12-09); the p95 over the same 7 days read 38.2 cores at 5m and 38.5 at 15m.
+			Build: fixed(`quantile_over_time(0.5, ` + clusterBusy + `[` + w + `:15m]) / ` + clusterThreads),
 		},
 		{
 			ID:     "compute_cluster_cpu_used_p95",
@@ -67,7 +69,7 @@ func Queries() []telemetry.QuerySpec {
 			Unit:   "ratio",
 			Target: "a signal, no target",
 			Note:   "Same share at the 95th percentile: how full the cluster gets when it is busy.",
-			Build:  fixed(`quantile_over_time(0.95, ` + clusterBusy + `[` + w + `:5m]) / ` + clusterThreads),
+			Build:  fixed(`quantile_over_time(0.95, ` + clusterBusy + `[` + w + `:15m]) / ` + clusterThreads),
 		},
 		{
 			ID:     "compute_node_cpu_used_avg",
