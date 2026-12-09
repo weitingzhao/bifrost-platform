@@ -1,8 +1,6 @@
 {
   "about": "The SDK's book (BRIEF-SPEC 5m): every check the SDK page counts, defined here and nowhere else. scripts/ui-blocks/scan.py sends a record for each scan named here (test_scan_book.py holds it to this file) and the Console builds the layer cards, Rules and guards and the SDK card from it (sdkBook.ts). A check sits in one cell, a layer and a question; the SDK card is the sum of the cells, a layer card the sum of its row, Rules and guards the Standard column. Every number is a check's own reading: the value the places off, the of label the places checked. A check from the map (from: map) reads a row of the map's structure standard (GET /api/v1/catalog/capabilities, standard) the same way.",
   "unit": "A place is one thing checked against one check: a file against a rule, a block against a clause, a route against whether a block reads it. Two checks on one thing are two places (a GET route is checked for a block that reads it and for a tool that calls it); one defect is never counted by two checks: a check that would is outside the book, with why.",
-  "counts_from": "2026-12-09",
-  "counts_from_why": "The first day every check counted as it does now: before it, several probes counted places that were no gap, so an earlier day is another count, not a worse one.",
   "layers": [
     { "id": "sources", "block": "sdk-layer-sources", "name": "Sources", "asks": "Is what happens in the system seen?", "has": "event types" },
     { "id": "reads", "block": "sdk-layer-reads", "name": "Reads", "asks": "Is what the platform opens read by a block?", "has": "GET routes, reading names" },

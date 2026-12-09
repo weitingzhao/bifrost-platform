@@ -798,33 +798,3 @@ a.brief-kind-up:hover { text-decoration: underline; }
 .lobby-new { border-style: dashed; }
 .lobby-new-row { display: flex; gap: 6px; margin-top: auto; }
 .lobby-new-row input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; border: 1px solid var(--table-rule); background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; }
-
-/* A summary's opening (BRIEF-SPEC 5q): four cells, then a row per widget short of its goal. */
-.summary-goal { container: summary-goal / inline-size; display: grid; gap: 12px; padding: 16px 18px; margin: 0 0 12px; background: var(--card); border: 1px solid var(--card-border, transparent); border-radius: var(--card-radius, 18px); font-variant-numeric: tabular-nums; }
-.summary-goal-top { margin: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 18px; }
-.summary-goal-top > div { min-width: 0; padding-left: 18px; border-left: 1px solid var(--table-rule); }
-.summary-goal-top > div:first-child { padding-left: 0; border-left: 0; }
-.summary-goal-top dt { font-size: 12px; color: var(--muted-foreground); margin-bottom: 4px; }
-.summary-goal-top dd { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }
-.summary-goal-top dd.summary-goal-n { font-size: 30px; line-height: 1.1; }
-.summary-goal-top dd.summary-goal-note { font-size: 12px; font-weight: 400; color: var(--muted-foreground); margin-top: 2px; }
-.summary-goal-top dd[data-none] { color: var(--muted-foreground); }
-.summary-goal [data-tone=done] { color: var(--state-done); } .summary-goal [data-tone=idle] { color: var(--state-idle); } .summary-goal [data-tone=you] { color: var(--state-you); }
-.summary-goal-rows { width: 100%; border-collapse: collapse; font-size: 13px; }
-.summary-goal-rows th, .summary-goal-rows td { text-align: left; padding: 5px 12px 5px 0; border-top: 1px solid var(--table-rule); vertical-align: baseline; font-weight: 400; }
-.summary-goal-rows thead th { border-top: 0; font-size: 12px; color: var(--muted-foreground); }
-.summary-goal-rows tbody th { font-weight: 600; white-space: nowrap; } .summary-goal-rows a { color: inherit; text-decoration: none; } .summary-goal-rows a:hover { text-decoration: underline; }
-.summary-goal-now { font-weight: 650; white-space: nowrap; } .summary-goal-gap { white-space: nowrap; }
-.summary-goal-moved { color: var(--muted-foreground); } .summary-goal-moved[data-dir=up] { color: var(--state-done); } .summary-goal-moved[data-dir=down] { color: var(--state-you); }
-.summary-goal-tail { margin: 0; font-size: 12px; color: var(--muted-foreground); } .summary-goal-tail b { font-weight: 600; color: var(--foreground); margin-right: 6px; } .summary-goal-tail a { color: inherit; }
-@container summary-goal (max-width: 640px) {
-  .summary-goal-top { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
-  .summary-goal-top dd { font-size: 15px; } .summary-goal-top dd.summary-goal-n { font-size: 22px; }
-  .summary-goal-top > div { padding-left: 0; border-left: 0; }
-  .summary-goal-top > div:first-child { grid-column: 1 / -1; }
-  .summary-goal-rows thead { display: none; }
-  .summary-goal-rows tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 10px; border-top: 1px solid var(--table-rule); padding: 6px 0; }
-  .summary-goal-rows th, .summary-goal-rows td { border-top: 0; padding: 0; }
-  .summary-goal-goal { grid-column: 1 / -1; grid-row: 2; color: var(--muted-foreground); font-size: 12px; }
-  .summary-goal-moved { display: none; }
-}

@@ -49,16 +49,16 @@ describe('the SDK frame: five layers, three questions', () => {
     const src = sources([...local(), ...calls], { ...lists, ...map })
     const sdk = sdkLayerBlock('sdk-conclusion', spec, src, now).card!
     const layers = GRID.map(l => sdkLayerBlock(l.id, spec, src, now).card!)
-    const sum = layers.map(c => [c.gauge!.good, c.gauge!.of]).reduce((a, b) => [a[0]! + b[0]!, a[1]! + b[1]!])
+    const sum = layers.map(c => counts(c.main.aside!)).reduce((a, b) => [a[0]! + b[0]!, a[1]! + b[1]!])
     expect(counts(sdk.main.aside!)).toEqual(sum)
     // Every place of the book, once: block_lacks and asks_guessed are outside it (their blocks are block_standard's).
     const book = [...Object.entries(LOCAL), ...Object.entries(MAP)].filter(([k]) => !['block_lacks', 'block_asks_guessed'].includes(k))
     const of = book.reduce((n, [, v]) => n + v[1], 0), off = book.reduce((n, [, v]) => n + v[0], 0)
     expect(sum).toEqual([of - off, of])
-    expect([sdk.main.value, sdk.main.aside]).toEqual([String(off), expect.stringContaining(`(${Math.round(((of - off) / of) * 1000) / 10}%)`)])
+    expect(sdk.main.value).toBe(`${Math.round(((of - off) / of) * 1000) / 10}%`)
     // Each layer card is its Connected and its Standard; the columns add up to the SDK card too.
     for (const c of layers) {
-      const { good: k, of: o } = c.gauge!, cs = part(c.main.aside!, 'Connected'), ss = part(c.main.aside!, 'Standard')
+      const [k, o] = counts(c.main.aside!), cs = part(c.main.aside!, 'Connected'), ss = part(c.main.aside!, 'Standard')
       expect([cs[0]! + ss[0]!, cs[1]! + ss[1]!]).toEqual([k, o])
     }
     const conn = part(sdk.main.aside!, 'Connected'), std = part(sdk.main.aside!, 'Standard')
@@ -89,7 +89,7 @@ describe('the SDK frame: five layers, three questions', () => {
   it('adds nothing up while the counts have no total, and says which come from the old scan', () => {
     const old = (name: string, value: number) => ({ ...scan(name, value), labels: { rule: '1' } })
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([old('api_direct', 395), old('api_imports', 272), scan('layer_unset', 53), ...calls], lists), now).card!
-    expect(card.main).toMatchObject({ value: '–', unit: 'places off the design' })
+    expect(card.main).toMatchObject({ value: '–', unit: 'keep the design' })
     expect(card.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 3 sent no total · 20 not measured (unknown to the platform)')
     expect(card.chart).toBeNull()
     expect(card.table!.rows.slice(0, 3).map(r => r.cells[1]!.text)).toEqual(['395 places · old scan, no total', '272 places · old scan, no total', '53 · no total sent'])
@@ -98,7 +98,7 @@ describe('the SDK frame: five layers, three questions', () => {
   it('before the first scan the gap is not measured, never 0, and says when it reads first', () => {
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!
-    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'places off the design', aside: 'no check with its total yet: the next daily scan sends each total · 23 not measured (due Dec 9)' } })
+    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'no check with its total yet: the next daily scan sends each total · 23 not measured (due Dec 9)' } })
     expect(card.chart).toBeNull()
     expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['23 checks not measured', 'due Dec 9']])
     expect(card.exceptions).toEqual([])
@@ -132,7 +132,7 @@ describe('the SDK frame: five layers, three questions', () => {
     // The card leads with the gaps measured, and says what is not measured and how many probes are shown right; the two
     // widget probes are blind to widgets drawn another way, so not right.
     // The card is the layer's row of the book: its Connected and its Standard checks that sent a total.
-    expect(b.card).toMatchObject({ state: 'watch', gauge: { good: 178, of: 344 }, main: { value: '51.7%', grade: 'Poor', unit: 'keep the design', aside: 'Connected 99 of 242 · Standard 79 of 102 · 5 not in the sum' } })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '51.7%', unit: 'keep the design', aside: '178 of 344 · Connected 99 of 242 · Standard 79 of 102 · 5 not in the sum' } })
   })
 
   it('a layer nothing measures says so in its section, and a failed read says why', () => {
