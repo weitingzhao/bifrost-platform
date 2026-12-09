@@ -19,7 +19,7 @@ import (
 
 // From clusterops.
 var ClusterOpsNew = clusterops.New
-var ClusterOpsStartFailedBackupSweep = clusterops.StartFailedBackupSweep
+var ClusterOpsStartUpkeep = clusterops.StartUpkeep
 
 // From computenodes.
 var NodesNew = computenodes.New

@@ -383,13 +383,15 @@ func sweepExpiredFailedBackupCRs(ctx context.Context, c *cluster.Service, now ti
 	return resp, nil
 }
 
-// StartFailedBackupSweep runs the 30-day cleanup once a day when
+// StartUpkeep runs the 30-day cleanup once a day and keeps the database
+// primary's node label right (postgres_role_label.go) when
 // PLATFORM_BACKUP_CR_SWEEP=1 (PROD platform-workers). Other processes,
-// including STG, leave Backup CRs alone.
-func StartFailedBackupSweep(ctx context.Context, c *cluster.Service) {
+// including STG, leave Backup CRs and node labels alone.
+func StartUpkeep(ctx context.Context, c *cluster.Service) {
 	if strings.TrimSpace(os.Getenv("PLATFORM_BACKUP_CR_SWEEP")) != "1" {
 		return
 	}
+	startPostgresRoleSync(ctx, c)
 	safego.Go("cluster.failedBackupSweep", func() {
 		ticker := time.NewTicker(24 * time.Hour)
 		defer ticker.Stop()

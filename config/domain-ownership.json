@@ -1068,7 +1068,7 @@
         "go_surface": [
           {"name": "api/internal/computenodes.PowerOffTarget", "users": ["api/internal/approvals"], "why": "the approvals inline shutdown asks which node is powered on and off on demand"},
           {"name": "api/internal/compute/assembly.ClusterOpsNew", "users": ["api/internal/server"], "why": "compute's entrance: the cluster write layer (node, workload, namespace and CNPG actions) and its failed-backup sweep server wires"},
-          {"name": "api/internal/compute/assembly.ClusterOpsStartFailedBackupSweep", "users": ["api/internal/server"], "why": "compute's entrance: the cluster write layer (node, workload, namespace and CNPG actions) and its failed-backup sweep server wires"},
+          {"name": "api/internal/compute/assembly.ClusterOpsStartUpkeep", "users": ["api/internal/server"], "why": "compute's entrance: the cluster write layer (node, workload, namespace and CNPG actions) and its upkeep loops server wires"},
           {"name": "api/internal/compute/assembly.DevSessionHandler", "users": ["api/internal/server"], "why": "compute's entrance: the dev-session routes and MCP tools server mounts"},
           {"name": "api/internal/compute/assembly.DevSessionNewHandler", "users": ["api/internal/server"], "why": "compute's entrance: the dev-session routes and MCP tools server mounts"},
           {"name": "api/internal/compute/assembly.DevSessionNewService", "users": ["api/internal/server"], "why": "compute's entrance: the dev-session routes and MCP tools server mounts"},

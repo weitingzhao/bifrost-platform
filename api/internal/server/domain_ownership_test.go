@@ -57,9 +57,10 @@ func TestServerBindsThePoolEvaluator(t *testing.T) {
 	if !strings.Contains(string(src), "cluster.BindClusterOps(computeassembly.ClusterOpsNew().ClusterPort())") {
 		t.Fatal("bindClusterReadings does not bind clusterops to the cluster package")
 	}
-	// The failed-backup sweep left with it; the workers process starts it.
-	if !strings.Contains(string(root), "computeassembly.ClusterOpsStartFailedBackupSweep(context.Background(), clusterH.Service())") {
-		t.Fatal("New does not start clusterops' failed-backup sweep in the workers process")
+	// The failed-backup sweep left with it, and the primary's node label joined
+	// it (2026-12-09); the workers process starts both.
+	if !strings.Contains(string(root), "computeassembly.ClusterOpsStartUpkeep(context.Background(), clusterH.Service())") {
+		t.Fatal("New does not start clusterops' upkeep loops in the workers process")
 	}
 }
 

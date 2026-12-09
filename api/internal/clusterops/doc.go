@@ -33,5 +33,7 @@
 //   - RepairPostgresWalStore never deletes a Backup; the sweep deletes only
 //     bifrost-postgres Backups failed more than 30 days ago, and runs daily
 //     in the workers role when PLATFORM_BACKUP_CR_SWEEP=1
-//     (StartFailedBackupSweep).
+//     (StartUpkeep).
+//   - In the same role it keeps bifrost.io/postgres-role on the node of CNPG's
+//     current primary, and changes nothing while CNPG is switching.
 package clusterops
