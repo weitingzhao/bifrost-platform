@@ -118,7 +118,7 @@ function cardTable(ds: Drift[]): CardTable {
 function block(id: SdkRulesId, src: BriefSources, now: number): Block {
   const title = NAME.get(id) ?? id
   const count = (h: Held) => SDK_RULE_LIST.filter(r => r.held === h).length
-  const base = { id, name: title, scope: 'every rule of the SDK standard', every: '60 s', href: HREF, source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString(), chart: null }
+  const base = { id, name: title, scope: 'every rule of the SDK standard', every: '60 s', href: HREF, source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString(), chart: null, family: 'L' as const }
   const read = driftsOf(src, now)
   if (!read.ok) {
     return { id, title, columns: COLUMNS, rows: SDK_RULE_LIST.map(r => [{ text: r.rule }, { text: HELD_WORD[r.held] }, { text: r.reading ?? r.guard }, muted('–')]), source: SOURCE, notes: NOTES,

@@ -2278,7 +2278,7 @@
       "id": "widget-inventory",
       "product": "brief",
       "kind": "block",
-      "families": ["S", "XL"],
+      "families": ["S", "L", "XL"],
       "name": "Widgets",
       "own_card": true,
       "answers": "How many widgets the Console draws, how many report to the block registry and keep the widget standard, what each line's blocks miss of it, and how many sections are drawn outside the registry where no standard reaches",
@@ -3974,7 +3974,7 @@
       "id": "sdk-rules",
       "product": "brief",
       "kind": "block",
-      "families": ["S", "XL"],
+      "families": ["S", "L", "XL"],
       "name": "Rules and guards",
       "own_card": true,
       "answers": "The Standard question of the SDK: which rules the frame holds, which a daily scan measures and how far they drift, and which nothing checks yet, each rule under its layer",
@@ -4053,8 +4053,7 @@
       "plain": "S",
       "groups": [
         { "title": "Coverage: what the SDK sees of the system", "size": "XL", "blocks": ["sdk-layer-sources", "sdk-layer-reads", "sdk-layer-blocks", "sdk-layer-assembly"] },
-        { "title": "Standard: do the widgets keep it", "size": "XL", "blocks": ["sdk-alignment", "sdk-rules", "widget-inventory"] },
-        { "title": "Speed", "size": "L", "blocks": ["sdk-read-times"] },
+        { "title": "Standard: do the widgets keep it, and read fast", "size": "XL", "blocks": ["sdk-alignment", "sdk-rules", "widget-inventory", "sdk-read-times"] },
         { "title": "Services for agents", "size": "XL", "blocks": ["services-skills", "services-hooks", "services-tools", "map-agent-services", "services-current"] }
       ]
     },

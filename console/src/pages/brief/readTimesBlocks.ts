@@ -97,7 +97,9 @@ function build(_id: ReadTimeId, _spec: BriefSpec, src: BriefSources): Block {
 }
 
 function cardOf(ts: ReadTime[] | null, reason: string | null): CardSummary {
-  const base = { id: 'sdk-read-times', name: NAME.get('sdk-read-times') ?? 'Slowest reads', tab: 'Slow reads', scope: 'PROD engine · last day', at: null, every: '60 s', href: HREF, source: 'system' as const, chart: null }
+  const base = { id: 'sdk-read-times', name: NAME.get('sdk-read-times') ?? 'Slowest reads', tab: 'Slow reads', scope: 'PROD engine · last day', at: null, every: '60 s', href: HREF, source: 'system' as const, chart: null,
+    // Half a row, by the widget count (the SDK page's Standard group), measured or not.
+    family: 'L' as const }
   if (!ts) return { ...base, main: { value: '–', unit: '' }, say: reason ?? 'not read', state: 'unmeasured', exceptions: [], size: 's' }
   const slow = order(ts).filter(t => (t.p90 ?? 0) >= SLOW_S)
   const exceptions: CardException[] = slow.slice(0, 3).map(t => ({ key: (t.p90 ?? 0) >= TOP_S / 2 ? 'you' : 'waiting', text: t.read, aside: `p90 ${secs(t.p90)} · ${calls(t.calls)}/day`, href: HREF, title: `${t.group} · ${t.read}: p90 ${secs(t.p90)}, median ${secs(t.p50)}, ${calls(t.calls)} reads a day` }))

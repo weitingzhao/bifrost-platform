@@ -67,7 +67,9 @@ function build(_id: AlignmentId, spec: BriefSpec, src: BriefSources): Block {
   const title = NAME.get('sdk-alignment') ?? 'Standard alignment'
   const line = cutTo(spec)
   const base = { id: 'sdk-alignment' as const, title, source: `${ALIGNMENT_READING} (scripts/ui-blocks/scan.py block_standard, daily laws-checkup); places: ${PLACES}` }
-  const cardBase = { id: 'sdk-alignment', name: title, tab: SELF?.tab ?? 'Alignment', scope: line ? `${line}'s blocks` : 'every line\'s blocks', at: null, every: 'daily', href: hrefFor(line), source: 'system' as const, chart: null }
+  const cardBase = { id: 'sdk-alignment', name: title, tab: SELF?.tab ?? 'Alignment', scope: line ? `${line}'s blocks` : 'every line\'s blocks', at: null, every: 'daily', href: hrefFor(line), source: 'system' as const, chart: null,
+    // Half a row, by Rules and guards, measured or not (Owner 12-08 evening: an S card here read too small).
+    family: 'L' as const }
   const reason = !src.evaluation.ok ? src.evaluation.reason : null
   const r = src.evaluation.ok ? rowsOf(src.evaluation.data, ALIGNMENT_READING)[0] : undefined
   const pl: ScanPlacesOne | undefined = src.alignmentPlaces?.ok ? src.alignmentPlaces.data : src.alignmentPlaces ? { ok: false, why: src.alignmentPlaces.reason } : undefined

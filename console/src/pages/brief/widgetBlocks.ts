@@ -137,7 +137,7 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     say: `${keeps} of ${blocks.length + outsideN} widgets drawn keep the standard (${keeps} of ${blocks.length} registered have every part); ${consoleOutside} Console sections in ${outsideFiles} files${trade == null ? '' : ` and ${trade} Trade panels`} no standard reaches`,
     state: outsideN || keeps < blocks.length ? 'watch' : 'clear',
     exceptions, chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
-    href: HREF, source: 'system', size: 'hero', ...(trade == null ? { notMeasured: NOT_SERVED } : {}),
+    href: HREF, source: 'system', size: 'hero', family: 'L', ...(trade == null ? { notMeasured: NOT_SERVED } : {}),
   }
   const base = { id: 'widget-inventory' as const, wholeInText: true as const, source: 'console/ui-blocks.json and widgetsOutsideRegistry.json, as this Console was built; the Trade panels from law_scan_ui_trade_widgets (GET /api/v1/readings/evaluation)', figures, filters: lineFilters, notes, wide: true, card }
   if (line) {
