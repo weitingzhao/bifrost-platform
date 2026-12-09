@@ -16,7 +16,6 @@ import (
 	"slices"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/storekit"
 )
 
 // The dispatch lane's types (2026-11-21, moved from the plan's vocabulary,
@@ -63,9 +62,26 @@ func statesOf(moves map[string][]string) []string {
 	return slices.Compact(out)
 }
 
-// A mission's states are storekit's table (the one its writes move missions by).
+// missionMoves is every mission state change there is: mission_state_changed
+// is checked against it, and the test kit (storekit) moves missions by it.
+var missionMoves = map[string][]string{
+	"proposed":       {"awaiting_owner", "active", "stopped"},
+	"awaiting_owner": {"active", "stopped"},
+	"active":         {"paused", "done", "stopped", "expired"},
+	"paused":         {"active", "stopped", "expired"},
+}
+
+// MissionMoves is a copy of that table.
+func MissionMoves() map[string][]string {
+	out := make(map[string][]string, len(missionMoves))
+	for from, to := range missionMoves {
+		out[from] = slices.Clone(to)
+	}
+	return out
+}
+
 var dispatchValues = map[string]map[string]eventlog.Value{
-	"mission_state_changed": {"from": eventlog.OneOf(statesOf(storekit.MissionMoves())...), "to": eventlog.OneOf(statesOf(storekit.MissionMoves())...)},
+	"mission_state_changed": {"from": eventlog.OneOf(statesOf(missionMoves)...), "to": eventlog.OneOf(statesOf(missionMoves)...)},
 	"task_proposed": {"role": eventlog.OneOf("plan", "implement", "verify", "review", "brief", "other"),
 		"executor_pin": eventlog.OneOf(executorPins...)},
 }

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/storekit"
 )
 
 // legacyTypes copies the attempt, host, budget, pool, capability and CI list
@@ -171,11 +170,11 @@ func TestCheckBodyHoldsTheDispatchBodiesClosed(t *testing.T) {
 	}
 }
 
-// Checks that the from/to value checks accept every state storekit's moves
+// Checks that the from/to value checks accept every state a mission's moves
 // table names (the one copy its writes move missions by) and refuse a state
 // outside it.
 func TestMissionStateValuesCoverStorekitsMoves(t *testing.T) {
-	for from, tos := range storekit.MissionMoves() {
+	for from, tos := range MissionMoves() {
 		if why := eventlog.BadValue("mission_state_changed", "from", from); why != "" {
 			t.Errorf("from %s: %s", from, why)
 		}
@@ -186,7 +185,7 @@ func TestMissionStateValuesCoverStorekitsMoves(t *testing.T) {
 		}
 	}
 	if why := eventlog.BadValue("mission_state_changed", "to", "awaiting_approval"); why == "" {
-		t.Error("a state outside storekit's table was allowed")
+		t.Error("a state outside the mission table was allowed")
 	}
 }
 
@@ -227,7 +226,7 @@ func TestStatesOfNamesEveryStateOnce(t *testing.T) {
 		{"empty", none, nil},
 		{"a loop", map[string][]string{"a": {"b", "b"}, "b": {"a"}}, []string{"a", "b"}},
 		{"a state is its own target", map[string][]string{"a": {"a", "c"}}, []string{"a", "c"}},
-		{"missions", storekit.MissionMoves(),
+		{"missions", MissionMoves(),
 			[]string{"active", "awaiting_owner", "done", "expired", "paused", "proposed", "stopped"}},
 	} {
 		if got := statesOf(tc.moves); !slices.Equal(got, tc.want) {

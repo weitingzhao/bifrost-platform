@@ -36,6 +36,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/canon"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/legacyvocab"
 )
 
 // Mission is the part of a mission row CreateMission writes. The success
@@ -126,27 +127,6 @@ func CreateMission(ctx context.Context, tx pgx.Tx, actor string, m Mission) (eve
 // missionStream names the event stream of a mission.
 func missionStream(missionID string) string { return "mission:" + missionID }
 
-// missionMoves is every mission state change there is: the table storekit
-// moves missions by, and the plan's event vocabulary checks a mission's states
-// against (planstore/vocab.go, through MissionMoves). One copy since
-// 2026-11-17.
-var missionMoves = map[string][]string{
-	"proposed":       {"awaiting_owner", "active", "stopped"},
-	"awaiting_owner": {"active", "stopped"},
-	"active":         {"paused", "done", "stopped", "expired"},
-	"paused":         {"active", "stopped", "expired"},
-}
-
-// MissionMoves is a copy of the table this package moves missions by, for
-// the plan's event vocabulary.
-func MissionMoves() map[string][]string {
-	out := make(map[string][]string, len(missionMoves))
-	for from, to := range missionMoves {
-		out[from] = slices.Clone(to)
-	}
-	return out
-}
-
 // MoveMission changes a mission's state with mission_state_changed. It holds
 // the mission row exclusively, so a claim of one of its tasks either commits
 // first or sees the new state.
@@ -155,7 +135,7 @@ func MoveMission(ctx context.Context, tx pgx.Tx, actor, missionID, to, reason st
 	if err := tx.QueryRow(ctx, `SELECT state FROM agentrt.mission WHERE mission_id = $1 FOR NO KEY UPDATE`, missionID).Scan(&from); err != nil {
 		return err
 	}
-	if !slices.Contains(missionMoves[from], to) {
+	if !slices.Contains(legacyvocab.MissionMoves()[from], to) {
 		return fmt.Errorf("%w: mission %s %s -> %s", eventlog.ErrState, missionID, from, to)
 	}
 	body := map[string]any{"from": from, "to": to}
