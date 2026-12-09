@@ -242,6 +242,9 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 	var list []commit
 	strangers := 0
 	seen := map[[2]string]bool{}
+	// Each session once: the roster is read and parsed whole for every ask
+	// (2026-12-09, PROD: 21 seconds of a 7-day readout, an ask a commit).
+	seats := map[string][]string{}
 	for _, c := range s.agentCommits(days) {
 		if c.At.IsZero() || !in(c.At, w) || c.Repo == "" || c.SHA == "" {
 			continue
@@ -251,7 +254,11 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 			continue
 		}
 		seen[k] = true
-		ds := s.seatDomains(c.Session)
+		ds, asked := seats[c.Session]
+		if !asked {
+			ds = s.seatDomains(c.Session)
+			seats[c.Session] = ds
+		}
 		if len(ds) == 0 {
 			strangers++
 			continue

@@ -51,6 +51,7 @@ func TestOutOfDomainReadings(t *testing.T) {
 		"console/src/shared/b.ts":        {"ui", "foundation"},
 	}
 	seats := map[string][]string{"s-coord": {"coordination"}, "s-ui": {"ui", "station"}}
+	asked := map[string]int{}
 	var reads atomic.Int32
 	src := ledgerSource{
 		ctx:          context.Background(),
@@ -64,7 +65,7 @@ func TestOutOfDomainReadings(t *testing.T) {
 			o, ok := owners[p]
 			return o, ok, nil
 		},
-		seatDomains: func(s string) []string { return seats[s] },
+		seatDomains: func(s string) []string { asked[s]++; return seats[s] },
 	}
 	commitFilesCache.Range(func(k, _ any) bool { commitFilesCache.Delete(k); return true })
 	rs := src.outOfDomainReadings(day)
@@ -95,6 +96,12 @@ func TestOutOfDomainReadings(t *testing.T) {
 	if !strings.Contains(note, "1 commits by sessions the roster does not hold") || !strings.Contains(note, "1 changed paths have no owner on the map") ||
 		!strings.Contains(note, "the path lists of 1 commits may be cut short") {
 		t.Fatalf("note %q", note)
+	}
+	// 2026-12-09, PROD: the roster was read once a commit, 21 seconds a 7-day readout.
+	for session, n := range asked {
+		if n != 1 {
+			t.Fatalf("the roster was asked %d times for %s", n, session)
+		}
 	}
 	if reads.Load() != 3 { // c1, c2, c5: not the stranger's, not the one before the window, c1 once
 		t.Fatalf("read %d commits' files", reads.Load())
