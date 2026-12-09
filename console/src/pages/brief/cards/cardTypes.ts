@@ -73,6 +73,9 @@ export const sideText = (s: CardSide) => (typeof s === 'string' ? s : s.text)
 export type CardSummary = {
   /** The registered block id (plan-items). */
   id: string
+  /** Still reading these (what each read reads; BRIEF-SPEC 5j): the frame draws the card's place with its name and a
+   *  placeholder, and says how long it has waited; the card's own face comes when they answer. */
+  reading?: string[]
   name: string
   /** The short name the Summary row's tab shows, 14 characters at most (BRIEF-SPEC 5e); absent: name. */
   tab?: string

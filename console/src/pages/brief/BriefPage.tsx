@@ -2,16 +2,17 @@ import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
 import {
-  DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, InfoDot, SegmentControl, ViewState,
+  DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, InfoDot, SegmentControl, UndoToast, ViewState,
 } from '@bifrost/ui'
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
-import { SummaryTools, saveArrangement, summaryArrangement } from './SummaryEditor'
+import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
 import { moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
 import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
 import { headParts, headServes } from './headParts'
+import { StillReading } from './cards/StillReading'
 import { type BriefCards, blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
 import { FullHead, ItemsFull } from './FullForm'
 import { itemsFull } from './itemsFull'
@@ -181,6 +182,12 @@ function Filters({ filters }: { filters: NonNullable<Block['filters']> }) {
 }
 
 export function BlockView({ block, days, named = true, fullHead }: { block: Block; days: number; /** false: the page head already says its name. */ named?: boolean; /** A plan block's full form head, above the plan's sections (they then draw no head of their own). */ fullHead?: ReactNode }) {
+  if (block.reading) return (
+    <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} data-reading="">
+      <h2 id={`brief-${block.id}`} {...(named ? {} : { className: 'brief-name-said' })}>{block.title}</h2>
+      <StillReading what={block.reading} />
+    </section>
+  )
   return (
     <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} {...(block.columns[1] === 'By day' ? { 'data-view': 'trend' } : block.columns[1] === 'Share' ? { 'data-view': 'share' } : {})} {...(fullHead ? { 'data-full': '' } : {})}>
       {fullHead}
@@ -300,15 +307,20 @@ export function BriefPage() {
   // An address cut to Handed out waits for its task letters; the list's reads say themselves which the page waits for.
   const handedOutOnly = plan.tasks && Boolean(taskSession) && spec.part != null && spec.part.includes('handed-out')
   const stillReading = (what: string) => ({ ok: false as const, reason: `still reading ${what}; the page fills it in when it comes` })
-  const waiting = evaluation === undefined || reads.waiting || pending(lineNoteFor != null, lineNote) || pending(handedOutOnly, tasks) || pending(noteIds.length > 0, notes) || pending(plan.ciNote, ciNote) || identity.isPending
+  // The page no longer waits for its list's reads (BRIEF-SPEC 5j): each block waits only for the reads it touches and
+  // is drawn as still reading meanwhile (reads.pending); the slowest read holds its own card, not the page. The page's
+  // own reads that still hold it are the notes the address names (they are its content) and an address cut to Handed
+  // out; the line's newest note and the CI line's fill in when they come, like the conclusions' notes.
+  const waiting = pending(handedOutOnly, tasks) || pending(noteIds.length > 0, notes) || identity.isPending
+  const evaluationNow: Read<Evaluation> = evaluation ?? { ok: false, reason: 'still reading the readings; the page fills them in when they come' }
   const allNotes: BriefNote[] = notes.data?.map(n => withSeat(n, signers)) ?? (notes.isError ? noteIds.map(id => ({ id, missing: `notes not read: ${String(notes.error)}` })) : [])
   // A note the address names for the plan's own line is drawn in the plan's note place (slottedNote), not twice.
   const slot = slottedNote(spec, allNotes)
   const noteList: (BriefNote | null)[] = allNotes.map((n, j) => (j === slot ? null : n))
   const ns = identity.data?.namespace ?? null
-  const sources: BriefSources | null = evaluation
+  const sources: BriefSources | null = !waiting
     ? {
-        ...reads.sources, evaluation,
+        ...reads.sources, evaluation: evaluationNow,
         // A note found late fills in on the next render; the cards never wait for one.
         ...(conclusionNotes.data ? { conclusionNotes: new Map([...conclusionNotes.data].map(([l, n]) => [l, 'missing' in n ? n : withSeat(n, signers)])) } : {}),
         ...(plan.tasks && taskSession ? { teamIdle: readOf(teamIdle) ?? stillReading('the team'), unanswered: readOf(unanswered) ?? stillReading('the letters') } : {}),
@@ -324,7 +336,7 @@ export function BriefPage() {
   // a page that reads no readings said no time where the agent's text did).
   const answeredAt = Math.max(0, ...briefReadList(spec, plan).filter(r => r.on).map(r => { const q = reads.query(r.key); return Math.max(q.dataUpdatedAt, q.errorUpdatedAt) }))
   const sub = headLine(spec, ev.data, ev.dataUpdatedAt || answeredAt || undefined)
-  const built = waiting || !sources ? null : buildBlocks(spec, sources)
+  const built = waiting || !sources ? null : buildBlocks(spec, sources, reads.pending)
   // Cards (preset=plan, b=<block>@s): worked out from the line-plan block; its drawing stays only when the address shows it.
   // The cards are worked out as of the page's last read, so each card's time and countdown agree with the head's
   // (Owner 12-07: the card said 58 s to go while the head said 28 s).
@@ -335,12 +347,21 @@ export function BriefPage() {
   useEffect(() => { setEditing(false) }, [spec.preset, spec.page])
   const arrangement = summaryArrangement(spec, user)
   const placed = new Set([...arrangement.order, ...widgetsOf(arrangement)])
-  const keep = (a: typeof arrangement) => saveArrangement(spec, user, a)
+  // Every change is kept at once and can be taken back for five seconds, by the toast or ⌘Z (BRIEF-SPEC 5h: change
+  // without asking, then offer the way back). A second change while the toast is up starts its five seconds again
+  // and goes back one step.
+  const [undo, setUndo] = useState<{ from: typeof arrangement; said: string; n: number } | null>(null)
+  const keep = (a: typeof arrangement, said: string) => {
+    if (a === arrangement) return
+    setUndo(u => ({ from: arrangement, said, n: (u?.n ?? 0) + 1 }))
+    saveArrangement(spec, user, a)
+  }
+  const nameOf = (id: string) => (id in arrangement.groups ? arrangement.groups[id]!.title || 'Group' : widgetName(id))
   const arrange = editing && layoutKey(spec) ? {
     movable: (id: string) => placed.has(id),
-    move: (id: string, t: Parameters<typeof moveTo>[2]) => keep(moveTo(arrangement, id, t)),
-    remove: (id: string) => keep(takeOff(arrangement, id)),
-    setGroup: (key: string, change: { title?: string; size?: 'L' | 'XL' }) => keep(setGroup(arrangement, key, change)),
+    move: (id: string, t: Parameters<typeof moveTo>[2]) => keep(moveTo(arrangement, id, t), 'into' in t ? `${nameOf(id)} moved into ${nameOf(t.into)}` : `${nameOf(id)} moved`),
+    remove: (id: string) => keep(takeOff(arrangement, id), id in arrangement.groups ? `${nameOf(id)} ungrouped` : `${nameOf(id)} taken off`),
+    setGroup: (key: string, change: { title?: string; size?: 'L' | 'XL' }) => keep(setGroup(arrangement, key, change), change.size ? `${nameOf(key)} made ${change.size}` : `Group renamed`),
   } : undefined
   useEffect(() => { setPicked(null) }, [spec.line, spec.preset])
   useEscCloses(spec.as === 'page' && opensInPlace(spec) ? spec.open ?? [] : [], id => { window.location.hash = briefHash({ ...spec, open: (spec.open ?? []).filter(x => x !== id) }) })
@@ -446,6 +467,7 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
+      <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
       {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}

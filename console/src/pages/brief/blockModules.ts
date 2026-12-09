@@ -21,13 +21,14 @@ import { FOUNDATION } from './foundationBlocks'
 import { WIDGET } from './widgetBlocks'
 import { APPROVALS } from './approvalsBlocks'
 import { SDK_LAYER } from './sdkLayerBlocks'
+import { READ_TIMES } from './readTimesBlocks'
 
 /*
  * The table of block modules (Brief spec 3b): the one place the framework learns which blocks there are. The ids,
  * the card blocks, the readings and the builder all come from here, and so do their types. A block added to a module
  * touches only its own file and ui-blocks.json; a new block file adds its module to this list.
  */
-export const MODULES = [SERVICES, CI, CI_REPORT, LINES_PLAN, LINE_PLAN, NEEDS_OWNER, LINE_ALIVE, BRIEF_USE, STATION, OWED, AUDIT, LAW, CI_CARD, COMPUTE, MAP, CAPABILITY, MAIL, FOUNDATION, WIDGET, APPROVALS, SDK_LAYER] as const
+export const MODULES = [SERVICES, CI, CI_REPORT, LINES_PLAN, LINE_PLAN, NEEDS_OWNER, LINE_ALIVE, BRIEF_USE, STATION, OWED, AUDIT, LAW, CI_CARD, COMPUTE, MAP, CAPABILITY, MAIL, FOUNDATION, WIDGET, APPROVALS, SDK_LAYER, READ_TIMES] as const
 
 type Module = (typeof MODULES)[number]
 type IdsOf<M> = M extends { ids: readonly (infer I)[] } ? I : never

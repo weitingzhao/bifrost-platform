@@ -6,6 +6,7 @@ import type { BriefSources, Read } from './briefModel'
 import type { BriefSpec } from './briefSpec'
 import type { BriefPlan } from './briefText'
 import { LIVE_REFRESH_MS } from './liveActivity'
+import { keep, takeKept } from './readKeep'
 
 /*
  * The page's half of briefReadList: one query per read, through the engine, with the keys and staleness the page has
@@ -27,6 +28,9 @@ export type BriefReads = {
   sources: Omit<BriefSources, 'prodRecords'>
   /** Whether a read the page waits for is still being read. */
   waiting: boolean
+  /** The reads not answered yet, by BriefSources field, with what each reads (its label): a block that reads one is
+   *  drawn as still reading, the others are drawn at once (BRIEF-SPEC 5j). */
+  pending: ReadonlyMap<string, string>
   /** A read's query, by its BriefSources field (data, error, dataUpdatedAt). */
   query: (key: AnyBriefRead['key']) => UseQueryResult<unknown>
   /** A read's source, derived from what is cached (the CI targets from the CI line's ledger); undefined while unread. */
@@ -36,14 +40,23 @@ export type BriefReads = {
 export function useBriefSources(spec: BriefSpec, plan: BriefPlan): BriefReads {
   const list = briefReadList(spec, plan)
   const results = useQueries({
-    queries: list.map(r => ({
+    queries: list.map(r => {
+      const parse = PAGE_PARSE[r.key] ?? r.parse
+      // The last answer this browser kept is drawn first, with its own time, and the read is made again behind it
+      // when it is older than the read's staleTime (BRIEF-SPEC 5j).
+      // Both are asked once, when the query is made (initialData first): the browser's copy is read and parsed once.
+      let keptAt = 0
+      return {
       queryKey: r.page.key,
-      queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal, PAGE_PARSE[r.key] ?? r.parse),
+      queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal, (body: unknown) => { const out = parse(body); keep(r.page.key, body); return out }),
+      initialData: () => { const k = takeKept(r.page.key, parse); keptAt = k?.at ?? 0; return k?.data },
+      initialDataUpdatedAt: () => keptAt || undefined,
       enabled: r.page.on ?? r.on,
       staleTime: r.page.staleTime,
       ...(r.page.retry !== undefined ? { retry: r.page.retry } : {}),
       ...(r.page.poll ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}),
-    })),
+      }
+    }),
   })
   const at = (key: AnyBriefRead['key']) => list.findIndex(r => r.key === key)
   const derived = (i: number): Read<unknown> | undefined => {
@@ -57,12 +70,16 @@ export function useBriefSources(spec: BriefSpec, plan: BriefPlan): BriefReads {
       if (r.off) sources[r.key] = r.off
       return
     }
-    sources[r.key] = derived(i) ?? (r.page.meanwhile ? { ok: false, reason: `still reading ${r.page.meanwhile}; the page fills it in when it comes` } : undefined)
+    // A read not answered yet is a reason like a failed one, so a block built meanwhile never meets an empty field;
+    // the block is drawn as still reading anyway (pending), never as failed.
+    sources[r.key] = derived(i) ?? { ok: false, reason: `still reading ${r.page.meanwhile ?? r.label}; the page fills it in when it comes` }
   })
   const waiting = list.some((r, i) => (r.page.holds ?? r.page.on ?? r.on) && results[i]!.isPending)
+  const pending = new Map(list.flatMap((r, i) => ((r.page.on ?? r.on) && results[i]!.isPending ? [[r.key as string, r.page.meanwhile ?? r.label] as const] : [])))
   return {
     sources: sources as unknown as BriefReads['sources'],
     waiting,
+    pending,
     query: key => results[at(key)]!,
     read: key => derived(at(key)) as never,
   }

@@ -284,3 +284,16 @@ describe('the glance both faces share', () => {
     expect(noteOn({ missing: 'no note' }, w)).toBeNull()
   })
 })
+
+// 2026-12-08, BRIEF-SPEC 5j (Owner: the slowest read held the whole page): a block waits only for the reads it
+// touches; the others are built at once.
+describe('still reading', () => {
+  it('marks only the blocks that touch a read not answered yet', () => {
+    const blocks = buildBlocks(spec, src({ ciLineage: { ok: false, reason: 'still reading' } }), new Map([['ciLineage', 'the commits']]))
+    const reading = blocks.filter(b => b.reading).map(b => b.id)
+    expect(reading.length).toBeGreaterThan(0)
+    expect(reading.length).toBeLessThan(blocks.length)
+    expect(blocks.find(b => b.reading)!.reading).toEqual(['the commits'])
+    expect(buildBlocks(spec, src()).some(b => b.reading)).toBe(false)
+  })
+})

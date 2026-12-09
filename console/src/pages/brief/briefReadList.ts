@@ -16,6 +16,7 @@ import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerB
 import { type Reach, readReach } from './reachBlock'
 import { readScanPlaces, type ScanPlaces as ScanPlacesRead, scanPlacesPath } from './scanPlaces'
 import { OWED_SCANS } from './owedBlocks'
+import { READ_TIMES_PATH, readTimesOf, readTimesRun } from './readTimesBlocks'
 
 /** A run's getter: each face answers it its own way (the page through the engine, or the path itself for a read no
  *  engine read serves; the text face always the path). */
@@ -371,6 +372,11 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     entry<'mapOffPool'>({
       key: 'mapOffPool', on: plan.mapOff != null, label: 'off-map entries', path: mapPoolPath(plan.mapOff ?? MAP_REPO), engine: { group: 'catalog', name: 'unperceived', params: { repo: plan.mapOff ?? MAP_REPO } },
       parse: mapPoolOf, page: { key: ['brief', 'map-pool', plan.mapOff], staleTime: 60_000, retry: false },
+    }),
+    // How long each engine read takes (sdk-read-times): three of the engine's named PromQL queries in one read.
+    entry<'readTimes'>({
+      key: 'readTimes', on: plan.readTimes, label: 'read times', path: READ_TIMES_PATH, engine: { group: 'infra', name: 'telemetry.query', params: {} },
+      run: readTimesRun, parse: readTimesOf, page: { key: ['brief', 'read-times'], staleTime: 60_000, retry: false },
     }),
     // The approvals line's readings: the same engine read and cache as Work > CI > Approval history.
     entry<'approvalReadings'>({

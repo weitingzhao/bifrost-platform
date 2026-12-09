@@ -65,9 +65,9 @@ function withNotes(b: Block): Block {
 }
 
 /** The blocks a recipe asks for, in its order. A failed evaluation read empties the CI blocks with its reason. */
-export function buildBlocks(spec: BriefSpec, src: BriefSources): Block[] {
+export function buildBlocks(spec: BriefSpec, src: BriefSources, pending?: ReadonlyMap<string, string>): Block[] {
   return spec.blocks.map(id => {
-    const b = withLineNote(drawn(withDefinitions(withNotes(buildBlock(id, spec, src)), src), spec, src), src)
+    const b = withLineNote(drawn(withDefinitions(withNotes(buildWatching(id, spec, src, pending)), src), spec, src), src)
     // A services block the address asks for as a card (the station's page) works its card out from the table built.
     if (!b.card && spec.cards?.includes(id as never)) {
       const card = serviceCard(b, spec, src)
@@ -75,6 +75,18 @@ export function buildBlocks(spec: BriefSpec, src: BriefSources): Block[] {
     }
     return b
   })
+}
+
+/** A block built while some reads are still out (BRIEF-SPEC 5j): the sources it touched are watched, and when one of
+ *  them is not answered yet the block says what it waits for (reading) and is drawn as still reading. Every block
+ *  waits only for its own reads; the framework knows them by watching, so no block lists them. */
+function buildWatching(id: BlockId, spec: BriefSpec, src: BriefSources, pending?: ReadonlyMap<string, string>): Block {
+  if (!pending?.size) return buildBlock(id, spec, src)
+  const touched = new Set<string>()
+  const watched = new Proxy(src, { get: (t, k, r) => { if (typeof k === 'string') touched.add(k); return Reflect.get(t, k, r) } })
+  const b = buildBlock(id, spec, watched)
+  const reading = [...touched].flatMap(k => (pending.has(k) ? [pending.get(k)!] : []))
+  return reading.length ? { ...b, reading } : b
 }
 
 /** A conclusion's card carries its line's newest note when one was found; none found adds nothing (the card's own

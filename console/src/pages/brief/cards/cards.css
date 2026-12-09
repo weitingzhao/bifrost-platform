@@ -544,3 +544,16 @@
 .cards-group[data-dragging] > .cards-group-box { box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
 /* Editing, a group's own tools and its cards' corners (size, ×) would meet on its top edge: its cards start lower. */
 .cards[data-editing] .cards-group-box { padding-top: 26px; }
+
+/* Still reading (BRIEF-SPEC 5j): the card keeps its place with bars where its number and lines will be; once a read is
+ * slow it says what it waits for and how long, in the warning colour after SLOW_AFTER_MS. */
+.still-reading { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; min-width: 0; }
+.still-reading-bar { display: block; height: 10px; border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--foreground) 6%, transparent) 0%, color-mix(in srgb, var(--foreground) 12%, transparent) 50%, color-mix(in srgb, var(--foreground) 6%, transparent) 100%); background-size: 200% 100%; animation: still-reading 1.4s ease-in-out infinite; }
+.still-reading-bar[data-w="value"] { height: 28px; width: 38%; border-radius: 8px; }
+.still-reading-bar[data-w="line"] { width: 72%; }
+.still-reading-bar[data-w="short"] { width: 46%; }
+.still-reading-say { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.still-reading[data-slow] .still-reading-say { color: var(--color-warning, #e0b252); }
+@keyframes still-reading { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .still-reading-bar { animation: none; } }
+@container card (max-width: 190px) { .still-reading-bar[data-w="short"] { display: none; } }

@@ -115,6 +115,7 @@
         "line-alive",
         "line-capabilities",
         "widget-inventory",
+        "sdk-read-times",
         "brief-use",
         "station-conclusion",
         "station-desk",
@@ -2277,6 +2278,32 @@
       }
     },
     {
+      "id": "sdk-read-times",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Slowest reads",
+      "answers": "Which engine reads take longest over the last day on PROD (p90 and median, as the engine records them), how often each is read, and how many are slow enough to keep their card waiting",
+      "ask": ["哪个读数最慢", "页面为什么慢", "哪个 widget 加载慢"],
+      "ask_source": "guessed",
+      "url": "#brief?b=sdk-read-times",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "within": null,
+      "reads": [
+        "/api/v1/telemetry/promql"
+      ],
+      "summary": {
+        "main": "slow reads: engine reads whose p90 over the last day is 2.5 s or more",
+        "say": "how many engine reads there are and the slowest one's p90",
+        "state": "watch while any read is slow",
+        "exceptions": "the three slowest reads, p90 and reads a day",
+        "reads": [],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
       "id": "foundation-conclusion",
       "product": "brief",
       "kind": "block",
@@ -3830,6 +3857,7 @@
         "sdk-layer-blocks",
         "sdk-layer-assembly",
         "widget-inventory",
+        "sdk-read-times",
         "services-skills",
         "services-hooks",
         "services-tools",

@@ -6,7 +6,7 @@ import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
 import { type HeadServes, headParts, headServes, servesReadings, servesText } from './headParts'
 import { itemsFull, itemsFullText } from './itemsFull'
-import { cardText } from './cards/cardTypes'
+import { type CardSummary, cardText } from './cards/cardTypes'
 import { seriesNames } from './briefViews'
 import { UI_PRESETS } from './blockRegistry'
 import { CI_LINE } from './ciGlance'
@@ -65,6 +65,7 @@ export type BriefPlan = {
   map: boolean
   /** Any map block: the catalog status (lights, checks, MCP tools and skills by domain, coverage). */
   mapStatus: boolean
+  readTimes: boolean
   /** The off-map block: the place whose off-map entries it shows. */
   mapOff: string | null
   /** The tasks to the audit seat (audit-desk). */
@@ -155,6 +156,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     compute: needs(b, 'compute-conclusion'),
     map: needs(b, 'map-conclusion'),
     mapStatus: needs(b, ...MAP_BLOCKS),
+    readTimes: needs(b, 'sdk-read-times'),
     mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
     auditTasks: needs(b, 'audit-desk'),
     issues: needs(b, 'law-conclusion', 'law-issues'),
@@ -249,7 +251,7 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const read = /^Read [^·]+/.exec(head)?.[0].trim().replace(/^Read/, 'read')
   const windowPart = h.usesDays ? head.replace(/^Read [^·]+ · /, '') : null
   const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
-  const cardPart = cards ? `\n\n## ${[cards.view?.line ?? spec.line, cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`, `${spec.preset ? `preset ${spec.preset}, ` : ''}summary form`].filter(Boolean).join(' · ')}\n${cards.cards.map(cardText).join('\n')}` : ''
+  const cardPart = cards ? `\n\n## ${[cards.view?.line ?? spec.line, cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`, `${spec.preset ? `preset ${spec.preset}, ` : ''}summary form`].filter(Boolean).join(' · ')}\n${withGroups(cards.cards, spec).join('\n')}` : ''
   // The cards open in place (open=), each its block's table, in the order opened: what the page draws under their rows.
   // Whole: an opened table is the one asked for, not cut at the digest's rows (map line 12-07: domain lights lost 2).
   const opened = (spec.open ?? []).flatMap(id => all.filter(b => b.id === id))
@@ -337,6 +339,21 @@ export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, n
   if (spec.lobby) return lobbyTextFromPlatform(spec.line, get)
   const r = await briefFromPlatform(spec, get, now, getText)
   return briefText(spec, r.blocks, r.head, false, r.notes, r.serves)
+}
+
+/** The cards' text in their order, each group of the user's (BRIEF-SPEC 5i) under its name: a line "Group: <name>
+ *  (L, n widgets)" before its first card, its cards indented one step so a reader sees where the group ends. */
+export function withGroups(cards: readonly CardSummary[], spec: Pick<BriefSpec, 'arrangement'>): string[] {
+  const groups = spec.arrangement?.groups ?? {}
+  const of = new Map(Object.entries(groups).flatMap(([g, d]) => d.blocks.map(b => [b, g] as const)))
+  const started = new Set<string>()
+  return cards.flatMap(c => {
+    const g = of.get(c.id)
+    if (!g) return [cardText(c)]
+    const head = started.has(g) ? [] : [`Group: ${groups[g]!.title || 'Group'} (${groups[g]!.size}, ${groups[g]!.blocks.length} widget${groups[g]!.blocks.length === 1 ? '' : 's'})`]
+    started.add(g)
+    return [...head, cardText(c).split('\n').map(l => `  ${l}`).join('\n')]
+  })
 }
 
 /** get_brief format=json: the same blocks and cards as data (briefJson.ts). */

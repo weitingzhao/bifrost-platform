@@ -3,6 +3,7 @@ import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, crea
 import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, sideText, sizeOf } from './cardTypes'
 import { type Columns, type LayoutItem, type Place, columnsAt, familyOf, layout } from './cardLayout'
 import type { Arrangement } from '../arrangement'
+import { StillReading } from './StillReading'
 import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
@@ -628,8 +629,19 @@ function NotRead({ c }: { c: CardSummary }) {
   )
 }
 
+/** A card whose reads are still out (BRIEF-SPEC 5j): its name, a placeholder, and what it waits for once it is slow. */
+function Reading({ c }: { c: CardSummary }) {
+  return (
+    <article className="card" data-size={sizeOf(c)} data-card={c.id} data-reading="">
+      <div className="card-h"><span className="card-nm">{c.name}</span></div>
+      <StillReading what={c.reading ?? []} />
+    </article>
+  )
+}
+
 /** One card in its view: the hero, the list, the medium or the small one; not read, the frame's own face. */
 function cardOf(c: CardSummary, tools?: ReactNode) {
+  if (c.reading) return <Reading c={c} />
   if (c.state === 'unmeasured') return <NotRead c={c} />
   const size = sizeOf(c)
   if (size === 'hero') return <Hero c={c} tools={tools} />

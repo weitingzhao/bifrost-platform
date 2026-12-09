@@ -77,6 +77,8 @@ export type Instruments = { skills: { name: string; description: string; path: s
 
 export type BriefSources = {
   evaluation: Read<Evaluation>
+  /** The engine's reads, how long each takes over the last day (sdk-read-times, BRIEF-SPEC 5j). */
+  readTimes?: Read<import('./readTimesBlocks').ReadTime[]>
   /** The services' readings over this window and the one before together (days × 2, no compare): the window
    *  before is that less this window, exact for these counts. Absent when the span is past the readout's 31 days. */
   servicesTwoWindows?: Read<Evaluation>
@@ -201,6 +203,9 @@ export type BlockFigure = { value: string; label: string; aside?: string; title?
 
 export type Block = {
   id: BlockId
+  /** The reads it is still waiting for, by what each reads (BRIEF-SPEC 5j): it is drawn as still reading, and every
+   *  other block is drawn meanwhile. Absent: built from answers. */
+  reading?: string[]
   /** The text face (as=text) keeps every row, not the first DIGEST_ROWS: a plan's sections, a per-domain table. */
   wholeInText?: true
   /** The text face keeps the first column's short second line too (a value's is kept for every block). */

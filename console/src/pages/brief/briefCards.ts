@@ -9,6 +9,14 @@ import type { CardSummary } from './cards/cardTypes'
 import { type PlanCardId, planCards } from './planCards'
 import type { CardState } from './cards/cardTypes'
 import type { LinePlanView } from './planView'
+import { UI_BLOCKS } from './blockRegistry'
+
+const NAMES = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
+
+/** A card whose reads have not answered yet (BRIEF-SPEC 5j): its name and what it waits for; the frame draws the rest. */
+export function readingCard(id: string, reading: string[], name = NAMES.get(id) ?? id): CardSummary {
+  return { id, name, reading, scope: '', at: null, every: '', main: { value: '', unit: '' }, say: '', state: 'watch', exceptions: [], chart: null, href: `#brief?b=${id}`, source: 'system', size: 's' }
+}
 
 /** view: the line-plan view the plan cards were worked out from; null on a page of cards that are not the plan's. */
 export type BriefCards = { cards: CardSummary[]; view: LinePlanView | null }
@@ -29,13 +37,16 @@ export function briefCards(spec: BriefSpec, blocks: readonly Block[], now = Date
   const plan = blocks.find(b => b.id === 'line-plan')?.plan
   const view = plan && plan.kind === 'line' ? plan : null
   const planIds = spec.cards.filter(id => id.startsWith('plan-'))
-  if (planIds.length && (!view || !spec.line)) return null
-  const planned = view && spec.line ? planCards(view, planIds, { line: spec.line, now, order: spec.order, full: (id, group, row) => fullAddress(spec, id, group, row) }) : []
-  const own = new Map(blocks.filter(b => b.card).map(b => [b.id as string, b.card!]))
+  // The plan's cards wait for its ledger together: while it is out, each is drawn as still reading.
+  const planReading = blocks.find(b => b.id === 'line-plan')?.reading
+  if (planIds.length && (!view || !spec.line) && !planReading) return null
+  const planned = view && spec.line ? planCards(view, planIds, { line: spec.line, now, order: spec.order, full: (id, group, row) => fullAddress(spec, id, group, row) }) : planReading ? planIds.map(id => readingCard(id, planReading)) : []
+  const reading = new Map(blocks.filter(b => b.reading).map(b => [b.id as string, b.reading!]))
+  const own = new Map(blocks.filter(b => b.card && !b.reading).map(b => [b.id as string, b.card!]))
   // A block asked for as a card that works out no summary of its own gets the frame's default S face (widget contract:
   // every block has an S view). For a card the address names (b=<id>@S) or a preset with plain: S lists.
-  const plain = new Map<string, Block>(blocks.filter(b => !b.card && !b.plan).map(b => [b.id as string, b]))
-  const faces = spec.cards.flatMap(id => (id.startsWith('plan-') ? planned.filter(c => c.id === id) : own.has(id) ? [own.get(id)!] : plain.has(id) ? [defaultS(plain.get(id)!)] : []))
+  const plain = new Map<string, Block>(blocks.filter(b => !b.card && !b.plan && !b.reading).map(b => [b.id as string, b]))
+  const faces = spec.cards.flatMap(id => (id.startsWith('plan-') ? planned.filter(c => c.id === id) : reading.has(id) ? [readingCard(id, reading.get(id)!, blocks.find(b => b.id === id)?.title)] : own.has(id) ? [own.get(id)!] : plain.has(id) ? [defaultS(plain.get(id)!)] : []))
   // b=<id>@M: the card is drawn in the family the address named (widget contract 7).
   const cards = spec.drawIn ? faces.map(c => { const f = spec.drawIn?.[c.id as CardId]; return f ? { ...c, family: f } : c }) : faces
   // group=: the items card lists only that group (its column and count stay whole).
