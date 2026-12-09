@@ -27,11 +27,16 @@ type ProgressPoint struct {
 	DomainTests *GoodOf `json:"domain_tests"`
 	// ClassesMatch: the classes with no difference, of those measured.
 	ClassesMatch *GoodOf `json:"classes_match"`
+	// McpTools: the MCP tools running that a contract names, of all running.
+	McpTools *GoodOf `json:"mcp_tools"`
+	// Inventory: the things on the map in every place measured, of all there.
+	Inventory *GoodOf `json:"inventory"`
 }
 
 // score sets p's scores from this round's status.
 func (s *Scanner) score(p *ProgressPoint, st *Status, domains []CapDomainSense) {
 	p.DomainTests, p.ClassesMatch = domainTestsScore(domains), classesScore(st.Checks)
+	p.McpTools, p.Inventory = mcpToolsScore(st.Checks), inventoryScore(st.Inventory)
 	if len(st.Domains) > 0 {
 		g := GoodOf{Of: len(st.Domains)}
 		for _, d := range st.Domains {
@@ -75,6 +80,31 @@ func classesScore(checks []ClassCheck) *GoodOf {
 		if c.Measured {
 			g.Of++
 			g.Good += boolInt(len(c.NotRegistered)+len(c.NotLive)+len(c.Problems) == 0)
+		}
+	}
+	if g.Of == 0 {
+		return nil
+	}
+	return &g
+}
+
+// mcpToolsScore is nil when the tools were not measured.
+func mcpToolsScore(checks []ClassCheck) *GoodOf {
+	for _, c := range checks {
+		if c.Class == "mcp-tool" && c.Measured && c.Live > 0 {
+			return &GoodOf{Good: c.Live - len(c.NotRegistered), Of: c.Live}
+		}
+	}
+	return nil
+}
+
+// inventoryScore sums the places measured; nil when none was.
+func inventoryScore(places []RepoCount) *GoodOf {
+	g := GoodOf{}
+	for _, c := range places {
+		if c.Measured {
+			g.Good += c.OnMap
+			g.Of += c.Total
 		}
 	}
 	if g.Of == 0 {

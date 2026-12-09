@@ -49,6 +49,16 @@ func TestProgressKeepsADaysScores(t *testing.T) {
 	if p.DomainsGood == nil || *p.DomainsGood != (GoodOf{1, 2}) || p.OnMap == nil || p.OnMap.Of == 0 || p.Reviewed == nil {
 		t.Fatalf("%+v", p)
 	}
+	// m_01M9EAARJ2: what was not measured is null, not 0.
+	if p.McpTools != nil || p.Inventory != nil {
+		t.Errorf("not measured: %+v", p)
+	}
+	st.Checks = []ClassCheck{{Class: "mcp-tool", Measured: true, Live: 230, NotRegistered: []string{"a", "b"}}}
+	st.Inventory = []RepoCount{{Measured: true, OnMap: 9, Total: 10}, {Measured: true, OnMap: 5, Total: 5}, {Total: 7}}
+	s.score(&p, &st, nil)
+	if p.McpTools == nil || *p.McpTools != (GoodOf{228, 230}) || p.Inventory == nil || *p.Inventory != (GoodOf{14, 15}) {
+		t.Errorf("%+v %+v", p.McpTools, p.Inventory)
+	}
 	if got := progressOf([]DailyPoint{{Date: "2026-12-08"}, {Date: "2026-12-09", Score: &p}}); len(got) != 1 || got[0].Date != "2026-12-09" {
 		t.Errorf("only scored days: %+v", got)
 	}
