@@ -252,7 +252,9 @@
         "telemetry-alerts",
         "self-health",
         "data-husbandry",
-        "market-data-freshness"
+        "market-data-freshness",
+        "network-status",
+        "ib-gateway"
       ]
     },
     {
@@ -5242,6 +5244,76 @@
         "chart": "none",
         "size": "s"
       }
+    },
+    {
+      "id": "network-status",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Network devices",
+      "answers": "Are the network devices online, and has the probe seen an anomaly",
+      "ask": [
+        "网络设备在线吗",
+        "网络有没有异常"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=network-status",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "reads": [
+        "/api/v1/network/sla",
+        "/api/v1/network/anomalies"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "network devices online of all (devices_up/devices_total of GET /api/v1/network/sla)",
+        "say": "the platform's own sentence when all is well; else how many devices are online and how many anomaly alerts, or that the probe fails",
+        "state": "clear when the probe works, every device is online and no anomaly rule fires; else watch; unmeasured when either source is not read or answers an error",
+        "exceptions": "a failing probe or devices not online, then the anomaly alerts; at most 3",
+        "reads": [
+          "/api/v1/network/sla",
+          "/api/v1/network/anomalies"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "ib-gateway",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "IB gateway",
+      "answers": "Is the IB gateway up, and which of its slots hold a TWS session",
+      "ask": [
+        "IB 网关通不通",
+        "TWS 连着吗"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ib-gateway",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "reads": [
+        "/api/v1/plugins/ib-gateway/status"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "slots holding a TWS session of all (the slots of GET /api/v1/plugins/ib-gateway/status)",
+        "say": "that all is up, or the platform's own word for the gateway and how many slots are not connected",
+        "state": "clear when the platform reads the gateway as ok and every slot is connected; else watch; unmeasured when the source is not read or answers an error",
+        "exceptions": "the deployment or its Redis not ok, then the slots not connected; at most 3",
+        "reads": [
+          "/api/v1/plugins/ib-gateway/status"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     }
   ],
   "presets": [
@@ -5512,7 +5584,9 @@
         "telemetry-alerts",
         "self-health",
         "data-husbandry",
-        "market-data-freshness"
+        "market-data-freshness",
+        "network-status",
+        "ib-gateway"
       ]
     },
     {

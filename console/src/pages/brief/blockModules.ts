@@ -39,6 +39,8 @@ import { TELEMETRY_ALERTS } from './telemetryAlertsBlock'
 import { SELF_HEALTH } from './selfHealthBlock'
 import { DATA_HUSBANDRY } from './dataHusbandryBlock'
 import { MARKET_DATA_FRESHNESS } from './marketDataFreshnessBlock'
+import { NETWORK_STATUS } from './networkStatusBlock'
+import { IB_GATEWAY } from './ibGatewayBlock'
 
 /*
  * The table of block modules (Brief spec 3b): the one place the framework learns which blocks there are. The ids,
@@ -86,6 +88,8 @@ export const MODULES = [
   SELF_HEALTH,
   DATA_HUSBANDRY,
   MARKET_DATA_FRESHNESS,
+  NETWORK_STATUS,
+  IB_GATEWAY,
 ] as const
 
 type Module = (typeof MODULES)[number]
