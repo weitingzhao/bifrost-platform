@@ -71,6 +71,8 @@ type DailyPoint struct {
 	// Checks are the day's class checks (status checks[]) by class, the
 	// measured ones only; the readings map_check_<class> read them.
 	Checks map[string]DailyCheck `json:"checks,omitempty"`
+	// Score is the day's scores (progress.go); the status serves them apart.
+	Score *ProgressPoint `json:"score,omitempty"`
 }
 
 // DailyCheck is one class check's counts on a day.
@@ -173,13 +175,16 @@ func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string,
 }
 
 // keepDaily writes today's point and returns the kept days, oldest first.
-func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading, c *ClaimsReading, landing *LandingReading, checks []ClassCheck) []DailyPoint {
+func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading, c *ClaimsReading, landing *LandingReading, checks []ClassCheck, score *ProgressPoint) []DailyPoint {
 	var days []DailyPoint
 	if raw, err := s.kept().Read(keptDaily); err == nil && raw != nil {
 		_ = json.Unmarshal(raw, &days)
 	}
 	date := now.UTC().Format("2006-01-02")
-	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second), Checks: dailyChecks(checks)}
+	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second), Checks: dailyChecks(checks), Score: score}
+	if score != nil {
+		score.Date = date
+	}
 	if walls != nil && walls.Measured {
 		p.Walls = &DailyWalls{Rule: walls.Rule, Total: walls.Total, Anchored: walls.Anchored, Orphan: walls.Orphan,
 			Stale: walls.Stale, Broken: walls.Broken, Excluded: walls.Excluded,

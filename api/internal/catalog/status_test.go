@@ -81,6 +81,8 @@ func TestLightsNameTheFailingRouteAndLeaveOutAnOffNode(t *testing.T) {
 func TestTheFourLightsAreMeasuredOrUnknown(t *testing.T) {
 	now := time.Date(2026, 11, 20, 17, 0, 0, 0, time.UTC)
 	s := statusScanner(t, now)
+	// short of replicas since an hour ago: no restart in passing (settleFor)
+	_ = s.kept().Write(keptShort, []byte(`{"ns-tenant/api":"2026-11-20T16:00:00Z"}`))
 	in := StatusInputs{
 		Windows: []time.Duration{time.Hour, 24 * time.Hour},
 		Health: func() map[string]Health {
@@ -174,6 +176,8 @@ func TestADomainWithNoWorkloadReadsTheProcessesItRunsIn(t *testing.T) {
 		t.Errorf("plan hosted, both ready: %+v", a)
 	}
 	health["pf/platform-workers"] = Health{Desired: 1, Ready: 0, Judged: true}
+	// short of replicas since an hour ago: no restart in passing (settleFor)
+	_ = s.kept().Write(keptShort, []byte(`{"pf/platform-workers":"2026-11-20T16:00:00Z"}`))
 	if a := byID(s.ComputeStatus(context.Background(), in))["plan"].Alive; a.Value != Problem {
 		t.Errorf("one host down: %+v, want problem", a)
 	}

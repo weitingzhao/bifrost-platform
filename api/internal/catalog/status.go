@@ -41,6 +41,9 @@ type Health struct {
 	// Away are replicas left out of Desired: a DaemonSet's on an on-demand
 	// node that is switched off.
 	Away int `json:"away,omitempty"`
+	// Settling is a workload short of replicas for less than settleFor: a
+	// light says it and does not count it yet.
+	Settling bool `json:"settling,omitempty"`
 }
 
 // RouteCount is the requests one route answered in the window and how many
@@ -211,6 +214,9 @@ type Status struct {
 	// Daily are the kept days, oldest first (DailyPoint): the readings the
 	// plan's completion criteria ask to hold from day to day.
 	Daily []DailyPoint `json:"daily"`
+	// Progress are the kept days' scores of the map's cards, oldest first
+	// (progress.go), a small part to ask for alone.
+	Progress []ProgressPoint `json:"progress"`
 	// Criteria are the plan's completion criteria for the map as numbers
 	// (Criteria).
 	Criteria *Criteria `json:"criteria,omitempty"`
@@ -466,10 +472,11 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 	type tally struct {
 		judged, down, degraded, cron int
 		away                         int
+		settling                     []string // like short, not counted yet
 		short                        []string // "key ready/desired" of each down or degraded workload
 	}
 	t := map[string]*tally{}
-	health := in.Health()
+	health := s.settling(in.Health())
 	for key, h := range health {
 		o := OwnerOf(owners, nil, key)
 		if !o.Perceived || len(o.Domains) != 1 {
@@ -489,6 +496,10 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 		}
 		c.judged++
 		c.away += h.Away
+		if h.Settling {
+			c.settling = append(c.settling, fmt.Sprintf("%s %d/%d", key, h.Ready, h.Desired))
+			continue
+		}
 		switch {
 		case h.Ready == 0:
 			c.down++
@@ -512,11 +523,16 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 			}
 			out[d.ID] = Light{Value: Unknown, Why: why}
 		case c.down == 0 && c.degraded == 0:
-			out[d.ID] = Light{Value: Good, Why: fmt.Sprintf("%d of %d workloads fully ready", c.judged, c.judged)}
+			out[d.ID] = Light{Value: Good, Why: fmt.Sprintf("%d of %d workloads fully ready", c.judged-len(c.settling), c.judged)}
 		case c.down == c.judged:
 			out[d.ID] = Light{Value: Bad, Why: fmt.Sprintf("none of its %d workloads has a ready replica", c.judged) + shortNames(c.short)}
 		default:
 			out[d.ID] = Light{Value: Problem, Why: fmt.Sprintf("%d workloads: %d with no ready replica, %d short of replicas", c.judged, c.down, c.degraded) + shortNames(c.short)}
+		}
+		if c != nil && len(c.settling) > 0 {
+			l := out[d.ID]
+			l.Why += "; short just now, not counted yet" + shortNames(c.settling)
+			out[d.ID] = l
 		}
 		if c != nil && c.away > 0 {
 			l := out[d.ID]
@@ -572,6 +588,10 @@ func hostedLight(hosts []string, health map[string]Health) Light {
 			continue
 		}
 		judged++
+		if h.Settling {
+			parts = append(parts, fmt.Sprintf("%s %d/%d ready (just now, not counted yet)", k, h.Ready, h.Desired))
+			continue
+		}
 		switch {
 		case h.Ready == 0:
 			down++
@@ -864,7 +884,10 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if st.LawsLanding.Measured && s.LandingChanged != nil {
 		s.LandingChanged(ctx, *st.LawsLanding)
 	}
-	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims, st.LawsLanding, st.Checks)
+	var score ProgressPoint
+	s.score(&score, &st)
+	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims, st.LawsLanding, st.Checks, &score)
+	st.Progress = progressOf(st.Daily)
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return
