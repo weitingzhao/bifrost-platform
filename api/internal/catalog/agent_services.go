@@ -46,7 +46,7 @@ type UnassignedAgent struct {
 }
 
 // AgentTotals: Domains is the number of domains in the table; MCPToolsLive the
-// tools the MCP servers register; Skills the skills on the roster repository's
+// tools every MCP server registers, the other repositories' too; Skills the skills on the roster repository's
 // main. Measured says whether each source was read this round.
 type AgentTotals struct {
 	Domains            int  `json:"domains"`
@@ -72,6 +72,14 @@ func (s *Scanner) agentServices(domains []contractDomain) *AgentServices {
 	out.Totals.Domains = len(domains)
 
 	live, liveOK := s.liveMCPTools()
+	if liveOK {
+		// The other repositories' tools are live too (m_01M9EAVWSW).
+		all := s.outsideTools()
+		for name, server := range live {
+			all[name] = server
+		}
+		live = all
+	}
 	if !liveOK {
 		out.Notes = append(out.Notes, "no scan has kept the MCP servers' tools yet: mcp_tools_not_live and unassigned tools not measured")
 	}

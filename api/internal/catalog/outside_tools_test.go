@@ -26,6 +26,10 @@ func TestWhatTheRegisterLeavesOutIsCounted(t *testing.T) {
 	if got := s.outsideTools(); !reflect.DeepEqual(got, map[string]string{"research.a.one": "research", "research.a.two": "research"}) {
 		t.Errorf("%v", got)
 	}
+	_ = s.kept().Write(keptMCPTools, []byte(`{"tools":{"get_x":"platform"}}`))
+	if a := s.agentServices(nil); a.Totals.MCPToolsLive != 3 || a.Unassigned.MCPTools != 3 {
+		t.Errorf("the agents' services leave them out: %+v", a)
+	}
 	if r := heldRoutesRow(s.heldRoutes(), 5); r.Measured {
 		t.Errorf("not kept yet: %+v", r)
 	}
