@@ -24,6 +24,22 @@ func goodScan() LawScanReport {
 		Records: []LawScanRecord{{File: "agent-config/TECH_DEBT.md", Line: 12, Clause: "LAW-9.7", Kind: "no-ratchet"}, {File: "a.md", Ref: "#831"}}}
 }
 
+// Origin: 2026-12-09: ui_block_standard was let in at the door (LawScans) and left out of the register's list, so
+// its record would have been refused at the ledger. Every scan the door takes, the register takes.
+func TestEveryLawScanIsOneTheRegisterAccepts(t *testing.T) {
+	for _, scan := range LawScans {
+		r := goodScan()
+		r.Scan = scan
+		b, err := LawScanBody(r)
+		if err != nil {
+			t.Fatalf("%s: %v", scan, err)
+		}
+		if err := eventlog.CheckBody(LawScanType, b); err != nil {
+			t.Errorf("%s: the register (rocket.yaml) refuses it: %v", scan, err)
+		}
+	}
+}
+
 // Origin: 2026-12-01, the law scanners' raw records get a home; the body is
 // checked against the register and every way a record can lie about its own
 // count is refused.
