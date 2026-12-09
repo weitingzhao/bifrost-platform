@@ -623,7 +623,7 @@ function arrivalNote(l: Lists | null, a: ReturnType<typeof arrivalOf>): string {
 }
 
 function linesBlock(c: Ctx): Block {
-  const base = { id: 'services-lines' as const, title: 'MCP use by line', columns: ['Line', 'Calls', 'Read', 'Median'], source: 'mcp_line_calls, mcp_line_response_bytes, mcp_line_duration_seconds by domain (the roster\'s), unknown when a session sits no seat' }
+  const base = { id: 'services-lines' as const, title: 'MCP use by line', columns: ['Line', 'Calls', 'Read', 'Time in all'], source: 'mcp_line_calls, mcp_line_response_bytes, mcp_line_duration_seconds by domain (the roster\'s), unknown when a session sits no seat; time in all: every call of the window added up, a long wait counted' }
   const calls = served(c, 'mcp_line_calls')
   if (!calls) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: ${MISSING.line}` }
   if (!calls.some(r => r.value != null)) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: ${calls.find(r => r.note)?.note ?? 'no value'}` }

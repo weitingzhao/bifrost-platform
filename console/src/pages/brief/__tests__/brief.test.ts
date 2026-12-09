@@ -337,6 +337,8 @@ describe('services blocks', () => {
     ] }
     const [tl, lines] = buildBlocks(parseBriefHash('#brief?b=services-tools,services-lines'), { ...src, evaluation: { ok: true as const, data: withCost } })
     expect(tl.rows[0][0].sub).toMatch(/^0\.12s median · 51 KB read · claude, codex · /)
+    // 2026-12-09: the column said Median over a window's whole time, and read 22h for one call.
+    expect(lines.columns).toEqual(['Line', 'Calls', 'Read', 'Time in all'])
     expect(lines.rows.map(r => r.map(c => c.text))).toEqual([['verification', '40', '3.3 MB', '0.4s'], ['unknown', '3', 'not measured', 'not measured']])
     const pending: Evaluation = { readings: [...now.readings!, { name: 'mcp_tool_response_bytes', value: null, unit: 'bytes', status: 'unmeasured', note: 'mcp_tool_response_bytes_total is not exported yet' }] }
     const [tl2, lines2] = buildBlocks(parseBriefHash('#brief?b=services-tools,services-lines'), { ...src, evaluation: { ok: true as const, data: pending } })
