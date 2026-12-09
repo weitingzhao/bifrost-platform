@@ -14,7 +14,10 @@ import (
 // count the system makes itself (m_01M9CQJ6ME). K1 reaches PROD with the
 // deploy naming its own commit; K3 rides along with that deploy (landed
 // before the commit it names); K2 never reaches PROD; unassigned is no key;
-// a commit 30h after K1's first PROD is past the 24h.
+// a commit 30h after K1's first PROD is past the 24h. Version 2 (12-audit
+// m_01M9CS3171): c2 changes a file K1's first batch (c1) changed and
+// counts; c7 changes no file of K3's first batch (c0) and stays in
+// upper_bound only.
 func TestPostReleaseRework(t *testing.T) {
 	w := ClosedWindow(time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC), 2)
 	t0 := w.From.Add(2 * time.Hour)
@@ -34,9 +37,16 @@ func TestPostReleaseRework(t *testing.T) {
 		"c5": "f\n\nWork: unassigned\nClaude-Session: local_plan\n",
 		"c7": "g\n\nWork: K3\nClaude-Session: local_other\n",
 	}
+	paths := map[string][]string{
+		"c0": {"api/k3.go"}, "c1": {"api/k1.go", "api/shared.go"}, "c2": {"api/k1.go"}, "c7": {"console/k3.ts"},
+	}
 	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
+	commitFilesCache.Range(func(k, _ any) bool { commitFilesCache.Delete(k); return true })
 	src := ledgerSource{
 		read: func(_ context.Context, _, sha string) (string, bool, error) { return msgs[sha], true, nil },
+		commitFiles: func(_ context.Context, _, sha string) ([]string, bool, bool, error) {
+			return paths[sha], false, true, nil
+		},
 		domainOf: func(s string) string {
 			if s == "local_plan" {
 				return "plan"
@@ -54,15 +64,16 @@ func TestPostReleaseRework(t *testing.T) {
 	for _, r := range rs {
 		got[r.Labels["domain"]] = r
 	}
-	// c2 (K1, 4h after) for plan; c7 (K3 carried along, 1h after) for unknown.
-	if r := got["plan"]; r.Status != StatusOK || r.Value == nil || *r.Value != 1 {
+	// c2 (K1, 4h after, same file as c1) counts for plan; c7 (K3 carried
+	// along, 1h after) touches no file of c0: upper_bound only.
+	if r := got["plan"]; r.Status != StatusOK || r.Value == nil || *r.Value != 1 || r.Labels["upper_bound"] != "1" || r.Labels["landed"] != "6" {
 		t.Fatalf("plan: %+v", r)
 	}
-	if r := got[lineUnknown]; r.Value == nil || *r.Value != 1 {
+	if r := got[lineUnknown]; r.Value == nil || *r.Value != 0 || r.Labels["upper_bound"] != "1" || r.Labels["landed"] != "1" {
 		t.Fatalf("unknown: %+v", r)
 	}
 	n := rs[0].Note
-	if len(got) != 2 || !strings.Contains(n, "K1, K3") || strings.Contains(n, "K2") || !strings.Contains(n, "1 prod deploys name a commit not landed") {
+	if len(got) != 2 || !strings.Contains(n, "reworked Work keys: K1") || strings.Contains(n, "K3,") || !strings.Contains(n, "1 prod deploys name a commit not landed") {
 		t.Fatalf("readings %+v", rs)
 	}
 	if rs[0].Definition.Version != ReworkDefinitionVersion {
