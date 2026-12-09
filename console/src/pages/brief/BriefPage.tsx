@@ -283,7 +283,8 @@ export function BriefPage() {
   const onBoard = spec.line != null && spec.preset === 'plan'
   // Summaries drawn as tiles with the one-widget pick (Owner 12-07): the Board, CI/CD (8-5-ci-brief F2, m_01M97MEZZD)
   // and the Station (8-6-station-brief).
-  const tiled = onBoard || spec.preset === 'ci' || spec.preset === 'station'
+  // Every summary since BRIEF-SPEC 5e (a widget's tab is one of its faces), a summary of the user's own too (5f).
+  const tiled = onBoard || spec.preset != null || spec.page != null
   // The preset's pairing counts its tools' calls and skills' runs on their own read (registry serves).
   const servesUse = useQuery({ queryKey: ['brief', 'serves-use', spec.days, plan.servesNames.join(',')], queryFn: ({ signal }) => fetchBriefEvaluation(spec.days, plan.servesNames, signal, false), enabled: plan.servesNames.length > 0, staleTime: 60_000, retry: false })
   // The CI page reads this window and the one before by day (By day, the tiles' small lines) and what each environment
