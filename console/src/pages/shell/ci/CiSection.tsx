@@ -225,7 +225,7 @@ export function CiSection() {
   } else {
     // The headline names the step it waits on; who holds the release window is said once, as a cause — unless the
     // window is all it waits for, and then the headline says it.
-    const head = now.level === 'Blocked' ? `Blocked — waits for ${now.step ?? 'a red run'}`
+    const head = now.level === 'Blocked' ? `${now.level} — waits for ${now.step ?? 'a red run'}`
       : now.step ? `Waits for ${now.step}`
         : now.waitsFor ? `Waits for ${now.waitsFor}`
           : now.level === 'Degraded' ? `${now.reasons[0].charAt(0).toUpperCase()}${now.reasons[0].slice(1)}` : 'Nothing is stuck or red right now'

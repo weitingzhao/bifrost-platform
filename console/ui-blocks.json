@@ -110,6 +110,9 @@
         "ci-runs",
         "ci-duration",
         "ci-queue",
+        "release-history",
+        "full-ci-daily",
+        "stg-smoke",
         "ci-failures",
         "ci-rhythm",
         "ci-merges",
@@ -2246,6 +2249,108 @@
         "reads": [
           "/api/v1/readings/evaluation",
           "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "release-history",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Releases",
+      "answers": "Which release runs ran lately, and in which lane and environment.",
+      "ask": [
+        "最近发了什么",
+        "上次 PROD 发布是什么时候"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=release-history",
+      "owner": "delivery",
+      "line": "3-4-verify-release-ci",
+      "reads": [
+        "/api/v1/releases"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "release runs that ended in the last 24 hours, with how many went to PROD (GET /api/v1/releases)",
+        "say": "when PROD last got a release, and in which lane",
+        "state": "unmeasured when the source is not read or answers an error, clear otherwise",
+        "exceptions": "none: a release record is a run that ran",
+        "reads": [
+          "/api/v1/releases"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "full-ci-daily",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Full CI",
+      "answers": "Whether the full CI runs of main were green, and what failed in a red one.",
+      "ask": [
+        "全量 CI 绿了吗",
+        "full CI 怎么样"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=full-ci-daily",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
+      "reads": [
+        "/api/v1/units/full-ci"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "how the newest finished full CI run of main ended, green or red, with how many of the last notes were red (GET /api/v1/units/full-ci)",
+        "say": "which commit the newest full run was of, how it ended, and when (CT)",
+        "state": "unmeasured when the source is not read or answers an error; watch when the newest finished run is red; clear otherwise",
+        "exceptions": "the newest run when it is red: its failed tasks",
+        "reads": [
+          "/api/v1/units/full-ci"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "stg-smoke",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "STG smoke",
+      "answers": "Whether each STG endpoint answers its HTTP smoke probe now.",
+      "ask": [
+        "STG 通吗",
+        "STG 冒烟过了吗"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=stg-smoke",
+      "owner": "delivery",
+      "line": "3-4-verify-release-ci",
+      "reads": [
+        "/api/v1/delivery/stg/smoke"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "how many STG HTTP probes answer, of all of them (GET /api/v1/delivery/stg/smoke)",
+        "say": "every STG endpoint answers, or how many do not",
+        "state": "unmeasured when the source is not read or answers an error; watch when a probe does not answer; clear otherwise",
+        "exceptions": "each probe that does not answer, at most 3",
+        "reads": [
+          "/api/v1/delivery/stg/smoke"
         ],
         "chart": "none",
         "size": "s"

@@ -1,3 +1,6 @@
+import { FULL_CI_DAILY } from './fullCiDailyBlock'
+import { RELEASE_HISTORY } from './releaseHistoryBlock'
+import { STG_SMOKE } from './stgSmokeBlock'
 import { defineBlocks, UI_BLOCKS } from './blockRegistry'
 import { type Block, type BriefSources, type Evaluation, type Read, NOT_MEASURED, plainReason } from './briefCells'
 import type { BriefNote } from './briefNotes'
@@ -321,7 +324,27 @@ function needsOwner(spec: BriefSpec, src: BriefSources, now: number): Block {
 export type CiNote = BriefNote | { missing: string }
 
 /** The CI line's summary cards (Brief spec 3b). */
-export const CI_CARD = blockModule({ ids: CI_CARD_BLOCKS, readings: CI_CARD_READINGS, build: ciCardBlock, card: true })
+/** The delivery and verification route blocks, each in its own file, join here: a module of its own would edit the one
+ *  line every new block edits (blockModules.ts MODULES). Each names the block that reads its source (`for`). */
+const ROUTES = [RELEASE_HISTORY, FULL_CI_DAILY, STG_SMOKE] as const
+const ROUTE_BLOCKS = [...RELEASE_HISTORY.ids, ...FULL_CI_DAILY.ids, ...STG_SMOKE.ids] as const
+type RouteBlockId = (typeof ROUTE_BLOCKS)[number]
+const isRoute = (id: CiCardBlockId | RouteBlockId): id is RouteBlockId => (ROUTE_BLOCKS as readonly string[]).includes(id)
+const routeBlock = (id: RouteBlockId, spec: BriefSpec, src: BriefSources): Block => {
+  switch (id) {
+    case 'release-history': return RELEASE_HISTORY.build(id, spec, src)
+    case 'full-ci-daily': return FULL_CI_DAILY.build(id, spec, src)
+    case 'stg-smoke': return STG_SMOKE.build(id, spec, src)
+  }
+}
+
+export const CI_CARD = blockModule({
+  ids: [...CI_CARD_BLOCKS, ...ROUTE_BLOCKS],
+  readings: { ...CI_CARD_READINGS, ...RELEASE_HISTORY.readings, ...FULL_CI_DAILY.readings, ...STG_SMOKE.readings },
+  build: (id, spec, src): Block => (isRoute(id) ? routeBlock(id, spec, src) : ciCardBlock(id, spec, src)),
+  card: true,
+  sources: ROUTES.flatMap(m => m.sources ?? []),
+})
 
 /** The CI report's release blocks (ciRhythm.ts), each with the card its lineage works out (lineageCard, here). */
 export const CI_REPORT = blockModule({
