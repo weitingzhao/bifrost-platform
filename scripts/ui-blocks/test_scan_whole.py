@@ -35,7 +35,8 @@ class Whole(unittest.TestCase):
     def test_a_code_rule_counts_files_of_the_files_read_and_lists_each_line(self):
         places = [(p, n, '/api/v1') for p, n in scan.direct_lines(self.root, True)]
         rec, = scan.records({'ui_api_direct': ('direct-api-v1', places, [self.root], lambda r: scan.view_files(r, True), 'file')}, 'now')
-        self.assertEqual((rec['count'], rec['of'], len(rec['records'])), (1, 2, 2))
+        # One record per file (its first line): the platform takes exactly count records (12-09: 202 lines for 92 files, 400).
+        self.assertEqual((rec['count'], rec['of'], len(rec['records'])), (1, 2, 1))
 
     def test_a_registry_rule_counts_places_of_a_number(self):
         rec, = scan.records({'ui_layer_unset': ('layer-unset', [(os.path.join(self.root, 'b.ts'), 1, 'x')], [self.root], 7)}, 'now')

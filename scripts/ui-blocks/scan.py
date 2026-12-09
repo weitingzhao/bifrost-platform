@@ -714,8 +714,15 @@ def records(places_by_scan, now):
             repo = repo_name(top)
             items = [{'file': os.path.relpath(os.path.realpath(p), os.path.realpath(top)), 'line': n, 'clause': 'ZONE-2', 'kind': kind, 'ref': ref}
                      for p, n, ref in places if os.path.realpath(p).startswith(os.path.realpath(top) + os.sep)]
+            if by_file:
+                # One record per file, its first place: the platform takes exactly count records (or the first
+                # MAX_RECORDS), so a count of files sent with every place was refused, 400 (12-09 laws-checkup).
+                firsts: dict[str, dict] = {}
+                for i in items:
+                    firsts.setdefault(i['file'], i)
+                items = list(firsts.values())
             rec = {'scan': scan, 'rule': RULE, 'repo': repo, 'commit': git_head(top), 'checked_at': now,
-                   'count': len({i['file'] for i in items}) if by_file else len(items),
+                   'count': len(items),
                    'records': items[:MAX_RECORDS], 'truncated': len(items) > MAX_RECORDS}
             if of:
                 rec['of'] = of[0](root) if callable(of[0]) else of[0]
