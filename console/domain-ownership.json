@@ -47,63 +47,87 @@
       },
       "console/src/api": {
         "domains": [
-          "foundation",
-          "plan",
-          "lineage",
-          "verification",
-          "delivery",
-          "approvals",
-          "compute",
-          "payload",
+          "ui"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: the Console's read layer; what is one domain's has its own row (m_01M9E7T7EY: one file, one domain). Before: 2026-11-16 source/caller audit: shared API clients and contract fixtures spanning domains; individual clients below override this group"
+      },
+      "console/src/api/ciDomains.ts": {
+        "domains": [
+          "verification"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: reads this domain's routes only (m_01M9E7T7EY: one file, one domain). Before: mixed under console/src/api"
+      },
+      "console/src/api/ciScorecard.ts": {
+        "domains": [
+          "verification"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: reads this domain's routes only (m_01M9E7T7EY: one file, one domain). Before: mixed under console/src/api"
+      },
+      "console/src/api/cicdDrift.ts": {
+        "domains": [
+          "delivery"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: reads this domain's routes only (m_01M9E7T7EY: one file, one domain). Before: mixed under console/src/api"
+      },
+      "console/src/api/prodJudgements.ts": {
+        "domains": [
+          "delivery"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: reads this domain's routes only (m_01M9E7T7EY: one file, one domain). Before: mixed under console/src/api"
+      },
+      "console/src/api/lineageActivity.ts": {
+        "domains": [
+          "lineage"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: reads this domain's routes only (m_01M9E7T7EY: one file, one domain). Before: mixed under console/src/api"
+      },
+      "console/src/api/approvalReadingsShape.ts": {
+        "domains": [
+          "approvals"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: reads this domain's routes only (m_01M9E7T7EY: one file, one domain). Before: mixed under console/src/api"
+      },
+      "console/src/api/auditConclusions.ts": {
+        "domains": [
+          "audit"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: reads this domain's routes only (m_01M9E7T7EY: one file, one domain). Before: mixed under console/src/api"
+      },
+      "console/src/api/agentMessages.ts": {
+        "domains": [
           "coordination"
         ],
-        "status": "mixed",
-        "basis": "2026-11-16 source/caller audit: shared API clients and contract fixtures spanning domains; individual clients below override this group"
+        "status": "assigned",
+        "basis": "2026-12-09 map line: reads this domain's routes only (m_01M9E7T7EY: one file, one domain). Before: mixed under console/src/api"
       },
       "console/src/pages": {
         "domains": [
-          "foundation",
-          "plan",
-          "lineage",
-          "verification",
-          "delivery",
-          "approvals",
-          "compute",
-          "payload",
-          "coordination"
+          "ui"
         ],
-        "status": "mixed",
-        "basis": "2026-11-16 source/caller audit: shared cross-domain composition; narrower declarations override this group"
+        "status": "assigned",
+        "basis": "2026-12-09 map line: the Console's pages and its Brief blocks; what is one domain's has its own row (m_01M9E7T7EY: one file, one domain). Before: 2026-11-16 source/caller audit: shared cross-domain composition; narrower declarations override this group"
       },
       "console/src/components": {
         "domains": [
-          "foundation",
-          "plan",
-          "lineage",
-          "verification",
-          "delivery",
-          "approvals",
-          "compute",
-          "payload",
-          "coordination"
+          "ui"
         ],
-        "status": "mixed",
-        "basis": "2026-11-16 source/caller audit: shared cross-domain composition; narrower declarations override this group"
+        "status": "assigned",
+        "basis": "2026-12-09 map line: the Console's shared components; what is one domain's has its own row (m_01M9E7T7EY: one file, one domain). Before: 2026-11-16 source/caller audit: shared cross-domain composition; narrower declarations override this group"
       },
       "console/src/lib": {
         "domains": [
-          "foundation",
-          "plan",
-          "lineage",
-          "verification",
-          "delivery",
-          "approvals",
-          "compute",
-          "payload",
-          "coordination"
+          "ui"
         ],
-        "status": "mixed",
-        "basis": "2026-11-16 source/caller audit: shared cross-domain composition; narrower declarations override this group"
+        "status": "assigned",
+        "basis": "2026-12-09 map line: the Console's shared helpers; what is one domain's has its own row (m_01M9E7T7EY: one file, one domain). Before: 2026-11-16 source/caller audit: shared cross-domain composition; narrower declarations override this group"
       },
       "console/src/pages/shell": {
         "domains": [
@@ -1025,9 +1049,11 @@
         "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
       },
       "console/src/pages/shell/agents": {
-        "domains": ["approvals", "lineage", "coordination"],
-        "status": "mixed",
-        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: work page combines plan, registrations and sessions; exact imports recorded"
+        "domains": [
+          "approvals"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: the work page is the plan tree's, approvals' since 2026-11-30 (m_01M9E7T7EY: one file, one domain). Before: 2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: work page combines plan, registrations and sessions; exact imports recorded"
       },
       "console/src/lib/observability": {
         "domains": [
@@ -1051,9 +1077,11 @@
         "basis": "2026-11-16 verified against api/internal/tenant/husbandry: complete GET/DTO contract contains market_batch, flex_batch and research_olap only; no backup lane. Pure Tenant client moved with unchanged HTTP/error/JSON behavior. Corrected prior mixed attribution; not a mixed-business closure."
       },
       "console/src/lib/control-room": {
-        "domains": ["approvals", "coordination", "compute"],
-        "status": "mixed",
-        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: cross-domain activity and control-room composition"
+        "domains": [
+          "foundation"
+        ],
+        "status": "assigned",
+        "basis": "2026-12-09 map line: the control room's composition, as its page (ControlRoomPage) and its registry already are (m_01M9E7T7EY: one file, one domain). Before: 2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: cross-domain activity and control-room composition"
       },
       "console/src/pages/ControlRoomPage.tsx": {
         "domains": [
