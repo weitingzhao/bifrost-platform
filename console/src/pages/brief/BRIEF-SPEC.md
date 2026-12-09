@@ -1,9 +1,10 @@
-# Bifrost SDK · Brief 规范 v2.0（2026-12-09）
+# Bifrost SDK · Brief 规范 v2.1（2026-12-09）
 
 归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
 这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
 **只是要写一块积木的，读本页第 2 节、3b、第 4 节和同目录 `ADDING-A-BLOCK.md` 就够了**；5b–5m 是 SDK 自己的评价体系、探针和编辑器，写块不用读。
 v2.0（12-09）：照两个冷启动试点（sdk-widget-shell/I17）改了 W2、W4、W5、W6、3b 和 5d 的说法，脚手架会分列表和对象两种路由。
+v2.1（12-09）：`ADDING-A-BLOCK.md` 补上各线照 v2.0 做块时的卡点（拿不到真实答复、本机看不到真数、`lead` 放什么），规则没变。
 怎么在代码里加一块见同目录 `ADDING-A-BLOCK.md`；尺寸、颜色、卡片外观的原文在 bifrost-ui `docs/VISUAL-LANGUAGE.md` 的 Widgets 一节（ui-design 的）。
 
 ## 0. Brief 是什么，为什么

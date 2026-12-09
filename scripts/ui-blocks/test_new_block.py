@@ -140,6 +140,13 @@ class NewBlock(unittest.TestCase):
         self.assertEqual(new_block.main([*base, '--tab', 'Long']), 0)
         self.assertEqual(json.loads(self.read('console/ui-blocks.json'))['blocks'][-1]['tab'], 'Long')
 
+    # Origin: 12-09, sdk-widget-shell/I17 round two: bus.problems was warned of as unknown, though the fixture lists it
+    # in one spread line with its group's other reads.
+    def test_reads_listed_in_one_line_are_known(self):
+        known = new_block.engine_reads_known('export const ENGINE_READ_PATHS: X = {\n  bus: {\n'
+            "    ...Object.fromEntries(['clients', 'problems'].map(r => [r, at(`/x/${r}`)])),\n    evaluation: at('/y'),\n  },\n}\n")
+        self.assertEqual(known, {'bus': {'clients', 'problems', 'evaluation'}})
+
     def test_the_same_id_twice_is_refused(self):
         self.assertEqual(self.run_it(), 0)
         self.assertEqual(self.run_it(), 2)

@@ -59,6 +59,11 @@ def engine_reads_known(text: str) -> dict[str, set[str]]:
             group = g.group(1)
             out[group] = set()
             continue
+        # A group's reads written as one list: ...Object.fromEntries(['a', 'b'].map(r => ...)).
+        many = re.match(r'^    \.\.\.Object\.fromEntries\(\[([^\]]*)\]', line)
+        if group and many:
+            out[group].update(re.findall(r"'([a-z][a-z0-9.-]*)'", many.group(1)))
+            continue
         r = re.match(r"^    '?([a-z][a-z0-9.-]*)'?:", line)
         if group and r:
             out[group].add(r.group(1))
