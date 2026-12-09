@@ -53,7 +53,9 @@ const (
 	// And only while they have written less than this in two hours (the compute
 	// line, 2026-11-19): ubt-k3s-07's disk slowed after about 36 GB an hour for six
 	// hours, and 02 and 04 were at 70 GB an hour. Better a run waits or goes to a
-	// slower disk than a database's disk slows.
+	// slower disk than a database's disk slows. Only nodes running a database
+	// instance: on 2026-12-09 it shut out 05 and 08, which run none and sat at 8%
+	// and 16% of CPU requested, and every CI run went to one node.
 	protectedWrittenBytes2h = 75e9
 	// 2026-11-22, compute: 02's root disk was about 53% used and growing
 	// about 10.8 GB/day. Stop lending database nodes at 70% root disk usage.
@@ -154,6 +156,11 @@ type NodeProfile struct {
 	Metrics    NodeMetrics
 	FreeCPU    float64 // allocatable minus the requests of unfinished pods
 	FreeMemory float64
+	// Database: an instance of the CNPG database runs here.
+	Database bool
+	// PinnedCPU is what the runs already pinned here have yet to request, up to
+	// the task's CPUCores each: a run's heavy pods appear minutes after the run.
+	PinnedCPU float64
 	// AvailableMemory is the bytes the kernel reports available, not requests.
 	AvailableMemory float64
 }
@@ -185,15 +192,29 @@ func (pl Placer) Place(ctx context.Context, task TaskProfile, current string) (B
 	if nodes, err := pl.nodeProfiles(ctx, task); err != nil {
 		p.Why = "not placed: " + err.Error()
 	} else {
-		p = chooseNode(task, nodes)
-		if task.Spread {
-			p = spreadNode(task, nodes, current, p)
+		p = chooseFrom(task, nodes, current)
+		if p.Node == "" {
+			// The pinned runs' share only orders the nodes. With no room left for
+			// it anywhere, choose as if it were not held: the scheduler would also
+			// consider nodes past their limits.
+			for i := range nodes {
+				nodes[i].PinnedCPU = 0
+			}
+			p = chooseFrom(task, nodes, current)
 		}
 	}
 	if len(p.Why) > placementWhyLimit {
 		p.Why = p.Why[:placementWhyLimit]
 	}
 	return p, true
+}
+
+func chooseFrom(task TaskProfile, nodes []NodeProfile, current string) BuildPlacement {
+	p := chooseNode(task, nodes)
+	if task.Spread {
+		p = spreadNode(task, nodes, current, p)
+	}
+	return p
 }
 
 func diskTier(latencySeconds float64) int {
@@ -211,13 +232,13 @@ func nodeFull(task TaskProfile, n NodeProfile) string {
 	m := n.Metrics
 	switch {
 	case n.Protected && m.DiskBusy >= protectedDiskBusy:
-		return fmt.Sprintf("database node, disk %.0f%% busy", m.DiskBusy*100)
+		return fmt.Sprintf("batch-deny node, disk %.0f%% busy", m.DiskBusy*100)
 	case n.Protected && n.AvailableMemory < protectedMemoryFloor:
-		return fmt.Sprintf("database node, %.1fGi available", n.AvailableMemory/(1<<30))
-	case n.Protected && m.WrittenBytes2h > protectedWrittenBytes2h:
+		return fmt.Sprintf("batch-deny node, %.1fGi available", n.AvailableMemory/(1<<30))
+	case n.Database && m.WrittenBytes2h > protectedWrittenBytes2h:
 		return fmt.Sprintf("database node, %.0f GB written in 2 h", m.WrittenBytes2h/1e9)
 	case n.Protected && m.RootDiskUsed >= protectedRootDiskUsed:
-		return fmt.Sprintf("database node, root disk %.0f%% used", m.RootDiskUsed*100)
+		return fmt.Sprintf("batch-deny node, root disk %.0f%% used", m.RootDiskUsed*100)
 	case m.CPUBusy >= busyLimit:
 		return fmt.Sprintf("CPU %.0f%% busy", m.CPUBusy*100)
 	case task.DiskHeavy && m.DiskBusy >= busyLimit:
@@ -228,6 +249,8 @@ func nodeFull(task TaskProfile, n NodeProfile) string {
 		return fmt.Sprintf("%.1fGi available", n.AvailableMemory/(1<<30))
 	case n.FreeCPU < task.CPUCores:
 		return fmt.Sprintf("%.1f CPU unrequested", n.FreeCPU)
+	case n.FreeCPU-n.PinnedCPU < task.CPUCores:
+		return fmt.Sprintf("%.1f CPU unrequested, %.1f of it for runs already sent here", n.FreeCPU, n.PinnedCPU)
 	case n.FreeMemory < task.MemoryBytes:
 		return fmt.Sprintf("%.1fGi unrequested", n.FreeMemory/(1<<30))
 	}
@@ -339,14 +362,18 @@ func (pl Placer) nodeProfiles(ctx context.Context, task TaskProfile) ([]NodeProf
 	}
 	var byNode map[string][]corev1.Pod
 	var primaries map[string]bool
+	var pinned map[string]float64
 	if podsErr == nil {
 		byNode = podsByNode(pods.Items)
 		primaries = databasePrimaryNodes(pods.Items, task)
+		pinned = pinnedCPU(pods.Items, task.CPUCores)
 	}
 	nodes := make([]NodeProfile, 0, len(list.Items))
 	for i := range list.Items {
 		if !task.Excludes(list.Items[i].Labels) && !primaries[list.Items[i].Name] {
-			nodes = append(nodes, nodeProfile(&list.Items[i], metrics, byNode[list.Items[i].Name], podsErr == nil))
+			n := nodeProfile(&list.Items[i], metrics, byNode[list.Items[i].Name], podsErr == nil)
+			n.PinnedCPU = pinned[n.Host]
+			nodes = append(nodes, n)
 		}
 	}
 	return nodes, nil
@@ -362,6 +389,37 @@ func podsByNode(pods []corev1.Pod) map[string][]corev1.Pod {
 		if n := pods[i].Spec.NodeName; n != "" {
 			out[n] = append(out[n], pods[i])
 		}
+	}
+	return out
+}
+
+// pipelineRunLabel names a pod's PipelineRun (Tekton sets it).
+const pipelineRunLabel = "tekton.dev/pipelineRun"
+
+// pinnedCPU is, by host, what the unfinished runs pinned to it have yet to
+// request, each up to perRun. A pod without a node yet counts as not requested:
+// no node's free CPU shows it. The affinity assistant's pod carries the run's
+// label and node selector from start to end, so a run between two tasks counts.
+func pinnedCPU(pods []corev1.Pod, perRun float64) map[string]float64 {
+	type run struct{ host, namespace, name string }
+	requested := map[run]float64{}
+	for i := range pods {
+		p := &pods[i]
+		k := run{p.Spec.NodeSelector[HostIDLabel], p.Namespace, p.Labels[pipelineRunLabel]}
+		if k.host == "" || k.name == "" || p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
+			continue
+		}
+		held := requested[k]
+		if p.Spec.NodeName != "" {
+			for _, c := range p.Spec.Containers {
+				held += c.Resources.Requests.Cpu().AsApproximateFloat64()
+			}
+		}
+		requested[k] = held
+	}
+	out := map[string]float64{}
+	for k, held := range requested {
+		out[k.host] += max(0, perRun-held)
 	}
 	return out
 }
@@ -419,6 +477,10 @@ func nodeProfile(node *corev1.Node, metrics map[string]NodeMetrics, pods []corev
 	for i := range pods {
 		if phase := pods[i].Status.Phase; phase == corev1.PodSucceeded || phase == corev1.PodFailed {
 			continue
+		}
+		// CNPG labels every instance pod, primary or replica.
+		if pods[i].Labels[cnpgPrimaryLabel] != "" {
+			p.Database = true
 		}
 		for _, c := range pods[i].Spec.Containers {
 			cpu.Sub(*c.Resources.Requests.Cpu())

@@ -198,7 +198,7 @@ func TestABusyProtectedNodeTakesNoSpreadWork(t *testing.T) {
 // hours takes no more of this work, not even as the fallback when nothing else fits.
 // Positive control: at the limit it is chosen again.
 func TestADatabaseNodeThatWroteTooMuchTakesNoWork(t *testing.T) {
-	node := NodeProfile{Host: "db", Name: "db", Protected: true, FreeCPU: 8, FreeMemory: 8 << 30, AvailableMemory: 12 << 30,
+	node := NodeProfile{Host: "db", Name: "db", Protected: true, Database: true, FreeCPU: 8, FreeMemory: 8 << 30, AvailableMemory: 12 << 30,
 		Metrics: NodeMetrics{WriteLatencySeconds: 0.001, CPUBusy: 0.1, DiskBusy: 0.1, MemoryAvailable: 0.6, WrittenBytes2h: 75e9 + 1}}
 	if p := spreadNode(unitTask, []NodeProfile{node}, "", chooseNode(unitTask, []NodeProfile{node})); p.Node != "" {
 		t.Fatalf("over the limit: %+v", p)
@@ -206,6 +206,12 @@ func TestADatabaseNodeThatWroteTooMuchTakesNoWork(t *testing.T) {
 	node.Metrics.WrittenBytes2h = 75e9
 	if p := spreadNode(unitTask, []NodeProfile{node}, "", BuildPlacement{}); p.Node != "db" {
 		t.Fatalf("at the limit: %+v", p)
+	}
+	// 2026-12-09: 05 and 08 carry batch=deny and run no database; the limit does
+	// not hold them.
+	node.Metrics.WrittenBytes2h, node.Database = 94e9, false
+	if p := spreadNode(unitTask, []NodeProfile{node}, "", BuildPlacement{}); p.Node != "db" {
+		t.Fatalf("no database on it: %+v", p)
 	}
 }
 
@@ -306,5 +312,53 @@ func TestAPlaceListsThePodsOnce(t *testing.T) {
 	run.MinAvailableMemory = 0
 	if p, _ := pl.Place(context.Background(), run, ""); p.Node == "" || lists != 1 {
 		t.Fatalf("placed %+v with %d pod lists, want a node and 1 list", p, lists)
+	}
+}
+
+// 2026-12-09, the CI line: about ten CI runs started within six minutes were all
+// pinned to ubt-k3s-06, whose test pods (4 cores each) then queued; main stood
+// still 26 minutes. A run's heavy pods come minutes after it, so the node looked
+// free on every choice. Positive control: without the pinned runs 06 is kept.
+func TestRunsAlreadyPinnedToANodeTakeItsRoom(t *testing.T) {
+	m := NodeMetrics{WriteLatencySeconds: 0.001, CPUBusy: 0.1, DiskBusy: 0.1, MemoryAvailable: 0.8}
+	busier := m
+	busier.CPUBusy = 0.3
+	metrics := func(context.Context) (map[string]NodeMetrics, error) {
+		return map[string]NodeMetrics{"ip-06": m, "ip-05": busier}, nil
+	}
+	pinned := func(run, host, node, cpu string) *corev1.Pod {
+		p := placementPod(run+"-clone", node, cpu, corev1.PodPending)
+		p.Labels = map[string]string{"tekton.dev/pipelineRun": run}
+		p.Spec.NodeSelector = map[string]string{HostIDLabel: host}
+		return p
+	}
+	objects := []runtime.Object{placementNode("06", true, false, "16"), placementNode("05", true, false, "16")}
+	place := func(objects []runtime.Object) BuildPlacement {
+		run := ciRunTask
+		run.MinAvailableMemory = 0
+		p, _ := fakePlacer(objects, metrics).Place(context.Background(), run, "06")
+		return p
+	}
+	if p := place(objects); p.Node != "06" {
+		t.Fatalf("no pinned runs: %+v", p)
+	}
+	for _, r := range []string{"a", "b", "c"} {
+		objects = append(objects, pinned(r, "06", "06", "1"))
+	}
+	if p := place(objects); p.Node != "06" {
+		t.Fatalf("three runs hold 12 of 16 cores, a fourth fits: %+v", p)
+	}
+	// Not scheduled yet: its request shows on no node.
+	objects = append(objects, pinned("d", "06", "", "4"))
+	if p := place(objects); p.Node != "05" {
+		t.Fatalf("four runs hold all 16 cores: %+v", p)
+	}
+	// Every node's room held by pinned runs: chosen as before, not left to the
+	// scheduler, which would also consider a node past its limits.
+	for _, r := range []string{"e", "f", "g", "h"} {
+		objects = append(objects, pinned(r, "05", "05", "1"))
+	}
+	if p := place(objects); p.Node != "06" {
+		t.Fatalf("every node held: %+v", p)
 	}
 }
