@@ -16,7 +16,7 @@ func TestStandardDistanceRows(t *testing.T) {
 	c := &Capabilities{Measured: true,
 		Lines: []CapLine{
 			{Seat: "a", Domains: []string{"coordination", "plan"}, Routes: []CapRoute{{Method: "GET", Path: "/api/v1/agentrt/x"}}},
-			{Seat: "b", Domains: []string{"coordination"}, Routes: []CapRoute{{Method: "GET", Path: "/api/v1/catalog/y"}}},
+			{Seat: "b", Domains: []string{"coordination"}, Slices: []CapSlice{{Seat: "b", Domain: "foundation"}}, Routes: []CapRoute{{Method: "GET", Path: "/api/v1/catalog/y"}}},
 			{Seat: "c", Domains: []string{"coordination", "foundation"}},
 		},
 		PrefixSpread: []CapPrefix{{Prefix: "/api/v1/agentrt", Domains: map[string]int{"coordination": 2, "plan": 1}}},
@@ -26,7 +26,7 @@ func TestStandardDistanceRows(t *testing.T) {
 	for _, r := range standardRows(c, []string{}, nil, st, standardOf{}) {
 		row[r.ID] = r
 	}
-	if r := row["S13"]; !r.Measured || *r.Value != 1 || *r.Of != 3 || r.Why != "lines[].domains: coordination 3 lines" {
+	if r := row["S13"]; !r.Measured || *r.Value != 2 || *r.Of != 3 || r.Why != "lines[].domains and slices: coordination 3 lines; foundation 2 lines" {
 		t.Errorf("S13: %+v", r)
 	}
 	if r := row["S14"]; *r.Value != 40 || r.Target != 33 || *r.Of != 10 {

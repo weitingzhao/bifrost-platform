@@ -30,6 +30,10 @@ type GoPackage struct {
 	Domain      string
 	Imports     []string
 	TestImports []string
+	// TableReads and TableWrites are the agentrt tables the SQL of its own
+	// (not test) Go files names (SQLTables).
+	TableReads  []string
+	TableWrites []string
 }
 
 // EventUse is one event type going from the domain that publishes it to a

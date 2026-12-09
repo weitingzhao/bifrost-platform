@@ -3296,17 +3296,17 @@
     },
     "agentrt/artifact_blob": {
       "domains": [
-        "coordination"
-      ],
-      "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 1, coordination 5, foundation 3, lineage 2, plan 3, verification 1); the domain's line confirms or moves it."
-    },
-    "agentrt/control": {
-      "domains": [
         "foundation"
       ],
       "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 5, assembly 2, compute 3, coordination 2, delivery 2, foundation 8, payload 3, plan 3, verification 1); the domain's line confirms or moves it."
+      "basis": "2026-12-09 map line: the one package that writes it is agentrt/artifact (foundation), as agentrt/artifact says (m_01M9DYPAAA); the first row was proposed by counting the packages that name the table. Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 1, coordination 5, foundation 3, lineage 2, plan 3, verification 1); the domain's line confirms or moves it."
+    },
+    "agentrt/control": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 map line: the one package that writes it is agentrt/coord (coordination) (m_01M9DYPAAA); the first row was proposed by counting the packages that name the table. Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 5, assembly 2, compute 3, coordination 2, delivery 2, foundation 8, payload 3, plan 3, verification 1); the domain's line confirms or moves it."
     },
     "agentrt/event": {
       "domains": [
@@ -3338,17 +3338,17 @@
     },
     "agentrt/idempotency_key": {
       "domains": [
-        "approvals"
-      ],
-      "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 3, coordination 2, foundation 1, lineage 2, plan 2, verification 1); the domain's line confirms or moves it."
-    },
-    "agentrt/message": {
-      "domains": [
         "foundation"
       ],
       "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 9, assembly 6, compute 2, coordination 17, delivery 11, foundation 31, lineage 7, payload 8, plan 3, verification 11); the domain's line confirms or moves it."
+      "basis": "2026-12-09 map line: agentrt/actor (foundation) writes and clears it; agentrt/coord inserts one line beside it (m_01M9DYPAAA); the first row was proposed by counting the packages that name the table. Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 3, coordination 2, foundation 1, lineage 2, plan 2, verification 1); the domain's line confirms or moves it."
+    },
+    "agentrt/message": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 map line: the one package that writes it is agentrt/coord (coordination) (m_01M9DYPAAA); the first row was proposed by counting the packages that name the table. Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 9, assembly 6, compute 2, coordination 17, delivery 11, foundation 31, lineage 7, payload 8, plan 3, verification 11); the domain's line confirms or moves it."
     },
     "agentrt/mission": {
       "domains": [
@@ -3387,10 +3387,10 @@
     },
     "agentrt/rule": {
       "domains": [
-        "foundation"
+        "verification"
       ],
       "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 21, assembly 8, compute 1, coordination 8, delivery 18, foundation 45, lineage 2, payload 1, plan 28, verification 20); the domain's line confirms or moves it."
+      "basis": "2026-12-09 map line: the one production package that writes it is agentrt/store (verification) (m_01M9DYPAAA); the first row was proposed by counting the packages that name the table. Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 21, assembly 8, compute 1, coordination 8, delivery 18, foundation 45, lineage 2, payload 1, plan 28, verification 20); the domain's line confirms or moves it."
     },
     "agentrt/schema_migration": {
       "domains": [

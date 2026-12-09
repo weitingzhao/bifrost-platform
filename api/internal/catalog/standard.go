@@ -115,7 +115,7 @@ func standardRows(c *Capabilities, toolSplits []string, namingFindings *int, st 
 		}
 		rows = append(rows, ofN(row("S11", "production imports between domains unregistered or against the layers", &n, "status.references"), all, "production imports between domains"))
 	}
-	rows = append(rows, CapStandard{ID: "S12", Title: "a domain's code reading another domain's tables", Why: "not measured yet: the map's table reading is being built"})
+	rows = append(rows, tableUseRow(c))
 	// S13-S15 measure how far the domain cut is from the ideal, beside the
 	// rows that count errors (m_01M9BXSJZ3: all 0 read as "the design is
 	// done"). Whether to recut a domain stays the Owner's; these only show it.
@@ -147,6 +147,27 @@ func noAboutRow(c *Capabilities) CapStandard {
 	return r
 }
 
+// tableUseRow (S12): (domain, table) pairs where a domain's production SQL
+// reads or writes a table another domain owns. A read of a base table counts
+// too: the base opens its tables through functions, not SQL.
+func tableUseRow(c *Capabilities) CapStandard {
+	r := CapStandard{ID: "S12", Title: "a domain's SQL on another domain's tables"}
+	if c.TableUses == nil {
+		r.Why = "the packages' SQL was not read this round"
+		return r
+	}
+	n, all := len(c.TableUses), c.tablePairs
+	writes := []string{}
+	for _, u := range c.TableUses {
+		if len(u.Writes) > 0 {
+			writes = append(writes, u.Domain+" writes "+u.Table+" ("+u.Owner+")")
+		}
+	}
+	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &all, "domain and table pairs in the SQL"
+	r.Why = fmt.Sprintf("table_uses; %d of them write: %s", len(writes), joinWhy(writes))
+	return r
+}
+
 // sharedDomainsRow (S13): domains more than one line sits; the ideal is one
 // owner per domain. A domain split by line_slices still counts: the slices
 // say who holds which part, not that the domain has one owner.
@@ -164,6 +185,12 @@ func sharedDomainsRow(c *Capabilities) CapStandard {
 			}
 			seats[d][l.Seat] = true
 		}
+		for _, sl := range l.Slices { // a slice lent to a line that sits another domain
+			if seats[sl.Domain] == nil {
+				seats[sl.Domain] = map[string]bool{}
+			}
+			seats[sl.Domain][l.Seat] = true
+		}
 	}
 	ids := make([]string, 0, len(seats))
 	for d := range seats {
@@ -179,7 +206,7 @@ func sharedDomainsRow(c *Capabilities) CapStandard {
 	}
 	all := len(ids)
 	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &all, "domains a line holds"
-	r.Why = "lines[].domains: " + joinWhy(names)
+	r.Why = "lines[].domains and slices: " + joinWhy(names)
 	return r
 }
 

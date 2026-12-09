@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
@@ -19,7 +20,8 @@ import (
 // the directories its code and its tests import. The modules are the Go
 // modules of the unit declaration (bifrost.units.yaml), else the table's Go
 // roots that have a go.mod. Moved out of server (catalog_uses_wire.go,
-// catalogPackages) on 2026-11-23, unchanged.
+// catalogPackages) on 2026-11-23, unchanged; the tables each package's SQL
+// names were added 2026-12-09 (the map's S12).
 func CatalogPackages(ctx context.Context, trees unitexec.TreesFunc, repo, commit string) ([]catalog.GoPackage, error) {
 	t, err := trees(ctx, repo, commit)
 	if err != nil {
@@ -70,7 +72,22 @@ func CatalogPackages(ctx context.Context, trees unitexec.TreesFunc, repo, commit
 		}
 		for _, p := range mod.Packages {
 			d, _ := table.Ownership.DomainOf(p.Dir)
-			out = append(out, catalog.GoPackage{Dir: p.Dir, Domain: d, Imports: dirOf(p.Imports), TestImports: dirOf(p.TestImports)})
+			g := catalog.GoPackage{Dir: p.Dir, Domain: d, Imports: dirOf(p.Imports), TestImports: dirOf(p.TestImports)}
+			for _, f := range p.LibFiles {
+				if !strings.HasSuffix(f.Name, ".go") {
+					continue
+				}
+				src, err := t.ReadFile(p.Dir + "/" + f.Name)
+				if err != nil {
+					return nil, err
+				}
+				r, w := catalog.SQLTables(src)
+				g.TableReads, g.TableWrites = append(g.TableReads, r...), append(g.TableWrites, w...)
+			}
+			slices.Sort(g.TableReads)
+			slices.Sort(g.TableWrites)
+			g.TableReads, g.TableWrites = slices.Compact(g.TableReads), slices.Compact(g.TableWrites)
+			out = append(out, g)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Dir < out[j].Dir })

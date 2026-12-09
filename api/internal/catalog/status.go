@@ -375,6 +375,7 @@ func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 	alive := s.aliveLights(k.Repo, domains, in)
 	ifaces := interfaceLights(ctx, domains, in)
 	bound := boundaryLights(ctx, k.Repo, domains, in)
+	noteUnregistered(bound, st.References)
 	for _, d := range domains {
 		ds := DomainStatus{ID: d.ID, Name: d.Name, Tier: d.Tier, Alive: alive[d.ID], Interfaces: ifaces[d.ID], Boundary: bound[d.ID], Fresh: fresh}
 		ds.Overall = worst(ds.Alive.Value, ds.Interfaces.Value, ds.Boundary.Value, ds.Fresh.Value)
@@ -674,6 +675,23 @@ func boundaryLights(ctx context.Context, repo string, domains []contractDomain, 
 		out[d.ID] = Light{Value: Problem, Why: fmt.Sprintf("%d imports against the tiers: %s", n, joinWhy(parts))}
 	}
 	return out
+}
+
+// noteUnregistered adds to a boundary light's why the imports no contract
+// names: the light's value judges direction only (S11 counts these), and a
+// good light must not read as no such import (m_01M9DYPAAA).
+func noteUnregistered(bound map[string]Light, refs []Reference) {
+	for _, r := range refs {
+		if r.Unregistered == 0 {
+			continue
+		}
+		for _, id := range []string{r.From, r.To} {
+			if l, ok := bound[id]; ok {
+				l.Why += fmt.Sprintf("; unregistered %s -> %s (%d)", r.From, r.To, r.Unregistered)
+				bound[id] = l
+			}
+		}
+	}
 }
 
 // references judges every edge above the base against the contracts, and

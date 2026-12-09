@@ -68,6 +68,10 @@ type Capabilities struct {
 	// meaning -> line (m_01M9BYB1SQ). Nil (null) when the domain pages were
 	// not assembled this round.
 	Domains []CapDomainSense `json:"domains"`
+	// TableUses is each domain's SQL on a table another domain owns (S12's
+	// list); nil (null) when the packages' SQL was not read this round.
+	TableUses  []CapTableUse `json:"table_uses"`
+	tablePairs int
 	// PrefixSpread is the URL prefixes (the segment after /api/v1/) whose
 	// contract routes sit in more than one domain: a path that does not say
 	// its owner. Recorded only; no gate reads it.
@@ -479,6 +483,10 @@ type capInputs struct {
 	// Cards each seat's card by seat id (nil: the roster's cards not kept).
 	Senses map[string]CapDomainSense
 	Cards  map[string]CapCard
+	// Uses and Tables are the packages with the SQL they name and the
+	// ownership table's "tables" rows; nil: S12 is not measured.
+	Uses   *Uses
+	Tables json.RawMessage
 	Seats  []Seat
 	// Live is the tools the MCP servers register (name -> server dir); nil: not kept.
 	Live map[string]string
@@ -1049,6 +1057,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	c.gaps(in, contractTools, routeOf)
 	c.PrefixSpread = prefixSpread(in.Domains)
 	c.Domains = domainSenses(in, c.Lines)
+	if uses, pairs, ok := tableUses(in.Uses, in.Tables); ok {
+		c.TableUses, c.tablePairs = uses, pairs
+	}
 	if !c.Measured {
 		c.Note = "no scanned table names its domains yet"
 	}
@@ -1278,6 +1289,12 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Sta
 		ci.Senses = nil // no page assembled: S16 unknown, not every domain without about
 	}
 	ci.Cards = s.capCards()
+	ci.Tables = k.Tables
+	if in.Uses != nil {
+		if u, measured, err := in.Uses(ctx, k.Repo); err == nil && measured {
+			ci.Uses = &u
+		}
+	}
 	if live, ok := s.liveMCPTools(); ok {
 		ci.Live = live
 	}
