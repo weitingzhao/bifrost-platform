@@ -24,7 +24,9 @@ import (
 //	   ledger.verify.daily record of the window's last day)
 //	M2 ci_success_ratio (pipeline all) has a value; main_to_prod_p50_seconds
 //	   has a value; the lowest action_rollback_declared_ratio over its rows
-//	   with a value is 1 (rows are not pooled); post_release_fixes has a value.
+//	   with a value is 1 (rows are not pooled); post_release_rework has a value
+//	   (version 1 read post_release_fixes, which counts a trailer authors do
+//	   not write: 12-audit chose post_release_rework, task m_01M9BA5Q6Y).
 //	   These exist only system-wide: the same result for every line.
 //	M3 M2 held on each of the last 14 Chicago days; ledger_verify_overdue in
 //	   all was 0 on each of them; post_release_fixes per release <= 0.2 (no
@@ -40,7 +42,7 @@ import (
 // ending at the window's last day caps it at 2.
 
 // MaturityDefinitionVersion is maturity_level's version.
-const MaturityDefinitionVersion = "1"
+const MaturityDefinitionVersion = "2"
 
 const maturityName = "maturity_level"
 
@@ -53,7 +55,7 @@ const maturityDays = 14
 const verifyOverdueCapDays = 7
 
 // maturityReadingNames is the readings label: what the conditions read.
-const maturityReadingNames = "ledger.verify.daily:items_delivered,ci_success_ratio,main_to_prod_p50_seconds,action_rollback_declared_ratio,post_release_fixes,ledger_verify_overdue,d10.yaml:status"
+const maturityReadingNames = "ledger.verify.daily:items_delivered,ci_success_ratio,main_to_prod_p50_seconds,action_rollback_declared_ratio,post_release_rework,ledger_verify_overdue,d10.yaml:status"
 
 // matState is one condition's result.
 type matState string
@@ -173,8 +175,8 @@ func maturityLevel(c map[string]matState) (int, string) {
 }
 
 func maturityDefinition() Definition {
-	d := def("event ledger ledger.verify.daily (items_delivered, verify_overdue per line); the readings ci_success_ratio, main_to_prod_p50_seconds, action_rollback_declared_ratio, post_release_fixes of the window and of each of its last 14 Chicago days; config/d10.yaml status",
-		"level 0..6 per line (labels.line) and for the tree (labels.scope tree); cumulative: M1 items_delivered >= 1; M2 ci_success_ratio, main_to_prod_p50_seconds and post_release_fixes have a value and the lowest action_rollback_declared_ratio row is 1 (system-wide, m2_scope system); M3 M2 held on each of the last 14 days, ledger_verify_overdue 0 on each, post_release_fixes per release <= 0.2, graduation standard readable; M4 a business item delivered and D10 UNLOCKED; M5 M4 for 30 days and business share > 50%; M6 undefined. A condition with no reading is unmeasured and not met. Tree = lowest line, capped at 3 while D10 is not UNLOCKED and at 2 when ledger_verify_overdue was non-zero on more than 7 consecutive days ending at the window's last day (labels.cap names the binding cap)")
+	d := def("event ledger ledger.verify.daily (items_delivered, verify_overdue per line); the readings ci_success_ratio, main_to_prod_p50_seconds, action_rollback_declared_ratio, post_release_rework of the window and of each of its last 14 Chicago days; config/d10.yaml status",
+		"level 0..6 per line (labels.line) and for the tree (labels.scope tree); cumulative: M1 items_delivered >= 1; M2 ci_success_ratio, main_to_prod_p50_seconds and post_release_rework have a value (the post-release reading chosen by 12-audit, task m_01M9BA5Q6Y verdict m_01M9CQJ6ME) and the lowest action_rollback_declared_ratio row is 1 (system-wide, m2_scope system); M3 M2 held on each of the last 14 days, ledger_verify_overdue 0 on each, post_release_fixes per release <= 0.2, graduation standard readable; M4 a business item delivered and D10 UNLOCKED; M5 M4 for 30 days and business share > 50%; M6 undefined. A condition with no reading is unmeasured and not met. Tree = lowest line, capped at 3 while D10 is not UNLOCKED and at 2 when ledger_verify_overdue was non-zero on more than 7 consecutive days ending at the window's last day (labels.cap names the binding cap)")
 	d.Version, d.Code = MaturityDefinitionVersion, "api/internal/evalreadings/maturity.go"
 	return d
 }
@@ -287,7 +289,7 @@ func m2Of(rows []Reading) (ci, stg, rollback, post matState, tiers string) {
 			if ok {
 				stg = matMet
 			}
-		case "post_release_fixes":
+		case "post_release_rework":
 			if ok {
 				post = matMet
 			}
@@ -447,7 +449,7 @@ func (s ledgerSource) maturityReadings(ctx context.Context, out []Reading, w Win
 		rows := ciReadings(runs, d)
 		rows = append(rows, envDeployReadings("prod", rowsIn(deploys, d.From, d.To), rowsIn(deploys, d.From.Add(-mainLookback), d.From), rowsIn(mains, d.From.Add(-mainLookback), d.To), d)...)
 		rows = append(rows, agentActionReadings(ctx, acts, d)...)
-		rows = append(rows, s.fixReadings(ctx, runs, d)...)
+		rows = append(rows, s.reworkReadings(ctx, runs, rowsIn(deploys, from, d.To), d)...)
 		ci, stg, rb, post, _ := m2Of(rows)
 		dayM2[i] = matAll(ci, stg, rb, post)
 		lines, ok := linesOf(names[i])

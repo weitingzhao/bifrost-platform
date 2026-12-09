@@ -76,7 +76,7 @@ func TestMaturityRollbackLowestTier(t *testing.T) {
 	rows := []Reading{
 		{Name: "ci_success_ratio", Labels: map[string]string{"pipeline": AllPipelines}, Value: v(0.9), Status: StatusOK},
 		{Name: "main_to_prod_p50_seconds", Value: v(600), Status: StatusOK},
-		{Name: "post_release_fixes", Value: v(0), Status: StatusOK},
+		{Name: "post_release_rework", Value: v(0), Status: StatusOK},
 		{Name: "action_rollback_declared_ratio", Labels: map[string]string{"law": "signed"}, Value: v(1), Status: StatusOK},
 		{Name: "action_rollback_declared_ratio", Labels: map[string]string{"law": "B"}, Value: v(0.194), Status: StatusOK},
 		{Name: "action_rollback_declared_ratio", Labels: map[string]string{"law": "C"}, Value: v(0.978), Status: StatusOK},
@@ -187,7 +187,7 @@ func TestMaturityReadingsFromTheLedger(t *testing.T) {
 	out := []Reading{
 		{Name: "ci_success_ratio", Labels: map[string]string{"pipeline": AllPipelines}, Value: v(0.9), Status: StatusOK},
 		{Name: "main_to_prod_p50_seconds", Value: v(600), Status: StatusOK},
-		{Name: "post_release_fixes", Value: v(0), Status: StatusOK},
+		{Name: "post_release_rework", Value: v(0), Status: StatusOK},
 	}
 	src := ledgerSource{
 		ofType: func(typ string, from, to time.Time) ([]eventlog.Row, error) {

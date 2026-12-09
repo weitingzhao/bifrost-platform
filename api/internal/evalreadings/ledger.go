@@ -228,6 +228,16 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	t.mark("laneReadings")
 	if runsStep(ctx, "fixes") {
 		out = append(out, s.fixReadings(ctx, runs, w)...)
+		since := w.From.Add(-reworkLookback)
+		reworkRuns, err := s.latestByKey("pipeline_seen", "uid", since)
+		if err != nil {
+			return nil, fmt.Errorf("pipeline_seen: %w", err)
+		}
+		deploys, err := s.ofType("release.deploy.finished", since, w.To)
+		if err != nil {
+			return nil, fmt.Errorf("release.deploy.finished: %w", err)
+		}
+		out = append(out, s.reworkReadings(ctx, reworkRuns, deploys, w)...)
 	}
 	t.mark("fixReadings")
 	plan, err := s.planReadings(w)

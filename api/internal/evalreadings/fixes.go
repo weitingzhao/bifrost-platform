@@ -44,7 +44,7 @@ func (s ledgerSource) fixReadings(ctx context.Context, runs []eventlog.Row, w Wi
 		by[s.domain(t.Session)]++
 		named = append(named, t.Fixes...)
 	}
-	note := fmt.Sprintf("%d landed commits read", len(commits))
+	note := fmt.Sprintf("%d landed commits read; counts only the Fixes trailers authors choose to write (none on 303 commits of 2026-12-07..08), so 0 does not show no rework: post_release_rework is the system's own count", len(commits))
 	if u := unreadSessions(unread); u != "" {
 		note += "; " + u
 	}
