@@ -166,7 +166,11 @@
         "pg-backups",
         "approvals-waits",
         "approvals-wall-cards",
-        "north-star"
+        "north-star",
+        "telemetry-alerts",
+        "self-health",
+        "data-husbandry",
+        "market-data-freshness"
       ]
     },
     {
@@ -4502,6 +4506,143 @@
       "confused_with": {
         "plan-goals": "问一条线自己的目标给 plan-goals"
       }
+    },
+    {
+      "id": "telemetry-alerts",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Firing alerts",
+      "answers": "Which Prometheus alerts are firing or pending right now, and on what",
+      "ask": [
+        "现在有什么告警",
+        "哪些告警在响"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=telemetry-alerts",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "reads": [
+        "/api/v1/telemetry/alerts"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "how many alerts Prometheus says are firing right now (the alerts of GET /api/v1/telemetry/alerts whose state is firing)",
+        "say": "how many are critical, warning, info or none by the rule's own severity, how many are pending, and which node is on standby",
+        "state": "watch while an alert with severity critical or warning is firing; clear when only info, none or pending are left, or nothing; unmeasured when the source is not read or answers an error",
+        "exceptions": "the firing alerts at critical, then warning, with what they are about and how long each has been active; at most 3",
+        "reads": [
+          "/api/v1/telemetry/alerts"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "self-health",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Platform self-check",
+      "tab": "Self-check",
+      "answers": "Do the platform's own probes (API, Console, GitOps) answer on STG and PROD",
+      "ask": [
+        "平台自己通不通",
+        "控制面探针都过了吗"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=self-health",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "reads": [
+        "/api/v1/self-health"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "how many of the platform's own probes answer ok, of all it lists (6/6)",
+        "say": "all probes ok, or the platform's overall verdict and how many probes are not ok",
+        "state": "clear when the platform's own overall is ok, watch otherwise; unmeasured when the source is not read or answers an error",
+        "exceptions": "the probes that are not ok, with what they said; at most 3",
+        "reads": [
+          "/api/v1/self-health"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "data-husbandry",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Data lanes",
+      "answers": "Are the data lanes (market data, IB Flex, Research) healthy, by the platform's own verdict",
+      "ask": [
+        "数据管线健康吗",
+        "数据三条线怎么样"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=data-husbandry",
+      "owner": "payload",
+      "line": "7-payload",
+      "reads": [
+        "/api/v1/data-husbandry"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "how many data lanes have nothing wrong (healthy, due or draining), of all (2/3)",
+        "say": "the platform's overall verdict and which lanes it names",
+        "state": "clear when every lane is healthy, due or draining; watch when one is caution, missed or degraded; unmeasured when the overall verdict is unknown, or the source is not read or answers an error",
+        "exceptions": "the lanes with something wrong or not reached, with their verdict; at most 3",
+        "reads": [
+          "/api/v1/data-husbandry"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "market-data-freshness",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Market data",
+      "answers": "Is the market data fresh: each dimension's last run, rows and verdict, and whether the workers are up",
+      "ask": [
+        "行情数据新不新",
+        "行情插件还好吗"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=market-data-freshness",
+      "owner": "payload",
+      "line": "7-payload",
+      "reads": [
+        "/api/v1/plugins/market-data/status"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "how many dimensions the platform's verdict calls ok, of all",
+        "say": "the plugin's own summary: deployments, jobs, freshness",
+        "state": "clear when the plugin is ok, its deployments are up and every dimension is ok; watch otherwise; unmeasured when the plugin is not reached or the source is not read",
+        "exceptions": "deployments that are down, then dimensions that are not ok with how long since their last run; at most 3",
+        "reads": [
+          "/api/v1/plugins/market-data/status"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     }
   ],
   "presets": [
@@ -4744,7 +4885,9 @@
         "line-capabilities",
         "plan-conclusion",
         "plan-needs-you",
-        "pg-backups"
+        "pg-backups",
+        "telemetry-alerts",
+        "self-health"
       ]
     }
   ]
