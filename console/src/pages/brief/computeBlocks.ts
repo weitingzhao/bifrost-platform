@@ -155,9 +155,11 @@ function computeCard(id: ComputeBlockId, c: Conclusion, all: BriefSources, now: 
   // (local 5195, 12-07: 0 pain lines in green over a pressure card with 13 overs).
   const groups = src?.ok ? DETAIL_IDS.flatMap(d => groupOvers(judge(d, src).over).map(g => ({ ...g, block: d }))) : []
   const overs = groups.reduce((n, g) => n + g.items.length, 0)
+  // A reading that was not read is not judged: the count says how many it misses (PROD 12-09: 12 read as 7 on timeouts).
+  const unread = src?.ok ? [...new Set(DETAIL_IDS.flatMap(d => judge(d, src).missing))] : []
   const legend: ChartPart[] = [
     { key: c.firing.length ? 'idle' : 'done', label: 'pain lines', value: c.firing.length, title: `pain lines firing now that wake the compute seat (compute_pain_lines_now)${c.info.length ? `; information only: ${c.info.join(', ')}` : ''}`, href },
-    { key: overs ? 'idle' : 'done', label: 'over a stated target', value: overs, title: groups.length ? groups.map(g => `${g.what} ${g.items.length}`).join(', ') : 'nothing over a target a reading states', href: page },
+    { key: overs ? 'idle' : unread.length ? 'none' : 'done', label: 'over a stated target', value: overs, ...(unread.length ? { shown: `${overs}, ${unread.length} not read` } : {}), title: (groups.length ? groups.map(g => `${g.what} ${g.items.length}`).join(', ') : 'nothing over a target a reading states') + (unread.length ? `; not judged: ${unread.join('; ')}` : ''), href: page },
     part('pods waiting, avg', c.pending, 'compute_pods_pending_avg', g => sum(g), n => n > 0),
     part('CI guests on database homes', c.guests, 'compute_guests_on_protected_now', g => sum(g), () => false),
     part('nodes without a home', c.homeless, 'compute_nodes_without_home_now', g => g.points.length, n => n > 0, g => g.points.length ? `missing from the home register (off, or not registered): ${g.points.map(p => who(p.labels)).join(', ')}` : 'every cluster node has a home'),

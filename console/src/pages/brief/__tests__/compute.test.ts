@@ -179,4 +179,10 @@ describe('a reading that times out', () => {
     expect(card.say).toMatch(/not read$/)
     expect(card.zero).toBe(false)
   })
+
+  it('the conclusion says how many readings its over count misses', () => {
+    const part = computeBlock('compute-conclusion', spec, src([...ALL, metric('compute_oom_kills', 'kills', []), late]), 0).card!.legend!.find(p => p.label === 'over a stated target')!
+    expect(part.shown).toMatch(/^\d+, \d+ not read$/)
+    expect(part.title).toContain('compute_cpu_throttled_top: context deadline exceeded')
+  })
 })
