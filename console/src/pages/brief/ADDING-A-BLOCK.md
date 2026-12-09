@@ -1,160 +1,189 @@
-# 怎么在框架里加块（先读规范：`BRIEF-SPEC.md`）
+# 怎么加一块积木（v2.0，2026-12-09）
 
-每条线自己写自己的块文件（2026-12-07 起）。卡片外框和取数地址归 ui-console；登记结构、检查、文本版和本页归
+每条线自己写自己的块文件（2026-12-07 起）。卡片外框和取数地址归 ui-console；登记结构、检查、文本版、脚手架和本页归
 SDK · Architecture（席位 sdk-widget-shell）。
 
-标准原文：bifrost-ui `docs/VISUAL-LANGUAGE.md` 的 Widgets 一节（0.121.0 起）。这一页只讲在本仓库里怎么做。
+**写一块积木要读的只有：本页，加 `BRIEF-SPEC.md` 的第 2 节（积木要守的）、3b（框架怎么接）、第 4 节（agent 怎么找）。**
+规范 5b–5m 是 SDK 自己的评价体系、探针和编辑器，写块不用读。尺寸和颜色的原文在 bifrost-ui `docs/VISUAL-LANGUAGE.md`。
 
-**最短的路**：块读的是 evaluation 读数，就用一条命令生成骨架（下面「0. 一条命令」），填完 TODO、跑测试、打开四个地址。
-读别的路由的块按第 1–3 步手写。
+v2.0 按两个冷启动试点改（12-09，sdk-widget-shell/I17：一块读 evaluation 读数，一块读回单个对象的路由）：他们只拿文档做，
+卡在哪、猜了什么，下面逐条补上了。
+
 ## 谁写哪里
 
 | 东西 | 归谁 | 文件 |
 |---|---|---|
-| 块的读数、算数（中位数、窗口、逾期……） | 业务线，在引擎或 API 侧 | `api/…`、`console/src/api/engine.ts` 背后的读 |
-| 块文件：把读到的数排成 `Block` 和 `CardSummary` | 业务线 | `console/src/pages/brief/<你的块>.ts`，一个模块一组块 |
-| 块的测试 | 业务线 | `console/src/pages/brief/__tests__/<你的块>.test.ts` |
-| 块在登记里的条目 | 业务线写条目，结构归外壳线 | `console/ui-blocks.json` 的 `blocks[]` |
+| 块的读数、算数（中位数、窗口、逾期……） | 业务线，在引擎或 API 侧 | `api/…`、引擎背后的读 |
+| 块文件：把读到的数排成 `Block` 和 `CardSummary` | 业务线 | `console/src/pages/brief/<你的块>Block.ts` |
+| 块的测试 | 业务线 | `console/src/pages/brief/__tests__/<你的块>Block.test.ts` |
+| 块在登记里的条目 | 业务线写条目，结构归 SDK | `console/ui-blocks.json` 的 `blocks[]` |
 | 外框、尺寸档、断点、六色、卡片组件、样式表 | ui-console | `cards/`、`brief.css`、`BriefPage.tsx`、`BriefHead.tsx` |
-| 取数编排合成一套、地址（合约第 3、7 条） | ui-console | `BriefPage.tsx`、`briefSpec.ts`、`briefCards.ts`、`briefModel.ts`、`briefCells.ts`、`api/briefReads.ts` |
-| 文本版、登记结构、`blockRegistry.ts`、契约检查、生成骨架的命令 | SDK · Architecture | `briefText.ts`、`ui-blocks.json`、`__tests__/widgetContract.test.ts`、`__tests__/registryReads.test.ts` |
+| 取数编排、地址 | ui-console | `BriefPage.tsx`、`briefSpec.ts`、`briefCards.ts`、`briefModel.ts`、`briefCells.ts`、`api/briefReads.ts` |
+| 文本版、登记结构、`blockRegistry.ts`、契约检查、脚手架 | SDK · Architecture | `briefText.ts`、`ui-blocks.json`、`__tests__/widgetContract.test.ts`、`scripts/ui-blocks/new_block.py` |
 | 规范文字（尺寸表、场景、颜色） | ui-design | bifrost-ui `docs/VISUAL-LANGUAGE.md` |
 
-## 加一个块
+## 加一块
 
-### 0. 一条命令
+### 1. 先查有没有块已经答了这个问题
 
-读 evaluation 读数的块：
+- `get_ui_blocks ask=<人会怎么问>`：agent 就是这样找块的（规范第 4 节），你的问法搜得到别的块，多半已经有人答了。
+- 在 `console/ui-blocks.json` 里搜你要读的读数名或路由（`reads` 字段）：已经有块读同一份数时，先想清楚是改那一块，
+  还是另加一块；另加的，在登记里写 `confused_with`（`{"<那块 id>": "问「…」给那块"}`），agent 才分得清。
+
+### 2. 找数据和它的形状
+
+两种源，选一种：
+
+- **evaluation 读数**（平台已经算好的数）：`get_evaluation_readings name=<名>` 看值，定义在 `api/internal/evalreadings/*.go`。
+  - 读数是**闭窗口**：终点是最后一个已经结束的芝加哥整天，不是此刻。块问的是「现在」时，卡上写明是哪天结束时
+    （`end of Dec 8`），或者换一个实时的路由。
+  - 很多读数有一行 `repo=all` 或 `pipeline=all` 加每个分项一行：卡取 all 那行，**不把分项加起来**（加起来每件算两遍）。脚手架已经这样做。
+- **你这条线自己的路由**（`/api/v1/…`）：页面只经引擎读（ZONE-2），要找到经由它的引擎读。
+  - 引擎给哪些读：`curl -s https://ops.bifrost.lan/engine/v1/live`，看 `reads.listed.<group>`（不要 token）。
+    写成 `<group>.<name>`，在第一个点切开：`infra.cluster.postgres-backup` 是 group `infra`、read `cluster.postgres-backup`。
+  - 引擎还没给这条读：找引擎线加；在那之前页面写「not served by the engine」。
+  - **先取一份真实答复**（该领域的 MCP 工具，或 curl 路由），看它是一个列表还是一个对象，后面的测试就用它。
+
+### 3. 一条命令生成骨架
 
 ```sh
-python3 scripts/ui-blocks/new_block.py --id ready-queue --line 8-5-ci-brief --owner coordination \
-  --name "Ready queue" --answers "How many changes wait to land, and the oldest" --ask "排队等进 main 的有多少" \
-  --readings ready_queue_length,ready_queue_oldest_seconds [--preset <summary 页>] [--dry-run]
+# evaluation 读数
+python3 scripts/ui-blocks/new_block.py --id <id> --line <你的席位> --owner <领域> \
+  --name "<Name>" [--tab "<短名>"] --answers "<一句英文：回答什么>" --ask "<人会怎么问>" \
+  --readings <读数>,<读数> [--preset <summary>] [--dry-run]
+
+# 路由回一个列表（每行一条）
+... --source /api/v1/<路由> --engine <group>.<name>
+
+# 路由回一个对象（一份状态、一份报告）
+... --source /api/v1/<路由> --engine <group>.<name> --shape object
 ```
 
-读你这条线自己接口的块（v1.24）：把 `--readings` 换成接口的平台路径，再加上页面经由的引擎读：
+- `id`：kebab-case，至少两段，全登记唯一；前缀不查，写这块讲的东西（`pg-backups`、`compute-queue`）。
+- `--product` 默认 `brief`；只有你的线在 `products[]` 里有自己的产品，才填它。
+- `--name` 长于 14 个字符就要给 `--tab`（tab 上的短名，规范 5e），不给就拒绝。
+- `--ask` 可以重复；问法不是从 owner_said 抄的，就是 `guessed`（任务信里转述的话也算 guessed）。
 
-```sh
-python3 scripts/ui-blocks/new_block.py --id approvals-desk --line 5-approvals --owner approvals \
-  --name Desk --answers "What waits on the approvals desk" --ask "审批桌上有什么" \
-  --source /api/v1/approvals/readings --engine agents.approval-readings [--dry-run]
-```
-
-块文件会带上它自己的源（`blockSource`，规范 3b）：页面经引擎读，get_brief 读平台路径。骨架拿到的是一张表（接口回一个列表，或回一个对象、取它字段里的第一个列表，每行一条，先列前四个字段）和一张卡（数行数）。
-引擎还不提供这条读时，页面写「not served by the engine」，找引擎线加上。不写 `--engine` 就拒绝：视图只经引擎读（ZONE-2）。
-
-它一次写四处，下面第 1–3 步就不用手做了：
+它一次写四个文件，不改任何框架文件：
 
 | 写到哪 | 写了什么 |
 |---|---|
-| `console/ui-blocks.json` | 登记条目：families S、XL，ask_source guessed，`reads` 按读数名生成，`summary` 七格（带 TODO）；给了 `--preset` 就加进那页 |
-| `console/src/pages/brief/<驼峰>Block.ts` | `defineBlocks`、读数表、`build`（整表一行一个读数行；S 卡取第一个读数的和）、模块 `blockModule({... card: true})` |
-| `console/src/pages/brief/__tests__/<驼峰>Block.test.ts` | 三种情况：读到、读数没值（not measured，不是 0）、读失败 |
-| `console/src/pages/brief/blockModules.ts` | import 和 `MODULES` 里的一项（排在最后，就是页面不点名时的位置） |
+| `console/ui-blocks.json` 的 `blocks[]` | 登记条目：families S、XL，`own_card`，`ask_source: guessed`，`reads`，`summary` 七格（带 TODO），有 `--tab` 就写 `tab` |
+| `console/ui-blocks.json` 的 `products[]` | 把 id 加进你的产品（默认 brief）的 `blocks`，不加就进不了目录 |
+| 同上的 `presets[]` | 给了 `--preset` 才加进那页 |
+| `<驼峰>Block.ts` | 块文件：源或读数表、整表、卡、模块 |
+| `__tests__/<驼峰>Block.test.ts` | 测试骨架 |
+| `blockModules.ts` | import 和 `MODULES` 里的一项（排最后，就是页面不点名时的位置） |
 
-id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数名 readout 里没有、`--source` 不是 `/api/v1/…` 或缺 `--engine`，它就拒绝，**一个文件都不写**。
+id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数名 readout 里没有、`--source` 不是 `/api/v1/…`、缺 `--engine`、
+名字太长没给 `--tab`，它就拒绝，**一个文件都不写**。`--engine` 不在测试认识的引擎读里时，它照写，但打一行 warning，
+让你去 `/engine/v1/live` 核一下。
 
-生成完要做的：
-1. 填 TODO：卡的 `scope`、`say` 怎么说、什么时候算 `watch`、`exceptions` 列哪几行；登记里 `summary` 的同名几格写成同样的意思。
-2. 把测试里的假读数换成和 readout 一样形状的，断言你要的行和卡。
-3. 跑第 4 步的测试，打开第 5 步的四个地址。
+三种骨架各是什么样：
 
-骨架生成出来就能过 tsc 和 `src/pages/brief` 的全部测试（12-09 实测两种都生成一块：77 个文件、827 条），所以跑红了，就是你填的内容出了问题。
-
-
-### 1. 登记（`console/ui-blocks.json`）
-
-在 `blocks[]` 里加一条。必填：
-
-```json
-{
-  "id": "compute-queue",            // kebab-case，全登记唯一，前缀用你的产品
-  "product": "compute",
-  "kind": "block",
-  "families": ["S", "M", "XL"],     // 支持哪几档，必须有 S（检查守着）
-  "name": "Queue",
-  "answers": "一句英文：这块回答什么问题",
-  "ask": ["算力排队怎么样"],
-  "ask_source": "guessed",          // 从真实提问里抄的写 said
-  "url": "#brief?b=compute-queue",  // 单独打开它的地址
-  "owner": "<domain-ownership.json 的领域 id>",
-  "line": "<你的席位 id>",
-  "reads": []                       // 先留空，写完块后用 WRITE_READS=1 生成
-}
-```
-
-档怎么选（按格子，6 列栅格）：
-
-| 档 | 格 | 放得下 |
+| 骨架 | 整表 | 卡 |
 |---|---|---|
-| S | 1×1 | 名字、大数、一行字或小条 |
-| M | 2×1 | 大数，旁边 ≤3 条例外或小图 |
-| L | 3×2 | 大数、图例、≤3 组行 |
-| XL | 6×2 | 整张表或整张图 |
+| 读数 | 每个读数行一行：Reading、Labels、Value | 第一个读数的 all 行；没有 all 行才把各行加起来 |
+| 列表路由 | 每行一条，先列前四个字段 | 数行数，`clear` |
+| 对象路由 | 每个字段一行：What、Value | **一直是 `unmeasured`**，直到你挑出答问题的那个字段 |
 
-卡片高度固定，放不下的收进 `+N more` 或去单独打开的页面，不撑大卡片。
+列表骨架的解析不认识的东西一律抛错，不悄悄丢掉：回的是对象就让你用 `--shape object`；列表里不是一行行对象（比如一串字符串）也抛错。
+否则「有卡住的备份」会被读成 0 行、卡片报绿（试点 B 撞上过）。
 
-块要进某个 summary 页（preset），在 `presets[]` 对应那条的 `blocks` 里加上 id；新开一页就加一条 preset。
+### 4. 填 TODO
 
-### 2. 块文件
+**先换测试里的答复。** 骨架的测试喂的是编出来的形状，所以骨架本身总是绿的；**绿不说明你的解析对**。第一步就把第 2 步取到的真实答复
+抄进测试，再断言你要的行和卡，再加几种要人管的答复（过期了、卡住了、读不到）。
 
-一个新文件，顶层声明它画哪些块：
+然后填块文件：
 
-```ts
-import { defineBlocks } from './blockRegistry'
-defineBlocks('compute-queue')
-```
+- **卡**：填 `main`（大数和单位）、`say`（一句话）、`state`、`exceptions`（最多 3 行，要人管的那几行）。`id`、`name`、`scope`、`at`、
+  `every`、`href`、`source`、`size`、`chart` 骨架已经带上（`scope` 要改成它数的是什么）。登记里 `summary` 的同名几格写成同样的意思。
+- **`state`** 只有三个：`clear`、`watch`、`unmeasured`。
+- **颜色**：例外的 `key` 和 `main.tone` 只用六个状态词：
 
-这个文件只做一件事：**把已经算好的数排成块**。导出一个模块（类型在 `blockModule.ts`）：
+  | 状态词 | 颜色 | 用在 |
+  |---|---|---|
+  | `you` | 红 | 要人管：坏了、超期了、在等 Owner |
+  | `idle` | 黄 | 没人在动、停住了 |
+  | `waiting` | 紫 | 在等别人 |
+  | `doing` | 蓝 | 正在做 |
+  | `todo` | 灰 | 还没开始 |
+  | `done` | 绿 | 好的 |
 
-```ts
-export const COMPUTE_BLOCKS = defineBlocks('compute-queue')
-export const COMPUTE = blockModule({ ids: COMPUTE_BLOCKS, readings: COMPUTE_READINGS, build: computeBlock, card: true })
-```
+- **`zero`**：只在 0 等于「没什么要说」时设，卡会折进 All clear 那一行。0 本身就是答案时（「排队的有多少」）不要设，
+  不然单独打开时整张卡都不见了。
+- **读失败**：
+  - 读不到（网络、401、502）：骨架已经写好，卡是 `unmeasured`，`say` 写原因。
+  - **回了 200，但答复里写着它看不到**（带 `error`）：在解析里抛错，当读失败处理，不要当成业务上的坏消息。
+    「平台列不出备份」不等于「备份失败」。骨架的解析已经这样做。
+  - 都不要拿 0 冒充（LAW-8）。
+- **只挑、排、说，不算**（规范 W4）。线划在这里：
 
-- `readings`：每块要的 evaluation 读数名（不读的用 `noReadings(COMPUTE_BLOCKS)`）；
-- `build(id, spec, src)`：返回 `Block`（表格形，供 `as=page` 的全量和 `as=text`），`card: true` 的块在 `card` 里带上
-  `CardSummary`（卡片形）。同一个函数产出这两样，页面和文本版就说同样的数；
+  | 算「说」，块里可以做 | 算「算」，放到路由或读口里 |
+  |---|---|
+  | 换单位（秒换成 `1h 30m`）、拼字句、挑 all 行、写窗口是哪天结束 | 中位数、和前一窗口比、差值、把分项加总 |
+  | 按路由自己给的判定挑 `clear` 或 `watch`（`signal`、`fresh`），按原值挑（排队数 >0 就 watch） | 自己定一个时间阈值判逾期（超过 N 小时算晚） |
+
+- **时长**：`briefCells.secondsText` 写 `45s`、`12m 5s`、`1h 30m`、`2d 3h`；单位是 seconds 的读数，`valueText` 已经用它。
+- **列宽 `cols`**：表格默认把列当成窄的数字列。放文字的列要声明，不然会被压窄，折成四五行：
+
+  ```ts
+  cols: [{ width: '28%', wrap: 'word' }, { role: 'text', wrap: 'word' }]   // What、Value 两列都是文字
+  ```
+
+  对象骨架和读数骨架已经带上；列表骨架挑完列后自己补。这个只有打开页面才看得出来，测试查不出。
+- **文字版的行数**：`as=text` 和 `get_brief` 默认只给前 12 行（`DIGEST_ROWS`）。agent 需要整张表时，在 `Block` 上写 `wholeInText: true`。
+- **档**：登记的 `families` 写你核过的档，S 加一个大档（L 或 XL）就合规。读者能在卡角把任何一块改成四档中的任何一档，
+  框架用同一张卡画（规范 5d），不用每档写一个函数。
 - 芝加哥日期（`CT_DAY`）、截断（`clip`）、地址编码（`enc`）从 `briefKit.ts` 取，不在块文件里另抄一份。
+- 块文件里的运行时 import 用相对路径，不用 `@/`（get_brief 在 Node 里跑它，见本目录 `README.md`）。
 
-`CardSummary` 只填四格：`main`（大数和单位）、`say`（一句话）、`chart`（小图，从 `CardChart` 里挑形状）、
-`exceptions`/`groups`（行）。外框的东西（圆角、页头、问号、刷新时间、来源、空态、加载态、出错态）不要自己画。
+读的是新路由时，源就写在块文件里（`blockSource`，规范 3b；`readTimesBlocks.ts` 是现成的样子），页面和文字版读同一条，不改任何框架文件。
+要改框架（加参数、换编排方式），先写信给它的主人（见上表）。
 
-读不到时别拿 0 冒充：用 `briefCells.ts` 的 `NOT_MEASURED` / `NOT_READ_HERE` / `plainReason`，卡片 `state` 填
-`unmeasured`。
+### 5. 进不进 summary
 
-### 3. 接进外壳
+- 你这条线有自己的 summary（`presets[]` 里 `line` 是你），问法属于那一类，就给 `--preset`。
+- summary 是别的线的（比如 `ci`，那六张卡是 Owner 定的），不要自己加：写信给那条线（`roster:<席位>`），由它决定。
+- 不进任何 summary 也能合规：每日扫描记一处 `blocks_no_summary`，只报不拦。
 
-往已有的块文件里加块：只改块文件和 `ui-blocks.json`，框架从模块表（`blockModules.ts`）自己读到。
-新开一个块文件：在 `blockModules.ts` 的 `MODULES` 里加上它的模块（位置就是不点名时页面的顺序）。
+### 6. 测试
 
-读的是新源（不是 evaluation readings）时：在块文件里写一个 `blockSource`，挂进模块的 `sources`（规范 3b，`readTimesBlocks.ts` 是现成的样子），不改任何框架文件。
-页面和文字版都从读表读它，所以 12-06 那种「页面有数、文字版说 not read」的事不会再出：两面读的是同一条。
-
-要改结构（加参数、换编排方式），先写信给这个文件的主人（见上表）。
-
-### 4. 测试
-
-- 你的块：喂一份假读数，断言 `Block` 的行和 `card` 的四格。
-- 跑 `cd console && npx vitest run src/pages/brief`，以下几个会自动替你查：
-  - `widgetContract.test.ts`：每块有 `families` 且含 S；声明的每一档都能用 `b=<id>@<档>` 打开（打不开的记在
-    `NOT_OPEN_YET`，只许减）；样式表里没有只给一张卡的规则；
+- 跑之前先记下数：`cd console && npx vitest run src/pages/brief`。跑之后只应该多出你自己那几条，原来的一条都不少、不红。
+- 下面几个会自动替你查：
+  - `widgetContract.test.ts`：families 含 S；声明的每一档都能用 `b=<id>@<档>` 打开；样式表里没有只给一张卡的规则；
   - `blockRegistry.test.ts`：`defineBlocks` 的 id 和登记对得上；
-  - `briefSourcesPlan.test.ts`：登记里的每个地址，文本版都读了它标记的源。
-  - `registryReads.test.ts`：`reads` 由代码生成，不手写。块单独打开时文本版请求的每条路径（evaluation 按
-    `name=` 一条一条）都要登记上；登记里多出来的，只许是代码里写着字面量的「后一步读」。改了块之后跑
+  - `registryOwnCard.test.ts`：`own_card` 和模块的 `card: true` 对得上；
+  - `blockSources.test.ts`：源的名字唯一、带引擎读；
+  - `registryReads.test.ts`：`reads` 由代码生成。改了块之后跑
     `WRITE_READS=1 npx vitest run src/pages/brief/__tests__/registryReads.test.ts`，登记就按代码改写好了。
-- `get_brief` 的文本版：`cd mcp/platform && node --import tsx --test src/briefTool.test.ts`。块文件里的运行时
-  import 用相对路径，不用 `@/`（见本目录 `README.md`）。
+- `tsc --noEmit -p .` 也要干净。
 
-### 5. 打开看
+### 7. 在本机看到真数
 
-- `#brief?b=compute-queue`：单独打开（XL 或整页）；
-- `#brief?b=compute-queue@s`：S 卡；
-- `#brief?preset=<你的页>`：在 summary 里；
-- `#brief?b=compute-queue&as=text`：Agent 看到的文字。
+四个地址都要看过才算加完：
 
-四个都对才算加完。
+- `#brief?b=<id>`：单独打开（整表）；
+- `#brief?b=<id>@s`：S 卡；再在卡角把四档都点一遍；
+- `#brief?preset=<你的页>`：在 summary 里（进了 summary 才有）；
+- `#brief?b=<id>&as=text`：agent 看到的文字。**发布前以这个为准**：MCP `get_brief` 读的是 PROD 正在跑的代码，块上了 PROD 才看得到。
+
+本机 Console 怎么拿到 PROD 的数（端口先挑空的：`lsof -iTCP:<端口> -sTCP:LISTEN` 没输出才用；5190、8796 这些默认端口常被别的会话占着）：
+
+- **有 viewer token 的人**：`PROD_READ_TOKEN_FILE=<token 文件> PLATFORM_CONSOLE_PORT=<端口> npm run dev:prod-read -- --host 127.0.0.1 --strictPort`。
+  agent 不读、不填 token。有些引擎读不要 token，不带它也读得到。
+- **agent：快照模式**，不碰 token：
+  1. `save_engine_reads name=<你的块>`：把页面要读的那几条从 PROD 存成本机快照（回执给出目录）。第一次回 502 的，再存一次。
+  2. 另起一个本机 UI 引擎（本机代码在 `~/agent-work/ui-engine/engine-local`，只起进程、不改文件）：
+     `cd ~/agent-work/ui-engine/engine-local && PORT=<引擎端口> PLATFORM_API_URL=http://127.0.0.1:<Console 端口> node src/main.ts`
+  3. 起 Console：`cd console && PROD_READ_SNAPSHOT=<快照目录> PROD_READ_ENGINE=http://127.0.0.1:<引擎端口> PLATFORM_CONSOLE_PORT=<Console 端口> npm run dev:prod-read -- --host 127.0.0.1 --strictPort`
+  4. 页面缺的读记在快照目录的 `missing.txt`：照它再 `save_engine_reads` 一次。页面还留着先前失败的答复，就换个地址再强刷。
+     快照模式下第一张卡要十几秒才出来。
+
+### 8. 进 main
+
+块在 bifrost-platform：在临时 worktree 里提交，推 `ready/<名字>`（`release-and-approvals`）。上了 PROD 之后用 `get_brief b=<id>` 再核一次文字版。
 
 ## 一条线的 conclusion（格式 v1，2026-12-08）
 

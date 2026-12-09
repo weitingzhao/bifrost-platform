@@ -105,6 +105,41 @@ class NewBlock(unittest.TestCase):
         # Positive control: the same with an engine read is written.
         self.assertEqual(new_block.main([*base, '--source', '/api/v1/x', '--engine', 'agents.x']), 0)
 
+    def test_a_route_that_answers_one_object_gets_a_card_that_is_not_clear_until_filled(self):
+        # sdk-widget-shell/I17 pilot (pg-backups): the list skeleton read a status object as 0 rows, all clear.
+        src = ['--id', 'try-status', '--line', 'seat-a', '--owner', 'ui', '--name', 'Status', '--answers', 'Is it fine',
+               '--ask', '好不好', '--source', '/api/v1/cluster/postgres/backup-status', '--engine', 'infra.cluster.postgres-backup',
+               '--shape', 'object', '--made', '2026-12-09']
+        self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
+        block = self.read('console/src/pages/brief/tryStatusBlock.ts')
+        self.assertIn("engine: { group: 'infra', name: 'cluster.postgres-backup', params: {} }", block)
+        self.assertIn("columns: ['What', 'Value']", block)
+        self.assertNotIn("state: 'clear'", block)
+        self.assertIn('TODO: the field of the answer', json.loads(self.read('console/ui-blocks.json'))['blocks'][-1]['summary']['main'])
+
+    def test_a_list_skeleton_refuses_what_it_does_not_know(self):
+        src = ['--id', 'try-desk', '--line', 'seat-a', '--owner', 'ui', '--name', 'Desk', '--answers', 'What waits',
+               '--ask', '桌上有什么', '--source', '/api/v1/x', '--engine', 'agents.x', '--made', '2026-12-09']
+        self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
+        block = self.read('console/src/pages/brief/tryDeskBlock.ts')
+        self.assertIn("if (!list.every(isObj)) throw", block)
+        self.assertNotIn('list.filter(isObj)', block)
+        self.assertIn("typeof body.error === 'string'", block)
+
+    def test_a_readings_card_takes_the_all_row(self):
+        self.assertEqual(self.run_it(), 0)
+        block = self.read('console/src/pages/brief/tryQueueBlock.ts')
+        self.assertIn(".includes('all')", block)
+        self.assertIn('takes the all row', self.read('console/src/pages/brief/__tests__/tryQueueBlock.test.ts'))
+
+    def test_a_long_name_needs_a_tab(self):
+        base = ['--id', 'try-long', '--line', 'x', '--owner', 'ui', '--name', 'A name past fourteen', '--answers', 'a',
+                '--ask', 'q', '--readings', 'brief_block_reads', '--root', self.root]
+        self.assertEqual(new_block.main(base), 2)
+        self.assertEqual(new_block.main([*base, '--tab', 'far too long a tab']), 2)
+        self.assertEqual(new_block.main([*base, '--tab', 'Long']), 0)
+        self.assertEqual(json.loads(self.read('console/ui-blocks.json'))['blocks'][-1]['tab'], 'Long')
+
     def test_the_same_id_twice_is_refused(self):
         self.assertEqual(self.run_it(), 0)
         self.assertEqual(self.run_it(), 2)

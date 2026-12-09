@@ -280,11 +280,15 @@ export function plainReason(raw: string): { text: string; raw?: string } {
 export const NOT_READ_HERE = 'not read here'
 export const NOT_READ_HERE_WHY = 'this platform keeps no PROD records of it; open the address on ops.bifrost.lan'
 
+/** A duration as a person reads it: 45s, 12m 5s, 1h 30m, 2d 3h. The two biggest units only, so an oldest wait of five
+ *  hours reads 5h, not 300m (ADDING-A-BLOCK: the pilot of sdk-widget-shell/I17 found 300m). */
 export function secondsText(s: number): string {
   const v = Math.round(Math.abs(s))
-  const m = Math.floor(v / 60)
-  const r = v % 60
-  return m === 0 ? `${r}s` : r === 0 ? `${m}m` : `${m}m ${r}s`
+  const two = (big: number, bu: string, small: number, su: string) => (small === 0 ? `${big}${bu}` : `${big}${bu} ${small}${su}`)
+  if (v >= 86_400) return two(Math.floor(v / 86_400), 'd', Math.floor((v % 86_400) / 3600), 'h')
+  if (v >= 3600) return two(Math.floor(v / 3600), 'h', Math.floor((v % 3600) / 60), 'm')
+  if (v >= 60) return two(Math.floor(v / 60), 'm', v % 60, 's')
+  return `${v}s`
 }
 
 export const pct = (r: number) => `${(Math.round(r * 1000) / 10).toFixed(1)}%`

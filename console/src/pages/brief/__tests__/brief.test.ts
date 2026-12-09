@@ -734,6 +734,9 @@ describe('services-reach', () => {
     expect(behindOf('c0', list)).toMatchObject({ behind: 3, oldest: { commit: 'c1' } })
     expect(behindOf('zz', list)).toBeNull()
   })
+  it('says a duration in its two biggest units, so five hours reads 5h, not 300m (sdk-widget-shell/I17 pilot)', () => {
+    expect([45, 725, 5400, 18_000, 86_400 * 2 + 3 * 3600 + 59].map(secondsText)).toEqual(['45s', '12m 5s', '1h 30m', '5h', '2d 3h'])
+  })
   it('says a wait in minutes, hours, then days', () => {
     expect(waitText(2400)).toBe('40m')
     expect(waitText(7200 + 300)).toBe('2h 5m')

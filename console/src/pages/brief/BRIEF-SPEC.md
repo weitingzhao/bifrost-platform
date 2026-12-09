@@ -1,7 +1,9 @@
-# Bifrost SDK · Brief 规范 v1.24（2026-12-09）
+# Bifrost SDK · Brief 规范 v2.0（2026-12-09）
 
 归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
 这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
+**只是要写一块积木的，读本页第 2 节、3b、第 4 节和同目录 `ADDING-A-BLOCK.md` 就够了**；5b–5m 是 SDK 自己的评价体系、探针和编辑器，写块不用读。
+v2.0（12-09）：照两个冷启动试点（sdk-widget-shell/I17）改了 W2、W4、W5、W6、3b 和 5d 的说法，脚手架会分列表和对象两种路由。
 怎么在代码里加一块见同目录 `ADDING-A-BLOCK.md`；尺寸、颜色、卡片外观的原文在 bifrost-ui `docs/VISUAL-LANGUAGE.md` 的 Widgets 一节（ui-design 的）。
 
 ## 0. Brief 是什么，为什么
@@ -107,11 +109,11 @@ Agent view 的层级（v1.8，2026-12-08）：页面上能点的上下层，文�
 | # | 要求 | 为什么 | 守它的检查 |
 |---|---|---|---|
 | W1 | 登记在 `console/ui-blocks.json`，id 全局唯一、kebab-case | 不登记，规范管不到，agent 也不知道它存在 | `blockRegistry.test`；登记外的老页面分区：`widgetInventory.test` 探针，只记不拦（升成只许减的棘轮要 Owner 批，LAW-1.8） |
-| W2 | 声明档 `families`，必须有 S；声明的每一档都打得开 | 广场和 summary 顶部只放 S；打不开的档等于假登记 | `widgetContract.test`（契约 1、6、7） |
+| W2 | 声明档 `families`，必须有 S，再加一个大档（L 或 XL）就合规；声明的每一档都打得开（读者在卡角选哪一档，框架都用同一张卡画，见 5d） | 广场和 summary 顶部只放 S；打不开的档等于假登记 | `widgetContract.test`（契约 1、6、7） |
 | W3 | 有卡片形 `summary`：一个数、一句话、状态、≤3 条例外 | summary 和临时拼装都用卡片；没卡片只能退成默认 S 脸 | 未守：记在 widget-inventory（No card 列），只报 |
-| W4 | 数只从系统来；读不到写 not measured，不拿 0 冒充；块文件只挑、排、说，不算 | 不漂移（LAW-8、ZONE-2） | `briefSourcesPlan.test`、`registryReads.test`（reads 由代码生成） |
-| W5 | 文字版说同样的数；整表要给 agent 的块进 `WHOLE_IN_TEXT` | 人和 agent 看到的不能两样 | `brief.test`、`agentViewParity.test` |
-| W6 | `ask` 写人会怎么问它；`ask_source: said` 表示抄自 Owner 原话 | agent 按人的说法找积木；找不到就会退回去扫代码 | 未守：widget-inventory（Asks guessed 列），只报 |
+| W4 | 数只从系统来；读不到写 not measured，不拿 0 冒充，回 200 但答复带 `error` 的也算读不到；块文件只挑、排、说，不算（换单位、挑 all 行、按路由自己的判定挑状态算「说」；阈值、差值、加总算「算」）。evaluation 读数是闭窗口，终点是昨天结束（芝加哥），答「此刻」的块要写明是哪天 | 不漂移（LAW-8、ZONE-2） | `briefSourcesPlan.test`、`registryReads.test`（reads 由代码生成） |
+| W5 | 文字版说同样的数；文字版默认只给前 12 行（`DIGEST_ROWS`），整表要给 agent 的块在 `Block` 上写 `wholeInText: true` | 人和 agent 看到的不能两样 | `brief.test`、`agentViewParity.test` |
+| W6 | `ask` 写人会怎么问它；`ask_source: said` 只用于抄自 owner_said 记录的原话，任务信里转述的也是 `guessed` | agent 按人的说法找积木；找不到就会退回去扫代码 | 未守：widget-inventory（Asks guessed 列），只报 |
 | W7 | `line` 写守这块文字的席位，`owner` 写它的领域 | 出了问题知道找谁 | `blockRegistry.test` |
 | W8 | 外框、档、颜色、断点只用框架的，不为一张卡写样式 | 每块长得像一家人 | `widgetContract.test`（契约 2，`widgetCssBaseline.json` 只减） |
 
@@ -163,8 +165,9 @@ export const DESK = blockModule({ ids, readings: noReadings(ids), build, card: t
 - `name` 用 kebab-case，全部模块里不重名（`blockSources.test.ts` 守）。
 - 框架里原有的源（`BriefSources` 的具名字段）照旧，搬不搬由它的主人定。第一个搬过来的是 `sdk-read-times`。
 
-**积木由命令生成（v1.7；读自己接口的块 v1.24）。** 读 evaluation 读数：`python3 scripts/ui-blocks/new_block.py --id … --line … --owner … --readings …`；读线自己的接口：把 `--readings` 换成 `--source /api/v1/… --engine <group>.<name>`，块文件就带上自己的源。
-一次写好四处：登记条目、块文件、测试、模块表里的一行。生成出来的骨架就能过全部契约检查，线只填它要说的话。
+**积木由命令生成（v1.7；读自己接口的块 v1.24；分列表和对象 v2.0）。** 读 evaluation 读数：`python3 scripts/ui-blocks/new_block.py --id … --line … --owner … --readings …`；读线自己的接口：把 `--readings` 换成 `--source /api/v1/… --engine <group>.<name>`，块文件就带上自己的源；接口回一个对象（一份状态、一份报告）再加 `--shape object`。
+一次写好四个文件：登记条目、块文件、测试、模块表里的一行。生成出来的骨架就能过全部契约检查，线只填它要说的话。
+骨架不认识的答复一律抛错，不读成 0 行：对象骨架的卡在线挑出答问题的字段之前一直是 unmeasured，读数骨架的卡取 all 行，不把分项加起来。骨架的测试喂的是编出来的形状，所以骨架总是绿的；线先把真实答复抄进测试。
 这样同一种积木在各线长得一样，评审只用看 TODO 那几处。命令拒绝时，一个文件都不写。
 
 ## 4. agent 怎么找到对的积木
@@ -298,7 +301,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
   - M：再加一句话，或者一张小图；
   - L：再加表的前几行；
   - XL：全部。
-- 块登记的 `family` 只是默认值；用户选过就以用户的为准。
+- 四档都由框架用同一张卡画，块不为每档写函数；登记的 `families` 写块核过的档（S 加一个大档就合规，W2），`family` 只是默认值；用户选过就以用户的为准。
 - 改小后放不下的行照旧写「+N more」，不能悄悄丢掉。
 - 偏好按「用户 × 页面 × 块」存在平台里（LAW-18），不只存浏览器本地。存的是档位，不存像素；手机等窄屏按同一档换算格数。有「恢复默认」。
 - 只改页面排版：Agent 读到的文字版（briefText）不跟着变。
