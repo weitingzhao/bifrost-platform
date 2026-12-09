@@ -290,7 +290,8 @@ func TestUploadRace(t *testing.T) {
 // notYet is a database the platform has not connected yet.
 type notYet struct{}
 
-func (notYet) Ready() bool { return false }
+func (notYet) Ready() bool                     { return false }
+func (notYet) AwaitStart(context.Context) bool { return false }
 
 func (notYet) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
 	return nil, fmt.Errorf("not connected")

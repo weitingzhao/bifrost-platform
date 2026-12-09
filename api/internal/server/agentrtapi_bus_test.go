@@ -114,7 +114,8 @@ func TestMessages(t *testing.T) {
 // (review 264 B5).
 type blockingDB struct{}
 
-func (blockingDB) Ready() bool { return true }
+func (blockingDB) Ready() bool                     { return true }
+func (blockingDB) AwaitStart(context.Context) bool { return true }
 
 func (blockingDB) BeginTx(ctx context.Context, _ pgx.TxOptions) (pgx.Tx, error) {
 	<-ctx.Done()

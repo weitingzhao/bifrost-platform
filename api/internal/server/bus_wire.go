@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/alertletters"
 	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
 	buscards "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
@@ -177,6 +178,10 @@ func (s *Server) mountBus(r chi.Router) {
 	route := func(serve func(*gate.Gate, http.ResponseWriter, *http.Request)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			g := s.bus.gate.Load()
+			if g == nil && s.agentRuntime != nil && s.agentRuntime.late != nil {
+				// A pod that just started: the gate opens with the database.
+				runtimedb.AwaitStart(r.Context(), func() bool { g = s.bus.gate.Load(); return g != nil })
+			}
 			if g == nil {
 				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the bus gate is not ready: the ledger is not connected"})
 				return

@@ -398,8 +398,12 @@ func pathParams(next http.Handler) http.Handler {
 }
 
 // agentrtReady is a database that may not be connected yet: the platform keeps
-// connecting in the background, and until it has, the routes answer 503.
-type agentrtReady interface{ Ready() bool }
+// connecting in the background; a request of a process that just started waits
+// for it (runtimedb.AwaitStart), and until it has, the routes answer 503.
+type agentrtReady interface {
+	Ready() bool
+	AwaitStart(context.Context) bool
+}
 
 func (a *agentrtAPI) configured(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -407,7 +411,7 @@ func (a *agentrtAPI) configured(next http.Handler) http.Handler {
 			writeError(w, http.StatusServiceUnavailable, "not_configured", "the agent runtime database is not configured")
 			return
 		}
-		if late, ok := a.DB.(agentrtReady); ok && !late.Ready() {
+		if late, ok := a.DB.(agentrtReady); ok && !late.AwaitStart(r.Context()) {
 			writeError(w, http.StatusServiceUnavailable, "not_connected", "the agent runtime database is not connected yet; the platform keeps trying")
 			return
 		}
