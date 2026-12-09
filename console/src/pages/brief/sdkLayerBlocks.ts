@@ -223,7 +223,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   const read = gridRead(src, GRID, now)
   if (!read.ok) {
     return { id, title, columns, cols, rows: [], empty: `readings not read: ${read.why}`, source: SOURCE, lead: CONCEPT,
-      card: { ...base, main: { value: 'unknown', unit: 'off the design' }, say: `${READ_MISS_TEXT[read.kind]}: ${read.why}`, state: 'unmeasured', exceptions: [], chart: null, side: [businessText(gap)] } }
+      card: { ...base, main: { value: 'unknown', unit: 'keep the design' }, say: `${READ_MISS_TEXT[read.kind]}: ${read.why}`, state: 'unmeasured', exceptions: [], chart: null, side: [businessText(gap)] } }
   }
   const ls = read.layers
   const known = ls.filter(measured)
@@ -242,12 +242,13 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   const card: CardSummary = {
     ...base,
     // The share off the design over everything checked (Owner 12-08 evening: a count alone says nothing without its whole).
-    main: !kinds.length ? { value: '–', unit: 'off the design', aside: `not measured yet · ${due}` }
-      : checked ? { value: pctText(off, checked), unit: 'off the design', tone: off ? 'idle' : 'done',
-          aside: [`${off} of ${checked} checked · ${checked - off} keep it`, noWhole.length ? `${noWhole.length} kinds sent no whole` : '', notYet.length ? `${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''].filter(Boolean).join(' · ') }
+    main: !kinds.length ? { value: '–', unit: 'keep the design', aside: `not measured yet · ${due}` }
+      // Said the way it reads best (Owner 12-08 evening): the share that keeps the design, 100% when nothing is off.
+      : checked ? { value: pctText(checked - off, checked), unit: 'keep the design', tone: off ? 'idle' : 'done',
+          aside: [`${checked - off} of ${checked} · ${off} off`, noWhole.length ? `${noWhole.length} kinds sent no whole` : '', notYet.length ? `${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''].filter(Boolean).join(' · ') }
       // Counts with no whole are in units that do not add (lines, imports, blocks): no sum, no share, until the scan
       // sends each kind's whole (scan.py RULE 2).
-      : { value: '–', unit: 'off the design', aside: `${kinds.filter(k => k.n > 0).length} kinds found, none with its total yet: the next daily scan sends each total${notYet.length ? ` · ${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''}` },
+      : { value: '–', unit: 'keep the design', aside: `${kinds.filter(k => k.n > 0).length} kinds found, none with its total yet: the next daily scan sends each total${notYet.length ? ` · ${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''}` },
     say: areas.map(a => `${a.name} ${a.now == null ? '–' : `${a.now}${a.of ? ` of ${a.of}` : ''}`}`).join(' · ') + (notYet.length ? ` (${due})` : '') + `. ${known.length ? (every ? 'Every layer is connected.' : `${whole.length} of ${ls.length} layers connected.`) : ''}`.trimEnd(),
     state: off === 0 && kinds.length && !notYet.length && !gap.without.length ? 'clear' : 'watch',
     exceptions: [],
@@ -419,10 +420,20 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
     ...base,
     // The gap first (Owner 12-08 evening: the page must show how far from the design); the probes go beside it while
     // nothing has measured, and stay in the table. The unit stays one word: the tab above the cards shows it (5e).
+    // The share connected, 100% when the layer has no gap (Owner 12-08 evening); the counts beside it. A check that sent
+    // no whole still says its gaps, and is left out of the share.
     main: known.length
-      ? { value: String(known.reduce((k, g) => k + g.gaps!, 0)), unit: 'gaps', tone: gapped.length ? 'idle' : 'done',
-          aside: [known.length < l.wired.length ? `${l.wired.length - known.length} of ${l.wired.length} checks not measured` : '', `${n.of} probe${n.of === 1 ? '' : 's'} · ${n.right} right`].filter(Boolean).join(' · ') }
-      : { value: '–', unit: 'gaps', aside: `not measured yet · ${dueText(first.probe)} · ${n.of} probe${n.of === 1 ? '' : 's'}, ${n.right} right` },
+      ? (() => {
+          const whole = known.filter(g => g.of != null)
+          const all = whole.reduce((k, g) => k + g.of!, 0)
+          const gaps = known.reduce((k, g) => k + g.gaps!, 0)
+          const tail = [known.length < l.wired.length ? `${l.wired.length - known.length} of ${l.wired.length} checks not measured` : '', `${n.of} probe${n.of === 1 ? '' : 's'} · ${n.right} right`]
+          return all
+            ? { value: pctText(all - whole.reduce((k, g) => k + g.gaps!, 0), all), unit: 'connected', tone: gapped.length ? 'idle' as const : 'done' as const,
+                aside: [`${all - whole.reduce((k, g) => k + g.gaps!, 0)} of ${all} · ${gaps} gaps`, ...tail].filter(Boolean).join(' · ') }
+            : { value: String(gaps), unit: 'gaps', tone: gapped.length ? 'idle' as const : 'done' as const, aside: tail.filter(Boolean).join(' · ') }
+        })()
+      : { value: '–', unit: 'connected', aside: `not measured yet · ${dueText(first.probe)} · ${n.of} probe${n.of === 1 ? '' : 's'}, ${n.right} right` },
     say: `${layer.asks} ${unright.length ? `${unright.length} of ${n.of} probes are not shown right yet, so what they measure is not proof.` : 'Every probe is shown right.'} ${!known.length ? `Connected: ${probeText(first.probe)}.` : gapped.length ? `${gapped.reduce((k, g) => k + g.gaps!, 0)} gaps.` : 'Connected: every check reads 0 gaps.'}`,
     state: unright.length || gapped.length || drifting(l) ? 'watch' : known.length ? 'clear' : 'watch',
     exceptions: [],

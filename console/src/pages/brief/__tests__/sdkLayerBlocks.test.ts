@@ -42,8 +42,8 @@ describe('the SDK frame: four layers, three questions', () => {
     const card = b.card!
     // Checked: 100 files, 18 clause checks, 7 checks of 10 (blocks with no summary is the standard's in-summary: left out).
     const checked = 100 + 18 + 70
-    expect(card).toMatchObject({ size: 'hero', family: 'XL', keyFirst: true, state: 'watch', main: { value: `${Math.round(((2 + 3 + 3) / checked) * 1000) / 10}%`, unit: 'off the design' } })
-    expect(card.main.aside).toBe(`8 of ${checked} checked · ${checked - 8} keep it`)
+    expect(card).toMatchObject({ size: 'hero', family: 'XL', keyFirst: true, state: 'watch', main: { value: `${Math.round(((checked - 8) / checked) * 1000) / 10}%`, unit: 'keep the design' } })
+    expect(card.main.aside).toBe(`${checked - 8} of ${checked} · 8 off`)
     expect(card.say).toMatch(/^Drift 2 of 100 · To align 3 of 18 · Not covered 3 of 70\. 3 of 4 layers connected\.$/)
     // The bar: what keeps the design, then what does not by how hard it is to fix.
     const parts = (card.chart as { parts: { label: string; value: number }[] }).parts
@@ -71,7 +71,7 @@ describe('the SDK frame: four layers, three questions', () => {
   it('adds nothing up while the counts have no whole, and says which come from the old scan', () => {
     const old = (name: string, value: number) => ({ ...scan(name, value), labels: { rule: '1' } })
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([old('api_direct', 395), old('api_imports', 272), scan('layer_unset', 53), ...calls], lists), now).card!
-    expect(card.main).toMatchObject({ value: '–', unit: 'off the design' })
+    expect(card.main).toMatchObject({ value: '–', unit: 'keep the design' })
     expect(card.main.aside).toMatch(/^3 kinds found, none with its total yet: the next daily scan sends each total/)
     expect(card.chart).toBeNull()
     expect(card.table!.rows.slice(0, 3).map(r => r.cells[1]!.text)).toEqual(['395 places · old scan, no total', '272 places · old scan, no total', '53 · no total sent'])
@@ -80,7 +80,7 @@ describe('the SDK frame: four layers, three questions', () => {
   it('before the first scan the gap is not measured, never 0, and says when it reads first', () => {
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!
-    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'off the design', aside: 'not measured yet · due Dec 10' } })
+    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'keep the design', aside: 'not measured yet · due Dec 10' } })
     expect(card.chart).toBeNull()
     expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['Drift, To align, Not covered: not measured', 'due Dec 10']])
     expect(card.exceptions).toEqual([])
@@ -94,12 +94,12 @@ describe('the SDK frame: four layers, three questions', () => {
     expect(b.rows[2]![4]!.text).toBe('first reading Dec 10')
     // The card leads with the gaps measured, and says what is not measured and how many probes are shown right; the two
     // widget probes are blind to widgets drawn another way, so not right.
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '143', unit: 'gaps', aside: '1 of 2 checks not measured · 9 probes · 7 right' } })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '40.9%', unit: 'connected', aside: '99 of 242 · 143 gaps · 1 of 2 checks not measured · 9 probes · 7 right' } })
   })
 
   it('a layer nothing measures says so in its section, and a failed read says why', () => {
     const b = sdkLayerBlock('sdk-layer-sources', spec, sources([scan('events_unseen', null)]), now)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'gaps', aside: 'not measured yet · due Dec 10 · 1 probe, 1 right' } })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'connected', aside: 'not measured yet · due Dec 10 · 1 probe, 1 right' } })
     expect(b.rows.find(r => r[0]!.text === 'whether event types are used')![1]!.text).toBe('no probe')
     expect(b.rows.map(r => r[0]!.text)).toContain('no SDK rule is written for sources yet')
     const failed = sdkLayerBlock('sdk-layer-reads', spec, sources(null), now)
