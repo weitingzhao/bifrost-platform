@@ -8,6 +8,7 @@ import (
 	"net"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -478,9 +479,11 @@ type RuleGroup struct {
 	Rules []string
 }
 
-// chartRules is in the file name of every rule group the monitoring chart
-// brings along: the operator names a file <namespace>-<PrometheusRule>-<uid>.
-const chartRules = "/monitoring-kube-prometheus-stack-"
+// expectedRules are in the file names of rule groups no manifest here is to
+// declare: the monitoring chart's own, and those the Finance app, whose
+// repository is private, applies itself (m_01M9E38XPH). The operator names a
+// file <namespace>-<PrometheusRule>-<uid>.
+var expectedRules = []string{"/monitoring-kube-prometheus-stack-", "/monitoring-finance-"}
 
 // ruleCheck compares the manifests' rule groups with the groups Prometheus
 // has loaded: groups loaded but declared by no manifest here (a chart's
@@ -513,7 +516,7 @@ func (s *Scanner) ruleCheck(ctx context.Context, loaded func(context.Context) ([
 		if _, declared := k.Groups[g.Name]; declared {
 			continue
 		}
-		if strings.Contains(g.File, chartRules) {
+		if slices.ContainsFunc(expectedRules, func(in string) bool { return strings.Contains(g.File, in) }) {
 			c.Expected = append(c.Expected, g.Name)
 		} else {
 			c.NotRegistered = append(c.NotRegistered, g.Name+" ("+strconv.Itoa(len(g.Rules))+" rules)")
@@ -529,7 +532,7 @@ func (s *Scanner) ruleCheck(ctx context.Context, loaded func(context.Context) ([
 	sort.Strings(c.Expected)
 	c.Measured, c.Registered, c.Live = true, len(k.Groups), len(live)
 	if n := len(c.Expected); n > 0 {
-		c.Note = fmt.Sprintf("expected: %d groups the monitoring chart brings, declared by no manifest here", n)
+		c.Note = fmt.Sprintf("expected: %d groups the monitoring chart or the Finance app brings, declared by no manifest here", n)
 	}
 	return c
 }
