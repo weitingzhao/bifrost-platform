@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { OwnSummaries } from './SummaryEditor'
+import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
 import { useBriefHead } from './useBriefHead'
 import { type RegisteredPreset, UI_PRESETS } from './blockRegistry'
@@ -114,6 +116,8 @@ export function BriefLobby() {
   // Opened from a line's page, the lobby carries that line's seat and the agent sitting it, the same head as there.
   const { line, text } = useLobbyAddress()
   const head = useBriefHead({ kind: { level: 'lobby', name: 'Summaries' }, line })
+  // The user's own summaries (BRIEF-SPEC 5f): a group of their own at the top, with the way to make one.
+  const user = useBriefPages()
   const [cards, setCards] = useState<ReadonlyMap<string, TileCard>>(new Map())
   const onCard = useCallback((id: string, c: TileCard) => setCards(m => new Map(m).set(id, c)), [])
   const all = lobbyGroups(cards, line)
@@ -147,6 +151,7 @@ export function BriefLobby() {
         onPick={setPicked}
       />
       <AskBox line={line} />
+      {bucket ? null : <OwnSummaries user={user} />}
       {readers.map(p => <TileReader key={`${p.id}|${line ?? ''}`} preset={p} line={line} onCard={onCard} />)}
       {groups.map(g => (
         <section key={g.group} className="lobby-group" data-group={g.group} aria-labelledby={`lobby-${g.group}`}>
