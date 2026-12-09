@@ -57,7 +57,7 @@ describe('b=<id>@<family>', () => {
     expect([arch.ignored, arch.cardOnly.includes('services-tools')]).toEqual([0, true])
     expect(briefHash(arch)).toBe('#brief?preset=architecture&line=10-cockpit')
     const station = parseBriefHash('#brief?preset=station')
-    expect([station.cards, station.ignored]).toEqual([['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'services-current', 'services-reach', 'services-gaps', 'station-law-text'], 0])
+    expect([station.cards, station.ignored]).toEqual([['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'services-current', 'services-reach', 'services-gaps', 'station-law-text', 'services', 'services-can', 'services-lines', 'services-users', 'services-outcomes'], 0])
   })
 })
 

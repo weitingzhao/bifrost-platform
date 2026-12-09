@@ -39,9 +39,9 @@ describe('the station page', () => {
   beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
   afterAll(() => { vi.useRealTimers() })
 
-  it('preset=station asks for its nine cards and draws no table', () => {
+  it('preset=station asks for its fourteen cards and draws no table', () => {
     const { spec, built, cards } = cardsOf('#brief?preset=station&line=11-station')
-    expect(spec.cards).toEqual(['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'services-current', 'services-reach', 'services-gaps', 'station-law-text'])
+    expect(spec.cards).toEqual(['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-lines', 'services-current', 'services-reach', 'services-gaps', 'station-law-text', 'services', 'services-can', 'services-lines', 'services-users', 'services-outcomes'])
     expect(spec.blocks).not.toContain('line-plan')
     expect(blocksBesideCards(spec, built)).toEqual([])
     expect(cards?.cards.map(c => c.id)).toEqual(spec.cards)

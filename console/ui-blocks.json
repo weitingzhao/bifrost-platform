@@ -1591,6 +1591,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Services for agents",
+      "tab": "Services",
       "own_card": true,
       "answers": "Which kinds of service agents have, and how much each is used",
       "ask": [
@@ -1647,6 +1648,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Have the services reached every line",
+      "tab": "Reached lines",
       "own_card": true,
       "answers": "Whether each line's session runs the latest MCP, hooks and skills",
       "ask": [
@@ -1686,6 +1688,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Has what landed on main reached where it goes",
+      "tab": "Reached envs",
       "own_card": true,
       "answers": "How many commits each repository is behind on STG and PROD, and for how long",
       "ask": [
@@ -1727,6 +1730,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "MCP tools, most used first",
+      "tab": "MCP tools",
       "own_card": true,
       "answers": "Which tool is used most, which nobody uses, and what each costs",
       "ask": [
@@ -1842,8 +1846,9 @@
       "id": "services-guard",
       "product": "brief",
       "kind": "block",
-      "families": ["S"],
+      "families": ["S", "XL"],
       "name": "Boundary hook refusals",
+      "tab": "Refusals",
       "own_card": true,
       "answers": "Which boundary rules refused how often",
       "ask": [
@@ -1878,6 +1883,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "What a line can do",
+      "tab": "A line can do",
       "own_card": true,
       "answers": "What a domain may do itself and what becomes a card",
       "ask": [
@@ -1913,6 +1919,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Platform actions",
+      "tab": "Actions",
       "own_card": true,
       "answers": "Which platform actions there are, by tier and domain",
       "ask": [
@@ -1952,6 +1959,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Action outcomes",
+      "tab": "Outcomes",
       "own_card": true,
       "answers": "How often actions were done, failed or refused",
       "ask": [
@@ -1986,6 +1994,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "Who calls the MCP tools",
+      "tab": "MCP callers",
       "own_card": true,
       "answers": "Which harness calls the tools, and its share",
       "ask": [
@@ -2022,6 +2031,7 @@
       "kind": "block",
       "families": ["S", "XL"],
       "name": "MCP use by line",
+      "tab": "MCP by line",
       "own_card": true,
       "answers": "How much each line calls MCP, reads and waits",
       "ask": [
@@ -2057,8 +2067,9 @@
       "id": "services-gaps",
       "product": "brief",
       "kind": "block",
-      "families": ["S"],
+      "families": ["S", "XL"],
       "name": "What agents wanted and did not find",
+      "tab": "Not found",
       "own_card": true,
       "answers": "What agents looked for and did not find",
       "ask": [
@@ -2076,11 +2087,11 @@
         "days": 7
       },
       "summary": {
-        "main": "not measured: what agents searched for and did not find",
-        "say": "which record is missing",
-        "state": "not measured until the capability-miss reading and the station's letters count are read here",
-        "exceptions": "none",
-        "reads": [],
+        "main": "searches for a capability that found nothing, in the window",
+        "say": "how many by each harness",
+        "state": "reported, not judged; unmeasured when the reading has no value for the window, with its own note",
+        "exceptions": "the lines that searched in vain most, three",
+        "reads": ["/api/v1/readings/evaluation?name=capability_misses"],
         "chart": "none",
         "size": "s"
       }
@@ -2981,6 +2992,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Hints and refusals",
+      "tab": "Hints",
       "own_card": true,
       "answers": "How often the hooks hinted and refused, by rule and by hint",
       "ask": [
@@ -3019,6 +3031,7 @@
       "kind": "block",
       "families": ["S", "M"],
       "name": "Where lines were stopped",
+      "tab": "Lines stopped",
       "own_card": true,
       "answers": "Which lines were stopped in the window, and where: refused by a hook, held by a wall (CI red, landing or PROD refused, delivery failed), searched for a capability in vain",
       "ask": [
@@ -3053,7 +3066,7 @@
       "id": "station-law-text",
       "product": "brief",
       "kind": "block",
-      "families": ["S"],
+      "families": ["S", "XL"],
       "name": "Law text",
       "own_card": true,
       "answers": "Does the rule text agree with the registered law",
@@ -5092,7 +5105,12 @@
         "services-current",
         "services-reach",
         "services-gaps",
-        "station-law-text"
+        "station-law-text",
+        "services",
+        "services-can",
+        "services-lines",
+        "services-users",
+        "services-outcomes"
       ],
       "serves": {
         "skills": [
