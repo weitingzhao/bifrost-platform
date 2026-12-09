@@ -21,7 +21,7 @@ const (
 	RosterActive = "active" // declared, came within lost_after
 	RosterLost   = "lost"   // declared, has not come for longer than lost_after
 	RosterNew    = "new"    // came, not declared: shown, not refused
-	RosterIdle   = "idle"   // declared with no lost_after (a dispatcher row): quiet is normal
+	RosterIdle   = "idle"   // declared, quiet, not known to be lost: no lost_after (a dispatcher row), or not seen in a window shorter than its lost_after
 )
 
 // RosterEntry is one user.
@@ -95,8 +95,9 @@ func (j *JSJourney) ReceiptsSince(ctx context.Context, since time.Time, max int)
 // the names that came without being declared (new). An undeclared name last
 // seen before since (when this process loaded its tables) is a user that
 // left with an earlier table: it is not listed, so a removed tenant's names
-// do not stay on the page as new.
-func Roster(declared []registry.Client, polled map[string]time.Time, receipts map[string]ReceiptCount, now, since time.Time) []RosterEntry {
+// do not stay on the page as new. A declared name not seen at all is lost only
+// when window, how far back the receipts were read, covers its lost_after.
+func Roster(declared []registry.Client, polled map[string]time.Time, receipts map[string]ReceiptCount, now, since time.Time, window time.Duration) []RosterEntry {
 	var out []RosterEntry
 	known := map[string]bool{}
 	last := func(name string) (time.Time, int) {
@@ -118,6 +119,8 @@ func Roster(declared []registry.Client, polled map[string]time.Time, receipts ma
 			if !e.LastSeen.IsZero() {
 				e.Status = RosterActive
 			}
+		case e.LastSeen.IsZero() && window < d:
+			e.Status = RosterIdle
 		case e.LastSeen.IsZero() || now.Sub(e.LastSeen) > d:
 			e.Status = RosterLost
 		default:
@@ -177,7 +180,7 @@ func (g *Gate) HandleClients(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	body := map[string]any{"tenant": g.Tenant.Name, "env": g.Env, "hours": hours,
-		"clients": Roster(g.Clients, g.seen.snapshot(), receipts, now, g.TablesLoadedAt)}
+		"clients": Roster(g.Clients, g.seen.snapshot(), receipts, now, g.TablesLoadedAt, time.Duration(hours)*time.Hour)}
 	if readErr != "" {
 		body["receipts_error"] = readErr
 	}
