@@ -655,7 +655,16 @@ def git_root(path):
     try:
         return subprocess.check_output(['git', '-C', path, 'rev-parse', '--show-toplevel'], text=True, stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
-        return None
+        pass
+    # No git here (CI's python:3.11-slim has none) or not a work tree git reads: the nearest directory holding .git.
+    d = os.path.abspath(path)
+    while True:
+        if os.path.exists(os.path.join(d, '.git')):
+            return d
+        up = os.path.dirname(d)
+        if up == d:
+            return None
+        d = up
 
 
 def repo_name(top):

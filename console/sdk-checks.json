@@ -13,7 +13,7 @@
     { "layer": "assembly", "id": "tools", "short": "tools", "what": "MCP tools", "used": "called", "idle": "not called", "reading": "mcp_tool_calls", "label": "tool", "href": "#brief?b=services-tools",
       "probe": { "since": null, "test": "api/internal/evalreadings/mcp_test.go::TestMCPToolReadings", "ci": true, "looks": "calls of every MCP tool", "population": "whole" } },
     { "layer": "assembly", "id": "skills", "short": "skills", "what": "skills", "used": "run", "idle": "not run", "reading": "skill_calls", "label": "skill", "href": "#brief?b=services-skills",
-      "probe": { "since": null, "test": "api/internal/evalreadings/skills_test.go::TestSkillCallReadings", "ci": true, "looks": "runs of every skill", "population": "whole" } }
+      "probe": { "since": "2026-12-04", "test": "api/internal/evalreadings/skills_test.go::TestSkillCallReadings", "ci": true, "looks": "runs of every skill", "population": "whole" } }
   ],
   "questions": [
     { "id": "connected", "name": "Connected", "asks": "is what the layer has used by the layer above", "counted": true },

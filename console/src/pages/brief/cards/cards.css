@@ -51,7 +51,7 @@
 .card-nm { flex: 1000 1 0; max-width: max-content; min-width: 3ch; white-space: nowrap; color: var(--foreground); font-weight: 650; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .card-h > .card-ask, .card-h > .card-src { flex: none; }
 .card-scope { flex: 1 1 0; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
-.card-hlink { flex: none; order: 8; margin-left: auto; color: var(--color-info, #6cb4ff); font-weight: 600; }
+.card-hlink { flex: none; order: 8; margin-left: auto; color: var(--color-info); font-weight: 600; }
 .card-hlink:hover { text-decoration: underline; }
 .card-t { flex: none; order: 9; margin-left: auto; color: var(--muted-foreground); }
 .card-hlink + .card-t { margin-left: 8px; }
@@ -66,7 +66,7 @@
 /* The state's first word as a small tag; it never wraps out of its cell. */
 .cards .card-table .card-chip { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; line-height: 17px; font-weight: 600; white-space: nowrap; vertical-align: 1px; }
 .card-big .card-pct { font-size: 1.7em; font-weight: 700; color: var(--foreground); }
-.card-t::after { content: ' ›'; color: var(--color-info, #6cb4ff); font-size: 14px; }
+.card-t::after { content: ' ›'; color: var(--color-info); font-size: 14px; }
 .card-src { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; border: 1px dashed var(--cs-line-2); border-radius: 99px; padding: 0 5px; line-height: 14px; }
 
 /* Number hierarchy: hero 68 · medium 30 · small 26; the unit muted beside it. */
@@ -129,19 +129,18 @@
 .card-legend[data-tone] a:is([data-s=done], [data-s=waiting], [data-s=idle], [data-s=you]) b { color: var(--c); }
 .card-second { margin-top: 12px; }
 .card-foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 18px; padding-top: 9px; border-top: 1px solid var(--cs-line); font-size: 12px; color: var(--muted-foreground); }
-.card-foot a { margin-left: auto; color: var(--color-info, #6cb4ff); }
+.card-foot a { margin-left: auto; color: var(--color-info); }
 
 /* Segments (a whole in parts) and their words. */
 .card-parts { display: grid; gap: 5px; }
 .card-seg { display: flex; gap: 2px; height: 10px; }
 .card-seg[data-tall] { height: 28px; margin-top: 10px; }
-.card-seg > * { display: flex; align-items: center; min-width: 4px; border-radius: 4px; background: var(--c); padding-left: 7px; font: 650 12px/1 inherit; color: #0b0b0b; white-space: nowrap; overflow: hidden; }
-.card-seg > [data-s=todo] { color: #fff; }
+.card-seg > *, .cards .card-seg > a { display: flex; align-items: center; min-width: 4px; border-radius: 4px; background: var(--c); padding-left: 7px; font: 650 12px/1 inherit; color: #0b0b0b; white-space: nowrap; overflow: hidden; }
+.card-seg > [data-s=todo], .cards .card-seg > a[data-s=todo] { color: #fff; }
 /* The dim parts (the faint grey and the hatched not-delivered) carry their number in the text ink, not near-black (I42 #2). */
 .card-seg > [data-s=grey-3], .card-seg > [data-s=none] { color: var(--foreground); }
 /* A part that links keeps the bar's text colour: the page's link colour hid the number on a light grey. */
-.cards .card-seg > a { color: #0b0b0b; text-decoration: none; }
-.cards .card-seg > a[data-s=todo] { color: #fff; }
+.cards .card-seg > a { text-decoration: none; }
 .cards .card-seg > a[data-s=grey-3], .cards .card-seg > a[data-s=none] { color: var(--foreground); }
 .card-seg-staged { display: flex; gap: 6px; align-items: end; }
 .card-seg-staged[data-tall] { margin-top: 4px; }
@@ -497,7 +496,7 @@
  * them left). Shown on hover or focus; always on a touch screen. */
 .card-size { position: absolute; top: calc(var(--gap) / -2 - 1px); right: calc(var(--gap) / 2 + 14px); z-index: 3;
   display: flex; gap: 1px; padding: 1px; border-radius: 999px; border: 1px solid var(--table-rule);
-  background: var(--card-fill-solid, var(--card)); box-shadow: 0 1px 4px rgb(0 0 0 / .25);
+  background: var(--card-fill-solid, var(--card)); box-shadow: var(--brief-lift);
   opacity: 0; transform: translateY(2px); pointer-events: none; transition: opacity .12s, transform .12s; }
 .cards-cell:hover > .card-size, .card-size:focus-within { opacity: 1; transform: none; pointer-events: auto; }
 @media (hover: none) { .card-size { opacity: .9; transform: none; pointer-events: auto; } }
@@ -514,10 +513,10 @@
 .cards[data-editing] .cards-cell[data-movable] > .card { outline: 1px dashed color-mix(in srgb, var(--foreground) 30%, transparent); outline-offset: 2px; }
 .cards[data-editing] .card-size { opacity: 1; transform: none; pointer-events: auto; }
 .cards-cell[data-dragging] { z-index: 20; cursor: grabbing; transition: none; }
-.cards-cell[data-dragging] > .card { box-shadow: 0 12px 32px rgb(0 0 0 / .45); opacity: .92; }
+.cards-cell[data-dragging] > .card { box-shadow: var(--brief-lift-drag); opacity: .92; }
 .cards-cell[data-dragging] > .card-size { opacity: 0; }
 /* Where the card lands: a bar on the side it goes to. */
-.cards-cell[data-drop]::before { content: ''; position: absolute; z-index: 4; border-radius: 2px; background: var(--color-info, #6cb4ff); }
+.cards-cell[data-drop]::before { content: ''; position: absolute; z-index: 4; border-radius: 2px; background: var(--color-info); }
 .cards-cell[data-drop][data-axis=x]::before { top: 8px; bottom: 8px; width: 3px; }
 .cards-cell[data-drop=before][data-axis=x]::before { left: calc(var(--gap) / -2 - 1px); }
 .cards-cell[data-drop=after][data-axis=x]::before { right: calc(var(--gap) / -2 - 1px); }
@@ -528,8 +527,8 @@
 /* Taking a card off (editing): a round × on its top left corner, as a phone's home screen does. */
 .card-remove { all: unset; position: absolute; z-index: 3; top: calc(var(--gap) / -2 - 2px); left: calc(var(--gap) / 2 - 6px); width: 20px; height: 20px; border-radius: 50%;
   display: grid; place-items: center; font-size: 14px; line-height: 1; cursor: pointer; color: var(--foreground);
-  background: var(--card-fill-solid, var(--card)); border: 1px solid var(--table-rule); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
-.card-remove:hover { background: color-mix(in srgb, var(--state-you, #e5484d) 30%, var(--card)); }
+  background: var(--card-fill-solid, var(--card)); border: 1px solid var(--table-rule); box-shadow: var(--brief-lift); }
+.card-remove:hover { background: color-mix(in srgb, var(--state-you) 30%, var(--card)); }
 .card-remove:focus-visible { outline: 2px solid var(--ring, var(--primary)); }
 .cards-cell[data-dragging] > .card-remove { display: none; }
 
@@ -573,8 +572,8 @@
 .cards[data-editing] .cards-group[data-movable]::after { content: none; }
 .cards[data-editing] .cards-group[data-movable] > .cards-group-box { cursor: grab; border-style: dashed; }
 .cards[data-editing] .cards-group > .card-size { display: none; }
-.cards-group[data-into] > .cards-group-box { border-color: var(--color-info, #6cb4ff); background: color-mix(in srgb, var(--color-info, #6cb4ff) 10%, transparent); }
-.cards-group[data-dragging] > .cards-group-box { box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
+.cards-group[data-into] > .cards-group-box { border-color: var(--color-info); background: color-mix(in srgb, var(--color-info) 10%, transparent); }
+.cards-group[data-dragging] > .cards-group-box { box-shadow: var(--brief-lift-drag); }
 
 /* Still reading (BRIEF-SPEC 5j): the card keeps its place with bars where its number and lines will be; once a read is
  * slow it says what it waits for and how long, in the warning colour after SLOW_AFTER_MS. */
@@ -584,15 +583,15 @@
 .still-reading-bar[data-w="line"] { width: 72%; }
 .still-reading-bar[data-w="short"] { width: 46%; }
 .still-reading-say { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.still-reading[data-slow] .still-reading-say { color: var(--color-warning, #e0b252); }
+.still-reading[data-slow] .still-reading-say { color: var(--color-warning); }
 @keyframes still-reading { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .still-reading-bar { animation: none; } }
 @container card (max-width: 190px) { .still-reading-bar[data-w="short"] { display: none; } }
 
 /* An agent's proposed arrangement (BRIEF-SPEC 5l): a bar over the page while it is previewed. */
 .proposal-bar { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--color-info, #6cb4ff) 45%, transparent); background: color-mix(in srgb, var(--color-info, #6cb4ff) 9%, transparent); }
-.proposal-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-info, #6cb4ff); }
+  border: 1px solid color-mix(in srgb, var(--color-info) 45%, transparent); background: color-mix(in srgb, var(--color-info) 9%, transparent); }
+.proposal-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-info); }
 .proposal-text { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 12.5px; }
 .proposal-text p { margin: 0; }
 .proposal-head { font-weight: 600; }
@@ -602,5 +601,5 @@
 .proposal-reasons b { color: var(--foreground); font-weight: 600; margin-right: 4px; }
 .proposal-actions { flex: none; display: flex; gap: 8px; }
 .proposal-actions button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--table-rule); }
-.proposal-keep { background: var(--color-info, #6cb4ff); color: #06121f; border-color: transparent !important; }
+.proposal-keep { background: var(--color-info); color: var(--background); border-color: transparent !important; }
 .proposal-off:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }

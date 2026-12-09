@@ -2,10 +2,10 @@
 Every rule's record sends of, the whole it looked at in that repository (the platform sums of over repositories); a
 code rule counts the files that break it, of the files it read, while its places stay one a line."""
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scan  # noqa: E402
@@ -15,8 +15,10 @@ class Whole(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
-        subprocess.run(['git', 'init', '-q', self.root], check=True)
-        subprocess.run(['git', '-C', self.root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], check=True)
+        os.makedirs(os.path.join(self.root, '.git'))  # a checkout root, with or without git installed (CI has none)
+        head = mock.patch.object(scan, 'git_head', return_value='0' * 40)
+        head.start()
+        self.addCleanup(head.stop)
         for rel, text in [('a.ts', "fetch('/api/v1/a')\nfetch('/api/v1/b')\n"), ('b.ts', 'const x = 1\n'), ('api/c.ts', "'/api/v1/c'\n"),
                           ('__tests__/d.test.ts', "'/api/v1/d'\n")]:
             os.makedirs(os.path.dirname(os.path.join(self.root, rel)), exist_ok=True)

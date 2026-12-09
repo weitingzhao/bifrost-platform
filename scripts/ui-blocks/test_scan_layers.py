@@ -91,11 +91,11 @@ class Totals(unittest.TestCase):
 
     def test_records_send_of_only_when_given(self):
         with tempfile.TemporaryDirectory() as d:
-            import subprocess
-            subprocess.run(['git', 'init', '-q', d], check=True)
-            subprocess.run(['git', '-C', d, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], check=True)
+            os.makedirs(os.path.join(d, '.git'))  # a checkout root, with or without git installed (CI has none)
             p = write(d, 'f.json', '{}')
-            recs = scan.records({'with': ('k', [(p, 1, 'r')], [d], 7), 'without': ('k', [], [d])}, '2026-12-08T00:00:00Z')
+            from unittest import mock
+            with mock.patch.object(scan, 'git_head', return_value='0' * 40):
+                recs = scan.records({'with': ('k', [(p, 1, 'r')], [d], 7), 'without': ('k', [], [d])}, '2026-12-08T00:00:00Z')
             by = {r['scan']: r for r in recs}
             self.assertEqual((by['with']['count'], by['with']['of']), (1, 7))
             self.assertNotIn('of', by['without'])

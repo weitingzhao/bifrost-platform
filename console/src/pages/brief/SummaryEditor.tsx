@@ -90,7 +90,7 @@ export function SummaryTools({ spec, user, editing, setEditing }: { spec: BriefS
           </ul>
         ) : null}
       </div>
-      <button type="button" className="sum-btn" aria-pressed={editing} onClick={() => setEditing(!editing)} title={editing ? 'Done: keep this order' : 'Edit: drag cards to move them, × to take one off, the corner to size it'}>
+      <button type="button" className="sum-btn" aria-pressed={editing} onClick={() => setEditing(!editing)} title={editing ? 'Keep this order and stop editing' : 'Edit: drag cards to move them, × to take one off, the corner to size it'}>
         {editing ? <Check aria-hidden="true" /> : <Pencil aria-hidden="true" />}{editing ? 'Done' : 'Edit'}
       </button>
       {editing ? <button type="button" className="sum-btn" onClick={() => saveArrangement(spec, user, addGroup(arr).a)} title="A group: one place, L or XL, that holds widgets you drag into it"><Group aria-hidden="true" />Group</button> : null}

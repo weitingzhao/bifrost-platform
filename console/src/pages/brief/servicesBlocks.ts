@@ -6,6 +6,7 @@ import type { BriefSpec } from './briefSpec'
 import { reachBlock } from './reachBlock'
 import { defineBlocks } from './blockRegistry'
 import { blockModule } from './blockModule'
+import { BOOK_USES } from './sdkBook'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('services', 'services-current', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines', 'services-gaps')
@@ -385,6 +386,9 @@ function tools(c: Ctx): Block {
   return { ...base, rows: out, notes, ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no tool in the catalog and none called' }) }
 }
 
+// When skill runs were first counted: the skill_calls probe's date in the SDK book (sdk-checks.json uses).
+const SKILL_RUNS_SINCE = BOOK_USES.find(u => u.reading === 'skill_calls')?.probe.since ?? null
+
 const NOT_MEASURED_TEXT = 'not measured'
 
 function skillsBlock(c: Ctx): Block {
@@ -413,7 +417,7 @@ function skillsBlock(c: Ctx): Block {
   const lead = runs && measured ? changedLead(new Map([...runs].filter(([k]) => k !== '?')), both) : undefined
   return {
     ...base, rows: out, ...(lead ? { lead } : {}),
-    notes: ['Runs are counted from the hosts\' heartbeats since 2026-12-04.', main ? 'Under each name: what its SKILL.md at main says it is for, and the laws it cites (GET /api/v1/governance/instruments).' : `What each Skill is for and the laws it cites: not read (${failed(c.src.instruments) ?? 'not read'}).`],
+    notes: [`Runs are counted from the hosts' heartbeats${SKILL_RUNS_SINCE ? ` since ${SKILL_RUNS_SINCE}` : ''}.`, main ? 'Under each name: what its SKILL.md at main says it is for, and the laws it cites (GET /api/v1/governance/instruments).' : `What each Skill is for and the laws it cites: not read (${failed(c.src.instruments) ?? 'not read'}).`],
     ...(out.length ? {} : { empty: rep instanceof Map ? 'no skill reported or run' : `skills not read: ${rep.title ?? rep.text}` }),
   }
 }
