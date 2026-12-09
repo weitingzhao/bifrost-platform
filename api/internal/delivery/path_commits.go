@@ -16,6 +16,7 @@ const (
 
 // PathCommits lists the commits reachable from rev in repo that change a file
 // under path, newest first, back to since, each with the paths it changes
+// (path "": every commit, without its paths)
 // (git log rev -- path, through Gitea's commit list). complete is false when
 // the walk stopped at pathCommitsMaxPages before reaching since: a commit
 // older than the last one listed is then not known either way. Read-only:
@@ -27,10 +28,12 @@ func (f PolicyFacts) PathCommits(ctx context.Context, repo, rev, path string, si
 	for page := 1; page <= pathCommitsMaxPages; page++ {
 		q := url.Values{}
 		q.Set("sha", rev)
-		q.Set("path", path)
+		if path != "" {
+			q.Set("path", path)
+		}
 		q.Set("stat", "false")
 		q.Set("verification", "false")
-		q.Set("files", "true")
+		q.Set("files", strconv.FormatBool(path != ""))
 		q.Set("limit", strconv.Itoa(pathCommitsPage))
 		q.Set("page", strconv.Itoa(page))
 		var listed []struct {

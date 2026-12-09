@@ -85,6 +85,9 @@ type SyncedApp struct {
 type pathList struct {
 	rev     string
 	commits map[string][]string
+	// complete says the list reached as far back as the lineage keeps: a
+	// commit it lacks is not one the revision has.
+	complete bool
 }
 
 // GitopsReach holds the caches and the readers.
@@ -554,6 +557,28 @@ func infraApplies(commits []Commit, applies []ManifestApply) []ManifestApply {
 	return out
 }
 
+// historyKey is the cache key of a repository's own history at the revision
+// PROD runs.
+func historyKey(repo string) string { return repo + "@history:" }
+
+// isAncestor answers from the caches (callers hold g.mu) whether older is in
+// newer's history: from the history list of newer, one read for every commit
+// of the repository, else from a read of the pair. After a restart the pairs
+// alone, 20 a pass, kept 148 commits unread and the percentages null for
+// minutes after each release (2026-12-09, 5-approvals/I57).
+func (g *GitopsReach) isAncestor(repo, older, newer string) (yes, ok bool) {
+	if l := g.lists[historyKey(repo)]; l.rev != "" && l.rev == newer {
+		if _, in := l.commits[older]; in {
+			return true, true
+		}
+		if l.complete {
+			return false, true
+		}
+	}
+	yes, ok = g.anc[repo+"@"+older+"@"+newer]
+	return yes, ok
+}
+
 // prodRuns answers rule 3 from the cache (callers hold g.mu); nil when the
 // reach has no running reader.
 func (g *GitopsReach) prodRuns() func(repo string) (ProdRunning, bool) {
@@ -622,10 +647,7 @@ func (g *GitopsReach) ApplyWith(ctx context.Context, commits []Commit, applies [
 			b, ok := g.bases[reachInfraRepo+"@"+a.SourcePath]
 			return b.dirs, ok && b.rev == a.Revision
 		},
-		ancestor: func(repo, older, newer string) (bool, bool) {
-			yes, ok := g.anc[repo+"@"+older+"@"+newer]
-			return yes, ok
-		},
+		ancestor: g.isAncestor,
 		prodRuns: g.prodRuns(),
 		applies:  applies,
 		appliedUnder: func(p, rev string) (map[string][]string, bool) {
@@ -652,10 +674,35 @@ func (g *GitopsReach) ApplyWith(ctx context.Context, commits []Commit, applies [
 		defer g.busy.Store(false)
 		bctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		for n, r := range want {
+		listed := map[string]bool{} // repo@revision whose history this pass tried to list
+		n := 0
+		for _, r := range want {
+			if r.kind == "ancestor" && !listed[r.repo+"@"+r.newer] && n < reachReadsPerPass {
+				listed[r.repo+"@"+r.newer] = true
+				g.mu.Lock()
+				have := g.lists[historyKey(r.repo)].rev == r.newer
+				g.mu.Unlock()
+				if !have {
+					n++
+					if list, complete, err := g.paths(bctx, r.repo, r.newer, "", time.Now().Add(-reachSince)); err == nil {
+						g.mu.Lock()
+						g.lists[historyKey(r.repo)] = pathList{rev: r.newer, commits: list, complete: complete}
+						g.mu.Unlock()
+					}
+				}
+			}
+			if r.kind == "ancestor" {
+				g.mu.Lock()
+				_, known := g.isAncestor(r.repo, r.sha, r.newer)
+				g.mu.Unlock()
+				if known {
+					continue
+				}
+			}
 			if n >= reachReadsPerPass || bctx.Err() != nil {
 				return
 			}
+			n++
 			switch r.kind {
 			case "path", "applypath":
 				list, _, err := g.paths(bctx, r.repo, r.newer, r.sha, time.Now().Add(-reachSince))
@@ -725,6 +772,8 @@ type ReachList struct {
 	Rev     string              `json:"rev"`
 	Commits map[string][]string `json:"commits,omitempty"`
 	Dirs    []string            `json:"dirs,omitempty"`
+	// Complete is pathList.complete.
+	Complete bool `json:"complete,omitempty"`
 }
 
 // Export is the reach's applications now and its caches.
@@ -741,7 +790,7 @@ func (g *GitopsReach) Export(ctx context.Context) ReachState {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for k, l := range g.lists {
-		s.Lists[k] = ReachList{Rev: l.rev, Commits: l.commits}
+		s.Lists[k] = ReachList{Rev: l.rev, Commits: l.commits, Complete: l.complete}
 	}
 	for k, b := range g.bases {
 		s.Bases[k] = ReachList{Rev: b.rev, Dirs: b.dirs}
@@ -766,7 +815,7 @@ func ReachFrom(s *ReachState) *GitopsReach {
 	apps := s.Apps
 	g := NewGitopsReach(func(context.Context) []SyncedApp { return apps }, nil, nil)
 	for k, l := range s.Lists {
-		g.lists[k] = pathList{rev: l.Rev, commits: l.Commits}
+		g.lists[k] = pathList{rev: l.Rev, commits: l.Commits, complete: l.Complete}
 	}
 	for k, b := range s.Bases {
 		g.bases[k] = appBases{rev: b.Rev, dirs: b.Dirs}

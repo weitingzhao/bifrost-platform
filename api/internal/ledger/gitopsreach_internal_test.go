@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -420,5 +421,56 @@ func TestGitopsReachLeavesOutAnotherRepositorysApply(t *testing.T) {
 	got := infraApplies(commits, applies)
 	if len(got) != 2 || got[0].Path != "k8s/x" || got[1].Path != "k8s/y" {
 		t.Fatalf("infra's applies: %+v", got)
+	}
+}
+
+// 2026-12-09: each platform release emptied the reach's caches and 148 pairs
+// were asked 20 a pass, so the project's percentages were null for minutes
+// after every one (5-approvals/I57). One read of the history PROD's commit
+// has answers every commit of a repository; a list cut short answers only
+// what it holds, and the rest are asked pair by pair (negative control).
+func TestGitopsReachReadsAHistoryOnce(t *testing.T) {
+	for _, complete := range []bool{true, false} {
+		var lists, pairs int
+		g := NewGitopsReach(func(context.Context) []SyncedApp { return nil },
+			func(_ context.Context, repo, rev, path string, _ time.Time) (map[string][]string, bool, error) {
+				if repo != "bifrost-research" || rev != "head" || path != "" {
+					t.Errorf("read %s %s %q", repo, rev, path)
+				}
+				lists++
+				return map[string][]string{"head": nil, "a0": nil, "a1": nil}, complete, nil
+			},
+			func(context.Context, string, string, string) (bool, error) { pairs++; return false, nil })
+		at := time.Now().UTC()
+		g.Running(func(context.Context, string) (ProdRunning, error) {
+			return ProdRunning{Commit: "head", At: at, Known: true}, nil
+		})
+		read := func() []Commit {
+			c := []Commit{}
+			for _, s := range []string{"a0", "a1", "b0", "b1"} {
+				c = append(c, Commit{Repo: "bifrost-research", SHA: s, At: at.Add(-time.Hour), Landed: true})
+			}
+			g.last.Store(0)
+			g.Apply(context.Background(), c)
+			for g.busy.Load() {
+				time.Sleep(time.Millisecond)
+			}
+			return c
+		}
+		read() // asks what PROD runs
+		read() // asks the history
+		c := read()
+		wantPairs := 2
+		if complete {
+			wantPairs = 0
+		}
+		if lists != 1 || pairs != wantPairs {
+			t.Fatalf("complete %v: lists %d pairs %d", complete, lists, pairs)
+		}
+		for i, x := range c {
+			if x.ReachUnknown || x.ProdAt.IsZero() != (i >= 2) {
+				t.Fatalf("complete %v: %+v", complete, x)
+			}
+		}
 	}
 }
