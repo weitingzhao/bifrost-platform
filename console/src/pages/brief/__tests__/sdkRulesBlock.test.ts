@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { SDK_RULE_LIST, sdkRulesBlock } from '../sdkRulesBlock'
+import { GRID } from '../sdkGrid'
+import { parseBriefHash } from '../briefSpec'
+import { EVAL_NAMES_PER_READ, evaluationRead, seriesRead } from '../briefReadList'
+import type { BriefSources, Reading } from '../briefCells'
+
+// 2026-12-08, the Owner's review of the SDK page (drift found by the system, counted, stopped): every rule of the SDK
+// standard with what holds it, the frame, the daily scan or nothing, and the drift each scanned rule reads now.
+
+const now = Date.parse('2026-12-08T18:00:00Z')
+const spec = parseBriefHash('#brief?b=sdk-rules')
+const sources = (readings: Reading[] | null) => ({ evaluation: readings ? { ok: true, data: { readings } } : { ok: false, reason: 'readings: HTTP 502' } }) as BriefSources
+const r = (scan: string, value: number | null): Reading => ({ name: `law_scan_ui_${scan}`, value, ...(value == null ? { note: 'no law.scan.recorded for this scan in the window' } : {}) })
+
+describe('sdk-rules', () => {
+  it('names a guard for every rule: a test for the frame, a reading for the scan, the gap for the rest', () => {
+    for (const x of SDK_RULE_LIST) {
+      if (x.held === 'scan') expect(x.reading).toMatch(/^law_scan_ui_/)
+      else expect(x.guard).not.toBe('')
+    }
+    expect(new Set(SDK_RULE_LIST.map(x => x.id)).size).toBe(SDK_RULE_LIST.length)
+  })
+
+  // 2026-12-08, the Owner's second review: a measure needs a frame first. sdk-rules is the Standard question alone;
+  // whether a thing is connected to the layer above (events seen, widgets registered) is Connected, on the layer blocks.
+  it('holds only rules of how a thing is made, each under its layer; the connected checks are not rules', () => {
+    const connected = GRID.flatMap(l => l.wired.map(c => c.reading))
+    expect(SDK_RULE_LIST.filter(x => x.reading && connected.includes(x.reading))).toEqual([])
+    expect(new Set(SDK_RULE_LIST.map(x => x.layer))).toEqual(new Set(['reads', 'blocks', 'assembly']))
+  })
+
+  it('counts the measured rules that drift, the biggest first, and says what nothing checks', () => {
+    const b = sdkRulesBlock('sdk-rules', spec, sources([r('api_direct', 395), r('api_imports', 272), r('layer_unset', 53), r('hardcoded_ids', 0), r('block_lacks', null)]), now)
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '3 of 4', unit: 'drifting', aside: 'of the rules measured' } })
+    expect(b.card!.exceptions.map(e => e.aside)).toEqual(['395 lines', '272 imports', '53 blocks'])
+    expect(b.card!.legend!.map(p => [p.label, p.value])).toEqual([['Frame', 6], ['Drifting', 3], ['Probe, no number yet', 5], ['Nothing checks', 2]])
+    // The table: what drifts first, then what nothing checks, then what is not measured, then what holds.
+    const held = b.rows.map(row => row[1]!.text)
+    expect(held.slice(0, 3)).toEqual(['daily scan', 'daily scan', 'daily scan'])
+    expect(held.slice(3, 5)).toEqual(['nothing', 'nothing'])
+    expect(b.rows.at(-1)![3]).toMatchObject({ text: '0 by construction' })
+    expect(b.rows.find(row => row[2]!.text === 'law_scan_ui_block_lacks')![3]!.text).toContain('probe unknown to the platform')
+  })
+
+  it('a failed read says why and draws no drift', () => {
+    const b = sdkRulesBlock('sdk-rules', spec, sources(null), now)
+    expect(b.card).toMatchObject({ state: 'unmeasured', say: 'read failed: readings: HTTP 502' })
+    expect(b.rows.every(row => row[3]!.text === '–')).toBe(true)
+  })
+})
+
+// 2026-12-08: the SDK page asked 17 reading names; the engine's bus read takes 16 and, given more, read the whole
+// readout past its timeout. A longer list is read in parts of 16 and joined.
+describe('an evaluation read of more names than the engine takes', () => {
+  it('reads in parts of 16 and joins the readings in the order asked', async () => {
+    const names = Array.from({ length: 17 }, (_, i) => `r${i}`)
+    const def = evaluationRead(7, names, true)
+    expect(def.run).toBeDefined()
+    const asked: string[] = []
+    const body = await def.run!(async (_read, p) => { asked.push(p.name!); return { window: {}, readings: p.name!.split(',').map(name => ({ name, value: 1 })) } })
+    expect(asked).toEqual([names.slice(0, EVAL_NAMES_PER_READ).join(','), 'r16'])
+    expect(def.parse(body).readings.map(r => r.name)).toEqual(names)
+    expect(evaluationRead(7, names.slice(0, 16), true).run).toBeUndefined()
+  })
+
+  it('fails, never joins, when the parts answer different windows; the per-day read is split the same way', async () => {
+    const names = Array.from({ length: 20 }, (_, i) => `r${i}`)
+    let n = 0
+    const get = async (_read: string, p: Record<string, string>) => ({ window: { to: n++ ? '2026-12-09' : '2026-12-08' }, readings: p.name!.split(',').map(name => ({ name, value: 1 })) })
+    await expect(evaluationRead(7, names, false).run!(get)).rejects.toThrow('different windows')
+    const asked: string[] = []
+    await seriesRead(7, names).run!(async (_read, p) => { asked.push(p.series!); return { window: {}, readings: [] } })
+    expect(asked).toEqual(['day', 'day'])
+  })
+})

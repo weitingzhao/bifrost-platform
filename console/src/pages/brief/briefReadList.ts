@@ -109,15 +109,35 @@ const fail = (what: string): never => {
 const evaluationOf = (what: string) => (body: unknown): Evaluation => (isObj(body) && Array.isArray(body.readings) ? (body as Evaluation) : fail(what))
 
 /** The evaluation readout over `days` for `names`; compare adds the window before (the blocks' deltas). */
+/** The most names one evaluation read carries: the engine's bus read takes 16 (ui-engine busReads NAMES); the
+ *  Console's engine client leaves out a value the engine's pattern refuses, and with no name the engine reads the
+ *  whole readout (12-08: the SDK page's 17 names ran it past its 35 s). A longer list is read in parts of 16. */
+export const EVAL_NAMES_PER_READ = 16
+
+/** A readout read by name: one request, or parts of 16 joined in the order asked. The parts must read the same window
+ *  (one may cross a Chicago midnight the other did not); if they do not, the read fails and says so, never a page
+ *  whose numbers come from two windows. */
+function readingsByName(label: string, names: readonly string[], paramsOf: (ns: readonly string[]) => Record<string, string>): ReadDef<Evaluation> {
+  const params = paramsOf(names)
+  const parse = evaluationOf(label)
+  const def: ReadDef<Evaluation> = { label, path: `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, engine: { group: 'bus', name: 'evaluation', params }, parse }
+  if (names.length <= EVAL_NAMES_PER_READ) return def
+  const parts = Array.from({ length: Math.ceil(names.length / EVAL_NAMES_PER_READ) }, (_, i) => names.slice(i * EVAL_NAMES_PER_READ, (i + 1) * EVAL_NAMES_PER_READ))
+  return { ...def, run: async get => {
+    const read = (await Promise.all(parts.map(ns => { const p = paramsOf(ns); return get('evaluation', p, `/api/v1/readings/evaluation?${new URLSearchParams(p)}`) }))).map(parse)
+    const windows = new Set(read.map(r => JSON.stringify([(r as { window?: unknown }).window ?? null, (r as { previous_window?: unknown }).previous_window ?? null])))
+    if (windows.size > 1) throw new Error(`${label}: the ${parts.length} parts of the read answered different windows; read again`)
+    return { ...read[0], readings: read.flatMap(r => r.readings) }
+  } }
+}
+
 export function evaluationRead(days: number, names: readonly string[], compare: boolean): ReadDef<Evaluation> {
-  const params: Record<string, string> = { days: String(days), name: names.join(','), ...(compare ? { compare: '1' } : {}) }
-  return { label: 'evaluation readings', path: `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, engine: { group: 'bus', name: 'evaluation', params }, parse: evaluationOf('evaluation readings') }
+  return readingsByName('evaluation readings', names, ns => ({ days: String(days), name: ns.join(','), ...(compare ? { compare: '1' } : {}) }))
 }
 
 /** One reading per day (series=day) for the trend view and the CI page's By day. */
 export function seriesRead(days: number, names: readonly string[]): ReadDef<Evaluation> {
-  const params = { series: 'day', days: String(days), name: names.join(',') }
-  return { label: 'per-day readings', path: `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, engine: { group: 'bus', name: 'evaluation', params }, parse: evaluationOf('per-day readings') }
+  return readingsByName('per-day readings', names, ns => ({ series: 'day', days: String(days), name: ns.join(',') }))
 }
 
 /** What the engine's ledger reads are asked with, fullest first: with the days of moves, then only what an older
@@ -290,9 +310,9 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     }),
     entry({
       // One request per scan (the route takes one); no engine read serves them yet, so both faces ask the platform.
-      key: 'scanPlaces', on: plan.scanPlaces, label: 'law-scan places', path: scanPlacesPath(OWED_SCANS[0]!, spec.days),
-      run: get => readScanPlaces(OWED_SCANS, spec.days, path => get('law-scan-places', {}, path)), parse: b => b as ScanPlacesRead,
-      page: { key: ['brief', 'scan-places', spec.days], staleTime: 300_000, retry: false, holds: false, meanwhile: 'the scans\' places' },
+      key: 'scanPlaces', on: plan.scanPlaces.length > 0, label: 'law-scan places', path: scanPlacesPath(plan.scanPlaces[0] ?? OWED_SCANS[0]!, spec.days),
+      run: get => readScanPlaces(plan.scanPlaces, spec.days, path => get('law-scan-places', {}, path)), parse: b => b as ScanPlacesRead,
+      page: { key: ['brief', 'scan-places', spec.days, plan.scanPlaces.join(',')], staleTime: 300_000, retry: false, holds: false, meanwhile: 'the scans\' places' },
     }),
     entry({
       key: 'releaseWindow', on: plan.releaseWindow, label: 'release window', path: RELEASE_WINDOW_PATH, engine: { group: 'delivery', name: 'release-window', params: {} },

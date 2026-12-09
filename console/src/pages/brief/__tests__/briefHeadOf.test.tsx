@@ -5,7 +5,7 @@ import { BriefHead } from '../BriefHead'
 import { UI_PRESETS } from '../blockRegistry'
 import { type BriefSpec, parseBriefHash } from '../briefSpec'
 import { CI_LINE } from '../ciGlance'
-import { headWhere } from '../headWhere'
+import { headWhere, kindOf, whereText } from '../headWhere'
 import { useBriefHead } from '../useBriefHead'
 
 // 2026-12-07, CI line m_01M98KC597 and m_01M98KGSTB: the CI/CD page drew its own head and left out the seat and
@@ -69,5 +69,35 @@ describe('every brief head names its seat and agent', () => {
     const chip = icons.map(xs => xs.at(-1))
     expect(new Set(chip).size).toBe(4)
     expect(icons[1]![0]).toBe(icons[0]!.at(-1))
+  })
+})
+
+// 2026-12-08, the Owner on the SDK page: its head led nowhere but the lobby. A summary's chip lists every summary by
+// the lobby's groups, the page's own marked, an empty group kept with what it lacks.
+describe('a summary head leads across to the other summaries', () => {
+  it('lists every summary in the lobby groups, the current one marked', () => {
+    const k = kindOf(parseBriefHash('#brief?preset=sdk&line=seat-x'))!
+    expect(k.level).toBe('summary')
+    const titles = k.others!.map(g => g.title)
+    expect(titles).toEqual(['Whole project', 'Business domains', 'Interface lines', 'Cross-cutting'])
+    expect(k.others!.find(g => g.title === 'Business domains')!.items).toEqual([])
+    expect(k.others!.flatMap(g => g.items).filter(i => i.on).map(i => i.name)).toEqual(['SDK'])
+    expect(k.others!.flatMap(g => g.items).every(i => !i.href.includes('<'))).toBe(true)
+  })
+})
+
+// 2026-12-08, the Owner: the agent view had none of the page's ways across. The text face says where the answer sits
+// and the addresses up, down and across, from the same kindOf as the page head.
+describe('the agent view says where it sits', () => {
+  it('a widget names its summary and the lobby', () => {
+    expect(whereText(parseBriefHash('#brief?b=services-skills&line=seat-x'))).toBe('where: Lobby #brief?line=seat-x › Summary SDK #brief?preset=sdk&line=sdk-widget-shell › Widget Skills (this)')
+  })
+  it('a summary lists its widgets one level down and the other summaries across', () => {
+    const t = whereText(parseBriefHash('#brief?preset=sdk&line=seat-x'), ['sdk-conclusion', 'services-skills'])!
+    const [where, down, across] = t.split('\n')
+    expect(where).toBe('where: Lobby #brief?line=seat-x › Summary SDK (this)')
+    expect(down).toBe('down: one widget alone b=<id>: sdk-conclusion, services-skills')
+    expect(across).toContain('Board #brief?preset=plan&line=seat-x')
+    expect(across).not.toContain('SDK #brief')
   })
 })

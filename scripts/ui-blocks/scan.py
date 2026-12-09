@@ -87,7 +87,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLATFORM = os.path.dirname(os.path.dirname(HERE))
 SOURCE = re.compile(r'\.(ts|tsx)$')
-TEST = re.compile(r'(__tests__|__fixtures__|\.test\.|\.spec\.)')
+# Tests and the test helpers' folder (console/src/test: the engine answers the tests stand in for) are left out.
+TEST = re.compile(r'(__tests__|__fixtures__|\.test\.|\.spec\.|^test/)')
 DEFINE = re.compile(r'defineBlocks\(([^)]*)\)')
 LITERAL = re.compile(r"['\"]([^'\"]+)['\"]")
 GENERATED = '<!-- generated:'
@@ -134,13 +135,18 @@ def address_value(block):
 
 
 def direct_lines(root, skip_api):
-    """(path, line) of every line writing /api/v1 outside api/ (when skip_api), tests left out."""
+    """(path, line) of every code line writing /api/v1 outside api/ (when skip_api), tests and comments left out
+    (12-08 baseline: 128 of 447 were comments and 120 the tests' helper, words about a route, not a read of it)."""
     out = []
     for p in sources(root):
         rel = os.path.relpath(p, root)
         if TEST.search(rel) or (skip_api and rel.startswith('api' + os.sep)):
             continue
-        out += [(p, n) for n, line in enumerate(read(p).splitlines(), 1) if '/api/v1' in line]
+        in_block = False
+        for n, line in enumerate(read(p).splitlines(), 1):
+            code, in_block = code_of(line, in_block)
+            if '/api/v1' in code:
+                out.append((p, n))
     return out
 
 
@@ -504,6 +510,45 @@ def events_unseen(rocket_path, registry):
                 else:
                     domain = f.group(2)
     close()
+    return out
+
+
+def rocket_types(rocket_path):
+    """The names of the event types under rocket.yaml's channels."""
+    text = read(rocket_path)
+    head = re.search(r'^channels:\s*$', text, re.M)
+    if not head:
+        return set()
+    out = set()
+    for line in text[head.end() + 1:].splitlines():
+        m = re.match(r'^  ([A-Za-z0-9_.-]+):\s*$', line)
+        if m:
+            out.add(m.group(1))
+        elif re.match(r'^\S', line):
+            break
+    return out
+
+
+TYPE_CONST = re.compile(r'^\s*(?:const\s+)?(\w*[Tt]ype\w*)\s*=\s*"([a-z0-9]+\.[a-z0-9]+\.[a-z0-9]+)"', re.M)
+
+
+def events_off_register(api_dir, rocket_path):
+    """(path, line, type) of every bus event type the Go code declares and rocket.yaml does not list: the events
+    events_unseen cannot see, since it counts the register. A declared type is a non-test constant whose name has
+    Type in it and whose value has the bus's three-part shape (the shape the event table lets in beside its closed
+    list). Blind to a type built at run time or held in a constant named otherwise."""
+    known = rocket_types(rocket_path)
+    out = []
+    for root, dirs, files in os.walk(api_dir):
+        dirs[:] = [d for d in dirs if d not in ('vendor', 'testdata', 'node_modules')]
+        for f in sorted(files):
+            if not f.endswith('.go') or f.endswith('_test.go'):
+                continue
+            p = os.path.join(root, f)
+            text = read(p)
+            for m in TYPE_CONST.finditer(text):
+                if m.group(2) not in known:
+                    out.append((p, line_of(text, m.start()), m.group(2)))
     return out
 
 

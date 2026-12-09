@@ -18,6 +18,9 @@ import { CONCLUSION_FORMAT, conclusionLines } from './conclusionFormat'
 import { type BriefJson, briefJson } from './briefJson'
 import { CT_DAY } from './briefKit'
 import { lobbyTextFromPlatform } from './lobbyRead'
+import { whereText } from './headWhere'
+import { OWED_SCANS } from './owedBlocks'
+import { GRID, gridPlaces, usesSkills, usesTools } from './sdkGrid'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -80,7 +83,8 @@ export type BriefPlan = {
   /** Every line's debt, counted per domain (the owed page without a line). */
   debtAll: boolean
   /** The places behind the owed page's scan rows (owed-list, unless the page keeps another source). */
-  scanPlaces: boolean
+  /** The law scans whose places to read (owed-list: its scans; an SDK layer: its checks'), else none. */
+  scanPlaces: string[]
   /** The bus's picture of the team at work (mail-*, bus-traffic). */
   busObserve: boolean
   /** Every mailbox's unread letters (mail-backlog, bus-conclusion). */
@@ -123,10 +127,10 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     names: [...readingNames(b), ...(isCiPage(spec) ? CI_FLOW_READINGS : [])],
     twoNames,
     twoDays: twoNames.length > 0 && twoDays <= MAX_DAYS ? twoDays : null,
-    tools: needs(b, 'services', 'services-tools'),
+    tools: needs(b, 'services', 'services-tools') || GRID.some(l => usesTools(l) && needs(b, l.id)) || needs(b, 'sdk-conclusion'),
     actions: needs(b, 'services', 'services-actions', 'services-can'),
     hooks: needs(b, 'services', 'services-skills', 'services-hooks'),
-    instruments: needs(b, 'services-skills', 'services-tools'),
+    instruments: needs(b, 'services-skills', 'services-tools') || GRID.some(l => usesSkills(l) && needs(b, l.id)) || needs(b, 'sdk-conclusion'),
     overview: needs(b, 'services', 'services-current', 'services-reach'),
     sessions: needs(b, 'services', 'services-current', 'services-reach', 'line-plan'),
     reach: needs(b, 'services-reach', 'line-plan', 'ci-stuck'),
@@ -138,7 +142,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     lineage: needs(b, 'line-plan') && spec.line != null && shows(spec, 'in-progress', 'recent', 'stages', 'rhythm'),
     debt: (needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt')) || (owed && spec.line != null),
     debtAll: owed && spec.line == null,
-    scanPlaces: needs(b, 'owed-list') && (spec.of == null || spec.of === 'scan'),
+    scanPlaces: [...new Set([...(needs(b, 'owed-list') && (spec.of == null || spec.of === 'scan') ? OWED_SCANS : []), ...GRID.filter(l => needs(b, l.id)).flatMap(gridPlaces)])],
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan', 'ci-needs-owner'),
     busObserve: needs(b, 'bus-conclusion', 'mail-asks', 'bus-traffic'),
     mailboxes: needs(b, 'bus-conclusion', 'mail-backlog'),
@@ -149,7 +153,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     lines: needs(b, 'lines-plan') || audit || (needs(b, 'line-plan') && spec.line != null && shows(spec, 'push', 'depends')),
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
     // A conclusion asked as a card (preset=plan puts plan-conclusion in cards, not blocks) or a full form reads it too.
-    capabilities: needs(b, 'line-capabilities') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
+    // The SDK's route probes are shown right against the map: routes in the code with no contract (sdkProbes.ts).
+    capabilities: needs(b, 'line-capabilities', 'sdk-conclusion', 'sdk-layer-reads', 'sdk-layer-assembly') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
     capRefs: needs(b, 'line-capabilities') && (spec.scope ?? spec.line) === 'domains',
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
@@ -262,7 +267,10 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   // The head's Ask row (10-cockpit/I39): each block and how to ask for it, from the block registry.
   const askLine = h.asks.length ? `\nask: ${h.asks.map(a => `${a.name} — ${a.ask.join(' · ')}`).join('; ')}` : ''
   const servesLine = serves ? `\nserved by: ${servesText(serves)}` : ''
-  const top = `${line1}${extra}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${openPart}${fullPart}`
+  // Where the answer sits and the addresses up, down and across (whereText), the page head's levels in words.
+  const where = whereText(spec, cards?.cards.map(c => c.id) ?? [])
+  const whereLine = where ? `\n${where}` : ''
+  const top = `${line1}${extra}${whereLine}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${openPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks, DIGEST_ROWS, spec.rules) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]

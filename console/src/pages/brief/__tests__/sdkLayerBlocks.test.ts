@@ -1,60 +1,132 @@
 import { describe, expect, it } from 'vitest'
-import { SDK_LAYERS, businessGap, sdkLayerBlock } from '../sdkLayerBlocks'
+import { businessGap, sdkLayerBlock } from '../sdkLayerBlocks'
+import { GRID, gapsByLine } from '../sdkGrid'
+import { UI_BLOCKS } from '../blockRegistry'
 import { parseBriefHash } from '../briefSpec'
 import type { BriefSources, Reading } from '../briefCells'
 
-// Origin: 2026-12-08, the Owner asked whether the SDK page shows the whole system is covered (sdk-widget-shell/I15,
-// Brief spec 5a): one card per layer reads wired of all and the orphans, the conclusion how many layers are whole.
-// The three cases every block keeps: read, not measured (never 0), a failed read (LAW-8).
+// Origin: 2026-12-08, the Owner's second review of the SDK page: the layer table mixed what is connected with what
+// follows the rules and gave no frame to judge by. The frame (sdkGrid, Brief spec 5b): four layers, each asked Connected, Standard and Used. The three cases
+// every block keeps: read, not measured (never 0), a failed read (LAW-8).
 
 const now = Date.parse('2026-12-08T18:00:00Z')
 const spec = parseBriefHash('#brief?b=sdk-conclusion')
-const sources = (readings: Reading[] | null) => ({ evaluation: readings ? { ok: true, data: { readings } } : { ok: false, reason: 'readings: HTTP 502' } }) as BriefSources
-const r = (name: string, value: number | null, of?: number): Reading => ({ name: `law_scan_ui_${name}`, value, ...(of != null ? { labels: { of: String(of) } } : {}), ...(value == null ? { note: 'no law.scan.recorded for this scan in the window' } : {}) })
-const every = (orphans: number) => SDK_LAYERS.flatMap(l => l.parts.map(p => ({ name: p.reading, value: orphans, labels: { of: '10' } }) as Reading))
+type Extra = Partial<BriefSources>
+const sources = (readings: Reading[] | null, extra: Extra = {}) => ({ evaluation: readings ? { ok: true, data: { readings } } : { ok: false, reason: 'readings: HTTP 502' }, ...extra }) as BriefSources
+// A probe the platform knows carries its definition in the readout, read or not.
+const scan = (name: string, value: number | null, of?: number): Reading => ({ name: `law_scan_ui_${name}`, value, definition: { version: '3' }, ...(of != null ? { labels: { of: String(of) } } : {}), ...(value == null ? { note: 'no law.scan.recorded for this scan in the window' } : {}) })
+const allChecks = (gaps: number) => GRID.flatMap(l => l.wired.map(c => ({ name: c.reading, value: gaps, labels: { of: '10' } }) as Reading))
+const lists: Extra = {
+  mcpTools: { ok: true, data: { tools: [{ name: 'get_brief' }, { name: 'whoami' }] as never, implemented_count: 2 } },
+  instruments: { ok: true, data: { skills: [{ name: 'progress-blocks', description: '', path: '', laws: [] }, { name: 'dev-services', description: '', path: '', laws: [] }], mcp: { servers: [] } } },
+}
+const calls = [{ name: 'mcp_tool_calls', value: 5, labels: { tool: 'get_brief' } }, { name: 'skill_calls', value: 2, labels: { skill: 'progress-blocks' } }] as Reading[]
 
-describe('sdk layers', () => {
-  it('a layer card reads wired of all, the orphans as exceptions linked to their places', () => {
-    const b = sdkLayerBlock('sdk-layer-sources', spec, sources([r('events_unseen', 44, 54)]), now)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '10 / 54', unit: 'event types a block sees' }, say: '44 orphans in sources.' })
-    expect(b.card!.exceptions[0]).toMatchObject({ text: '44 event types', aside: 'no block sees', href: '/api/v1/readings/law-scan/places?scan=ui_events_unseen' })
-    expect(b.rows[0]!.map(c => c.text)).toEqual(['Sources', 'event types a block sees', '10 of 54', '44', 'no block sees'])
+describe('the SDK frame: four layers, three questions', () => {
+  it('the conclusion is a matrix, a row a layer and a column a question, each cell its share and verdict', () => {
+    const b = sdkLayerBlock('sdk-conclusion', spec, sources([...allChecks(0).map((x, i) => (i === 0 ? { ...x, value: 3 } : x)), scan('api_direct', 199), ...calls], lists), now)
+    expect(b.card).toMatchObject({ size: 'hero', state: 'watch', main: { value: '3 of 4', unit: 'connected' } })
+    const t = b.card!.table!
+    expect(t.columns).toEqual(['Layer', 'Probes', 'Connected', 'Standard', 'Used'])
+    // The probes come before the questions: Sources has one, blind to events no register lists, so not right.
+    expect(t.rows[0]!.cells[1]).toMatchObject({ text: '1 · 1 right · 1 measured', mark: 'done' })
+    const cells = Object.fromEntries(t.rows.map(r => [r.cells[0]!.text, r.cells.slice(2).map(c => [c.text, c.mark ?? (c.owed ? 'owed' : '')])]))
+    expect(cells.Sources).toEqual([['70% events', 'idle'], ['no rule, no probe', 'todo'], ['no probe', 'todo']])
+    expect(cells.Reads![1]).toEqual(['1 of 2 drift · 1 probe unknown', 'idle'])
+    expect(cells.Assembly![2]).toEqual(['50% tools · 50% skills', 'idle'])
+    // Every check of Connected and every use reads from a list the platform serves: no layer is left out.
+    expect(t.rows.map(r => r.cells[0]!.text)).toEqual(['Sources', 'Reads', 'Blocks', 'Assembly'])
+    expect(b.columns).toEqual(['Layer', 'Has', 'Connected', 'Standard', 'Used'])
   })
 
-  it('a reading with no of shows its orphans and says the total is not read', () => {
-    const b = sdkLayerBlock('sdk-layer-assembly', spec, sources([r('skills_dangling', 0)]), now)
-    expect(b.card).toMatchObject({ state: 'clear', main: { value: '0', unit: 'skill addresses name nothing' } })
-    expect(b.rows[0]![2]!.text).toBe('total not read')
+  it('before the first scan Connected is owed, never 0, while Standard and Used read', () => {
+    const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
+    const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!
+    expect(card).toMatchObject({ state: 'watch', main: { value: '– of 4', unit: 'connected', aside: '20 probes · 16 right · 2 measured' } })
+    expect(card.table!.rows[0]!.cells[2]).toMatchObject({ text: '1 probe · due Dec 10', mark: 'none' })
+    // The business domains are the side line, not an exception that folds under +1 more.
+    expect(card.exceptions).toEqual([])
+    expect(card.table!.rows[3]!.cells[4]).toMatchObject({ text: '50% tools · 50% skills', mark: 'idle' })
   })
 
-  it('a layer with no record is not measured, never 0', () => {
-    const b = sdkLayerBlock('sdk-layer-reads', spec, sources([r('routes_no_block', null)]), now)
-    expect(b.card).toMatchObject({ state: 'unmeasured', main: { value: '–' } })
-    expect(b.rows[0]!.map(c => c.text)).toContain('not measured')
+  it('a layer page asks its question, then three sections: the checks, the rules, the uses', () => {
+    const b = sdkLayerBlock('sdk-layer-blocks', spec, sources([scan('widgets_outside', 143, 242), scan('trade_widgets', null), scan('block_lacks', 23), { name: 'brief_block_reads', value: 4, labels: { block: UI_BLOCKS[0]!.id } } as Reading]), now)
+    expect(b.lead).toBe('Is what is drawn a registered block? It has registered blocks, Console and Trade widgets.')
+    expect(b.rows.filter(r => r[0]!.head).map(r => r[0]!.text.split(':')[0])).toEqual(['Connected', 'Standard', 'Used'])
+    expect(b.rows[1]!.map(c => c.text)).toEqual(['Console widgets registered', 'law_scan_ui_widgets_outside', 'on main since Dec 8', 'tested · blind: <OpsSection> only', '99 of 242 (41%)', '143 drawn outside the registry', 'not known'])
+    expect(b.rows[2]![4]!.text).toBe('first reading Dec 10')
+    // The card counts the probes first: 2 checks, 6 rule scans, 1 use; the two widget probes are blind to widgets drawn
+    // another way, so not right.
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '9', unit: 'probes' } })
+    expect(b.card!.main.aside).toMatch(/^\d+ has · 7 right · 3 measured$/)
   })
 
-  it('the conclusion counts the whole layers and names the Interface line', () => {
-    const b = sdkLayerBlock('sdk-conclusion', spec, sources(every(0).map((x, i) => (i === 0 ? { ...x, value: 3 } : x))), now)
-    expect(b.card).toMatchObject({ size: 'hero', state: 'watch', main: { value: '3 of 4', unit: 'layers whole' } })
-    expect(String(typeof b.card!.side![0] === 'string' ? b.card!.side![0] : b.card!.side![0]!.text)).toMatch(/^Interface/)
-    expect(b.card!.legend!.map(p => p.shown)).toEqual(['3 orphans', '0 orphans', '0 orphans', '0 orphans'])
-    expect(sdkLayerBlock('sdk-conclusion', spec, sources(every(0)), now).card).toMatchObject({ state: 'clear', main: { value: '4 of 4' } })
+  it('a layer nothing measures says so in its section, and a failed read says why', () => {
+    const b = sdkLayerBlock('sdk-layer-sources', spec, sources([scan('events_unseen', null)]), now)
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '1', unit: 'probe', aside: '1 has · 1 right · 0 measured' } })
+    expect(b.rows.find(r => r[0]!.text === 'whether event types are used')![1]!.text).toBe('no probe')
+    expect(b.rows.map(r => r[0]!.text)).toContain('no SDK rule is written for sources yet')
+    const failed = sdkLayerBlock('sdk-layer-reads', spec, sources(null), now)
+    expect(failed).toMatchObject({ rows: [], empty: 'readings not read: readings: HTTP 502' })
   })
 
-  it('the conclusion before any record is unmeasured, and a failed read says why', () => {
-    expect(sdkLayerBlock('sdk-conclusion', spec, sources([]), now).card).toMatchObject({ state: 'unmeasured', main: { value: 'unknown' } })
-    const b = sdkLayerBlock('sdk-layer-blocks', spec, sources(null), now)
-    expect(b.rows).toEqual([])
-    expect(b.empty).toBe('readings not read: readings: HTTP 502')
-    expect(b.card).toMatchObject({ state: 'unmeasured', say: 'read failed: readings: HTTP 502' })
+  // 2026-12-08, the Owner on the layer cards: a probe is believed in order, it exists, it is right, then what it
+  // measured; a number from a probe not shown right, or from another rule version, is no proof.
+  it('lays out each probe of a layer as has, right, measured, in that order', () => {
+    const off = (count: number): Extra => ({ capabilities: { ok: true, data: { off_map: { routes: { measured: true, count } } } as never } })
+    const rows = (b: ReturnType<typeof sdkLayerBlock>) => Object.fromEntries(b.card!.table!.rows.map(r => [r.id, r.cells.slice(2).map(c => [c.text, c.mark])]))
+    const reads = rows(sdkLayerBlock('sdk-layer-reads', spec, sources([scan('routes_no_block', null), scan('readings_no_block', 36, 107), scan('api_direct', 395), scan('api_imports', null)], off(0)), now))
+    expect(reads.law_scan_ui_routes_no_block).toEqual([['on main since Dec 8', 'done'], ['tested · sees all (map: 0 off contracts)', 'done'], ['due Dec 10', 'none']])
+    expect(reads.law_scan_ui_readings_no_block![2]).toEqual(['36', 'done'])
+    // The map counting routes no contract has: the route probes miss them, so they are not right.
+    expect(rows(sdkLayerBlock('sdk-layer-reads', spec, sources([scan('routes_no_block', null)], off(3)), now)).law_scan_ui_routes_no_block![1]).toEqual(['tested · misses 3 routes off contracts', 'idle'])
+    // A blind spot is said, and the probe is not right whatever it reads.
+    expect(rows(sdkLayerBlock('sdk-layer-sources', spec, sources([scan('events_unseen', 44, 54)]), now)).law_scan_ui_events_unseen![1]![1]).toBe('done')
+    // A record under another rule version: the probe drifted.
+    const drifted = { ...scan('api_direct', 395), labels: { rule: '2' } }
+    const page = sdkLayerBlock('sdk-layer-reads', spec, sources([drifted]), now)
+    expect(page.rows.find(r => r[1]?.text === 'law_scan_ui_api_direct')!.slice(2, 5).map(c => c.text)).toEqual(['on main since Dec 5', 'tested · sees all', '395 · probe drifted: rule 2, main has 1'])
+    // On the card, Standard and Used are a row each, their probes counted step by step.
+    expect(page.card!.table!.rows.find(r => r.id === 'q-Standard')!.cells.slice(1).map(c => c.text)).toEqual(['2 probes', '1 of 2', '2 of 2', '1 of 2'])
+    // A name the readout does not know: no probe as far as the platform goes.
+    expect(rows(sdkLayerBlock('sdk-layer-reads', spec, sources([]), now)).law_scan_ui_routes_no_block![0]).toEqual(['unknown to the platform', 'idle'])
+  })
+
+  // 2026-12-08, the Owner: whether there is a probe and whether it has measured are two questions; a probe that stays
+  // quiet past its day must not read as a wait.
+  it('tells a probe that has not measured yet from one that is silent or unknown to the platform', () => {
+    const at = (iso: string) => sdkLayerBlock('sdk-layer-sources', spec, sources([scan('events_unseen', null)]), Date.parse(iso)).card!.say
+    expect(at('2026-12-09T05:00:00Z')).toContain('probe ready · first reading Dec 10')
+    expect(at('2026-12-11T12:00:00Z')).toContain('probe silent: due Dec 10')
+    const unknown = sdkLayerBlock('sdk-layer-sources', spec, sources([{ name: 'law_scan_ui_events_unseen', value: null } as Reading]), now)
+    expect(unknown.card!.say).toContain('probe unknown to the platform')
+    expect(sdkLayerBlock('sdk-conclusion', spec, sources([], lists), Date.parse('2026-12-11T12:00:00Z')).card!.table!.rows[0]!.cells[1]).toMatchObject({ mark: 'idle' })
+  })
+
+  // 2026-12-08: every cell of a layer's row opens that layer, the Standard one too (its Standard section); a rule's probe
+  // with no number says when it is due, like a check's.
+  it('opens the layer from every cell of its row, and a rule probe says when it reads first', () => {
+    const at = Date.parse('2026-12-09T05:00:00Z')
+    const t = sdkLayerBlock('sdk-conclusion', spec, sources([scan('block_lacks', null), scan('block_asks_guessed', null)], lists), at).card!.table!
+    const blocks = t.rows.find(r => r.cells[0]!.text === 'Blocks')!
+    expect(blocks.cells.slice(1).map(c => c.href)).toEqual(Array(4).fill(blocks.href))
+    expect(blocks.cells[3]!.text).toContain('2 due')
+  })
+
+  it('says whose each gap is from its places: the ref first, the file owner for widgets, never a guess', () => {
+    const routes = GRID[1]!.wired[0]!
+    const places = (ps: object[]) => ({ ok: true as const, count: ps.length, truncated: false, places: ps.map(p => ({ repo: 'bifrost-platform', file: 'config/domain-ownership.json', line: 1, target: 'route-no-block', owner: 'catalog', ...p })) })
+    expect(gapsByLine(routes, places([{ ref: 'foundation: GET /a' }, { ref: 'foundation: GET /b' }, { ref: 'delivery: GET /c' }])).by).toEqual([['foundation', 2], ['delivery', 1]])
+    // Without the ref the file's owner would name the contract file's domain for every route: said, not guessed.
+    expect(gapsByLine(routes, places([{}])).by).toEqual([])
+    const widgets = GRID[2]!.wired[0]!
+    expect(gapsByLine(widgets, places([{ owner: 'plan' }, { owner: 'plan,ui' }, { owner: 'tenant' }])).by).toEqual([['plan', 2], ['tenant', 1]])
   })
 
   // The Owner's order step 3 (12-08): the business domains with no summary show on the SDK page; each builds its own.
   it('names the business domains with no summary of their own', () => {
     expect(businessGap([])).toEqual({ summaries: 0, without: ['Trade', 'Research'] })
     expect(businessGap([{ id: 'trade', name: 'Trade', owner: 'trade', group: 'domain' }, { id: 'ci', name: 'CI', owner: 'ui', group: 'interface' }])).toEqual({ summaries: 1, without: ['Research'] })
-    const b = sdkLayerBlock('sdk-conclusion', spec, sources(every(0)), now)
-    expect(b.rows.at(-1)!.map(c => c.text)).toEqual(['Business', 'domains with a summary', '0 of 2', '2', 'no summary: Trade, Research'])
-    expect(b.card!.side!.at(-1)).toBe('Business domains: 0 summaries; Trade, Research have none (each domain builds its own)')
+    expect(sdkLayerBlock('sdk-conclusion', spec, sources(allChecks(0)), now).card!.side!.at(-1)).toBe('Business domains: 0 summaries; Trade, Research have none (each domain builds its own)')
   })
 })

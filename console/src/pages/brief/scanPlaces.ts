@@ -6,7 +6,8 @@
  */
 
 /** One place a law scanner found. */
-export type ScanPlace = { repo: string; file: string; line: number; target: string; owner: string; commit?: string }
+/** ref: what the scan named at the place ("foundation: GET /api/v1/…"), when the route sends it. */
+export type ScanPlace = { repo: string; file: string; line: number; target: string; owner: string; commit?: string; ref?: string }
 
 /** One scan's places, or why they were not read. */
 export type ScanPlacesOne = { ok: true; places: ScanPlace[]; count: number; truncated: boolean } | { ok: false; why: string }
@@ -26,7 +27,7 @@ export function scanPlacesOneOf(body: unknown): ScanPlacesOne {
   if (typeof body.status === 'string' && body.status !== 'ok') return { ok: false, why: `${body.status}${typeof body.note === 'string' ? `: ${body.note}` : ''}` }
   const places = body.places.filter(isObj).flatMap((p): ScanPlace[] =>
     typeof p.file === 'string' && p.file && typeof p.line === 'number'
-      ? [{ repo: String(p.repo ?? ''), file: p.file, line: p.line, target: String(p.target ?? ''), owner: String(p.owner ?? 'unknown'), ...(typeof p.commit === 'string' && p.commit ? { commit: p.commit } : {}) }]
+      ? [{ repo: String(p.repo ?? ''), file: p.file, line: p.line, target: String(p.target ?? ''), owner: String(p.owner ?? 'unknown'), ...(typeof p.commit === 'string' && p.commit ? { commit: p.commit } : {}), ...(typeof p.ref === 'string' && p.ref ? { ref: p.ref } : {}) }]
       : [])
   const repos = Array.isArray(body.repos) ? body.repos.filter(isObj) : []
   return { ok: true, places, count: repos.reduce((n, r) => n + (typeof r.count === 'number' ? r.count : 0), 0), truncated: repos.some(r => r.truncated === true) }

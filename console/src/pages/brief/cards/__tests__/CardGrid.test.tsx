@@ -22,6 +22,17 @@ describe('CardGrid', () => {
     expect(container.querySelector('.card-clear [data-card="needs"]')).not.toBeNull()
   })
 
+  // 2026-12-08, the Owner on the SDK page: a tile in the summary strip led to no card (the layer cards had folded into
+  // the foot row). A page with the strip keeps every card in its cell; nothing folds.
+  it('keeps every card in the grid when the page draws the summary strip', () => {
+    const cards = [card('conclusion', 'hero'), card('needs', 's', { zero: true }), card('layer', 's', { state: 'unmeasured', say: 'Not measured yet.' })]
+    const { container } = render(<CardGrid keep cards={cards} />)
+    const cells = [...container.querySelectorAll<HTMLElement>('.cards > .cards-cell')]
+    expect(cells.map(c => [c.querySelector('.card')!.getAttribute('data-card'), c.dataset.family])).toEqual([['conclusion', 'L'], ['needs', 'S'], ['layer', 'S']])
+    expect(container.querySelector('.card-clear')).toBeNull()
+    expect(container.querySelector('[data-card="layer"]')!.getAttribute('data-size')).toBe('s')
+  })
+
   it('draws the card picked alone XL', () => {
     const { container } = render(<CardGrid one cards={[card('rhythm', 'm')]} />)
     const cell = container.querySelector<HTMLElement>('.cards-cell')!

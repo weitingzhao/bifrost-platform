@@ -354,6 +354,14 @@
   .cards .card-table[data-layout=list] th:nth-child(2), .cards .card-table[data-layout=list] td:nth-child(2) { display: table-cell; }
   .cards .card-table[data-layout=list] th:nth-child(1) { width: 52%; }
 }
+/* The matrix table (the SDK's four layers × three questions, sdk-conclusion): the row's name, then equal columns
+   whose cells wrap at every width, never cut, so a share and its noun ("41% Console · 0% Trade") read whole. */
+.cards .card-table[data-layout=matrix] { table-layout: fixed; }
+.cards .card-table[data-layout=matrix] th:nth-child(1) { width: 16%; }
+.cards .card-table[data-layout=matrix] th:not(:first-child) { width: auto; text-align: left; }
+.cards .card-table[data-layout=matrix] td { white-space: normal; overflow-wrap: anywhere; max-width: none; text-align: left; vertical-align: top; }
+.cards .card-table[data-layout=matrix] td:first-child { font-weight: 600; text-align: left; padding-right: 8px; }
+@media (max-width: 760px) { .cards .card-table[data-layout=matrix] th:nth-child(1) { width: 22%; } }
 /* A card's own controls under its head (Delivered: its rounds and its order). */
 .card-tools { margin: 2px 0 10px; }
 .card-tools .plan-cards-scope { gap: 6px 10px; }

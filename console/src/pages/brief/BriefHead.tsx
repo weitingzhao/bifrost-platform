@@ -276,7 +276,7 @@ function Home({ line }: { line: string | null }) {
 
 /** The levels a brief page sits at, from the outside in: the lobby of every summary, a summary page of widgets (Board,
  *  Station…), one widget alone, or a page of blocks that is none of these. */
-export type HeadKind = { level: 'lobby' | 'summary' | 'widget' | 'page'; name: string; /** A widget's summary, the way back to it. */ up?: { name: string; href: string } }
+export type HeadKind = { level: 'lobby' | 'summary' | 'widget' | 'page'; name: string; /** A widget's summary, the way back to it. */ up?: { name: string; href: string }; /** A summary's way across: every summary, by the lobby's groups. */ others?: { title: string; empty: string; items: { name: string; href: string; on: boolean }[] }[] }
 // One icon a level, each told apart at 16 px: the lobby a house (and the way back to it), a summary a grid of
 // widgets, a widget one box (CI line m_01M98KXGZ2: a summary's dashboard icon and the lobby's grid read alike).
 const KIND_ICON = { lobby: House, summary: LayoutGrid, widget: Square, page: FileText } as const
@@ -286,6 +286,17 @@ const KIND_WORD = { lobby: 'Lobby', summary: 'Summary', widget: 'Widget', page: 
 function KindChip({ kind }: { kind: HeadKind }) {
   const Icon = KIND_ICON[kind.level]
   const chip = <span className="brief-kind" data-level={kind.level} title={`${KIND_WORD[kind.level]}: ${kind.name}`}><Icon aria-hidden="true" />{kind.name}</span>
+  // A summary's chip opens the list of every summary, so the head leads across, not only back to the lobby.
+  if (kind.others?.length) return (
+    <details className="brief-seatcard brief-switch" data-testid="brief-switch">
+      <summary title={`${KIND_WORD[kind.level]}: ${kind.name} · click for the other summaries`}><span className="brief-kind" data-level={kind.level}><Icon aria-hidden="true" />{kind.name}<span className="brief-seatcard-open">▾</span></span></summary>
+      <nav className="brief-seatcard-body brief-switch-body" aria-label="Summaries">
+        {kind.others.map(g => (
+          <section key={g.title}><h4>{g.title}</h4>{g.items.length ? <ul>{g.items.map(i => <li key={i.href}><a href={i.href} {...(i.on ? { 'aria-current': 'page' as const } : {})}>{i.name}</a></li>)}</ul> : <p className="brief-switch-empty">{g.empty}</p>}</section>
+        ))}
+      </nav>
+    </details>
+  )
   // Lobby › Summary › Widget: a widget names the summary it sits in, one click back to it (Owner 12-08).
   return kind.up ? <><a className="brief-kind brief-kind-up" data-level="summary" href={kind.up.href} title={`Summary: ${kind.up.name}`} aria-label={`Back to ${kind.up.name}`}><LayoutGrid aria-hidden="true" /><span className="brief-kind-up-nm">{kind.up.name}</span></a><span className="brief-kind-sep" aria-hidden="true">›</span>{chip}</> : chip
 }

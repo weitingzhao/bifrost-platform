@@ -1,5 +1,6 @@
 import type { HeadKind } from './BriefHead'
-import { UI_BLOCKS, UI_PRESETS } from './blockRegistry'
+import { PRESET_GROUPS, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
+import { GROUP_WORDS } from './lobby'
 import { briefHash, type BriefSpec } from './briefSpec'
 import { CI_LINE } from './ciGlance'
 import { CI_SECTION_TITLES, isCiPage } from './ciPage'
@@ -30,9 +31,22 @@ export function kindOf(spec: BriefSpec, widget: string | null = null): HeadKind 
   const named = (id: string): HeadKind => { const up = summaryOf(id, spec); return { level: 'widget', name: UI_BLOCKS.find(b => b.id === id)?.name ?? id, ...(up ? { up } : {}) } }
   if (widget) return named(widget)
   const preset = spec.preset ? UI_PRESETS.find(p => p.id === spec.preset) : null
-  if (preset) return { level: 'summary', name: preset.name }
+  if (preset) return { level: 'summary', name: preset.name, others: summariesFor(spec, preset.id) }
   const ids = [...new Set<string>([...(spec.cards ?? []), ...spec.full, ...spec.blocks])]
   return ids.length === 1 ? named(ids[0]!) : null
+}
+
+/** Every summary in the lobby's groups and order, each with its address for this page's line, the page's own marked:
+ *  the head's way across to another summary without going back to the lobby (Owner 12-08: the SDK page's head led
+ *  nowhere). */
+export function summariesFor(spec: BriefSpec, here: string): NonNullable<HeadKind['others']> {
+  const line = reporterOf(spec)
+  const addr = (url: string, id: string) => {
+    const u = line ? url.replace('<line>', encodeURIComponent(line)) : url
+    return u.includes('<') ? `#brief?preset=${id}` : u
+  }
+  // An empty group is kept, its emptiness said, as the lobby keeps it (no business domain has a summary yet).
+  return PRESET_GROUPS.map(g => ({ title: GROUP_WORDS[g].title, empty: GROUP_WORDS[g].empty, items: UI_PRESETS.filter(p => p.group === g).map(p => ({ name: p.name, href: addr(p.url, p.id), on: p.id === here })) }))
 }
 
 /** The summary a widget sits in, the head's way back to it (Owner 12-08, lost on line-capabilities with only the lobby
@@ -45,6 +59,23 @@ export function summaryOf(id: string, spec: BriefSpec): { name: string; href: st
   const href = spec.line ? p.url.replace('<line>', encodeURIComponent(spec.line)) : p.url
   return href.includes('<') ? null : { name: p.name, href }
 }
+
+/** The head's levels as one line of the text face (get_brief, as=text): where this answer sits, the address one level
+ *  up, and the addresses one level down, so an agent moves between the lobby, a summary and its widgets by address as
+ *  a person does by click (Owner 12-08: the agent view had none of the page's ways across). The page head draws the
+ *  same kindOf, so the two never say different places. cards: the summary's card ids, its widgets one level down. */
+export function whereText(spec: BriefSpec, cards: readonly string[] = []): string | null {
+  const k = kindOf(spec)
+  if (!k) return null
+  const lobby = `Lobby #brief${spec.line ? `?line=${encodeURIComponent(spec.line)}` : ''}`
+  if (k.level === 'summary') {
+    const others = (k.others ?? []).flatMap(g => g.items).filter(i => !i.on).map(i => `${i.name} ${i.href}`)
+    return [`where: ${lobby} › Summary ${k.name} (this)`, ...(cards.length ? [`down: one widget alone b=<id>: ${cards.join(', ')}`] : []), ...(others.length ? [`across: ${others.join(' · ')}`] : [])].join('\n')
+  }
+  if (k.level === 'widget') return `where: ${lobby} › ${k.up ? `Summary ${k.up.name} ${k.up.href} › ` : ''}Widget ${k.name} (this)`
+  return `where: ${lobby} › ${KIND_TEXT[k.level]} ${k.name} (this)`
+}
+const KIND_TEXT = { lobby: 'Lobby', summary: 'Summary', widget: 'Widget', page: 'Page' } as const
 
 /** A brief page's place, from its address. */
 export function headWhere(spec: BriefSpec, widget: string | null = null): HeadWhere {

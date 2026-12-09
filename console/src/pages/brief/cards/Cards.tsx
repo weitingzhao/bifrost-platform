@@ -619,7 +619,7 @@ function NotRead({ c }: { c: CardSummary }) {
   const openable = useOpenable(c.id)
   const reasons = [c.say, ...(c.notMeasured ?? [])].filter(Boolean)
   return (
-    <article className="card" data-size={sizeOf(c)} data-card={c.id} data-notread="" {...openable}>
+    <article className="card" data-size={sizeOf(c) === 'clear' ? 's' : sizeOf(c)} data-card={c.id} data-notread="" {...openable}>
       <Head c={c} />
       <a className="card-notread" href={c.href} title={reasons.join('\n')}>
         <i className="card-notread-mark" aria-hidden="true" />
@@ -684,19 +684,21 @@ const FAMILIES: readonly Family[] = ['S', 'M', 'L', 'XL']
 /** The cards in their order, each in its family's cells (cardLayout.layout); the zeros fold into one All-clear row
  *  under the grid. tools: controls a card owns, by card id (a hero draws them under its head). one: one card picked
  *  alone, drawn XL. opening: cards that open in place (open=): each open card's detail is XL, under its card's band. */
-export function CardGrid({ cards, tools, one, opening, sizes, arrange, arrangement }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null; /** The user's sizes (BRIEF-SPEC 5d): a band picked for a card wins over its family, and each card's corner changes it. */ sizes?: CardSizes; /** Set while the summary is edited (BRIEF-SPEC 5h): its cards are dragged to move them. */ arrange?: CardArrange; /** The user's arrangement when it has groups (BRIEF-SPEC 5i): each group one place, its cards inside. */ arrangement?: Arrangement }) {
+export function CardGrid({ cards, tools, one, opening, keep, sizes, arrange, arrangement }: { cards: CardSummary[]; tools?: Record<string, ReactNode>; /** One card picked alone: it takes the whole row. */ one?: boolean; opening?: CardOpening | null; /** Every card keeps its cell (a page with the summary strip: a tile always has its card below). */ keep?: boolean; /** The user's sizes (BRIEF-SPEC 5d): a band picked for a card wins over its family, and each card's corner changes it. */ sizes?: CardSizes; /** Set while the summary is edited (BRIEF-SPEC 5h): its cards are dragged to move them. */ arrange?: CardArrange; /** The user's arrangement when it has groups (BRIEF-SPEC 5i): each group one place, its cards inside. */ arrangement?: Arrangement }) {
   const n = useColumns()
   const grid = useRef<HTMLDivElement>(null)
   const { drop, start } = useArrange(arrange, grid)
+  // Kept, a card that would fold draws in its own family's cells: a zero or not-read small card stays small.
+  const famOf = (c: CardSummary): Family | 'clear' => { const f = familyOf(c); return f === 'clear' && keep ? c.family ?? (c.size === 'm' ? 'M' : 'S') : f }
   const groups = arrangement && !one ? arrangement.groups : {}
   const inGroup = new Map<string, string>()
   for (const [g, d] of Object.entries(groups)) for (const b of d.blocks) inGroup.set(b, g)
   // A card in a group stays in it even when it has nothing to say: the group is where the user put it.
-  const clear = cards.filter(c => familyOf(c) === 'clear' && !inGroup.has(c.id))
-  const drawn = cards.filter(c => familyOf(c) !== 'clear' || inGroup.has(c.id))
+  const clear = cards.filter(c => famOf(c) === 'clear' && !inGroup.has(c.id))
+  const drawn = cards.filter(c => famOf(c) !== 'clear' || inGroup.has(c.id))
   const byId = new Map(drawn.map(c => [c.id, c]))
   const open = (opening?.open ?? []).filter(id => byId.has(id))
-  const familyFor = (c: CardSummary): Family => { const f = sizes?.chosen(c.id) ?? familyOf(c); return f === 'clear' ? 'S' : f }
+  const familyFor = (c: CardSummary): Family => { const f = sizes?.chosen(c.id) ?? famOf(c); return f === 'clear' ? 'S' : f }
   const itemOf = (c: CardSummary): LayoutItem => ({ id: c.id, family: one && drawn.length === 1 ? 'XL' : familyFor(c), short: c.state === 'unmeasured' })
   // A group's inside is a grid of its own with the page's cells: at six columns an L group is three wide, an XL six; at
   // four and two the group is as wide as the page, so its inside has the page's columns. A card keeps its own size there.

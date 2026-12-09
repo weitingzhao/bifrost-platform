@@ -13,6 +13,7 @@ import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './su
 import { arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
 import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
+import { UI_PRESETS } from './blockRegistry'
 import { headParts, headServes } from './headParts'
 import { StillReading } from './cards/StillReading'
 import { type BriefCards, blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
@@ -208,6 +209,10 @@ export function BlockView({ block, days, named = true, fullHead }: { block: Bloc
         <p className="brief-empty">{block.empty}</p>
       ) : (
         <DenseDataTable standard scrollX={false} stickyHeader={false}>
+          {/* The table is laid out fixed, by these columns: a number keeps a narrow column and the names and words take
+              the rest, at every width (Owner 12-08: equal columns left a skill's words one character a line on a
+              phone). The head cell passes no width on, so the columns carry it. */}
+          <colgroup>{block.columns.map((c, i) => <col key={c} data-col={colOf(block, i, c)} {...colAttrs(block, i)} />)}</colgroup>
           <DenseTableHeader>
             <DenseTableHeadRow>
               {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block, i, c)} {...colAttrs(block, i)}>{/* The head cell passes no data attribute on, so a column left out on a phone is marked inside it (brief.css). */}{block.cols?.[i]?.hideNarrow ? <span data-head-hide-n="">{c}</span> : c}{i === 1 && block.axis ? <span className="brief-cell-sub brief-axis">{block.axis}</span> : null}</DenseTableHead>)}
@@ -301,9 +306,10 @@ export function BriefPage() {
   // The board's head: the seat's duty card and the agent sitting it (Owner 12-06: a board names who works it, with what).
   const onBoard = spec.line != null && spec.preset === 'plan'
   // Summaries drawn as tiles with the one-widget pick (Owner 12-07): the Board, CI/CD (8-5-ci-brief F2, m_01M97MEZZD)
-  // and the Station (8-6-station-brief).
-  // Every summary since BRIEF-SPEC 5e (a widget's tab is one of its faces), a summary of the user's own too (5f).
-  const tiled = onBoard || spec.preset != null || spec.page != null
+  // and the Station (8-6-station-brief) first.
+  // Since 12-08 every registered summary (Owner: the SDK page's head showed nothing and led nowhere), and a summary of
+  // the user's own (BRIEF-SPEC 5f).
+  const tiled = onBoard || (spec.preset != null && UI_PRESETS.some(p => p.id === spec.preset)) || spec.page != null
   // The preset's pairing counts its tools' calls and skills' runs on their own read (registry serves).
   const servesUse = useQuery({ queryKey: ['brief', 'serves-use', spec.days, plan.servesNames.join(',')], queryFn: ({ signal }) => fetchBriefEvaluation(spec.days, plan.servesNames, signal, false), enabled: plan.servesNames.length > 0, staleTime: 60_000, retry: false })
   // The CI page reads this window and the one before by day (By day, the tiles' small lines) and what each environment
@@ -434,8 +440,9 @@ export function BriefPage() {
     )
   }
 
-  // A plan block uses the screen's width: two columns on a desktop (plan-page layout §二); other blocks stay one column.
-  const wide = (blocks?.some(b => b.plan || b.wide) ?? false) || planCardsValue != null || spec.full.length > 0
+  // Every page uses the screen's width (Owner 12-08: a widget's own page sat in a 760 px column on a desktop and an
+  // iPad alike); its prose keeps a reading width (brief.css). The plan block still draws two columns (plan-page §二).
+  const wide = true
   const head = items ? headParts(spec, items, planCardsValue) : null
   const scopeWord = planView?.scope?.where ?? (planView?.goalShown ? planView.goalShown.id : 'Whole line')
   const fullHeadOf = (ids: PlanCardId[], order: string) => (
@@ -486,7 +493,7 @@ export function BriefPage() {
       )}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
-      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
+      {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />

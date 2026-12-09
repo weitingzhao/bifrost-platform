@@ -53,8 +53,9 @@ export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?:
 export type CardTable = {
   columns: string[]
   /** Column widths other than the tick list's (tick, item, state, until): goals, a name first and three short columns;
-   *  list, an item, what it waits for, a date. */
-  layout?: 'goals' | 'list'
+   *  list, an item, what it waits for, a date; matrix, a row's name then equal columns whose cells wrap, never cut
+   *  (the SDK's layers × questions). */
+  layout?: 'goals' | 'list' | 'matrix'
   /** A row with group is a heading over the rows after it (a standard over its items), spanning every column. */
   rows: { id: string; cells: CardTableCell[]; href?: string; /** The group row this row sits under, when that group folds. */ under?: string; group?: { text: string; aside?: string; title?: string; href?: string; link?: string; /** Folded at first: its rows show on a click. */ fold?: boolean; /** The group's state colour, drawn as a dot before its name. */ mark?: Mark } }[]
   /** Under the table: every word its columns use, each with what it means, and one line on how to read them. */
@@ -155,7 +156,7 @@ export function cardText(c: CardSummary): string {
   const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
   const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
   // A board's groups as the page draws them: each heading, its rows shown, its "+N more"; rows under a fold stay folded.
-  const table = c.table ? c.table.rows.filter(r => !r.under).map(r => (r.group ? `\n  [${r.group.mark ? `${r.group.mark}: ` : ''}${r.group.text}]` : `\n  ${r.cells.map(x => (x.owed ? `not measured · ${x.text}` : x.text)).join(' | ')}`)).join('') : ''
+  const table = c.table ? c.table.rows.filter(r => !r.under).map(r => (r.group ? `\n  [${r.group.mark ? `${r.group.mark}: ` : ''}${r.group.text}]` : `\n  ${r.cells.map((x, i) => `${c.table!.layout === 'matrix' && i > 0 ? `${c.table!.columns[i]}: ` : ''}${x.owed ? `not measured · ${x.text}` : x.text}`).join(' | ')}`)).join('') : ''
   const lines = (c.lines ?? []).map(l => `\n  ${l}`).join('')
   const owed = c.owed?.length ? `\n  not measured: ${c.owed.join('; ')}` : ''
   const note = c.lineNote ? `\n  the line's own words (${c.lineNote.by}${c.lineNote.at ? `, ${c.lineNote.at.slice(0, 16).replace('T', ' ')}Z` : ''}): ${c.lineNote.text}` : ''
