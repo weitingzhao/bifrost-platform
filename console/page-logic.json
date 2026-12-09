@@ -18,7 +18,7 @@
   {"id": "releases", "file": "console/src/pages/brief/ciRhythm.ts", "mark": "export function newReleases(", "what": "how many releases reached STG and PROD", "api": "evalreadings/ledger.go: stg_deploys, prod_deploys"},
   {"id": "merges", "file": "console/src/pages/brief/ciRhythm.ts", "mark": "export function ciMergesModel(", "what": "how many commits were merged into main", "api": "evalreadings/ledger.go: main_advances"},
   {"id": "target-missed", "file": "console/src/pages/brief/ciGlance.ts", "mark": "missed: t.better === 'higher'", "what": "whether a CI target is missed", "api": "ledger/scorecard.go: met"},
-  {"id": "refusals-before", "file": "console/src/pages/brief/stationBlocks.ts", "mark": "n - (refusals.get", "what": "guard refusals of the window before", "api": "evalreadings/compare.go: prev"},
+  {"id": "refusals-before", "file": "console/src/pages/brief/stationBlocks.ts", "mark": "n - (refusals.get", "what": "guard refusals of the window before, by rule (compare's prev is the total of all rules)"},
   {"id": "moving", "file": "console/src/pages/brief/liveActivity.ts", "mark": "export const MOVING_MINUTES", "what": "whether an item is moving (30 minutes)"},
   {"id": "flow", "file": "console/src/pages/brief/liveActivity.ts", "mark": "export function flowOf(", "what": "whether an item is done, waiting or not moving"},
   {"id": "not-moving", "file": "console/src/pages/brief/notMoving.ts", "mark": "export function notMovingOf(", "what": "what keeps an item from moving"},
