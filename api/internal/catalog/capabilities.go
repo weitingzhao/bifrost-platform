@@ -57,12 +57,16 @@ type Capabilities struct {
 	CallsWindowHours int       `json:"calls_window_hours"`
 	// CallsMeasured is false when the routes' requests were not read;
 	// CallsUnmeasured says why.
-	CallsMeasured      bool      `json:"calls_measured"`
-	CallsUnmeasured    string    `json:"calls_unmeasured,omitempty"`
-	Rules              CapRules  `json:"rules"`
-	Totals             CapTotals `json:"totals"`
-	Lines              []CapLine `json:"lines"`
-	DomainsWithoutLine []string  `json:"domains_without_line"`
+	CallsMeasured   bool   `json:"calls_measured"`
+	CallsUnmeasured string `json:"calls_unmeasured,omitempty"`
+	// CallsAt is when the calls were read; CallsStale is why they are not
+	// this round's (an earlier read stands in, up to a day old).
+	CallsAt            *time.Time `json:"calls_at,omitempty"`
+	CallsStale         string     `json:"calls_stale,omitempty"`
+	Rules              CapRules   `json:"rules"`
+	Totals             CapTotals  `json:"totals"`
+	Lines              []CapLine  `json:"lines"`
+	DomainsWithoutLine []string   `json:"domains_without_line"`
 	// Domains is each domain's own account of its business (LAW-10 self
 	// description) and the lines that sit it, so one read shows domain ->
 	// meaning -> line (m_01M9BYB1SQ). Nil (null) when the domain pages were
@@ -495,6 +499,12 @@ type capInputs struct {
 	// Calls by route path; CallsWhy is why they are missing when nil.
 	Calls    map[string]RouteCount
 	CallsWhy string
+	// CallsAt, CallsStale: Capabilities'; CallsUnknown are the routes an
+	// earlier read that stands in never asked about.
+	CallsAt      time.Time
+	CallsStale   string
+	CallsUnknown map[string]bool
+
 	// OffFiles is the files the scan could not place, summed over the
 	// measured repositories; OffFilesOK false when none was measured.
 	OffFiles   int
@@ -516,6 +526,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 		if c.CallsUnmeasured == "" {
 			c.CallsUnmeasured = "the request readings are not reachable from this platform"
 		}
+	}
+	if in.Calls != nil && !in.CallsAt.IsZero() {
+		c.CallsAt, c.CallsStale = &in.CallsAt, in.CallsStale
 	}
 	byID := map[string]capDomain{}
 	for _, d := range in.Domains {
@@ -848,6 +861,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				cr := CapRoute{Domain: dID, Method: r.Method, Path: r.Path, Handler: r.Handler, Consumers: nonNil(r.Consumers), CallsMeasured: c.CallsMeasured}
 				if why, ok := uncountedRoutes[r.Path]; ok && c.CallsMeasured {
 					cr.CallsMeasured, cr.CallsWhy = false, why
+				}
+				if in.CallsUnknown[r.Path] {
+					cr.CallsMeasured, cr.CallsWhy = false, "new since the last read of the requests that answered"
 				}
 				if cr.CallsMeasured {
 					n := int(in.Calls[r.Path].Total)
@@ -1331,15 +1347,9 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Sta
 	case len(paths) == 0:
 		ci.Calls = map[string]RouteCount{}
 	default:
-		counts, err := in.Requests(ctx, paths, CapabilitiesWindow)
-		if err != nil {
-			ci.CallsWhy = "the request readings could not be read: " + err.Error()
-		} else {
-			ci.Calls = counts
-			if ci.Calls == nil {
-				ci.Calls = map[string]RouteCount{}
-			}
-		}
+		s.readRouteCalls(&ci, paths, func() (map[string]RouteCount, error) {
+			return in.Requests(ctx, paths, CapabilitiesWindow)
+		})
 	}
 	for _, r := range inventory {
 		if r.Measured {
