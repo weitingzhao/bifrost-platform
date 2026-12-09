@@ -176,13 +176,21 @@ describe('a reading that times out', () => {
   it('says the cause without the query address, and that the count misses it', () => {
     expect(card.notMeasured?.join(' ')).toContain('compute_cpu_throttled_top: context deadline exceeded')
     expect(card.notMeasured?.join(' ')).not.toContain('http')
-    expect(card.say).toMatch(/not read$/)
+    expect(card.say).toMatch(/ · 1 not read$/)
     expect(card.zero).toBe(false)
   })
 
   it('the conclusion says how many readings its over count misses', () => {
     const part = computeBlock('compute-conclusion', spec, src([...ALL, metric('compute_oom_kills', 'kills', []), late]), 0).card!.legend!.find(p => p.label === 'over a stated target')!
-    expect(part.shown).toMatch(/^\d+, \d+ not read$/)
+    expect(part.shown).toMatch(/^\d+, 1 not read$/)
     expect(part.title).toContain('compute_cpu_throttled_top: context deadline exceeded')
+  })
+
+  it('a reading with no series is not counted as not read (the 4090 off all week)', () => {
+    const none = (id: string) => metric(id, '', [], 'empty')
+    const gpu = ['compute_gpu_utilization_avg', 'compute_gpu_memory_used_p95', 'compute_gpu_temperature_max', 'compute_gpu_power_avg'].map(none)
+    const all = [...ALL.filter(m => m.id !== 'compute_gpu_utilization_avg'), ...gpu, none('compute_oom_kills')]
+    expect(computeBlock('compute-conclusion', spec, src(all), 0).card!.legend!.find(p => p.label === 'over a stated target')!.shown).toBeUndefined()
+    expect(computeBlock('compute-pressure', spec, src(all), 0).card!.say).not.toContain('not read')
   })
 })

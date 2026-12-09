@@ -156,7 +156,7 @@ function computeCard(id: ComputeBlockId, c: Conclusion, all: BriefSources, now: 
   const groups = src?.ok ? DETAIL_IDS.flatMap(d => groupOvers(judge(d, src).over).map(g => ({ ...g, block: d }))) : []
   const overs = groups.reduce((n, g) => n + g.items.length, 0)
   // A reading that was not read is not judged: the count says how many it misses (PROD 12-09: 12 read as 7 on timeouts).
-  const unread = src?.ok ? [...new Set(DETAIL_IDS.flatMap(d => judge(d, src).missing))] : []
+  const unread = src?.ok ? [...new Set(DETAIL_IDS.flatMap(d => judge(d, src).unread))] : []
   const legend: ChartPart[] = [
     { key: c.firing.length ? 'idle' : 'done', label: 'pain lines', value: c.firing.length, title: `pain lines firing now that wake the compute seat (compute_pain_lines_now)${c.info.length ? `; information only: ${c.info.join(', ')}` : ''}`, href },
     { key: overs ? 'idle' : unread.length ? 'none' : 'done', label: 'over a stated target', value: overs, ...(unread.length ? { shown: `${overs}, ${unread.length} not read` } : {}), title: (groups.length ? groups.map(g => `${g.what} ${g.items.length}`).join(', ') : 'nothing over a target a reading states') + (unread.length ? `; not judged: ${unread.join('; ')}` : ''), href: page },
@@ -310,7 +310,7 @@ function detailBlock(id: DetailId, src: Read<TelemetryOverviewResponse> | undefi
     return { id, title: NAME.get(id) ?? id, columns: ['Reading', 'Value'], rows: [], empty: `${READ_MISS_TEXT[kind]}: ${why}`, source,
       card: { ...base, main: { value: '–', unit: '' }, say: `${READ_MISS_TEXT[kind]}: ${why}`, state: 'unmeasured', exceptions: [], notMeasured: [why] } }
   }
-  const { rows, wideRows, over, missing } = judge(id, src)
+  const { rows, wideRows, over, missing, unread } = judge(id, src)
   const block: Block = {
     id, title: NAME.get(id) ?? id,
     columns: d.cols.length ? [d.perDisk ? 'Node, disk' : 'Node', ...d.cols.map(c => c.head)] : ['Reading', 'Value', 'Target'],
@@ -323,19 +323,22 @@ function detailBlock(id: DetailId, src: Read<TelemetryOverviewResponse> | undefi
       'A reading whose target says "a signal, no target" is shown, not judged: the compute line has no agreed threshold for it yet.',
     ],
   }
-  return { ...block, card: { ...base, ...detailCard(id, src, over, missing, rows.length) } }
+  return { ...block, card: { ...base, ...detailCard(id, src, over, missing, unread.length, rows.length) } }
 }
 
 /** A detail block's table rows and what in them is over a stated target. */
-function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok: true }>): { rows: Cell[][]; wideRows: Cell[][]; over: Over[]; missing: string[] } {
+function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok: true }>): { rows: Cell[][]; wideRows: Cell[][]; over: Over[]; missing: string[]; unread: string[] } {
   const d = DETAIL[id], wide = WIDE[id]
   const over: Over[] = []
   const missing: string[] = []
+  // Only what failed to be read: a reading with no series (the 4090 off all week) leaves nothing unjudged.
+  const unread: string[] = []
+  const miss = (g: Got) => { missing.push(reasonOf(g)); if ('kind' in g && g.kind === 'read-failed') unread.push(reasonOf(g)) }
   // The per-node table: one row per node (per disk for the disks), one column per reading.
   const cols = d.cols.map(c => ({ ...c, g: got(src, c.id, c.id === 'compute_nodes_without_home_now') }))
   const who = new Set<string>()
   for (const c of cols) if (has(c.g)) for (const p of c.g.points) { const k = d.perDisk ? keyOf(p.labels) : (p.labels?.nodename || p.labels?.node || ''); if (k) who.add(k) }
-  for (const c of cols) if (!has(c.g)) missing.push(reasonOf(c.g))
+  for (const c of cols) if (!has(c.g)) miss(c.g)
   const rows: Cell[][] = [...who].sort().map(k => [
     { text: k },
     ...cols.map((c): Cell => {
@@ -350,7 +353,7 @@ function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok:
   // The cluster-wide rows: the reading's value, or its points named, and its stated target.
   const wideRows: Cell[][] = wide.map(w => {
     const g = got(src, w.id, w.id === 'compute_nodes_without_home_now' || w.id === 'compute_cpu_throttled_top' || w.id === 'compute_pain_minutes')
-    if (!has(g)) { missing.push(reasonOf(g)); return [{ text: w.head, title: w.id }, missCell((g as { kind: ReadMiss }).kind, reasonOf(g)), muted('–')] }
+    if (!has(g)) { miss(g); return [{ text: w.head, title: w.id }, missCell((g as { kind: ReadMiss }).kind, reasonOf(g)), muted('–')] }
     const test = overTarget(g.m)
     const text = g.points.length === 0 ? 'none'
       : g.points.length === 1 && !pointName(g.points[0]!) ? formatReading(g.points[0]!.value, g.m.unit)
@@ -360,7 +363,7 @@ function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok:
     if (w.id === 'compute_pain_minutes') for (const p of g.points) if (p.value > 0 && /DiskFlush|Replication|ProdThrottle/.test(p.labels?.alertname ?? '')) over.push({ who: p.labels!.alertname!, what: 'Pain line fired', value: formatReading(p.value, g.m.unit) + ' min', rid: w.id, n: p.value })
     return [{ text: w.head, title: w.id }, { text, title: w.id }, muted(g.m.target ?? '–')]
   })
-  return { rows, wideRows, over, missing }
+  return { rows, wideRows, over, missing, unread }
 }
 
 /** A value with its unit: the shared formatter writes no unit for degrees and watts. */
@@ -376,7 +379,7 @@ function meanText(src: Read<TelemetryOverviewResponse>, rid: string, low?: boole
 
 /** Each detail card's number: what the block is about, from its readings, and the overs as exceptions, one per reading
  *  (its count and its worst). The sentence under the number says what the exceptions do not. */
-function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Over[], missing: string[], nodes: number): Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions' | 'notMeasured' | 'zero' | 'side'> {
+function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Over[], missing: string[], unread: number, nodes: number): Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions' | 'notMeasured' | 'zero' | 'side'> {
   const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
   const groups = groupOvers(over)
   const exceptions: CardException[] = groups.slice(0, 3).map(g => overException(g, href))
@@ -385,7 +388,7 @@ function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Ov
   const pick = (rid: string, low: boolean) => { const g = got(src, rid); const e = has(g) ? extreme(g, low) : null; return e && has(g) ? { ...e, unit: g.m.unit } : null }
   if (id === 'compute-pressure') {
     const s = groups.length === 1 ? '' : 's'
-    return { main: { value: String(over.length), unit: 'over a stated target', tone: over.length ? 'idle' : 'done' }, say: `${over.length ? `${groups.length} reading${s} over target · pressure has no agreed threshold` : 'no node over a target its readings state'}${missing.length ? ` · ${missing.length} not read` : ''}`, state, exceptions, ...nm, zero: over.length === 0 && missing.length === 0 }
+    return { main: { value: String(over.length), unit: 'over a stated target', tone: over.length ? 'idle' : 'done' }, say: `${over.length ? `${groups.length} reading${s} over target · pressure has no agreed threshold` : 'no node over a target its readings state'}${unread ? ` · ${unread} not read` : ''}`, state, exceptions, ...nm, zero: over.length === 0 && unread === 0 }
   }
   if (id === 'compute-room') {
     const cpu = pick('compute_cpu_headroom_cores', true)
