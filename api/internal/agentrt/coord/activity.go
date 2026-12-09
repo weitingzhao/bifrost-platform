@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 // ActivityOf joins a thread's signs of life into its newest one (Activity):
@@ -58,6 +60,12 @@ func ActivityOf(
 	}
 }
 
+// linesOpenWait is how long a team read waits for the openers' ledgers. In a
+// new process they take over 10 seconds (each item's evidence is read), past
+// what the team read's callers wait (2026-12-09: a 5xx on nearly every
+// release); not read in time, they are unread.
+var linesOpenWait = 3 * time.Second
+
 // LinesOpenOf is LinesOpen from the roster's seats each thread sits now
 // (seats) and the lines' open items, read once for all of them (open: a
 // line with none open is left out).
@@ -75,8 +83,29 @@ func LinesOpenOf(seats func() map[string][]string, open func(ctx context.Context
 		if len(lines) == 0 {
 			return out, true
 		}
-		got, err := open(ctx, lines)
-		if err != nil {
+		// The read goes on without the caller, so a cold one fills the caches
+		// the next asks.
+		type answer struct {
+			got map[string]LineOpen
+			err error
+		}
+		done := make(chan answer, 1)
+		safego.Go("lines-open", func() {
+			rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+			defer cancel()
+			got, err := open(rctx, lines)
+			done <- answer{got, err}
+		})
+		var got map[string]LineOpen
+		select {
+		case a := <-done:
+			if a.err != nil {
+				return nil, false
+			}
+			got = a.got
+		case <-time.After(linesOpenWait):
+			return nil, false
+		case <-ctx.Done():
 			return nil, false
 		}
 		for _, th := range threads {
