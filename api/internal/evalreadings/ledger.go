@@ -269,6 +269,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, hints...)
+	ciAsks, err := s.ciAskReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, ciAsks...)
 	adopted, err := s.hintAdoptionReadings(w)
 	if err != nil {
 		return nil, err
