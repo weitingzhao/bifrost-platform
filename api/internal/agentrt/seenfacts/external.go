@@ -50,7 +50,12 @@ type PipelineRun struct {
 	// repository's declaration it ran, "*" for every one; "" when the run
 	// does not say (evidence.EveryModule).
 	RunModules string
-	Inputs     []RepoAt
+	// Checks are a CI run's record-only checks and their outcomes (its
+	// check-<name> results, e.g. check-ui-blocks-tests=passed): a check that
+	// does not fail the run (LAW-17 six) still has its outcome in the
+	// commit's evidence row. Not in the event body.
+	Checks map[string]string
+	Inputs []RepoAt
 	// Audit: the run is the daily full CI (it reuses nothing), whose failure
 	// contradicts a pass the ledger has for the same inputs.
 	Audit bool

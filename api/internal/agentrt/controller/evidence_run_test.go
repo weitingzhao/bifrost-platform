@@ -22,6 +22,8 @@ func fill(t *testing.T, v reflect.Value) {
 			f.SetString(v.Type().Field(i).Name)
 		case f.Kind() == reflect.Bool:
 			f.SetBool(true)
+		case f.Kind() == reflect.Map && f.Type().Key().Kind() == reflect.String && f.Type().Elem().Kind() == reflect.String:
+			f.Set(reflect.ValueOf(map[string]string{v.Type().Field(i).Name: "passed"}))
 		case f.Kind() == reflect.Slice && f.Type().Elem().Kind() == reflect.String:
 			f.Set(reflect.ValueOf([]string{v.Type().Field(i).Name}))
 		case f.Kind() == reflect.Slice && f.Type().Elem().Kind() == reflect.Struct:

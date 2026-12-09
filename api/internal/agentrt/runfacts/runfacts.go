@@ -30,6 +30,13 @@ const (
 
 var pipelineReason = regexp.MustCompile("^[A-Za-z]{1,64}$")
 
+// checkName and checkOutcome are what a check-<name> result may hold: a
+// task-like name and one word (passed, failed, timeout, not-run...).
+var (
+	checkName    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
+	checkOutcome = regexp.MustCompile(`^[a-z][a-z-]{0,31}$`)
+)
+
 // PipelineRun is what the runtime records of a finished Tekton PipelineRun, and
 // false for one that has not finished or whose result is not a clean verdict.
 func PipelineRun(run unstructured.Unstructured) (seenfacts.PipelineRun, bool) {
@@ -121,6 +128,16 @@ func PipelineRun(run unstructured.Unstructured) (seenfacts.PipelineRun, bool) {
 			case "trailers":
 				f.Trailers = notice.Redact(v)
 			}
+		}
+		if c, ok := strings.CutPrefix(name, "check-"); ok {
+			// A record-only check's outcome (seenfacts.PipelineRun.Checks).
+			if f.Kind == "ci" && checkName.MatchString(c) && checkOutcome.MatchString(v) {
+				if f.Checks == nil {
+					f.Checks = map[string]string{}
+				}
+				f.Checks[c] = v
+			}
+			continue
 		}
 		switch name {
 		case "platform-tree":

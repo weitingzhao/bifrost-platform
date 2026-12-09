@@ -258,6 +258,17 @@ func TestPipelineRunFactReadsWhatACIRunTested(t *testing.T) {
 	if f = run("bifrost-deliver-platform", "", map[string]string{"agentd-commit": a, "platform-commit": a}); len(f.Inputs) != 0 {
 		t.Fatalf("delivery run has inputs: %+v", f.Inputs)
 	}
+	// Record-only checks (12-08, sdk-map-ui: the ui-blocks probe tests): each
+	// check-<name> result of a CI run is kept as name and outcome; a value
+	// that is not one word, or a name that is not a task name, is not.
+	f = run("bifrost-ci-platform", "bifrost-platform", map[string]string{"platform-commit": a, "platform-tree": b,
+		"check-ui-blocks-tests": "failed", "check-mcp-tests": "passed", "check-Bad": "passed", "check-odd": "two words"})
+	if !reflect.DeepEqual(f.Checks, map[string]string{"ui-blocks-tests": "failed", "mcp-tests": "passed"}) {
+		t.Fatalf("checks: %v", f.Checks)
+	}
+	if f = run("bifrost-deliver-platform", "", map[string]string{"check-ui-blocks-tests": "passed"}); f.Checks != nil {
+		t.Fatalf("a delivery run's checks: %v", f.Checks)
+	}
 }
 
 // Origin: 2026-12-01, ev-243969 (TD-598): ci-platform-nlqxx, started by a

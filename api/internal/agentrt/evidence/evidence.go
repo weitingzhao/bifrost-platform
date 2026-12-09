@@ -59,7 +59,10 @@ type Run struct {
 	// Base: the commit an incremental run was judged against (seenfacts.PipelineRun.Base).
 	Base string
 	// RunModules: the modules the run ran, "*" for every one (seenfacts.PipelineRun.RunModules).
-	RunModules  string
+	RunModules string
+	// Checks: the run's record-only checks and their outcomes
+	// (seenfacts.PipelineRun.Checks); in the statement, not the key.
+	Checks      map[string]string
 	TestedBy    string
 	CompletedAt time.Time
 	Inputs      []RepoAt
@@ -196,6 +199,15 @@ func RunEvidence(p Run) (EvidenceRow, bool, error) {
 		// Every module of the declaration ran (EveryModule): the release to
 		// PROD stands on this pass (question:296, 2026-12-07).
 		predicate["run_modules"] = "*"
+	}
+	if len(p.Checks) > 0 {
+		// Record-only checks: a red here failed nothing (LAW-17 six); the
+		// row says how each ended, per commit (12-08, sdk-map-ui's probes).
+		checks := map[string]any{}
+		for k, v := range p.Checks {
+			checks[k] = v
+		}
+		predicate["checks"] = checks
 	}
 	if scope == EvidenceScopeIncremental && gitObject.MatchString(p.Base) {
 		// What the rest of the commit rests on: a pass of this scope says
