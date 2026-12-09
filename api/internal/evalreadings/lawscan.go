@@ -15,7 +15,14 @@ import (
 // 2: the rule says what a window's value counts (a day's commits or main's
 // state, by scan) and that rule versions differ; a flow record that names
 // its span (since) is placed by it.
-const LawScanDefinitionVersion = "3"
+// 4: a stock record checked within lawScanNight after Chicago midnight is the
+// day before's, so a day's value is there the same morning.
+const LawScanDefinitionVersion = "4"
+
+// lawScanNight is how long after Chicago midnight a stock scan's record still
+// shows main at the end of the day before: the daily job is a fixed UTC time,
+// 00:30 in winter and 01:30 in summer.
+const lawScanNight = 3 * time.Hour
 
 // lawScans are the scanners that report (evalreadings/checkup.LawScans).
 // The ui_ scans are ZONE-2's (scripts/ui-blocks/scan.py): skill entries
@@ -40,7 +47,7 @@ func lawScanWhat(scan string) string {
 	if lawFlowScans[scan] {
 		return "A record counts the hits on the commits that entered main in the span the scanner read. A record that names its span (since, until) is placed by since, so window D counts the commits of D; one that does not is placed by checked_at, and the daily run after Chicago midnight reads the Chicago day before, so there window D counts the commits of D-1. A flow: days add up." + rerun
 	}
-	stock := "A record counts what main's head held when the scanner ran (checked_at); the daily run after Chicago midnight reads main as it stood at the end of the day before, so window D shows main at the end of D-1. A stock: days do not add up."
+	stock := "A record counts what main's head held when the scanner ran (checked_at); one checked in the first 3 hours after Chicago midnight (the daily run) is placed in the day before, so window D shows main at the end of D; any other is placed by checked_at. Until the daily run has posted, the day that just ended has no such record. A stock: days do not add up."
 	if what, ok := infraScanWhat[scan]; ok {
 		return what + " " + stock
 	}
@@ -106,7 +113,7 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 		d.Version = LawScanDefinitionVersion
 		if samples[scan] == 0 {
 			out = append(out, finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
-				Note: "no law.scan.recorded for this scan in the window (placed by since, else checked_at)"}, false))
+				Note: "no law.scan.recorded for this scan in the window (placed by since, else checked_at, a stock checked in the first 3 hours of a day in the day before)"}, false))
 			continue
 		}
 		repos := make([]string, 0, len(latest[scan]))
@@ -157,8 +164,8 @@ type lawScanRec struct {
 }
 
 // latestLawScans keeps, per scan and repository, the record checked last of
-// those the window holds (a record naming its span by since, else by
-// checked_at), and counts the records per scan. law_scan_<scan> and GET
+// those the window holds (a record naming its span by since, a stock record
+// of the night by the day before, else by checked_at), and counts the records per scan. law_scan_<scan> and GET
 // /readings/law-scan/places read the same records through it.
 func latestLawScans(rows []eventlog.Row, w Window) (map[string]map[string]lawScanRec, map[string]int) {
 	latest := map[string]map[string]lawScanRec{}
@@ -173,7 +180,7 @@ func latestLawScans(rows []eventlog.Row, w Window) (map[string]map[string]lawSca
 			if !in(since, w) {
 				continue
 			}
-		} else if !in(at, w) {
+		} else if !in(lawScanPlaced(str(r.Body, "scan"), at), w) {
 			continue
 		}
 		scan, repo := str(r.Body, "scan"), str(r.Body, "repo")
@@ -186,4 +193,18 @@ func latestLawScans(rows []eventlog.Row, w Window) (map[string]map[string]lawSca
 		}
 	}
 	return latest, samples
+}
+
+// lawScanPlaced is the instant a record without a span is placed by: its
+// checked_at, or the end of the day before for a stock scan of the night.
+func lawScanPlaced(scan string, at time.Time) time.Time {
+	if lawFlowScans[scan] {
+		return at
+	}
+	l := at.In(Zone)
+	midnight := time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, Zone)
+	if at.Sub(midnight) < lawScanNight {
+		return midnight.Add(-time.Nanosecond)
+	}
+	return at
 }

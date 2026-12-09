@@ -22,15 +22,15 @@ func TestLawScanPlacesSameRecordsAsReading(t *testing.T) {
 	}
 	rows := []eventlog.Row{
 		// An older record of the same repository is not read.
-		{Body: map[string]any{"scan": "words", "repo": "bifrost-platform", "commit": "old", "checked_at": at(1), "count": float64(9),
+		{Body: map[string]any{"scan": "words", "repo": "bifrost-platform", "commit": "old", "checked_at": at(4), "count": float64(9),
 			"records": []any{place("x.go", 1, "clause", "LAW-1.4")}}},
 		{Body: map[string]any{"scan": "words", "repo": "bifrost-platform", "commit": "c1", "rule": "2", "checked_at": at(5), "count": float64(3),
 			"records": []any{place("api/a.go", 10, "clause", "LAW-1.4", "kind", "said", "commit", "abc"), place("console/b.ts", 0, "kind", "said")}}},
 		{Body: map[string]any{"scan": "words", "repo": "bifrost-trade-infra", "commit": "c2", "checked_at": at(6), "count": float64(1),
 			"records": []any{place("docs/c.md", 4, "clause", "LAW-6.2")}}},
 		// Outside the window.
-		{Body: map[string]any{"scan": "words", "repo": "bifrost-ui", "checked_at": w.To.Add(time.Hour).UTC().Format(time.RFC3339Nano), "count": float64(5)}},
-		{Body: map[string]any{"scan": "debt", "repo": "bifrost-platform", "checked_at": at(2), "count": float64(1),
+		{Body: map[string]any{"scan": "words", "repo": "bifrost-ui", "checked_at": w.To.Add(12 * time.Hour).UTC().Format(time.RFC3339Nano), "count": float64(5)}},
+		{Body: map[string]any{"scan": "debt", "repo": "bifrost-platform", "checked_at": at(7), "count": float64(1),
 			"records": []any{place("TECH_DEBT.md", 7, "ref", "TD-1", "kind", "k")}}},
 	}
 	owner := func(repo, p string) ([]string, bool, error) {
@@ -88,7 +88,7 @@ func TestLawScanPlacesSameRecordsAsReading(t *testing.T) {
 // groups gaps by line from ref, which the place carries beside it.
 func TestLawScanPlacesCarryRef(t *testing.T) {
 	w := ClosedWindow(time.Date(2026, 12, 6, 12, 0, 0, 0, Zone), 1)
-	rows := []eventlog.Row{{Body: map[string]any{"scan": "ui_routes_no_block", "repo": "bifrost-platform", "checked_at": w.From.Add(time.Hour).UTC().Format(time.RFC3339Nano), "count": float64(2),
+	rows := []eventlog.Row{{Body: map[string]any{"scan": "ui_routes_no_block", "repo": "bifrost-platform", "checked_at": w.From.Add(12 * time.Hour).UTC().Format(time.RFC3339Nano), "count": float64(2),
 		"records": []any{
 			map[string]any{"file": "config/domain-ownership.json", "line": float64(3), "kind": "route", "ref": "foundation: GET /api/v1/hosts/{host}/desired"},
 			map[string]any{"file": "console/x.ts", "line": float64(1), "kind": "route"},

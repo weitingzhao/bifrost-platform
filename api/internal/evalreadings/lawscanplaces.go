@@ -14,8 +14,9 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// LawScanPlacesVersion is the version of GET /readings/law-scan/places.
-const LawScanPlacesVersion = "1"
+// LawScanPlacesVersion is the version of GET /readings/law-scan/places. 2:
+// places a stock record of the night as law_scan_<scan> version 4 does.
+const LawScanPlacesVersion = "2"
 
 // LawScanPlace is one place a law scanner found: where it is, what it breaks
 // (target), which domain the map gives the path (owner; "unknown" when no row
@@ -60,7 +61,7 @@ type LawScanPlaces struct {
 	Places     []LawScanPlace      `json:"places"`
 }
 
-const lawScanPlacesDefinition = "The places behind law_scan_<scan> for the same window: per repository the latest law.scan.recorded by checked_at (a record naming its span is placed by since), one row per place it listed. Sum of repos[].count equals the reading's value; a record lists at most 2000 places, so repos[].truncated says when places hold fewer than count. target: clause for clause_refs and words, ref for debt, kind for ui_ scans, else ref and then kind. ref: the record's ref, left out when it has none. owner: the domains the map's path owner rows give the file (comma-separated), unknown when none covers it."
+const lawScanPlacesDefinition = "The places behind law_scan_<scan> for the same window: per repository the latest law.scan.recorded by checked_at (a record naming its span is placed by since; a stock scan checked in the first 3 hours after Chicago midnight is placed in the day before), one row per place it listed. Sum of repos[].count equals the reading's value; a record lists at most 2000 places, so repos[].truncated says when places hold fewer than count. target: clause for clause_refs and words, ref for debt, kind for ui_ scans, else ref and then kind. ref: the record's ref, left out when it has none. owner: the domains the map's path owner rows give the file (comma-separated), unknown when none covers it."
 
 // lawScanTarget is what one place breaks, by scan.
 func lawScanTarget(scan string, rec map[string]any) string {
@@ -98,7 +99,7 @@ func lawScanPlaces(rows []eventlog.Row, scan, repo string, w Window, owner PathO
 	sort.Strings(repos)
 	if len(repos) == 0 {
 		out.Status = StatusUnmeasured
-		out.Note = "no law.scan.recorded for this scan" + map[bool]string{true: " and repository", false: ""}[repo != ""] + " in the window (placed by since, else checked_at)"
+		out.Note = "no law.scan.recorded for this scan" + map[bool]string{true: " and repository", false: ""}[repo != ""] + " in the window (placed by since, else checked_at, a stock checked in the first 3 hours of a day in the day before)"
 		return out
 	}
 	out.Status = StatusOK

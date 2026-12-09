@@ -17,7 +17,7 @@ func TestLawScanReadings(t *testing.T) {
 	day := ClosedWindow(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC), 1)
 	posted := day.To.Add(time.Hour)
 	const cA, cB = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	h := func(n int) time.Time { return day.From.Add(time.Duration(n) * time.Hour) }
+	h := func(n int) time.Time { return day.From.Add(time.Duration(n+8) * time.Hour) }
 	rec := func(scan, repo string, at time.Time, commit, uni string, n int) eventlog.Row {
 		return row("law.scan.recorded", posted, map[string]any{
 			"scan": scan, "repo": repo, "commit": commit, "platform_universe_commit": uni, "rule": "debt_scan.py 1",
@@ -101,6 +101,39 @@ func TestLawScanFlowRecordPlacedBySpan(t *testing.T) {
 	}
 }
 
+// 2026-12-09, SDK line (m_01M9DXKX6C): the 00:30 run's stock records showed
+// main at the end of the day before, yet read only once their own day had
+// ended. A stock record of the night lands in the day before, in summer time
+// too (the job is a fixed UTC time); one from 03:00 on stays in its own day;
+// a flow record without a span is not moved.
+func TestLawScanStockOfTheNightIsTheDayBefores(t *testing.T) {
+	for _, now := range []time.Time{time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC), time.Date(2026, 7, 9, 12, 0, 0, 0, time.UTC)} {
+		day := ClosedWindow(now, 1)
+		job := time.Date(now.Year(), now.Month(), now.Day(), 6, 30, 0, 0, time.UTC)
+		rec := func(scan, repo string, at time.Time, n int) eventlog.Row {
+			return row("law.scan.recorded", at, map[string]any{"scan": scan, "repo": repo, "rule": "1", "count": float64(n), "checked_at": ts(at)})
+		}
+		rows := []eventlog.Row{
+			rec("debt", "a", job.AddDate(0, 0, -1), 100),   // the night before's: the day before that
+			rec("debt", "a", day.From.Add(3*time.Hour), 7), // by hand in the day: replaced
+			rec("debt", "a", job, 5),                       // this night's: the window's
+			rec("debt", "b", day.From.Add(3*time.Hour), 2), // by hand, 03:00: its own day
+			rec("debt", "c", day.To.Add(3*time.Hour), 50),  // 03:00 the day after: not the window's
+			rec("origin", "a", job, 9),                     // flow without a span: its own day
+			rec("origin", "b", job.AddDate(0, 0, -1), 4),
+		}
+		rs, err := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return rows, nil }}.lawScanReadings(day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rs {
+			if want, ok := map[string]float64{"law_scan_debt": 7, "law_scan_origin": 4}[r.Name]; ok && (r.Value == nil || *r.Value != want) {
+				t.Fatalf("%s %s: %+v", now, r.Name, r)
+			}
+		}
+	}
+}
+
 // 2026-12-05, LANE-BLOCK-REGISTRY: ZONE-2's s1 and s2 had no reading; the
 // four counts of scripts/ui-blocks/scan.py come in as law-scan records and
 // read like the law scans, summed over repositories (console and bifrost-ui
@@ -108,7 +141,7 @@ func TestLawScanFlowRecordPlacedBySpan(t *testing.T) {
 func TestLawScanUIReadings(t *testing.T) {
 	day := ClosedWindow(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 1)
 	const c = "cccccccccccccccccccccccccccccccccccccccc"
-	at := ts(day.From.Add(time.Hour))
+	at := ts(day.From.Add(12 * time.Hour))
 	rec := func(scan, repo string, n int) eventlog.Row {
 		return row("law.scan.recorded", day.To, map[string]any{"scan": scan, "repo": repo, "commit": c, "rule": "1", "count": float64(n), "checked_at": at})
 	}
@@ -168,7 +201,7 @@ func TestLawScanUINamesUnmeasuredWithoutRecords(t *testing.T) {
 func TestLawScanOfLabel(t *testing.T) {
 	day := ClosedWindow(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 1)
 	const c = "cccccccccccccccccccccccccccccccccccccccc"
-	at := ts(day.From.Add(time.Hour))
+	at := ts(day.From.Add(12 * time.Hour))
 	rec := func(scan, repo string, n int, of any) eventlog.Row {
 		b := map[string]any{"scan": scan, "repo": repo, "commit": c, "rule": "1", "count": float64(n), "checked_at": at}
 		if of != nil {
