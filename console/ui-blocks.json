@@ -5260,6 +5260,23 @@
         "data-husbandry",
         "market-data-freshness"
       ]
+    },
+    {
+      "id": "law",
+      "name": "Law",
+      "answers": "How the laws stand: which have a standard measured and which missed it, which text changes were checked, what the Owner said last and whether he is asleep, and the issue book, one card per block",
+      "ask": ["法怎么样了", "哪些法量过了", "Owner 最近说了什么"],
+      "url": "#brief?preset=law&line=1-plan",
+      "owner": "plan",
+      "line": "1-plan",
+      "group": "interface",
+      "blocks": [
+        "law-conclusion",
+        "law-standards",
+        "law-maintenance",
+        "owner-said",
+        "law-issues"
+      ]
     }
   ]
 }
