@@ -1,4 +1,4 @@
-import { type BriefGroup, type BriefPageDef, isGroupKey } from '@/api/briefPages'
+import { type BriefGroup, type BriefPageDef, isGroupKey } from '../../api/briefPageShape'
 
 /*
  * A summary's arrangement (BRIEF-SPEC 5f, 5i): its places in order, each a widget or a group, and the groups' widgets.

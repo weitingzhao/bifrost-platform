@@ -10,9 +10,8 @@ import { engineServes, type EngineLive } from '@/api/engineLive'
  * (agents?read=brief-pages, the viewer's own sign-in passed on); written to the platform.
  */
 
-/** A group (BRIEF-SPEC 5i): one place on a page, named group-<n> in its blocks, drawn L or XL, holding widgets of its own. */
-export type BriefGroup = { title?: string; size: 'L' | 'XL'; blocks: string[] }
-export type BriefPageDef = { title?: string; blocks: string[]; groups?: Record<string, BriefGroup> }
+import { type BriefGroup, type BriefPageDef, GROUP_KEY, isGroupKey } from './briefPageShape'
+export { type BriefGroup, type BriefPageDef, GROUP_KEY, isGroupKey }
 export type PageMap = Record<string, BriefPageDef>
 export type BriefPages = { pages: PageMap; version: number }
 
@@ -23,8 +22,6 @@ export const OWN_PREFIX = 'my-'
 export const pagesOnEngine = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_PAGES_PATH, ENGINE_PAGES_READ)
 
 const KEY = /^[a-z0-9][a-z0-9-]{0,63}$/
-export const GROUP_KEY = /^group-[0-9]{1,3}$/
-export const isGroupKey = (id: string): boolean => GROUP_KEY.test(id)
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && KEY.test(x)) : [])
 
 /** The map an answer carries; a malformed page or block id is left out. */
