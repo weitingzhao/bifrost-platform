@@ -1253,7 +1253,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 		out = append(out, lv)
 	}
 	sum.finish()
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "acceptance": acc, "observing": observingOf(details, latest), "computed_at": time.Now().UTC(), "window": rt.Evidence.Window, "window_days": rt.Evidence.WindowDays,
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "acceptance": acc, "observing": observingOf(details, latest), "owner_waits": ownerWaits(details, latest), "computed_at": time.Now().UTC(), "window": rt.Evidence.Window, "window_days": rt.Evidence.WindowDays,
 		"daily": daily("", daysParam(r), rt.now(), latest, all, commits), "structure": structure(latest, all, rt.now())})
 }
 
