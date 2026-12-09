@@ -1143,6 +1143,7 @@
           {"kind": "mcp_tool", "name": "get_dev_session_logs", "routes": ["/api/v1/dev-sessions/{name}/logs"]},
           {"kind": "mcp_tool", "name": "list_dev_sessions", "routes": ["/api/v1/dev-sessions/"]},
           {"kind": "mcp_tool", "name": "restart_dev_session", "routes": ["/api/v1/dev-sessions/{name}/control"]},
+          {"kind": "mcp_tool", "name": "restart_k3s_service", "routes": ["/api/v1/cluster/nodes/{name}/restart-k3s"]},
           {"kind": "mcp_tool", "name": "wake_compute_node", "routes": ["/api/v1/cluster/nodes/{name}/wake"]},
           {"kind": "mcp_tool", "name": "poweroff_compute_node", "routes": ["/api/v1/cluster/nodes/{name}/poweroff"]},
           {"kind": "action", "id": "wake_compute_node", "tier": "B", "route": "POST /api/v1/cluster/nodes/{name}/wake"},

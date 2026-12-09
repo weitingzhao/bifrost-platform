@@ -54,6 +54,7 @@ var notifySafeKeys = map[string][]string{
 	"drain_node":                 {"name", "force", "delete_local_data", "grace_period_seconds"},
 	"poweroff_compute_node":      {"name"},
 	"wake_compute_node":          {"name"},
+	"restart_k3s_service":        {"name"},
 	"trigger_data_clone":         {"source", "targets", "mode"},
 	"market_data_heal":           {"dry_run", "finding_ids"},
 	"ib_mode":                    {"mode"},
@@ -112,11 +113,11 @@ func (a Action) Describe(ctx context.Context, params map[string]any, approvalRea
 	case "scale_deployment":
 		d.Env = p("namespace")
 		d.Summary = fmt.Sprintf("Scale %s %s/%s to %s", orDefault(p("kind"), "Deployment"), p("namespace"), p("name"), scalar(params["replicas"]))
-	case "cordon_node", "uncordon_node", "drain_node", "poweroff_compute_node", "wake_compute_node":
+	case "cordon_node", "uncordon_node", "drain_node", "poweroff_compute_node", "wake_compute_node", "restart_k3s_service":
 		d.Env = "node"
 		verb := map[string]string{
 			"cordon_node": "Cordon", "uncordon_node": "Uncordon", "drain_node": "Drain",
-			"poweroff_compute_node": "Drain and power off", "wake_compute_node": "Wake",
+			"poweroff_compute_node": "Drain and power off", "wake_compute_node": "Wake", "restart_k3s_service": "Restart k3s on",
 		}[a.ID]
 		d.Summary = verb + " node " + p("name")
 		if b, ok := asBool(params["force"]); ok && b {

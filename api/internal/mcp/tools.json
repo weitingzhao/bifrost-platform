@@ -127,6 +127,7 @@
     "request_stop",
     "request_unit_evidence",
     "request_work",
+    "restart_k3s_service",
     "rollout_restart_deployment",
     "run_agentrt_migration",
     "run_probe_pod",
@@ -1230,6 +1231,14 @@
    "phase": "Agent"
   },
   {
+   "name": "restart_k3s_service",
+   "level": "routine",
+   "method": "POST",
+   "route": "/api/v1/cluster/nodes/{name}/restart-k3s",
+   "role": "operator",
+   "phase": "P1"
+  },
+  {
    "name": "rollout_restart_deployment",
    "level": "routine",
    "method": "POST",
@@ -1433,7 +1442,7 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 155,
+  "judged_tools": 156,
   "unjudged": {
    "noun_route": [
     "get_brief",

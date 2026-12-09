@@ -148,6 +148,12 @@ export const WRITE_SPECS: readonly WriteMapping[] = [
     paramsFrom: (m) => ({ name: dec(m[1]) }),
   },
   {
+    action: 'restart_k3s_service',
+    method: 'POST',
+    pattern: /^\/api\/v1\/cluster\/nodes\/([^/]+)\/restart-k3s$/,
+    paramsFrom: (m) => ({ name: dec(m[1]) }),
+  },
+  {
     action: 'wake_compute_node',
     method: 'POST',
     pattern: /^\/api\/v1\/cluster\/nodes\/([^/]+)\/wake$/,

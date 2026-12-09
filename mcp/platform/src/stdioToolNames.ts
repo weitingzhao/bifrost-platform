@@ -45,6 +45,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'scale_deployment',
   'delete_pod',
   'get_pod_logs',
+  'restart_k3s_service',
   'wake_compute_node',
   'poweroff_compute_node',
   'get_agent_bridge',

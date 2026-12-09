@@ -43,6 +43,10 @@ export const CONSEQUENCES: Record<string, { effect: string; undo: string }> = {
     undo: 'none.',
   },
   wake_compute_node: { effect: 'sends Wake-on-LAN; the node boots and rejoins the cluster.', undo: 'poweroff_compute_node.' },
+  restart_k3s_service: {
+    effect: "restarts that node's k3s service; its running pods keep running. On the control plane the Kubernetes API is down until it is back.",
+    undo: 'none needed; a service that does not come back is fixed on the node.',
+  },
   poweroff_compute_node: {
     effect: 'drains the node, then powers it off; its workloads move elsewhere or stop.',
     undo: 'wake_compute_node, then uncordon_node.',

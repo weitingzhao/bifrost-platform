@@ -128,6 +128,15 @@ export function registerClusterTools(reg: Reg): void {
   )
 
   reg(
+    'restart_k3s_service',
+    "Restart one node's k3s service: k3s on the control plane, k3s-agent on a worker (operator). Waits up to 45 s while a land or deliver run is unfinished, then refuses; afterwards checks within 60 s that the service is active and, on the control plane, that the apiserver answers /readyz.",
+    { name: z.string().describe('Node, e.g. ubt-k3s-07') },
+    async ({ name }) =>
+      jsonResult(await platformPost(`/api/v1/cluster/nodes/${encodeURIComponent(name)}/restart-k3s`)),
+    { level: 'routine', method: 'POST', route: '/api/v1/cluster/nodes/{name}/restart-k3s', role: 'operator', phase: 'P1' },
+  )
+
+  reg(
     'poweroff_compute_node',
     'Drain + power off compute node (admin)',
     { name: z.string() },
