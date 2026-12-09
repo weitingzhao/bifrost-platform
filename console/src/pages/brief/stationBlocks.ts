@@ -168,15 +168,11 @@ type Hints = { refusals: Map<string, number> | null; before: Map<string, number>
 
 function hintsOf(c: StationCtx): Hints {
   const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
-  const two = c.src.servicesTwoWindows?.ok ? c.src.servicesTwoWindows.data : null
   const here = c.src.prodRecords === false
   const rs = ev && !here ? rowsOf(ev, 'guard_blocks') : null
   const refusals = rs && rs.some(r => r.value != null) ? byRule(rs) : rs ? new Map<string, number>() : null
-  const both = two && !here ? byRule(rowsOf(two, 'guard_blocks')) : null
-  // The two windows together hold this one: a total under this window's means the read did not cover both (12-05 PROD:
-  // every rule read "was 0, doubled"), so the window before is not measured, not 0.
-  const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0)
-  const before = both && refusals && sum(both) >= sum(refusals) && sum(both) > 0 ? new Map([...both].map(([k, n]) => [k, Math.max(0, n - (refusals.get(k) ?? 0))])) : null
+  // The window before by rule: the reading's prev_labels, left out by the server when both windows read the same labels.
+  const before = rs?.length && rs.every(r => r.prev_status === 'ok') ? byRule(rs.map(r => ({ ...r, labels: r.prev_labels ?? r.labels }))) : null
   const h = c.src.guardHints
   // A window that ends before the hints were first recorded has no record, not zero hints (11-station, 12-05); when
   // that was is the route's first_recorded (TD-619), null while no hint has been recorded at all.
@@ -312,7 +308,7 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
   if (id === 'station-hints') {
     const h = hintsOf(c)
     const ad = adoptionOf(c)
-    const base = { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Kind', 'Name', 'Count', 'Before', 'Sessions', 'Followed'], source: 'refusals: guard_blocks by rule, before = the two windows less this one · hints: GET /api/v1/bus/guard-hints?days=N · followed: guard_hint_adoption_ratio (7 closed CT days)' }
+    const base = { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Kind', 'Name', 'Count', 'Before', 'Sessions', 'Followed'], source: 'refusals: guard_blocks by rule, before = the same reading of the window before · hints: GET /api/v1/bus/guard-hints?days=N · followed: guard_hint_adoption_ratio (7 closed CT days)' }
     const took = (k: string): Cell => { const t = ad?.byKind.get(k); return t ? { text: `${t[0]} of ${t[1]}` } : muted('–', ad ? 'guard_hint_adoption_ratio does not count this kind, or none in the 7 closed days' : 'guard_hint_adoption_ratio not read') }
     const rows: Cell[][] = []
     if (h.refusals) for (const [k, n] of [...h.refusals].sort((a, b) => b[1] - a[1])) rows.push([{ text: 'refusal' }, { text: k }, { text: String(n) }, h.before ? { text: String(h.before.get(k) ?? 0) } : muted('–'), muted('–', 'the guard ledger counts refusals, not sessions'), muted('–')])

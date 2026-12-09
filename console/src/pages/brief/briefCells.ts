@@ -44,6 +44,8 @@ export type Reading = {
   note?: string
   prev?: number | null
   prev_status?: string
+  /** The window before's labels, when they differ from this window's. */
+  prev_labels?: Record<string, string>
   delta?: number | null
   definition?: { code?: string; version?: string; /** How it is counted, in words; a stock or a flow says so. */ rule?: string }
   /** The reading's own window (a per-day series gives each day its own). */

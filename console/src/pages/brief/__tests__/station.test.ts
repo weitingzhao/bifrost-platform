@@ -180,11 +180,16 @@ describe('the station page', () => {
     expect(h.notMeasured).toContain('whether a hint was followed: guard_hint_adoption_ratio not read')
   })
 
-  // 12-05 PROD 19:29 CT: the two-window read held fewer refusals than this window, and every rule read "was 0, doubled".
-  it('says no rule doubled when the window before cannot be worked out', () => {
-    const src = sources({ servicesTwoWindows: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 5, labels: { by_rule: 'owner 5' } }] } } })
+  // m_01M9E9YFHA (12-09): the window before by rule is the reading's, not two windows less this one.
+  it.each([
+    [{ prev_status: 'ok', prev: 12, prev_labels: { by_rule: 'owner 2, approval 10' } }, ['owner: 31, was 2', 'push-main: 10, was 0']],
+    [{ prev_status: 'ok', prev: 51 }, []],
+    [{ prev_status: 'unmeasured', prev: null }, []],
+    [{}, []],
+  ])('says which rule doubled from the reading of the window before: %j', (was, want) => {
+    const src = sources({ evaluation: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 51, labels: { by_rule: 'owner 31, approval 10, push-main 10' }, ...was }] } } })
     const h = cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!
-    expect(h.exceptions).toEqual([])
+    expect(h.exceptions!.map(e => e.text)).toEqual(want)
   })
 
   it('b=station-desk without @s draws the desk\'s table', () => {
