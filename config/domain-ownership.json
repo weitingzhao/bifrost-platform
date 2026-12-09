@@ -1504,6 +1504,10 @@
           {"kind": "mcp_tool", "name": "put_summary_proposal", "routes": ["/api/v1/catalog/ui-blocks", "/api/v1/agentrt/artifacts/{id}"]}
         ],
         "shared_storage": [],
+        "go_surface": [
+          {"name": "api/internal/briefsizes.Handlers", "users": ["api/internal/server"], "why": "each user's widget sizes on the brief (BRIEF-SPEC 5d): server mounts GET and PUT /brief/sizes through it"},
+          {"name": "api/internal/briefpages.Handlers", "users": ["api/internal/server"], "why": "each user's own summaries on the brief (BRIEF-SPEC 5f): server mounts GET and PUT /brief/pages through it"}
+        ],
         "package_exports": [
           {
             "package": "@bifrost/ui",
