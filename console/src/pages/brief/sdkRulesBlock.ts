@@ -26,7 +26,8 @@ type Held = 'frame' | 'scan' | 'none'
 /** One rule: what it says, how it is held, and the guard (the test, the reading, or what is missing). */
 /** The layer of the SDK a rule holds (sdkGrid: sources, reads, blocks, assembly). */
 export type RuleLayer = 'sources' | 'reads' | 'blocks' | 'assembly'
-export type Rule = { id: string; layer: RuleLayer; rule: string; held: Held; guard: string; reading?: string; unit?: string }
+/** short: the rule in a few words, for a bar's legend; fix: what a line does to clear one place it lists. */
+export type Rule = { id: string; layer: RuleLayer; rule: string; held: Held; guard: string; reading?: string; unit?: string; short?: string; fix?: string }
 
 /** The SDK standard's rules (Brief spec 1a, 3b, 5a; ZONE-2), the frame's first, then the scanned, then the unchecked. */
 export const SDK_RULE_LIST: Rule[] = [
@@ -36,15 +37,15 @@ export const SDK_RULE_LIST: Rule[] = [
   { id: 'one-build', layer: 'blocks', held: 'frame', rule: 'The agent view and the page come from one build of the blocks', guard: 'briefText over buildBlocks · __tests__/widgetContract.test.ts' },
   { id: 'not-zero', layer: 'blocks', held: 'frame', rule: 'Not measured is said, never drawn as 0', guard: 'the not-read face · cards/__tests__/CardGrid.test.tsx' },
   { id: 'width', layer: 'blocks', held: 'frame', rule: 'A page uses the screen width; number columns stay narrow', guard: 'brief.css · no test: checked by eye' },
-  { id: 'parts', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_block_lacks', unit: 'blocks', rule: 'Every block has every part: an S card, a summary, an ask, a line', guard: '' },
-  { id: 'asks', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_block_asks_guessed', unit: 'blocks', rule: "A block's ask is a question people asked, not guessed", guard: '' },
-  { id: 'catalog', layer: 'assembly', held: 'scan', reading: 'law_scan_ui_skill_ungenerated', unit: 'lines', rule: 'Skills list blocks from the generated catalog only', guard: '' },
-  { id: 'engine', layer: 'reads', held: 'scan', reading: 'law_scan_ui_api_direct', unit: 'lines', rule: 'Views read through the engine, never /api/v1 directly', guard: '' },
-  { id: 'imports', layer: 'reads', held: 'scan', reading: 'law_scan_ui_api_imports', unit: 'imports', rule: 'Views import no API client but the engine', guard: '' },
-  { id: 'layer-unset', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_unset', unit: 'blocks', rule: 'Every block says which data layer it shows', guard: '' },
-  { id: 'layer-inverted', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_inverted', unit: 'blocks', rule: 'No block draws a higher layer inside a lower one', guard: '' },
-  { id: 'layer-order', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_order', unit: 'blocks', rule: 'A product orders its blocks by data layer', guard: '' },
-  { id: 'ids', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_hardcoded_ids', unit: 'lines', rule: 'Views name no seat or ledger id', guard: '' },
+  { id: 'parts', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_block_lacks', unit: 'blocks', rule: 'Every block has every part: an S card, a summary, an ask, a line', short: 'missing parts', fix: "Add the missing part to the block's registry entry (ui-blocks.json): an S card, a summary, an ask, a line", guard: '' },
+  { id: 'asks', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_block_asks_guessed', unit: 'blocks', rule: "A block's ask is a question people asked, not guessed", short: 'guessed asks', fix: "Replace the guessed ask with words someone asked (owner_said) and set ask_source to said", guard: '' },
+  { id: 'catalog', layer: 'assembly', held: 'scan', reading: 'law_scan_ui_skill_ungenerated', unit: 'files', rule: 'Skills list blocks from the generated catalog only', short: 'hand-listed blocks', fix: "List blocks from the generated catalog (progress-blocks), not by hand", guard: '' },
+  { id: 'engine', layer: 'reads', held: 'scan', reading: 'law_scan_ui_api_direct', unit: 'files', rule: 'Views read through the engine, never /api/v1 directly', short: 'direct /api/v1', fix: "Read through the engine; path constants and ReadDef fallbacks go into the engine's read registry (sdk-widget-shell with ui-console)", guard: '' },
+  { id: 'imports', layer: 'reads', held: 'scan', reading: 'law_scan_ui_api_imports', unit: 'files', rule: 'Views import no API client but the engine', short: 'API client imports', fix: "Import the engine, not the API client: move the call into an engine read", guard: '' },
+  { id: 'layer-unset', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_unset', unit: 'blocks', rule: 'Every block says which data layer it shows', short: 'no data layer', fix: "Write shows: <layer> on the block in ui-blocks.json; new_block.py writes it from now on", guard: '' },
+  { id: 'layer-inverted', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_inverted', unit: 'blocks', rule: 'No block draws a higher layer inside a lower one', short: 'layer inside lower', fix: "Move the higher layer's block out of the lower one", guard: '' },
+  { id: 'layer-order', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_layer_order', unit: 'blocks', rule: 'A product orders its blocks by data layer', short: 'blocks out of order', fix: "Order the product's blocks by data layer", guard: '' },
+  { id: 'ids', layer: 'blocks', held: 'scan', reading: 'law_scan_ui_hardcoded_ids', unit: 'files', rule: 'Views name no seat or ledger id', short: 'hard-coded ids', fix: "Read the seat or ledger id from the registry or the ledger, never write it in a view", guard: '' },
   { id: 'links', layer: 'blocks', held: 'none', rule: 'Every link on a card opens a page that draws', guard: 'nothing checks it yet' },
   { id: 'phone', layer: 'blocks', held: 'none', rule: 'A widget reads on a phone: nothing one character a line, nothing cut off', guard: 'nothing checks it yet' },
 ]

@@ -139,6 +139,10 @@
 .card-seg > [data-s=todo] { color: #fff; }
 /* The dim parts (the faint grey and the hatched not-delivered) carry their number in the text ink, not near-black (I42 #2). */
 .card-seg > [data-s=grey-3], .card-seg > [data-s=none] { color: var(--foreground); }
+/* A part that links keeps the bar's text colour: the page's link colour hid the number on a light grey. */
+.cards .card-seg > a { color: #0b0b0b; text-decoration: none; }
+.cards .card-seg > a[data-s=todo] { color: #fff; }
+.cards .card-seg > a[data-s=grey-3], .cards .card-seg > a[data-s=none] { color: var(--foreground); }
 .card-seg-staged { display: flex; gap: 6px; align-items: end; }
 .card-seg-staged[data-tall] { margin-top: 4px; }
 .card-seg-stage { display: grid; gap: 3px; min-width: 28px; }
@@ -362,6 +366,15 @@
 .cards .card-table[data-layout=matrix] td { white-space: normal; overflow-wrap: anywhere; max-width: none; text-align: left; vertical-align: top; }
 .cards .card-table[data-layout=matrix] td:first-child { font-weight: 600; text-align: left; padding-right: 8px; }
 @media (max-width: 760px) { .cards .card-table[data-layout=matrix] th:nth-child(1) { width: 22%; } }
+/* breakdown: a line a kind, so a fixed card shows every kind (the SDK card); a cut cell keeps its title whole. */
+.cards .card-table[data-layout=breakdown] { table-layout: fixed; }
+.cards .card-table[data-layout=breakdown] th { text-align: left; }
+.cards .card-table[data-layout=breakdown] th:nth-child(1) { width: 24%; } .cards .card-table[data-layout=breakdown] th:nth-child(2) { width: 19%; }
+.cards .card-table[data-layout=breakdown] th:nth-child(3) { width: 8%; } .cards .card-table[data-layout=breakdown] th:nth-child(4) { width: 20%; }
+.cards .card-table[data-layout=breakdown] th:nth-child(5) { width: auto; }
+.cards .card-table[data-layout=breakdown] td:first-child { text-align: left; font-weight: 600; }
+.cards .card-table[data-layout=breakdown] td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; text-align: left; }
+@media (max-width: 760px) { .cards .card-table[data-layout=breakdown] :is(th, td):nth-child(n+4) { display: none; } .cards .card-table[data-layout=breakdown] th:nth-child(1) { width: 44%; } .cards .card-table[data-layout=breakdown] th:nth-child(2) { width: 38%; } }
 /* A card's own controls under its head (Delivered: its rounds and its order). */
 .card-tools { margin: 2px 0 10px; }
 .card-tools .plan-cards-scope { gap: 6px 10px; }

@@ -8,10 +8,11 @@
  * what sdkGrid read (ZONE-2).
  */
 
-import { ALIGNMENT_READING } from './alignmentBlocks'
+import { ALIGNMENT_READING, CLAUSE_FIX, CLAUSES, missOf } from './alignmentBlocks'
 import { defineBlocks, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
+import type { ScanPlacesOne } from './scanPlaces'
 import type { CardSummary, CardTable, ChartPart } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { driftOf, SDK_RULE_LIST } from './sdkRulesBlock'
@@ -57,104 +58,212 @@ const gridCellOf = (c: GridCell, link?: string): Cell => ({ text: c.text, title:
 
 // The conclusion
 
-// How far the system is from the design (Owner 12-08 evening: the page must say how much drifts, how much is to align,
-// how big the gap is, at a glance). Three areas, each a count of the places the daily scan lists, so they add up:
+// How far the system is from the design (Owner 12-08 evening: how many are checked, how many keep it, how many do not,
+// the share, and of what kind and how hard each is). Three areas, each a sum of kinds; a kind is a rule, a clause of
+// the widget standard or a check, read as its places of its whole (the scan's of: files read, blocks registered,
+// routes, events), so every kind is a part of a whole and the wholes add up:
 //   Drift        code that breaks a rule of the SDK (sdk-rules' scans)
-//   To align     clauses of the widget standard a line's blocks miss (law_scan_ui_block_standard, 5k)
+//   To align     clauses of the widget standard the lines' blocks miss (law_scan_ui_block_standard, 5k)
 //   Not covered  what the SDK does not reach yet: events, routes, readings, widgets outside a block (the four layers)
-// A reading with no value counts as not measured, never as 0 (LAW-8). The probes behind them stay on the layer cards.
-type Area = { id: 'drift' | 'align' | 'cover'; name: string; asks: string; now: number | null; before: number | null; unmeasured: number; biggest: { text: string; n: number; href: string }[]; href: string }
+// A kind the standard also counts is left out of its area, so nothing counts twice. A reading with no value is not
+// measured, never 0 (LAW-8); one with no whole still counts its places, and says so.
 
-const prevOf = (src: BriefSources, reading: string): number | null => {
-  if (!src.evaluation.ok) return null
-  const r = rowsOf(src.evaluation.data, reading)[0]
-  return r?.prev ?? null
+/** How hard one place is to fix: an edit to a registry or a line, code moved, something new built, or words only people give. */
+export type Effort = 'quick' | 'rework' | 'build' | 'words'
+export const EFFORT: Record<Effort, { word: string; means: string; key: ChartPart['key'] }> = {
+  quick: { word: 'Quick', means: 'an edit to a registry entry or a line: minutes a place', key: 'grey-1' },
+  rework: { word: 'Rework', means: 'code moves, what it does stays: an hour or so a file', key: 'grey-2' },
+  build: { word: 'Build', means: 'a new block, tool or face: a day or so each', key: 'grey-3' },
+  words: { word: 'Words', means: "needs someone's own words: waits on people", key: 'waiting' },
+}
+const RULE_EFFORT: Record<string, Effort> = { engine: 'rework', imports: 'rework', 'layer-inverted': 'rework', 'layer-unset': 'quick', 'layer-order': 'quick', catalog: 'quick', ids: 'quick' }
+const CLAUSE_EFFORT: Record<string, Effort> = { S: 'build', 'own-card': 'build', big: 'build', card: 'quick', line: 'quick', ask: 'quick', tab: 'quick', 'in-summary': 'quick', 'ask-said': 'words' }
+const CHECK_EFFORT: Record<string, Effort> = {
+  law_scan_ui_events_unseen: 'build', law_scan_ui_routes_no_block: 'build', law_scan_ui_readings_no_block: 'build', law_scan_ui_routes_no_tool: 'build',
+  law_scan_ui_widgets_outside: 'rework', law_scan_ui_trade_widgets: 'rework', law_scan_ui_skills_dangling: 'quick',
+}
+/** Kinds the widget standard counts too (its clauses card, ask-said, in-summary): left out of drift and coverage. */
+const IN_STANDARD = new Set(['law_scan_ui_block_lacks', 'law_scan_ui_block_asks_guessed', 'law_scan_ui_blocks_no_summary'])
+
+/** One kind: how many places, of how many looked at (null: the scan sent no whole), whose, how hard, how to fix one. */
+export type Kind = { area: string; label: string; what: string; n: number; of: number | null; unit: string; before: number | null; whose: string; effort: Effort; fix: string; href: string }
+type Area = { id: 'drift' | 'align' | 'cover'; name: string; asks: string; now: number | null; of: number | null; unmeasured: number; kinds: Kind[]; href: string }
+
+const rowOf = (src: BriefSources, reading: string) => (src.evaluation.ok ? rowsOf(src.evaluation.data, reading)[0] : undefined)
+const ofOf = (src: BriefSources, reading: string): number | null => {
+  const raw = rowOf(src, reading)?.labels?.of
+  return raw != null && raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : null
 }
 const sumOrNull = (xs: (number | null)[]) => (xs.some(x => x != null) ? xs.reduce<number>((n, x) => n + (x ?? 0), 0) : null)
+/** A whole known only when every part sends one. */
+const wholeOf = (xs: (number | null)[]) => (xs.length && xs.every(x => x != null) ? xs.reduce<number>((n, x) => n + x!, 0) : null)
+
+/** Whose the places are, most first: a line or owner and its count. */
+const tally = (keys: string[], most = 3) => {
+  const counts = new Map<string, number>()
+  for (const k of keys) counts.set(k, (counts.get(k) ?? 0) + 1)
+  return byLineText([...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), most)
+}
+const placesOf = (src: BriefSources, reading: string): ScanPlacesOne | undefined => (src.scanPlaces?.ok ? src.scanPlaces.data[reading] : undefined)
+/** A code rule's places are lines; whose counts each file once, as the rule does (scan.py RULE 2). */
+const whoseOfFiles = (one: ScanPlacesOne | undefined) => {
+  if (!one) return 'places not read'
+  if (!one.ok) return 'places not recorded yet'
+  const files = new Map(one.places.map(p => [`${p.repo}/${p.file}`, (p.owner || 'unknown').split(',')[0]!]))
+  return tally([...files.values()])
+}
 
 export function gapAreas(ls: LayerRead[], src: BriefSources): Area[] {
-  const rules = ls.flatMap(l => l.rules).filter(d => d.rule.held === 'scan' && d.rule.reading)
-  const gauges = ls.flatMap(l => l.wired)
-  const align = src.evaluation.ok ? rowsOf(src.evaluation.data, ALIGNMENT_READING)[0] : undefined
+  const rules = ls.flatMap(l => l.rules).filter(d => d.rule.held === 'scan' && d.rule.reading && !IN_STANDARD.has(d.rule.reading))
+  const gauges = ls.flatMap(l => l.wired).filter(g => !IN_STANDARD.has(g.check.reading))
+  const align = rowOf(src, ALIGNMENT_READING)
   const alignNow = align?.value ?? null
+  const alignOf = ofOf(src, ALIGNMENT_READING)
+  // The standard's misses by clause, each with the lines that miss it; the places are the scan's newest record. A
+  // clause's whole is every block (the standard checks each clause of each block).
+  const ap = src.alignmentPlaces?.ok ? src.alignmentPlaces.data : undefined
+  const misses = ap?.ok ? ap.places.flatMap(p => { const m = missOf(p.target); return m ? [m] : [] }) : []
+  const blocks = alignOf != null ? Math.round(alignOf / Object.keys(CLAUSES).length) : null
+  const clauses = Object.keys(CLAUSES).map(c => ({ c, ms: misses.filter(m => m.clause === c) })).filter(x => x.ms.length).sort((a, b) => b.ms.length - a.ms.length)
+  const alignKinds: Kind[] = clauses.length
+    ? clauses.map(({ c, ms }) => ({ area: 'To align', label: c, what: CLAUSES[c]!, n: ms.length, of: blocks, unit: 'blocks', before: null, whose: tally(ms.map(m => m.line)), effort: CLAUSE_EFFORT[c] ?? 'quick', fix: CLAUSE_FIX[c] ?? '', href: '#brief?b=sdk-alignment' }))
+    : alignNow ? [{ area: 'To align', label: 'misses', what: 'clauses missed', n: alignNow, of: alignOf, unit: 'checks', before: align?.prev ?? null, whose: !ap?.ok ? 'places not read' : 'by line on Standard alignment', effort: 'quick', fix: 'Open Standard alignment by line', href: '#brief?b=sdk-alignment' }] : []
+  const driftKinds: Kind[] = rules.filter(d => d.value != null).map(d => ({
+    area: 'Drift', label: d.rule.short ?? d.rule.id, what: d.rule.rule, n: d.value!, of: ofOf(src, d.rule.reading!), unit: d.rule.unit ?? '', before: rowOf(src, d.rule.reading!)?.prev ?? null,
+    whose: d.value ? whoseOfFiles(placesOf(src, d.rule.reading!)) : '', effort: RULE_EFFORT[d.rule.id] ?? 'quick', fix: d.rule.fix ?? '', href: placesHref(d.rule.reading!) }))
+  const coverKinds: Kind[] = gauges.filter(g => g.gaps != null).map(g => {
+    const by = gapsByLine(g.check, placesOf(src, g.check.reading))
+    return { area: 'Not covered', label: `${g.check.short} ${g.check.gap}`, what: `${g.check.what} ${g.check.gap}`, n: g.gaps!, of: g.of, unit: g.check.what, before: rowOf(src, g.check.reading)?.prev ?? null,
+      whose: !g.gaps ? '' : by.by.length ? byLineText(by.by, 3) : by.why.startsWith('places not read') ? 'places not recorded yet' : by.why, effort: CHECK_EFFORT[g.check.reading] ?? 'build', fix: g.check.fix, href: placesHref(g.check.reading) }
+  })
+  const area = (id: Area['id'], name: string, asks: string, href: string, kinds: Kind[], unmeasured: number, now: number | null, of: number | null): Area =>
+    ({ id, name, asks, href, kinds: kinds.sort((a, b) => b.n - a.n), unmeasured, now, of })
   return [
-    { id: 'drift', name: 'Drift', asks: 'code that breaks a rule of the SDK', href: RULES_HREF,
-      now: sumOrNull(rules.map(d => d.value)), before: sumOrNull(rules.map(d => (d.value == null ? null : prevOf(src, d.rule.reading!)))),
-      unmeasured: rules.filter(d => d.value == null).length,
-      biggest: rules.filter(d => (d.value ?? 0) > 0).sort((a, b) => b.value! - a.value!).map(d => ({ text: `${d.value} ${d.rule.unit ?? ''} · ${d.rule.rule}`, n: d.value!, href: placesHref(d.rule.reading!) })) },
-    { id: 'align', name: 'To align', asks: "clauses of the widget standard the lines' blocks miss", href: '#brief?b=sdk-alignment',
-      now: alignNow, before: alignNow == null ? null : align?.prev ?? null, unmeasured: alignNow == null ? 1 : 0,
-      biggest: alignNow ? [{ text: `${alignNow} misses${align?.labels?.of ? ` of ${align.labels.of} checks` : ''} · by line on Standard alignment`, n: alignNow, href: '#brief?b=sdk-alignment' }] : [] },
-    { id: 'cover', name: 'Not covered', asks: 'what the SDK does not reach yet: events, routes, readings, widgets', href: href('sdk-conclusion'),
-      now: sumOrNull(gauges.map(g => g.gaps)), before: sumOrNull(gauges.map(g => (g.gaps == null ? null : prevOf(src, g.check.reading)))),
-      unmeasured: gauges.filter(g => g.gaps == null).length,
-      biggest: gauges.filter(g => (g.gaps ?? 0) > 0).sort((a, b) => b.gaps! - a.gaps!).map(g => ({ text: `${g.gaps}${g.of != null ? ` of ${g.of}` : ''} ${g.check.what} · ${g.check.gap}`, n: g.gaps!, href: placesHref(g.check.reading) })) },
+    area('drift', 'Drift', 'code that breaks a rule of the SDK', RULES_HREF, driftKinds, rules.filter(d => d.value == null).length,
+      sumOrNull(rules.map(d => d.value)), wholeOf(driftKinds.map(k => k.of))),
+    area('align', 'To align', "clauses of the widget standard the lines' blocks miss", '#brief?b=sdk-alignment', alignKinds, alignNow == null ? 1 : 0, alignNow, alignOf),
+    area('cover', 'Not covered', 'what the SDK does not reach yet: events, routes, readings, widgets', href('sdk-conclusion'), coverKinds,
+      gauges.filter(g => g.gaps == null).length, sumOrNull(gauges.map(g => g.gaps)), wholeOf(coverKinds.map(k => k.of))),
   ]
 }
 
-const moveText = (a: Area) => (a.now == null || a.before == null ? '–' : a.now === a.before ? 'same' : a.now < a.before ? `${a.before - a.now} fewer` : `${a.now - a.before} more`)
-const nowText = (a: Area, due: string) => (a.now == null ? `not measured · ${due}` : `${a.now}${a.unmeasured ? ` · ${a.unmeasured} not measured` : ''}`)
+const pctText = (n: number, of: number | null) => (of ? `${Math.round((n / of) * 1000) / 10}%` : '')
+const move = (now: number, before: number | null) => (before == null || now === before ? '' : now < before ? `${before - now} fewer` : `${now - before} more`)
+/** A kind's count as a part of its whole: "92 of 1003 files · 9.2%". */
+const offText = (k: Kind) => [k.of != null ? `${k.n} of ${k.of}${k.unit ? ` ${k.unit}` : ''}` : `${k.n} · no whole sent`, pctText(k.n, k.of), move(k.n, k.before)].filter(Boolean).join(' · ')
 
+/** The whole at a glance: what keeps the design, then what does not by how hard it is to fix (the bar), over every
+ *  kind that sent its whole. */
+function effortBar(areas: Area[]): CardSummary['chart'] {
+  const whole = areas.filter(a => a.of != null && a.now != null)
+  if (!whole.length) return null
+  const checked = whole.reduce((n, a) => n + a.of!, 0)
+  const off = whole.reduce((n, a) => n + a.now!, 0)
+  const parts: ChartPart[] = [
+    { key: 'done', label: 'Keep it', value: checked - off, title: `${checked - off} of ${checked} checked keep the design` },
+    ...(Object.keys(EFFORT) as Effort[]).map(e => {
+      const n = whole.flatMap(a => a.kinds).filter(k => k.effort === e).reduce((m, k) => m + k.n, 0)
+      return { key: EFFORT[e].key, label: EFFORT[e].word, value: n, title: `${n} off the design, ${EFFORT[e].word.toLowerCase()} to fix: ${EFFORT[e].means}` }
+    }),
+  ]
+  return { kind: 'segments', parts, tall: true }
+}
+
+const BREAKDOWN_COLUMNS = ['What', 'Off the design', 'Effort', 'Whose', 'How to fix']
+
+/** The card keeps its family's cells (it never grows): a line a kind, most first, its area a tag; what a cell cuts its
+ *  title keeps whole. The areas not measured share one line saying when they read first. */
 function gapTable(areas: Area[], due: string): CardTable {
+  const kinds = areas.flatMap(a => a.kinds).filter(k => k.n > 0).sort((a, b) => b.n - a.n)
+  const not = areas.filter(a => a.now == null)
   return {
-    columns: ['Off the design', 'Now', 'Before', 'Biggest'], layout: 'matrix',
-    rows: areas.map(a => ({ id: a.id, href: a.href, cells: [
-      { text: a.name, href: a.href, title: a.asks },
-      { text: nowText(a, due), mark: a.now == null ? 'none' : a.now ? 'idle' : 'done', href: a.href },
-      { text: moveText(a), ...(a.now != null && a.before != null && a.now > a.before ? { mark: 'idle' as const } : {}) },
-      { text: a.biggest[0]?.text ?? (a.now == null ? '–' : 'none'), ...(a.biggest[0] ? { href: a.biggest[0].href } : {}), wrap: true },
-    ] })),
-    legend: { note: 'Each number is the places the daily scan lists, file and line or registry entry each; the three add up.', fold: true, groups: [
+    columns: BREAKDOWN_COLUMNS, layout: 'breakdown',
+    rows: [
+      ...kinds.map(k => ({ id: `${k.area}-${k.label}`, href: k.href, cells: [
+        { text: `${k.area} ${k.label}`, chip: { role: 'neutral' as const, word: k.area }, title: k.what, href: k.href },
+        { text: offText(k), ...(k.before != null && k.n > k.before ? { mark: 'idle' as const } : {}) },
+        { text: EFFORT[k.effort].word, title: EFFORT[k.effort].means },
+        { text: k.whose, title: k.whose },
+        { text: k.fix, title: k.fix },
+      ] })),
+      ...(not.length ? [{ id: 'not-measured', cells: [
+        { text: `${not.map(a => a.name).join(', ')}: not measured`, title: not.map(a => `${a.name}: ${a.asks}`).join('; '), muted: true },
+        { text: due, muted: true }, { text: '–', muted: true }, { text: '–', muted: true }, { text: 'the daily scan reads them first', muted: true },
+      ] }] : []),
+    ],
+    legend: { note: 'Each kind is its places of its whole: files read, blocks registered, routes, events. Whose: the line or owner of the places, most first.', fold: true, groups: [
       { head: 'Areas', words: areas.map(a => ({ word: a.name, means: a.asks })) },
-      { head: 'Columns', words: [{ word: 'Before', means: 'the change since the window before' }, { word: 'Biggest', means: 'the rule, check or line with the most, linked to its places' }] },
+      { head: 'Effort', words: (Object.keys(EFFORT) as Effort[]).map(e => ({ word: EFFORT[e].word, means: EFFORT[e].means })) },
     ] },
   }
+}
+
+/** The page under the card: every kind, then the four layers. */
+function breakdownRows(areas: Area[]): Cell[][] {
+  return areas.flatMap(a => a.kinds).sort((a, b) => b.n - a.n).map(k => [
+    { text: `${k.area} · ${k.label}`, href: k.href, sub: k.what },
+    { text: offText(k), ...(k.n > 0 ? {} : { tone: 'muted' as const }) },
+    { text: EFFORT[k.effort].word, title: EFFORT[k.effort].means },
+    { text: k.whose || '–' },
+    { text: k.n ? k.fix : '–' },
+  ])
 }
 
 function conclusionBlock(src: BriefSources, now: number): Block {
   const id = 'sdk-conclusion'
   const title = NAME.get(id) ?? id
   const gap = businessGap()
-  const base = { id, name: title, scope: 'how far from the design: drift, to align, not covered', every: '60 s', href: href(id), source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString() }
-  const columns = ['Layer', 'Has', ...QUESTIONS.map(q => q.name)]
-  const cols: Block['cols'] = [{ width: '14%' }, { width: '22%', role: 'wrap', wrap: 'word', hideNarrow: true }, { role: 'text', wrap: 'word' }, { role: 'text', wrap: 'word' }, { role: 'text', wrap: 'word' }]
+  const base = { id, name: title, scope: 'how far from the design: what keeps it, what does not, how hard to fix', every: '60 s', href: href(id), source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString() }
+  const columns = BREAKDOWN_COLUMNS
+  const cols: Block['cols'] = [{ width: '24%', wrap: 'word' }, { width: '18%', role: 'text', wrap: 'word' }, { width: '8%' }, { width: '20%', role: 'wrap', wrap: 'word' }, { role: 'wrap', wrap: 'word' }]
   const read = gridRead(src, GRID, now)
   if (!read.ok) {
     return { id, title, columns, cols, rows: [], empty: `readings not read: ${read.why}`, source: SOURCE, lead: CONCEPT,
-      card: { ...base, main: { value: 'unknown', unit: 'layers connected' }, say: `${READ_MISS_TEXT[read.kind]}: ${read.why}`, state: 'unmeasured', exceptions: [], chart: null, side: [businessText(gap)] } }
+      card: { ...base, main: { value: 'unknown', unit: 'off the design' }, say: `${READ_MISS_TEXT[read.kind]}: ${read.why}`, state: 'unmeasured', exceptions: [], chart: null, side: [businessText(gap)] } }
   }
   const ls = read.layers
   const known = ls.filter(measured)
   const whole = ls.filter(connected)
   const every = whole.length === ls.length
-  // The headline is the gap itself (Owner 12-08 evening); the four layers and their probes are its detail.
   const areas = gapAreas(ls, src)
   const due = dueText(ls[0]!.wired[0]!.probe)
-  const total = sumOrNull(areas.map(a => a.now))
-  const totalBefore = areas.every(a => a.now == null || a.before != null) ? sumOrNull(areas.map(a => (a.now == null ? null : a.before))) : null
+  const kinds = areas.flatMap(a => a.kinds)
+  // Over the areas that sent their whole: an area is checked as a whole (every clause of every block, every file read).
+  const withWhole = areas.filter(a => a.of != null && a.now != null)
+  const checked = withWhole.reduce((n, a) => n + a.of!, 0)
+  const off = withWhole.reduce((n, a) => n + a.now!, 0)
+  const noWhole = areas.filter(a => a.now != null && a.of == null).flatMap(a => a.kinds.filter(k => k.of == null))
   const notYet = areas.filter(a => a.now == null)
-  const all = areas.flatMap(a => a.biggest.map(b => ({ ...b, area: a.name }))).sort((x, y) => y.n - x.n)
+  const bar = effortBar(areas)
   const card: CardSummary = {
     ...base,
-    main: total == null ? { value: '–', unit: 'off the design', aside: `not measured yet · ${due}` }
-      : { value: String(total), unit: 'off the design', tone: total ? 'idle' : 'done',
-        aside: [totalBefore != null && totalBefore !== total ? `${Math.abs(total - totalBefore)} ${total < totalBefore ? 'fewer' : 'more'} than before` : '', notYet.length ? `${areas.filter(a => a.now != null).map(a => a.name.toLowerCase()).join(' and ')} only; ${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''].filter(Boolean).join(' · ') || undefined },
-    say: areas.map(a => `${a.name} ${a.now == null ? '–' : a.now}`).join(' · ') + (notYet.length ? ` (${due})` : '') + `. ${known.length ? (every ? 'Every layer is connected.' : `${whole.length} of ${ls.length} layers connected.`) : ''}`.trimEnd(),
-    state: total === 0 && !notYet.length && !gap.without.length ? 'clear' : 'watch',
-    exceptions: all.slice(0, 3).map(x => ({ key: 'idle' as const, text: x.text.split(' · ')[0]!, aside: `${x.area} · ${x.text.split(' · ').slice(1).join(' · ')}`, href: x.href })),
-    chart: null,
+    // The share off the design over everything checked (Owner 12-08 evening: a count alone says nothing without its whole).
+    main: !kinds.length ? { value: '–', unit: 'off the design', aside: `not measured yet · ${due}` }
+      : checked ? { value: pctText(off, checked), unit: 'off the design', tone: off ? 'idle' : 'done',
+          aside: [`${off} of ${checked} checked · ${checked - off} keep it`, noWhole.length ? `${noWhole.length} kinds sent no whole` : '', notYet.length ? `${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''].filter(Boolean).join(' · ') }
+      : { value: String(kinds.reduce((n, k) => n + k.n, 0)), unit: 'off the design', tone: 'idle', aside: `no kind sent its whole yet (the scan from RULE 2 does)${notYet.length ? ` · ${notYet.map(a => a.name.toLowerCase()).join(', ')} ${due}` : ''}` },
+    say: areas.map(a => `${a.name} ${a.now == null ? '–' : `${a.now}${a.of ? ` of ${a.of}` : ''}`}`).join(' · ') + (notYet.length ? ` (${due})` : '') + `. ${known.length ? (every ? 'Every layer is connected.' : `${whole.length} of ${ls.length} layers connected.`) : ''}`.trimEnd(),
+    state: off === 0 && kinds.length && !notYet.length && !gap.without.length ? 'clear' : 'watch',
+    exceptions: [],
+    chart: bar,
+    // A hero's bar is named by its legend row: a grey bar without words reads nothing (design review 12-06 A6).
+    ...(bar?.kind === 'segments' ? { legend: bar.parts } : {}),
+    // The bar sits by the number it breaks down, above the table; keyFirst would make the frame take L, the table needs the row.
+    keyFirst: true,
+    family: 'XL',
     side: [businessText(gap)],
     table: gapTable(areas, due),
   }
-  const rows: Cell[][] = ls.map(l => [
+  const layerHead: Cell[] = [{ text: 'The four layers · Connected · Standard · Used (each opens its layer)', head: true, span: 5 }]
+  const layerRowsOf: Cell[][] = ls.map(l => [
     { text: l.layer.layer, href: href(l.layer.id), sub: l.layer.asks },
-    { text: l.layer.has },
     gridCellOf(wiredCell(l), href(l.layer.id)),
-    gridCellOf(rulesCell(l), href(l.layer.id)),
+    { ...gridCellOf(rulesCell(l), href(l.layer.id)), span: 2 },
     gridCellOf(usedCell(l), href(l.layer.id)),
   ])
+  const rows: Cell[][] = [[{ text: 'Off the design, kind by kind, most first', head: true, span: 5 }], ...breakdownRows(areas), layerHead, ...layerRowsOf]
   return { id, title, columns, cols, rows, source: SOURCE, card, lead: CONCEPT,
-    notes: [...QUESTION_NOTES, DENOMINATOR, `${businessText(gap)}.`] }
+    notes: [...QUESTION_NOTES, DENOMINATOR, ...(Object.keys(EFFORT) as Effort[]).map(e => `${EFFORT[e].word}: ${EFFORT[e].means}.`), `${businessText(gap)}.`] }
 }
 
 // One layer

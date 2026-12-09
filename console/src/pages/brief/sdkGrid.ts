@@ -37,7 +37,7 @@ export type GridLayerId = 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-b
 
 /** One check of Connected: the scan's reading (its value the gaps, its of label the total), its words, and where the
  *  line a gap belongs to is found: the place's ref ("foundation: GET …"), the file's owner, or nowhere. */
-export type Check = { reading: string; short: string; what: string; wired: string; gap: string; by: 'ref' | 'file' | null }
+export type Check = { reading: string; short: string; what: string; wired: string; gap: string; by: 'ref' | 'file' | null; /** What clears one gap. */ fix: string }
 /** One measure of Used: a reading counted by a label, over a list of everything there is. */
 export type Use = { id: 'blocks' | 'tools' | 'skills'; short: string; what: string; used: string; idle: string; reading: string; label: string; href: string }
 export type GridLayer = { id: GridLayerId; key: RuleLayer; layer: string; asks: string; has: string; wired: Check[]; used: Use[] }
@@ -48,22 +48,22 @@ const BRIEF_USE = '#brief?b=brief-use'
 
 export const GRID: GridLayer[] = [
   { id: 'sdk-layer-sources', key: 'sources', layer: 'Sources', asks: 'Is what happens in the system seen?', has: 'event types', wired: [
-    { reading: 'law_scan_ui_events_unseen', short: 'events', what: 'event types', wired: 'a block sees', gap: 'no block sees', by: 'ref' },
+    { reading: 'law_scan_ui_events_unseen', short: 'events', what: 'event types', wired: 'a block sees', gap: 'no block sees', by: 'ref', fix: 'A block shows the event type, or it is registered as needing none' },
   ], used: [] },
   { id: 'sdk-layer-reads', key: 'reads', layer: 'Reads', asks: 'Is what the platform opens read by a block?', has: 'GET routes, reading names', wired: [
-    { reading: 'law_scan_ui_routes_no_block', short: 'routes', what: 'GET routes', wired: 'a block reads', gap: 'no block reads', by: 'ref' },
-    { reading: 'law_scan_ui_readings_no_block', short: 'readings', what: 'reading names', wired: 'a block names', gap: 'no block names', by: null },
+    { reading: 'law_scan_ui_routes_no_block', short: 'routes', what: 'GET routes', wired: 'a block reads', gap: 'no block reads', by: 'ref', fix: 'A block reads the route, or it is registered as needing none' },
+    { reading: 'law_scan_ui_readings_no_block', short: 'readings', what: 'reading names', wired: 'a block names', gap: 'no block names', by: null, fix: 'A block names the reading' },
   ], used: [] },
   { id: 'sdk-layer-blocks', key: 'blocks', layer: 'Blocks', asks: 'Is what is drawn a registered block?', has: 'registered blocks, Console and Trade widgets', wired: [
-    { reading: 'law_scan_ui_widgets_outside', short: 'Console', what: 'Console widgets', wired: 'registered', gap: 'drawn outside the registry', by: 'file' },
-    { reading: 'law_scan_ui_trade_widgets', short: 'Trade', what: 'Trade panels', wired: 'registered', gap: 'in no registry', by: 'file' },
+    { reading: 'law_scan_ui_widgets_outside', short: 'Console', what: 'Console widgets', wired: 'registered', gap: 'drawn outside the registry', by: 'file', fix: 'Register the section as a block in ui-blocks.json, or move it into one' },
+    { reading: 'law_scan_ui_trade_widgets', short: 'Trade', what: 'Trade panels', wired: 'registered', gap: 'in no registry', by: 'file', fix: 'Register the panel as a block, or move it into one' },
   ], used: [
     { id: 'blocks', short: 'blocks', what: 'registered blocks', used: 'an agent read', idle: 'no agent read', reading: 'brief_block_reads', label: 'block', href: BRIEF_USE },
   ] },
   { id: 'sdk-layer-assembly', key: 'assembly', layer: 'Assembly', asks: 'Can a person or an agent reach each block and read?', has: 'summaries, MCP tools, skills', wired: [
-    { reading: 'law_scan_ui_blocks_no_summary', short: 'blocks', what: 'brief blocks', wired: 'a summary shows', gap: 'in no summary', by: 'ref' },
-    { reading: 'law_scan_ui_routes_no_tool', short: 'routes', what: 'GET routes', wired: 'an MCP tool calls', gap: 'no MCP tool calls', by: 'ref' },
-    { reading: 'law_scan_ui_skills_dangling', short: 'skills', what: 'skill addresses', wired: 'name a block', gap: 'name nothing', by: 'ref' },
+    { reading: 'law_scan_ui_blocks_no_summary', short: 'blocks', what: 'brief blocks', wired: 'a summary shows', gap: 'in no summary', by: 'ref', fix: 'Put the block in a summary preset' },
+    { reading: 'law_scan_ui_routes_no_tool', short: 'routes', what: 'GET routes', wired: 'an MCP tool calls', gap: 'no MCP tool calls', by: 'ref', fix: 'An MCP tool calls the route, or it is registered as needing none' },
+    { reading: 'law_scan_ui_skills_dangling', short: 'skills', what: 'skill addresses', wired: 'name a block', gap: 'name nothing', by: 'ref', fix: "Point the skill's address at a block that exists" },
   ], used: [
     { id: 'tools', short: 'tools', what: 'MCP tools', used: 'called', idle: 'not called', reading: 'mcp_tool_calls', label: 'tool', href: SERVICES_TOOLS },
     { id: 'skills', short: 'skills', what: 'skills', used: 'run', idle: 'not run', reading: 'skill_calls', label: 'skill', href: SERVICES_SKILLS },

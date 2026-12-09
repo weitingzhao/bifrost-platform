@@ -93,8 +93,9 @@ DEFINE = re.compile(r'defineBlocks\(([^)]*)\)')
 LITERAL = re.compile(r"['\"]([^'\"]+)['\"]")
 GENERATED = '<!-- generated:'
 IMPORT = re.compile(r"^\s*(?:import|export)\b[^'\"]*?from\s+['\"]([^'\"]+)['\"]", re.M)
-# The scan's own definition version, sent as the law-scan record's rule.
-RULE = '1'
+# The scan's own definition version, sent as the law-scan record's rule. 2 (12-08): the code rules count the files
+# that break them, of the files they read, so every reading is a part of a whole (each place still a line).
+RULE = '2'
 MAX_RECORDS = 2000
 
 
@@ -673,11 +674,30 @@ def git_head(root):
     return subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
 
 
+def view_files(root, skip_api):
+    """How many code files a code rule reads in root: tests left out, and api/ when skip_api (the files direct_lines,
+    client_imports and hardcoded_ids read)."""
+    n = 0
+    for p in sources(root):
+        rel = os.path.relpath(p, root)
+        if not (TEST.search(rel) or (skip_api and rel.startswith('api' + os.sep))):
+            n += 1
+    return n
+
+
+def skill_files(skills):
+    return sum(1 for _, _, files in os.walk(skills) for f in files if f.endswith('.md'))
+
+
 def records(places_by_scan, now):
     """Law-scan records, one per (scan, repository) whose root is a git checkout. A scan given a fourth part, the
-    number of things it looked at, sends it as of (Brief spec 5a: a layer reads wired of all)."""
+    number of things it looked at, sends it as of (Brief spec 5a: a layer reads wired of all): a number, or a function
+    of the root when each repository looks at its own (the platform sums of over repositories). A fifth part 'file'
+    counts the files with a place, not the places: a code rule is kept or broken by a file, of the files it read."""
     out = []
-    for scan, (kind, places, roots, *of) in places_by_scan.items():
+    for scan, (kind, places, roots, *rest) in places_by_scan.items():
+        of = rest[:1]
+        by_file = rest[1:2] == ['file']
         for root in roots:
             top = git_root(root)
             if top is None:
@@ -686,9 +706,10 @@ def records(places_by_scan, now):
             items = [{'file': os.path.relpath(os.path.realpath(p), os.path.realpath(top)), 'line': n, 'clause': 'ZONE-2', 'kind': kind, 'ref': ref}
                      for p, n, ref in places if os.path.realpath(p).startswith(os.path.realpath(top) + os.sep)]
             rec = {'scan': scan, 'rule': RULE, 'repo': repo, 'commit': git_head(top), 'checked_at': now,
-                   'count': len(items), 'records': items[:MAX_RECORDS], 'truncated': len(items) > MAX_RECORDS}
+                   'count': len({i['file'] for i in items}) if by_file else len(items),
+                   'records': items[:MAX_RECORDS], 'truncated': len(items) > MAX_RECORDS}
             if of:
-                rec['of'] = of[0]
+                rec['of'] = of[0](root) if callable(of[0]) else of[0]
             out.append(rec)
     return out
 
@@ -797,14 +818,16 @@ def main():
         now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         ui_roots = [ui_src] if has_ui else []
         recs = records({
-            'ui_skill_ungenerated': ('hand-written-block-entry', skill_rows, [a.skills] if has_skills else []),
-            'ui_api_direct': ('direct-api-v1', [(p, n, '/api/v1') for p, n in direct_console + direct_ui], [console_src] + ui_roots),
-            'ui_api_imports': ('api-client-import', imports, [console_src]),
-            'ui_layer_inverted': ('layer-inverted', inverted, [registry_path]),
-            'ui_layer_unset': ('layer-unset', unset, [registry_path]),
-            'ui_layer_order': ('layer-order', order, [registry_path]),
+            # Every rule a part of a whole (RULE 2): the code rules by file of the files read, the registry's by block.
+            'ui_skill_ungenerated': ('hand-written-block-entry', skill_rows, [a.skills] if has_skills else [], skill_files, 'file'),
+            'ui_api_direct': ('direct-api-v1', [(p, n, '/api/v1') for p, n in direct_console + direct_ui], [console_src] + ui_roots,
+                              lambda r: view_files(r, r == console_src), 'file'),
+            'ui_api_imports': ('api-client-import', imports, [console_src], lambda r: view_files(r, True), 'file'),
+            'ui_layer_inverted': ('layer-inverted', inverted, [registry_path], len(registry['blocks'])),
+            'ui_layer_unset': ('layer-unset', unset, [registry_path], len(registry['blocks'])),
+            'ui_layer_order': ('layer-order', order, [registry_path], len(registry['blocks'])),
             'ui_block_lacks': ('block-lacks', lacking, [registry_path], len(ids)),
-            'ui_block_asks_guessed': ('block-asks-guessed', guessed, [registry_path]),
+            'ui_block_asks_guessed': ('block-asks-guessed', guessed, [registry_path], len(ids)),
             'ui_block_standard': ('block-standard', standard, [registry_path], standard_of),
             # of: the widgets drawn, registered blocks and sections outside; the Trade panels, none registered yet.
             'ui_widgets_outside': ('widget-outside', outside, [console_src], len(ids) + len(outside)),
@@ -816,7 +839,8 @@ def main():
             'ui_blocks_no_summary': ('block-no-summary', no_summary, [registry_path], brief_blocks(registry)),
             'ui_skills_dangling': ('skill-dangling', dangling, [a.skills] if has_skills_dir else [],
                                    skill_addresses(a.skills) if has_skills_dir else 0),
-            'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else []),
+            'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else [],
+                                 lambda r: view_files(r, False), 'file'),
             'ui_ledger_counts': ('ledger-count', counted, [console_src]),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:

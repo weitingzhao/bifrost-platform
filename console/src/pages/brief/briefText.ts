@@ -21,6 +21,7 @@ import { lobbyTextFromPlatform } from './lobbyRead'
 import { whereText } from './headWhere'
 import { OWED_SCANS } from './owedBlocks'
 import { GRID, gridPlaces, usesSkills, usesTools } from './sdkGrid'
+import { SDK_RULE_LIST } from './sdkRulesBlock'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -142,7 +143,9 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     lineage: needs(b, 'line-plan') && spec.line != null && shows(spec, 'in-progress', 'recent', 'stages', 'rhythm'),
     debt: (needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt')) || (owed && spec.line != null),
     debtAll: owed && spec.line == null,
-    scanPlaces: [...new Set([...(needs(b, 'owed-list') && (spec.of == null || spec.of === 'scan') ? OWED_SCANS : []), ...GRID.filter(l => needs(b, l.id)).flatMap(gridPlaces)])],
+    scanPlaces: [...new Set([...(needs(b, 'owed-list') && (spec.of == null || spec.of === 'scan') ? OWED_SCANS : []), ...GRID.filter(l => needs(b, l.id)).flatMap(gridPlaces),
+      // The SDK card breaks its count down by whose each place is: every scanned rule's places and every check's.
+      ...(needs(b, 'sdk-conclusion') ? [...SDK_RULE_LIST.flatMap(r => (r.held === 'scan' && r.reading ? [r.reading] : [])), ...GRID.flatMap(gridPlaces)] : [])])],
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan', 'ci-needs-owner'),
     busObserve: needs(b, 'bus-conclusion', 'mail-asks', 'bus-traffic'),
     mailboxes: needs(b, 'bus-conclusion', 'mail-backlog'),
@@ -163,7 +166,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     map: needs(b, 'map-conclusion'),
     mapStatus: needs(b, ...MAP_BLOCKS),
     readTimes: needs(b, 'sdk-read-times'),
-    alignment: needs(b, 'sdk-alignment'),
+    alignment: needs(b, 'sdk-alignment', 'sdk-conclusion'),
     mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
     auditTasks: needs(b, 'audit-desk'),
     issues: needs(b, 'law-conclusion', 'law-issues'),

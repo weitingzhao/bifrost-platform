@@ -33,7 +33,7 @@ describe('sdk-rules', () => {
   it('counts the measured rules that drift, the biggest first, and says what nothing checks', () => {
     const b = sdkRulesBlock('sdk-rules', spec, sources([r('api_direct', 395), r('api_imports', 272), r('layer_unset', 53), r('hardcoded_ids', 0), r('block_lacks', null)]), now)
     expect(b.card).toMatchObject({ state: 'watch', main: { value: '3 of 4', unit: 'drifting', aside: 'of the rules measured' } })
-    expect(b.card!.exceptions.map(e => e.aside)).toEqual(['395 lines', '272 imports', '53 blocks'])
+    expect(b.card!.exceptions.map(e => e.aside)).toEqual(['395 files', '272 files', '53 blocks'])
     expect(b.card!.legend!.map(p => [p.label, p.value])).toEqual([['Frame', 6], ['Drifting', 3], ['Probe, no number yet', 5], ['Nothing checks', 2]])
     // The table: what drifts first, then what nothing checks, then what is not measured, then what holds.
     const held = b.rows.map(row => row[1]!.text)

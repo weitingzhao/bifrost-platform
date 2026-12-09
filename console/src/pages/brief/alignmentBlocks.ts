@@ -34,6 +34,14 @@ export const CLAUSES: Record<string, string> = {
   'ask-said': 'its questions are someone\'s own words, not guessed (1a)',
 }
 
+/** What a line does to keep each clause, for the SDK card's breakdown. */
+export const CLAUSE_FIX: Record<string, string> = {
+  'S': 'Give the block an S face', 'card': 'Write its summary form in the registry', 'line': 'Name the line that keeps its words',
+  'ask': 'Write the questions it answers', 'tab': 'Write a tab of 14 characters at most in the registry',
+  'own-card': 'Build its own card in the block module', 'big': 'Draw a size above S from its own card',
+  'in-summary': 'Put it in a summary preset', 'ask-said': "Replace the guessed ask with someone's own words (ask_source said)",
+}
+
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const SELF = UI_BLOCKS.find(b => b.id === 'sdk-alignment')
 const hrefFor = (line?: string | null) => `#brief?b=sdk-alignment${line ? `&line=${encodeURIComponent(line)}` : ''}`

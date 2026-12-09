@@ -3779,7 +3779,8 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
         "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/evaluation?name=mcp_tool_calls",
-        "/api/v1/readings/evaluation?name=skill_calls"
+        "/api/v1/readings/evaluation?name=skill_calls",
+        "/api/v1/readings/law-scan/places"
       ],
       "summary": {
         "main": "layers connected of four: a layer is connected when every check of it reads 0 gaps (law_scan_ui_* readings)",

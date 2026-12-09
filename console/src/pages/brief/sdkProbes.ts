@@ -70,7 +70,7 @@ const T_DIRECT = 'scripts/ui-blocks/test_scan_direct.py'
 export type Population = 'whole' | 'map-routes' | { checked: string; by: string } | { blind: string; why: string }
 export type ProbeMeta = { test: string; ci: boolean; looks: string; population: Population }
 /** scan.py's rule version (RULE): a record under another one was counted by another probe. */
-export const SCAN_RULE = '1'
+export const SCAN_RULE = '2'
 export const PROBE_META: Record<string, ProbeMeta> = {
   law_scan_ui_events_unseen: { test: `${T_LAYERS}::test_events_whose_ref_no_block_reads`, ci: false, looks: 'event types of api/internal/bus/registry/rocket.yaml', population: { checked: 'code: 0 types off rocket.yaml', by: `${T_PROBES}::test_the_platform_declares_no_event_type_off_the_register: every bus event type the Go code declares in a *Type* constant is in rocket.yaml; a type built at run time is not checked` } },
   law_scan_ui_routes_no_block: { test: `${T_PROBES}::test_routes_no_block_reads`, ci: false, looks: 'GET routes of the contracts (config/domain-ownership.json), liveness left out', population: 'map-routes' },
