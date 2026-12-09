@@ -14,9 +14,10 @@ import { defineBlocks, ROUTES_NO_BLOCK, UI_BLOCKS, UI_PRESETS } from './blockReg
 import { type Block, type BriefSources, type Cell, type Reading, READ_MISS_TEXT, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { ScanPlacesOne } from './scanPlaces'
-import type { CardSummary, CardTable, ChartPart } from './cards/cardTypes'
+import { type CardSummary, type CardTable, type ChartPart, gradeOf } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { driftOf, SDK_RULE_LIST } from './sdkRulesBlock'
+import { SDK_DAYS_SOURCE, wasOf } from './sdkDays'
 import { type Ladder, dueText, ladderCount, ladderOf, PROBE_META, PROBE_SINCE } from './sdkProbes'
 import { rowsOf } from './briefCells'
 import {
@@ -192,7 +193,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   const read = gridRead(src, GRID, now)
   if (!read.ok) {
     return { id, title, columns, cols, rows: [], empty: `readings not read: ${read.why}`, source: SOURCE, lead: CONCEPT,
-      card: { ...base, main: { value: 'unknown', unit: 'keep the design' }, say: `${READ_MISS_TEXT[read.kind]}: ${read.why}`, state: 'unmeasured', exceptions: [], chart: null, side: [businessText(gap)] } }
+      card: { ...base, main: { value: 'unknown', unit: 'places off the design' }, say: `${READ_MISS_TEXT[read.kind]}: ${read.why}`, state: 'unmeasured', exceptions: [], chart: null, side: [businessText(gap)] } }
   }
   const ls = read.layers
   const reads = bookReads(src)
@@ -206,11 +207,11 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   const outText = [noTotal.length ? `${noTotal.length} sent no total` : '', notRead.length ? `${notRead.length} not measured (${due})` : ''].filter(Boolean)
   const card: CardSummary = {
     ...base,
-    // The share that keeps the design over every place checked, 100% when nothing is off (Owner 12-08 evening), and
-    // the two columns it is the sum of, so it reads against the cards under it.
-    main: all.in ? { value: shareText(all), unit: 'keep the design', tone: all.off ? 'idle' : 'done', grade: all.off ? 'Off the design' : 'Keeps the design',
-        aside: [`${all.keep} of ${all.of}`, partText('Connected', byQ('connected')), partText('Standard', byQ('standard')), ...outText].filter(Boolean).join(' · ') }
-      : { value: '–', unit: 'keep the design', aside: [`no check with its total yet: the next daily scan sends each total`, ...outText].join(' · ') },
+    // How many places are off the design, and beside it the share that keeps it and the two columns it is the sum of
+    // (Owner 12-08 evening: the totals add up). How the whole stands is the page's opening, not a second verdict here.
+    main: all.in ? { value: String(all.off), unit: 'places off the design', tone: gradeOf({ good: all.keep, of: all.of }).key, grade: gradeOf({ good: all.keep, of: all.of }).word,
+        aside: [`${all.keep} of ${all.of} keep it (${shareText(all)})`, partText('Connected', byQ('connected')), partText('Standard', byQ('standard')), ...outText].filter(Boolean).join(' · ') }
+      : { value: '–', unit: 'places off the design', aside: [`no check with its total yet: the next daily scan sends each total`, ...outText].join(' · ') },
     say: `${BOOK_LAYERS.map(l => { const t = totalOf(reads.filter(r => r.check.layer === l.id)); return `${l.name} ${t.in ? `${t.keep} of ${t.of}` : '–'}` }).join(' · ')}${all.in ? ` · SDK ${all.keep} of ${all.of}` : ''}.${outText.length ? ` Not in the sum: ${outText.join(', ')}.` : ''}`,
     state: all.in && all.off === 0 && !all.out.length && !gap.without.length ? 'clear' : 'watch',
     exceptions: [],
@@ -420,11 +421,14 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
     ...base,
     // The share that keeps the design over the layer's places, 100% when none is off; its two parts beside it.
     main: row.in
-      ? { value: shareText(row), unit: 'keep the design', tone: row.off ? 'idle' as const : 'done' as const, grade: row.off ? 'Off the design' : 'Keeps the design',
+      ? { value: shareText(row), unit: 'keep the design', tone: gradeOf({ good: row.keep, of: row.of }).key, grade: gradeOf({ good: row.keep, of: row.of }).word,
           // Short enough for half a row: the probes are the table's rows.
-          aside: [`${row.keep} of ${row.of}`, partText('Connected', conn, false), partText('Standard', std, false), out].filter(Boolean).join(' · ') }
+          // The gauge says how many of how many.
+          aside: [partText('Connected', conn, false), partText('Standard', std, false), out].filter(Boolean).join(' · ') }
       : { value: '–', unit: 'keep the design', aside: `not measured yet · ${dueText(first.probe)} · ${probes}` },
     say: `${layer.asks} ${unright.length ? `${unright.length} of ${n.of} probes are not shown right yet, so what they measure is not proof.` : 'Every probe is shown right.'} ${!known.length ? `Connected: ${probeText(first.probe)}.` : gapped.length ? `${gapped.reduce((k, g) => k + g.gaps!, 0)} gaps.` : 'Connected: every check reads 0 gaps.'}`,
+    // A layer whose checks are not all measured is not at its goal, whatever the measured ones read.
+    ...(row.in && (row.off || !row.out.length) ? { gauge: { good: row.keep, of: row.of, what: 'places keep the design', was: wasOf(src, reads) } } : {}),
     state: unright.length || gapped.length || drifting(l) ? 'watch' : known.length ? 'clear' : 'watch',
     exceptions: [],
     chart,
@@ -444,4 +448,4 @@ export function sdkLayerBlock(id: SdkLayerId, spec: BriefSpec, src: BriefSources
 }
 
 /** The SDK's conclusion and its layers (Brief spec 3b, 5b). */
-export const SDK_LAYER = blockModule({ ids: SDK_LAYER_BLOCKS, readings: SDK_LAYER_READINGS, build: sdkLayerBlock, card: true })
+export const SDK_LAYER = blockModule({ ids: SDK_LAYER_BLOCKS, readings: SDK_LAYER_READINGS, build: sdkLayerBlock, card: true, sources: [SDK_DAYS_SOURCE] })

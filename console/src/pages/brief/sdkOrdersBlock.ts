@@ -130,6 +130,7 @@ function card(src: BriefSources, now: number): CardSummary {
   return {
     ...base,
     main: { value: String(open.length), unit: `open order${open.length === 1 ? '' : 's'}` },
+    gauge: { good: rest, of: open.length, what: 'open orders are with a line and in time', was: null },
     say: open.length ? `${rest} with the lines, ${check.length} handed back for the SDK to check, ${late.length} past due; ${accepted} accepted in 30 days.` : `No order is open; ${accepted} accepted in 30 days.`,
     state: late.length || check.length ? 'watch' : 'clear',
     exceptions,

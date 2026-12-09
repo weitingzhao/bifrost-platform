@@ -6,6 +6,8 @@ import {
 } from '@bifrost/ui'
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
+import { summaryGoal } from './summaryGoal'
+import { SummaryGoalView } from './SummaryGoalView'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
 import { ProposalBar } from './ProposalBar'
@@ -457,6 +459,8 @@ export function BriefPage() {
   const nowOnly = nowAsked.length ? new Set(nowAsked) : null
   // Cards that open in place (open=, Foundation 地图's design 12-07): the block's own table under the card's row, from
   // the reads the page already made for the card; the address keeps which are open.
+  // The summary's opening (BRIEF-SPEC 5q): what its goal is and how far its widgets are, above the widgets.
+  const goalOpening = planCardsValue && !picked ? summaryGoal(spec.preset, planCardsValue.cards) : null
   const canOpen = opensInPlace(spec)
   const setOpen = (open: CardId[]) => { window.location.hash = briefHash({ ...spec, open }) }
   const opening: CardOpening | null = canOpen && built ? {
@@ -491,6 +495,7 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
+      {goalOpening ? <SummaryGoalView s={goalOpening} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
       {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}

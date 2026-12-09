@@ -1,3 +1,4 @@
+import { summaryGoal, summaryGoalText } from './summaryGoal'
 import { readLineTasks, tasksOf, tasksPath } from './handedOut'
 import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
@@ -259,6 +260,8 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const read = /^Read [^·]+/.exec(head)?.[0].trim().replace(/^Read/, 'read')
   const windowPart = h.usesDays ? head.replace(/^Read [^·]+ · /, '') : null
   const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
+  const goal = cards ? summaryGoal(spec.preset, cards.cards) : null
+  const goalPart = goal ? `\n\n${summaryGoalText(goal)}` : ''
   const cardPart = cards ? `\n\n## ${[cards.view?.line ?? spec.line, cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`, `${spec.preset ? `preset ${spec.preset}, ` : ''}summary form`].filter(Boolean).join(' · ')}\n${withGroups(cards.cards, spec).join('\n')}` : ''
   // The cards open in place (open=), each its block's table, in the order opened: what the page draws under their rows.
   // Whole: an opened table is the one asked for, not cut at the digest's rows (map line 12-07: domain lights lost 2).
@@ -271,7 +274,7 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   // Where the answer sits and the addresses up, down and across (whereText), the page head's levels in words.
   const where = whereText(spec, cards?.cards.map(c => c.id) ?? [])
   const whereLine = where ? `\n${where}` : ''
-  const top = `${line1}${extra}${whereLine}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${openPart}${fullPart}`
+  const top = `${line1}${extra}${whereLine}${askLine}${servesLine}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${goalPart}${cardPart}${openPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks, DIGEST_ROWS, spec.rules) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]

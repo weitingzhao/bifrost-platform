@@ -137,6 +137,7 @@ function block(id: SdkRulesId, src: BriefSources, now: number): Block {
     main: col.in ? { value: shareText(col), unit: 'keep the rules', aside: [`${col.keep} of ${col.of}`, `${drifting.length} of ${measured.length} rules drifting`, col.out.length ? `${col.out.length} not in the sum` : ''].filter(Boolean).join(' · '), tone: drifting.length ? 'idle' : 'done' }
       : measured.length ? { value: `${drifting.length} of ${measured.length}`, unit: 'drifting', aside: 'of the rules measured', tone: drifting.length ? 'idle' : 'done' } : { value: '–', unit: 'drifting', aside: scanned[0]?.probe ? probeText(scanned[0].probe) : 'no probe has read' },
     say: `${count('frame')} rules the frame holds; ${scanned.length} a daily scan measures (${measured.length} read so far); ${none} nothing checks yet.`,
+    ...(measured.length ? { gauge: { good: count('frame') + measured.length - drifting.length, of: SDK_RULE_LIST.length, what: 'rules are checked and hold', was: null } } : {}),
     state: drifting.length || none ? 'watch' : measured.length ? 'clear' : 'unmeasured',
     exceptions,
     legend: [

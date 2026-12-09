@@ -511,6 +511,7 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     return base(id, c, {
       size: 'm', scope: 'every session', name: 'Hooks and skills reached',
       main: { value: `${s.reached.full}/${s.reached.reported}`, unit: 'complete' },
+      gauge: { good: s.reached.full, of: s.reached.reported, what: 'sessions have every hook and skill main gives', was: null },
       chart: { kind: 'segments', parts: [{ key: 'done', label: 'complete', value: s.reached.full, title: `${s.reached.full} sessions have every hook and skill main gives` }, ...(lack ? [{ key: 'idle' as const, label: 'lacking', value: lack, title: `${lack} sessions lack one or more` }] : [])] },
       say: s.arrival ? `new hooks and skills reach a session in ${waitText(Math.round(s.arrival.median / 60))} (median)` : 'no new hook or skill timed yet',
       exceptions: seated.slice(0, 2).map(x => ({ key: 'idle' as const, text: `${x.seat}: lacks ${clip(x.lacks.join(', '), 40)}`, aside: '', href: c.href(id) })),
@@ -595,6 +596,7 @@ function kindCard(b: Block & { id: KindCardId }, spec: BriefSpec, c: StationCtx)
     const idleN = idle ? Number(idle[0]!.text.split(' ')[0]) || 0 : 0
     return one({
       main: { value: String(sumCol(named, 1)), unit: 'MCP calls' },
+      gauge: { good: named.length, of: named.length + idleN, what: 'MCP tools were called', was: null },
       say: `${named.length} tools called, ${idleN} not; most: ${named.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
       exceptions: idle ? [{ key: 'idle', text: `${idleN} tools not called`, aside: '', title: idle[0]!.sub ?? '', href }] : [],
     })
@@ -604,6 +606,7 @@ function kindCard(b: Block & { id: KindCardId }, spec: BriefSpec, c: StationCtx)
     const notRun = b.rows.filter(r => countOf(r[1]) === 0)
     return one({
       main: { value: String(b.rows.length), unit: 'skills' },
+      ...(runsRead ? { gauge: { good: b.rows.length - notRun.length, of: b.rows.length, what: 'skills were run', was: null } } : {}),
       say: runsRead ? `${sumCol(b.rows, 1)} runs, ${b.rows.length - notRun.length} skills run` : 'runs not measured',
       exceptions: runsRead && notRun.length ? [{ key: 'idle', text: `${notRun.length} not run`, aside: '', title: notRun.map(r => r[0]!.text).join(', '), href }] : [],
       ...(runsRead ? {} : { notMeasured: ['runs per skill'] }),
