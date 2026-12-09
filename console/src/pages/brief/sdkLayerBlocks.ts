@@ -375,10 +375,11 @@ function ladderTable(ls: { q: number; l: Ladder }[]): CardTable {
       { text: shortName(l.reading), title: `${l.reading}: ${PROBE_META[l.reading]?.looks ?? ''}` },
       { text: l.has.text, mark: stepMark(l.has), title: l.has.title },
       { text: l.right.text, mark: stepMark(l.right), title: l.right.title },
-      { text: l.measured.text, mark: stepMark(l.measured) },
+      { text: l.measured.text, mark: stepMark(l.measured), title: l.measured.text },
     ] }))
   })
-  return { columns: ['Question', 'Probe', 'Has', 'Right', 'Measured'], layout: 'matrix', rows }
+  // A line a probe: the card is half a row (family L), so a cell is cut to its width and keeps its words in its title.
+  return { columns: ['Question', 'Probe', 'Has', 'Right', 'Measured'], layout: 'ladder', rows }
 }
 
 function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: number): Block {
@@ -420,13 +421,17 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
     // nothing has measured, and stay in the table. The unit stays one word: the tab above the cards shows it (5e).
     main: known.length
       ? { value: String(known.reduce((k, g) => k + g.gaps!, 0)), unit: 'gaps', tone: gapped.length ? 'idle' : 'done',
-          aside: [known.length < l.wired.length ? `${l.wired.length - known.length} of ${l.wired.length} checks not measured` : '', `${n.of} probes · ${n.right} right`].filter(Boolean).join(' · ') }
+          aside: [known.length < l.wired.length ? `${l.wired.length - known.length} of ${l.wired.length} checks not measured` : '', `${n.of} probe${n.of === 1 ? '' : 's'} · ${n.right} right`].filter(Boolean).join(' · ') }
       : { value: '–', unit: 'gaps', aside: `not measured yet · ${dueText(first.probe)} · ${n.of} probe${n.of === 1 ? '' : 's'}, ${n.right} right` },
     say: `${layer.asks} ${unright.length ? `${unright.length} of ${n.of} probes are not shown right yet, so what they measure is not proof.` : 'Every probe is shown right.'} ${!known.length ? `Connected: ${probeText(first.probe)}.` : gapped.length ? `${gapped.reduce((k, g) => k + g.gaps!, 0)} gaps.` : 'Connected: every check reads 0 gaps.'}`,
     state: unright.length || gapped.length || drifting(l) ? 'watch' : known.length ? 'clear' : 'watch',
     exceptions: [],
     chart,
     table: ladderTable(ladders),
+    // Half a row each (Owner 12-08 evening): the four layers read two by two under the SDK card, not one a row.
+    family: 'L',
+    // The bar sits by the number, so the table below keeps every row.
+    keyFirst: true,
   }
   return { id, title, columns, cols, rows: layerRows(l, src, spec.days, now), source: SOURCE, card, lead,
     notes: [DENOMINATOR, 'Whose: the line a gap belongs to, from its places; the Gap links to them, file and line each.'] }

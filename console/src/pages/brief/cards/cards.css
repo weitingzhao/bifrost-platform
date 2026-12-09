@@ -375,6 +375,13 @@
 .cards .card-table[data-layout=breakdown] td:first-child { text-align: left; font-weight: 600; }
 .cards .card-table[data-layout=breakdown] td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; text-align: left; }
 @media (max-width: 760px) { .cards .card-table[data-layout=breakdown] :is(th, td):nth-child(n+4) { display: none; } .cards .card-table[data-layout=breakdown] th:nth-child(1) { width: 44%; } .cards .card-table[data-layout=breakdown] th:nth-child(2) { width: 38%; } }
+/* ladder: a line a probe on a half-row card (the SDK layers); a cut cell keeps its title whole. */
+.cards .card-table[data-layout=ladder] { table-layout: fixed; }
+.cards .card-table[data-layout=ladder] th { text-align: left; }
+.cards .card-table[data-layout=ladder] th:nth-child(1) { width: 17%; } .cards .card-table[data-layout=ladder] th:nth-child(2) { width: 24%; }
+.cards .card-table[data-layout=ladder] th:nth-child(3) { width: 18%; } .cards .card-table[data-layout=ladder] th:nth-child(4) { width: 23%; }
+.cards .card-table[data-layout=ladder] td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; text-align: left; }
+.cards .card-table[data-layout=ladder] td:first-child { font-weight: 600; }
 /* A card's own controls under its head (Delivered: its rounds and its order). */
 .card-tools { margin: 2px 0 10px; }
 .card-tools .plan-cards-scope { gap: 6px 10px; }
@@ -537,6 +544,11 @@
   .card[data-size=hero] > .card-table { margin-top: 4px; }
   .card[data-size=hero] > .card-hero-top > .card-big { font-size: 46px; line-height: 1; }
   .card[data-size=hero] > .card-hero-top > .card-big > small { display: block; margin-top: 4px; }
+}
+/* A half-row hero (420 to 700 wide, the SDK layers) keeps the unit by its number: a line of its own pushed the table's
+ * last rows off the card (Owner 12-08 evening). Narrower, the unit still drops under the number. */
+@container card (min-width: 420px) and (max-width: 700px) {
+  .card[data-size=hero] > .card-hero-top > .card-big > small:not(.card-big-aside) { display: inline; margin-top: 0; }
 }
 
 /* A group (BRIEF-SPEC 5i): one place, L or XL, holding cards in the page's own cells and rows. Its name sits on its own
