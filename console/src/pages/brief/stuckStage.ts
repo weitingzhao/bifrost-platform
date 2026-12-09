@@ -37,6 +37,8 @@ const ORDER: Stage[] = ['ready', 'main', 'checkout', 'stg']
  *  bifrost-trade-infra takes effect once on main: it reaches the shared checkouts, not STG or PROD. */
 export const NOTE_NO_RELEASE = 'on main, no release step'
 export const NOTE_STEP_NOT_READ = 'on main, release step not read'
+/** How its note for a commit the item names and the lineage holds none of starts: not a commit waiting anywhere. */
+export const NOTE_NAMED_NOT_FOUND = 'named, but the lineage holds no such commit'
 const DAY = 86_400
 
 const sameSha = (a: string, b: string) => a.length > 0 && b.length > 0 && (a.startsWith(b) || b.startsWith(a))
@@ -122,6 +124,7 @@ export function itemStage(evidence: readonly CommitEvidence[] | undefined, reach
     const at = e.at ? Date.parse(e.at) : NaN
     const t = Number.isFinite(at) ? at : null
     if (e.note === 'not on main') return { stage: 'ready', waited: t == null ? null : Math.max(0, (now - t) / 1000) }
+    if (e.note?.startsWith(NOTE_NAMED_NOT_FOUND)) return { stage: 'unknown', why: `${repo}@${sha.slice(0, 9)}: the lineage holds no such commit` }
     if (e.note === NOTE_NO_RELEASE) return inCheckouts(repo, sha, t, reach, sessions, now)
     if (e.note === NOTE_STEP_NOT_READ) return { stage: 'unknown', why: `${repo}@${sha.slice(0, 9)}: whether a release carries it was not read` }
     return onMain(repo, sha, t, reach, now)

@@ -1,6 +1,8 @@
 package ledger
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -131,5 +133,16 @@ func TestUntilAndHeadline(t *testing.T) {
 	}
 	if h := headline(LineDetail{Items: []ItemView{{ID: "x/I5", State: State{Status: StateOK}}}}); h != nil {
 		t.Fatalf("nothing to look at: %+v", h)
+	}
+}
+
+// 2026-12-09 PROD: a named commit the lineage holds none of was served at
+// 0001-01-01, and the page read it waiting 739959 days. No time, no field.
+func TestEvidenceWithoutATimeServesNone(t *testing.T) {
+	for at, want := range map[time.Time]bool{{}: false, time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC): true} {
+		b, err := json.Marshal(EvidenceRef{Kind: "commit", Ref: "r@s", At: at})
+		if err != nil || strings.Contains(string(b), `"at"`) != want {
+			t.Fatalf("%s %v", b, err)
+		}
 	}
 }

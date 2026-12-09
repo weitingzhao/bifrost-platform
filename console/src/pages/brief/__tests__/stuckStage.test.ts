@@ -53,6 +53,13 @@ describe('stuck stage', () => {
     const noStg: Read<Reach> = { ok: true, data: { released: { running: [] }, unreleased: { 'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', complete: false, count: 140, commits: [{ commit: 'ddd000004', waiting_seconds: 1800 }] } } } } }
     expect(itemStage([ev('old000001', 'on main, not on PROD')], noStg, held, now)).toEqual({ unknown: 'old000001 is older than the newest 1 of the 140 commits bifrost-platform\'s main has and PROD lacks: the list GET /api/v1/delivery/unreleased?repo=bifrost-platform serves stops there, and no STG runs a commit on it' })
   })
+  // 2026-12-09 13:18 CT PROD, the CI line: 3-4-verify-release-ci/I18 read "waiting 739959d", a commit the lineage holds
+  // none of, served at 0001-01-01. Positive control: beside a commit that does wait, the item waits at that one.
+  it('a named commit the lineage holds none of waits nowhere', () => {
+    const gone = { kind: 'commit', ref: 'bifrost-trade-infra@0123456789abc', at: '0001-01-01T00:00:00Z', note: 'named, but the lineage holds no such commit (another repository, a wrong sha, or older than the window)' }
+    expect(itemStage([gone], reach, held, now)).toEqual({ unknown: 'bifrost-trade-infra@012345678: the lineage holds no such commit' })
+    expect(itemStage([gone, ev('ddd000004', 'on main, not on PROD')], reach, held, now)).toMatchObject({ stage: 'main', count: 1, waitedSeconds: 1800 })
+  })
   it('says what it could not read, never 0', () => {
     expect(itemStage([ev('ddd000004', 'on main, not on PROD')], { ok: false, reason: 'HTTP 500' }, held, now)).toEqual({ unknown: 'delivery not read: HTTP 500' })
     expect(itemStage([{ kind: 'commit', ref: 'bifrost-ui@x1', note: 'on main, not on PROD' }], reach, held, now)).toEqual({ unknown: 'bifrost-ui not read: HTTP 502' })

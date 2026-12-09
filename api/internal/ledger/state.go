@@ -160,7 +160,7 @@ func (l *Liveness) judge(now time.Time) {
 type EvidenceRef struct {
 	Kind string    `json:"kind"` // commit, audit, approval or question
 	Ref  string    `json:"ref"`
-	At   time.Time `json:"at"`
+	At   time.Time `json:"at,omitzero"` // left out when no record gives it
 	Note string    `json:"note,omitempty"`
 }
 
