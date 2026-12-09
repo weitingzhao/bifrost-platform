@@ -45,7 +45,7 @@ func TestProgressKeepsADaysScores(t *testing.T) {
 	s := statusScanner(t, now)
 	st := Status{Domains: []DomainStatus{{ID: "a", Overall: Good}, {ID: "b", Overall: Problem}}}
 	p := ProgressPoint{Date: "2026-12-09"}
-	s.score(&p, &st)
+	s.score(&p, &st, nil)
 	if p.DomainsGood == nil || *p.DomainsGood != (GoodOf{1, 2}) || p.OnMap == nil || p.OnMap.Of == 0 || p.Reviewed == nil {
 		t.Fatalf("%+v", p)
 	}

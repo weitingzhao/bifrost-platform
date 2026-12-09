@@ -855,7 +855,7 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if k, ok := s.keptSections(); ok {
 		s.keepShapeSteps(st.Shape, s.now(), k.Commit)
 	}
-	s.keepCapabilities(ctx, in, &st)
+	judged := s.keepCapabilities(ctx, in, &st)
 	if k, ok := s.keptSections(); ok {
 		var domains []contractDomain
 		if json.Unmarshal(k.Domains, &domains) == nil {
@@ -885,7 +885,7 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 		s.LandingChanged(ctx, *st.LawsLanding)
 	}
 	var score ProgressPoint
-	s.score(&score, &st)
+	s.score(&score, &st, judged)
 	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims, st.LawsLanding, st.Checks, &score)
 	st.Progress = progressOf(st.Daily)
 	raw, err := json.Marshal(st)

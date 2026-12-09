@@ -177,6 +177,8 @@ type CapDomainSense struct {
 	// Self is whether the domain keeps its own self-description file.
 	Self  bool     `json:"self"`
 	Lines []string `json:"lines"`
+	// Tests are how its cut stands (domaintests.go).
+	Tests []DomainTest `json:"tests"`
 }
 
 // CapCard is what a seat's card promises the business, as written.
@@ -1080,6 +1082,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	if uses, pairs, ok := tableUses(in.Uses, in.Tables, openReads(in.Domains)); ok {
 		c.TableUses, c.tablePairs = uses, pairs
 	}
+	testDomains(&c, in.Status)
 	if !c.Measured {
 		c.Note = "no scanned table names its domains yet"
 	}
@@ -1303,16 +1306,17 @@ func (s *Scanner) keepMCPToolsJSON(t Tree) {
 }
 
 // keepCapabilities computes the capabilities from the kept table, roster and
-// tools, the status's inventory and in's requests, and keeps them.
-func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Status) {
+// tools, the status's inventory and in's requests, keeps them, and returns the
+// domains with their tests.
+func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Status) []CapDomainSense {
 	inventory := st.Inventory
 	k, ok := s.keptSections()
 	if !ok {
-		return
+		return nil
 	}
 	var ci capInputs
 	if json.Unmarshal(k.Domains, &ci.Domains) != nil || len(ci.Domains) == 0 {
-		return
+		return nil
 	}
 	ci.Seats = s.seatsDoc().Seats
 	ci.Senses = map[string]CapDomainSense{}
@@ -1382,11 +1386,12 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Sta
 	c.Commit = k.Commit
 	raw, err := json.Marshal(c)
 	if err != nil {
-		return
+		return nil
 	}
 	if err := s.kept().Write(keptCapabilities, raw); err != nil {
 		slog.Warn("catalog: keep capabilities", "err", err)
 	}
+	return c.Domains
 }
 
 // CapabilitiesRoute is GET /catalog/capabilities[?line=<seat>]: the kept

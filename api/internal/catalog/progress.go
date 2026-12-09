@@ -23,10 +23,15 @@ type ProgressPoint struct {
 	OnMap *GoodOf `json:"on_map"`
 	// Reviewed: the entries off the map somebody reviewed, of all.
 	Reviewed *GoodOf `json:"reviewed"`
+	// DomainTests: the tests passed, of those judged (DomainTest).
+	DomainTests *GoodOf `json:"domain_tests"`
+	// ClassesMatch: the classes with no difference, of those measured.
+	ClassesMatch *GoodOf `json:"classes_match"`
 }
 
 // score sets p's scores from this round's status.
-func (s *Scanner) score(p *ProgressPoint, st *Status) {
+func (s *Scanner) score(p *ProgressPoint, st *Status, domains []CapDomainSense) {
+	p.DomainTests, p.ClassesMatch = domainTestsScore(domains), classesScore(st.Checks)
 	if len(st.Domains) > 0 {
 		g := GoodOf{Of: len(st.Domains)}
 		for _, d := range st.Domains {
@@ -44,6 +49,38 @@ func (s *Scanner) score(p *ProgressPoint, st *Status) {
 		p.OnMap = &GoodOf{Good: pool.OnMap, Of: pool.Total}
 		p.Reviewed = &GoodOf{Good: len(pool.Entries) - pool.Unreviewed, Of: len(pool.Entries)}
 	}
+}
+
+// domainTestsScore is nil when no test was judged.
+func domainTestsScore(domains []CapDomainSense) *GoodOf {
+	g := GoodOf{}
+	for _, d := range domains {
+		for _, t := range d.Tests {
+			if t.Met != nil {
+				g.Of++
+				g.Good += boolInt(*t.Met)
+			}
+		}
+	}
+	if g.Of == 0 {
+		return nil
+	}
+	return &g
+}
+
+// classesScore is nil when no class was measured.
+func classesScore(checks []ClassCheck) *GoodOf {
+	g := GoodOf{}
+	for _, c := range checks {
+		if c.Measured {
+			g.Of++
+			g.Good += boolInt(len(c.NotRegistered)+len(c.NotLive)+len(c.Problems) == 0)
+		}
+	}
+	if g.Of == 0 {
+		return nil
+	}
+	return &g
 }
 
 // progressOf is the kept days that have a score, oldest first; never nil.
