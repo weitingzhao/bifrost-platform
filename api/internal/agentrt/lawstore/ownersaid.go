@@ -133,9 +133,20 @@ func RecordOwnerSaid(ctx context.Context, db eventlog.DB, actor string, msgs []O
 }
 
 // OwnerSaidSince lists the messages said at or after since, oldest first, at
-// most limit (1 to 1000). A message is recorded after it is said, so the
-// events recorded from since on hold every one said from since on.
+// most limit (1 to 1000); past limit it keeps the oldest, so a reader pages on
+// by since. A message is recorded after it is said, so the events recorded
+// from since on hold every one said from since on.
 func OwnerSaidSince(ctx context.Context, db eventlog.DB, since time.Time, limit int) ([]OwnerSaid, error) {
+	return ownerSaid(ctx, db, since, limit, false)
+}
+
+// OwnerSaidLatest is OwnerSaidSince keeping the newest past limit, still
+// oldest first: what a page showing what he said last reads (1-plan/I34).
+func OwnerSaidLatest(ctx context.Context, db eventlog.DB, since time.Time, limit int) ([]OwnerSaid, error) {
+	return ownerSaid(ctx, db, since, limit, true)
+}
+
+func ownerSaid(ctx context.Context, db eventlog.DB, since time.Time, limit int, newest bool) ([]OwnerSaid, error) {
 	if limit < 1 || limit > 1000 {
 		limit = 1000
 	}
@@ -159,7 +170,11 @@ func OwnerSaidSince(ctx context.Context, db eventlog.DB, since time.Time, limit 
 	})
 	sort.SliceStable(out, func(i, j int) bool { return out[i].SaidAt.Before(out[j].SaidAt) })
 	if len(out) > limit {
-		out = out[:limit]
+		if newest {
+			out = out[len(out)-limit:]
+		} else {
+			out = out[:limit]
+		}
 	}
 	return out, err
 }

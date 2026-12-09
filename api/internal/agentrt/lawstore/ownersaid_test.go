@@ -43,6 +43,14 @@ func TestOwnerSaidRecordedOnce(t *testing.T) {
 	if later, _ := lawstore.OwnerSaidSince(ctx, w.rt, at.Add(30*time.Second), 0); len(later) != 1 {
 		t.Fatalf("since filter: %d", len(later))
 	}
+	// Origin: 2026-12-09, 1-plan/I34: past limit OwnerSaidSince keeps the oldest (the issue book pages on by since),
+	// OwnerSaidLatest the newest, both oldest first.
+	if first, _ := lawstore.OwnerSaidSince(ctx, w.rt, at.Add(-time.Hour), 1); len(first) != 1 || first[0].MessageID != msgs[1].MessageID {
+		t.Fatalf("limit keeps the oldest: %+v", first)
+	}
+	if last, _ := lawstore.OwnerSaidLatest(ctx, w.rt, at.Add(-time.Hour), 1); len(last) != 1 || last[0].MessageID != msgs[0].MessageID {
+		t.Fatalf("latest keeps the newest: %+v", last)
+	}
 	for name, bad := range map[string]lawstore.OwnerSaid{
 		"no id":      {Transcript: tr, SaidAt: at, Text: "x"},
 		"no text":    {MessageID: msgs[0].MessageID, Transcript: tr, SaidAt: at},

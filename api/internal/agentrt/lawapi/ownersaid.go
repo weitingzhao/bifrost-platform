@@ -32,9 +32,10 @@ func (rt Routes) HandlePostOwnerSaid(w http.ResponseWriter, r *http.Request) {
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"added": added})
 }
 
-// HandleGetOwnerSaid is GET /owner-said?since=<RFC 3339>&limit=<n>: what the
-// Owner said from since on (default the last 7 days), oldest first, at most
-// limit (default and most 1000), and presence: whether he has gone to sleep
+// HandleGetOwnerSaid is GET /owner-said?since=<RFC 3339>&limit=<n>&latest=true:
+// what the Owner said from since on (default the last 7 days), oldest first, at
+// most limit (default and most 1000), past which it keeps the oldest, or with
+// latest=true the newest; and presence: whether he has gone to sleep
 // (lawstore.PresenceOf over the last two days). Read-only.
 func (rt Routes) HandleGetOwnerSaid(w http.ResponseWriter, r *http.Request) {
 	since := time.Now().Add(-7 * 24 * time.Hour)
@@ -47,7 +48,16 @@ func (rt Routes) HandleGetOwnerSaid(w http.ResponseWriter, r *http.Request) {
 		since = t
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	msgs, err := lawstore.OwnerSaidSince(r.Context(), rt.Host.DB(), since, limit)
+	read := lawstore.OwnerSaidSince
+	switch r.URL.Query().Get("latest") {
+	case "", "false":
+	case "true":
+		read = lawstore.OwnerSaidLatest
+	default:
+		rt.Host.Error(w, http.StatusBadRequest, "invalid", "latest is true or false")
+		return
+	}
+	msgs, err := read(r.Context(), rt.Host.DB(), since, limit)
 	if err != nil {
 		rt.Host.Logf("owner-said: %v", err)
 		rt.Host.Error(w, http.StatusServiceUnavailable, "unavailable", "the Owner's words are unavailable")
