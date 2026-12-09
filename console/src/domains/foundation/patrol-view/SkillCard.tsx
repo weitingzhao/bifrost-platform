@@ -10,7 +10,7 @@ export function CronHint({ expr }: { expr: string }) {
   const text = `Cron (UTC): ${expr}`
   return (
     <span tabIndex={0} title={text} aria-label={text}
-      className="ml-1 inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-[var(--border)] align-middle text-[10px] text-[var(--muted-foreground)]">?</span>
+      className="ml-1 inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-[var(--muted)] align-middle text-[10px] text-[var(--muted-foreground)]">?</span>
   )
 }
 
