@@ -17,6 +17,8 @@ deny	GET /api/v1/agent/sessions/manifests
 allow	GET /api/v1/agent/threads
 allow	POST /api/v1/agent/threads/heartbeat
 deny	GET /api/v1/agentrt/artifacts
+deny	GET /api/v1/agentrt/brief/sizes
+deny	PUT /api/v1/agentrt/brief/sizes
 allow	GET /api/v1/agentrt/artifacts/{id}
 allow	PUT /api/v1/agentrt/artifacts/{id}
 deny	POST /api/v1/agentrt/controls

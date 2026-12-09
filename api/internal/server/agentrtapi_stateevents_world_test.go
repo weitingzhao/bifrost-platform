@@ -62,6 +62,7 @@ var routeExpect = map[string]string{
 	"POST memories":              expectWrites,
 	"PUT ledger/entry":           expectWrites,
 	"POST ledger/move":           expectWrites,
+	"PUT brief/sizes":            expectWrites,
 	"POST memories/local-counts": expectWrites,
 	"POST memories/noted-counts": expectWrites,
 	"POST laws/{code}/text":      expectWrites, "POST laws/{code}/text/{version}/verdict": expectWrites,
@@ -212,6 +213,8 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	// An item moved to another line (5-approvals/I43).
 	ok("PUT ledger/entry", "operator", "PUT", "ledger/entry", map[string]any{"id": "5-approvals/I2", "line": "5-approvals", "kind": "item", "title": "to move", "work": []any{"TD-603"}})
 	ok("POST ledger/move", "operator", "POST", "ledger/move", map[string]any{"from_ids": []any{"5-approvals/I2"}, "to_line": "3-ci"})
+	// A user's widget size on the brief (BRIEF-SPEC 5d).
+	ok("PUT brief/sizes", "operator", "PUT", "brief/sizes", map[string]any{"page": "sdk", "block": "sdk-layers", "size": "L"})
 	ok("POST memories", "operator", "POST", "memories", map[string]any{"memories": []any{map[string]any{"domain": "coordination", "layer": "domain", "title": "a lesson", "text": "fuzz"}}})
 	ok("POST memories/local-counts", "operator", "POST", "memories/local-counts", map[string]any{"counts": []any{map[string]any{"host": "mac-pro", "harness": "claude", "files": 3, "without_entry": 1}}})
 	ok("POST memories/noted-counts", "operator", "POST", "memories/noted-counts", map[string]any{"counts": []any{map[string]any{"session": "local_0123abcd", "turn": "t1", "said": 2, "unwritten": 1, "lexicon": "v1", "harness": "claude"}}})
@@ -545,6 +548,9 @@ func (f *stateFuzz) template(t *testing.T, rt fuzzRoute, caller, path string) ma
 	case rt.pattern == "ledger/entry":
 		return map[string]any{"id": f.pick([]string{"5-approvals/I1", "5-approvals/G1", "3-ci/I1", "x"}), "line": f.pick([]string{"5-approvals", "3-ci"}),
 			"kind": f.pick([]string{"item", "goal", "nope"}), "title": "fuzz " + key}
+	case rt.pattern == "brief/sizes":
+		return map[string]any{"page": f.pick([]string{"sdk", "b:ci-flow", "", "A B"}), "block": f.pick([]string{"sdk-layers", "x", ""}),
+			"size": f.pick([]string{"S", "XL", "default", "huge"})}
 	case rt.pattern == "ledger/move":
 		return map[string]any{"from_ids": []any{f.pick([]string{"5-approvals/I1", "5-approvals/I2", "3-ci/I1", "x"})}, "to_line": f.pick([]string{"3-ci", "5-approvals", ""})}
 	case rt.pattern == "memories":

@@ -109,6 +109,9 @@ func init() {
 	exempt("a line's own items moved to another line's ledger (5-approvals/I43): each copied to the next free id there and its own next version naming the copy; information other lines and the Owner read, which grants nothing and starts nothing; only a thread that sits the items' line moves them; not a cluster write",
 		"POST /api/v1/agentrt/ledger/move",
 	)
+	exempt("a user's own choice of how large a brief widget is drawn (BRIEF-SPEC 5d): a preference only that user reads back, which grants nothing and starts nothing; not a cluster write",
+		"PUT /api/v1/agentrt/brief/sizes",
+	)
 	exempt("approval workflow, not a catalog action",
 		"POST /api/v1/approvals",
 		"POST /api/v1/approvals/{id}/approve",

@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/weitingzhao/bifrost-platform/api/internal/briefsizes"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
@@ -284,6 +285,10 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		// Items of the writer's line moved to another line, old ids kept resolvable (5-approvals/I43).
 		r.With(propose, cfg).Post("/ledger/move", ledgers.HandleMove)
 		r.With(upload, cfg).Put("/artifacts/{id}", records.HandlePutArtifact)
+		// Each user's widget sizes on the brief (BRIEF-SPEC 5d): read and changed by the user alone.
+		sizes := briefsizes.Handlers{DB: func() eventlog.DB { return a.DB }, Who: actorOf}
+		r.With(read, cfg).Get("/brief/sizes", sizes.Get)
+		r.With(propose, cfg).Put("/brief/sizes", sizes.Put)
 		r.With(read, cfg).Get("/artifacts", records.HandleSearchArtifacts)
 		r.With(read, cfg).Get("/artifacts/{id}", records.HandleGetArtifact)
 		r.With(propose, cfg).Post("/messages", coordination.HandleSendMessage)
