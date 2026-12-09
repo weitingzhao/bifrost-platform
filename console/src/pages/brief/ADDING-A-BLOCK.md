@@ -97,7 +97,7 @@ id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数�
 
 然后填块文件：
 
-- **卡**：填 `main`（大数和单位）、`say`（一句话）、`state`、`exceptions`（最多 3 行，要人管的那几行）。`id`、`name`、`scope`、`at`、
+- **卡**：填 `main`（大数和单位）、`say`（一句话）、`state`、`exceptions`（最多 3 行，要人管的那几行；每行要 `key`、`text`、`aside`、`href` 四样，`href` 指到整表里那一行）。`id`、`name`、`scope`、`at`、
   `every`、`href`、`source`、`size`、`chart` 骨架已经带上（`scope` 要改成它数的是什么）。登记里 `summary` 的同名几格写成同样的意思。
 - **`state`** 只有三个：`clear`、`watch`、`unmeasured`。
 - **颜色**：例外的 `key` 和 `main.tone` 只用六个状态词：
@@ -159,6 +159,11 @@ id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数�
   - `registryReads.test.ts`：`reads` 由代码生成。改了块之后跑
     `WRITE_READS=1 npx vitest run src/pages/brief/__tests__/registryReads.test.ts`，登记就按代码改写好了。
 - `tsc --noEmit -p .` 也要干净。
+- **在临时 worktree 里跑**（进 main 本来就要在临时 worktree 里提交）：console 的 tsconfig 和 vite 都指向 `../../bifrost-ui/dist`，
+  也就是临时目录旁边的 `bifrost-ui`。旁边没有，或者指向的那份落后 main，`tsc` 会报找不到 `@bifrost/ui/…`，
+  vitest 有 9 个文件红，**和你的块无关**（12-09 两条线都撞上过）。先这样准备：
+  `git -C <工作区>/bifrost-ui worktree add --detach <某目录>/bifrost-ui origin/main`，在里面 `npm ci && npm run build`，
+  再在临时目录的上一级放一个叫 `bifrost-ui` 的符号链接指过去；console 里 `npm ci`。
 
 ### 7. 在本机看到真数
 
