@@ -224,6 +224,12 @@ describe('data tiles', () => {
     const noContract = marketTile({ data: [ran, { dimension: 'x', last_run_at: '2026-10-15T21:00:00Z', due_at: null, late: null }], error: null }, '2026-10-16')
     expect(noContract).toMatchObject({ tone: 'warn', state: 'Partly in' })
   })
+  // TD-590, 2026-12-09: a run of 23:31 Chicago on 12-08 is 12-09 in UTC; the tile took it for the 12-09 session's and
+  // would have read OK had that session's own run never come.
+  it('a feed the plugin calls late is late, though last night\'s run carries the session\'s UTC date', () => {
+    const tile = marketTile({ data: [{ dimension: 'stock_daily', last_run_at: '2026-12-09T05:31:32Z', due_at: '2026-12-10T02:00:00Z', late: true }], error: null }, '2026-12-09')
+    expect(tile).toMatchObject({ tone: 'fail', state: 'Late', figure: '0/1 for session' })
+  })
   it('names the degraded plugin first', () => {
     const tile = pluginsTile([{ name: 'IB', reach: 'degraded', loading: false }, { name: 'Massive', reach: 'ok', loading: false }, { name: 'IB Flex', reach: 'ok', loading: false }])
     expect(tile).toMatchObject({ figure: 'IB degraded', state: 'Degraded', detail: 'Massive ok · IB Flex ok' })

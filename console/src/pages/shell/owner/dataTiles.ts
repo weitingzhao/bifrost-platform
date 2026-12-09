@@ -37,7 +37,7 @@ export function marketTile(status: Read<FeedRow[]>, session: string | null | und
   if (today.kind === 'ok' || today.kind === 'unknown') {
     return { name: 'Market data', tone: today.kind, state: today.kind === 'ok' ? 'OK' : 'Unknown', figure: today.text, detail, href }
   }
-  const missing = status.data.filter(i => (i.last_run_at?.trim().slice(0, 10) ?? '') < session)
+  const missing = status.data.filter(i => i.late === true || (i.last_run_at?.trim().slice(0, 10) ?? '') < session)
   const name = (i: FeedRow) => i.dimension || 'a feed'
   const late = missing.filter(i => i.late === true)
   if (late.length) {

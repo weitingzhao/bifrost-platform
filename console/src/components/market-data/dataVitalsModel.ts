@@ -100,7 +100,7 @@ export function computeVerdict(
 }
 
 export function freshnessToday(
-  items: Array<{ last_run_at?: string | null }>,
+  items: Array<{ last_run_at?: string | null; late?: boolean | null }>,
   now = new Date(),
   session?: string | null,
 ) {
@@ -108,7 +108,9 @@ export function freshnessToday(
   // hold", not "how many ran since midnight UTC". At 01:52 UTC the second
   // question answers 6/20 on an estate where every feed had run.
   const bound = session || utcToday(now)
-  const todayCount = items.filter(i => (i.last_run_at?.trim().slice(0, 10) ?? '') >= bound).length
+  // A run after 19:00 Chicago carries the next day's UTC date, so by date alone last night's run passes for the next
+  // session's. The plugin measures from the session close: what it calls late did not run (TD-590).
+  const todayCount = items.filter(i => i.late !== true && (i.last_run_at?.trim().slice(0, 10) ?? '') >= bound).length
   const total = items.length
   const ratio = total > 0 ? (todayCount / total) * 100 : 0
   // No rows is an empty answer, not a finding — the text already says '—'.
