@@ -47,6 +47,8 @@ export const AUDIT_STATE_WORD: Record<AuditState, string> = { action: 'needs act
 const PART_WORD: Record<'short' | 'waiting' | 'accepted', string> = { short: 'short', waiting: 'waiting', accepted: 'met' }
 /** When a line's acceptance serves no partly_unfixed_ids (a platform before 932e6ed17): the read that is missing, named. */
 const PARTLY_ACROSS = 'judged partly and not fixed, across lines: not counted. /ledger/lines serves no partly_unfixed_ids for every line; open one line'
+/** One line, a platform before 932e6ed17: the acceptance serves no partly_unfixed_ids. */
+const PARTLY_NOT_SERVED = 'judged partly and not fixed: not counted. the ledger serves no partly_unfixed_ids for this line'
 const PARTLY_ACROSS_SHORT = 'partly not fixed: not served across lines'
 /** A V's id without its line: 10-cockpit/I13/V reads I13/V. */
 const inLine = (id: string) => id.slice(id.indexOf('/') + 1)
@@ -135,24 +137,24 @@ export function auditView(spec: BriefSpec, src: BriefSources, now: number): Audi
   const page: LedgerLine | null = spec.line && src.ledger?.ok ? src.ledger.data : null
   let partly: string[] | null = null
   let verdicts: AuditView['verdicts'] = null
+  const partlyServed = withA.every(l => Array.isArray(l.a.partly_unfixed_ids))
+  if (partlyServed) partly = notAccepted(withA.flatMap(l => ids(l.a.partly_unfixed_ids)))
   if (page) {
     const items = [...(page.items ?? []), ...(page.done?.recent ?? [])]
     const itemHref = (id: string) => `#brief?b=plan-items&line=${enc(lineOfId(id))}&row=${enc(shortId(id))}`
-    // One line reads each item's verification as the ledger serves it (I37): only the delivered ones, grouped by its
-    // state; what falls short is the ledger's short_of word for word, the date its verify_due. Nothing inferred here.
-    const vs = items.filter(e => e.delivery?.delivered && e.verification).map(e => ({ e, v: e.verification! }))
-    const of = (...st: string[]) => vs.filter(x => st.includes(x.v.state))
-    const row = (part: AuditRow['part'], x: (typeof vs)[number], at: string | null): AuditRow => ({ part, id: x.e.id, line: lineOfId(x.e.id), title: x.e.title,
-      what: x.v.short_of?.length ? x.v.short_of.join(' · ') : null, at, href: itemHref(x.e.id) })
-    waiting.splice(0, waiting.length, ...of('verifying').map(x => x.e.id))
-    overdue.splice(0, overdue.length, ...of('overdue').map(x => x.e.id))
-    unasked.splice(0, unasked.length, ...of('none').map(x => x.e.id))
-    partly = of('short').map(x => x.e.id)
-    accepted.clear()
-    for (const x of of('accepted', 'met')) accepted.add(x.e.id)
-    for (const x of of('overdue', 'short')) out.push(row('short', x, x.v.verify_due ?? null))
-    for (const x of of('verifying')) out.push(row('waiting', x, x.v.verify_due ?? null))
-    for (const x of of('accepted', 'met')) out.push({ ...row('accepted', x, x.e.accepted_at ?? null), what: x.v.state === 'met' ? 'met by its reading; not accepted by the audit yet' : null })
+    // One line: the counts and which items are in each part are the ledger's acceptance (the route's ids, the same as
+    // across lines; 12-09 10-cockpit read 37 never asked there and 5 from this page's recent items). The page adds only
+    // what the acceptance does not carry: each item's due, what it waits for (short_of, the ledger's words) and title.
+    const byId = new Map(items.filter(e => e.delivery?.delivered && e.verification).map(e => [e.id, { e, v: e.verification! }]))
+    const row = (part: AuditRow['part'], id: string): AuditRow => {
+      const x = byId.get(id)
+      return x ? { part, id, line: lineOfId(id), title: x.e.title, what: x.v.short_of?.length ? x.v.short_of.join(' · ') : null, at: part === 'accepted' ? (x.e.accepted_at ?? null) : (x.v.verify_due ?? null), href: itemHref(id) }
+        : { part, id, line: lineOfId(id), title: null, what: null, at: null, href: itemHref(id) }
+    }
+    for (const id of [...overdue, ...(partly ?? [])]) out.push(row('short', id))
+    for (const id of waiting) out.push(row('waiting', id))
+    for (const id of accepted) out.push({ ...row('accepted', id), what: byId.get(id)?.v.state === 'met' ? 'met by its reading; not accepted by the audit yet' : null })
+    if (!partlyServed) missing.push(PARTLY_NOT_SERVED)
     const recent = items.map(e => ({ e, v: auditOf(e) })).filter(x => x.v?.at && now - Date.parse(x.v.at) <= WEEK_MS)
     const n = (w: string) => recent.filter(x => x.v!.note === w).length
     const newest = recent.sort((a, b) => Date.parse(b.v!.at!) - Date.parse(a.v!.at!))[0]

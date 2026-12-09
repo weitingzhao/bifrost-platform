@@ -9,7 +9,6 @@
   {"id": "round-delivery", "file": "console/src/pages/brief/closeWords.ts", "mark": "export function deliveryOf(", "what": "whether an item of a closed round is delivered", "api": "ledger/state.go: delivery.delivered"},
   {"id": "standard-met", "file": "console/src/pages/brief/closeWords.ts", "mark": "export function observeOf(", "what": "whether a standard is met, late or waiting", "api": "ledger/measure.go: measured"},
   {"id": "owed-observations", "file": "console/src/pages/brief/owedBlocks.ts", "mark": "export function owedObservations", "what": "what a delivery still owes", "api": "ledger/observing.go: observing"},
-  {"id": "audit-buckets", "file": "console/src/pages/brief/auditBlocks.ts", "mark": "of('accepted', 'met')", "what": "the audit's buckets of one line", "api": "ledger/http.go: acceptance"},
   {"id": "waits-on-owner", "file": "console/src/pages/brief/lineBlocks.ts", "mark": "export const waitsOnOwner", "what": "what waits on the Owner", "api": "ledger/ownerwaits.go: owner_waits"},
   {"id": "past-due", "file": "console/src/pages/brief/lineBlocks.ts", "mark": "export function pastDue(", "what": "whether a wait is past its end", "api": "ledger/state.go: until, warn"},
   {"id": "measured-by", "file": "console/src/pages/brief/lineBlocks.ts", "mark": "export const measureOf", "what": "what measures an item", "api": "ledger/measure.go: measured_by"},

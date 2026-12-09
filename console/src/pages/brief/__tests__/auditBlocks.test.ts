@@ -44,7 +44,10 @@ const page = () => ({
     verifying: [{ id: '10-cockpit/I13', title: 'hints', verify_due: '2026-12-07T06:30:00Z', reason: 'delivered by 1 items: 1 pending' }, { id: '10-cockpit/I26', title: 'skill trigger', verify_due: '2026-12-07T06:30:00Z', reason: 'delivered by 1 items: 1 pending' }],
   },
 })
-const src = (over: Partial<BriefSources> = {}): BriefSources => ({ evaluation: { ok: false, reason: 'not asked' }, ledgerLines: lines() as never, ...over })
+// One line's page read together with the acceptance the same route serves for it: the ids of each part are the route's,
+// here the ones page() holds (verifying I13 and I26, overdue I18, partly not fixed I17, accepted I14, never asked I1 and I3).
+const linesOfPage = () => ({ ok: true as const, data: { lines: [{ id: '10-cockpit', acceptance: acc({ accepted: 1, accepted_ids: ['10-cockpit/I14'], shipped_verifying: 2, shipped_verifying_ids: ['10-cockpit/I13', '10-cockpit/I26'], next_verify_due: '2026-12-07T06:30:00Z', verify_overdue: 1, verify_overdue_ids: ['10-cockpit/I18'], partly_unfixed: 1, partly_unfixed_ids: ['10-cockpit/I17'], shipped_unrequested: 2, shipped_unrequested_ids: ['10-cockpit/I1', '10-cockpit/I3'] }) }] } })
+const src = (over: Partial<BriefSources> = {}): BriefSources => ({ evaluation: { ok: false, reason: 'not asked' }, ledgerLines: (over.ledger ? linesOfPage() : lines()) as never, ...over })
 const card = (hash: string, id: Parameters<typeof auditBlock>[0], over: Partial<BriefSources> = {}) => auditBlock(id, parseBriefHash(hash), src(over), now).card!
 
 describe('audit page: Verified', () => {
@@ -193,5 +196,13 @@ describe('audit page: the menu', () => {
     expect(desk.rows).toHaveLength(1)
     expect(ref.columns[0]).toBe('Kind')
     expect(new Set([un, desk, ref].map(b => JSON.stringify(b.columns))).size).toBe(3)
+  })
+  // 2026-12-09 (sdk-widget-shell/I43): one line's counts are the route's acceptance, not a count of the page's recent items.
+  // 10-cockpit read 37 never asked from the route and 5 from its page.
+  it('counts one line by the route\'s acceptance, not by the items its page holds', () => {
+    const more = linesOfPage()
+    more.data.lines[0].acceptance.shipped_unrequested_ids = ['10-cockpit/I1', '10-cockpit/I3', '10-cockpit/I90', '10-cockpit/I91', '10-cockpit/I92']
+    const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never, ledgerLines: more as never })
+    expect(c.main).toEqual({ value: '9', unit: 'on PROD, not accepted' })
   })
 })
