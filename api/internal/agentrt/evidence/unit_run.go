@@ -177,3 +177,25 @@ func UnitEvidenceRow(u UnitEvidence) (EvidenceRow, error) {
 	}
 	return e, nil
 }
+
+// UnitInstall is the dependency installation of one completed unit run.
+type UnitInstall struct {
+	Repo, Unit  string
+	CompletedAt time.Time
+	Seconds     *int
+	// Tree is hit, miss or off: whether the node's shared tree was used.
+	Tree, Errno *string
+}
+
+// UnitInstalls reads the units completed in [from, to) whose installation was
+// measured. A run without it establishes neither a duration nor an error-free
+// installation.
+func UnitInstalls(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]UnitInstall, error) {
+	rows, err := tx.Query(ctx, `SELECT repo, unit, completed_at, install_seconds, install_tree, install_errno
+		FROM agentrt.unit_run
+		WHERE completed_at >= $1 AND completed_at < $2 AND install_tree IS NOT NULL`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[UnitInstall])
+}

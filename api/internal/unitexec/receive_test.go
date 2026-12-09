@@ -212,4 +212,30 @@ func TestReceivedRunsAreRecordedOnce(t *testing.T) {
 	if infra.Reason != "TaskRunImagePullFailed" || infra.ExitCode != nil || infra.TestsExpected != nil || len(infra.FailedTests) != 0 {
 		t.Errorf("the infra row: %+v", infra)
 	}
+
+	// UnitInstalls is the metrics readout's read of the table: of the four
+	// runs only one with a measured installation is in it.
+	measured, _, err := Receive(runs["pass"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	seconds, tree := 54, "miss"
+	measured.RunUID += "-installed"
+	measured.RunName += "-installed"
+	measured.InstallSeconds, measured.InstallTree = &seconds, &tree
+	if wrote, err := evidence.RecordUnitRun(ctx, pool, measured); err != nil || !wrote {
+		t.Fatalf("the measured run: wrote %v, %v", wrote, err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	installs, err := evidence.UnitInstalls(ctx, tx, *measured.CompletedAt, measured.CompletedAt.Add(time.Second))
+	if err != nil || len(installs) != 1 || *installs[0].Seconds != 54 || *installs[0].Tree != "miss" || installs[0].Errno != nil {
+		t.Errorf("installs = %+v, %v", installs, err)
+	}
+	if installs, err = evidence.UnitInstalls(ctx, tx, measured.CompletedAt.Add(-time.Second), *measured.CompletedAt); err != nil || len(installs) != 0 {
+		t.Errorf("the end of the window is left out: %+v, %v", installs, err)
+	}
 }

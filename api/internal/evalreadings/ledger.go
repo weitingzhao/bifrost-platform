@@ -11,6 +11,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 )
 
 // The ledger readings. The ledger is read only through eventlog's functions
@@ -32,7 +33,7 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 		return readTx(ctx, db, func(tx pgx.Tx) ([]askRow, error) { return readAsks(ctx, tx, from, to) })
 	}
 	src.unitInstalls = func(from, to time.Time) ([]unitInstallRow, error) {
-		return readTx(ctx, db, func(tx pgx.Tx) ([]unitInstallRow, error) { return readUnitInstalls(ctx, tx, from, to) })
+		return readTx(ctx, db, func(tx pgx.Tx) ([]unitInstallRow, error) { return evidenceread.UnitInstalls(ctx, tx, from, to) })
 	}
 	src.letters = func(from, to time.Time) ([]letterRow, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) ([]letterRow, error) { return readLetters(ctx, tx, from, to) })

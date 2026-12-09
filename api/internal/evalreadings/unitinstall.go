@@ -1,41 +1,13 @@
 package evalreadings
 
 import (
-	"context"
 	"fmt"
 	"sort"
-	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 )
 
-type unitInstallRow struct {
-	Repo, Unit  string
-	CompletedAt time.Time
-	Seconds     *int
-	Tree, Errno *string
-}
-
-// readUnitInstalls reads completed units with installation instrumentation.
-// Units without it do not establish either a duration or an error-free run.
-func readUnitInstalls(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]unitInstallRow, error) {
-	rows, err := tx.Query(ctx, `SELECT repo, unit, completed_at, install_seconds, install_tree, install_errno
-		FROM agentrt.unit_run
-		WHERE completed_at >= $1 AND completed_at < $2 AND install_tree IS NOT NULL`, from, to)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []unitInstallRow
-	for rows.Next() {
-		var r unitInstallRow
-		if err := rows.Scan(&r.Repo, &r.Unit, &r.CompletedAt, &r.Seconds, &r.Tree, &r.Errno); err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
-}
+type unitInstallRow = evidenceread.UnitInstall
 
 func unitInstallReading(name, unit, rule string, w Window) Reading {
 	return Reading{Name: name, Unit: unit, Window: w, Definition: Definition{
