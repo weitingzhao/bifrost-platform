@@ -370,6 +370,19 @@ subscriptions:
     by: dispatcher
     envs: [prod]
 
+  # The night's UI scan is in: its last record (ui_ledger_counts) wakes the SDK
+  # line, which then reads the alignment board (sdk-widget-shell/I40). One
+  # letter a night; a night whose job is run again (backoffLimit 1) writes two.
+  # PROD only: the job runs there.
+  - id: ui-scan-to-sdk
+    on: [law.scan.recorded]
+    match: "ui_ledger_counts/"
+    deliver: wake
+    to: roster:sdk-widget-shell
+    guarantee: durable
+    by: dispatcher
+    envs: [prod]
+
 # The bus's known users. name is the receipt consumer: gate:<route>:<client>
 # for a reader of /bus/events (route events) or /bus/stream (route stream),
 # the durable's name for a durable consumer. lost_after: how long without
