@@ -31,6 +31,10 @@ type Wait struct {
 	Since      string `json:"since,omitempty"`
 	MaxUntil   string `json:"max_until,omitempty"`
 	EscalateTo string `json:"escalate_to,omitempty"`
+	// The seats Waiter and EscalateTo sit, when they are threads the roster
+	// seats: a person reads a seat, not a thread id.
+	WaiterSeat   string `json:"waiter_seat,omitempty"`
+	EscalateSeat string `json:"escalate_seat,omitempty"`
 	// Complete says the four are there.
 	Complete bool `json:"complete"`
 	// Overdue says max_until has passed.
@@ -126,7 +130,9 @@ type WaitsRoute struct {
 	Approvals func() ([]approvals.Approval, error)
 	Questions func() ([]questions.Question, error)
 	Seats     func() ([]SeatWait, error)
-	Now       func() time.Time
+	// SeatOf is the seat a thread's session sits by the roster, "" for none.
+	SeatOf func(session string) string
+	Now    func() time.Time
 }
 
 func (rt WaitsRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
@@ -156,7 +162,16 @@ func (rt WaitsRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	if rt.Now != nil {
 		now = rt.Now()
 	}
-	writeJSON(w, http.StatusOK, ComputeWaits(cards, qs, seats, now))
+	out := ComputeWaits(cards, qs, seats, now)
+	if rt.SeatOf != nil {
+		for i := range out.Waits {
+			x := &out.Waits[i]
+			// A card's requester may be written without the thread: prefix.
+			x.WaiterSeat = rt.SeatOf(strings.TrimPrefix(x.Waiter, "thread:"))
+			x.EscalateSeat = rt.SeatOf(strings.TrimPrefix(x.EscalateTo, "thread:"))
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // noWaitWords are what a seat writes in waiting_on to say it waits on nothing.

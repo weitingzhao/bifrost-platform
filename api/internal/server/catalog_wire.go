@@ -587,6 +587,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return catalog.Seat{}, false
 	}}
+	s.seatOf = overlapIn.SeatOf // the waits reading names seats by the same rule
 	if s.lineage != nil {
 		overlapIn.Commits = func(days int) []catalog.OverlapCommit {
 			cs := s.lineage.Commits(days)

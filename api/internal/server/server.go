@@ -98,6 +98,9 @@ type Server struct {
 	// seatSucc reads the seats' successions from the roster's history
 	// (coord.SuccessionReader).
 	seatSucc coordassembly.CoordSuccessionReader
+	// seatOf is the seat a session sits, set where the map is mounted
+	// (catalog_wire.go).
+	seatOf func(session string) (catalog.Seat, bool)
 	// catalogHealth is the cluster scan's last replicas (map[string]catalog.Health).
 	catalogHealth atomic.Value
 	// instruments answers /governance/instruments (governance_instruments.go).

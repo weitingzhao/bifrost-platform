@@ -18,6 +18,7 @@ import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { blockModule, noReadings } from './blockModule'
 import { blockSource } from './blockSource'
+import { seatName } from './aliveBlocks'
 
 export const APPROVALS_WAITS_BLOCKS = defineBlocks('approvals-waits')
 export type ApprovalsWaitsId = (typeof APPROVALS_WAITS_BLOCKS)[number]
@@ -31,6 +32,9 @@ export type Wait = {
   since?: string
   max_until?: string
   escalate_to?: string
+  /** The seats waiter and escalate_to sit, when they are threads the roster seats (absent: none, or an older platform). */
+  waiter_seat?: string
+  escalate_seat?: string
   complete: boolean
   overdue: boolean
 }
@@ -82,7 +86,14 @@ const untilCell = (w: Wait, asOf: number): Cell => {
   if (s == null) return missing('until when at most')
   return w.overdue ? { text: `passed ${secondsText(s)} ago`, title: w.max_until, tone: 'down' } : { text: `in ${secondsText(-s)}`, title: w.max_until }
 }
-const who = (w: Wait) => w.waiter || w.ref
+/** A party as a person reads it: the seat's name, or a thread no seat has, by the head of its id; the id on hover. */
+const party = (actor: string, seat: string | undefined): string => {
+  const id = seat || /^roster:(.+)$/.exec(actor)?.[1]
+  if (id) return seatName(id)
+  const thread = /^thread:(?:local_)?([0-9a-f]{8})/.exec(actor)
+  return thread ? `thread ${thread[1]} (no seat)` : actor
+}
+const who = (w: Wait) => party(w.waiter || w.ref, w.waiter_seat)
 
 /** The full form (XL, as=page, as=text): one row per wait, past the until first. */
 function table(id: ApprovalsWaitsId, src: BriefSources): Block {
@@ -103,11 +114,11 @@ function table(id: ApprovalsWaitsId, src: BriefSources): Block {
   return {
     ...base,
     rows: ordered(r.data).map(w => [
-      { text: who(w), sub: `${SOURCE_WORD[w.source] ?? w.source} ${w.ref}`, title: `${w.source} ${w.ref}` },
+      { text: who(w), sub: w.source === 'seat' ? 'seat' : `${SOURCE_WORD[w.source] ?? w.source} ${w.ref}`, title: `${w.source} ${w.ref}` },
       { text: w.waiting_for },
       sinceCell(w, asOf),
       untilCell(w, asOf),
-      w.escalate_to ? { text: w.escalate_to } : missing('whom to call'),
+      w.escalate_to ? { text: party(w.escalate_to, w.escalate_seat), title: w.escalate_to } : missing('whom to call'),
     ]),
   }
 }

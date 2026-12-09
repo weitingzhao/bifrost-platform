@@ -33,14 +33,22 @@ describe('approvals-waits', () => {
     const b = approvalsWaitsBlock('approvals-waits', spec, sources(ANSWER), now)
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([
       ['#2', 'a decision on card action ib_mode', '3h ago', 'passed 1m ago', 'owner'],
-      ['roster:a', 'roster:b', '2h ago', 'passed 1h ago', 'seat:chief_of_staff'],
-      ['roster:b', 'CI', 'missing', 'missing', 'missing'],
+      ['A', 'roster:b', '2h ago', 'passed 1h ago', 'seat:chief_of_staff'],
+      ['B', 'CI', 'missing', 'missing', 'missing'],
       ['q#7', 'an answer to question: which', '1h ago', 'missing', 'owner'],
       ['seat-a', 'a decision on card action ib_mode', '2h ago', 'in 1h', 'owner'],
     ])
     expect(b.rows[0]![0]).toMatchObject({ sub: 'card #2' })
     expect(b.rows[0]![3]).toMatchObject({ tone: 'down', title: '2026-11-30T13:59:00Z' })
     expect(b.wholeInText).toBe(true)
+  })
+
+  // 2026-12-09 12:49 CT, the shell line's acceptance: the page printed thread:local_… for who waits (rows as PROD had them).
+  it('names the seat a thread sits, and says when no seat has it', () => {
+    const w = (over: object) => ({ source: 'seat', ref: 'thread:local_c00f7b95-4c6d-4324-a833-cc9b6f389b9a', waiter: 'thread:local_c00f7b95-4c6d-4324-a833-cc9b6f389b9a', waiting_for: 'x', since: '2026-11-30T10:00:00Z', max_until: '2026-11-30T11:00:00Z', escalate_to: 'thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a', complete: true, overdue: true, ...over })
+    const b = approvalsWaitsBlock('approvals-waits', spec, sources({ ...NONE, waits: [w({ waiter_seat: '0-foundation', escalate_seat: 'company-coordinator' }), w({ escalate_to: 'roster:11-station' })] }), now)
+    expect(b.rows.map(r => [r[0]!.text, r[4]!.text])).toEqual([['Foundation', 'Company Coordinator'], ['thread c00f7b95 (no seat)', 'Station']])
+    expect(b.rows[0]![0]!.title).toContain('thread:local_c00f7b95')
   })
 
   it('the card counts the waits, says the route\'s past-until count and complete share, and names the ones that want someone', () => {
@@ -52,8 +60,8 @@ describe('approvals-waits', () => {
     })
     expect(c.exceptions.map(e => [e.key, e.text, e.aside])).toEqual([
       ['you', '#2 → a decision on card action ib_mode', 'past until'],
-      ['you', 'roster:a → roster:b', 'past until'],
-      ['idle', 'roster:b → CI', 'missing parts'],
+      ['you', 'A → roster:b', 'past until'],
+      ['idle', 'B → CI', 'missing parts'],
     ])
     expect(c.chart).toMatchObject({ kind: 'segments', parts: [{ key: 'you', value: 2 }, { key: 'idle', value: 2 }, { key: 'waiting', value: 1 }] })
   })

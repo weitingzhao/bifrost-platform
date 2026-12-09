@@ -38,6 +38,13 @@ func (s *Server) mountOwner(r chi.Router) {
 				return s.approvals.Observations()
 			},
 			Questions: s.questionRuntime.RetainedQuestions,
+			SeatOf: func(session string) string {
+				if s.seatOf == nil {
+					return ""
+				}
+				st, _ := s.seatOf(session)
+				return st.Seat
+			},
 			// Each seat's latest status, in the window the seats page reads,
 			// as plain data: the coordination desk's record stays its own.
 			Seats: func() ([]ownerassembly.ApprovalSeatWait, error) {

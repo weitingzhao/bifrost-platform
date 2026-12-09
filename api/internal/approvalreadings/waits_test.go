@@ -1,6 +1,9 @@
 package approvalreadings
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,5 +89,21 @@ func TestWaitingOnNoneIsNoWait(t *testing.T) {
 	got = ComputeWaits(nil, nil, []SeatWait{{Seat: "x", WaitingOn: "the audit's verdict"}}, now)
 	if len(got.Waits) != 1 || got.Waits[0].Complete {
 		t.Fatalf("a real wait: %+v", got.Waits)
+	}
+}
+
+// 2026-12-09: the waits card showed thread:local_… for who waits, which no
+// person reads; a thread no seat has keeps no name.
+func TestWaitsRouteNamesSeats(t *testing.T) {
+	rt := WaitsRoute{
+		Seats: func() ([]SeatWait, error) {
+			return []SeatWait{{Seat: "thread:local_a", HasWait: true, What: "x", Since: time.Now(), MaxMinutes: 5, EscalateTo: "thread:local_b"}}, nil
+		},
+		SeatOf: func(session string) string { return map[string]string{"local_a": "0-foundation"}[session] },
+	}
+	rec := httptest.NewRecorder()
+	rt.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if s := rec.Body.String(); !strings.Contains(s, `"waiter_seat":"0-foundation"`) || strings.Contains(s, "escalate_seat") {
+		t.Fatal(s)
 	}
 }
