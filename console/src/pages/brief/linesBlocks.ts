@@ -86,11 +86,14 @@ export function linesPlanBlock(read: Read<LedgerLines> | undefined, asks: OwnerA
   // on the Owner or overdue named, as the rows sort them.
   const wanting = lines.filter(x => (x.waiting ?? 0) > 0 || x.overdue > 0)
   const SEG_MARK = { ok: 'done', pending: 'doing', boundary: 'waiting', warn: 'you', unknown: 'todo' } as const
+  const doneCount = total.segs.find(g => g.state === 'ok')?.count ?? 0
+  const wantingText = wanting.length ? `${wanting.length} line${wanting.length === 1 ? '' : 's'} with something on you or overdue` : ''
   const card: CardSummary = {
     ...face,
-    main: total.percent == null ? { value: '–', unit: total.percentOf } : { value: `${total.percent}%`, unit: `done · ${lines.length} lines` },
-    say: total.percent == null ? `the done share is not served: ${total.percentOf}` : `${total.percentOf}${wanting.length ? `; ${wanting.length} line${wanting.length === 1 ? '' : 's'} with something on you or overdue` : ''}`,
-    state: total.percent == null ? 'unmeasured' : wanting.length ? 'watch' : 'clear',
+    // No share while some items are not read (LAW-8), but what was read is still said: the items done, the unread beside.
+    main: total.percent != null ? { value: `${total.percent}%`, unit: `done · ${lines.length} lines` } : total.unread ? { value: String(doneCount), unit: `done · ${lines.length} lines` } : { value: '–', unit: total.percentOf },
+    say: [total.percent != null ? total.percentOf : total.unread ? `${total.unread} item${total.unread === 1 ? '' : 's'} not read yet, so no done share` : `the done share is not served: ${total.percentOf}`, wantingText].filter(Boolean).join('; '),
+    state: total.percent == null && !total.unread ? 'unmeasured' : wanting.length ? 'watch' : 'clear',
     exceptions: wanting.slice(0, 3).map(({ l, waiting: w, overdue }) => ({ key: 'you' as const, text: l.id, aside: [w ? `${w} on you` : '', overdue ? `${overdue} overdue` : ''].filter(Boolean).join(' · '), href: linePlanHref(l.id), title: l.goal?.trim() || l.id })),
     chart: total.segs.length ? { kind: 'segments', parts: total.segs.map(g => ({ key: SEG_MARK[g.state], label: g.label, value: g.count, title: `${g.count} ${g.label}` })) } : null,
     size: wanting.length ? 'm' : 's',

@@ -56,6 +56,14 @@ describe('lines-plan card', () => {
     expect([c.state, c.exceptions.map(e => e.text)]).toEqual(['watch', ['10-cockpit']])
     expect(c.chart?.kind).toBe('segments')
   })
+  // PROD 2026-12-09: 24 items stayed unread 9 hours after a release, the ledger served no share, and the card dropped
+  // the 388 done it had read.
+  it('says the items done when some items are not read, the share left out', () => {
+    const part: LedgerLines = { ...ledger, rollup: { ...ledger.rollup, percent_done: null, items_unread: 24 } as LedgerLines['rollup'] }
+    const c = linesPlanBlock({ ok: true, data: part }, {}, seats, NOW).card!
+    expect([c.main.value, c.state]).toEqual(['4', 'watch'])
+    expect(c.say).toContain('24 items not read yet, so no done share')
+  })
   it('is unmeasured when the ledger is not read', () => {
     expect(linesPlanBlock({ ok: false, reason: 'HTTP 401' }, {}, undefined, NOW).card?.state).toBe('unmeasured')
   })

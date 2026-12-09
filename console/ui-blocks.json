@@ -2219,9 +2219,9 @@
         "plan-conclusion": "问一条线做了多少给那条线的 plan-conclusion"
       },
       "summary": {
-        "main": "the ledger's done share over all lines",
+        "main": "the ledger's done share over all lines; the items done while some are not read",
         "say": "what the share counts, and how many lines have something on the Owner or overdue",
-        "state": "clear; watch while a line has something on the Owner or overdue; unmeasured when the share is not served",
+        "state": "clear; watch while a line has something on the Owner or overdue; unmeasured when the ledger is not read or serves no share",
         "exceptions": "those lines, red",
         "chart": "the rollup's bar by state",
         "size": "s",
