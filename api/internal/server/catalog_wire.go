@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -20,20 +18,19 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
-	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/cataloglanding"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // The map's pool of what it cannot perceive (catalog, 0.2 map line,
@@ -45,8 +42,8 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 	s.catalogOnce.Do(func() {
 		s.catalog = &catalog.Scanner{Source: s.catalogSource}
 		s.catalog.AfterRound = func(ctx context.Context) { s.catalog.KeepStatus(ctx, s.catalogStatusInputs()) }
-		s.catalog.UsersChanged = catalogusers.Writer{DB: func() eventlog.DB { return s.bus.db() }}.Kept
-		s.catalog.LandingChanged = cataloglanding.Writer{DB: func() eventlog.DB { return s.bus.db() }}.Kept
+		s.catalog.UsersChanged = coordassembly.BusCatalogusersWriter{DB: func() eventlog.DB { return s.bus.db() }}.Kept
+		s.catalog.LandingChanged = coordassembly.BusCataloglandingWriter{DB: func() eventlog.DB { return s.bus.db() }}.Kept
 		// The map's coverage records go to the evaluation domain's checkup
 		// coverage, written as the controller (the in-process writer; the
 		// record's rule names the map).

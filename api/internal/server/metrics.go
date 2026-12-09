@@ -2,22 +2,20 @@ package server
 
 import (
 	"context"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
-	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
-	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
-	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
-	tenantassembly "github.com/weitingzhao/bifrost-platform/api/internal/tenant/assembly"
 	"net/http"
 	"strings"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gatecluster"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/httpmetrics"
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
+	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/maintainer"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
+	tenantassembly "github.com/weitingzhao/bifrost-platform/api/internal/tenant/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
 
@@ -47,8 +45,8 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	verificationassembly.WriteMetrics(&b, full)
 	deliveryassembly.PolicyWriteMetrics(&b)
 	lineageassembly.WriteThreadMetrics(&b)
-	relay.WriteMetrics(&b)
-	gatecluster.WriteMetrics(&b)
+	coordassembly.BusRelayWriteMetrics(&b)
+	coordassembly.BusGateclusterWriteMetrics(&b)
 	deliveryassembly.DeliveryWriteBusReaderMetrics(&b)
 	readerseen.WriteMetrics(&b)
 	coordassembly.SaidStreamWriteMetrics(&b)

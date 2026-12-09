@@ -4,20 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/alertletters"
-	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
-	buscards "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/guardhint"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/runhooks"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
-	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
-	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
-	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
-	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"log/slog"
 	"net/http"
 	"os"
@@ -29,24 +15,22 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
-	"k8s.io/client-go/dynamic"
-
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/dailynotice"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
+	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/drill"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gate"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gatecluster"
-	bushook "github.com/weitingzhao/bifrost-platform/api/internal/bus/hook"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/hostdeploy"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/mailwake"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/ownerq"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/states"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
+	"k8s.io/client-go/dynamic"
 )
 
 // The bus, step 1 (api/internal/bus/RULES.md): the ledger is agentrt's event
@@ -63,23 +47,23 @@ import (
 // busWiring is what the bus is in this process.
 type busWiring struct {
 	pool atomic.Pointer[pgxpool.Pool]
-	gate atomic.Pointer[gate.Gate]
+	gate atomic.Pointer[coordassembly.BusGateGate]
 	// head is how the bus starts head-release's pass and which event a started
 	// run names as its cause.
 	head deliveryassembly.HeadWaker
 	// finished names the runs gate-cluster said finished, for the pipeline
 	// records (bus step 2).
-	finished gatecluster.FinishedRuns
+	finished coordassembly.BusGateclusterFinishedRuns
 	// gitLedger: this environment keeps git.main.advanced in the ledger
 	// (the Gitea hook or the bus is on), so display readers may ask it where
 	// main is (mainOf).
 	gitLedger atomic.Bool
 	// runHooks are the readers woken by ci.run.finished instead of a timer
 	// (bus/runhooks); RunHooks registers one.
-	runHooks runhooks.Registry
+	runHooks coordassembly.BusRunhooksRegistry
 	// mail wakes the seats waiting on their inbox (bus/mailwake); mailLive:
 	// this process follows seat.mail.arrived.
-	mail     mailwake.Hub
+	mail     coordassembly.BusMailwakeHub
 	mailLive atomic.Bool
 }
 
@@ -97,15 +81,15 @@ func (s *Server) announceCards(ts []ownerassembly.ApprovalsTransition) {
 	if db == nil {
 		return
 	}
-	list := make([]buscards.Card, 0, len(ts))
+	list := make([]coordassembly.BusCardsCard, 0, len(ts))
 	for _, t := range ts {
-		c := buscards.Card{Type: buscards.TypeOf(t.AuditAction), ID: t.ID, Action: t.Action, Status: t.Status, Number: t.Number}
-		if c.Type == buscards.TypeNotified {
-			c.Kind, c.Channel = buscards.ParseNotice(t.Detail)
+		c := coordassembly.BusCardsCard{Type: coordassembly.BusCardsTypeOf(t.AuditAction), ID: t.ID, Action: t.Action, Status: t.Status, Number: t.Number}
+		if c.Type == coordassembly.BusCardsTypeNotified {
+			c.Kind, c.Channel = coordassembly.BusCardsParseNotice(t.Detail)
 		}
 		list = append(list, c)
 	}
-	buscards.AnnounceInBackground(db, list)
+	coordassembly.BusCardsAnnounceInBackground(db, list)
 }
 
 // announceAlerts writes Alertmanager's alerts to the bus as alert.rule.fired
@@ -113,7 +97,7 @@ func (s *Server) announceCards(ts []ownerassembly.ApprovalsTransition) {
 // no ledger is configured. A process that just started waits for the ledger,
 // and an error asks Alertmanager to send again: it repeats a delivered alert
 // only after 12 hours.
-func (s *Server) announceAlerts(ctx context.Context, facts []opsagent.AlertFact) error {
+func (s *Server) announceAlerts(ctx context.Context, facts []coordassembly.OpsAgentAlertFact) error {
 	if s.agentRuntime == nil || s.agentRuntime.late == nil {
 		return nil
 	}
@@ -143,13 +127,13 @@ func (s *Server) announceAlerts(ctx context.Context, facts []opsagent.AlertFact)
 		slog.Warn("bus: direct alert delivery: the subscription table does not load", "error", serr)
 		return nil
 	}
-	d := subscribe.Dispatcher{DB: db, Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster), Send: func(ctx context.Context, key, to, body string, cause int64) error {
+	d := coordassembly.BusSubscribeDispatcher{DB: db, Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster), Send: func(ctx context.Context, key, to, body string, cause int64) error {
 		return coordassembly.CoordPostConclusionCaused(ctx, db, key, to, body, cause)
 	}}
 	for _, f := range fired {
-		ev := subscribe.Event{ID: relay.EventID(f.EventID), Type: busalerts.Type, Subject: busalerts.SubjectOf(f.Alert),
+		ev := coordassembly.BusSubscribeEvent{ID: coordassembly.BusRelayEventID(f.EventID), Type: busalerts.Type, Subject: busalerts.SubjectOf(f.Alert),
 			Ref: busalerts.Ref, Change: f.Status}
-		d.DeliverDirect(ctx, subs, relay.Tenant, ev)
+		d.DeliverDirect(ctx, subs, coordassembly.BusRelayTenant, ev)
 	}
 	return nil
 }
@@ -162,15 +146,15 @@ func busLogf(format string, args ...any) { slog.Info(fmt.Sprintf(format, args...
 // for the relay, drills included: a drill goes through the relay to the stream,
 // which is what it proves.
 var (
-	busEventsAfter   = relay.EventsAfterOf(eventlog.EventFilter{HiddenPrefixes: []string{drill.StreamPrefix}})
-	relayEventsAfter = relay.EventsAfterOf(eventlog.EventFilter{})
+	busEventsAfter   = coordassembly.BusRelayEventsAfterOf(eventlog.EventFilter{HiddenPrefixes: []string{drill.StreamPrefix}})
+	relayEventsAfter = coordassembly.BusRelayEventsAfterOf(eventlog.EventFilter{})
 )
 
 // mountBus mounts the gate's routes and Gitea's hook. The gate answers 503
 // until the ledger is connected (and without AGENTRT_ENV); the hook answers
 // 503 without its secret.
 func (s *Server) mountBus(r chi.Router) {
-	h := bushook.New(s.bus.db)
+	h := coordassembly.BusHookNew(s.bus.db)
 	// Its only refusal is a bad signature (wall foundation.bus-hook-token); the
 	// hook package stays off wallrefusal, whose event is no bus state.
 	r.Post("/bus/hooks/gitea", func(w http.ResponseWriter, r *http.Request) {
@@ -184,7 +168,7 @@ func (s *Server) mountBus(r chi.Router) {
 		s.approvals.Announce = s.announceCards
 		s.announceQuestionsOnBus()
 	}
-	route := func(serve func(*gate.Gate, http.ResponseWriter, *http.Request)) http.HandlerFunc {
+	route := func(serve func(*coordassembly.BusGateGate, http.ResponseWriter, *http.Request)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			g := s.bus.gate.Load()
 			if g == nil && s.agentRuntime != nil && s.agentRuntime.late != nil {
@@ -201,14 +185,14 @@ func (s *Server) mountBus(r chi.Router) {
 	// Read-only, viewer and above: the events name repositories, commits and
 	// seats. /bus/stream keeps the bearer too: the Console reads it with fetch
 	// streaming (an EventSource cannot send a bearer).
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/events", route((*gate.Gate).HandleEvents))
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/stream", route((*gate.Gate).HandleStream))
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/trace", route((*gate.Gate).HandleTrace))
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/clients", route((*gate.Gate).HandleClients))
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/events", route((*coordassembly.BusGateGate).HandleEvents))
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/stream", route((*coordassembly.BusGateGate).HandleStream))
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/trace", route((*coordassembly.BusGateGate).HandleTrace))
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/clients", route((*coordassembly.BusGateGate).HandleClients))
 	// The problem loop, computed when asked (agentrt/coord, LAW-8).
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/problems", s.handleBusProblems)
 	// Each subject's latest state for a registered state type (2026-11-20).
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/states", states.Deps{DB: s.bus.db}.Handle)
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/states", coordassembly.BusStatesDeps{DB: s.bus.db}.Handle)
 	// What the bus's work does, computed when asked (bus/effect).
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/effect", s.handleBusEffect)
 	// The known regressions on main (bus/regressions): a seat records one or its fix as itself.
@@ -223,14 +207,14 @@ func (s *Server) mountBus(r chi.Router) {
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/acceptance", s.busAcceptance().HandleLatest)
 	r.With(writers).Post("/bus/guard-blocks", s.guard("record_guard_block", s.busGuardBlocks().HandleRecord))
 	// The agent hooks' hints (2026-12-05): only told, never refused, so apart from the blocks.
-	r.With(writers).Post("/bus/guard-hints", s.guard("record_guard_hint", guardhint.API{DB: s.bus.db, Who: writerOf}.HandleRecord))
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/guard-hints", guardhint.API{DB: s.bus.db, Who: writerOf}.HandleCount)
+	r.With(writers).Post("/bus/guard-hints", s.guard("record_guard_hint", coordassembly.BusGuardhintAPI{DB: s.bus.db, Who: writerOf}.HandleRecord))
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/guard-hints", coordassembly.BusGuardhintAPI{DB: s.bus.db, Who: writerOf}.HandleCount)
 	// The change of generation, from its registers (bus/effect).
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/nextgen", s.handleBusNextgen)
 	// What the bus promises and to whom, from its registers (bus/registry).
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/contract", registry.HandleContract)
 	// The desired version of what runs on the hosts outside the cluster, and what they run (bus/hostdeploy).
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/hosts/{host}/desired", hostdeploy.API{DB: s.bus.db, Planes: hostdeploy.PlanesFromEnv()}.HandleDesired)
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/hosts/{host}/desired", coordassembly.BusHostdeployAPI{DB: s.bus.db, Planes: coordassembly.BusHostdeployPlanesFromEnv()}.HandleDesired)
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/observe", s.busObserve().ServeHTTP)
 }
 
@@ -242,43 +226,45 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		slog.Error("bus: the register does not load; the bus is off", "error", err)
 		return
 	}
-	rocket, ok := tenants[relay.Tenant]
-	if !ok || !relay.EnvRE.MatchString(env) {
+	rocket, ok := tenants[coordassembly.BusRelayTenant]
+	if !ok || !coordassembly.BusRelayEnvRE.MatchString(env) {
 		slog.Info("bus: off (no rocket register, or AGENTRT_ENV is not an environment name)", "env", env)
 		return
 	}
 	s.bus.pool.Store(pool)
-	ledger := &relay.PGLedger{DB: func() relay.TxBeginner { return pool }, EventsAfter: busEventsAfter}
-	cfg, natsOn, err := relay.ConfigFromEnv(env)
+	ledger := &coordassembly.BusRelayPGLedger{DB: func() coordassembly.BusRelayTxBeginner { return pool }, EventsAfter: busEventsAfter}
+	cfg, natsOn, err := coordassembly.BusRelayConfigFromEnv(env)
 	if err != nil {
 		slog.Error("bus: NATS is off", "error", err)
 	}
-	hookOn := strings.TrimSpace(os.Getenv(bushook.EnvSecret)) != ""
+	hookOn := strings.TrimSpace(os.Getenv(coordassembly.BusHookEnvSecret)) != ""
 	s.bus.gitLedger.Store((hookOn || natsOn) && s.delivery != nil)
 
 	if role.RunsAPI() {
-		g := &gate.Gate{Ledger: ledger, Tenant: rocket, Env: env, Wake: &gate.Waker{}, Logf: busLogf, Since: relay.CursorAt(pool)}
+		g := &coordassembly.BusGateGate{Ledger: ledger, Tenant: rocket, Env: env, Wake: &coordassembly.BusGateWaker{}, Logf: busLogf, Since: coordassembly.BusRelayCursorAt(pool)}
 		if subs, err := registry.LoadSubscriptions(); err == nil {
-			g.Clients = subscribe.RosterClients(subs, env)
+			g.Clients = coordassembly.BusSubscribeRosterClients(subs, env)
 			g.TablesLoadedAt = time.Now()
 		}
 		if natsOn {
-			nc, cerr := relay.Connect(cfg.URL, relay.ReaderUser, cfg.ReaderPassword, "platform-api bus gate")
+			nc, cerr := coordassembly.BusRelayConnect(cfg.URL, coordassembly.BusRelayReaderUser, cfg.ReaderPassword, "platform-api bus gate")
 			if cerr != nil {
 				slog.Error("bus gate: NATS connection; waiters re-read the ledger", "error", cerr)
 			} else {
-				if _, serr := gate.WakeOn(nc, relay.Tenant, env, g.Wake); serr != nil {
+				if _, serr := coordassembly.BusGateWakeOn(nc, coordassembly.BusRelayTenant, env, g.Wake); serr != nil {
 					slog.Error("bus gate: NATS subscription; waiters re-read the ledger", "error", serr)
 				}
 				g.NATSUp = nc.IsConnected
 				if js, jerr := jetstream.New(nc); jerr == nil {
-					receipts := &relay.Receipts{JS: js, Tenant: relay.Tenant, Env: env}
+					receipts := &coordassembly.BusRelayReceipts{JS: js, Tenant: coordassembly.BusRelayTenant, Env: env}
 					g.Receipts = receipts
-					journey := &gate.JSJourney{JS: js, Tenant: relay.Tenant, Env: env}
+					journey := &coordassembly.BusGateJSJourney{JS: js, Tenant: coordassembly.BusRelayTenant, Env: env}
 					g.Journey = journey
 					safego.Go("bus-receipts-warm", func() { journey.Warm(ctx) })
-					g.ReceiptFeed = &gate.ReceiptFeed{}
-					safego.Go("bus-gate-follow-receipts", func() { gate.FollowReceipts(ctx, js, relay.Tenant, env, g.ReceiptFeed, busLogf) })
+					g.ReceiptFeed = &coordassembly.BusGateReceiptFeed{}
+					safego.Go("bus-gate-follow-receipts", func() {
+						coordassembly.BusGateFollowReceipts(ctx, js, coordassembly.BusRelayTenant, env, g.ReceiptFeed, busLogf)
+					})
 					s.followSeatMail(ctx, nc, receipts, env)
 				}
 				context.AfterFunc(ctx, nc.Close)
@@ -354,7 +340,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		}
 		return ""
 	}
-	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: ownerassembly.PlanBriefZone,
+	coordassembly.BusDailynoticeStartOnProd(ctx, os.Getenv, coordassembly.BusDailynoticeSources{DB: s.bus.db, Zone: ownerassembly.PlanBriefZone,
 		Readout: coordassembly.EvalHandler(s.bus.db, s.evalProm, coordassembly.EvalLookups{Tasks: s.evalFailedTasks, UnitInstalls: evalUnitInstalls, Read: commitMessage,
 			DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus}, nil),
 		Status: s.catalogScanner().KeptStatus,
@@ -368,7 +354,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 			Namespace: s.delivery.PipelinesNamespace(), ConfigDir: s.cfg.ConfigDir(), DB: s.bus.db})
 	}
 	if (hookOn || natsOn) && s.delivery != nil {
-		rec := &bushook.Reconciler{DB: s.bus.db, Repos: bushook.ReposFromEnv(), Head: s.agentRuntimeMains(), Logf: busLogf}
+		rec := &coordassembly.BusHookReconciler{DB: s.bus.db, Repos: coordassembly.BusHookReposFromEnv(), Head: s.agentRuntimeMains(), Logf: busLogf}
 		safego.Go("bus-gate-git-reconcile", func() { rec.Run(ctx) })
 		slog.Info("bus gate-git: reconciling main every 5 minutes", "repos", rec.Repos)
 	}
@@ -377,7 +363,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	}
 	s.startGateCluster(ctx, env)
 	s.startRunSummaries(ctx)
-	nc, err := relay.Connect(cfg.URL, relay.RelayUser, cfg.RelayPassword, "platform-workers bus relay")
+	nc, err := coordassembly.BusRelayConnect(cfg.URL, coordassembly.BusRelayRelayUser, cfg.RelayPassword, "platform-workers bus relay")
 	if err != nil {
 		slog.Error("bus relay: NATS connection; the relay is off", "error", err)
 		return
@@ -389,23 +375,23 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		return
 	}
 	safego.Go("bus-relay", func() {
-		if !relay.EnsureEventStreamUntil(ctx, js, relay.Tenant, env) {
+		if !coordassembly.BusRelayEnsureEventStreamUntil(ctx, js, coordassembly.BusRelayTenant, env) {
 			return
 		}
-		safego.Go("bus-stream-sizes", func() { relay.WatchStreamSizes(ctx, js, relay.Tenant, env) })
+		safego.Go("bus-stream-sizes", func() { coordassembly.BusRelayWatchStreamSizes(ctx, js, coordassembly.BusRelayTenant, env) })
 		if deliveryassembly.HeadEnabled() {
 			s.bus.head.Consume(ctx, js, env)
 		}
 		s.subscriptions(pool).Run(ctx, js, env)
-		s.bus.runHooks.Consume(ctx, js, env, gatecluster.TypeRunFinished)
+		s.bus.runHooks.Consume(ctx, js, env, coordassembly.BusGateclusterTypeRunFinished)
 		s.consumeConclusions(ctx, js, env)
 		s.consumeWindowQueue(ctx, js, env)
-		alertletters.Consumer{DB: s.bus.db, Post: coordassembly.CoordPostConclusionCaused, Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster)}.Consume(ctx, js, env)
+		coordassembly.BusAlertlettersConsumer{DB: s.bus.db, Post: coordassembly.CoordPostConclusionCaused, Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster)}.Consume(ctx, js, env)
 		s.consumeUnitWatch(ctx, js, env)
 		s.consumeReleaseRecords(ctx, js, env)
-		r := &relay.Relay{Ledger: &relay.PGLedger{DB: func() relay.TxBeginner { return pool }, EventsAfter: relayEventsAfter}, Out: &relay.JSOut{JS: js, Stream: relay.EventStreamName(relay.Tenant, env)},
+		r := &coordassembly.BusRelayRelay{Ledger: &coordassembly.BusRelayPGLedger{DB: func() coordassembly.BusRelayTxBeginner { return pool }, EventsAfter: relayEventsAfter}, Out: &coordassembly.BusRelayJSOut{JS: js, Stream: coordassembly.BusRelayEventStreamName(coordassembly.BusRelayTenant, env)},
 			Tenant: rocket, Env: env, Logf: busLogf}
-		r.Run(ctx, relay.Listen(ctx, pool, busLogf))
+		r.Run(ctx, coordassembly.BusRelayListen(ctx, pool, busLogf))
 	})
 }
 
@@ -421,7 +407,7 @@ func (s *Server) startGateCluster(ctx context.Context, env string) {
 	if s.delivery != nil {
 		ns = s.delivery.PipelinesNamespace()
 	}
-	g := &gatecluster.Gate{Ledger: &gatecluster.PGLedger{DB: s.bus.db}, Namespace: ns, Env: env, Logf: busLogf, OnFinished: s.bus.finished.Add,
+	g := &coordassembly.BusGateclusterGate{Ledger: &coordassembly.BusGateclusterPGLedger{DB: s.bus.db}, Namespace: ns, Env: env, Logf: busLogf, OnFinished: s.bus.finished.Add,
 		UnitTaskLabel: verificationassembly.UnitExecLabelPlan, Dynamic: s.clusterDynamic, Watches: watchSpecs("rocket")}
 	if s.delivery != nil {
 		s.delivery.SetRunCache(g, s.earnedReadRoutes(ctx))
@@ -448,7 +434,7 @@ func (s *Server) startRunCache(ctx context.Context) {
 		return
 	}
 	ns := s.delivery.PipelinesNamespace()
-	g := &gatecluster.Gate{CacheOnly: true, WatchTasks: true, UnitTaskLabel: verificationassembly.UnitExecLabelPlan, Namespace: ns, Logf: busLogf, Dynamic: s.clusterDynamic}
+	g := &coordassembly.BusGateclusterGate{CacheOnly: true, WatchTasks: true, UnitTaskLabel: verificationassembly.UnitExecLabelPlan, Namespace: ns, Logf: busLogf, Dynamic: s.clusterDynamic}
 	s.delivery.SetRunCache(g, s.earnedReadRoutes(ctx))
 	safego.Go("bus-run-cache", func() { g.Run(kubemetrics.WithSite(ctx, "bus.run-cache")) })
 	slog.Info("bus run cache: watching PipelineRuns for the display reads", "namespace", ns)
@@ -456,8 +442,8 @@ func (s *Server) startRunCache(ctx context.Context) {
 
 // followSeatMail wakes the inbox waiters of this api process on
 // seat.mail.arrived (mailwake.Hub.Follow).
-func (s *Server) followSeatMail(ctx context.Context, nc *nats.Conn, receipts *relay.Receipts, env string) {
-	if err := s.bus.mail.Follow(ctx, nc, receipts, relay.EventSubject(relay.Tenant, env, coordassembly.CoordSeatMailType)); err != nil {
+func (s *Server) followSeatMail(ctx context.Context, nc *nats.Conn, receipts *coordassembly.BusRelayReceipts, env string) {
+	if err := s.bus.mail.Follow(ctx, nc, receipts, coordassembly.BusRelayEventSubject(coordassembly.BusRelayTenant, env, coordassembly.CoordSeatMailType)); err != nil {
 		slog.Error("bus: seat mail subscription; inbox waiters only re-read", "error", err)
 		return
 	}
@@ -475,13 +461,13 @@ func (s *Server) mailWake(addr string) (<-chan struct{}, func()) {
 }
 
 // subscriptions is the subscription tables' dispatcher as this process wires it.
-func (s *Server) subscriptions(pool *pgxpool.Pool) subscribe.Dispatcher {
-	d := subscribe.Dispatcher{DB: pool, Detail: s.busRunDetail(), Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster),
+func (s *Server) subscriptions(pool *pgxpool.Pool) coordassembly.BusSubscribeDispatcher {
+	d := coordassembly.BusSubscribeDispatcher{DB: pool, Detail: s.busRunDetail(), Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster),
 		Send: func(ctx context.Context, key, to, body string, cause int64) error {
 			return coordassembly.CoordPostConclusionCaused(ctx, pool, key, to, body, cause)
 		}}
 	if s.delivery != nil {
-		d.Read = subscribe.Remembered(s.delivery.PolicyFacts().CommitMessage)
+		d.Read = coordassembly.BusSubscribeRemembered(s.delivery.PolicyFacts().CommitMessage)
 	}
 	return d
 }
@@ -493,10 +479,10 @@ func (s *Server) subscriptions(pool *pgxpool.Pool) subscribe.Dispatcher {
 // it first.
 func (s *Server) consumeConclusions(ctx context.Context, js jetstream.JetStream, env string) {
 	if s.approvals != nil {
-		relay.ConsumePasses(ctx, js, env, "card-created-notice", []string{buscards.TypeCreated}, s.approvals.NotifyCreated)
+		coordassembly.BusRelayConsumePasses(ctx, js, env, "card-created-notice", []string{coordassembly.BusCardsTypeCreated}, s.approvals.NotifyCreated)
 	}
-	relay.ConsumePasses(ctx, js, env, "card-conclusions", []string{buscards.TypeDecided, buscards.TypeExecuted}, s.cardConclusionsPass)
-	relay.ConsumePasses(ctx, js, env, "question-conclusions", []string{ownerq.TypeAnswered}, s.questionConclusionsPass)
+	coordassembly.BusRelayConsumePasses(ctx, js, env, "card-conclusions", []string{coordassembly.BusCardsTypeDecided, coordassembly.BusCardsTypeExecuted}, s.cardConclusionsPass)
+	coordassembly.BusRelayConsumePasses(ctx, js, env, "question-conclusions", []string{coordassembly.BusOwnerqTypeAnswered}, s.questionConclusionsPass)
 }
 
 // consumeWindowQueue moves the release window's queue on as soon as the window
@@ -506,7 +492,7 @@ func (s *Server) consumeWindowQueue(ctx context.Context, js jetstream.JetStream,
 	if s.delivery == nil {
 		return
 	}
-	relay.ConsumePasses(ctx, js, env, "window-queue", []string{gatecluster.TypeWindowChanged}, func(context.Context) {
+	coordassembly.BusRelayConsumePasses(ctx, js, env, "window-queue", []string{coordassembly.BusGateclusterTypeWindowChanged}, func(context.Context) {
 		if err := s.delivery.AdvanceWindowQueue(); err != nil {
 			slog.Warn("bus: window queue not advanced", "error", err)
 		}
@@ -524,7 +510,7 @@ func (s *Server) consumeUnitWatch(ctx context.Context, js jetstream.JetStream, e
 		Cluster: s.unitClusterOf, Namespace: s.delivery.PipelinesNamespace, Placed: s.placedUnitConfig})
 	pass := func(ctx context.Context) error { return errors.Join(s.unitWatchPass(ctx), evidence(ctx)) }
 	verificationassembly.UnitWatchOnMainMoved(ctx, env, pass, func(name string, each func(context.Context)) {
-		relay.ConsumePasses(ctx, js, env, name, []string{bushook.Type}, each)
+		coordassembly.BusRelayConsumePasses(ctx, js, env, name, []string{coordassembly.BusHookType}, each)
 	})
 }
 
@@ -542,7 +528,7 @@ func (s *Server) consumeReleaseRecords(ctx context.Context, js jetstream.JetStre
 	if s.releases == nil || s.releases.Service() == nil {
 		return
 	}
-	relay.ConsumePasses(ctx, js, env, "release-recorder", []string{gatecluster.TypeRunFinished}, func(context.Context) {
+	coordassembly.BusRelayConsumePasses(ctx, js, env, "release-recorder", []string{coordassembly.BusGateclusterTypeRunFinished}, func(context.Context) {
 		s.releases.Service().Kick()
 	})
 }
@@ -563,7 +549,7 @@ func (s *Server) questionConclusionsPass(ctx context.Context) {
 // of each row's topic: what gate-cluster says of the cluster's objects. A
 // row that does not parse leaves the gate without watches and says so; the
 // register's tests refuse such a file before it ships.
-func watchSpecs(tenant string) []gatecluster.WatchSpec {
+func watchSpecs(tenant string) []coordassembly.BusGateclusterWatchSpec {
 	rows, err := registry.Watches()
 	if err != nil {
 		busLogf("bus gate-cluster: no watches: %v", err)
@@ -574,10 +560,10 @@ func watchSpecs(tenant string) []gatecluster.WatchSpec {
 		busLogf("bus gate-cluster: no watches: %v", err)
 		return nil
 	}
-	out := make([]gatecluster.WatchSpec, 0, len(rows[tenant]))
+	out := make([]coordassembly.BusGateclusterWatchSpec, 0, len(rows[tenant]))
 	for _, w := range rows[tenant] {
 		ch := tenants[tenant].Channels[w.Type]
-		out = append(out, gatecluster.WatchSpec{Watch: w, Ref: ch.Ref, Window: states.Window(ch.Retention)})
+		out = append(out, coordassembly.BusGateclusterWatchSpec{Watch: w, Ref: ch.Ref, Window: coordassembly.BusStatesWindow(ch.Retention)})
 	}
 	return out
 }

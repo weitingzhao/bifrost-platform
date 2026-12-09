@@ -5,8 +5,8 @@ import (
 	"errors"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/ownernotice"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
@@ -64,7 +64,7 @@ func (s *Server) wireAgentThreads(dataDir string, role config.Role, titleStore *
 			if err := ownerassembly.Notify(ctx, agentThreadNotice(title, body, kind, id)); err != nil {
 				return err
 			}
-			if n, ok := ownernotice.Liveness(kind, id); ok {
+			if n, ok := coordassembly.BusOwnernoticeLiveness(kind, id); ok {
 				s.sayOwnerNotice(ctx, n)
 			}
 			return nil

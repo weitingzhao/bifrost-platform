@@ -5,11 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/auditstore"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
-	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
-	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"log/slog"
 	"net/http"
 	"os"
@@ -19,25 +14,25 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
-
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"k8s.io/client-go/dynamic"
-	"k8s.io/client-go/kubernetes"
-
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/auditstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/checklist"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
+	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network"
-	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
@@ -46,6 +41,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/telemetry"
 	tenantassembly "github.com/weitingzhao/bifrost-platform/api/internal/tenant/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
 )
 
 type Server struct {
@@ -107,7 +104,7 @@ type Server struct {
 	instruments     *ownerassembly.InstrumentsService
 	instrumentsOnce sync.Once
 	checklist       *checklist.Handler
-	opsagent        *opsagent.Handler
+	opsagent        *coordassembly.OpsAgentHandler
 	agentgovernance *ownerassembly.GovernanceHandler
 	lineage         *lineageassembly.Handler
 	releases        *deliveryassembly.ReleasesHandler
@@ -220,7 +217,7 @@ func New(cfg *config.Config) (*Server, error) {
 		mcp:             computeassembly.MCPNewHandler(),
 		delivery:        deliveryassembly.DeliveryNewHandler(cfg, audit),
 		checklist:       checklistH,
-		opsagent:        opsagent.NewHandler(audit),
+		opsagent:        coordassembly.OpsAgentNewHandler(audit),
 		plane:           plane,
 		planeURL:        planeURL,
 		mountPlane:      mountPlane,

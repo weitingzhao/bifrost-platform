@@ -4,77 +4,67 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/acceptance"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/drill"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/effect"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/guardblock"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/observe"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/privilege"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/regressions"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 // The bus's read routes live in the bus packages (bus/regressions,
 // bus/registry, bus/observe, bus/effect, bus/subscribe); this file hands
 // them what they stand on.
 
-func (s *Server) busRegressions() regressions.API {
-	return regressions.API{DB: s.bus.db, Who: writerOf}
+func (s *Server) busRegressions() coordassembly.BusRegressionsAPI {
+	return coordassembly.BusRegressionsAPI{DB: s.bus.db, Who: writerOf}
 }
 
-func (s *Server) busPrivilege() privilege.API {
-	return privilege.API{DB: s.bus.db, Who: writerOf}
+func (s *Server) busPrivilege() coordassembly.BusPrivilegeAPI {
+	return coordassembly.BusPrivilegeAPI{DB: s.bus.db, Who: writerOf}
 }
 
-func (s *Server) busAcceptance() acceptance.API {
-	return acceptance.API{DB: s.bus.db, Who: writerOf}
+func (s *Server) busAcceptance() coordassembly.BusAcceptanceAPI {
+	return coordassembly.BusAcceptanceAPI{DB: s.bus.db, Who: writerOf}
 }
 
-func (s *Server) busGuardBlocks() guardblock.API {
-	return guardblock.API{DB: s.bus.db, Who: writerOf}
+func (s *Server) busGuardBlocks() coordassembly.BusGuardblockAPI {
+	return coordassembly.BusGuardblockAPI{DB: s.bus.db, Who: writerOf}
 }
 
-func (s *Server) busObserve() observe.Handler {
-	return observe.Handler{
+func (s *Server) busObserve() coordassembly.BusObserveHandler {
+	return coordassembly.BusObserveHandler{
 		Pool:    s.bus.pool.Load,
 		Letters: coordassembly.CoordReadLetters,
-		Ledger: func(pool *pgxpool.Pool) relay.Ledger {
-			return &relay.PGLedger{DB: func() relay.TxBeginner { return pool }, EventsAfter: busEventsAfter}
+		Ledger: func(pool *pgxpool.Pool) coordassembly.BusRelayLedger {
+			return &coordassembly.BusRelayPGLedger{DB: func() coordassembly.BusRelayTxBeginner { return pool }, EventsAfter: busEventsAfter}
 		},
-		CursorAt: func(pool *pgxpool.Pool) func(context.Context, time.Time) (relay.Cursor, error) {
-			return relay.CursorAt(pool)
+		CursorAt: func(pool *pgxpool.Pool) func(context.Context, time.Time) (coordassembly.BusRelayCursor, error) {
+			return coordassembly.BusRelayCursorAt(pool)
 		},
 		Gate:  s.bus.gate.Load,
-		Cache: observe.NewCache(time.Minute, 10*time.Minute),
+		Cache: coordassembly.BusObserveNewCache(time.Minute, 10*time.Minute),
 	}
 }
 
-func (s *Server) busEffect() effect.Deps {
-	d := effect.Deps{ProblemEvidence: effect.ProblemEvidence(s.bus.db, drill.Stream), Promql: s.promql, RecordedRuns: effect.RecordedRuns(s.bus.db)}
+func (s *Server) busEffect() coordassembly.BusEffectDeps {
+	d := coordassembly.BusEffectDeps{ProblemEvidence: coordassembly.BusEffectProblemEvidence(s.bus.db, drill.Stream), Promql: s.promql, RecordedRuns: coordassembly.BusEffectRecordedRuns(s.bus.db)}
 	if s.delivery != nil {
 		d.CachedRuns = s.delivery.CachedRunsOf
 	}
 	if s.recordDB() != nil {
-		d.Wakes = func(ctx context.Context, since time.Time) (effect.Wakes, error) {
+		d.Wakes = func(ctx context.Context, since time.Time) (coordassembly.BusEffectWakes, error) {
 			db := s.recordDB()
 			if db == nil {
-				return effect.Wakes{}, errors.New("the agent runtime database is not connected")
+				return coordassembly.BusEffectWakes{}, errors.New("the agent runtime database is not connected")
 			}
 			w, err := coordassembly.CoordWakes(ctx, db, since)
-			return effect.Wakes{Delivered: w.Delivered, Undeliverable: w.Undeliverable, Acked: w.Acked, AckMedianSecs: w.AckMedianSecs, BySeat: w.BySeat}, err
+			return coordassembly.BusEffectWakes{Delivered: w.Delivered, Undeliverable: w.Undeliverable, Acked: w.Acked, AckMedianSecs: w.AckMedianSecs, BySeat: w.BySeat}, err
 		}
 	}
 	return d
@@ -99,7 +89,7 @@ func (s *Server) earnedReadRoutes(ctx context.Context) map[string]bool {
 }
 
 // busRunDetail answers a subscription row's params.detail.
-func (s *Server) busRunDetail() subscribe.Detail {
+func (s *Server) busRunDetail() coordassembly.BusSubscribeDetail {
 	var taskRuns func(ctx context.Context, run, task string) ([]unstructured.Unstructured, error)
 	if s.delivery != nil {
 		taskRuns = func(ctx context.Context, run, task string) ([]unstructured.Unstructured, error) {
@@ -107,8 +97,8 @@ func (s *Server) busRunDetail() subscribe.Detail {
 				"tekton.dev/pipelineRun="+run+",tekton.dev/pipelineTask="+task)
 		}
 	}
-	read := subscribe.RunDetail(s.busRegressions().OpenDetail, taskRuns)
-	return func(ctx context.Context, row registry.Subscription, ev subscribe.Event) (map[string]string, error) {
+	read := coordassembly.BusSubscribeRunDetail(s.busRegressions().OpenDetail, taskRuns)
+	return func(ctx context.Context, row registry.Subscription, ev coordassembly.BusSubscribeEvent) (map[string]string, error) {
 		values, err := read(ctx, row, ev)
 		// A landing's refusal also says what its CI run failed on.
 		if refusal := values["refusal"]; refusal != "" {
@@ -128,7 +118,7 @@ func (s *Server) openRegressions(ctx context.Context, repo string) ([]deliveryas
 	return knownRegressions(open), nil
 }
 
-func knownRegressions(open []regressions.Regression) []deliveryassembly.DeliveryKnownRegression {
+func knownRegressions(open []coordassembly.BusRegressionsRegression) []deliveryassembly.DeliveryKnownRegression {
 	out := make([]deliveryassembly.DeliveryKnownRegression, 0, len(open))
 	for _, g := range open {
 		out = append(out, deliveryassembly.DeliveryKnownRegression{Introduced: g.Introduced, Impact: g.Impact, By: g.By, KnownAt: g.KnownAt.UTC().Format(time.RFC3339)})
@@ -146,7 +136,7 @@ func (s *Server) promql(ctx context.Context, q string) (map[string]float64, erro
 	if s.telemetry == nil {
 		return nil, fmt.Errorf("no Prometheus reader on this platform")
 	}
-	return s.telemetry.PromQLSum(ctx, q, effect.PromqlLabels)
+	return s.telemetry.PromQLSum(ctx, q, coordassembly.BusEffectPromqlLabels)
 }
 
 // handleBusProblems is GET /api/v1/bus/problems (coordassembly.CoordProblemsRoute).
