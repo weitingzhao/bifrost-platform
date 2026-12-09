@@ -116,7 +116,7 @@ export type LedgerStandard = { id: string; title: string; parent?: string; expec
 
 /** One row of a line's scorecard as the ledger serves it: a standard's score against its target, from a reading, the
  *  audit or the line's own word, and whether it is met (null: no score to judge). */
-export type LedgerScoreRow = { id: string; title: string; score: number | null; previous?: number | null; source: string; target?: number | null; better?: string; unit?: string; at?: string | null; met?: boolean | null }
+export type LedgerScoreRow = { id: string; title: string; score: number | null; /** The reading's value before this one, and when. */ previous?: { value: number; at?: string | null } | null; source: string; target?: number | null; better?: string; unit?: string; at?: string | null; met?: boolean | null }
 
 /** GET /api/v1/agentrt/ledger/lines/{line}: one line's goal, standards, items, done items and decisions. */
 export type LedgerLine = {
@@ -739,7 +739,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       { text: r.title, sub: r.id },
       r.met === true ? { text: 'met', tone: 'up' as const } : r.met === false ? { text: 'not met', tone: 'down' as const } : muted(r.score == null ? 'no number yet' : 'not judged'),
       { text: r.score == null ? '–' : `${r.score}${r.unit ? ` ${r.unit}` : ''}${r.target != null ? ` of ${r.target}${r.unit ? ` ${r.unit}` : ''}` : ''}`, sub: r.source === 'self' ? "the line's word" : r.source },
-      muted(r.previous != null ? `previous ${r.previous}` : '–'),
+      muted(r.previous != null ? `previous ${r.previous.value}` : '–'),
       r.at ? { text: day(r.at) } : muted('–'),
     ] as Cell[])],
     'now': !round3 ? [] : [head('No reply yet', noReply.reduce((n, p) => n + p.rows.length, 0) || 'none'),

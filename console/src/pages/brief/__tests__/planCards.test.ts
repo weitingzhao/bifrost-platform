@@ -104,13 +104,16 @@ describe('plan cards', () => {
   // score and target itself; not met first, no number next, met folded.
   it("draws the ledger's scorecard with met as the ledger judges it", () => {
     const scorecard = [
-      { id: '5-approvals/S1', title: 'median wait', score: 30, previous: 45, source: 'reading', target: 20, better: 'lower', unit: 'min', at: '2026-12-05T05:00:00Z', met: false },
+      { id: '5-approvals/S1', title: 'median wait', score: 30, previous: { value: 45, at: '2026-12-04T05:00:00Z' }, source: 'reading', target: 20, better: 'lower', unit: 'min', at: '2026-12-05T05:00:00Z', met: false },
       { id: '5-approvals/S2', title: 'cards on phone', score: 1, source: 'audit', target: 1, met: true },
       { id: '5-approvals/S3', title: 'by hand', score: null, source: 'self', target: null, met: null },
     ]
     const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, scorecard } }, at)
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     const c = planCards(b.plan, ['plan-scorecard'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    // The ledger serves previous as {value, at}; PROD 12-09 printed it as [object Object].
+    expect(JSON.stringify(c)).toContain('previous 45 min')
+    expect(JSON.stringify(c)).not.toContain('[object Object]')
     expect(c.main).toMatchObject({ value: '1', unit: 'of 3 met', tone: 'you' })
     expect(c.say).toBe('1 not met · 1 no number yet · 1 met')
     expect(c.state).toBe('watch')
@@ -123,12 +126,12 @@ describe('plan cards', () => {
   // The text face (get_brief as=text) reads the same Backlog and scorecard as the cards: their full forms are the
   // line-plan sections backlog and scorecard, built from the same view.
   it('gives the Backlog and the scorecard a text face of their own, the same numbers as the cards', () => {
-    const scorecard = [{ id: '5-approvals/S1', title: 'median wait', score: 30, source: 'reading', target: 20, unit: 'min', met: false }, { id: '5-approvals/S2', title: 'cards', score: 1, source: 'audit', target: 1, met: true }]
+    const scorecard = [{ id: '5-approvals/S1', title: 'median wait', score: 30, previous: { value: 45, at: '2026-12-04T05:00:00Z' }, source: 'reading', target: 20, unit: 'min', met: false }, { id: '5-approvals/S2', title: 'cards', score: 1, source: 'audit', target: 1, met: true }]
     const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, backlog: { count: 1, ids: ['5-approvals/I5'] }, scorecard } }, at)
     const text = (id: string) => b.sections!.find(x => x.id === id)!.rows.map(r => r.map(c => c.text).join(' | '))
     expect(text('backlog')[0]).toBe('— Backlog (1)')
     expect(text('backlog')[1]).toMatch(/^item I5 \|/)
-    expect(text('scorecard')).toEqual(['— Scorecard (1 of 2 met)', 'median wait | not met | 30 min of 20 min | – | –', 'cards | met | 1 of 1 | – | –'])
+    expect(text('scorecard')).toEqual(['— Scorecard (1 of 2 met)', 'median wait | not met | 30 min of 20 min | previous 45 | –', 'cards | met | 1 of 1 | – | –'])
     expect(FULL_FORM['plan-backlog']).toEqual(['backlog'])
     expect(FULL_FORM['plan-scorecard']).toEqual(['scorecard'])
   })

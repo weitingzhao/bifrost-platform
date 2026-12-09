@@ -874,7 +874,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const rowOf = (r: (typeof rows)[number], mark: CardState | null): BoardRow => ({ id: `score-${r.id}`, cells: [
         { text: `${r.id} ${r.title}`, title: r.title, wrap: true },
         r.score == null ? { text: r.target == null ? 'no target' : `– of ${num(r.target, r.unit)}`, muted: true }
-          : { text: `${num(r.score, r.unit)}${r.target != null ? ` of ${num(r.target, r.unit)}` : ''}`, ...(mark ? { mark } : {}), title: `${r.better ? `${r.better} is better` : ''}${r.previous != null ? ` · previous ${num(r.previous, r.unit)}` : ''}${r.at ? ` · ${TIME_CT.format(new Date(r.at))} CT` : ''}` },
+          : { text: `${num(r.score, r.unit)}${r.target != null ? ` of ${num(r.target, r.unit)}` : ''}`, ...(mark ? { mark } : {}), title: `${r.better ? `${r.better} is better` : ''}${r.previous != null ? ` · previous ${num(r.previous.value, r.unit)}` : ''}${r.at ? ` · ${TIME_CT.format(new Date(r.at))} CT` : ''}` },
         { text: SOURCE[r.source] ?? r.source, muted: true },
       ] })
       const groups: BoardGroup[] = [
