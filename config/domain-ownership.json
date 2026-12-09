@@ -412,6 +412,7 @@
           {"name": "api/internal/verification/assembly.EvidencePlanSources", "users": ["api/internal/server"], "why": "the verification domain's entrance: server mounts CI, evidence, unit and full-CI routes through it"},
           {"name": "api/internal/verification/assembly.EvidenceScopeRoute", "users": ["api/internal/server"], "why": "the verification domain's entrance: server mounts CI, evidence, unit and full-CI routes through it"},
           {"name": "api/internal/verification/assembly.EvidenceScopeSources", "users": ["api/internal/server"], "why": "the verification domain's entrance: server mounts CI, evidence, unit and full-CI routes through it"},
+          {"name": "api/internal/verification/assembly.EvidenceUnitInstalls", "users": ["api/internal/server"], "why": "the verification domain's entrance: server mounts CI, evidence, unit and full-CI routes through it"},
           {"name": "api/internal/verification/assembly.FollowRelease", "users": ["api/internal/server"], "why": "the verification domain's entrance: server mounts CI, evidence, unit and full-CI routes through it"},
           {"name": "api/internal/verification/assembly.FullCICheckRoute", "users": ["api/internal/server"], "why": "the verification domain's entrance: server mounts CI, evidence, unit and full-CI routes through it"},
           {"name": "api/internal/verification/assembly.FullCICheckSources", "users": ["api/internal/server"], "why": "the verification domain's entrance: server mounts CI, evidence, unit and full-CI routes through it"},

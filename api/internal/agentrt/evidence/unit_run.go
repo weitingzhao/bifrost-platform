@@ -178,8 +178,10 @@ func UnitEvidenceRow(u UnitEvidence) (EvidenceRow, error) {
 	return e, nil
 }
 
-// UnitInstall is the dependency installation of one completed unit run.
-type UnitInstall struct {
+// UnitInstall is the dependency installation of one completed unit run. It has
+// no name of its own so that a reader in another domain can take UnitInstalls
+// without importing this package.
+type UnitInstall = struct {
 	Repo, Unit  string
 	CompletedAt time.Time
 	Seconds     *int

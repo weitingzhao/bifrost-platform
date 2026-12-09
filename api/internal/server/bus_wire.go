@@ -346,7 +346,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		return ""
 	}
 	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: ownerassembly.PlanBriefZone,
-		Readout: coordassembly.EvalHandler(s.bus.db, s.evalProm, coordassembly.EvalLookups{Tasks: s.evalFailedTasks, Read: commitMessage,
+		Readout: coordassembly.EvalHandler(s.bus.db, s.evalProm, coordassembly.EvalLookups{Tasks: s.evalFailedTasks, UnitInstalls: evalUnitInstalls, Read: commitMessage,
 			DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus}, nil),
 		Status: s.catalogScanner().KeptStatus,
 	})

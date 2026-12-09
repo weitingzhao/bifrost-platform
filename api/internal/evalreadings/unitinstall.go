@@ -1,13 +1,27 @@
 package evalreadings
 
 import (
+	"context"
 	"fmt"
 	"sort"
+	"time"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
+	"github.com/jackc/pgx/v5"
 )
 
-type unitInstallRow = evidenceread.UnitInstall
+// unitInstallRow is one completed unit run whose dependency installation was
+// measured. The same struct as evidence.UnitInstall, so the server lends that
+// read here and neither domain imports the other.
+type unitInstallRow = struct {
+	Repo, Unit  string
+	CompletedAt time.Time
+	Seconds     *int
+	Tree, Errno *string
+}
+
+// UnitInstalls reads the units completed in [from, to) with a measured
+// installation (evidenceread.UnitInstalls, lent by the server).
+type UnitInstalls func(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]unitInstallRow, error)
 
 func unitInstallReading(name, unit, rule string, w Window) Reading {
 	return Reading{Name: name, Unit: unit, Window: w, Definition: Definition{

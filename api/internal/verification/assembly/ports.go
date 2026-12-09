@@ -115,6 +115,8 @@ type EvidencePlanSources = evidenceread.PlanSources
 type EvidenceScopeRoute = evidenceread.ScopeRoute
 type EvidenceScopeSources = evidenceread.ScopeSources
 
+var EvidenceUnitInstalls = evidenceread.UnitInstalls
+
 // From unitexec.
 type UnitExecCluster = unitexec.Cluster
 

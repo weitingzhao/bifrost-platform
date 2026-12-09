@@ -211,6 +211,9 @@ type Lookups struct {
 	// D10 reads the D10 status (ReadD10), for maturity_level's m4_d10 and
 	// the tree's d10 cap; nil leaves both unread.
 	D10 D10Read
+	// UnitInstalls is verification's read of the unit runs, for ci_unit_install_*;
+	// nil leaves them unmeasured.
+	UnitInstalls UnitInstalls
 }
 
 // Compute returns every reading of the window. db nil leaves the ledger

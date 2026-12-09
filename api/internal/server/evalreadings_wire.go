@@ -38,3 +38,7 @@ func (s *Server) evalProm() coordassembly.EvalProm {
 func (s *Server) evalFailedTasks(ctx context.Context, repo, uid string) (tasks, tests []string, err error) {
 	return verificationassembly.EvidenceFailedTasks(ctx, s.recordDB(), repo, uid)
 }
+
+// evalUnitInstalls is verification's read of the unit runs, for the readout's
+// ci_unit_install_* readings.
+var evalUnitInstalls = verificationassembly.EvidenceUnitInstalls

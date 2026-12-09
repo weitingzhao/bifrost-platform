@@ -114,7 +114,7 @@ func (s *Server) mountCoordination(r chi.Router) {
 		}
 		return func(p string) ([]string, bool) { o := of(p); return o.Domains, o.Perceived }, nil
 	}, time.Now)
-	lookups := coordassembly.EvalLookups{Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
+	lookups := coordassembly.EvalLookups{Tasks: s.evalFailedTasks, UnitInstalls: evalUnitInstalls, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
 		Commits: agentCommits, Files: commitFiles, PathOwner: pathOwner, SeatDomains: seatDomains,
 		D10: func() (string, error) {
 			if s.cfg == nil {
