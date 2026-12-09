@@ -15,10 +15,9 @@ import { ALL_IDLE_PATH, allIdleOf } from './teamIdle'
 import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
 import { type Reach, readReach } from './reachBlock'
 import { readScanPlaces, type ScanPlaces as ScanPlacesRead, scanPlacesPath } from './scanPlaces'
-import { OWED_SCANS } from './owedBlocks'
-import { READ_TIMES_PATH, readTimesOf, readTimesRun } from './readTimesBlocks'
 import { ALIGNMENT_READING } from './alignmentBlocks'
 import { scanPlacesOneOf } from './scanPlaces'
+import { OWED_SCANS } from './owedBlocks'
 
 /** A run's getter: each face answers it its own way (the page through the engine, or the path itself for a read no
  *  engine read serves; the text face always the path). */
@@ -32,6 +31,9 @@ import { MAILBOXES_PATH, OBSERVE_HOURS, busObserveOf, busObservePath, mailboxesO
 import { MAP_REPO, mapIndexOf, mapIndexPath, mapPoolOf, mapPoolPath, mapStatusOf, mapStatusPath } from './mapBlocks'
 import { FOUNDATION_ACCEPTANCE_PATH, foundationAcceptanceOf, foundationStatusOf, foundationStatusPath } from './foundationBlocks'
 import type { BriefSpec } from './briefSpec'
+import type { BlockModule } from './blockModule'
+import { MODULES } from './blockModules'
+import { sourceKey } from './blockSource'
 import type { BriefPlan } from './briefText'
 
 /*
@@ -395,21 +397,27 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       key: 'mapOffPool', on: plan.mapOff != null, label: 'off-map entries', path: mapPoolPath(plan.mapOff ?? MAP_REPO), engine: { group: 'catalog', name: 'unperceived', params: { repo: plan.mapOff ?? MAP_REPO } },
       parse: mapPoolOf, page: { key: ['brief', 'map-pool', plan.mapOff], staleTime: 60_000, retry: false },
     }),
+    // The approvals line's readings: the same engine read and cache as Work > CI > Approval history.
+    entry<'approvalReadings'>({
+      key: 'approvalReadings', on: plan.approvals, label: 'approval readings', path: APPROVALS_PATH, engine: { group: 'agents', name: 'approval-readings', params: {} },
+      parse: approvalReadingsOf, page: { key: ['readings', 'approvals'], staleTime: 60_000, retry: false },
+    }),
     // The places behind the standard's alignment (sdk-alignment): one scan's, over the last day (a stock: its newest
     // record). No engine read serves the places yet, so both faces ask the platform, as the owed page does.
     entry<'alignmentPlaces'>({
       key: 'alignmentPlaces', on: plan.alignment, label: 'alignment places', path: scanPlacesPath(ALIGNMENT_READING, 1),
       parse: scanPlacesOneOf, page: { key: ['brief', 'alignment-places'], staleTime: 300_000, retry: false },
     }),
-    // How long each engine read takes (sdk-read-times): three of the engine's named PromQL queries in one read.
-    entry<'readTimes'>({
-      key: 'readTimes', on: plan.readTimes, label: 'read times', path: READ_TIMES_PATH, engine: { group: 'infra', name: 'telemetry.query', params: {} },
-      run: readTimesRun, parse: readTimesOf, page: { key: ['brief', 'read-times'], staleTime: 60_000, retry: false },
-    }),
-    // The approvals line's readings: the same engine read and cache as Work > CI > Approval history.
-    entry<'approvalReadings'>({
-      key: 'approvalReadings', on: plan.approvals, label: 'approval readings', path: APPROVALS_PATH, engine: { group: 'agents', name: 'approval-readings', params: {} },
-      parse: approvalReadingsOf, page: { key: ['readings', 'approvals'], staleTime: 60_000, retry: false },
-    }),
+    ...moduleSourceReads(spec),
   ]
+}
+
+/** The sources block files declare (blockSource.ts), after the reads above: each read when the page asks a block in its
+ *  `for` (as a block, a card or a full form), under src:<name>. */
+export function moduleSourceReads(spec: Pick<BriefSpec, 'blocks' | 'cards' | 'full'>, modules: readonly Pick<BlockModule, 'ids' | 'sources'>[] = MODULES as unknown as BlockModule[]): AnyBriefRead[] {
+  const asked = new Set<string>([...spec.blocks, ...(spec.cards ?? []), ...(spec.full ?? [])])
+  return modules.flatMap(m => (m.sources ?? []).map(s => {
+    const { of: _of, for: users, name, page, ...read } = s
+    return { ...read, key: sourceKey(name), on: (users ?? m.ids).some(id => asked.has(id)), page: { ...page, key: ['brief', 'src', name] } } as unknown as AnyBriefRead
+  }))
 }

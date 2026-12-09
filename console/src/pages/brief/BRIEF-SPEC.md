@@ -1,4 +1,4 @@
-# Bifrost SDK · Brief 规范 v1.23（2026-12-08）
+# Bifrost SDK · Brief 规范 v1.24（2026-12-09）
 
 归 SDK · Architecture（席位 `sdk-widget-shell`）。名字和方向：owner_said 27239825（三层、积木、由下往上、两个面），归属：owner_said 6135c526、3e7db670。
 这一页定 Brief 是什么、积木要守什么、怎么拼、agent 怎么找到、每条由哪道检查守着。
@@ -144,9 +144,26 @@ export const COMPUTE: BlockModule = { ids: COMPUTE_BLOCKS, readings: COMPUTE_REA
 
 框架（`briefSpec.ts`、`briefModel.ts`）只遍历一张模块表：`BLOCKS`、卡片判定、读数清单、分派都从表里来，类型从表推，不手写联合、不写 if 链。
 块文件里常用的小工具（芝加哥日期、截断、地址编码）只有一份公共模块，不各抄一份。
-现状（I6，12-08 落）：模块表在 `blockModules.ts`，小工具在 `briefKit.ts`。往已有块文件加块只改块文件和登记；新开块文件在表里加一行。新数据源的接线（`BriefSources`、`briefText`、`briefReads`）不在本条，见 `ADDING-A-BLOCK.md` 第 3 步。
+现状（I6，12-08 落）：模块表在 `blockModules.ts`，小工具在 `briefKit.ts`。往已有块文件加块只改块文件和登记；新开块文件在表里加一行。
 
-**读 evaluation 读数的块，由命令生成（v1.7）。** `python3 scripts/ui-blocks/new_block.py --id … --line … --owner … --readings …`
+**数据源也由块文件自己声明（v1.24，I36）。** evaluation 读数以外要读的东西（一条线自己的接口），写在块文件里：
+
+```ts
+export const DESK_SOURCE = blockSource<DeskRow[]>({
+  name: 'desk', label: 'desk', path: '/api/v1/…', engine: { group: 'agents', name: 'desk', params: {} },
+  parse: deskOf, page: { staleTime: 60_000 },
+})
+export const DESK = blockModule({ ids, readings: noReadings(ids), build, card: true, sources: [DESK_SOURCE] })
+```
+
+框架把各模块的源接在读表末尾（`briefReadList` 的 `moduleSourceReads`）。页面要了 `for` 里的块（作块、卡或整页都算），两面都会读这个源；没要就不读。
+块里用 `DESK_SOURCE.of(src)` 取：读到了是数据，没读到是原因，从来不是 0。新开一个源，不改 `BriefSources`、`briefPlan`、读表、来源测试里的任何一个框架文件。
+
+- `engine` 必填（ZONE-2）：页面只经引擎读。引擎还没提供这条读时，页面写「not served by the engine」，不悄悄回到平台去读；`path` 只给文字版（get_brief）用。引擎没有的读，找引擎线加。
+- `name` 用 kebab-case，全部模块里不重名（`blockSources.test.ts` 守）。
+- 框架里原有的源（`BriefSources` 的具名字段）照旧，搬不搬由它的主人定。第一个搬过来的是 `sdk-read-times`。
+
+**积木由命令生成（v1.7；读自己接口的块 v1.24）。** 读 evaluation 读数：`python3 scripts/ui-blocks/new_block.py --id … --line … --owner … --readings …`；读线自己的接口：把 `--readings` 换成 `--source /api/v1/… --engine <group>.<name>`，块文件就带上自己的源。
 一次写好四处：登记条目、块文件、测试、模块表里的一行。生成出来的骨架就能过全部契约检查，线只填它要说的话。
 这样同一种积木在各线长得一样，评审只用看 TODO 那几处。命令拒绝时，一个文件都不写。
 

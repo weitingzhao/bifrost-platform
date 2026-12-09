@@ -3,9 +3,9 @@
 file with its module, its test, and its line in the module table. A line gives the block's id, its line, its domain
 and the evaluation readings it reads; what the block says and how it lays them out is the line's to fill in after.
 
-  python3 scripts/ui-blocks/new_block.py --id compute-queue --line 6-compute --owner compute \\
-      --name Queue --answers "How long work waits for a node, and who waits longest" \\
-      --ask "算力排队怎么样" --readings compute_queue_p50_seconds,compute_pods_pending_avg [--preset compute] [--dry-run]
+  python3 scripts/ui-blocks/new_block.py --id ready-queue --line 8-5-ci-brief --owner coordination \\
+      --name "Ready queue" --answers "How many changes wait to land, and the oldest" \\
+      --ask "排队等进 main 的有多少" --readings ready_queue_length,ready_queue_oldest_seconds [--preset ci] [--dry-run]
 
 It writes, in the platform checkout it sits in:
   console/ui-blocks.json                          the entry, families S and XL, ask_source guessed, its reads and summary
@@ -13,9 +13,10 @@ It writes, in the platform checkout it sits in:
   console/src/pages/brief/__tests__/<camel>Block.test.ts  a read, a reading not measured, a failed read
   console/src/pages/brief/blockModules.ts         the import and the module in MODULES (last: the page's order)
 
-Only blocks that read evaluation readings (GET /api/v1/readings/evaluation) are made here: their wiring is the module
-alone. A block that reads another route also needs a source in BriefSources, briefText, briefReads and the page
-(ADDING-A-BLOCK.md step 3); make it by hand from an existing block file (approvalsBlocks.ts).
+A block that reads its line's own route instead gives --source <platform path> --engine <group>.<name> in place of
+--readings: the block file then declares that source itself (blockSource.ts, sdk-widget-shell/I36), read through the
+engine on the page (ZONE-2) and from the path by get_brief, and still touches no framework file. The engine must
+serve <group>?read=<name>; where it does not yet, the page says "not served by the engine" until the engine line adds it.
 
 It refuses, writing nothing, when the id is taken, not kebab-case, or the product, preset, domain or a reading name is
 not what the registry and the readout know. Exit 0 written (or would be, --dry-run), 2 refused.
@@ -33,6 +34,8 @@ ROOT = Path(__file__).resolve().parents[2]
 KEBAB = re.compile(r'^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$')
 READING = re.compile(r'^[a-z][a-z0-9_]{1,63}$')
 EVAL_PATH = '/api/v1/readings/evaluation?name='
+API_PATH = re.compile(r'^/api/v1/[A-Za-z0-9_./?=&,:-]+$')
+ENGINE_READ = re.compile(r'^([a-z][a-z0-9-]*)\.([a-z][a-z0-9.-]*)$')
 
 
 def camel(id_: str) -> str:
@@ -63,15 +66,21 @@ def domains(ownership: dict) -> set[str]:
 
 
 def entry(a: argparse.Namespace, readings: list[str]) -> dict:
-    reads = [EVAL_PATH + n for n in readings]
+    reads = [a.source] if a.source else [EVAL_PATH + n for n in readings]
+    main = f'how many rows {a.source} answers (GET {a.source})' if a.source else f'{readings[0]}: the sum of its measured rows (GET {EVAL_PATH}{readings[0]})'
+    say = 'TODO: one sentence on what the rows are' if a.source else 'how many of its rows are measured; TODO: one sentence on what the number means'
+    state = ('unmeasured when the source is not read, clear otherwise; TODO: when it is watch' if a.source
+             else 'unmeasured when no row of it is measured or the readout is not read, clear otherwise; TODO: when it is watch')
     return {
         'id': a.id, 'product': a.product, 'kind': 'block', 'families': ['S', 'XL'],
         'name': a.name, 'answers': a.answers, 'ask': a.ask, 'ask_source': 'guessed',
         'url': f'#brief?b={a.id}', 'owner': a.owner, 'line': a.line, 'reads': reads,
+        # The module it writes works its own card out (card: true); registryOwnCard.test holds the two together.
+        'own_card': True,
         'summary': {
-            'main': f'{readings[0]}: the sum of its measured rows (GET {EVAL_PATH}{readings[0]})',
-            'say': 'how many of its rows are measured; TODO: one sentence on what the number means',
-            'state': 'unmeasured when no row of it is measured or the readout is not read, clear otherwise; TODO: when it is watch',
+            'main': main,
+            'say': say,
+            'state': state,
             'exceptions': 'none yet; TODO: the rows that want someone, at most 3',
             'reads': reads,
             'chart': 'none',
@@ -149,6 +158,132 @@ export function {c}Block(id: {c[0].upper() + c[1:]}Id, spec: BriefSpec, src: Bri
 
 /** {a.name} (Brief spec 3b). */
 export const {C} = blockModule({{ ids: {C}_BLOCKS, readings: {C}_READINGS, build: {c}Block, card: true }})
+"""
+
+
+def source_block_file(a: argparse.Namespace) -> str:
+    C, c = const(a.id), camel(a.id)
+    T = c[0].upper() + c[1:]
+    group, name = ENGINE_READ.match(a.engine).groups()
+    return f"""/*
+ * {a.name} (#brief?b={a.id}; line {a.line}): {a.answers}.
+ *
+ * It reads its own source, declared here (blockSource.ts, Brief spec 3b): the page through the engine ({group} · {name},
+ * ZONE-2), get_brief from the platform ({a.source}). A failed read says why, never 0 (LAW-8). This file only picks and
+ * lays out what the source answered; a number that needs working out is worked out behind the route, not here.
+ * Made by scripts/ui-blocks/new_block.py; the TODOs are the line's to fill in.
+ */
+
+import {{ defineBlocks, UI_BLOCKS }} from './blockRegistry'
+import {{ type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, muted, plainReason }} from './briefCells'
+import type {{ BriefSpec }} from './briefSpec'
+import type {{ CardSummary }} from './cards/cardTypes'
+import {{ blockModule, noReadings }} from './blockModule'
+import {{ blockSource }} from './blockSource'
+
+export const {C}_BLOCKS = defineBlocks('{a.id}')
+export type {T}Id = (typeof {C}_BLOCKS)[number]
+
+/** One row the source answers. TODO: the route's real shape, and the parse below checking it. */
+export type {T}Row = Record<string, unknown>
+
+const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
+
+/** The answer checked: a list of rows, or it throws, so a failed read is a reason, never an empty block. */
+export function {c}Of(body: unknown): {T}Row[] {{
+  // A list, or the first list in the answer's fields (most routes answer {{ <things>: [...], ... }}).
+  const list = Array.isArray(body) ? body : isObj(body) ? Object.values(body).find(Array.isArray) : null
+  if (!list) throw new Error('{a.name}: unexpected answer: no list in it')
+  return list.filter(isObj)
+}}
+
+/** Its source: the page asks the engine, get_brief the platform path. */
+export const {C}_SOURCE = blockSource<{T}Row[]>({{
+  name: '{a.id}', label: '{a.name.lower()}', path: '{a.source}', engine: {{ group: '{group}', name: '{name}', params: {{}} }},
+  parse: {c}Of, page: {{ staleTime: 60_000, retry: false }},
+}})
+
+const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
+const HREF = '#brief?b={a.id}'
+/** TODO: the columns the line wants; the first row's first four keys until then. */
+const columnsOf = (rows: readonly {T}Row[]) => Object.keys(rows[0] ?? {{}}).slice(0, 4)
+/** A value as a cell: a list says how many, an object stands as {{…}} until the line picks what to show of it. */
+const cell = (v: unknown): Cell => (v == null || v === '' ? muted('–') : Array.isArray(v) ? {{ text: `${{v.length}} item${{v.length === 1 ? '' : 's'}}` }} : typeof v === 'object' ? muted('{{…}}') : {{ text: String(v) }})
+
+/** The full form (XL, as=page, as=text): one row per row the source answered. */
+function table(id: {T}Id, src: BriefSources): Block {{
+  const r = {C}_SOURCE.of(src)
+  const base = {{ id, title: NAME.get(id) ?? id, source: `{a.source} (engine {group} · {name})` }}
+  if (!r.ok) {{
+    const {{ text, raw }} = plainReason(r.reason)
+    return {{ ...base, columns: [], rows: [], empty: `{a.name.lower()} not read: ${{text}}`, ...(raw ? {{ details: [raw] }} : {{}}) }}
+  }}
+  const columns = columnsOf(r.data)
+  return {{ ...base, columns, rows: r.data.map(row => columns.map(k => cell(row[k]))), ...(r.data.length ? {{}} : {{ empty: 'none' }}) }}
+}}
+
+/** The card (S): how many rows, or why there is no number. */
+function card(id: {T}Id, src: BriefSources, now: number): CardSummary {{
+  const r = {C}_SOURCE.of(src)
+  const base = {{ id, name: NAME.get(id) ?? id, scope: 'TODO: what it counts', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString(), exceptions: [], chart: null }}
+  if (!r.ok) {{
+    const {{ text }} = plainReason(r.reason)
+    return {{ ...base, main: {{ value: '–', unit: 'rows' }}, say: `${{READ_MISS_TEXT[failKind(r.reason)]}}: ${{text}}`, state: 'unmeasured' }}
+  }}
+  return {{ ...base, main: {{ value: String(r.data.length), unit: 'rows' }}, say: 'TODO: what the rows are', state: 'clear' }}
+}}
+
+export function {c}Block(id: {T}Id, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {{
+  void spec
+  return {{ ...table(id, src), card: card(id, src, now) }}
+}}
+
+/** {a.name} (Brief spec 3b): its blocks, and the source they read. */
+export const {C} = blockModule({{ ids: {C}_BLOCKS, readings: noReadings({C}_BLOCKS), build: {c}Block, card: true, sources: [{C}_SOURCE] }})
+"""
+
+
+def source_test_file(a: argparse.Namespace, made: str) -> str:
+    c, C = camel(a.id), const(a.id)
+    return f"""import {{ describe, expect, it }} from 'vitest'
+import {{ {c}Block, {c}Of, {C}_SOURCE }} from '../{c}Block'
+import {{ parseBriefHash }} from '../briefSpec'
+import type {{ BriefSources }} from '../briefCells'
+
+// {made}, {a.line}: {a.id} made by scripts/ui-blocks/new_block.py --source (Brief spec 3b). The three cases every
+// block keeps: rows read, an empty answer (none, not unmeasured), a failed read (says why, LAW-8).
+// TODO: replace the rows below with ones shaped like {a.source}'s answer, and assert the rows and card the line wants.
+
+const now = Date.parse('2026-12-08T18:00:00Z')
+const spec = parseBriefHash('#brief?b={a.id}')
+const key = `src:${{{C}_SOURCE.name}}` as const
+const sources = (body: unknown | null) => ({{ evaluation: {{ ok: true, data: {{ readings: [] }} }}, [key]: body == null ? {{ ok: false, reason: '{a.name.lower()}: HTTP 502' }} : {{ ok: true, data: {c}Of(body) }} }}) as unknown as BriefSources
+
+describe('{a.id}', () => {{
+  it('lays out each row and counts them on the card', () => {{
+    const b = {c}Block('{a.id}', spec, sources([{{ name: 'a', n: 3 }}, {{ name: 'b', n: 4 }}]), now)
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([['a', '3'], ['b', '4']])
+    expect(b.card).toMatchObject({{ state: 'clear', main: {{ value: '2' }} }})
+  }})
+
+  it('an empty answer is none, still measured', () => {{
+    const b = {c}Block('{a.id}', spec, sources([]), now)
+    expect(b.empty).toBe('none')
+    expect(b.card).toMatchObject({{ state: 'clear', main: {{ value: '0' }} }})
+  }})
+
+  it('a failed read says why, with no rows', () => {{
+    const b = {c}Block('{a.id}', spec, sources(null), now)
+    expect(b.rows).toEqual([])
+    expect(b.empty).toBe('{a.name.lower()} not read: {a.name.lower()}: HTTP 502')
+    expect(b.card).toMatchObject({{ state: 'unmeasured', say: 'read failed: {a.name.lower()}: HTTP 502' }})
+  }})
+
+  it('takes a list, or the first list in an object, and refuses an answer with none', () => {{
+    expect({c}Of({{ total: 1, things: [{{ a: 1 }}] }})).toEqual([{{ a: 1 }}])
+    expect(() => {c}Of({{ nope: 1 }})).toThrow(/no list in it/)
+  }})
+}})
 """
 
 
@@ -230,7 +365,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--name', required=True)
     p.add_argument('--answers', required=True, help='one English sentence: what the block answers')
     p.add_argument('--ask', action='append', required=True, help='a question a person asks it (repeat)')
-    p.add_argument('--readings', required=True, help='evaluation reading names, comma-separated; the first is the card\'s number')
+    what = p.add_mutually_exclusive_group(required=True)
+    what.add_argument('--readings', help='evaluation reading names, comma-separated; the first is the card\'s number')
+    what.add_argument('--source', help='the platform path of the line\'s own route (/api/v1/...); needs --engine')
+    p.add_argument('--engine', help='with --source: the engine read serving it, <group>.<name> (bus.evaluation)')
     p.add_argument('--product', default='brief')
     p.add_argument('--preset', help='a summary page (preset id) to add the block to')
     p.add_argument('--made', default='', help='the date in the test\'s origin line (YYYY-MM-DD); default today')
@@ -243,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
     mod_path = brief / 'blockModules.ts'
     reg_text = reg_path.read_text()
     reg = json.loads(reg_text)
-    readings = [r.strip() for r in a.readings.split(',') if r.strip()]
+    readings = [r.strip() for r in (a.readings or '').split(',') if r.strip()]
     c, C = camel(a.id), const(a.id)
     block_path, test_path = brief / f'{c}Block.ts', brief / '__tests__' / f'{c}Block.test.ts'
 
@@ -260,7 +398,16 @@ def main(argv: list[str] | None = None) -> int:
     own = root / 'config' / 'domain-ownership.json'
     if own.exists() and a.owner not in domains(json.loads(own.read_text())):
         refused.append(f'owner {a.owner}: not a domain of config/domain-ownership.json')
-    if not readings:
+    if a.source:
+        if not API_PATH.match(a.source):
+            refused.append(f'source {a.source}: a platform path, /api/v1/...')
+        if not a.engine:
+            refused.append('engine: --source needs --engine <group>.<name>: a view reads only through the engine (ZONE-2)')
+        elif not ENGINE_READ.match(a.engine):
+            refused.append(f'engine {a.engine}: <group>.<name>, e.g. agents.approval-readings')
+    elif a.engine:
+        refused.append('engine: only with --source')
+    elif not readings:
         refused.append('readings: at least one')
     ev = root / 'api' / 'internal' / 'evalreadings'
     known = known_readings('\n'.join(f.read_text() for f in sorted(ev.glob('*.go')) if not f.name.endswith('_test.go'))) if ev.is_dir() else None
@@ -285,12 +432,15 @@ def main(argv: list[str] | None = None) -> int:
         new_reg = insert_preset(new_reg, a.preset, a.id)
     json.loads(new_reg)  # still JSON, or this raises before anything is written
     new_mod = insert_module(mod_path.read_text(), c, C)
-    writes = [(reg_path, new_reg), (block_path, block_file(a, readings)), (test_path, test_file(a, readings, made)), (mod_path, new_mod)]
+    block_text, test_text = (source_block_file(a), source_test_file(a, made)) if a.source else (block_file(a, readings), test_file(a, readings, made))
+    writes = [(reg_path, new_reg), (block_path, block_text), (test_path, test_text), (mod_path, new_mod)]
     for path, text in writes:
         print(('would write ' if a.dry_run else 'wrote ') + str(path.relative_to(root)))
         if not a.dry_run:
             path.write_text(text)
     if not a.dry_run:
+        if a.source:
+            print(f'the page reads it through the engine ({a.engine}); if the engine does not serve it yet, ask the engine line')
         print('next: fill the TODOs (scope, say, when it is watch, exceptions; the test\'s readings), then\n'
               '  cd console && npx vitest run src/pages/brief\n'
               '  open #brief?b=' + a.id + ', @s, &as=text' + (f', #brief?preset={a.preset}' if a.preset else ''))

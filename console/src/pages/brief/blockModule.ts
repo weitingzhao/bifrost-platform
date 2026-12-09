@@ -1,5 +1,6 @@
 import type { Block, BriefSources } from './briefCells'
 import type { BriefSpec } from './briefSpec'
+import type { BlockSource } from './blockSource'
 
 /*
  * One block file's face to the framework (Brief spec 3b): the ids it draws, the readings each reads, how one is built,
@@ -13,6 +14,10 @@ export type BlockModule<I extends string = string, C extends boolean = boolean> 
   build: (id: I, spec: BriefSpec, src: BriefSources) => Block
   /** true: each of its blocks carries its own card (b=<id>@s); false: a table only, or drawn in the default S face. */
   card: C
+  /** What its blocks read besides the evaluation readings, each defined here once (blockSource.ts): the framework
+   *  reads it whenever a page asks one of the blocks that need it. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  sources?: readonly BlockSource<any>[]
 }
 
 /** A module as written, its ids and card kept literal so the table's types come from it. */

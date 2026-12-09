@@ -14,6 +14,7 @@ import { type Block, type BriefSources, type Cell } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { blockModule, noReadings } from './blockModule'
+import { blockSource } from './blockSource'
 import type { RunGet } from './briefReadList'
 
 export const READ_TIME_BLOCKS = defineBlocks('sdk-read-times')
@@ -82,7 +83,7 @@ const calls = (n: number | null) => (n == null ? '–' : n >= 1000 ? `${(n / 100
 const order = (ts: readonly ReadTime[]) => [...ts].sort((a, b) => (b.p90 ?? -1) - (a.p90 ?? -1) || (b.calls ?? 0) - (a.calls ?? 0))
 
 function build(_id: ReadTimeId, _spec: BriefSpec, src: BriefSources): Block {
-  const r = src.readTimes
+  const r = READ_TIMES_SOURCE.of(src)
   const base = { id: 'sdk-read-times' as const, title: NAME.get('sdk-read-times') ?? 'Slowest reads', columns: ['Read', 'p90', 'Median', 'Reads a day'], source: 'engine_read_seconds on PROD, last day: p90 and median by Prometheus (engine reads infra · telemetry.query)' }
   if (!r?.ok) return { ...base, rows: [], empty: `read times not read: ${r?.reason ?? 'not asked'}`, card: cardOf(null, r?.ok === false ? r.reason : 'not asked') }
   const ts = order(r.data)
@@ -113,4 +114,11 @@ function cardOf(ts: ReadTime[] | null, reason: string | null): CardSummary {
   }
 }
 
-export const READ_TIMES = blockModule({ ids: READ_TIME_BLOCKS, readings: noReadings(READ_TIME_BLOCKS), build, card: true })
+/** How long each engine read takes: three of the engine's named PromQL queries in one read (sdk-widget-shell/I36:
+ *  the first source a block file declares for itself). */
+export const READ_TIMES_SOURCE = blockSource<ReadTime[]>({
+  name: 'read-times', label: 'read times', path: READ_TIMES_PATH, engine: { group: 'infra', name: 'telemetry.query', params: {} },
+  run: readTimesRun, parse: readTimesOf, page: { staleTime: 60_000, retry: false },
+})
+
+export const READ_TIMES = blockModule({ ids: READ_TIME_BLOCKS, readings: noReadings(READ_TIME_BLOCKS), build, card: true, sources: [READ_TIMES_SOURCE] })

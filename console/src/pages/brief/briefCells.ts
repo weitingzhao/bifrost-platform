@@ -76,9 +76,9 @@ export type Read<T> = { ok: true; data: T } | { ok: false; reason: string }
 export type Instruments = { skills: { name: string; description: string; path: string; laws: string[] }[]; mcp: { servers: { name: string; transport: string }[] } }
 
 export type BriefSources = {
+  /** The sources block files declare for themselves (blockSource.ts), each under src:<name>. */
+  [source: `src:${string}`]: Read<unknown> | undefined
   evaluation: Read<Evaluation>
-  /** The engine's reads, how long each takes over the last day (sdk-read-times, BRIEF-SPEC 5j). */
-  readTimes?: Read<import('./readTimesBlocks').ReadTime[]>
   /** The places law_scan_ui_block_standard found, each a block and a clause it misses (sdk-alignment, BRIEF-SPEC 5k). */
   alignmentPlaces?: Read<import('./scanPlaces').ScanPlacesOne>
   /** The services' readings over this window and the one before together (days × 2, no compare): the window

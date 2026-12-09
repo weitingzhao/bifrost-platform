@@ -22,13 +22,26 @@ SDK · Architecture（席位 sdk-widget-shell）。
 
 ## 加一个块
 
-### 0. 一条命令（读 evaluation 读数的块）
+### 0. 一条命令
+
+读 evaluation 读数的块：
 
 ```sh
-python3 scripts/ui-blocks/new_block.py --id compute-queue --line 6-compute --owner compute \
-  --name Queue --answers "How long work waits for a node" --ask "算力排队怎么样" \
-  --readings compute_queue_p50_seconds,compute_pods_pending_avg [--preset <summary 页>] [--dry-run]
+python3 scripts/ui-blocks/new_block.py --id ready-queue --line 8-5-ci-brief --owner coordination \
+  --name "Ready queue" --answers "How many changes wait to land, and the oldest" --ask "排队等进 main 的有多少" \
+  --readings ready_queue_length,ready_queue_oldest_seconds [--preset <summary 页>] [--dry-run]
 ```
+
+读你这条线自己接口的块（v1.24）：把 `--readings` 换成接口的平台路径，再加上页面经由的引擎读：
+
+```sh
+python3 scripts/ui-blocks/new_block.py --id approvals-desk --line 5-approvals --owner approvals \
+  --name Desk --answers "What waits on the approvals desk" --ask "审批桌上有什么" \
+  --source /api/v1/approvals/readings --engine agents.approval-readings [--dry-run]
+```
+
+块文件会带上它自己的源（`blockSource`，规范 3b）：页面经引擎读，get_brief 读平台路径。骨架拿到的是一张表（接口回一个列表，或回一个对象、取它字段里的第一个列表，每行一条，先列前四个字段）和一张卡（数行数）。
+引擎还不提供这条读时，页面写「not served by the engine」，找引擎线加上。不写 `--engine` 就拒绝：视图只经引擎读（ZONE-2）。
 
 它一次写四处，下面第 1–3 步就不用手做了：
 
@@ -39,16 +52,14 @@ python3 scripts/ui-blocks/new_block.py --id compute-queue --line 6-compute --own
 | `console/src/pages/brief/__tests__/<驼峰>Block.test.ts` | 三种情况：读到、读数没值（not measured，不是 0）、读失败 |
 | `console/src/pages/brief/blockModules.ts` | import 和 `MODULES` 里的一项（排在最后，就是页面不点名时的位置） |
 
-id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数名 readout 里没有，它就拒绝，**一个文件都不写**。
+id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数名 readout 里没有、`--source` 不是 `/api/v1/…` 或缺 `--engine`，它就拒绝，**一个文件都不写**。
 
 生成完要做的：
 1. 填 TODO：卡的 `scope`、`say` 怎么说、什么时候算 `watch`、`exceptions` 列哪几行；登记里 `summary` 的同名几格写成同样的意思。
 2. 把测试里的假读数换成和 readout 一样形状的，断言你要的行和卡。
 3. 跑第 4 步的测试，打开第 5 步的四个地址。
 
-骨架生成出来就能过 tsc 和 `src/pages/brief` 的全部测试（12-08 实测：59 个文件、726 条），所以跑红了，就是你填的内容出了问题。
-
-读的不是 evaluation 读数（要新开一个源），命令帮不上，照下面第 1–3 步手写，从一个现成的块文件抄起（`approvalsBlocks.ts`）。
+骨架生成出来就能过 tsc 和 `src/pages/brief` 的全部测试（12-09 实测两种都生成一块：77 个文件、827 条），所以跑红了，就是你填的内容出了问题。
 
 
 ### 1. 登记（`console/ui-blocks.json`）
@@ -117,12 +128,8 @@ export const COMPUTE = blockModule({ ids: COMPUTE_BLOCKS, readings: COMPUTE_READ
 往已有的块文件里加块：只改块文件和 `ui-blocks.json`，框架从模块表（`blockModules.ts`）自己读到。
 新开一个块文件：在 `blockModules.ts` 的 `MODULES` 里加上它的模块（位置就是不点名时页面的顺序）。
 
-读的是新源（不是 evaluation readings）时还要：
-- `briefCells.ts` 的 `BriefSources` 加一个字段；
-- `briefText.ts` 的 `briefPlan` 标记它、`readBriefSources` 读它（Agent 的 `as=text` / `get_brief` 走这里）；
-- `api/briefReads.ts` 加 `fetchX`，`BriefPage.tsx` 加一个 `useQuery` 并进等待判断和 `sources`（页面走这里）；
-- `__tests__/briefSourcesPlan.test.ts` 的 `FEEDS` 加一行。**漏了这行，页面有数、文本版说 not read**
-  （12-06 事故）。
+读的是新源（不是 evaluation readings）时：在块文件里写一个 `blockSource`，挂进模块的 `sources`（规范 3b，`readTimesBlocks.ts` 是现成的样子），不改任何框架文件。
+页面和文字版都从读表读它，所以 12-06 那种「页面有数、文字版说 not read」的事不会再出：两面读的是同一条。
 
 要改结构（加参数、换编排方式），先写信给这个文件的主人（见上表）。
 

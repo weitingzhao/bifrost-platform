@@ -47,6 +47,7 @@ class NewBlock(unittest.TestCase):
         self.assertEqual(set(b['summary']), {'main', 'say', 'state', 'exceptions', 'reads', 'chart', 'size'})
         self.assertIn('try-queue', next(p for p in reg['presets'] if p['id'] == 'sdk')['blocks'])
         self.assertIn('try-queue', next(p for p in reg['products'] if p['id'] == 'brief')['blocks'])  # 12-08: the scaffold left it out
+        self.assertTrue(b['own_card'])  # 12-09: left out, registryOwnCard.test failed on every made block
         mod = self.read('console/src/pages/brief/blockModules.ts')
         self.assertIn("import { TRY_QUEUE } from './tryQueueBlock'\n", mod)
         self.assertRegex(mod, r'export const MODULES = \[[^\]]*, TRY_QUEUE\] as const')
@@ -80,6 +81,29 @@ class NewBlock(unittest.TestCase):
         # Positive control: the same arguments with a free id, a known domain and a served reading are written.
         good = ['--id', 'try-other', '--line', 'x', '--owner', 'ui', '--name', 'n', '--answers', 'a', '--ask', 'q', '--readings', 'brief_block_reads']
         self.assertEqual(new_block.main([*good, '--root', self.root]), 0)
+
+    def test_a_source_block_declares_its_own_source(self):
+        # sdk-widget-shell/I36: a block reading its line's own route touches no framework file either.
+        src = ['--id', 'try-desk', '--line', 'seat-a', '--owner', 'ui', '--name', 'Desk', '--answers', 'What waits',
+               '--ask', '桌上有什么', '--source', '/api/v1/approvals/readings', '--engine', 'agents.approval-readings', '--made', '2026-12-09']
+        self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
+        b = json.loads(self.read('console/ui-blocks.json'))['blocks'][-1]
+        self.assertEqual((b['reads'], b['own_card']), (['/api/v1/approvals/readings'], True))
+        block = self.read('console/src/pages/brief/tryDeskBlock.ts')
+        self.assertIn("engine: { group: 'agents', name: 'approval-readings', params: {} }", block)
+        self.assertIn('sources: [TRY_DESK_SOURCE]', block)
+        self.assertIn("import { TRY_DESK } from './tryDeskBlock'\n", self.read('console/src/pages/brief/blockModules.ts'))
+
+    def test_a_source_without_an_engine_read_is_refused(self):
+        # ZONE-2: a view reads only through the engine, so a source names the engine read or nothing is written.
+        before = self.read('console/ui-blocks.json')
+        base = ['--id', 'try-desk', '--line', 'x', '--owner', 'ui', '--name', 'n', '--answers', 'a', '--ask', 'q', '--root', self.root]
+        self.assertEqual(new_block.main([*base, '--source', '/api/v1/x']), 2)
+        self.assertEqual(new_block.main([*base, '--source', 'http://elsewhere/x', '--engine', 'agents.x']), 2)
+        self.assertEqual(new_block.main([*base, '--source', '/api/v1/x', '--engine', 'not a read']), 2)
+        self.assertEqual(self.read('console/ui-blocks.json'), before)
+        # Positive control: the same with an engine read is written.
+        self.assertEqual(new_block.main([*base, '--source', '/api/v1/x', '--engine', 'agents.x']), 0)
 
     def test_the_same_id_twice_is_refused(self):
         self.assertEqual(self.run_it(), 0)
