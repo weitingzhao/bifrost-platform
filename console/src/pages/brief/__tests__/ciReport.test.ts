@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { LineageResponse } from '@/api/lineage'
 import type { BriefSources, Evaluation, Reading } from '../briefCells'
+import { sourceKey } from '../blockSource'
 import { buildBlocks } from '../briefModel'
 import { parseBriefHash } from '../briefSpec'
 import { briefText } from '../briefText'
@@ -25,6 +26,8 @@ const ev: Evaluation = {
     r('ci_success_ratio', { pipeline: 'bifrost-ci-infra' }, 0.946, 0.988, 'ratio', 1654),
     r('ci_run_p50_seconds', { pipeline: 'all' }, 245, 195, 'seconds'),
     r('ci_queue_p50_seconds', { run_prefix: 'all' }, null, null, 'seconds', 0),
+    r('prod_deploys', {}, 15, 7, 'count'),
+    r('stg_deploys', {}, 22, 7, 'count'),
     r('main_to_prod_p50_seconds', {}, 906.491, 924.881, 'seconds', 263),
     r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-console' }, 92, 25, 'count'),
     r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-api' }, 63, 11, 'count'),
@@ -60,7 +63,11 @@ const targets = [
   { id: '3-4-verify-release-ci/S2', title: 'Platform CI is green', name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, target: 0.95, better: 'higher' as const },
 ]
 
+// The same releases as the readings count them, a reading a day.
+const perDay = (name: string, ns: number[]): Reading[] => ns.map((value, i) => ({ name, value, window: { from: new Date(Date.parse(W.from) + i * 86_400_000).toISOString(), to: '' } }))
+
 const src = (over: Partial<BriefSources> = {}): BriefSources => ({
+  [sourceKey('ci-releases')]: { ok: true, data: { readings: [...perDay('prod_deploys', [1, ...PROD.slice(0, 6)]), ...perDay('stg_deploys', [1, ...STG.slice(0, 6)])] } },
   evaluation: { ok: true, data: ev },
   ciTargets: { ok: true, data: targets },
   ciLineage: { ok: true, data: ciLineage },
@@ -126,8 +133,8 @@ describe('CI report (preset=ci)', () => {
   // Round 3 (m_01M97EN5): the same whole days the head names, Nov 29 – Dec 5; Dec 6's releases are not counted yet.
   it('counts releases over the head\'s whole days against the window before and marks a day with no PROD release', () => {
     const c = cards(src())['ci-rhythm']
-    expect(c.main).toMatchObject({ value: '13', unit: 'PROD releases', aside: '19 STG' })
-    expect(c.say).toBe('the window before: PROD 6, STG 6')
+    expect(c.main).toMatchObject({ value: '15', unit: 'PROD releases', aside: '22 STG' })
+    expect(c.say).toBe('the window before: PROD 7, STG 7')
     expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['Dec 2: no PROD release | STG 1'])
     // The month once, where it turns (CI line m_01M97R10NJ: "Nov 30" beside "Dec 1" ran together).
     expect(c.chart?.kind === 'days' && c.chart.parts.map(p => p.label)).toEqual(['29', '30', 'Dec 1', '2', '3', '4', '5'])

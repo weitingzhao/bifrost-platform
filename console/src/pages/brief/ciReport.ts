@@ -7,7 +7,7 @@ import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
 import { CARD_STATES, type CardChart, type CardException, type CardState, type CardSummary } from './cards/cardTypes'
 import { CI_LINE, type CiGlance, type FixedStep, type WorseStep, before, ciGlance, fixedSteps, span } from './ciGlance'
-import { CI_REPORT_BLOCKS, CI_REPORT_READINGS, type CiReportBlockId, ciMergesModel, ciReportBlock, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
+import { CI_RELEASES_SOURCE, CI_REPORT_BLOCKS, CI_REPORT_READINGS, type CiReportBlockId, type ReleaseReads, ciMergesModel, ciReportBlock, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
 import { behindOf, waitText } from './reachBlock'
@@ -27,7 +27,7 @@ const worstOf = (gs: BoardGroup[]): CardState => byState(gs).find(g => g.rows.le
  *   ci-conclusion   how many changes went main → PROD in the window and how long main → PROD took, against the window
  *                   before; a missed target (the CI line's standards) is the card's exception
  *   ci-rhythm       STG and PROD releases each day, a day with no PROD release marked (ciRhythm.ts builds the block
- *                   from the lineage graph; this is its card, which carries no second main → PROD time)
+ *                   from the release readings and the lineage graph; this is its card, which carries no second main → PROD time)
  *   ci-issues       the steps whose failed runs rose most, each with the CI line's brief note on it, or that it has none
  *   ci-stuck        places behind main that are stuck (Trade PROD waits on the Owner and is not stuck)
  *   ci-needs-owner  what the CI line waits on the Owner for
@@ -112,27 +112,28 @@ export { ctDayStart } from './ciRhythm'
 
 /** windowTo: the end of the page's window (the evaluation's), so the rhythm counts the same whole days the head names
  *  (CI line m_01M97EN5: the head said Nov 29 – Dec 5, the bars ran to Dec 6). */
-export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read: Read<LineageResponse> | undefined, now: number, windowTo?: string): CardSummary {
+export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read: Read<LineageResponse> | undefined, now: number, windowTo?: string, releases?: ReleaseReads): CardSummary {
   if (!read || !read.ok) {
     return card(id, spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: b.empty ?? 'lineage not read', state: 'unmeasured', href: `#brief?b=${id}` })
   }
   if (id === 'ci-rhythm') {
     const end = windowTo && Number.isFinite(Date.parse(windowTo)) ? Date.parse(windowTo) : ctDayStart(Date.parse(read.data.generated_at) || now)
-    const m = ciRhythmModel({ ...read.data, generated_at: new Date(end).toISOString() }, spec.days, now)
+    const m = ciRhythmModel({ ...read.data, generated_at: new Date(end).toISOString() }, spec.days, now, releases)
     const gaps = m.byDay.filter(d => d.prod === 0)
     // A label a bar: the day of the month; the month once, on the bar where it changes, else on the first (eight
     // "Nov 29" labels ran together at 390 px; "Nov 30" beside "Dec 1" still did, CI line m_01M97R10NJ).
     const month = (i: number) => m.byDay[i].label.split(' ')[0]
     const turn = m.byDay.findIndex((_, i) => i > 0 && month(i) !== month(i - 1))
     const short = (d: { label: string }, i: number) => (i === (turn > 0 ? turn : 0) ? d.label : d.label.split(' ')[1] ?? d.label)
-    const chart = (env: 'stg' | 'prod'): CardChart => ({ kind: 'days', parts: m.byDay.map((d, i) => ({ label: short(d, i), value: d[env], title: `${d.label}: ${d[env]} ${env.toUpperCase()} release${d[env] === 1 ? '' : 's'}` })) })
+    const chart = (env: 'stg' | 'prod'): CardChart => ({ kind: 'days', parts: m.byDay.flatMap((d, i) => { const n = d[env]; return n == null ? [] : [{ label: short(d, i), value: n, title: `${d.label}: ${n} ${env.toUpperCase()} release${n === 1 ? '' : 's'}` }] }) })
     const before = m.total.before
+    const num = (n: number | null) => (n == null ? NOT_MEASURED : count(n))
     return card(id, spec, now, {
-      main: { value: count(m.total.now.prod), unit: 'PROD releases', aside: `${count(m.total.now.stg)} STG` },
+      main: { value: num(m.total.now.prod), unit: 'PROD releases', aside: `${num(m.total.now.stg)} STG` },
       // One sentence: against the window before; the days with none are the exceptions (CI line m_01M97E4F point 3).
-      say: before ? `the window before: PROD ${count(before.prod)}, STG ${count(before.stg)}` : 'the window before: not measured',
-      state: gaps.length ? 'watch' : 'clear', chart: chart('prod'), second: { name: 'STG', aside: `${count(m.total.now.stg)} releases`, chart: chart('stg'), legend: [] },
-      exceptions: gaps.slice(-3).reverse().map(d => ({ key: 'idle', text: `${d.label}: no PROD release`, aside: `STG ${d.stg}`, href: '#brief?b=ci-rhythm' })),
+      say: before && before.prod != null && before.stg != null ? `the window before: PROD ${count(before.prod)}, STG ${count(before.stg)}` : 'the window before: not measured',
+      state: m.total.now.prod == null ? 'unmeasured' : gaps.length ? 'watch' : 'clear', chart: chart('prod'), second: { name: 'STG', aside: `${num(m.total.now.stg)} releases`, chart: chart('stg'), legend: [] },
+      exceptions: gaps.slice(-3).reverse().map(d => ({ key: 'idle', text: `${d.label}: no PROD release`, aside: `STG ${d.stg ?? '–'}`, href: '#brief?b=ci-rhythm' })),
       href: '#brief?b=ci-rhythm',
     })
   }
@@ -350,8 +351,10 @@ export const CI_REPORT = blockModule({
   ids: CI_REPORT_BLOCKS,
   readings: CI_REPORT_READINGS,
   build: (id, spec, src): Block => {
-    const b = ciReportBlock(id, spec, src.ciLineage, Date.now())
-    return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now(), src.evaluation.ok ? src.evaluation.data.window?.to : undefined) }
+    const releases = { window: src.evaluation, byDay: CI_RELEASES_SOURCE.of(src) }
+    const b = ciReportBlock(id, spec, src.ciLineage, Date.now(), releases)
+    return { ...b, card: lineageCard(id, b, spec, src.ciLineage, Date.now(), src.evaluation.ok ? src.evaluation.data.window?.to : undefined, releases) }
   },
   card: true,
+  sources: [CI_RELEASES_SOURCE],
 })

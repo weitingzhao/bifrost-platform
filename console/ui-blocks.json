@@ -2498,7 +2498,9 @@
       "owner": "coordination",
       "line": "8-5-ci-brief",
       "reads": [
-        "/api/v1/lineage"
+        "/api/v1/lineage",
+        "/api/v1/readings/evaluation?name=prod_deploys",
+        "/api/v1/readings/evaluation?name=stg_deploys"
       ],
       "params": {
         "days": 7

@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest'
 import type { LineageResponse } from '@/api/lineage'
 import { parseBriefHash } from '../briefSpec'
-import { plainReason } from '../briefCells'
+import { type Evaluation, plainReason } from '../briefCells'
 import { isCiPage } from '../ciPage'
 import { briefPlan, briefTextFromPlatform } from '../briefText'
 import { buildBlocks } from '../briefModel'
-import { ciLineageOf, ciLineagePath, ciMergesBlock, ciMergesModel, ciRhythmBlock, ciRhythmModel } from '../ciRhythm'
+import { CI_RELEASES_SOURCE, ciLineageOf, ciLineagePath, ciMergesBlock, ciMergesModel, ciRhythmBlock, ciRhythmModel } from '../ciRhythm'
 
 const NOW = Date.parse('2026-12-06T18:00:00Z')
 const H = 3_600_000
@@ -42,6 +42,12 @@ const LINEAGE: LineageResponse = {
   ],
 }
 
+const deploys = (name: string, value: number, prev: number | null = null, from?: string) => ({ name, value, prev, ...(from ? { window: { from, to: from } } : {}) })
+const RELEASES = {
+  window: { ok: true as const, data: { readings: [deploys('stg_deploys', 5, 2), deploys('prod_deploys', 3, 4)] } as Evaluation },
+  byDay: { ok: true as const, data: { readings: [deploys('stg_deploys', 4, null, '2026-12-05T06:00:00Z'), deploys('prod_deploys', 3, null, '2026-12-05T06:00:00Z'), deploys('prod_deploys', 9, null, '2026-11-20T06:00:00Z'), deploys('prod_deploys', 0, null, '2026-12-04T06:00:00Z')] } as Evaluation },
+}
+
 describe('ci-rhythm', () => {
   // 2026-12-06, 8-5-ci-brief task m_01M97D44 (ci-rhythm/ci-merges): distinct deploying runs per repo and in total (a run
   // building two repos once), a release built from a newer main commit covers the older ones, an older build does not.
@@ -51,7 +57,7 @@ describe('ci-rhythm', () => {
     expect(platform.now).toEqual({ stg: 2, prod: 1, toProd: 2, medianMs: 18 * H, notYet: 0 })
     expect(platform.before).toEqual({ stg: 2, prod: 1, toProd: 2, medianMs: 14 * H, notYet: 0 })
     expect(model.rows.find(r => r.repo === 'infra')!.now).toEqual({ stg: 1, prod: 0, toProd: 0, medianMs: null, notYet: null })
-    expect(model.total.now).toEqual({ stg: 2, prod: 1, toProd: 2, medianMs: 18 * H, notYet: 0 })
+    expect(model.total.now).toEqual({ stg: null, prod: null, toProd: 2, medianMs: 18 * H, notYet: 0 })
     expect(model.quiet).toEqual(['research'])
   })
 
@@ -65,17 +71,22 @@ describe('ci-rhythm', () => {
     ] }
     const model = ciRhythmModel({ ...LINEAGE, graph: [ui] }, 7, NOW)
     expect(model.rows[0].now.prod).toBe(1)
-    expect(model.total.now.prod).toBe(3)
     // engine and plugins reach PROD by an infra pin: no PROD marker, so not-yet is not measured rather than every commit.
     expect(ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW).rows[1][5]).toMatchObject({ text: '–' })
   })
 
-  // 2026-12-06, 8-5-ci-brief task m_01M97D44 (ci-rhythm/ci-merges): per Chicago day, whole days ending at the start of
-  // the read's day (the head's window: Dec 6, the read's day, is not counted); s3 built two repos and is one release.
-  it('counts releases per Chicago day', () => {
-    const { byDay } = ciRhythmModel(LINEAGE, 7, NOW)
+  // 2026-12-09, sdk-widget-shell/I43 (task m_01M9E9YEVVEN54M8YRE3B6FER7): the total and the days are the platform's
+  // stg_deploys and prod_deploys, not the page's count of markers; a day with no reading is not measured, never 0.
+  it('takes the releases in all and per Chicago day from the readings', () => {
+    const model = ciRhythmModel(LINEAGE, 7, NOW, RELEASES)
+    expect(model.total.now).toMatchObject({ stg: 5, prod: 3 })
+    expect(model.total.before).toMatchObject({ stg: 2, prod: 4 })
+    const { byDay } = model
     expect(byDay.map(d => d.label)).toEqual(['Nov 29', 'Nov 30', 'Dec 1', 'Dec 2', 'Dec 3', 'Dec 4', 'Dec 5'])
-    expect(byDay.filter(d => d.stg || d.prod).map(d => [d.label, d.stg, d.prod])).toEqual([['Dec 4', 1, 0], ['Dec 5', 1, 1]])
+    expect(byDay.filter(d => d.stg != null || d.prod != null).map(d => [d.label, d.stg, d.prod])).toEqual([['Dec 4', null, 0], ['Dec 5', 4, 3]])
+    expect(ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW).rows[2][1]).toMatchObject({ text: '–' })
+    expect(ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW, RELEASES).lead).toBe('Worse than before: all repos PROD releases 4→3')
+    expect(CI_RELEASES_SOURCE.path).toContain('stg_deploys%2Cprod_deploys')
   })
 
   // 2026-12-06, 8-5-ci-brief task m_01M97D44 (ci-rhythm/ci-merges): the worse line names the longer median; the window
@@ -93,7 +104,7 @@ describe('ci-rhythm', () => {
     expect(plainReason(b.rows[2][4].title!).raw).toBeUndefined()
     expect(b.lead).toBeUndefined()
     const fewer = ciRhythmBlock({ ok: true, data: { ...LINEAGE, graph: LINEAGE.graph!.map(g => ({ ...g, markers: g.markers.filter(x => x.run !== 'p2' && x.run !== 'p3') })) } }, { days: 7 }, NOW)
-    expect(fewer.lead).toBe('Worse than before: all repos PROD releases 1→0, platform PROD releases 1→0')
+    expect(fewer.lead).toBe('Worse than before: platform PROD releases 1→0')
     expect(b.notes?.join(' ')).toMatch(/bifrost-land rebases/)
   })
 

@@ -1,5 +1,6 @@
 import { defineBlocks } from './blockRegistry'
-import { type Block, type Cell, type Read, muted, plainReason } from './briefCells'
+import { type Block, type Cell, type Evaluation, type Read, muted, plainReason, rowsOf } from './briefCells'
+import { blockSource } from './blockSource'
 import type { BriefSpec } from './briefSpec'
 import type { LineageGraphCommit, LineageRepoGraph, LineageResponse } from '@/api/lineage'
 import { CT_DAY } from './briefKit'
@@ -9,12 +10,13 @@ import { CT_DAY } from './briefKit'
  * STG and PROD and how long a commit on main took to reach PROD, beside the window before; ci-merges, what was merged
  * into main in the last 24 hours and what still waits on open branches. Both read the lineage graph (GET
  * lineage?days=N&graph=true, ciLineagePath; the engine's agents/lineage for the page), one read for both blocks, and count
- * only what it served: its release markers, main commits and branch lanes.
+ * only what it served: its release markers, main commits and branch lanes. How many releases reached STG and PROD, in all
+ * and by day, is not counted here: the evaluation readings stg_deploys and prod_deploys say it (LAW-8).
  */
 
 export const CI_REPORT_BLOCKS = defineBlocks('ci-rhythm', 'ci-merges')
 export type CiReportBlockId = (typeof CI_REPORT_BLOCKS)[number]
-export const CI_REPORT_READINGS: Record<CiReportBlockId, string[]> = { 'ci-rhythm': [], 'ci-merges': [] }
+export const CI_REPORT_READINGS: Record<CiReportBlockId, string[]> = { 'ci-rhythm': ['stg_deploys', 'prod_deploys'], 'ci-merges': [] }
 
 /** The engine's lineage read takes days up to 30 (days INT(30)). */
 export const LINEAGE_MAX_DAYS = 30
@@ -77,10 +79,11 @@ export function ctDayStart(t: number): number {
 
 // ---------- ci-rhythm ----------
 
-/** One window's numbers for a repository (or all of them): distinct release runs that deployed, and main→PROD. */
-export type RhythmCounts = { stg: number; prod: number; toProd: number; medianMs: number | null; notYet: number | null }
+/** One window's numbers for a repository (or all of them): its releases, and main→PROD. The total's releases are the
+ *  readings' (null: not measured); a repository's are counted from its markers. */
+export type RhythmCounts = { stg: number | null; prod: number | null; toProd: number; medianMs: number | null; notYet: number | null }
 export type RhythmRow = { repo: string; now: RhythmCounts; before: RhythmCounts | null }
-export type RhythmDay = { day: string; label: string; stg: number; prod: number }
+export type RhythmDay = { day: string; label: string; stg: number | null; prod: number | null }
 export type RhythmModel = {
   /** The window in days (the address's, at most 30) and whether the window before was read. */
   days: number
@@ -89,7 +92,7 @@ export type RhythmModel = {
   to: number
   rows: RhythmRow[]
   total: RhythmRow
-  /** Per Chicago day of the window, oldest first: distinct runs that deployed to STG and to PROD. */
+  /** Per Chicago day of the window, oldest first: releases to STG and to PROD, the readings' own (null: not measured). */
   byDay: RhythmDay[]
   /** Repositories the read served with nothing in the window. */
   quiet: string[]
@@ -98,7 +101,23 @@ export type RhythmModel = {
 type Span = { from: number; to: number }
 const inSpan = (t: number, s: Span) => t >= s.from && t < s.to
 
-const deployed = (g: LineageRepoGraph, env: string, s: Span) => g.markers.filter(m => m.deploys && m.env === env && inSpan(ms(m.at), s))
+/** The releases reading of each environment: what reached it, in all and by day. */
+const DEPLOYS = { stg: 'stg_deploys', prod: 'prod_deploys' } as const
+
+/** The releases by day. A source's path is fixed, so it reads the most days a window can have here; the model takes its own. */
+const SERIES_PARAMS = { series: 'day', days: String(LINEAGE_MAX_DAYS), name: Object.values(DEPLOYS).join(',') }
+export const CI_RELEASES_SOURCE = blockSource<Evaluation>({
+  name: 'ci-releases', label: 'releases per day', path: `/api/v1/readings/evaluation?${new URLSearchParams(SERIES_PARAMS)}`,
+  engine: { group: 'bus', name: 'evaluation', params: SERIES_PARAMS },
+  parse: body => {
+    if (typeof body === 'object' && body != null && Array.isArray((body as { readings?: unknown }).readings)) return body as Evaluation
+    throw new Error('releases per day: the answer has no readings')
+  },
+  for: ['ci-rhythm'], page: { staleTime: 60_000, retry: false },
+})
+
+/** The platform's own release counts: the window's readings against the window before, and the per-day series. */
+export type ReleaseReads = { window?: Read<Evaluation>; byDay?: Read<Evaluation> }
 
 /** The releases that brought this repository something new: a deploying run whose built commit differs from the run
  *  before it in the same lane and environment. A platform release carries the bifrost-ui and infra commits it pins
@@ -134,18 +153,18 @@ export function mainToProd(g: LineageRepoGraph, s: Span): { sha: string; at: str
   return out
 }
 
-/** One repository counts the releases that brought it something new; the total counts every distinct release run. */
-function countsOf(graphs: readonly LineageRepoGraph[], s: Span, total = false): RhythmCounts {
-  const runs = (env: string) => new Set(graphs.flatMap(g => (total ? deployed(g, env, s) : newReleases(g, env, s)).map(m => m.run))).size
+/** One repository counts the releases that brought it something new; the total takes the readings' (releases). */
+function countsOf(graphs: readonly LineageRepoGraph[], s: Span, releases?: Pick<RhythmCounts, 'stg' | 'prod'>): RhythmCounts {
+  const runs = (env: string) => new Set(graphs.flatMap(g => newReleases(g, env, s)).map(m => m.run)).size
   const measured = graphs.filter(hasProd)
   const reach = measured.flatMap(g => mainToProd(g, s))
   const done = reach.flatMap(r => (r.ms == null ? [] : [r.ms]))
-  return { stg: runs('stg'), prod: runs('prod'), toProd: done.length, medianMs: median(done), notYet: measured.length ? reach.length - done.length : null }
+  return { ...(releases ?? { stg: runs('stg'), prod: runs('prod') }), toProd: done.length, medianMs: median(done), notYet: measured.length ? reach.length - done.length : null }
 }
 
 /** The window is whole CT days ending at the start of the read's day, the days the page head names (8-5-ci-brief,
  *  2026-12-06: the head said Nov 29 – Dec 5 while a rolling window ran into Dec 6). */
-export function ciRhythmModel(data: LineageResponse, days: number, now: number): RhythmModel {
+export function ciRhythmModel(data: LineageResponse, days: number, now: number, releases: ReleaseReads = {}): RhythmModel {
   const to = ctDayStart(lineageNow(data, now))
   const w = Math.min(days, LINEAGE_MAX_DAYS)
   // Day starts, not w × 24 h: a window across a clock change is an hour longer or shorter.
@@ -156,23 +175,20 @@ export function ciRhythmModel(data: LineageResponse, days: number, now: number):
   const graphs = data.graph ?? []
   const active = (g: LineageRepoGraph) => g.markers.some(m => inSpan(ms(m.at), cur)) || g.main.some(c => inSpan(ms(c.at), cur))
   const rows = graphs.filter(active).map(g => ({ repo: g.repo, now: countsOf([g], cur), before: beforeMeasured ? countsOf([g], prev) : null }))
-  const total = { repo: 'Total', now: countsOf(graphs, cur, true), before: beforeMeasured ? countsOf(graphs, prev, true) : null }
+  const all = (env: 'stg' | 'prod') => (releases.window?.ok ? rowsOf(releases.window.data, DEPLOYS[env])[0] : undefined)
+  const total = {
+    repo: 'Total',
+    now: countsOf(graphs, cur, { stg: all('stg')?.value ?? null, prod: all('prod')?.value ?? null }),
+    before: beforeMeasured ? countsOf(graphs, prev, { stg: all('stg')?.prev ?? null, prod: all('prod')?.prev ?? null }) : null,
+  }
+  const onDay = (env: 'stg' | 'prod', day: string) => (releases.byDay?.ok
+    ? rowsOf(releases.byDay.data, DEPLOYS[env]).find(r => r.window && CT_KEY.format(new Date(ms(r.window.from))) === day)?.value ?? null : null)
   const byDay: RhythmDay[] = []
   for (let t = cur.from; t < to + 6 * HOUR; t += 6 * HOUR) {
     const at = Math.min(t, to - 1)
     const day = CT_KEY.format(new Date(at))
     if (byDay.some(d => d.day === day)) continue
-    byDay.push({ day, label: CT_DAY.format(new Date(at)), stg: 0, prod: 0 })
-  }
-  for (const env of ['stg', 'prod'] as const) {
-    const seen = new Set<string>()
-    for (const g of graphs) for (const m of deployed(g, env, cur)) {
-      const day = CT_KEY.format(new Date(ms(m.at)))
-      if (seen.has(`${day}|${m.run}`)) continue
-      seen.add(`${day}|${m.run}`)
-      const d = byDay.find(x => x.day === day)
-      if (d) d[env]++
-    }
+    byDay.push({ day, label: CT_DAY.format(new Date(at)), stg: onDay('stg', day), prod: onDay('prod', day) })
   }
   return { days: w, beforeMeasured, from: cur.from, to, rows, total, byDay, quiet: graphs.filter(g => !active(g)).map(g => g.repo) }
 }
@@ -180,12 +196,14 @@ export function ciRhythmModel(data: LineageResponse, days: number, now: number):
 const beforeSub = (v: string | null) => (v == null ? {} : { sub: `before ${v}` })
 const spanOrDash = (m: number | null) => (m == null ? null : spanText(m))
 
+const releases = (n: number | null): Cell => (n == null ? muted('–', 'the releases reading was not read') : { text: String(n) })
+
 function rhythmCells(r: RhythmRow): Cell[] {
   const b = r.before
   return [
     { text: r.repo },
-    { text: String(r.now.stg), ...beforeSub(b ? String(b.stg) : null) },
-    { text: String(r.now.prod), ...beforeSub(b ? String(b.prod) : null) },
+    { ...releases(r.now.stg), ...beforeSub(b && b.stg != null ? String(b.stg) : null) },
+    { ...releases(r.now.prod), ...beforeSub(b && b.prod != null ? String(b.prod) : null) },
     { text: String(r.now.toProd), ...beforeSub(b ? String(b.toProd) : null) },
     r.repo === 'Total' ? muted('–', TOTAL_P50) : r.now.medianMs == null ? { ...muted('–', 'no commit of the window reached PROD'), ...beforeSub(b ? spanOrDash(b.medianMs) ?? '–' : null) } : { text: spanText(r.now.medianMs), ...beforeSub(b ? spanOrDash(b.medianMs) ?? '–' : null) },
     r.now.notYet == null ? muted('–', 'no PROD release of this repository is recorded: it reaches PROD another way (an infra pin, Argo)') : r.now.notYet ? { text: String(r.now.notYet) } : muted('0'),
@@ -207,8 +225,8 @@ export function rhythmWorse(m: RhythmModel): string[] {
     const b = r.before
     if (!b) continue
     const name = r.repo === 'Total' ? 'all repos' : r.repo
-    if (r.now.prod < b.prod) out.push(`${name} PROD releases ${b.prod}→${r.now.prod}`)
-    if (r.now.stg < b.stg) out.push(`${name} STG releases ${b.stg}→${r.now.stg}`)
+    if (r.now.prod != null && b.prod != null && r.now.prod < b.prod) out.push(`${name} PROD releases ${b.prod}→${r.now.prod}`)
+    if (r.now.stg != null && b.stg != null && r.now.stg < b.stg) out.push(`${name} STG releases ${b.stg}→${r.now.stg}`)
   }
   return out
 }
@@ -225,15 +243,15 @@ function unread(read: Read<LineageResponse> | undefined): { empty: string; detai
 
 const readErrors = (d: LineageResponse) => (d.errors?.length ? { details: d.errors.map(e => `lineage: ${e}`) } : {})
 
-export function ciRhythmBlock(read: Read<LineageResponse> | undefined, spec: Pick<BriefSpec, 'days'>, now: number): Block {
-  const source = 'lineage graph (graph=true): release markers and main commits per repository'
+export function ciRhythmBlock(read: Read<LineageResponse> | undefined, spec: Pick<BriefSpec, 'days'>, now: number, releaseReads?: ReleaseReads): Block {
+  const source = 'releases in all and by day: evaluation readings stg_deploys and prod_deploys; per repository: lineage graph (graph=true), release markers and main commits'
   const no = unread(read)
   if (no || !read?.ok) return { ...BASE_RHYTHM, rows: [], source, ...no }
-  const m = ciRhythmModel(read.data, spec.days, now)
+  const m = ciRhythmModel(read.data, spec.days, now, releaseReads)
   const worse = rhythmWorse(m)
   const notes = [
-    `By day (CT, STG/PROD): ${m.byDay.map(d => `${d.label} ${d.stg}/${d.prod}`).join(', ')}.`,
-    'Releases: per repository, the release runs that deployed (deploys true) a main commit of it the run before had not; the total counts every distinct release run once.',
+    `By day (CT, STG/PROD): ${m.byDay.map(d => `${d.label} ${d.stg ?? '–'}/${d.prod ?? '–'}`).join(', ')}.`,
+    'Releases: per repository, the release runs that deployed (deploys true) a main commit of it the run before had not; the total and the days are the readings stg_deploys and prod_deploys (successful deploys).',
     'Commit main→PROD p50: per repository, per commit, from a commit\'s time on main to the first PROD release built from it or a newer main commit. A commit\'s time is its commit time on main; bifrost-land rebases, so it is about when it landed.',
     'Not on PROD, to yesterday: commits of the window (it ends at today 00:00 CT) no PROD release carried by the time of the read; today\'s are in Stuck in delivery; – for a repository with no PROD release recorded (it reaches PROD by an infra pin or Argo), left out of the total.',
     ...(m.beforeMeasured ? ['Before: the window before, the same length, beside each count.'] : [`Window before: not measured; ${spec.days} days × 2 is past the lineage read's ${LINEAGE_MAX_DAYS} days.`]),
@@ -304,6 +322,6 @@ export function ciMergesBlock(read: Read<LineageResponse> | undefined, now: numb
   }
 }
 
-export function ciReportBlock(id: CiReportBlockId, spec: Pick<BriefSpec, 'days'>, read: Read<LineageResponse> | undefined, now: number): Block {
-  return id === 'ci-rhythm' ? ciRhythmBlock(read, spec, now) : ciMergesBlock(read, now)
+export function ciReportBlock(id: CiReportBlockId, spec: Pick<BriefSpec, 'days'>, read: Read<LineageResponse> | undefined, now: number, releaseReads?: ReleaseReads): Block {
+  return id === 'ci-rhythm' ? ciRhythmBlock(read, spec, now, releaseReads) : ciMergesBlock(read, now)
 }
