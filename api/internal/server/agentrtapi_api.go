@@ -281,7 +281,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			}
 			return a.CommitReach
 		}}
-	records := recordsapi.Routes{Host: host{a}}
+	records := recordsapi.Routes{Host: host{a}, LettersAbout: coordassembly.CoordLettersAbout}
 	// The live session stream lives in this process's memory only (saidstream).
 	said := coordassembly.NewSaidStream()
 	r.Route("/agentrt", func(r chi.Router) {

@@ -17,6 +17,7 @@
 package recordsapi
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
@@ -53,6 +54,11 @@ type Host interface {
 }
 
 // Routes are the foundation's handlers for the agent runtime's records.
-type Routes struct{ Host Host }
+type Routes struct {
+	Host Host
+	// LettersAbout is the bodies of the letters on a task or a mission: the
+	// mailbox's table, read by its own domain.
+	LettersAbout func(ctx context.Context, db eventlog.DB, task, mission string) ([]string, error)
+}
 
 const maxBody = 1 << 20 // an artifact is at most 1 MiB

@@ -103,6 +103,10 @@ func TestSearchArtifacts(t *testing.T) {
 	if got, _ = search(t, w, artifact.ArtifactQuery{Mission: "M-2"}); !slices.Equal(got, []string{missionSpec}) {
 		t.Fatalf("mission M-2: %v", got)
 	}
+	// The letters on it are the mailbox's to name; unasked, they narrow nothing.
+	if got, _ = search(t, w, artifact.ArtifactQuery{Mission: "M-2", Letters: []string{report}}); !slices.Equal(got, []string{missionSpec, report}) && !slices.Equal(got, []string{report, missionSpec}) {
+		t.Fatalf("mission M-2 with its letter: %v", got)
+	}
 	if got, _ = search(t, w, artifact.ArtifactQuery{Mission: "M-2", Task: impl}); len(got) != 0 {
 		t.Fatalf("a task of M-1 within M-2: %v", got)
 	}

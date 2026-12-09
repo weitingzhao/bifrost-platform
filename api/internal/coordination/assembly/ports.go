@@ -25,6 +25,7 @@ type CoordProblemsRoute = coord.ProblemsRoute
 
 var CoordOpenTasksExecutedBy = coord.OpenTasksExecutedBy
 var CoordReadLetters = coord.ReadLetters
+var CoordLettersAbout = coord.LettersAbout
 var CoordReadRecipientMail = coord.ReadRecipientMail
 
 type CoordRoster = coord.Roster

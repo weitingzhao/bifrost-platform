@@ -42,6 +42,13 @@ func (rt Routes) HandleSearchArtifacts(w http.ResponseWriter, r *http.Request) {
 		}
 		q.Limit = n
 	}
+	if q.Task != "" || q.Mission != "" {
+		var err error
+		if q.Letters, err = rt.LettersAbout(r.Context(), rt.Host.DB(), q.Task, q.Mission); err != nil {
+			rt.Host.Fail(w, err)
+			return
+		}
+	}
 	list, next, err := artifact.SearchArtifacts(r.Context(), rt.Host.DB(), q)
 	if errors.Is(err, eventlog.ErrInvalid) {
 		rt.Host.Error(w, http.StatusBadRequest, "bad_request", err.Error())

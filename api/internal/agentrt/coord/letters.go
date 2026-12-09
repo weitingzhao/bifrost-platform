@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/observe"
 )
 
@@ -36,4 +39,23 @@ func ReadLetters(ctx context.Context, db observe.Querier, since time.Time) ([]ob
 		letters = append(letters, l)
 	}
 	return letters, status, rows.Err()
+}
+
+// LettersAbout is the body artifacts of the letters on task, or on mission
+// when task is "", for a search of the artifacts: another domain reads the
+// mailbox's table through this, not by SQL of its own (LAW-10).
+func LettersAbout(ctx context.Context, db eventlog.DB, task, mission string) (ids []string, err error) {
+	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		rows, qerr := tx.Query(ctx, `SELECT DISTINCT body_artifact_id FROM agentrt.message
+		  WHERE ($1 <> '' AND task_id = $1) OR ($1 = '' AND $2 <> '' AND mission_id = $2)`, task, mission)
+		if qerr != nil {
+			return qerr
+		}
+		ids, qerr = pgx.CollectRows(rows, pgx.RowTo[string])
+		return qerr
+	})
+	if err != nil {
+		return nil, fmt.Errorf("coord: letters about: %w", err)
+	}
+	return ids, nil
 }

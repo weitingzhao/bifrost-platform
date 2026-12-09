@@ -48,6 +48,7 @@ type ArtifactQuery struct {
 	Since     time.Time // stored at or after
 	Before    string    // a cursor from a previous page
 	Limit     int       // 1 to ArtifactSearchLimit; 0 is ArtifactSearchDefault
+	Letters   []string  // with Task or Mission: the bodies of the letters on it, as the mailbox's domain answers
 	HideExams bool      // an Agent host's agentd: no exam artifact (GET /artifacts/{id}'s rule)
 }
 
@@ -145,10 +146,14 @@ func SearchArtifacts(ctx context.Context, db eventlog.DB, q ArtifactQuery) ([]Ar
 	if kinds == nil {
 		kinds = []string{}
 	}
+	letters := q.Letters
+	if letters == nil {
+		letters = []string{}
+	}
 	var out []ArtifactMeta
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, artifactSearch, kinds, q.Task, q.Mission, q.Author, since, beforeAt, beforeID, q.HideExams,
-			ExamsStream, q.Limit+1)
+			ExamsStream, q.Limit+1, letters)
 		if err != nil {
 			return err
 		}
@@ -176,15 +181,15 @@ func SearchArtifacts(ctx context.Context, db eventlog.DB, q ArtifactQuery) ([]Ar
 
 // artifactSearch: the tasks' own tables are not read any more (store cut 4,
 // 2026-11-14): a task's or a mission's records are the messages and events
-// that name it, and a mission's spec. $1 the kinds (none: any), $2 the task, $3 the mission, $4
+// that name it, and a mission's spec; the messages are the mailbox's table, so
+// the caller gives their bodies ($11). $1 the kinds (none: any), $2 the task, $3 the mission, $4
 // the author, $5 since, $6 and $7 the cursor's time and digest, $8 whether
 // exam artifacts are hidden, $9 the exams' stream, $10 the page and one more.
 // The cursor's time is in microseconds, as created_at is stored.
 const artifactSearch = `WITH tasks AS (
 	    SELECT $2::text AS task_id WHERE $2 <> ''),
 	  named AS (
-	    SELECT m.body_artifact_id AS id FROM agentrt.message m
-	      WHERE m.task_id IN (SELECT task_id FROM tasks) OR ($2 = '' AND $3 <> '' AND m.mission_id = $3)
+	    SELECT unnest($11::text[]) AS id
 	    UNION SELECT s.spec_artifact_id FROM agentrt.mission s WHERE $2 = '' AND $3 <> '' AND s.mission_id = $3 AND s.spec_artifact_id IS NOT NULL
 	    UNION SELECT n.id FROM agentrt.event e
 	      CROSS JOIN LATERAL (
