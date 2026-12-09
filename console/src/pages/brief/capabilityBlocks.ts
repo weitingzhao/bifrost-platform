@@ -414,7 +414,7 @@ const LINES_COLS: Block['cols'] = [{ width: '24%', narrow: '40%', wrap: 'normal'
 /** Most flagged first where the map counts them, then by seat. */
 const byFlagged = (a: CapLine, b: CapLine) => (b.counts.flagged ?? 0) - (a.counts.flagged ?? 0) || a.seat.localeCompare(b.seat)
 
-function allLinesTable(c: Capabilities): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes'> {
+function allLinesTable(c: Capabilities): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes' | 'rules'> {
   const areas = [...new Set([...c.lines].sort(byArea).map(l => nameOf(l).area))]
   const rows: Cell[][] = areas.flatMap(area => {
     const ls = c.lines.filter(l => nameOf(l).area === area).sort(byFlagged)
@@ -429,6 +429,7 @@ function allLinesTable(c: Capabilities): Pick<Block, 'rows' | 'lead' | 'empty' |
     ...(rows.length ? {} : { empty: c.note ? `no line yet: ${c.note}` : 'no owner seat sits a domain on the map' }),
     ...(rows.length && !t ? { lead: `${c.lines.length} lines · totals ${NOT_SERVED}` } : {}),
     notes: commonNotes(c),
+    rules: commonRules(c),
   }
 }
 
@@ -516,7 +517,7 @@ function domainFigures(c: Capabilities, refs: Read<CapRefs> | undefined): BlockF
 
 /** Each domain once: what every line that owns it lists of it, each thing once, and the lines that own it with their
  *  part. A domain several lines own is one place several owners answer for: the table says so, it does not judge. */
-function domainsTable(c: Capabilities, refs?: Read<CapRefs>): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes'> {
+function domainsTable(c: Capabilities, refs?: Read<CapRefs>): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes' | 'rules'> {
   const names = [...new Set(c.lines.flatMap(l => l.domains))]
   const of = (d: string) => c.lines.map(l => ({
     ...l,
@@ -542,7 +543,8 @@ function domainsTable(c: Capabilities, refs?: Read<CapRefs>): Pick<Block, 'rows'
     rows: rows.map(r => r.row),
     ...(rows.length ? {} : { empty: 'no line owns a domain on the map' }),
     lead: `${rows.length} domains, largest first. A domain is one part of the system map; a line owns one or more. Domains should talk only through what they register (API routes, MCP tools, events, a registered Go surface): Uses and Used by count the production imports between domains, and mark the ones no contract registers. ${shared.length ? `${shared.length} domain${shared.length > 1 ? 's are' : ' is'} owned by more than one line (${shared.map(r => `${r.d} ${r.owners.length}`).join(', ')}).` : 'Every domain has one owner.'}`,
-    notes: [`Links: GET ${CAP_REFS_PATH}, the map's import graph of the domains above the base (Go packages by domain-ownership.json paths); imports of the base ask no contract and are counted apart. A domain reading another's tables directly is not measured.`, ...(c.prefix_spread?.length ? [`URL prefixes on several domains: ${prefixText(c)}.`] : []), ...commonNotes(c)],
+    notes: [...(c.prefix_spread?.length ? [`URL prefixes on several domains: ${prefixText(c)}.`] : []), ...commonNotes(c)],
+    rules: [`Links: GET ${CAP_REFS_PATH}, the map's import graph of the domains above the base (Go packages by domain-ownership.json paths); imports of the base ask no contract and are counted apart. A domain reading another's tables directly is not measured.`, ...commonRules(c)],
   }
 }
 
@@ -550,7 +552,7 @@ function domainsTable(c: Capabilities, refs?: Read<CapRefs>): Pick<Block, 'rows'
 const LINE_COLUMNS = ['Name', 'Domain', 'Detail', 'Flagged']
 const LINE_COLS: Block['cols'] = [{ width: '38%', narrow: '55%', wrap: 'any' }, { width: '12%', role: 'text', wrap: 'keep', ...HIDE }, { role: 'text', wrap: 'normal' }, { width: '22%', narrow: '25%', role: 'text', wrap: 'normal' }]
 
-function oneLineTable(l: CapLine, c: Capabilities): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes'> {
+function oneLineTable(l: CapLine, c: Capabilities): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes' | 'rules'> {
   const unusedKnown = l.probes?.unused_routes != null
   const unused = new Set(l.probes?.unused_routes ?? [])
   const findings = new Map<string, CapFinding[]>()
@@ -592,6 +594,7 @@ function oneLineTable(l: CapLine, c: Capabilities): Pick<Block, 'rows' | 'lead' 
     rows,
     ...(rows.length ? {} : { empty: `${l.seat}'s domains open nothing in their contracts` }),
     notes: [`Domains: ${l.domains.join(', ') || 'none'}.${sharedNote(l) ? ` ${sharedNote(l)}.` : ''}`, ...commonNotes(c)],
+    rules: commonRules(c),
   }
 }
 
@@ -611,9 +614,16 @@ function commonNotes(c: Capabilities): string[] {
     ...(c.mcp_unplaced?.findings.length ? [`MCP name findings on no line: ${c.mcp_unplaced.findings.map(f => `${f.tool} (${findingWord(f)})`).join(', ')}.`] : []),
     ...(c.naming_measured === false ? ['MCP names not judged: tools.json has no naming section; no name mark is unknown, not none.'] : []),
     ...(c.calls_measured === false ? [`Route calls not measured: ${c.calls_unmeasured ?? 'no reason served'}; which routes are unused is unknown, not none.`] : []),
+    ...(c.measured === false ? [`The map could not measure this round${c.note ? `: ${c.note}` : ''}.`] : []),
+  ]
+}
+
+/** What reads the same on every read: how things are flagged and named, and the map's own rules. They go to the block's
+ *  rules (one pointer line in the text face, whole on rules=1; sdk-widget-shell/I19); never a number this read shows. */
+function commonRules(c: Capabilities): string[] {
+  return [
     'Flagged marks and refuses nothing. Unused: a route with no call in the window. MCP names as the MCP line judges them: naming: verb, a name not starting with a listed verb; get_ of many, get_ before a plural noun; list_ of one, list_ before a singular one; noun not its route, no word after the verb names the domain object of its route; on several servers, one name on two or more slices or bridges; also in its slice, on the full server and its own slice. One tool stays on one server (its home); the others stop carrying it, it is not renamed.',
     ...Object.entries(c.rules ?? {}).map(([k, v]) => `Rule ${k}: ${v}`),
-    ...(c.measured === false ? [`The map could not measure this round${c.note ? `: ${c.note}` : ''}.`] : []),
   ]
 }
 

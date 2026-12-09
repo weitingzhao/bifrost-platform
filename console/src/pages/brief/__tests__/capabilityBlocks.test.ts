@@ -91,6 +91,8 @@ describe('line-capabilities, every line', () => {
     // A gap's share of all there are, claimed plus unclaimed.
     expect(b.figures!.find(f => f.label === 'MCP tools no line claims')!.aside).toBe('of 71 MCP tools · in the code, in no contract')
     expect(b.notes).toContain('Domains no line sits: owner.')
+    // What reads the same every time is a rule, folded with the notes on the page and one pointer line for an agent.
+    expect([b.rules!.some(r => r.startsWith('Flagged marks')), b.notes!.some(n => n.startsWith('Flagged marks'))]).toEqual([true, false])
     expect(b.notes).toContain('MCP name findings on no line: ask_owner (noun not its route).')
   })
 
