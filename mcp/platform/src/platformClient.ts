@@ -222,6 +222,12 @@ async function consultApproval(action: string, params: Record<string, unknown>):
     }
   }
   if (r.status === 400 && parsed.error === 'call directly') return { kind: 'direct' }
+  // The signed policy covered it and the platform ran the action in place of storing a card
+  // (approvalrules.RanDirectlyHeader): the answer is the action's own. Below 400 it is a result, not a refusal
+  // (12-09: run_agentrt_migration applied 0066 on PROD and was reported as "approval HTTP 200").
+  if (r.headers.get(RAN_DIRECTLY_HEADER)) {
+    return { kind: 'stop', body: r.status < 400 ? parsed : refusal({ ...parsed, error: typeof parsed.error === 'string' && parsed.error !== '' ? parsed.error : `${action}: HTTP ${r.status}`, action, status: r.status }) }
+  }
   if (r.status === 201) {
     return { kind: 'stop', body: { ...asObject(withApproveHint(parsed)), note: OWNER_WAIT_NOTE } }
   }
@@ -248,6 +254,9 @@ async function consultApproval(action: string, params: Record<string, unknown>):
 const SERVER_JUDGED_ACTIONS: ReadonlySet<string> = new Set(['start_pipeline_run', 'apply_manifest'])
 
 export const APPROVAL_REQUIRED_ERROR = 'approval required'
+
+/** Set by the platform on an approvals answer it ran directly (api/internal/approvalrules RanDirectlyHeader). */
+const RAN_DIRECTLY_HEADER = 'X-Bifrost-Ran-Directly'
 
 export const NO_REQUEST_CREATED_NOTE =
   'No approval request was created. Fix what the reasons name and call again, or create the request yourself with request_action in your own words. Release the window first: the platform takes the window itself for an approved run.'

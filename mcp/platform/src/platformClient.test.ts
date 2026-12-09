@@ -77,6 +77,23 @@ describe('platformClient requests', () => {
     assert.equal(jsonResult(body).isError, undefined)
   })
 
+  it("gives the action's own answer when the policy covered it and the platform ran it", async () => {
+    const ran = (status: number, body: string) => (async (url: string | URL | Request) => {
+      if (String(url).includes('/classify')) return new Response('{}', { status: 404 })
+      if (String(url).endsWith('/api/v1/approvals')) return new Response(body, { status, headers: { 'X-Bifrost-Ran-Directly': 'policy-1' } })
+      return new Response('{}', { status: 200 })
+    }) as typeof fetch
+    globalThis.fetch = ran(200, '{"env":"prod","applied":[66]}')
+    const body = await platformPost('/api/v1/agentrt/migrations/run', { commit: 'a'.repeat(40) })
+    assert.equal(isRefusal(body), false)
+    assert.equal(jsonResult(body).isError, undefined)
+    assert.deepEqual((body as { applied?: number[] }).applied, [66])
+    globalThis.fetch = ran(409, '{"error":"no STG delivery of the commit"}')
+    const failed = await platformPost('/api/v1/agentrt/migrations/run', { commit: 'a'.repeat(40) })
+    assert.equal(jsonResult(failed).isError, true)
+    assert.equal((failed as { error?: string }).error, 'no STG delivery of the commit')
+  })
+
   it('answers a 403 from the approvals route with isError', async () => {
     globalThis.fetch = (async (url: string | URL | Request) => {
       if (String(url).includes('/classify')) return new Response('{}', { status: 404 })
