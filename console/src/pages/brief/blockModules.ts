@@ -28,13 +28,16 @@ import { AGENT_RUNNERS } from './agentRunnersBlock'
 import { BUS_PROBLEMS } from './busProblemsBlock'
 import { MEMORY_STORE } from './memoryStoreBlock'
 import { PG_BACKUPS } from './pgBackupsBlock'
+import { APPROVALS_WAITS } from './approvalsWaitsBlock'
+import { APPROVALS_WALL_CARDS } from './approvalsWallCardsBlock'
+import { NORTH_STAR } from './northStarBlock'
 
 /*
  * The table of block modules (Brief spec 3b): the one place the framework learns which blocks there are. The ids,
  * the card blocks, the readings and the builder all come from here, and so do their types. A block added to a module
  * touches only its own file and ui-blocks.json; a new block file adds its module to this list.
  */
-export const MODULES = [SERVICES, CI, CI_REPORT, LINES_PLAN, LINE_PLAN, NEEDS_OWNER, LINE_ALIVE, BRIEF_USE, STATION, OWED, AUDIT, LAW, CI_CARD, COMPUTE, MAP, CAPABILITY, MAIL, FOUNDATION, WIDGET, APPROVALS, SDK_LAYER, READ_TIMES, ALIGNMENT, SDK_RULES, AGENT_RUNNERS, BUS_PROBLEMS, MEMORY_STORE, PG_BACKUPS] as const
+export const MODULES = [SERVICES, CI, CI_REPORT, LINES_PLAN, LINE_PLAN, NEEDS_OWNER, LINE_ALIVE, BRIEF_USE, STATION, OWED, AUDIT, LAW, CI_CARD, COMPUTE, MAP, CAPABILITY, MAIL, FOUNDATION, WIDGET, APPROVALS, SDK_LAYER, READ_TIMES, ALIGNMENT, SDK_RULES, AGENT_RUNNERS, BUS_PROBLEMS, MEMORY_STORE, PG_BACKUPS, APPROVALS_WAITS, APPROVALS_WALL_CARDS, NORTH_STAR] as const
 
 type Module = (typeof MODULES)[number]
 type IdsOf<M> = M extends { ids: readonly (infer I)[] } ? I : never

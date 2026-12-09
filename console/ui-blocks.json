@@ -161,7 +161,10 @@
         "agent-runners",
         "bus-problems",
         "memory-store",
-        "pg-backups"
+        "pg-backups",
+        "approvals-waits",
+        "approvals-wall-cards",
+        "north-star"
       ]
     },
     {
@@ -4307,6 +4310,125 @@
         ],
         "chart": "none",
         "size": "s"
+      }
+    },
+    {
+      "id": "approvals-waits",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Who waits on whom",
+      "tab": "Waits",
+      "answers": "What the system waits on now (pending cards, open questions to the Owner, seats that say they wait), who waits, on whom, until when, and which are past their until",
+      "ask": [
+        "谁在等谁",
+        "有哪些等待超期了",
+        "现在在等什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=approvals-waits",
+      "owner": "approvals",
+      "line": "5-approvals",
+      "reads": [
+        "/api/v1/readings/waits"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "things waited on now: pending cards, open questions to the Owner, seats that say they wait (GET /api/v1/readings/waits, one row each); beside it the route's overdue_not_rung",
+        "say": "how many are past their until with no bell rung, and the route's complete_ratio: the share saying what, since, until and whom to call (LAW-6 八)",
+        "state": "watch with a wait the route marks overdue or not complete, clear otherwise, unmeasured when the source is not read or answers an error; 0 waits folds into All clear",
+        "exceptions": "the waits past their until (you), then the ones missing a part (idle), at most 3",
+        "reads": [
+          "/api/v1/readings/waits"
+        ],
+        "chart": "segments: past until, missing parts, in time",
+        "size": "s"
+      },
+      "confused_with": {
+        "plan-needs-you": "问一条线有哪些卡和问题开着给 plan-needs-you",
+        "plan-idle": "问一条线的会话在等什么、闲着没有给 plan-idle"
+      }
+    },
+    {
+      "id": "approvals-wall-cards",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Walls that made cards",
+      "tab": "Wall cards",
+      "answers": "Which walls (one tier of one platform action) turned an action into a card in the last 30 days, how many times, for which seats, and what became of each card",
+      "ask": [
+        "哪道墙出卡最多",
+        "哪些动作被拦成了卡",
+        "谁撞墙最多"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=approvals-wall-cards",
+      "owner": "approvals",
+      "line": "5-approvals",
+      "reads": [
+        "/api/v1/readings/wall-blocks"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "cards the walls made in the last 30 days (the route's total), and from how many walls",
+        "say": "the wall that made the most and its tier and count",
+        "state": "clear whenever read (reported, not judged: a wall making a card is the tier at work); unmeasured when the source is not read or answers an error; 0 folds into All clear",
+        "exceptions": "none; cards with the seat unmeasured are said beside the number",
+        "reads": [
+          "/api/v1/readings/wall-blocks"
+        ],
+        "chart": "columns: cards by wall, the six most, in the route's order",
+        "size": "s"
+      },
+      "confused_with": {
+        "audit-refused": "问 CI、合入、PROD 门和钩子拦了几次改动给 audit-refused",
+        "station-lines": "问哪条线的改动被墙拦得最多给 station-lines",
+        "approvals-readings": "问批了的卡有没有白批、批得多快给 approvals-readings"
+      }
+    },
+    {
+      "id": "north-star",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "North star",
+      "answers": "The end goal in one statement and its capability ladder, each rung's state as computed (reached only by the audit), and the next breakthrough",
+      "ask": [
+        "北极星是什么",
+        "能力阶梯到哪一级了",
+        "下一个突破是什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=north-star",
+      "owner": "approvals",
+      "line": "5-approvals",
+      "reads": [
+        "/api/v1/agentrt/ledger/north-star"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "rungs of the capability ladder the audit concluded reached (达到), of all; not measured when no rung is audited or linked",
+        "say": "the next breakthrough: the first rung not reached and what proves it; the north star statement beside the number",
+        "state": "watch when the audit concluded a rung not reached or partly, unmeasured when every rung is unknown or the source is not read, clear otherwise",
+        "exceptions": "the next rung, then the rungs the audit judged not reached or partly, at most 3",
+        "reads": [
+          "/api/v1/agentrt/ledger/north-star"
+        ],
+        "chart": "steps: a ring per rung, filled when reached",
+        "size": "s"
+      },
+      "confused_with": {
+        "plan-goals": "问一条线自己的目标给 plan-goals"
       }
     }
   ],
