@@ -89,7 +89,7 @@ func (f *overlapFiles) store(k Kept) {
 func everyonesFile(p string) bool {
 	switch p {
 	case "config/domain-ownership.json", "console/domain-ownership.json", "config/catalog-index.json", "config/actions-catalog.json",
-		"console/ui-blocks.json", "api/internal/mcp/tools.json", "agent-config/TECH_DEBT.md", "agent-config/charters/seats.yaml":
+		"console/ui-blocks.json", "console/page-logic.json", "api/internal/mcp/tools.json", "agent-config/TECH_DEBT.md", "agent-config/charters/seats.yaml":
 		return true
 	}
 	dir, base := path.Split(p)

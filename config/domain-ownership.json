@@ -3311,6 +3311,7 @@
     "console/scripts": {"domains": ["ui"], "status": "assigned", "basis": "console build and tooling: the UI line changes the console front end (charters 10-cockpit)"},
     "console/tsconfig.json": {"domains": ["ui"], "status": "assigned", "basis": "console build and tooling: the UI line changes the console front end (charters 10-cockpit)"},
     "console/tsconfig.node.json": {"domains": ["ui"], "status": "assigned", "basis": "console build and tooling: the UI line changes the console front end (charters 10-cockpit)"},
+    "console/page-logic.json": {"domains": ["ui"], "status": "assigned", "basis": "the register of what the Console still works out for itself, kept by sdk-widget-shell (I43); scripts/ui-blocks/scan.py counts it"},
     "console/sdk-checks.json": {"domains": ["ui"], "status": "assigned", "basis": "2026-12-09 sdk-map-ui: the probes of the SDK standard's cells, read by the SDK page (sdk-widget-shell)"},
     "console/ui-blocks.json": {"domains": ["ui"], "status": "assigned", "basis": "the block registry and its scanner (ZONE-2 s2): which blocks and products the Console draws; the UI line keeps them (charters 10-cockpit)"},
     "console/vite.config.ts": {"domains": ["ui"], "status": "assigned", "basis": "console build and tooling: the UI line changes the console front end (charters 10-cockpit)"},
