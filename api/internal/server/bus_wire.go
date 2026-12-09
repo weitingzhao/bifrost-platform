@@ -109,13 +109,18 @@ func (s *Server) announceCards(ts []ownerassembly.ApprovalsTransition) {
 }
 
 // announceAlerts writes Alertmanager's alerts to the bus as alert.rule.fired
-// (bus/alerts). Alerts it cannot name are left out; nothing is written while
-// the ledger is not connected.
+// (bus/alerts). Alerts it cannot name are left out; nothing is written where
+// no ledger is configured. A process that just started waits for the ledger,
+// and an error asks Alertmanager to send again: it repeats a delivered alert
+// only after 12 hours.
 func (s *Server) announceAlerts(ctx context.Context, facts []opsagent.AlertFact) error {
-	db := s.bus.db()
-	if db == nil {
+	if s.agentRuntime == nil || s.agentRuntime.late == nil {
 		return nil
 	}
+	if !runtimedb.AwaitStart(ctx, func() bool { return s.bus.db() != nil }) {
+		return errors.New("the ledger is not connected yet")
+	}
+	db := s.bus.db()
 	list := make([]busalerts.Alert, 0, len(facts))
 	for _, f := range facts {
 		if a, ok := busalerts.Normalize(f.Name, f.Namespace, f.Severity, f.Status); ok {
@@ -124,6 +129,10 @@ func (s *Server) announceAlerts(ctx context.Context, facts []opsagent.AlertFact)
 		}
 	}
 	fired, err := busalerts.Announce(ctx, db, list)
+	if errors.Is(err, eventlog.ErrInvalid) {
+		slog.Warn("alerts not announced on the bus: sending them again would not help", "err", err, "count", len(list))
+		return nil
+	}
 	if err != nil || len(fired) == 0 {
 		return err
 	}
