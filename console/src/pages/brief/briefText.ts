@@ -1,6 +1,7 @@
 import { readLineTasks, tasksOf, tasksPath } from './handedOut'
 import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
+import { COMPUTE_BLOCKS } from './computeBlocks'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
@@ -161,7 +162,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell', 'ci-needs-owner'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),
     stationAsks: needs(b, 'station-conclusion', 'station-desk', 'station-lines'),
-    compute: needs(b, 'compute-conclusion'),
+    compute: needs(b, ...COMPUTE_BLOCKS),
     map: needs(b, 'map-conclusion'),
     mapStatus: needs(b, ...MAP_BLOCKS),
     alignment: needs(b, 'sdk-alignment', 'sdk-conclusion'),

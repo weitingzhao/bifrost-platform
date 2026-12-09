@@ -49,20 +49,29 @@ describe('compute-conclusion', () => {
     expect(sources.computeReadings?.ok).toBe(true)
   })
 
+  it('the Interface line comes first and opens the compute row of line-capabilities', () => {
+    const side = computeBlock('compute-conclusion', spec, src(ALL), 0).card!.side!
+    expect(side[0]).toMatchObject({ href: expect.stringContaining(`line=${COMPUTE_LINE}`), text: expect.stringMatching(/^Interface: /) })
+  })
+
   it('counts the pain lines that wake the seat, GuestLoad aside, and names the reading ids', () => {
     const card = computeBlock('compute-conclusion', spec, src(ALL), 0).card!
     expect(card.main.value).toBe('1')
     expect(card.say).toContain('ComputePainDiskFlush')
     expect(card.say).not.toContain('GuestLoad')
     expect(card.state).toBe('watch')
-    expect(card.exceptions.map(e => e.text)).toEqual(['ComputePainDiskFlush', 'gpu-server has no home reading'])
-    expect(card.side).toEqual(expect.arrayContaining([expect.stringContaining('n2 1.5 cores (compute_cpu_headroom_cores)'), expect.stringContaining('n3 140 ms (compute_disk_write_ms_p99)'), '4090: 0.0 h on (compute_gpu_hours_on)']))
-    expect(card.legend?.every(p => /compute_/.test(p.title ?? ''))).toBe(true)
+    // The node without a home is the legend's, named on hover, not a second exception saying the same (local 5195, 12-07).
+    expect(card.exceptions.map(e => e.text)).toEqual(['ComputePainDiskFlush'])
+    expect(card.legend?.find(p => p.label === 'nodes without a home')?.title).toContain('gpu-server')
+    expect(card.side?.join(' · ')).toContain('CPU n2 1.5 cores')
+    expect(card.side?.join(' · ')).toContain('worst n3 140 ms')
+    expect(card.side?.join(' · ')).toContain('4090 0.0 h on')
+    expect(card.legend?.find(p => p.label === 'pain lines')?.title).toContain('compute_pain_lines_now')
   })
 
   it('says not measured for a missing reading, never 0', () => {
     const card = computeBlock('compute-conclusion', spec, src(ALL.filter(m => m.id !== 'compute_pods_pending_avg')), 0).card!
-    const pending = card.legend?.find(p => p.label === 'pods pending')
+    const pending = card.legend?.find(p => p.label === 'pods waiting, avg')
     expect(pending?.shown).toBe('not measured')
     expect(card.notMeasured?.join(' ')).toContain('compute_pods_pending_avg')
     const table = computeBlock('compute-conclusion', spec, src(ALL.filter(m => m.id !== 'compute_pods_pending_avg')), 0)
@@ -82,5 +91,81 @@ describe('compute-conclusion', () => {
     expect(card.state).toBe('unmeasured')
     expect(card.main.value).toBe('–')
     expect(card.say).toContain('HTTP 503')
+  })
+})
+
+/*
+ * 2026-12-07, the compute report line's preset=compute (compute-conclusion-spec): five detail blocks from the same one
+ * read, judged only against a target a reading states as a number, never against a threshold written here.
+ */
+describe('preset=compute', () => {
+  const page = parseBriefHash(`#brief?preset=compute&line=${COMPUTE_LINE}`)
+  const withTargets = (ms: TelemetryMetricResult[]) => ms.map(m => ({ ...m, target: TARGETS[m.id] })) as TelemetryMetricResult[]
+  const TARGETS: Record<string, string> = { compute_oom_kills: '0', compute_load_per_cpu_p99: '<= 1.5', compute_gpu_temperature_max: '<= 83', compute_cpu_headroom_cores: 'a signal, no target', compute_pain_minutes: '0 for DiskFlush, Replication and ProdThrottle' }
+  const DETAIL = withTargets([
+    ...ALL,
+    metric('compute_oom_kills', 'kills', [{ labels: { nodename: 'n1' }, value: 0 }, { labels: { nodename: 'n3' }, value: 2 }]),
+    metric('compute_load_per_cpu_p99', 'x', [{ labels: { nodename: 'n1' }, value: 0.8 }, { labels: { nodename: 'n3' }, value: 1.9 }]),
+    metric('compute_node_home_now', 'home', [{ labels: { nodename: 'n1', home: 'general' }, value: 1 }]),
+    metric('compute_pain_minutes', 'min', [{ labels: { alertname: 'ComputePainDbGuestLoad' }, value: 32 }]),
+    metric('compute_gpu_temperature_max', '°C', [{ value: 70 }]),
+  ])
+
+  it('is a registered preset of six blocks for the compute line, and every block reads only the compute readings', async () => {
+    expect(page.preset).toBe('compute')
+    expect(page.cards).toEqual(['compute-conclusion', 'compute-pressure', 'compute-room', 'compute-disks', 'compute-homes', 'compute-gpu'])
+    expect(briefPlan(page).compute).toBe(true)
+    const asked: string[] = []
+    await readBriefSources(page, p => { asked.push(p); return Promise.resolve({ namespace: '', metrics: DETAIL, generated_at: '' }) })
+    expect(asked.filter(p => p.startsWith('/api/v1/telemetry/'))).toEqual([computeReadingsPath()])
+  })
+
+  it('pressure counts only values over a target the reading states', () => {
+    const card = computeBlock('compute-pressure', page, src(DETAIL), 0).card!
+    expect(card.main.value).toBe('2')
+    expect(card.state).toBe('watch')
+    expect(card.exceptions.map(e => e.text)).toEqual(['Load per CPU p99 · 1', 'OOM kills · 1'])
+  })
+
+  // local 5195, 12-07: OOM kills over on five nodes showed the first three by node name (2, 10, 130) and hid 26 and 39.
+  it('pressure names a reading once, with how many are over and the worst', () => {
+    const many = withTargets([...DETAIL.filter(m => m.id !== 'compute_oom_kills'), metric('compute_oom_kills', 'kills', ['n1', 'n2', 'n3', 'n4', 'n5'].map((n, i) => ({ labels: { nodename: n }, value: [2, 10, 130, 26, 39][i]! })))])
+    const card = computeBlock('compute-pressure', page, src(many), 0).card!
+    expect(card.main.value).toBe('6')
+    const oom = card.exceptions.find(e => e.text.startsWith('OOM kills'))!
+    expect(oom.text).toBe('OOM kills · 5')
+    expect(oom.aside).toBe('worst n3 130')
+    expect(oom.title).toContain('n5 39')
+  })
+
+  it('the conclusion counts what the detail cards find over a stated target', () => {
+    const card = computeBlock('compute-conclusion', page, src(DETAIL), 0).card!
+    const over = card.legend?.find(p => p.label === 'over a stated target')
+    expect(over?.value).toBe(2)
+    expect(over?.key).toBe('idle')
+    expect(card.exceptions.map(e => e.text)).toEqual(['ComputePainDiskFlush'])
+  })
+
+  it('room names the least headroom and judges nothing without a target', () => {
+    const card = computeBlock('compute-room', page, src(DETAIL), 0).card!
+    expect(card.main.unit).toContain('n2')
+    expect(card.state).toBe('clear')
+  })
+
+  it('GuestLoad minutes are information only: the homes card does not watch on them', () => {
+    const b = computeBlock('compute-homes', page, src(DETAIL.filter(m => m.id !== 'compute_nodes_without_home_now')), 0)
+    expect(b.card!.exceptions.some(e => /GuestLoad/.test(e.text))).toBe(false)
+  })
+
+  it('a reading the platform did not serve says why in its column, never 0', () => {
+    const b = computeBlock('compute-pressure', page, src(DETAIL.filter(m => m.id !== 'compute_cpu_pressure_p99')), 0)
+    expect(b.rows.every(r => r[2]!.text !== '0')).toBe(true)
+    expect(b.card!.notMeasured?.join(' ')).toContain('compute_cpu_pressure_p99')
+  })
+
+  it('a failed read makes every detail card unmeasured', () => {
+    for (const id of ['compute-pressure', 'compute-room', 'compute-disks', 'compute-homes', 'compute-gpu'] as const) {
+      expect(computeBlock(id, page, src(null), 0).card!.state).toBe('unmeasured')
+    }
   })
 })

@@ -125,6 +125,11 @@
         "station-lines",
         "station-law-text",
         "compute-conclusion",
+        "compute-pressure",
+        "compute-room",
+        "compute-disks",
+        "compute-homes",
+        "compute-gpu",
         "map-conclusion",
         "map-off-map",
         "map-domains",
@@ -2958,13 +2963,170 @@
       "summary": {
         "main": "pain lines firing now that wake the compute seat (compute_pain_lines_now, GuestLoad left out: information only)",
         "say": "which pain lines fire, or that none does",
-        "state": "watch with a pain line firing or a node missing from the home register, clear otherwise",
-        "exceptions": "the firing pain lines, then the nodes without a home",
+        "state": "watch with a pain line firing, clear otherwise",
+        "exceptions": "the firing pain lines",
         "reads": [
           "/api/v1/telemetry/overview"
         ],
-        "chart": "none; legend: pain lines, pods pending, CI guests on the database homes, nodes without a home; side: least CPU and memory headroom, worst disk write p99, fastest root disk growth, the 4090's hours on",
+        "chart": "none; side: the Interface line (what the compute line opens, by the map), then least CPU and memory headroom; worst disk write p99, fastest root disk growth and the 4090; legend: pain lines, over a stated target (what the five detail blocks find), pods waiting (average), CI guests on the database homes, nodes without a home (named on hover)",
         "size": "hero"
+      }
+    },
+    {
+      "id": "compute-pressure",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Pressure on the nodes",
+      "own_card": true,
+      "answers": "Each node's CPU use, CPU and memory pressure, load per CPU and OOM kills, with the cluster's evictions, scheduling time and throttled containers",
+      "ask": [
+        "哪台挤",
+        "有没有 OOM",
+        "哪个容器被限流"
+      ],
+      "ask_source": "compute interface line sdk-compute-ui, 12-08 (preset=compute; the asks checked by 6-compute)",
+      "url": "#brief?b=compute-pressure&line=6-compute",
+      "owner": "compute",
+      "line": "6-compute",
+      "reads": [
+        "/api/v1/telemetry/overview"
+      ],
+      "summary": {
+        "main": "values over a target their reading states (0, <= 1.5, <= 30)",
+        "say": "how many readings are over; CPU and memory pressure have no agreed threshold",
+        "state": "watch with any over a stated target",
+        "exceptions": "one per reading over: how many, and the worst",
+        "reads": [
+          "/api/v1/telemetry/overview"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "compute-room",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Room per node",
+      "own_card": true,
+      "answers": "How much CPU, memory and root disk each node has left against its 7-day peak, and how the cluster's CPU is used",
+      "ask": [
+        "还剩多少",
+        "哪台快满了"
+      ],
+      "ask_source": "compute interface line sdk-compute-ui, 12-08 (preset=compute; the asks checked by 6-compute)",
+      "url": "#brief?b=compute-room&line=6-compute",
+      "owner": "compute",
+      "line": "6-compute",
+      "reads": [
+        "/api/v1/telemetry/overview"
+      ],
+      "summary": {
+        "main": "the least CPU headroom, and on which node",
+        "say": "the least memory headroom and the fastest root disk growth",
+        "state": "watch with any over a stated target",
+        "exceptions": "one per reading over: how many, and the worst",
+        "reads": [
+          "/api/v1/telemetry/overview"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "compute-disks",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Disks",
+      "own_card": true,
+      "answers": "Every NVMe disk in the cluster nodes: model, firmware and write latency, typical and worst 1%",
+      "ask": [
+        "哪块盘慢",
+        "磁盘写延迟"
+      ],
+      "ask_source": "compute interface line sdk-compute-ui, 12-08 (preset=compute; the asks checked by 6-compute)",
+      "url": "#brief?b=compute-disks&line=6-compute",
+      "owner": "compute",
+      "line": "6-compute",
+      "reads": [
+        "/api/v1/telemetry/overview"
+      ],
+      "summary": {
+        "main": "the worst disk write p99, and on which node",
+        "say": "how many disks, and the slowest typical write",
+        "state": "watch with any over a stated target",
+        "exceptions": "one per reading over: how many, and the worst",
+        "reads": [
+          "/api/v1/telemetry/overview"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "compute-homes",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Homes and CI guests",
+      "own_card": true,
+      "answers": "Whose home each node is, the CI guests on the database homes now and at most, the minutes each pain line fired, and nodes missing from the home register",
+      "ask": [
+        "哪台没老家",
+        "数据库节点上有没有 CI 客人",
+        "痛点线响了多久"
+      ],
+      "ask_source": "compute interface line sdk-compute-ui, 12-08 (preset=compute; the asks checked by 6-compute)",
+      "url": "#brief?b=compute-homes&line=6-compute",
+      "owner": "compute",
+      "line": "6-compute",
+      "reads": [
+        "/api/v1/telemetry/overview"
+      ],
+      "summary": {
+        "main": "CI guests on the database homes now",
+        "say": "the pain minutes in 7 days, or that none fired",
+        "state": "watch with a node missing from the home register or a judged pain line fired",
+        "exceptions": "readings over, then the nodes without a home",
+        "reads": [
+          "/api/v1/telemetry/overview"
+        ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "compute-gpu",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "The 4090",
+      "own_card": true,
+      "answers": "The 4090's hours on, and while on: busy, VRAM, temperature and power",
+      "ask": [
+        "4090 用了多少",
+        "4090 开着吗"
+      ],
+      "ask_source": "compute interface line sdk-compute-ui, 12-08 (preset=compute; the asks checked by 6-compute)",
+      "url": "#brief?b=compute-gpu&line=6-compute",
+      "owner": "compute",
+      "line": "6-compute",
+      "reads": [
+        "/api/v1/telemetry/overview"
+      ],
+      "summary": {
+        "main": "hours the 4090 was on in 7 days",
+        "say": "busy, VRAM p95, power and the hottest while on",
+        "state": "watch with any over a stated target",
+        "exceptions": "one per reading over: how many, and the worst",
+        "reads": [
+          "/api/v1/telemetry/overview"
+        ],
+        "chart": "none",
+        "size": "m"
       }
     },
     {
@@ -4804,6 +4966,23 @@
         "ci-needs-owner"
       ],
       "about_line": "3-4-verify-release-ci"
+    },
+    {
+      "id": "compute",
+      "name": "Compute",
+      "answers": "Is the compute enough and does anything hurt it: pain lines, room per node, pressure, disks, the database homes' CI guests and the 4090, one widget per block",
+      "url": "#brief?preset=compute&line=6-compute",
+      "owner": "compute",
+      "line": "6-compute",
+      "group": "interface",
+      "blocks": [
+        "compute-conclusion",
+        "compute-pressure",
+        "compute-room",
+        "compute-disks",
+        "compute-homes",
+        "compute-gpu"
+      ]
     },
     {
       "id": "map",

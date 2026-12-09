@@ -11,19 +11,23 @@
  */
 
 import type { TelemetryMetricResult, TelemetryOverviewResponse } from '@/api/clusterTypes'
+// Relative, not '@/': get_brief loads the brief modules through tsx in the MCP server, where the alias does not resolve
+// (mcp/platform/src/briefTool.test.ts).
 import { formatReading } from '../shell/infrastructure/computeReadingsModel'
 import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { interfaceLine } from './capabilityBlocks'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, ChartPart } from './cards/cardTypes'
-import { interfaceLine } from './capabilityBlocks'
-import { blockModule } from './blockModule'
+import { blockModule, noReadings } from './blockModule'
 
-export const COMPUTE_BLOCKS = defineBlocks('compute-conclusion')
+/** The compute line's page (preset=compute; spec compute-conclusion-spec, 12-07): its conclusion and five detail
+ *  blocks, every one from the same single read. */
+export const COMPUTE_BLOCKS = defineBlocks('compute-conclusion', 'compute-pressure', 'compute-room', 'compute-disks', 'compute-homes', 'compute-gpu')
 export type ComputeBlockId = (typeof COMPUTE_BLOCKS)[number]
 export const isComputeBlock = (id: string): id is ComputeBlockId => (COMPUTE_BLOCKS as readonly string[]).includes(id)
 /** Not evaluation readings: the compute readings come from the telemetry overview, read on their own. */
-export const COMPUTE_READINGS: Record<ComputeBlockId, string[]> = { 'compute-conclusion': [] }
+export const COMPUTE_READINGS = noReadings(COMPUTE_BLOCKS)
 
 /** The line the block reports on: its registry entry's (ui-blocks.json), not an id written here. */
 export const COMPUTE_LINE = UI_BLOCKS.find(b => b.id === 'compute-conclusion')?.line ?? ''
@@ -89,24 +93,24 @@ function conclusionOf(src: Read<TelemetryOverviewResponse> | undefined): Conclus
 const reasonOf = (g: Got) => ('reason' in g ? g.reason : '')
 /** A missing reading's three-way word (signed out, not measured, read failed). */
 const missOf = (g: Got) => ('kind' in g ? READ_MISS_TEXT[g.kind] : '')
-const idOf = (g: Got, id: string) => g.m?.id ?? id
 
-/** "least on node-3: 1.2 cores" or not measured, for the side lines. */
-function edge(g: Got, id: string, what: string, low: boolean): string {
-  if (!has(g)) return `${what}: ${missOf(g)} (${reasonOf(g)})`
+/** "ubt-k3s-07 1.2 cores" or the three-way missing word, for the side lines (the reading ids are in the table). */
+function edge(g: Got, low: boolean): string {
+  if (!has(g)) return missOf(g)
   const e = extreme(g, low)
-  return e ? `${what}: ${e.who ? `${e.who} ` : ''}${formatReading(e.value, g.m.unit)} (${idOf(g, id)})` : `${what}: not measured (${id}: no value)`
+  return e ? `${e.who ? `${e.who} ` : ''}${formatReading(e.value, g.m.unit)}` : 'not measured'
 }
 
 function gpuText(c: Conclusion): string {
-  if (!has(c.gpuHours)) return `4090: hours on ${missOf(c.gpuHours)} (${reasonOf(c.gpuHours)})`
+  if (!has(c.gpuHours)) return `4090 hours on ${missOf(c.gpuHours)}`
   const h = sum(c.gpuHours)
-  const busy = has(c.gpuBusy) ? `, busy ${formatReading(sum(c.gpuBusy) / Math.max(1, c.gpuBusy.points.length), 'ratio')} while on` : h > 0 ? `, busy ${missOf(c.gpuBusy)} (${reasonOf(c.gpuBusy)})` : ''
-  return `4090: ${h.toFixed(1)} h on${busy} (compute_gpu_hours_on)`
+  const busy = has(c.gpuBusy) ? `, busy ${formatReading(sum(c.gpuBusy) / Math.max(1, c.gpuBusy.points.length), 'ratio')} while on` : h > 0 ? `, busy ${missOf(c.gpuBusy)}` : ''
+  return `4090 ${h.toFixed(1)} h on${busy}`
 }
 
 export function computeBlock(id: ComputeBlockId, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
   void spec
+  if (id !== 'compute-conclusion') return detailBlock(id, src.computeReadings, now)
   const c = conclusionOf(src.computeReadings)
   const row = (name: string, g: Got, rid: string, value: (g: Extract<Got, { points: unknown }>) => string, target: string): Cell[] => [
     { text: name, title: rid },
@@ -129,28 +133,36 @@ export function computeBlock(id: ComputeBlockId, spec: BriefSpec, src: BriefSour
       row('4090 hours on', c.gpuHours, 'compute_gpu_hours_on', g => `${sum(g).toFixed(1)} h`, '–'),
       row('4090 busy while on', c.gpuBusy, 'compute_gpu_utilization_avg', g => formatReading(sum(g) / Math.max(1, g.points.length), 'ratio'), '–'),
     ],
-    notes: [`Every reading with its note: the Infrastructure page's Compute readings. The compute line's plan: #brief?preset=plan&line=${COMPUTE_LINE}.`],
+    notes: [`Every reading with its note: the Infrastructure page's Compute readings. The whole page: #brief?preset=compute&line=${COMPUTE_LINE}. The compute line's plan: #brief?preset=plan&line=${COMPUTE_LINE}.`],
   }
-  return { ...block, card: computeCard(id, c, now, interfaceLine(src.capabilities, COMPUTE_LINE).text) }
+  return { ...block, card: computeCard(id, c, src, now) }
 }
 
-function computeCard(id: ComputeBlockId, c: Conclusion, now: number, iface: string): CardSummary {
+function computeCard(id: ComputeBlockId, c: Conclusion, all: BriefSources, now: number): CardSummary {
+  const src = all.computeReadings
   const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
+  const page = `#brief?preset=compute&line=${COMPUTE_LINE}`
   const base = { id, name: NAME.get(id) ?? id, scope: COMPUTE_LINE, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'hero' as const }
-  if (!has(c.pain)) return { ...base, main: { value: '–', unit: '' }, say: `${missOf(c.pain)}: ${reasonOf(c.pain)}`, state: 'unmeasured', exceptions: [], side: [iface], notMeasured: [reasonOf(c.pain)] }
-  const part = (label: string, g: Got, rid: string, value: (g: Extract<Got, { points: unknown }>) => number, bad: (n: number) => boolean): ChartPart =>
+  if (!has(c.pain)) return { ...base, main: { value: '–', unit: '' }, say: `${missOf(c.pain)}: ${reasonOf(c.pain)}`, state: 'unmeasured', exceptions: [], side: [interfaceLine(all.capabilities, COMPUTE_LINE)], notMeasured: [reasonOf(c.pain)] }
+  const part = (label: string, g: Got, rid: string, value: (g: Extract<Got, { points: unknown }>) => number, bad: (n: number) => boolean, title?: (g: Extract<Got, { points: unknown }>) => string): ChartPart =>
     has(g)
-      ? { key: bad(value(g)) ? 'idle' : 'done', label, value: Math.round(value(g) * 10) / 10, title: `${label}: ${formatReading(value(g), g.m.unit)} (${rid})`, href }
+      ? { key: bad(value(g)) ? 'idle' : 'done', label, value: Math.round(value(g) * 10) / 10, title: title?.(g) ?? `${label}: ${formatReading(value(g), g.m.unit)} (${rid})`, href }
       : { key: 'none', label, value: 0, shown: missOf(g), title: reasonOf(g), href }
+  // What the detail cards find over a target their readings state, so the verdict does not read all well beside them
+  // (local 5195, 12-07: 0 pain lines in green over a pressure card with 13 overs).
+  const groups = src?.ok ? DETAIL_IDS.flatMap(d => groupOvers(judge(d, src).over).map(g => ({ ...g, block: d }))) : []
+  const overs = groups.reduce((n, g) => n + g.items.length, 0)
   const legend: ChartPart[] = [
     { key: c.firing.length ? 'idle' : 'done', label: 'pain lines', value: c.firing.length, title: `pain lines firing now that wake the compute seat (compute_pain_lines_now)${c.info.length ? `; information only: ${c.info.join(', ')}` : ''}`, href },
-    part('pods pending', c.pending, 'compute_pods_pending_avg', g => sum(g), n => n > 0),
-    part('guests on database homes', c.guests, 'compute_guests_on_protected_now', g => sum(g), () => false),
-    part('nodes without a home', c.homeless, 'compute_nodes_without_home_now', g => g.points.length, n => n > 0),
+    { key: overs ? 'idle' : 'done', label: 'over a stated target', value: overs, title: groups.length ? groups.map(g => `${g.what} ${g.items.length}`).join(', ') : 'nothing over a target a reading states', href: page },
+    part('pods waiting, avg', c.pending, 'compute_pods_pending_avg', g => sum(g), n => n > 0),
+    part('CI guests on database homes', c.guests, 'compute_guests_on_protected_now', g => sum(g), () => false),
+    part('nodes without a home', c.homeless, 'compute_nodes_without_home_now', g => g.points.length, n => n > 0, g => g.points.length ? `missing from the home register (off, or not registered): ${g.points.map(p => who(p.labels)).join(', ')}` : 'every cluster node has a home'),
   ]
   const exceptions: CardException[] = [
+    // Only the pain lines firing: the overs are the pressure card's, right under, and listing them here too ran the hero
+    // past its one grid row into a second, half empty (local 5195, 12-07).
     ...c.firing.map(a => ({ key: 'idle' as const, text: a, aside: 'firing now', href })),
-    ...(has(c.homeless) ? c.homeless.points.map(p => ({ key: 'waiting' as const, text: `${who(p.labels)} has no home reading`, aside: 'off, or not registered', href })) : []),
   ].slice(0, 3)
   const unmeasured = [c.pending, c.guests, c.homeless, c.cpuRoom, c.memRoom, c.diskP99, c.rootGrowth, c.gpuHours].filter(g => !has(g)).map(reasonOf)
   const n = c.firing.length
@@ -161,18 +173,234 @@ function computeCard(id: ComputeBlockId, c: Conclusion, now: number, iface: stri
     state: exceptions.length ? 'watch' : 'clear',
     exceptions,
     legend,
-    // The conclusion format v1's Interface line comes first, the same words on every line's conclusion (capabilityBlocks).
+    // The conclusion format v1 (ADDING-A-BLOCK.md): the Interface line first, in every line's words.
     side: [
-      iface,
-      edge(c.cpuRoom, 'compute_cpu_headroom_cores', 'CPU headroom, least', true),
-      edge(c.memRoom, 'compute_memory_headroom_gib', 'memory headroom, least', true),
-      edge(c.diskP99, 'compute_disk_write_ms_p99', 'disk write p99, worst', false),
-      edge(c.rootGrowth, 'compute_root_disk_growth_gb_per_day', 'root disk growth, fastest', false),
-      gpuText(c),
+      interfaceLine(all.capabilities, COMPUTE_LINE),
+      `Least room: CPU ${edge(c.cpuRoom, true)} · memory ${edge(c.memRoom, true)}`,
+      `Disk write p99, worst ${edge(c.diskP99, false)} · root disk growing fastest ${edge(c.rootGrowth, false)} · ${gpuText(c)}`,
     ],
     ...(unmeasured.length ? { notMeasured: unmeasured } : {}),
   }
 }
 
-/** The compute block (Brief spec 3b). */
+// ---- the detail blocks (preset=compute) ----
+//
+// One table and one card each, from the same compute readings as the conclusion. A row's state is judged only against
+// a target the reading itself states as a number ("0", "<= 1.5", "<= 30", "<= 83"); a reading whose target says "a
+// signal, no target" is shown, never judged (6-compute §5: thresholds are Unknown until agreed with the database and
+// Trade lines).
+
+/** The numeric target a reading states, as a test of a value; null when it states none. */
+function overTarget(m: TelemetryMetricResult | undefined): ((v: number) => boolean) | null {
+  const t = (m?.target ?? '').trim()
+  const le = /^<=\s*([0-9.]+)/.exec(t)
+  if (le) return v => v > Number(le[1])
+  // "0" or "0 (no CPU limit)"; not "0 for DiskFlush, …": that one names its lines and is judged where it is read.
+  if (/^0(\s*\(.*\))?$/.test(t)) return v => v > 0
+  return null
+}
+
+/** Whose a point is: the node, with the device when the reading is per disk. */
+const keyOf = (l: Record<string, string> | undefined) => [l?.nodename || l?.node || '', l?.device ?? ''].filter(Boolean).join(' ')
+
+type Col = { id: string; head: string }
+const DETAIL: Record<Exclude<ComputeBlockId, 'compute-conclusion'>, { cols: Col[]; perDisk?: boolean }> = {
+  'compute-pressure': { cols: [
+    { id: 'compute_node_cpu_used_avg', head: 'CPU in use, avg' },
+    { id: 'compute_cpu_pressure_p99', head: 'CPU pressure p99' },
+    { id: 'compute_memory_pressure_max', head: 'Memory pressure max' },
+    { id: 'compute_load_per_cpu_p99', head: 'Load per CPU p99' },
+    { id: 'compute_oom_kills', head: 'OOM kills' },
+  ] },
+  'compute-room': { cols: [
+    { id: 'compute_cpu_headroom_cores', head: 'CPU headroom' },
+    { id: 'compute_memory_headroom_gib', head: 'Memory headroom' },
+    { id: 'compute_root_disk_used_now', head: 'Root disk used' },
+    { id: 'compute_root_disk_growth_gb_per_day', head: 'Root disk growth' },
+  ] },
+  'compute-disks': { perDisk: true, cols: [
+    { id: 'compute_disks_now', head: 'Model (firmware)' },
+    { id: 'compute_disk_write_ms_p50', head: 'Write, typical' },
+    { id: 'compute_disk_write_ms_p99', head: 'Write, worst 1%' },
+  ] },
+  'compute-homes': { cols: [
+    { id: 'compute_node_home_now', head: 'Home' },
+    { id: 'compute_guests_on_protected_now', head: 'CI guests now' },
+    { id: 'compute_guests_on_protected_max', head: 'Most guests at once' },
+  ] },
+  'compute-gpu': { cols: [] },
+}
+
+/** The cluster-wide readings each detail block lists under its per-node table, one row each. */
+const WIDE: Record<Exclude<ComputeBlockId, 'compute-conclusion'>, { id: string; head: string }[]> = {
+  'compute-pressure': [
+    { id: 'compute_pods_evicted', head: 'Evicted pods still listed' },
+    { id: 'compute_schedule_p99', head: 'Time to schedule a pod, p99' },
+    { id: 'compute_cpu_throttled_top', head: 'CPU-throttled containers, worst' },
+  ],
+  'compute-room': [
+    { id: 'compute_cluster_cpu_used_p50', head: 'Cluster CPU in use, median' },
+    { id: 'compute_cluster_cpu_used_p95', head: 'Cluster CPU in use, p95' },
+    { id: 'compute_requests_honest_share', head: 'CPU requests that fit their use' },
+  ],
+  'compute-disks': [],
+  'compute-homes': [
+    { id: 'compute_pain_minutes', head: 'Minutes each pain line fired' },
+    { id: 'compute_nodes_without_home_now', head: 'Nodes missing from the home register' },
+  ],
+  'compute-gpu': [
+    { id: 'compute_gpu_hours_on', head: 'Hours powered on' },
+    { id: 'compute_gpu_utilization_avg', head: 'Busy while on, average' },
+    { id: 'compute_gpu_memory_used_p95', head: 'VRAM in use while on, p95' },
+    { id: 'compute_gpu_temperature_max', head: 'Temperature, highest' },
+    { id: 'compute_gpu_power_avg', head: 'Power draw while on, average' },
+  ],
+}
+
+/** A point's value as the reading's unit says; a list reading says its labels (home, disk model). */
+function valueText(m: TelemetryMetricResult, p: TelemetryMetricResult['points'][number]): string {
+  if (m.id === 'compute_node_home_now') return p.labels?.home ?? '–'
+  if (m.id === 'compute_disks_now') return `${p.labels?.model ?? '?'} (${p.labels?.firmware_revision ?? '?'})`
+  return formatReading(p.value, m.unit)
+}
+const pointName = (p: TelemetryMetricResult['points'][number]) => keyOf(p.labels) || p.labels?.alertname || [p.labels?.namespace, p.labels?.container].filter(Boolean).join('/') || ''
+
+/** One value over its reading's stated target; n is the value, to find the worst of a reading. */
+type Over = { who: string; what: string; value: string; rid: string; n: number }
+type DetailId = Exclude<ComputeBlockId, 'compute-conclusion'>
+const DETAIL_IDS = COMPUTE_BLOCKS.filter((b): b is DetailId => b !== 'compute-conclusion')
+
+/** The overs of one reading together, worst first: a card names the reading once with its count and its worst, so a
+ *  reading over on five nodes is not cut to the first three by node name (local 5195, 12-07: OOM kills on ubt-k3s-07 and
+ *  -08, 26 and 39, hidden behind -01's 2). */
+type OverGroup = { what: string; rid: string; items: Over[] }
+function groupOvers(over: Over[]): OverGroup[] {
+  const m = new Map<string, OverGroup>()
+  for (const o of over) {
+    const k = `${o.rid}|${o.what}`
+    const g = m.get(k) ?? { what: o.what, rid: o.rid, items: [] }
+    g.items.push(o)
+    m.set(k, g)
+  }
+  for (const g of m.values()) g.items.sort((a, b) => b.n - a.n)
+  return [...m.values()].sort((a, b) => b.items.length - a.items.length)
+}
+const overException = (g: OverGroup, href: string): CardException => ({
+  key: 'idle', text: `${g.what} · ${g.items.length}`, aside: `worst ${g.items[0]!.who} ${g.items[0]!.value}`,
+  title: `${g.rid}: ${g.items.map(o => `${o.who} ${o.value}`).join(', ')}`, href,
+})
+
+function detailBlock(id: DetailId, src: Read<TelemetryOverviewResponse> | undefined, now: number): Block {
+  const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
+  const d = DETAIL[id], wide = WIDE[id]
+  const source = `compute readings (GET ${computeReadingsPath()}); each column and row names its reading id`
+  const base = { id, name: NAME.get(id) ?? id, scope: COMPUTE_LINE, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system' as const, size: 'm' as const }
+  const all = got(src, d.cols[0]?.id ?? wide[0]!.id)
+  if (!src || !src.ok) {
+    const kind = 'kind' in all ? all.kind : 'read-failed'
+    const why = reasonOf(all)
+    return { id, title: NAME.get(id) ?? id, columns: ['Reading', 'Value'], rows: [], empty: `${READ_MISS_TEXT[kind]}: ${why}`, source,
+      card: { ...base, main: { value: '–', unit: '' }, say: `${READ_MISS_TEXT[kind]}: ${why}`, state: 'unmeasured', exceptions: [], notMeasured: [why] } }
+  }
+  const { rows, wideRows, over, missing } = judge(id, src)
+  const block: Block = {
+    id, title: NAME.get(id) ?? id,
+    columns: d.cols.length ? [d.perDisk ? 'Node, disk' : 'Node', ...d.cols.map(c => c.head)] : ['Reading', 'Value', 'Target'],
+    rows: d.cols.length ? [...rows, ...wideRows.map(r => [r[0]!, r[1]!, ...d.cols.slice(1).map(() => muted(''))])] : wideRows,
+    ...(rows.length === 0 && d.cols.length && wideRows.length === 0 ? { empty: 'no node in these readings' } : {}),
+    lead: over.length ? `${over.length} over the reading's own target` : 'nothing over a target a reading states',
+    source,
+    notes: [
+      ...over.map(o => `${o.who}: ${o.what} ${o.value} (${o.rid})`),
+      'A reading whose target says "a signal, no target" is shown, not judged: the compute line has no agreed threshold for it yet.',
+    ],
+  }
+  return { ...block, card: { ...base, ...detailCard(id, src, over, missing, rows.length) } }
+}
+
+/** A detail block's table rows and what in them is over a stated target. */
+function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok: true }>): { rows: Cell[][]; wideRows: Cell[][]; over: Over[]; missing: string[] } {
+  const d = DETAIL[id], wide = WIDE[id]
+  const over: Over[] = []
+  const missing: string[] = []
+  // The per-node table: one row per node (per disk for the disks), one column per reading.
+  const cols = d.cols.map(c => ({ ...c, g: got(src, c.id, c.id === 'compute_nodes_without_home_now') }))
+  const who = new Set<string>()
+  for (const c of cols) if (has(c.g)) for (const p of c.g.points) { const k = d.perDisk ? keyOf(p.labels) : (p.labels?.nodename || p.labels?.node || ''); if (k) who.add(k) }
+  for (const c of cols) if (!has(c.g)) missing.push(reasonOf(c.g))
+  const rows: Cell[][] = [...who].sort().map(k => [
+    { text: k },
+    ...cols.map((c): Cell => {
+      if (!has(c.g)) return missCell((c.g as { kind: ReadMiss }).kind, reasonOf(c.g))
+      const p = c.g.points.find(x => (d.perDisk ? keyOf(x.labels) : (x.labels?.nodename || x.labels?.node || '')) === k)
+      if (!p) return muted('–', `${c.id}: no series for ${k}`)
+      const bad = overTarget(c.g.m)?.(p.value) ?? false
+      if (bad) over.push({ who: k, what: c.head, value: formatReading(p.value, c.g.m.unit), rid: c.id, n: p.value })
+      return { text: valueText(c.g.m, p), title: `${c.id}${c.g.m.target ? ` · target ${c.g.m.target}` : ''}`, ...(bad ? { tone: 'down' as const } : {}) }
+    }),
+  ])
+  // The cluster-wide rows: the reading's value, or its points named, and its stated target.
+  const wideRows: Cell[][] = wide.map(w => {
+    const g = got(src, w.id, w.id === 'compute_nodes_without_home_now' || w.id === 'compute_cpu_throttled_top' || w.id === 'compute_pain_minutes')
+    if (!has(g)) { missing.push(reasonOf(g)); return [{ text: w.head, title: w.id }, missCell((g as { kind: ReadMiss }).kind, reasonOf(g)), muted('–')] }
+    const test = overTarget(g.m)
+    const text = g.points.length === 0 ? 'none'
+      : g.points.length === 1 && !pointName(g.points[0]!) ? formatReading(g.points[0]!.value, g.m.unit)
+      : g.points.map(p => `${pointName(p)} ${formatReading(p.value, g.m.unit)}`).join(', ')
+    for (const p of g.points) if (test?.(p.value)) over.push({ who: pointName(p) || 'cluster', what: w.head, value: formatReading(p.value, g.m.unit), rid: w.id, n: p.value })
+    // Pain minutes: only DiskFlush, Replication and ProdThrottle have the target 0 (the reading's own target).
+    if (w.id === 'compute_pain_minutes') for (const p of g.points) if (p.value > 0 && /DiskFlush|Replication|ProdThrottle/.test(p.labels?.alertname ?? '')) over.push({ who: p.labels!.alertname!, what: 'Pain line fired', value: formatReading(p.value, g.m.unit) + ' min', rid: w.id, n: p.value })
+    return [{ text: w.head, title: w.id }, { text, title: w.id }, muted(g.m.target ?? '–')]
+  })
+  return { rows, wideRows, over, missing }
+}
+
+/** A value with its unit: the shared formatter writes no unit for degrees and watts. */
+const withUnit = (v: number, unit: string | undefined) => (unit === '°C' || unit === 'W' ? `${Math.round(v)} ${unit}` : formatReading(v, unit))
+
+/** The mean of a reading's points in its unit (or its least or most, with whose it is), or its three-way missing word. */
+function meanText(src: Read<TelemetryOverviewResponse>, rid: string, low?: boolean): string {
+  const g = got(src, rid)
+  if (!has(g)) return missOf(g)
+  if (low != null) { const e = extreme(g, low); return e ? `${e.who} ${withUnit(e.value, g.m.unit)}` : 'not measured' }
+  return withUnit(sum(g) / Math.max(1, g.points.length), g.m.unit)
+}
+
+/** Each detail card's number: what the block is about, from its readings, and the overs as exceptions, one per reading
+ *  (its count and its worst). The sentence under the number says what the exceptions do not. */
+function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Over[], missing: string[], nodes: number): Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions' | 'notMeasured' | 'zero' | 'side'> {
+  const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
+  const groups = groupOvers(over)
+  const exceptions: CardException[] = groups.slice(0, 3).map(g => overException(g, href))
+  const state = over.length ? 'watch' as const : 'clear' as const
+  const nm = missing.length ? { notMeasured: missing } : {}
+  const pick = (rid: string, low: boolean) => { const g = got(src, rid); const e = has(g) ? extreme(g, low) : null; return e && has(g) ? { ...e, unit: g.m.unit } : null }
+  if (id === 'compute-pressure') {
+    const s = groups.length === 1 ? '' : 's'
+    return { main: { value: String(over.length), unit: 'over a stated target', tone: over.length ? 'idle' : 'done' }, say: over.length ? `${groups.length} reading${s} over target · pressure has no agreed threshold` : 'no node over a target its readings state', state, exceptions, ...nm, zero: over.length === 0 }
+  }
+  if (id === 'compute-room') {
+    const cpu = pick('compute_cpu_headroom_cores', true)
+    return { main: cpu ? { value: formatReading(cpu.value, cpu.unit), unit: `CPU headroom, least · ${cpu.who}` } : { value: '–', unit: 'CPU headroom not measured' }, say: `memory least ${meanText(src, 'compute_memory_headroom_gib', true)} · root fastest ${meanText(src, 'compute_root_disk_growth_gb_per_day', false)}`, state: cpu ? state : 'unmeasured', exceptions, ...nm }
+  }
+  if (id === 'compute-disks') {
+    const w = pick('compute_disk_write_ms_p99', false)
+    return { main: w ? { value: formatReading(w.value, w.unit), unit: `worst disk write p99 · ${w.who}` } : { value: '–', unit: 'disk write p99 not measured' }, say: `${nodes} disk${nodes === 1 ? '' : 's'} · typical write, slowest ${meanText(src, 'compute_disk_write_ms_p50', false)}`, state: w ? state : 'unmeasured', exceptions, ...nm }
+  }
+  if (id === 'compute-homes') {
+    const g = got(src, 'compute_guests_on_protected_now')
+    const n = has(g) ? sum(g) : null
+    const homeless = got(src, 'compute_nodes_without_home_now', true)
+    const pm = got(src, 'compute_pain_minutes', true)
+    const fired = has(pm) ? pm.points.filter(p => p.value > 0).map(p => `${(p.labels?.alertname ?? '?').replace(/^ComputePain/, '')} ${Math.round(p.value)} min`) : null
+    const say = fired == null ? `pain minutes ${missOf(pm)}` : fired.length ? `pain minutes in 7 d: ${fired.join(', ')}` : 'no pain line fired in 7 d'
+    const lost = has(homeless) ? homeless.points.map(p => ({ key: 'waiting' as const, text: `${who(p.labels)} has no home reading`, aside: 'off, or not registered', href })) : []
+    return { main: n == null ? { value: '–', unit: 'CI guests on database homes not measured' } : { value: String(Math.round(n)), unit: 'CI guests on the database homes now' }, say, state: n == null ? 'unmeasured' : lost.length ? 'watch' : state, exceptions: [...exceptions, ...lost].slice(0, 3), ...nm }
+  }
+  const h = got(src, 'compute_gpu_hours_on')
+  const off = has(h) && sum(h) === 0
+  return { main: has(h) ? { value: `${sum(h).toFixed(1)} h`, unit: '4090 on in 7 d' } : { value: '–', unit: '4090 hours not measured' }, say: off ? 'the 4090 was off the whole window' : `while on: busy ${meanText(src, 'compute_gpu_utilization_avg')} · VRAM p95 ${meanText(src, 'compute_gpu_memory_used_p95')} · ${meanText(src, 'compute_gpu_power_avg')} · hottest ${meanText(src, 'compute_gpu_temperature_max')}`, state: has(h) ? state : 'unmeasured', exceptions, ...nm }
+}
+
+/** The compute blocks (Brief spec 3b). */
 export const COMPUTE = blockModule({ ids: COMPUTE_BLOCKS, readings: COMPUTE_READINGS, build: computeBlock, card: true })
