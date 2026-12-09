@@ -15,9 +15,9 @@ import (
 func TestStandardDistanceRows(t *testing.T) {
 	c := &Capabilities{Measured: true,
 		Lines: []CapLine{
-			{Seat: "a", Domains: []string{"coordination", "plan"}, Routes: []CapRoute{{Method: "GET", Path: "/api/v1/agentrt/x"}}},
+			{Seat: "a", Domains: []string{"coordination", "plan"}, Shared: map[string][]string{"coordination": {"c"}}, Routes: []CapRoute{{Method: "GET", Path: "/api/v1/agentrt/x"}}},
 			{Seat: "b", Domains: []string{"coordination"}, Slices: []CapSlice{{Seat: "b", Domain: "foundation"}}, Routes: []CapRoute{{Method: "GET", Path: "/api/v1/catalog/y"}}},
-			{Seat: "c", Domains: []string{"coordination", "foundation"}},
+			{Seat: "c", Domains: []string{"coordination", "foundation"}, Shared: map[string][]string{"coordination": {"a"}}},
 		},
 		PrefixSpread: []CapPrefix{{Prefix: "/api/v1/agentrt", Domains: map[string]int{"coordination": 2, "plan": 1}}},
 	}
@@ -26,14 +26,12 @@ func TestStandardDistanceRows(t *testing.T) {
 	for _, r := range standardRows(c, []string{}, nil, st, standardOf{}) {
 		row[r.ID] = r
 	}
-	if r := row["S13"]; !r.Measured || *r.Value != 2 || *r.Of != 3 || r.Why != "coordination 3 lines; foundation 2 lines" {
-		t.Errorf("S13: %+v", r)
+	// plan and foundation have one holder of what no slice names
+	if r := row["S18"]; !r.Measured || *r.Value != 1 || *r.Of != 3 || r.Why != "coordination: a, c" {
+		t.Errorf("S18: %+v", r)
 	}
 	if r := row["S14"]; *r.Value != 40 || r.Target != 33 || *r.Of != 10 {
 		t.Errorf("S14: %+v", r)
-	}
-	if r := row["S15"]; *r.Value != 1 || *r.Of != 2 {
-		t.Errorf("S15: %+v", r)
 	}
 	byID := map[string]CapStandard{}
 	for _, r := range standardRows(c, nil, nil, nil, standardOf{}) {
@@ -108,8 +106,8 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 	for _, r := range c.Standard {
 		row[r.ID] = r
 	}
-	if len(c.Standard) != 15 {
-		t.Fatalf("fifteen rows (S8 is the block's, not structure): %d", len(c.Standard))
+	if len(c.Standard) != 14 {
+		t.Fatalf("fourteen rows (S8 is the block's, not structure): %d", len(c.Standard))
 	}
 	val := func(id string) int {
 		r := row[id]
@@ -132,8 +130,8 @@ func TestStandardRowsBestAndNoRouteKept(t *testing.T) {
 	if r := row["S9"]; r.Of == nil || *r.Of != 2 {
 		t.Errorf("S9 of the shaped domains: %+v", r)
 	}
-	if val("S13") != 0 || val("S15") != 0 || *row["S15"].Of != 2 || row["S14"].Target != 33 {
-		t.Errorf("distance rows: %+v %+v %+v", row["S13"], row["S14"], row["S15"])
+	if val("S18") != 0 || row["S14"].Target != 33 {
+		t.Errorf("distance rows: %+v %+v", row["S14"], row["S18"])
 	}
 	if r := row["S12"]; r.Measured || r.Value != nil || r.Why == "" {
 		t.Errorf("table reads are not measured, not 0: %+v", r)

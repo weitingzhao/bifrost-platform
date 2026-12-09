@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -128,11 +129,14 @@ func standardRows(c *Capabilities, toolSplits, namingTools []string, st *Status,
 		rows = append(rows, ofN(row("S11", "production imports between domains unregistered or against the layers", &n, joinWhy(pairs)), all, "production imports between domains"))
 	}
 	rows = append(rows, tableUseRow(c))
-	// S13-S15 measure how far the domain cut is from the ideal, beside the
-	// rows that count errors (m_01M9BXSJZ3: all 0 read as "the design is
-	// done"). Whether to recut a domain stays the Owner's; these only show it.
-	rows = append(rows, sharedDomainsRow(c), largestShareRow(st), ofN(row("S15", "URL prefixes whose contract routes sit in more than one domain",
-		count(c.Measured, len(c.PrefixSpread)), prefixWhy(c.PrefixSpread)), prefixCount(c), "URL prefixes under /api/v1/"))
+	// S14, S16 and S18 measure how far the domain cut is from the ideal,
+	// beside the rows that count errors (m_01M9BXSJZ3: all 0 read as "the
+	// design is done"). Whether to recut a domain stays the Owner's. S13
+	// (domains more than one line holds) and S15 (URL prefixes in several
+	// domains) are gone: slices that say who holds which part leave nothing
+	// unclear, and no one will move the paths (m_01M9E1XNBX, m_01M9E0YD50).
+	// Their ids are not used again.
+	rows = append(rows, largestShareRow(st), contestedRow(c))
 	rows = append(rows, noAboutRow(c))
 	return rows
 }
@@ -180,45 +184,31 @@ func tableUseRow(c *Capabilities) CapStandard {
 	return r
 }
 
-// sharedDomainsRow (S13): domains more than one line sits; the ideal is one
-// owner per domain. A domain split by line_slices still counts: the slices
-// say who holds which part, not that the domain has one owner.
-func sharedDomainsRow(c *Capabilities) CapStandard {
-	r := CapStandard{ID: "S13", Title: "domains more than one line holds"}
+// contestedRow (S18): domains with a part two or more lines both hold (what
+// no slice gives to one of them), so no one can say whose it is.
+func contestedRow(c *Capabilities) CapStandard {
+	r := CapStandard{ID: "S18", Title: "domains with a part two lines both hold"}
 	if !c.Measured {
 		r.Why = "no scanned table names its domains yet"
 		return r
 	}
-	seats := map[string]map[string]bool{}
+	held, by := map[string]bool{}, map[string][]string{}
 	for _, l := range c.Lines {
 		for _, d := range l.Domains {
-			if seats[d] == nil {
-				seats[d] = map[string]bool{}
-			}
-			seats[d][l.Seat] = true
+			held[d] = true
 		}
-		for _, sl := range l.Slices { // a slice lent to a line that sits another domain
-			if seats[sl.Domain] == nil {
-				seats[sl.Domain] = map[string]bool{}
-			}
-			seats[sl.Domain][l.Seat] = true
+		for d := range l.Shared {
+			by[d] = append(by[d], l.Seat)
 		}
 	}
-	ids := make([]string, 0, len(seats))
-	for d := range seats {
-		ids = append(ids, d)
+	names := []string{}
+	for d, seats := range by {
+		sort.Strings(seats)
+		names = append(names, d+": "+strings.Join(seats, ", "))
 	}
-	sort.Strings(ids)
-	n, names := 0, []string{}
-	for _, d := range ids {
-		if k := len(seats[d]); k > 1 {
-			n++
-			names = append(names, fmt.Sprintf("%s %d lines", d, k))
-		}
-	}
-	all := len(ids)
-	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &all, "domains a line holds"
-	r.Why = joinWhy(names)
+	sort.Strings(names)
+	n, all := len(names), len(held)
+	r.Value, r.Measured, r.Of, r.OfWhat, r.Why = &n, true, &all, "domains a line holds", joinWhy(names)
 	return r
 }
 
@@ -247,30 +237,6 @@ func largestShareRow(st *Status) CapStandard {
 }
 
 func percent(share float64) int { return int(math.Round(share * 100)) }
-
-func prefixWhy(ps []CapPrefix) string {
-	parts := make([]string, 0, len(ps))
-	for _, p := range ps {
-		parts = append(parts, fmt.Sprintf("%s %d domains", p.Prefix, len(p.Domains)))
-	}
-	return joinWhy(parts)
-}
-
-// prefixCount is the URL prefixes the contract routes sit under, spread or not.
-func prefixCount(c *Capabilities) int {
-	pres := map[string]bool{}
-	for _, l := range c.Lines {
-		for _, r := range l.Routes {
-			if pre, ok := apiPrefix(r.Path); ok {
-				pres[pre] = true
-			}
-		}
-	}
-	for _, p := range c.PrefixSpread {
-		pres[p.Prefix] = true
-	}
-	return len(pres)
-}
 
 // keepStandardBest sets each measured row's best from the kept bests and
 // keeps them again.
