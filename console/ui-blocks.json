@@ -140,6 +140,8 @@
         "audit-desk",
         "audit-refused",
         "law-conclusion",
+        "law-standards",
+        "law-maintenance",
         "law-issues",
         "ci-conclusion",
         "ci-issues",
@@ -3482,6 +3484,76 @@
         "exceptions": "none",
         "reads": [
           "/api/v1/readings/evaluation"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "law-standards",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Law standards",
+      "answers": "For each law in force, how many of its standards are reached, missed and not yet measured",
+      "ask": [
+        "法的标准达到了吗",
+        "哪些法量过了",
+        "哪条法没达到"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=law-standards",
+      "owner": "plan",
+      "line": "1-plan",
+      "reads": [
+        "/api/v1/agentrt/laws"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "laws in force with a standard audit found missed",
+        "say": "how many laws have no standard measured yet, of all in force",
+        "state": "watch with a missed standard or a law with none measured; unmeasured when the register is not read",
+        "exceptions": "laws that miss a standard, then one line naming the laws with none measured",
+        "reads": [
+          "/api/v1/agentrt/laws"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
+      "id": "law-maintenance",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Law upkeep",
+      "answers": "Whether the laws' text upkeep stays true: text versions since the window began, those due a check and not checked, checked late or reverted",
+      "ask": [
+        "法文维护得怎么样",
+        "法文改了有没有人核",
+        "法有没有走样"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=law-maintenance",
+      "owner": "plan",
+      "line": "1-plan",
+      "reads": [
+        "/api/v1/agentrt/laws/maintenance"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "law text versions due a check and still open past their time (the route's overdue_open)",
+        "say": "text versions since the window began, how many were checked late and how many reverted",
+        "state": "watch with any overdue, checked late or a version due a check with no verdict; unmeasured when not read",
+        "exceptions": "the newest versions due a check with no verdict, at most 3",
+        "reads": [
+          "/api/v1/agentrt/laws/maintenance"
         ],
         "chart": "none",
         "size": "s"
