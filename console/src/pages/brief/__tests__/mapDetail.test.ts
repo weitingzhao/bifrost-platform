@@ -39,9 +39,10 @@ const src = (over: Partial<BriefSources> = {}): BriefSources =>
 const spec = (b: string, extra = '') => parseBriefHash(`#brief?b=${b}&line=${MAP_LINE}${extra}`)
 
 describe('preset=map', () => {
-  it('opens the conclusion and five detail blocks, and reads each source once', async () => {
+  // The whole counts every line's own standards, not the map's (12-09): it is on preset=architecture, not here.
+  it('opens the conclusion, the division and five detail blocks, and reads each source once', async () => {
     const map = UI_PRESETS.find(p => p.id === 'map')!
-    expect(map.blocks).toEqual(['map-conclusion', 'map-off-map', 'map-domains', 'map-agent-services', 'map-checks', 'map-inventory'])
+    expect(map.blocks).toEqual(['map-conclusion', 'map-division', 'map-off-map', 'map-domains', 'map-agent-services', 'map-checks', 'map-inventory'])
     expect([map.owner, map.line]).toEqual(['foundation', '0-2-catalog'])
     const asked: string[] = []
     await readBriefSources(parseBriefHash(map.url), p => { asked.push(p); return Promise.reject(new Error('HTTP 503')) })
@@ -53,7 +54,7 @@ describe('preset=map', () => {
   // folded into All clear), not the whole group's.
   it('asks as a group: the first new question of each block, in order', () => {
     const map = UI_PRESETS.find(p => p.id === 'map')!
-    expect(presetAsk(map)).toEqual(['地图怎么样', '图外有什么', '哪个领域不健康', '哪个领域的工具多', '哪类对不上', '哪个仓库没上图'])
+    expect(presetAsk(map)).toEqual(['地图怎么样', 'domain 的治理划分是不是有问题', '图外有什么', '哪个领域不健康', '哪个领域的工具多', '哪类对不上', '哪个仓库没上图'])
     expect(presetAsk({ blocks: ['map-off-map'], ask: ['x'] })).toEqual(['x'])
   })
 
@@ -69,36 +70,39 @@ describe('preset=map', () => {
 describe('the map detail blocks', () => {
   it('map-off-map: unreviewed first, the oldest unreviewed as exceptions, the places as filters', () => {
     const c = mapBlock('map-off-map', spec('map-off-map'), src(), NOW).card!
-    expect([c.main.value, c.main.unit, c.main.aside, c.scope]).toEqual(['2', 'unreviewed', '3 off the map · oldest 3 d', 'foundation · bifrost-platform'])
+    expect([c.main.value, c.gauge?.good, c.gauge?.of, c.say, c.scope]).toEqual(['33%', 1, 3, '2 entries nobody reviewed yet, oldest 3 d.', 'foundation · bifrost-platform'])
     expect(c.exceptions.map(e => e.text)).toEqual(['old/y', 'new/x'])
+    // Where the pool serves its totals, out of every file: one entry more or less never takes it from 0% to 100%.
+    const whole = (entries: object[]) => mapBlock('map-off-map', spec('map-off-map'), src({ mapOffPool: { ok: true, data: { ...POOL('bifrost-platform'), entries, total: 100, on_map: 93, off_map: 7, gap: 0 } } } as unknown as Partial<BriefSources>), NOW).card!
+    expect([whole(POOL('x').entries).gauge, whole([]).gauge].map(g => [g?.good, g?.of])).toEqual([[95, 100], [100, 100]])
     expect(c.filters?.map(f => `${f.label}${f.on ? '*' : ''}`)).toEqual(['bifrost-platform*', 'bifrost-trade-infra', 'cluster', 'platform-db'])
   })
 
   it('map-domains: N good of all, the ones not good listed', () => {
     const b = mapBlock('map-domains', spec('map-domains'), src(), NOW)
-    expect([b.card!.main.value, b.card!.main.aside]).toEqual(['2 / 3', '1 not good'])
+    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['67%', 2, 3])
     expect(b.card!.exceptions.map(e => e.text)).toEqual(['foundation: problem'])
     expect(b.rows).toHaveLength(3)
   })
 
   it('map-agent-services: the unassigned first in the table, the count on the card', () => {
     const b = mapBlock('map-agent-services', spec('map-agent-services'), src(), NOW)
-    expect(b.rows.map(r => r.map(x => x.text).join(' '))).toEqual(['none (unassigned) 81 24', 'foundation 32 1', 'plan 2 0'])
-    expect([b.card!.main.value, b.card!.main.unit]).toEqual(['81', 'MCP tools · 24 skills in no domain'])
+    expect(b.rows.map(r => r.map(x => x.text).join(' '))).toEqual(['no row of its own 81 24', 'foundation 32 1', 'plan 2 0'])
+    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['53%', 91, 172])
   })
 
   // 12-07, the read route's owner (0-2-catalog): seat 51/19 and repository 16/15 were counted as differing; for those
   // classes the two counts are not meant to match, so only the three lists decide.
   it('map-checks: a class differs by its lists (not registered, not live, problems), never by its two counts', () => {
     const c = mapBlock('map-checks', spec('map-checks'), src(), NOW).card!
-    expect(c.main.value).toBe('3')
+    expect([c.main.value, c.gauge?.was]).toEqual(['50%', null])
     expect(c.exceptions.map(e => `${e.text}: ${e.aside}`)).toEqual(['mcp-tool: 81 not registered', 'event: 67 not live', 'prometheus-rule: 2 problems'])
   })
 
   it('map-inventory: places with a gap, then with stale rows', () => {
     const c = mapBlock('map-inventory', spec('map-inventory'), src(), NOW).card!
-    expect([c.main.value, c.main.aside]).toEqual(['1', '1 place with stale rows'])
-    expect(c.exceptions.map(e => `${e.text}: ${e.aside}`)).toEqual(['bifrost-ui: gap 10', 'platform-db: 2 stale rows'])
+    expect([c.main.value, c.gauge?.good, c.gauge?.of]).toEqual(['99%', 4740, 4751])
+    expect(c.exceptions.map(e => `${e.text}: ${e.aside}`).slice(0, 2)).toEqual(['bifrost-ui: gap 10', 'platform-db: 2 stale rows'])
   })
 
   it.each(['map-domains', 'map-agent-services', 'map-checks', 'map-inventory'] as const)('%s says why when the status is not read', id => {
@@ -111,5 +115,21 @@ describe('the map detail blocks', () => {
   it('map-off-map says why when its pool is not read', () => {
     const b = mapBlock('map-off-map', spec('map-off-map'), src({ mapOffPool: { ok: false, reason: 'HTTP 503' } }), NOW)
     expect([b.card!.main.value, b.card!.say]).toEqual(['unknown', 'read failed.'])
+  })
+})
+
+// 2026-12-09, the Owner: an architecture upgrade starts from knowing how much there is.
+describe('the whole says how much there is', () => {
+  const ledgerLines = { ok: true, data: { lines: [{ id: 'a', goal: 'g', scorecard: [{ met: true }, { met: false }, { met: null }, {}] }] } }
+  const capabilities = { ok: true, data: { lines: [{ seat: 'a', domains: ['plan'], counts: {} }], domains: [{ id: 'plan', about: 'x' }] } }
+  const b = mapBlock('map-whole', spec('map-whole'), src({ ledgerLines, capabilities } as unknown as Partial<BriefSources>), NOW)
+  it('the map\'s own counts head the table, the few that fit on the card', () => {
+    expect(b.rows[0]![0]!.text).toBe('How much there is')
+    expect(b.rows[0]![0]!.sub).toContain('172 MCP tools')
+    expect(String(b.card!.side)).toContain('172 MCP tools')
+  })
+  it('standards: the share met, one nobody can tell counted as not there yet, then met, missed and not told', () => {
+    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['25%', 1, 4])
+    expect(b.card!.chart).toMatchObject({ kind: 'segments', parts: [{ label: 'met', value: 1 }, { label: 'missed', value: 1 }, { label: 'no number', value: 2 }] })
   })
 })

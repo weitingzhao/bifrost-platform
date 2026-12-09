@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { OPEN_MAX, briefHash, opensInPlace, parseBriefHash, toggleOpen } from '../briefSpec'
-import { briefText } from '../briefText'
+import { viewHref } from '../headWhere'
+import { briefText, wholePart } from '../briefText'
 import { buildBlocks } from '../briefModel'
 import type { BriefSources } from '../briefCells'
 
@@ -73,5 +74,36 @@ describe('open= on a page of cards', () => {
     const opened = briefText(s, buildBlocks(s, src), 'Read Dec 7, 1:00 PM CT').split('## Opened under the cards')[1]!
     expect(opened).toContain('d13')
     expect(opened).not.toContain('more row')
+  })
+
+  // 2026-12-09, the Owner: a person drills down for the screen's sake; an agent reads the whole summary in one go, and
+  // more than the page shows at once.
+  it('whole=1 writes every card\'s table, and its hover texts, each said once', () => {
+    const light = (value: string, why: string) => ({ value, why })
+    const ids = Array.from({ length: 14 }, (_, i) => `d${String(i).padStart(2, '0')}`)
+    const status = { version: 1, domains: ids.map(id => ({ id, overall: 'good', alive: light('good', `why ${id}`), interfaces: light('good', 'same for all'), boundary: light('good', 'x'), fresh: light('good', 'x') })), checks: [], inventory: [] }
+    const down = { ok: false, reason: 'HTTP 503' }
+    const src = { evaluation: { ok: true, data: { readings: [] } }, mapStatus: { ok: true, data: status }, mapPool: down, mapIndex: down, mapOffPool: down, capabilities: down } as unknown as BriefSources
+    const s = parseBriefHash(`${MAP}&whole=1&as=text`)
+    expect(briefHash(s)).toBe(`${MAP}&whole=1&as=text`)
+    const text = briefText(s, buildBlocks(s, src), 'Read Dec 9, 1:00 PM CT')
+    const whole = text.split('## Every widget whole')[1]!
+    for (const title of ['## Map', '## Division', '## Domain lights', '## Class checks', '## Coverage by place']) expect(whole).toContain(title)
+    expect(whole).toContain('Alive: why d13')
+    expect(whole.match(/same for all/g)).toHaveLength(1)
+    expect(whole).not.toContain('more row')
+    // Past the budget: the first is whole, each of the rest is named with its address, none dropped in silence.
+    const blocks = buildBlocks(s, src).filter(b => b.id.startsWith('map-'))
+    const cut = wholePart(blocks, s, 100)
+    expect(cut).toContain(`whole (1 of ${blocks.length})`)
+    for (const b of blocks) expect(cut).toMatch(new RegExp(`## ${b.title}|b=${b.id}&line=0-2-catalog`))
+    // Without it: the cards alone, and the address that reads them whole.
+    const cards = parseBriefHash(`${MAP}&as=text`)
+    const short = briefText(cards, buildBlocks(cards, src), 'Read Dec 9, 1:00 PM CT')
+    expect(short).not.toContain('Every widget whole')
+    expect(short).toContain(`in one read: ${MAP}&whole=1&as=text`)
+    // The page's switch to the agent view opens it whole, and back.
+    expect(viewHref(parseBriefHash(MAP), 'text')).toBe(`${MAP}&whole=1&as=text`)
+    expect(viewHref(s, 'page')).toBe(MAP)
   })
 })

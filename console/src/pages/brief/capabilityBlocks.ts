@@ -2,6 +2,7 @@ import { type Block, type BlockFigure, type Cell, type Read, muted } from './bri
 import { defineBlocks } from './blockRegistry'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { blockModule, noReadings } from './blockModule'
+import type { LedgerLines, LedgerLinesRow } from './linesBlocks'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 export const CAPABILITY_BLOCKS = defineBlocks('line-capabilities')
@@ -21,7 +22,8 @@ export type CapabilityBlockId = (typeof CAPABILITY_BLOCKS)[number]
  * Task: the SDK visibility plan 2026-12-07 §2.1 (owner_said 1b2960fe, b38b05bc).
  */
 
-export type CapRoute = { domain: string; method: string; path: string; handler?: string; consumers?: string[]; calls: number | null; calls_measured: boolean }
+/** blocks: the registered blocks whose reads name the route (scan.py's route_key); [] none, null the registry not read. */
+export type CapRoute = { domain: string; method: string; path: string; handler?: string; consumers?: string[]; calls: number | null; calls_measured: boolean; blocks?: string[] | null }
 /** live: an MCP server registered the tool at the scanned commit. */
 export type CapTool = { domain: string; name: string; servers?: string[]; routes?: string[]; live?: boolean }
 export type CapAction = { domain: string; id: string; tier?: string; route?: string }
@@ -36,13 +38,21 @@ export type CapProbes = {
   mcp?: CapFinding[] | null
 }
 /** flagged: what the probes marked on the line; tiers: its actions by tier. Absent: the map does not serve it yet. */
-export type CapCounts = { routes: number; tools: number; actions: number; events: number; storage: number; blocks?: number; flagged?: number; tiers?: Record<string, number> }
+/** get_routes_no_block: contract GET routes no registered block reads (scan.py routes_no_block); null: registry not read. */
+export type CapCounts = { routes: number; tools: number; actions: number; events: number; storage: number; blocks?: number; flagged?: number; tiers?: Record<string, number>; get_routes_no_block?: number | null }
 export type CapLine = {
   seat: string
+  /** The seat's identity card as charters/cards/<seat>.yaml writes it; null: no card (0-2-catalog m_01M9BYEW). */
+  card?: { for_business?: string | null; serves?: string | null } | null
   title?: string
+  /** The seat that keeps this one, when no session sits it (a placeholder, seats.yaml session null with a liaison):
+   *  its goal and score are its keeper's to have, not a gap of its own. */
+  kept_by?: string | null
   domains: string[]
   /** Each of its domains another seat also sits, with those seats. */
   shared?: Record<string, string[]>
+  /** The parts of a domain it holds when several lines share it, a domain it does not sit among them. */
+  slices?: { domain: string }[]
   routes?: CapRoute[]
   tools?: CapTool[]
   actions?: CapAction[]
@@ -59,7 +69,7 @@ export type CapOff = { measured: boolean; count: number; names?: string[]; note?
 /** The three gaps between the map and the code (Owner 2026-12-07: the top of line-capabilities), each as the map counts
  *  it: in the code with no claim (unclaimed), claimed with nothing in the code (claimed_absent), MCP tools that call no
  *  route (no_route). */
-export type CapGaps = { unclaimed?: { tools?: CapOff; routes?: CapOff }; claimed_absent?: { tools?: CapOff; routes?: CapOff }; no_route?: CapOff }
+export type CapGaps = { unclaimed?: { tools?: CapOff; routes?: CapOff }; claimed_absent?: { tools?: CapOff; routes?: CapOff }; no_route?: CapOff; no_route_kept?: { tool: string; why?: string }[] | null }
 /** The parts of GET /api/v1/catalog/capabilities this block reads. */
 export type Capabilities = {
   at?: string
@@ -69,6 +79,9 @@ export type Capabilities = {
   calls_window_hours?: number
   calls_measured?: boolean
   calls_unmeasured?: string
+  /** When the calls were counted; calls_stale set: this round's count failed and they are that earlier round's (m_01M9E28C). */
+  calls_at?: string | null
+  calls_stale?: string | boolean | null
   rules?: Record<string, string>
   lines: CapLine[]
   /** Over every line; a domain two lines sit counts once. Absent: not served yet. */
@@ -88,9 +101,19 @@ export type Capabilities = {
   /** The MCP naming findings on tools no line's contract names: off the map, counted by the map. null: no naming section. */
   mcp_unplaced?: { count: number; findings: CapFinding[] } | null
   gaps?: CapGaps
-  /** The structure standard, a number a row toward 0 (catalog/standard.go): value of of things off it, or why not measured. */
-  standard?: { id: string; title: string; value: number | null; measured: boolean; of?: number; of_what?: string; why?: string }[]
+  /** The ideal the map and this block aim at, one number each (0-2-catalog m_01M9BPQX): value now, target, the best the
+   *  map has seen (only ever moving toward target, kept by the map's scans), so a value worse than best is a step back.
+   *  Record only: it gates nothing. */
+  standard?: CapStandard[] | null
+  /** Each domain's own account (LAW-10): what it is, how many tasks it lists, whether it keeps a self-description file,
+   *  and the seats that sit it, sorted (m_01M9BYEW). null: the map built no domain pages this round. */
+  domains?: CapDomain[] | null
+  /** Each domain's SQL on a table another domain owns, with the packages that read and write it; null: not read. */
+  table_uses?: { domain: string; table: string; owner: string; reads?: string[] | null; writes?: string[] | null }[] | null
 }
+export type CapDomain = { id: string; name?: string; about?: string | null; tasks_count?: number | null; self?: boolean; lines?: string[]; /** Whether it is cut as planned, test by test, as the map judges it: met null is not measured, na is nothing there to judge, gap says what is short. */ tests?: CapTest[] | null }
+export type CapTest = { key: string; met: boolean | null; na: boolean; gap: string }
+export type CapStandard = { id: string; title: string; value: number | null; target: number; best?: number | null; best_at?: string | null; measured: boolean; why?: string; /** Each time its value changed, oldest first (m_01M9E0CG); null: it has not; absent: the map keeps none yet. */ steps?: { at: string; from: number; to: number; commit?: string }[] | null; /** How many were checked this read, and of what (0-2-catalog m_01M9BXXW); null when not measured. */ of?: number | null; of_what?: string | null }
 
 export const CAPABILITIES_PATH = '/api/v1/catalog/capabilities'
 const NOT_SERVED = 'not served'
@@ -113,6 +136,33 @@ export function capRefsOf(body: unknown): CapRefs {
   const o = body as Partial<CapRefs> | null
   if (!o || typeof o !== 'object' || !('references' in o)) throw new Error('domain references: the answer has no references')
   return { references: o.references ?? null, ...(o.references_to_base != null ? { references_to_base: o.references_to_base } : {}) }
+}
+
+/** Each domain's shape as the map reads and judges it (GET /catalog/status?parts=shape, 0-2-catalog 38e16280d): size,
+ *  production imports inside / to another domain / to the base, cohesion in/(in+out), and the map's verdict with the
+ *  numbers it read. The verdict and its rules are the map line's (judging structure is 0-2-catalog's); this block shows
+ *  them and computes none. */
+export type CapShapeDomain = { id: string; packages: number; package_share?: number; tables?: number; routes?: number; workloads?: number | null; lines_of_code?: number | null; imports_in?: number; imports_out?: number; imports_base?: number; cohesion?: number | null; verdict?: 'ok' | 'big' | 'small' | 'loose' | string; why?: string; /** Each time its size or verdict changed, oldest first, package_share in percent (m_01M9E0CG); null: it has not; absent: the map keeps none yet. */ steps?: { at: string; from: CapSize; to: CapSize; commit?: string }[] | null }
+export type CapSize = { packages: number; package_share?: number; verdict?: string }
+export type CapShape = { measured: boolean; why?: string; packages?: number; rules?: string[]; domains: CapShapeDomain[] }
+/** Its own read, apart from the references: a platform without the shape part answers 400, and only the shape goes. */
+export const CAP_SHAPE_PATH = '/api/v1/catalog/status?parts=shape'
+export function capShapeOf(body: unknown): CapShape {
+  const o = (body as { shape?: Partial<CapShape> } | null)?.shape
+  if (!o || typeof o !== 'object') throw new Error('domain shape: the answer has no shape')
+  return { measured: o.measured !== false, ...(o.why ? { why: o.why } : {}), ...(o.packages != null ? { packages: o.packages } : {}), rules: o.rules ?? [], domains: o.domains ?? [] }
+}
+
+/** The blocks inside a domain that stays one domain (the payload's applications), as the map counts them (GET
+ *  /catalog/status?parts=parts, m_01M9E04X): null files or workloads were not measured; inside false, a repository
+ *  counted whole and not read inside; id '' holds what is in no part. */
+export type CapPart = { domain: string; id: string; name: string; seat?: string; files: number | null; inside: boolean; workloads: number | null; repositories?: { repo: string }[] }
+/** Its own read: a platform without it answers 400, and only these rows go. */
+export const CAP_PARTS_PATH = '/api/v1/catalog/status?parts=parts'
+export function capPartsOf(body: unknown): CapPart[] {
+  const o = (body as { parts?: unknown } | null)?.parts
+  if (!Array.isArray(o)) throw new Error('domain parts: the answer has no parts')
+  return o as CapPart[]
 }
 
 /** A finding's mark in a few words. */
@@ -619,3 +669,138 @@ export function interfaceLine(read: Read<Capabilities> | undefined, seat: string
 
 /** A line's capabilities (Brief spec 3b): scope= names the line, else line=. */
 export const CAPABILITY = blockModule({ ids: CAPABILITY_BLOCKS, readings: noReadings(CAPABILITY_BLOCKS), build: (_id, spec, src) => lineCapabilitiesBlock(src.capabilities, spec.scope ?? spec.line, Date.now(), src.capRefs), card: true })
+
+// ── The whole: the elephant in one page (owner_said 2026-12-08) ─────────────────────────────────────────────────────
+// Every domain's own account (the map's domains[]), the lines that sit it, each line's card as written, and each
+// line's goal and scorecard from the ledger's all-lines read (8-4-cadence's; a thin read is coming, m_01M9BYH8). Nothing
+// here is written by this view: a blank is said as not written, and whose it is to write, never left empty.
+const VERDICT_WORD: Record<string, string> = { big: 'too big', small: 'too small', loose: 'loose (most imports leave it)' }
+/** A domain's size and cohesion cell: packages (share), cohesion with its imports; not read or not judged says so. */
+export function shapeCell(shape: Read<CapShape> | undefined, x: CapShapeDomain | undefined): Cell {
+  if (!shape) return muted('–', 'domain shape not read')
+  if (!shape.ok) return muted('–', `domain shape not read: ${shape.reason}`)
+  if (!shape.data.measured) return muted('not measured', shape.data.why ?? 'the map did not measure the shape this round')
+  if (!x) return muted('–', 'the map gave no shape for this domain')
+  const share = x.package_share != null ? ` (${Math.round(x.package_share * 100)}%)` : ''
+  const coh = x.cohesion == null ? 'cohesion –' : `cohesion ${x.cohesion.toFixed(2)}`
+  const bad = x.verdict && x.verdict !== 'ok'
+  return {
+    text: `${x.packages} pkg${x.packages === 1 ? '' : 's'}${share}`,
+    sub: `${coh} · in ${x.imports_in ?? '–'} / out ${x.imports_out ?? '–'}${bad ? ` · ${VERDICT_WORD[x.verdict!] ?? x.verdict}` : ''}`,
+    title: [`${x.tables ?? '–'} tables · ${x.workloads ?? '–'} workloads · ${x.imports_base ?? '–'} imports of the base`, x.lines_of_code == null ? 'lines of code not measured' : `${x.lines_of_code} lines of code`, ...(x.why ? [`verdict ${x.verdict}: ${x.why}`] : [])].join('\n'),
+    ...(bad ? { tone: 'down' as const } : {}),
+  }
+}
+
+export type WholeLedger = Read<LedgerLines> | undefined
+type ScoredRow = LedgerLinesRow & { scorecard?: { met?: boolean | null }[] | null }
+export const WHOLE_COLUMNS = ['Domain · what it is', 'Lines', 'For the business (their card)', 'Goal', 'Score']
+export const WHOLE_COLS: Block['cols'] = [{ width: '26%', narrow: '45%', role: 'text', wrap: 'normal' }, { width: '12%', narrow: '25%', role: 'text', wrap: 'normal' }, { width: '30%', narrow: '30%', role: 'text', wrap: 'normal' }, { width: '22%', role: 'text', wrap: 'normal', ...HIDE }, { width: '10%', ...HIDE }]
+export type WholeCounts = { domains: number; /** null: the map serves no domain pages yet. */ noAbout: string[] | null; shared: string[]; lines: number; /** Its lines that are a placeholder another line keeps. */ kept: number; /** null: the map serves no cards yet. */ noCard: string[] | null; noGoal: string[] | null; noScore: string[] | null; met: number; /** Standards whose met is not known yet (no reading, not judged). */ unknown: number; missed: number; scored: number }
+/** The domains to draw: the map's pages; before it serves them, the domain ids its lines sit, each with what it is
+ *  not served (undefined), so the lines, cards, goals and scores still show. */
+function domainsOf(c: Capabilities): { list: CapDomain[]; served: boolean } | null {
+  if (c.domains) return { list: c.domains, served: true }
+  if (c.domains === null) return null
+  const ids = [...new Set(c.lines.flatMap(l => l.domains))]
+  return { list: ids.map(id => ({ id })), served: false }
+}
+const seatsIn = (c: Capabilities, d: CapDomain) => d.lines ?? c.lines.filter(l => l.domains.includes(d.id)).map(l => l.seat)
+function ledgerRows(ledger: WholeLedger): Map<string, ScoredRow> | null {
+  return ledger?.ok ? new Map(ledger.data.lines.map(r => [r.id, r as ScoredRow])) : null
+}
+/** The whole's counts for the card and the map's conclusion: what is not written yet, and how the lines score. */
+export function wholeCounts(c: Capabilities, ledger: WholeLedger): WholeCounts | null {
+  const ds = domainsOf(c)
+  if (!ds) return null
+  const led = ledgerRows(ledger)
+  const seats = [...new Set(ds.list.flatMap(d => seatsIn(c, d)))]
+  const bySeat = new Map(c.lines.map(l => [l.seat, l]))
+  const own = seats.filter(s => !bySeat.get(s)?.kept_by)
+  const rows = led ? seats.map(s => led.get(s)) : []
+  return {
+    domains: ds.list.length,
+    noAbout: ds.served ? ds.list.filter(d => !d.about?.trim()).map(d => d.id) : null,
+    shared: ds.list.filter(d => seatsIn(c, d).length > 1).map(d => d.id),
+    lines: seats.length,
+    kept: seats.length - own.length,
+    noCard: seats.some(s => bySeat.get(s)?.card !== undefined) ? seats.filter(s => bySeat.get(s)?.card === null) : null,
+    noGoal: led ? own.filter(s => !led.get(s)?.goal?.trim()) : null,
+    noScore: led ? own.filter(s => !(led.get(s)?.scorecard ?? []).length) : null,
+    met: rows.reduce((n, r) => n + (r?.scorecard ?? []).filter(x => x.met === true).length, 0),
+    unknown: rows.reduce((n, r) => n + (r?.scorecard ?? []).filter(x => x.met == null).length, 0),
+    missed: rows.reduce((n, r) => n + (r?.scorecard ?? []).filter(x => x.met === false).length, 0),
+    scored: rows.reduce((n, r) => n + (r?.scorecard ?? []).length, 0),
+  }
+}
+/** The domain's score in one short cell: its lines' standards met of all, what is not known yet beneath, and each
+ *  line's own on hover; a line with no scorecard is named beneath (several lines' scores side by side read as noise). */
+function scoreCell(seats: string[], led: Map<string, ScoredRow> | null, ledWhy: string, said: (s: string) => string, keptBy: (s: string) => string | null): Cell {
+  if (!led) return { text: NOT_SERVED, tone: 'muted', title: ledWhy }
+  if (!seats.length) return muted('–')
+  const per = seats.map(s => ({ s, sc: led.get(s)?.scorecard ?? [] }))
+  const all = per.flatMap(x => x.sc)
+  const none = per.filter(x => !x.sc.length && !keptBy(x.s)).map(x => said(x.s))
+  const unk = all.filter(x => x.met == null).length
+  const met = all.filter(x => x.met === true).length
+  if (!all.length) return none.length ? { text: 'no scorecard', tone: 'down' } : muted('–', per.map(x => keptBy(x.s)).join('; '))
+  const sub = [unk ? `${unk} with no number yet` : '', none.length ? `no scorecard: ${none.join(', ')}` : ''].filter(x => x).join(' · ')
+  return {
+    text: `${met}/${all.length} met`,
+    ...(sub ? { sub } : {}),
+    // More than half of them with no number: whether the line does what it promised cannot be told.
+    ...(none.length || unk * 2 > all.length ? { tone: 'down' as const } : {}),
+    ...(per.length > 1 ? { title: per.map(x => `${said(x.s)}: ${x.sc.length ? `${x.sc.filter(y => y.met === true).length}/${x.sc.length} met` : keptBy(x.s) ?? 'no scorecard'}`).join('; ') } : {}),
+  }
+}
+export function wholeTable(c: Capabilities, ledger?: WholeLedger, size: string[] = []): Pick<Block, 'rows' | 'lead' | 'empty' | 'notes' | 'rules'> {
+  const lead = 'The whole system on one page: every domain, what it says it is for, the lines that own it, what each line promises the business on its card, its goal and how it scores. Where something is not written, the cell says so and whose it is to write.'
+  const rules = ['What a domain is comes from its own row in the map (about, tasks, a self-description file; LAW-10); a line\'s promise to the business from its card as written; goal and score from its ledger. This view writes none of them.']
+  const n = wholeCounts(c, ledger)
+  const ds = domainsOf(c)
+  if (!ds || !n) return { rows: [], lead, empty: 'the map built no domain pages this round', notes: [], rules }
+  const bySeat = new Map(c.lines.map(l => [l.seat, l]))
+  const led = ledgerRows(ledger)
+  const ledWhy = !ledger ? 'the ledger not read' : ledger.ok ? '' : `the ledger: ${ledger.reason}`
+  const said = (s: string) => { const l = bySeat.get(s); return l ? nameOf(l).name : s }
+  const keptBy = (s: string) => { const k = bySeat.get(s)?.kept_by; return k ? `kept by ${said(k)}` : null }
+  const gaps = [
+    n.noAbout ? `${n.noAbout.length} of ${n.domains} domains say nothing of what they are` : `what each domain is: ${NOT_SERVED} by the map yet`,
+    `${n.shared.length} shared by 2+ lines`,
+    n.noCard ? `${n.noCard.length} of ${n.lines} lines with no card` : `cards ${NOT_SERVED} by the map yet`,
+    n.noGoal ? `${n.noGoal.length} with no goal` : `goals ${NOT_SERVED}`,
+    n.noScore ? `${n.noScore.length} with no scorecard` : `scores ${NOT_SERVED}`,
+    ...(n.noScore && n.unknown ? [`${n.unknown} of ${n.scored} standards with no number yet`] : []),
+  ]
+  const anyGap = (n.noAbout?.length ?? 0) || (n.noCard?.length ?? 0) || (n.noGoal?.length ?? 0) || (n.noScore?.length ?? 0) || (n.noScore ? n.unknown : 0)
+  const head: Cell[] = [{ text: 'Not written yet', head: true, sub: gaps.join(' · '), ...(anyGap ? { tone: 'down' as const } : {}) }]
+  const rows: Cell[][] = ds.list.map(d => {
+    const seats = seatsIn(c, d)
+    const ls = seats.map(s => bySeat.get(s)).filter((l): l is CapLine => !!l)
+    const about = d.about?.trim()
+    const card = (l: CapLine) => (l.card === null ? 'no card' : l.card?.for_business?.trim() || (l.card === undefined ? NOT_SERVED : 'not written'))
+    const goal = (s: string) => (led ? led.get(s)?.goal?.trim() || keptBy(s) || 'no goal' : NOT_SERVED)
+    const each = (f: (s: string) => string) => (seats.length > 1 ? seats.map(s => `${said(s)}: ${f(s)}`).join(' · ') : seats.length ? f(seats[0]!) : '–')
+    const bad = (f: (s: string) => string, words: string[]) => seats.some(s => words.includes(f(s)))
+    return [
+      { text: d.id, href: '#brief?b=line-capabilities&scope=domains', ...(d.name ? { title: d.name } : {}), sub: about || (ds.served ? `what it is: not written (${seats.join(', ') || 'no line'} to write it)` : `what it is: ${NOT_SERVED} by the map yet`), ...(about ? {} : ds.served ? { tone: 'down' as const } : {}) },
+      ls.length ? { text: ls.map(l => nameOf(l).name).join(', '), href: lineHref(ls[0]!.seat), title: seats.join(', '), ...(ls.length > 1 ? { sub: `${ls.length} lines share it` } : {}) } : { text: 'no line', tone: 'down' as const },
+      { text: ls.length > 1 ? ls.map(l => `${nameOf(l).name}: ${card(l)}`).join(' · ') : ls.length ? card(ls[0]!) : '–', ...(ls.some(l => l.card === null || (l.card && !l.card.for_business?.trim())) ? { tone: 'down' as const } : ls.every(l => l.card === undefined) ? { tone: 'muted' as const } : {}) },
+      { text: each(goal), ...(!led ? { tone: 'muted' as const, title: ledWhy } : bad(goal, ['no goal']) ? { tone: 'down' as const } : {}) },
+      scoreCell(seats, led, ledWhy, said, keptBy),
+    ]
+  })
+  return {
+    rows: [...(size.length ? [[{ text: 'How much there is', head: true, sub: size.join(' · ') }] as Cell[]] : []), head, ...rows],
+    lead,
+    notes: [
+      ...(n.noAbout?.length ? [`What it is, not written: ${n.noAbout.join(', ')}.`] : []),
+      ...(ds.served ? [] : ['What each domain is and each line\'s card: not served by the map yet (0-2-catalog is adding capabilities.domains and lines[].card); the domains here are the ones the lines sit.']),
+      ...(n.noCard?.length ? [`No card: ${n.noCard.join(', ')}.`] : []),
+      ...(n.noGoal?.length ? [`No goal in the ledger: ${n.noGoal.join(', ')}.`] : []),
+      ...(n.noScore?.length ? [`No scorecard: ${n.noScore.join(', ')}.`] : []),
+      ...(ledWhy ? [`Goal and score: ${ledWhy}.`] : []),
+    ],
+    rules,
+  }
+}

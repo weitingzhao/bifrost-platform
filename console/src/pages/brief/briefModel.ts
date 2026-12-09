@@ -115,6 +115,22 @@ export const DIGEST_ROWS = 12
 
 /** Compact rows: all plan rows, and a per-block limit elsewhere. */
 
+/** Every row with everything its cells hold: each second line, and under the row what a person reads by hovering (a
+ *  line of it the row already says, or a row above said, is not said again). The agent's whole page
+ *  (whole=1): no screen to fit, so nothing is left for a click or a pointer to find. */
+export function wholeRows(b: Pick<Block, 'rows' | 'columns'>): string[] {
+  const said = new Set<string>()
+  return b.rows.flatMap(row => {
+    const line = row.map(c => (c.sub ? `${c.text} (${c.sub})` : c.text)).join(' | ')
+    const hover = row.flatMap((c, i) => {
+      const fresh = (c.title ?? '').split('\n').map(t => t.trim()).filter(t => t && !said.has(t) && !line.includes(t))
+      fresh.forEach(t => said.add(t))
+      return fresh.length ? [`    ${b.columns[i] ?? 'more'}: ${fresh.join('; ')}`] : []
+    })
+    return [line, ...hover]
+  })
+}
+
 export function digestRows(b: Pick<Block, 'rows' | 'wholeInText' | 'nameSubInText'>, maxRows = DIGEST_ROWS): string[] {
   const out: string[] = []
   const whole = b.wholeInText === true
@@ -165,7 +181,7 @@ export function rulesWithReadings(b: Pick<Block, 'rules' | 'rows' | 'figures'>):
   return (b.rules ?? []).filter(r => [...r.replace(PLACE, '$1').matchAll(NUMBER)].some(m => shown.has(m[0])))
 }
 
-export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS, rules = false): string {
+export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS, rules = false, deep = false): string {
   const out = [head]
   for (const b of blocks) {
     out.push('', `## ${b.title}`)
@@ -179,7 +195,7 @@ export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS
     if (b.rows.length === 0) out.push(b.empty ?? 'no rows')
     else {
       out.push(b.columns.join(' | '))
-      out.push(...digestRows(b, maxRows))
+      out.push(...(deep ? wholeRows(b) : digestRows(b, maxRows)))
     }
     for (const n of b.notes ?? []) out.push(`note: ${n}`)
     out.push(...rulesText(b, rules))

@@ -4,7 +4,9 @@ import { LINES_PATH, ledgerLinesOf } from './linesBlocks'
 import { seatsOf } from './briefCells'
 import { CARDS_PATH, PLAN_DAYS, ledgerOf, ledgerPath } from './lineBlocks'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
-import { CAP_REFS_PATH, CAPABILITIES_PATH, capabilitiesOf, capRefsOf } from './capabilityBlocks'
+import { DIVISION_DESK } from './mapDivision'
+import { OVERLAP_PATH, overlapOf } from './mapDivision'
+import { CAP_PARTS_PATH, CAP_REFS_PATH, CAP_SHAPE_PATH, CAPABILITIES_PATH, capabilitiesOf, capPartsOf, capRefsOf, capShapeOf } from './capabilityBlocks'
 import { LINEAGE_PATH, lineageOf } from './liveActivity'
 import { DEBT_ALL_PATH, debtPath, lineDebtOf } from './lineDebt'
 import { guardHintsOf, guardHintsPath, rosterTasksPath, STATION_SEAT, stationAsksOf, stationAsksPath } from './stationBlocks'
@@ -293,6 +295,18 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       page: { key: ['brief', 'cap-refs'], staleTime: 60_000, retry: false },
     }),
     entry({
+      key: 'capShape', on: plan.capShape, label: 'domain shape', path: CAP_SHAPE_PATH, parse: capShapeOf,
+      page: { key: ['brief', 'cap-shape'], staleTime: 60_000, retry: false },
+    }),
+    entry({
+      key: 'capParts', on: plan.capParts, label: 'domain parts', path: CAP_PARTS_PATH, parse: capPartsOf,
+      page: { key: ['brief', 'cap-parts'], staleTime: 60_000, retry: false, holds: false, meanwhile: 'the applications inside a domain' },
+    }),
+    entry({
+      key: 'overlap', on: plan.overlap, label: 'session overlap', path: OVERLAP_PATH, parse: overlapOf,
+      page: { key: ['brief', 'overlap'], staleTime: 300_000, retry: false, holds: false, meanwhile: 'who crossed a border' },
+    }),
+    entry({
       key: 'ledgerLines', on: plan.lines, label: 'ledger', path: LINES_PATH, engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf,
       page: { key: ['brief', 'ledger-lines'], staleTime: 60_000, retry: false },
     }),
@@ -324,6 +338,10 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     entry({
       key: 'stationTasks', on: plan.stationTasks, ...deskRead(STATION_SEAT),
       page: { key: ['brief', 'station-tasks'], staleTime: 30_000, retry: false, poll: true },
+    }),
+    entry({
+      key: 'divisionTasks', on: plan.divisionTasks, ...deskRead(DIVISION_DESK, 'the division block names no desk'),
+      page: { key: ['brief', 'division-tasks'], staleTime: 30_000, retry: false, poll: true, holds: false, meanwhile: 'the letters handed out' },
     }),
     entry({
       key: 'auditTasks', on: plan.auditTasks, ...deskRead(AUDIT_SEAT, 'the verify preset names no audit seat'),

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseBriefHash } from '../briefSpec'
 import { briefPlan, readBriefSources } from '../briefText'
 import type { BriefSources } from '../briefCells'
+import { summaryGoal } from '../summaryGoal'
 import { MAP_DOMAIN, MAP_LINE, MAP_REPO, mapBlock, mapIndexPath, mapPoolPath, mapStatusPath } from '../mapBlocks'
 
 /*
@@ -37,16 +38,15 @@ describe('map-conclusion says why a number is missing', () => {
     ['HTTP 503', 'read failed'],
   ])('a failed read "%s" reads %s', (reason, text) => {
     const b = mapBlock('map-conclusion', spec, src({ mapPool: { ok: false, reason }, mapStatus: { ok: false, reason }, mapIndex: { ok: false, reason } }), 0)
-    expect(b.rows.map(r => r[2]!.text)).toEqual(Array(10).fill(text))
+    // The whole is read from capabilities (not served by this fixture): its own reason.
+    expect(b.rows.filter(r => r[0]!.text !== 'The whole' && r[0]!.text !== 'Widgets at their goal').map(r => r[2]!.text)).toEqual(Array(10).fill(text))
     expect(b.rows.every(r => r[1]!.text === 'unknown')).toBe(true)
   })
 
   it('a read that answered and did not measure reads not measured', () => {
     const b = mapBlock('map-conclusion', spec, src({ mapPool: { ok: true, data: { ...POOL, measured: false, entries: [] } }, mapStatus: { ok: true, data: { version: 1, domains: [] } } }), 0)
-    expect(b.rows[0]![2]!.text).toBe('not measured')
-    expect(b.rows[1]![2]!.text).toBe('not measured')
-    expect(b.rows[2]![2]!.text).toBe('not measured')
-    expect(b.card!.say.startsWith('not measured')).toBe(true)
+    const at = b.rows.findIndex(r => r[0]!.text.startsWith('On the map in'))
+    expect([0, 1, 3].map(i => b.rows[at + i]![2]!.text)).toEqual(Array(3).fill('not measured'))
   })
 })
 
@@ -57,8 +57,8 @@ describe('map-conclusion says why a number is missing', () => {
 describe('map-conclusion answers first', () => {
   it('leads with coverage, the pool and the domain named as the map\'s', () => {
     const b = mapBlock('map-conclusion', spec, src(), 0)
-    expect(b.lead).toBe('On the map 4313/4314 · gap 0 · 1 off-map entry, 1 unreviewed · foundation good (boundary problem: problem because; the domain, not the map)')
-    expect(b.rows[0]!.map(c => c.text)).toEqual(['On the map in bifrost-platform', '4313 / 4314', 'gap 0'])
+    expect(b.lead).toContain('On the map 4313/4314 · gap 0 · 1 off-map entry, 1 unreviewed · foundation good (boundary problem: problem because; the domain, not the map)')
+    expect(b.rows.find(r => r[0]!.text.startsWith('On the map in'))!.map(c => c.text)).toEqual(['On the map in bifrost-platform', '4313 / 4314', 'gap 0'])
     expect(b.rows.filter(r => r[0]!.text.startsWith("foundation (map's domain) ")).length).toBe(4)
     expect(b.notes?.[0]).toContain('1 file,')
   })
@@ -71,9 +71,6 @@ describe('map-conclusion counts domains, MCP tools and skills', () => {
     const b = mapBlock('map-conclusion', spec, src(), 0)
     const row = (what: string) => b.rows.find(r => r[0]!.text === what)!
     expect(['Domains', 'MCP tools', 'Skills'].map(w => `${w}: ${row(w)[1]!.text}`)).toEqual(['Domains: 14 · 14 live', "MCP tools: 172 live · 91 in a domain's contract · 81 in none", 'Skills: 25 on main · 25 reported'])
-    const ex = b.card!.exceptions.find(e => e.text.includes('belong to no domain'))!
-    expect(ex.text).toBe('81 MCP tools and 25 skills belong to no domain')
-    expect(ex.title).toBe('get_brief, write_memory, line-comm')
   })
   it('a class not measured or absent says not measured', () => {
     const b = mapBlock('map-conclusion', spec, src({ mapStatus: { ok: true, data: { ...STATUS, checks: [{ ...check('domain', 14, 14), measured: false }], agent_services: { ...STATUS.agent_services, totals: { ...STATUS.agent_services.totals, mcp_measured: false, skills_measured: false } } } } }), 0)
@@ -95,33 +92,57 @@ describe('map-conclusion', () => {
     expect([sources.mapStatus?.ok, sources.mapPool?.ok, sources.mapIndex?.ok]).toEqual([true, true, true])
   })
 
-  it('counts the off-map entries and lists the unreviewed one and the light not good', () => {
+  // 2026-12-09, the Owner: the Summary gives one judgement over all its widgets. It said 100% while three cards were poor.
+  it('judges the page by its widgets at their goal, coloured by the furthest off, never an average', () => {
     const card = mapBlock('map-conclusion', spec, src(), 0).card!
-    expect(card.main.value).toBe('1')
+    // The share first, then now over the goal: the numbers every card and the opening lead with.
+    expect([card.main.value, card.gauge]).toEqual(['17%', { good: 1, of: 6, what: 'widgets at their goal', was: null }])
+    expect(card.main).toMatchObject({ tone: 'you' })
     expect(card.state).toBe('watch')
-    expect(card.exceptions.map(e => e.text)).toEqual(['tools/x', "foundation (map's domain) boundary: problem", '81 MCP tools and 25 skills belong to no domain'])
-    // 2026-12-07, the map line's review of the human form on 5194: tiles first (coverage, classes, the domain's
-    // overall), then the four lights, each value in its state's colour (legendTone), short sentences beside.
-    expect(card.legend?.map(p => `${p.label} ${p.shown}`)).toEqual(['on the map 4313/4314', 'classes 29 · 27 scanned', 'alive good', 'interfaces good', 'boundary problem', 'fresh good', 'domains 14 · 14 live', "MCP tools 172 live · 91 in a domain's contract · 81 in none", 'skills 25 on main · 25 reported'])
-    expect(card.legend?.map(p => p.key)).toEqual(['done', 'grey-2', 'done', 'done', 'waiting', 'done', 'done', 'waiting', 'waiting'])
-    expect(card.legendTone).toBe(true)
-    // 2026-12-07, the map line's second review: the number's line says the charter's aim, unreviewed and the oldest's age.
-    expect(card.main.aside).toBe('1 unreviewed · oldest 6 d')
-    expect(mapBlock('map-conclusion', spec, src({ mapPool: { ok: true, data: { ...POOL, oldest_days: undefined } } }), 0).card!.main.aside).toBe('1 unreviewed · oldest not measured')
-    // The conclusion format v1: the Interface line first (unread here: the fixture serves no capabilities).
+    // What to mend, furthest first, as each widget's own card says it; one not read is no thing to mend.
+    expect(card.exceptions.map(e => e.text)).toEqual(['MCP tools and skills by domain', 'Class checks', 'Off the map'])
     // The Interface line carries its link to the line's own capabilities (CardSide, 12-08).
-    expect(card.side).toEqual([{ text: 'Interface: not read', href: '#brief?b=line-capabilities&line=0-2-catalog' }, "foundation is the domain the map sits in: boundary problem is the domain's, not the map's."])
-    expect(card.exceptions.length).toBeLessThanOrEqual(3)
+    expect(card.side).toEqual([{ text: 'Interface: not read', href: '#brief?b=line-capabilities&line=0-2-catalog' }])
+  })
+  // 12-09, the Owner: the summary opens with goal, now, gap and progress; the conclusion says that same judgement.
+  it('the conclusion and the opening are one judgement, and one nobody read never counts as good', () => {
+    const b = mapBlock('map-conclusion', spec, src(), 0)
+    const g = summaryGoal('map', (['map-off-map', 'map-domains', 'map-checks', 'map-division', 'map-inventory', 'map-agent-services'] as const).map(id => mapBlock(id, spec, src(), 0).card!))!
+    expect(b.rows[0]!.map(c => c.text)).toEqual(['Widgets at their goal', `${g.pct} · ${g.frac}`, g.gapNote])
+    const failed = { ok: false, reason: 'HTTP 503' } as const
+    expect(mapBlock('map-conclusion', spec, src({ mapStatus: failed, mapPool: failed, mapIndex: failed }), 0).card).toMatchObject({ main: { value: 'unknown' }, state: 'unmeasured' })
+  })
+
+  // 12-09, the map line's m_01M9E820: bifrost-research's 58 tools run and are in no contract; the platform's own list
+  // alone read 172 of 172.
+  it('counts every MCP tool running, not only the ones the platform lists', () => {
+    const b = mapBlock('map-agent-services', spec, src({ mapStatus: { ok: true, data: { ...STATUS, checks: [check('mcp-tool', 172, 230, 58)], progress: [{ date: '2026-12-08', mcp_tools: { good: 172, of: 172 } }, { date: '2026-12-09', mcp_tools: null }], agent_services: { ...STATUS.agent_services, unassigned: { mcp_tools: 0, skills: 0, mcp_tool_names: [], skill_names: [] } } } } } as Partial<BriefSources>), 0)
+    expect(b.card!.gauge).toMatchObject({ good: 172, of: 230, was: { good: 172, of: 172, since: '12-08' } })
+    expect(b.card!.say).toBe('58 of 230 live MCP tools belong to no domain.')
+    expect(b.lead).toContain('230 MCP tools live')
+    expect(b.rows.find(r => r[0]!.text === 'no row of its own')![1]!.text).toBe('58')
+  })
+
+  // 12-09, the map line's letter m_01M9E97R: a domain with no route and no workload reads `nothing`, apart from unknown.
+  it('a light with nothing to measure is not a fault', () => {
+    const domain = (id: string, overall: string, l: Record<string, string>) => ({ id, overall, ...Object.fromEntries(['alive', 'interfaces', 'boundary', 'fresh'].map(k => [k, light(l[k] ?? 'good')])) })
+    const b = mapBlock('map-domains', spec, src({ mapStatus: { ok: true, data: { ...STATUS, domains: [domain('audit', 'good', { alive: 'nothing', interfaces: 'nothing' }), domain('bus', 'problem', { alive: 'nothing', boundary: 'problem' })] } } } as Partial<BriefSources>), 0)
+    expect(b.card!.gauge).toMatchObject({ good: 1, of: 2, what: 'domains good' })
+    // One nobody could measure is short too, and the count says so apart from the ones measured and bad.
+    const some = mapBlock('map-domains', spec, src({ mapStatus: { ok: true, data: { ...STATUS, domains: [domain('a', 'good', {}), domain('b', 'unknown', { alive: 'unknown' })] } } } as Partial<BriefSources>), 0)
+    expect(some.card!.gauge).toMatchObject({ good: 1, of: 2, what: 'domains good, 1 not measured' })
+    expect(b.card!.exceptions?.map(e => `${e.text} ${e.aside}`)).toEqual(['bus: problem boundary'])
+    expect(b.rows.find(r => r[0]!.text.includes('audit'))![2]).toMatchObject({ text: 'nothing to measure', tone: 'muted' })
   })
 
   it('says unknown, never 0, when a read fails or did not measure', () => {
     const failed = mapBlock('map-conclusion', spec, src({ mapPool: { ok: false, reason: 'HTTP 503' } }), 0)
-    expect(failed.card!.main.value).toBe('unknown')
-    expect(failed.card!.state).toBe('unmeasured')
-    expect(failed.rows[1]![1]!.text).toBe('unknown')
+    expect(failed.rows.filter(r => /in bifrost-platform$/.test(r[0]!.text)).map(r => r[1]!.text)).toEqual(['unknown', 'unknown'])
     const unmeasured = mapBlock('map-conclusion', spec, src({ mapPool: { ok: true, data: { ...POOL, measured: false, entries: [] } } }), 0)
-    expect(unmeasured.card!.main.value).toBe('unknown')
+    expect(unmeasured.rows.find(r => r[0]!.text.startsWith('On the map in'))![1]!.text).toBe('unknown')
     const noLights = mapBlock('map-conclusion', spec, src({ mapStatus: { ok: false, reason: 'HTTP 500' } }), 0).card!
-    expect(noLights.legend?.filter(p => !/on the map|classes/.test(p.label)).every(p => p.shown === 'unknown')).toBe(true)
+    // The pool was read and has one to review; the five not read are wanted, and not met.
+    expect(noLights.main.value).toBe('0%')
+    expect(noLights.exceptions.map(e => e.text)).toEqual(['Off the map'])
   })
 })

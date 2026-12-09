@@ -29,6 +29,8 @@ test('get_brief writes the address the page reads', () => {
   assert.equal(briefAddress({ b: 'line-plan', line: '3-4-verify-release-ci', words: true }), '#brief?b=line-plan&line=3-4-verify-release-ci&words=1')
   // I19: rules=1 asks the text face for each block's rules whole (console 8078942a3); left out, the address is unchanged.
   assert.equal(briefAddress({ preset: 'map', rules: true }), '#brief?preset=map&rules=1')
+  // sdk-map-ui/I13 (m_01M9E330): whole=1 asks for every widget's rows under the cards.
+  assert.equal(briefAddress({ preset: 'map', whole: true }), '#brief?preset=map&whole=1')
   assert.equal(briefAddress({ preset: 'map' }), '#brief?preset=map')
 })
 

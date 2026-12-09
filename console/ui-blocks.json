@@ -3594,7 +3594,7 @@
       "families": ["S", "M", "XL"],
       "name": "Division",
       "own_card": true,
-      "answers": "Is each domain cut as planned and how far is it: six tests per domain (it says what it is, one line holds each part, its size, its links, its tables, its files), whether sessions keep to their own domain, what moved before and now, the standards over all domains, and what was handed out",
+      "answers": "Is each domain cut as designed and how far is it: six tests per domain (it says what it is, one line holds each part, its size, its links, its tables, its files), whether sessions keep to their own domain, what moved before and now, the standards over all domains, and what was handed out",
       "ask": [
         "domain 的治理划分是不是有问题",
         "domain 有没有按照计划划分出来",
@@ -3615,7 +3615,7 @@
         "desk": "sdk-map-ui"
       },
       "summary": {
-        "goal": "Every domain is split as planned",
+        "goal": "Every domain is split as designed",
         "main": "the tests the domains pass, of all, and the grade",
         "say": "how many domains fail each of the six tests, which changed size, and how many of the letters on it came back",
         "state": "watch with a domain failing a test or a standard short of its aim",
@@ -3626,7 +3626,7 @@
           "/api/v1/catalog/overlap",
           "/api/v1/catalog/status"
         ],
-        "chart": "segments: domains as planned, one test short, two or more short",
+        "chart": "segments: domains as designed, one test short, two or more short",
         "size": "m"
       }
     },

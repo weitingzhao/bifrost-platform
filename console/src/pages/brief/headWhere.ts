@@ -83,7 +83,8 @@ export function headWhere(spec: BriefSpec, widget: string | null = null): HeadWh
 }
 
 /** The same address drawn the other way: as=text is what an agent reads (get_brief), as=page what a person sees. Every
- *  brief head carries the switch both ways (Widget shell line, task m_01M9A7DXAD, Owner 12-08). */
+ *  brief head carries the switch both ways (Widget shell line, task m_01M9A7DXAD, Owner 12-08). The agent's face of a
+ *  page of cards opens whole: what a person reaches from the page click by click. */
 export function viewHref(spec: BriefSpec, as: 'page' | 'text'): string {
-  return briefHash({ ...spec, as })
+  return briefHash({ ...spec, as, whole: as === 'text' && spec.cards != null })
 }

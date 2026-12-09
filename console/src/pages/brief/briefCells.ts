@@ -15,7 +15,8 @@ import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
 import type { AliveMap } from './aliveBlocks'
-import type { Capabilities, CapRefs } from './capabilityBlocks'
+import type { Capabilities, CapRefs, CapPart, CapShape } from './capabilityBlocks'
+import type { Overlap } from './mapDivision'
 import type { BusObserve } from '../../domains/foundation/bus/busNerve'
 import type { FoundationAcceptance } from './foundationBlocks'
 import type { Mailboxes } from './mailBlocks'
@@ -102,6 +103,8 @@ export type BriefSources = {
   sessionManifests?: Read<SessionManifest[]>
   /** The station's desk: the tasks to roster:11-station, every state (station-desk, station-conclusion). */
   stationTasks?: Read<TaskList>
+  /** The letters handed out on what the map's division falls short of (map-division). */
+  divisionTasks?: Read<TaskList>
   /** The audit's desk: the tasks to roster:<audit seat>, every state (audit-desk). */
   auditTasks?: Read<TaskList>
   /** The Owner's issues as the legislation line records them (law-issues). */
@@ -160,6 +163,10 @@ export type BriefSources = {
   capabilities?: Read<Capabilities>
   /** Who imports whom between the domains (line-capabilities, line=domains). */
   capRefs?: Read<CapRefs>
+  capShape?: Read<CapShape>
+  capParts?: Read<CapPart[]>
+  /** Which sessions changed another domain's files (map-division). */
+  overlap?: Read<Overlap>
   /** Two days of commits with their sessions, Work keys and where they reached (line-plan: activity and Recent). */
   lineage?: Read<Lineage>
   /** The line's tech debt from the register (line-plan's Debt). */
