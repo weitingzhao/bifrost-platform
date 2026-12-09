@@ -149,12 +149,12 @@ export function registerCatalogTools(reg: Reg): void {
     'get_seat_card',
     GET_SEAT_CARD_DESCRIPTION,
     {
-      seat: z.string().min(1).max(64).optional().describe('A seat id, e.g. 0-2-catalog'),
-      thread: z.string().min(1).max(128).optional().describe('A thread, e.g. thread:local_...; leave seat out'),
+      seat: z.string().min(1).max(64).optional().describe('A seat id, e.g. 0-2-catalog. Give seat or thread, exactly one'),
+      thread: z.string().min(1).max(128).optional().describe('A thread, e.g. your own thread:local_... (whoami says it); instead of seat'),
     },
     async ({ seat, thread }) => {
       if (!seat === !thread) {
-        return jsonResult({ error: 'give one of seat or thread' })
+        return jsonResult({ error: 'give one of seat or thread: your own thread is in whoami' })
       }
       return jsonResult(await platformGet(seatCardPath(seat, thread)))
     },
