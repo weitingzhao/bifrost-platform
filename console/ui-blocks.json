@@ -3702,7 +3702,7 @@
       "id": "audit-unasked",
       "product": "brief",
       "kind": "block",
-      "families": ["S"],
+      "families": ["S", "XL"],
       "name": "Never asked",
       "own_card": true,
       "answers": "Items on PROD that nobody asked the audit to check and no reading measures",
@@ -3738,7 +3738,7 @@
       "id": "audit-desk",
       "product": "brief",
       "kind": "block",
-      "families": ["S"],
+      "families": ["S", "XL"],
       "name": "Waiting on audit",
       "own_card": true,
       "answers": "Tasks sent to the audit seat that are not delivered yet, and how long",
@@ -3765,13 +3765,14 @@
         ],
         "chart": "none",
         "size": "s"
-      }
+      },
+      "tab": "Audit desk"
     },
     {
       "id": "audit-refused",
       "product": "brief",
       "kind": "block",
-      "families": ["S"],
+      "families": ["S", "XL"],
       "name": "Rules refused, 7 days",
       "own_card": true,
       "answers": "How often the hooks and the walls refused a change in the window, and which wall the most",
@@ -3800,7 +3801,8 @@
         ],
         "chart": "none",
         "size": "s"
-      }
+      },
+      "tab": "Refused"
     },
     {
       "id": "law-standards",
