@@ -94,6 +94,13 @@ export type AgentThread = {
   account?: string
   /** The account's limit readings; Codex reports a used percent, Claude none. */
   limits?: AgentThreadLimits | Unmeasured
+  /** What the session last said it left running in the background; null when it never said, an empty list for none. */
+  background?: {
+    tasks: { id: string; description: string; started_at?: string }[]
+    /** Older tasks past the list's limit. */
+    more?: number
+    reported_at: string
+  } | null
 }
 
 export type Unmeasured = 'unmeasured'

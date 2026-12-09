@@ -55,6 +55,7 @@ func (b *Beat) Validate() error {
 	b.HostIDSource = strings.TrimSpace(b.HostIDSource)
 	b.normalizeHooks()
 	b.normalizeSkills()
+	b.normalizeBackground()
 	b.SkillVersions, b.versionsDropped = normalizeMap(b.SkillVersions, maxSkills, versionMarkRe)
 	b.Checkouts, b.checkoutsDropped = normalizeMap(b.Checkouts, maxCheckouts, checkoutRe)
 	if err := b.validateIdentity(); err != nil {

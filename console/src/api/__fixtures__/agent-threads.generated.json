@@ -25,7 +25,8 @@
       "token_kind": "reporter",
       "usage": "unmeasured",
       "account": "unmeasured",
-      "limits": "unmeasured"
+      "limits": "unmeasured",
+      "background": null
     },
     {
       "thread": "a3f0c2d4-1111-2222-3333-444455556666",
@@ -51,7 +52,8 @@
       "token_kind": "reporter",
       "usage": "unmeasured",
       "account": "unmeasured",
-      "limits": "unmeasured"
+      "limits": "unmeasured",
+      "background": null
     },
     {
       "thread": "6c7d8e9f-1111-2222-3333-444455556666",
@@ -83,7 +85,8 @@
       "token_kind": "collector",
       "usage": "unmeasured",
       "account": "unmeasured",
-      "limits": "unmeasured"
+      "limits": "unmeasured",
+      "background": null
     },
     {
       "thread": "5a6b7c8d-1111-2222-3333-444455556666",
@@ -114,7 +117,8 @@
       "token_kind": "collector",
       "usage": "unmeasured",
       "account": "unmeasured",
-      "limits": "unmeasured"
+      "limits": "unmeasured",
+      "background": null
     },
     {
       "thread": "9e5f0a1c-1111-2222-3333-444455556666",
@@ -143,7 +147,8 @@
       "token_kind": "collector",
       "usage": "unmeasured",
       "account": "unmeasured",
-      "limits": "unmeasured"
+      "limits": "unmeasured",
+      "background": null
     },
     {
       "thread": "7c1d9e3b-1111-2222-3333-444455556666",
@@ -172,7 +177,8 @@
       "token_kind": "collector",
       "usage": "unmeasured",
       "account": "unmeasured",
-      "limits": "unmeasured"
+      "limits": "unmeasured",
+      "background": null
     },
     {
       "thread": "0b8e2f4a-1111-2222-3333-444455556666",
@@ -206,7 +212,8 @@
       "token_kind": "collector",
       "usage": "unmeasured",
       "account": "unmeasured",
-      "limits": "unmeasured"
+      "limits": "unmeasured",
+      "background": null
     }
   ],
   "hosts": [

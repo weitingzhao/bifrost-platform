@@ -217,7 +217,10 @@ type Beat struct {
 	versionsDropped  bool
 	Checkouts        map[string]string `json:"checkouts,omitempty"`
 	checkoutsDropped bool
-	Reason           string `json:"reason,omitempty"`
+	// Background is what the session left running in the background
+	// (background.go): nil not reported, empty none.
+	Background backgroundTasks `json:"background"`
+	Reason     string          `json:"reason,omitempty"`
 	// Sidebar is the desktop thread id, when the client sends one. Empty for
 	// an old client. It is not listed.
 	Sidebar        string `json:"sidebar,omitempty"`
@@ -335,6 +338,9 @@ type Thread struct {
 	// Manifest is the hooks and skills this session last reported, with each
 	// name's first sighting; listed (manifest.go).
 	Manifest *Manifest `json:"manifest,omitempty"`
+	// Background is what the session last said runs in its background;
+	// listed, null for one that never said (background.go).
+	Background *Background `json:"background,omitempty"`
 	// OpenedTurn is set once this session has sent turn_start. It is not listed.
 	OpenedTurn bool `json:"opened_turn,omitempty"`
 	// OpenedTurnAt is the last actual turn_start, independent of later events.
@@ -557,6 +563,7 @@ func (st *State) apply(b Beat, at time.Time) bool {
 		// or shared (P-c2 pre-review M3).
 		t.Host = b.Host
 		t.Session, t.Epoch, t.FirstSeenAt, t.Compactions, t.ClientBind, t.MetaAt = session, epoch, at, 0, nil, at
+		t.Background = nil
 		// What the state holds of the key: every beat admitted before this
 		// one is in it, and none after (a sync write folds the buffer first).
 		if held := st.heldKey(k, b.Host, b.Vendor, session, epoch); held != nil {
@@ -570,6 +577,7 @@ func (st *State) apply(b Beat, at time.Time) bool {
 		t.MetaAt = at
 		shared = true
 	}
+	t.applyBackground(b, at)
 	if b.HostIDSource != "" {
 		t.HostIDSource = b.HostIDSource
 	}

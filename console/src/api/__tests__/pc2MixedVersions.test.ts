@@ -25,7 +25,8 @@ type Json = Record<string, unknown>
 const P_C1_KEYS = new Set<string>(['thread', 'vendor', 'host', 'work', 'title', 'event', 'tool', 'tool_timeout_s', 'reason', 'at', 'turn_started_at',
   'notified_at', 'notified_for', 'status', 'quiet_seconds', 'in_turn_seconds', 'threshold_seconds', ...AGENT_THREAD_SESSION_FIELDS,
   // usage, account and limits are on AgentThread and always listed (LANE-COMPUTE, 2026-12-04).
-  'usage', 'account', 'limits'])
+  // background too (8-4-cadence/I16, 2026-12-09).
+  'usage', 'account', 'limits', 'background'])
 const P_C1_EVENTS = ['turn_start', 'before_tool', 'after_tool', 'turn_end', 'waiting_owner', 'session_start', 'precompact']
 const P_C1_BINDING = new Set(['state', 'external_work_id', 'root', 'plan_node_id', 'work_state', 'history'])
 const P_C1_STATES = ['linked', 'unlinked', 'refused', 'unsupported', 'unknown']
