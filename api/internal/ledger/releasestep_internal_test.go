@@ -160,3 +160,38 @@ func TestReleaseStepNotReadOnSTGIsUnread(t *testing.T) {
 		t.Fatalf("step read: unread %v note %q", st.Unread, st.Evidence[0].Note)
 	}
 }
+
+// 2026-12-09: 0-foundation-decouple/I44's commits add one ownership table to
+// each payload repository; two plugins' PROD is never read, so the item read
+// unread and the whole project's percentages null (5-approvals/I56). Such a
+// commit is live on main; one that changes anything else is not, and the
+// platform's own table is not (negative controls).
+func TestOwnershipTableHasNoReleaseStep(t *testing.T) {
+	table := "config/domain-ownership.json"
+	for _, c := range []struct {
+		repo  string
+		files []string
+		cut   bool
+		want  string
+	}{
+		{"bifrost-platform-plugin", []string{table}, false, StepNone},
+		{"bifrost-trade-api", []string{table}, false, StepNone},
+		{"bifrost-trade-api", []string{table, "src/main.py"}, false, StepRelease},
+		{"bifrost-trade-api", []string{table}, true, StepRelease},
+		{"bifrost-platform", []string{table}, false, StepRelease},
+	} {
+		if step, ok := ReleaseStepOf(c.repo, c.files, c.cut); !ok || step != c.want {
+			t.Errorf("%s %v cut %v: %s %v, want %s", c.repo, c.files, c.cut, step, ok, c.want)
+		}
+	}
+	rt := Routes{Evidence: Evidence{ReleaseStep: func(_ context.Context, repo, sha string) (string, error) {
+		s, _ := ReleaseStepOf(repo, []string{table}, false)
+		return s, nil
+	}}}
+	st := rt.state(context.Background(), Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W-1"}}, []Commit{
+		{Repo: "bifrost-platform-plugin", SHA: "t1", At: time.Now().Add(-time.Hour), Work: []string{"W-1"}, Landed: true, ReachUnknown: true},
+	})
+	if st.Unread || len(st.Evidence) != 1 || st.Evidence[0].Note != noteNoRelease {
+		t.Fatalf("the table's commit: unread %v %+v", st.Unread, st.Evidence)
+	}
+}

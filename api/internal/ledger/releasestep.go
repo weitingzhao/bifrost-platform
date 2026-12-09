@@ -43,6 +43,15 @@ const (
 // them (task m_01M925T5JVCBCAGTX4G0ANM6FD).
 const governanceRepo = "bifrost-trade-infra"
 
+// tableRepos are the payload repositories whose config/domain-ownership.json
+// only the platform reads, at their main (the map's scan); nothing they
+// release carries it. bifrost-platform is not one: its own table is built
+// into its image.
+var tableRepos = []string{"bifrost-trade-core", "bifrost-trade-api", "bifrost-trade-worker", "bifrost-trade-frontend", "bifrost-research",
+	"bifrost-platform-plugin", "bifrost-platform-plugin-market-data", "bifrost-platform-plugin-flex-query"}
+
+const ownershipTable = "config/domain-ownership.json"
+
 // stgAutoSynced are the infra paths an Argo application deploys to STG on
 // its own from main and no PROD release carries: k8s/overlays/platform-stg/
 // (bifrost-platform-stg, automated sync). A commit only there takes effect
@@ -53,9 +62,13 @@ var stgAutoSynced = []string{"k8s/overlays/platform-stg/"}
 
 // ReleaseStepOf is a commit's release step from the paths it changes: StepNone
 // when every path of a governance repository's commit is a governance file or
-// under a path Argo syncs to STG on its own, StepRelease otherwise; ok false when its paths cannot settle it (none read,
+// under a path Argo syncs to STG on its own, or when a tableRepos commit
+// changes its ownership table alone; StepRelease otherwise; ok false when its paths cannot settle it (none read,
 // or the list may be cut short).
 func ReleaseStepOf(repo string, files []string, truncated bool) (step string, ok bool) {
+	if slices.Contains(tableRepos, repo) && !truncated && len(files) == 1 && files[0] == ownershipTable {
+		return StepNone, true
+	}
 	if repo != governanceRepo {
 		return StepRelease, true
 	}
@@ -187,7 +200,7 @@ func governanceFile(f string) bool {
 }
 
 // markReleaseStep returns the commits with NoRelease set on each landed,
-// not yet live commit of the governance repository that the item names and
+// not yet live commit of the governance repository or a tableRepos one that the item names and
 // no release carries: such a commit takes effect on main and counts as live
 // (2026-12-04, items of Skill and tech-debt commits read 0 of N on PROD for
 // ever; task m_01M927XWEMEEKM03Y15ZTPT4TM). unread holds the refs whose
@@ -208,7 +221,7 @@ func (rt Routes) markReleaseStep(ctx context.Context, e Entry, commits []Commit)
 	var out []Commit
 	unread := map[string]bool{}
 	for i, c := range commits {
-		if c.Repo != governanceRepo || !c.Landed || !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() || !names(e, c) {
+		if c.Repo != governanceRepo && !slices.Contains(tableRepos, c.Repo) || !c.Landed || !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() || !names(e, c) {
 			continue
 		}
 		step, err := rt.Evidence.ReleaseStep(ctx, c.Repo, c.SHA)
