@@ -428,12 +428,16 @@ func TestRuleGroupsAreComparedWithWhatPrometheusLoaded(t *testing.T) {
 	}
 	s.keepRules("infra", Tree{Commit: "c", Files: files, Read: func(p string) ([]byte, bool, error) { return []byte(src[p]), true, nil }})
 	c := s.ruleCheck(context.Background(), func(context.Context) ([]RuleGroup, bool) {
-		return []RuleGroup{{Name: "compute", Rules: []string{"a", "b"}}, {Name: "kubernetes-apps", Rules: []string{"x"}}}, true
+		return []RuleGroup{{Name: "compute", Rules: []string{"a", "b"}}, {Name: "by-hand", Rules: []string{"x"}},
+			{Name: "kubernetes-apps", File: "/etc/prometheus/rules/rulefiles-0/monitoring-kube-prometheus-stack-kubernetes-apps-3bd9.yaml"}}, true
 	})
-	if !c.Measured || c.Registered != 2 || c.Live != 2 {
+	if !c.Measured || c.Registered != 2 || c.Live != 3 {
 		t.Fatalf("%+v", c)
 	}
-	if len(c.NotRegistered) != 1 || c.NotRegistered[0] != "kubernetes-apps (1 rules)" || len(c.NotLive) != 1 || c.NotLive[0] != "gone (k8s/monitoring/gone.yaml)" {
+	if len(c.Expected) != 1 || c.Expected[0] != "kubernetes-apps" {
+		t.Errorf("the chart's own groups are no difference: %+v", c)
+	}
+	if len(c.NotRegistered) != 1 || c.NotRegistered[0] != "by-hand (1 rules)" || len(c.NotLive) != 1 || c.NotLive[0] != "gone (k8s/monitoring/gone.yaml)" {
 		t.Errorf("%+v", c)
 	}
 }
@@ -512,12 +516,12 @@ func TestEventTypesAreComparedWithWhatTheLedgerWrote(t *testing.T) {
 	if !c.Measured || len(c.NotRegistered) != 1 || c.NotRegistered[0] != "made.up.type (1 in 7 days)" {
 		t.Fatalf("%+v", c.NotRegistered)
 	}
-	for _, s := range c.NotLive {
+	for _, s := range c.Expected {
 		if s == "approval.card.created" {
 			t.Errorf("a written type listed as silent")
 		}
 	}
-	if len(c.NotLive) == 0 || c.Registered < 2 {
+	if len(c.Expected) == 0 || len(c.NotLive) != 0 || c.Registered < 2 {
 		t.Errorf("%+v", c)
 	}
 	if c := eventCheck(context.Background(), nil); c.Measured {

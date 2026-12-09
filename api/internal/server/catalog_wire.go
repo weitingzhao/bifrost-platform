@@ -20,6 +20,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
@@ -299,9 +300,33 @@ func (s *Server) catalogClusterTree(ctx context.Context) (catalog.Tree, error) {
 	if err != nil {
 		return catalog.Tree{}, err
 	}
+	// A node that is woken on demand and switched off now leaves its
+	// DaemonSets a replica short on purpose (m_01M9E31PV1).
+	var off []string
+	if nodes, err := kube.CoreV1().Nodes().List(ctx, metav1.ListOptions{LabelSelector: "bifrost.io/wol=enabled"}); err == nil {
+		for _, n := range nodes.Items {
+			for _, c := range n.Status.Conditions {
+				if c.Type == corev1.NodeReady && c.Status != corev1.ConditionTrue {
+					off = append(off, n.Name)
+				}
+			}
+		}
+	}
 	for _, o := range dss.Items {
 		add(o.Namespace, o.Name, "daemonset")
-		judge(o.Namespace, o.Name, int(o.Status.DesiredNumberScheduled), int(o.Status.NumberReady))
+		h := catalog.Health{Desired: int(o.Status.DesiredNumberScheduled), Ready: int(o.Status.NumberReady), Judged: true}
+		for _, node := range off {
+			if h.Ready >= h.Desired {
+				break
+			}
+			pods, err := kube.CoreV1().Pods(o.Namespace).List(ctx, metav1.ListOptions{
+				LabelSelector: metav1.FormatLabelSelector(o.Spec.Selector), FieldSelector: "spec.nodeName=" + node})
+			if err == nil && len(pods.Items) > 0 {
+				h.Desired--
+				h.Away++
+			}
+		}
+		health[o.Namespace+"/"+o.Name] = h
 	}
 	cjs, err := kube.BatchV1().CronJobs("").List(ctx, opts)
 	if err != nil {
@@ -756,7 +781,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			groups, ok := s.telemetry.RuleGroups(ctx)
 			out := make([]catalog.RuleGroup, 0, len(groups))
 			for _, g := range groups {
-				out = append(out, catalog.RuleGroup{Name: g.Name, Rules: g.Rules})
+				out = append(out, catalog.RuleGroup{Name: g.Name, File: g.File, Rules: g.Rules})
 			}
 			return out, ok
 		}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"reflect"
 	"sort"
@@ -37,6 +38,9 @@ type Health struct {
 	Desired int  `json:"desired"`
 	Ready   int  `json:"ready"`
 	Judged  bool `json:"judged"`
+	// Away are replicas left out of Desired: a DaemonSet's on an on-demand
+	// node that is switched off.
+	Away int `json:"away,omitempty"`
 }
 
 // RouteCount is the requests one route answered in the window and how many
@@ -461,6 +465,7 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 	owners, _ := s.lastOwners(ClusterRepo)
 	type tally struct {
 		judged, down, degraded, cron int
+		away                         int
 		short                        []string // "key ready/desired" of each down or degraded workload
 	}
 	t := map[string]*tally{}
@@ -483,6 +488,7 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 			continue // scaled to zero on purpose (the daemon under D10)
 		}
 		c.judged++
+		c.away += h.Away
 		switch {
 		case h.Ready == 0:
 			c.down++
@@ -511,6 +517,11 @@ func (s *Scanner) aliveLights(repo string, domains []contractDomain, in StatusIn
 			out[d.ID] = Light{Value: Bad, Why: fmt.Sprintf("none of its %d workloads has a ready replica", c.judged) + shortNames(c.short)}
 		default:
 			out[d.ID] = Light{Value: Problem, Why: fmt.Sprintf("%d workloads: %d with no ready replica, %d short of replicas", c.judged, c.down, c.degraded) + shortNames(c.short)}
+		}
+		if c != nil && c.away > 0 {
+			l := out[d.ID]
+			l.Why += fmt.Sprintf("; %d replicas on on-demand nodes that are off are not counted", c.away)
+			out[d.ID] = l
 		}
 	}
 	return out
@@ -617,8 +628,10 @@ func interfaceLights(ctx context.Context, domains []contractDomain, in StatusInp
 		}
 		var total, errs float64
 		var why string
+		var worst string // the route with the most 5xx
+		var most, worstShare float64
 		for i, w := range windows {
-			total, errs = 0, 0
+			total, errs, worst, most, worstShare = 0, 0, "", 0, 0
 			seen := map[string]bool{}
 			for _, r := range d.Contracts.RequestResponse {
 				if seen[r.Path] {
@@ -627,8 +640,19 @@ func interfaceLights(ctx context.Context, domains []contractDomain, in StatusInp
 				seen[r.Path] = true
 				total += counts[i][r.Path].Total
 				errs += counts[i][r.Path].Errors
+				n := counts[i][r.Path]
+				if n.Errors > most {
+					worst, most = r.Path, n.Errors
+				}
+				// one route failing under a busy domain's total
+				if n.Total >= MinRequests {
+					worstShare = math.Max(worstShare, n.Errors/n.Total)
+				}
 			}
 			why = fmt.Sprintf("%.0f requests in %.0fh to its %d routes, %.0f 5xx", total, w.Hours(), len(seen), errs)
+			if worst != "" {
+				why += fmt.Sprintf(" (most: %s, %.0f of %.0f)", worst, most, counts[i][worst].Total)
+			}
 			if total >= MinRequests {
 				break
 			}
@@ -638,7 +662,7 @@ func interfaceLights(ctx context.Context, domains []contractDomain, in StatusInp
 			out[d.ID] = Light{Value: Unknown, Why: "too few samples: " + why}
 		case errs/total >= 0.5:
 			out[d.ID] = Light{Value: Bad, Why: why}
-		case errs/total >= 0.05:
+		case errs/total >= 0.05 || worstShare >= 0.05:
 			out[d.ID] = Light{Value: Problem, Why: why}
 		default:
 			out[d.ID] = Light{Value: Good, Why: why}

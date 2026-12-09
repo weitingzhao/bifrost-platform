@@ -38,6 +38,9 @@ type ClassCheck struct {
 	NotLive       []string `json:"not_live"`
 	// Problems are rows the registry holds that break its own rules.
 	Problems []string `json:"problems,omitempty"`
+	// Expected are differences that are no difference: a chart's own rule
+	// groups, an event type silent in the window. Note says which.
+	Expected []string `json:"expected,omitempty"`
 	// Naming are the sitting seats that break the map line's naming rule
 	// (class seat only, each prefixed "naming:"; charter 0-2-catalog section 7): measured, not
 	// problems of the registry.
@@ -471,12 +474,18 @@ func (s *Scanner) keepRules(repo string, t Tree) {
 // RuleGroup is one rule group Prometheus has loaded.
 type RuleGroup struct {
 	Name  string
+	File  string
 	Rules []string
 }
 
+// chartRules is in the file name of every rule group the monitoring chart
+// brings along: the operator names a file <namespace>-<PrometheusRule>-<uid>.
+const chartRules = "/monitoring-kube-prometheus-stack-"
+
 // ruleCheck compares the manifests' rule groups with the groups Prometheus
 // has loaded: groups loaded but declared by no manifest here (a chart's
-// defaults, a rule applied by hand), groups declared but not loaded.
+// defaults, which are expected, or a rule applied by hand), groups declared
+// but not loaded.
 func (s *Scanner) ruleCheck(ctx context.Context, loaded func(context.Context) ([]RuleGroup, bool)) ClassCheck {
 	c := ClassCheck{Class: "prometheus-rule", NotRegistered: []string{}, NotLive: []string{}}
 	raw, err := s.kept().Read(keptRules)
@@ -501,7 +510,12 @@ func (s *Scanner) ruleCheck(ctx context.Context, loaded func(context.Context) ([
 	live := map[string]bool{}
 	for _, g := range groups {
 		live[g.Name] = true
-		if _, declared := k.Groups[g.Name]; !declared {
+		if _, declared := k.Groups[g.Name]; declared {
+			continue
+		}
+		if strings.Contains(g.File, chartRules) {
+			c.Expected = append(c.Expected, g.Name)
+		} else {
 			c.NotRegistered = append(c.NotRegistered, g.Name+" ("+strconv.Itoa(len(g.Rules))+" rules)")
 		}
 	}
@@ -512,7 +526,11 @@ func (s *Scanner) ruleCheck(ctx context.Context, loaded func(context.Context) ([
 	}
 	sort.Strings(c.NotRegistered)
 	sort.Strings(c.NotLive)
+	sort.Strings(c.Expected)
 	c.Measured, c.Registered, c.Live = true, len(k.Groups), len(live)
+	if n := len(c.Expected); n > 0 {
+		c.Note = fmt.Sprintf("expected: %d groups the monitoring chart brings, declared by no manifest here", n)
+	}
 	return c
 }
 
@@ -631,7 +649,7 @@ func nonEmpty(v ...string) []string {
 // topics and the ledger's own types, as this binary carries them) with the
 // types the ledger holds events of in the last seven days: types written
 // that the register lacks, and declared types with no event in the window
-// (silent, which may be rare rather than dead: shown, not judged).
+// (silent, which may be rare rather than dead: expected, not a difference).
 func eventCheck(ctx context.Context, seen func(context.Context) (map[string]int, bool)) ClassCheck {
 	c := ClassCheck{Class: "event", NotRegistered: []string{}, NotLive: []string{}}
 	declared := map[string]bool{}
@@ -666,13 +684,14 @@ func eventCheck(ctx context.Context, seen func(context.Context) (map[string]int,
 	}
 	for typ := range declared {
 		if counts[typ] == 0 {
-			c.NotLive = append(c.NotLive, typ)
+			c.Expected = append(c.Expected, typ)
 		}
 	}
 	sort.Strings(c.NotRegistered)
 	sort.Strings(c.NotLive)
+	sort.Strings(c.Expected)
 	c.Measured, c.Registered, c.Live = true, len(declared), len(counts)
-	c.Note = "live: types with an event in the ledger in the last 7 days; registered, not live means silent in that window"
+	c.Note = "live: types with an event in the ledger in the last 7 days; expected: registered types silent in that window"
 	return c
 }
 

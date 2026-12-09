@@ -52,6 +52,32 @@ func byID(st Status) map[string]DomainStatus {
 	return out
 }
 
+// m_01M9E31PV1: a route failing under a busy domain's total, and a node
+// switched off on purpose.
+func TestLightsNameTheFailingRouteAndLeaveOutAnOffNode(t *testing.T) {
+	s := statusScanner(t, time.Date(2026, 12, 9, 19, 0, 0, 0, time.UTC))
+	read := func(plan, tenant RouteCount) map[string]DomainStatus {
+		return byID(s.ComputeStatus(context.Background(), StatusInputs{
+			Health: func() map[string]Health {
+				return map[string]Health{"ns-tenant/agent": {Desired: 7, Ready: 7, Away: 1, Judged: true}}
+			},
+			Requests: func(context.Context, []string, time.Duration) (map[string]RouteCount, error) {
+				return map[string]RouteCount{"/api/v1/p": plan, "/api/v1/t": tenant}, nil
+			},
+		}))
+	}
+	d := read(RouteCount{Total: 1000, Errors: 19}, RouteCount{Total: 100, Errors: 5})
+	if l := d["plan"].Interfaces; l.Value != Good || !strings.Contains(l.Why, "(most: /api/v1/p, 19 of 1000)") {
+		t.Errorf("%+v", l)
+	}
+	if l := d["tenant"].Interfaces; l.Value != Problem {
+		t.Errorf("%+v", l)
+	}
+	if l := d["tenant"].Alive; l.Value != Good || !strings.Contains(l.Why, "1 replicas on on-demand nodes") {
+		t.Errorf("%+v", l)
+	}
+}
+
 func TestTheFourLightsAreMeasuredOrUnknown(t *testing.T) {
 	now := time.Date(2026, 11, 20, 17, 0, 0, 0, time.UTC)
 	s := statusScanner(t, now)
