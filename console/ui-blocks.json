@@ -160,7 +160,8 @@
         "sdk-rules",
         "agent-runners",
         "bus-problems",
-        "memory-store"
+        "memory-store",
+        "pg-backups"
       ]
     },
     {
@@ -4124,6 +4125,41 @@
         "chart": "none",
         "size": "s"
       }
+    },
+    {
+      "id": "pg-backups",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Postgres backups",
+      "tab": "PG backups",
+      "answers": "Did the Postgres backups run, and how old is the newest",
+      "ask": [
+        "备份跑了没有",
+        "最新的备份多久以前"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=pg-backups",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "reads": [
+        "/api/v1/cluster/postgres/backup-status"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "the newest completed CNPG backup's age (age_hours of GET /api/v1/cluster/postgres/backup-status); none when no backup completed",
+        "say": "whether it ran within the limit (signal), the age, the limit and how many Backup CRs",
+        "state": "clear when fresh and signal ok; watch when stale, degraded or no completed backup; unmeasured when the source is not read or the platform could not list the Backups (error)",
+        "exceptions": "no completed backup or the newest past the limit; WAL archiving down; each stuck Backup; at most 3",
+        "reads": [
+          "/api/v1/cluster/postgres/backup-status"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     }
   ],
   "presets": [
@@ -4365,7 +4401,8 @@
         "foundation-walls",
         "line-capabilities",
         "plan-conclusion",
-        "plan-needs-you"
+        "plan-needs-you",
+        "pg-backups"
       ]
     }
   ]
