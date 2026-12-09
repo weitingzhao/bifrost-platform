@@ -57,7 +57,8 @@ v2.0 按两个冷启动试点改（12-09，sdk-widget-shell/I17：一块读 eval
 # evaluation 读数
 python3 scripts/ui-blocks/new_block.py --id <id> --line <你的席位> --owner <领域> \
   --name "<Name>" [--tab "<短名>"] --answers "<一句英文：回答什么>" --ask "<人会怎么问>" \
-  --readings <读数>,<读数> --preset <summary> | --no-summary "<为什么哪页都不放>" [--said] [--dry-run]
+  --readings <读数>,<读数> --preset <summary> | --no-summary "<为什么哪页都不放>" \
+  [--goal "<一句英文：这块要做到什么>" | --counted-in <块>] [--said] [--dry-run]
 
 # 路由回一个列表（每行一条）
 ... --source /api/v1/<路由> --engine <group>.<name>
@@ -70,6 +71,7 @@ python3 scripts/ui-blocks/new_block.py --id <id> --line <你的席位> --owner <
 - `--product` 默认 `brief`；只有你的线在 `products[]` 里有自己的产品，才填它。
 - `--name` 长于 14 个字符就要给 `--tab`（tab 上的短名，规范 5e），不给就拒绝。
 - `--preset` 和 `--no-summary` 必须给一个：块要么在一个 summary 里，要么写明为什么哪页都不放（规范 S8）。都不给就拒绝。
+- 放进的 summary 有目标（现在是 `sdk`、`map`），这块也要写自己的 `--goal`：一句能判断对错的话，写法见规范 5q。和别的块数的是同一批东西，改写 `--counted-in <那块>`。两样都不给就拒绝。写了目标，卡上要有 `gauge`，没有就算没量到。
 - 提问是别人原话问过的加 `--said`。`--ask` 可以重复；问法不是从 owner_said 抄的，就是 `guessed`（任务信里转述的话也算 guessed）。
 
 它一次写四个文件，不改任何框架文件：

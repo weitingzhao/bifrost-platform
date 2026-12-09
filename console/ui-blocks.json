@@ -209,6 +209,8 @@
         "map-domains",
         "map-agent-services",
         "map-checks",
+        "map-whole",
+        "map-division",
         "map-inventory",
         "owed-conclusion",
         "owed-list",

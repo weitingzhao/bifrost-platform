@@ -5,7 +5,8 @@ and the evaluation readings it reads; what the block says and how it lays them o
 
   python3 scripts/ui-blocks/new_block.py --id <product>-<thing> --line <seat> --owner <domain> \\
       --name "<Name>" [--tab "<≤14 chars>"] --answers "<one sentence>" --ask "<a question people ask>" \\
-      --readings <reading>,<reading> --preset <summary> | --no-summary "<why>" [--said] [--dry-run]
+      --readings <reading>,<reading> --preset <summary> | --no-summary "<why>" \\
+      [--goal "<what it is to reach>" | --counted-in <block>] [--said] [--dry-run]
 
 It writes, in the platform checkout it sits in:
   console/ui-blocks.json                          the entry, families S and XL, ask_source guessed, its reads and summary
@@ -29,7 +30,8 @@ that stays unmeasured until the line picks the field that answers).
 
 It refuses, writing nothing, when the id is taken, not kebab-case, or the product, preset, domain or a reading name is
 not what the registry and the readout know, the name is longer than a tab holds (14) and no --tab is given, or neither
---preset nor --no-summary says where the block is read.
+--preset nor --no-summary says where the block is read, or its summary opens with a goal (BRIEF-SPEC 5q) and neither
+--goal says what the block is to reach nor --counted-in names the block there whose count its own is part of.
 Exit 0 written (or would be, --dry-run), 2 refused.
 """
 from __future__ import annotations
@@ -129,6 +131,8 @@ def entry(a: argparse.Namespace, readings: list[str]) -> dict:
             'reads': reads,
             'chart': 'none',
             'size': 's',
+            **({'goal': a.goal.strip()} if (a.goal or '').strip() else {}),
+            **({'counted_in': a.counted_in.strip()} if (a.counted_in or '').strip() else {}),
         },
     }
 
@@ -530,6 +534,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--product', default='brief')
     p.add_argument('--preset', help='the summary page (preset id) that shows the block')
     p.add_argument('--no-summary', dest='no_summary', help='in place of --preset: why no summary shows it, one sentence')
+    p.add_argument('--goal', help='what the block is to reach, one English sentence a person can judge ("Every event is on a widget"); needed when its summary has a goal')
+    p.add_argument('--counted-in', dest='counted_in', help='in place of --goal: the block whose count this one\'s is part of (another cut of the same places)')
     p.add_argument('--said', action='store_true', help='the --ask is how someone asked it, in their own words (else it reads as guessed)')
     p.add_argument('--made', default='', help='the date in the test\'s origin line (YYYY-MM-DD); default today')
     p.add_argument('--dry-run', action='store_true')
@@ -560,6 +566,14 @@ def main(argv: list[str] | None = None) -> int:
                        + '), or --no-summary "<why no summary shows it>"')
     if a.preset and a.no_summary:
         refused.append('summary: --preset or --no-summary, not both')
+    page = next((x for x in reg.get('presets', []) if x['id'] == a.preset), None)
+    goal, counted_in = (a.goal or '').strip(), (a.counted_in or '').strip()
+    if page and page.get('goal') and not goal and not counted_in:
+        refused.append(f'goal: the summary {a.preset} opens with its goal, and counts each block by its own: give --goal "<what this block is to reach>", or --counted-in <block> when another block there counts the same places')
+    if goal and counted_in:
+        refused.append('goal: --goal or --counted-in, not both')
+    if counted_in and counted_in not in {b['id'] for b in reg['blocks']}:
+        refused.append(f'counted-in {counted_in}: not in the registry')
     own = root / 'config' / 'domain-ownership.json'
     if own.exists() and a.owner not in domains(json.loads(own.read_text())):
         refused.append(f'owner {a.owner}: not a domain of config/domain-ownership.json')
@@ -625,6 +639,8 @@ def main(argv: list[str] | None = None) -> int:
         if not a.dry_run:
             path.write_text(text)
     if not a.dry_run:
+        if goal:
+            print('goal: the card needs its gauge, { good, of, what }, from the read; until it has one its summary counts it not measured')
         if a.source:
             print(f'the page reads it through the engine ({a.engine.replace(".", " · ", 1)})')
             print('first: put a real answer of ' + a.source + ' into the test (its MCP tool, or the route): the made-up one passes whatever the parse does')
