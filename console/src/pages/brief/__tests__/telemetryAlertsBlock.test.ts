@@ -100,7 +100,7 @@ const withSeverity = (a: Alert, severity: string, state = 'firing'): Alert => ({
 describe('telemetry-alerts', () => {
   it('counts what is firing, by severity, names the standby node, and is watch while a warning fires', () => {
     const b = telemetryAlertsBlock('telemetry-alerts', spec, sources(ANSWER), now)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '4', unit: 'firing', tone: 'idle' }, say: '0 critical, 2 warning, 2 info or none; 1 pending; gpu-server on standby, its alerts included' })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '4', unit: 'firing', tone: 'idle' }, say: '0 critical, 2 warning, 2 info or none; 1 pending; gpu-server on standby' })
     expect(b.card?.exceptions.map(e => e.text)).toEqual(['BifrostIBGatewaySecondaryDisconnected · secondary', 'BifrostPluginDegraded · ib-gateway'])
     expect(b.card?.exceptions[0]).toMatchObject({ key: 'idle', aside: 'warning · 7d 19h' })
   })
@@ -131,6 +131,17 @@ describe('telemetry-alerts', () => {
     const b = telemetryAlertsBlock('telemetry-alerts', spec, sources({ ...ANSWER, alerts: ANSWER.alerts.slice(2) }), now)
     expect(b.card).toMatchObject({ state: 'clear', main: { value: '2', tone: 'done' }, exceptions: [] })
     expect(b.rows).toHaveLength(3)
+  })
+
+  // Origin: 0-foundation-decouple/I73 (2026-12-09): alerts a node off on purpose explains read as firing.
+  it('an inhibited alert is listed last and counted apart; inhibition not read counts all and says so', () => {
+    const held = { ...ANSWER.alerts[1]!, inhibited: true }
+    const b = telemetryAlertsBlock('telemetry-alerts', spec, sources({ ...ANSWER, alerts: [held, ...ANSWER.alerts.slice(2)] }), now)
+    expect(b.card).toMatchObject({ state: 'clear', main: { value: '2' }, say: '0 critical, 0 warning, 2 info or none; 1 pending; 1 inhibited; gpu-server on standby', exceptions: [] })
+    expect(b.rows.at(-1)!.map(c => c.text).slice(0, 3)).toEqual(['BifrostPluginDegraded', 'ib-gateway', 'inhibited'])
+    const c = telemetryAlertsBlock('telemetry-alerts', spec, sources({ ...ANSWER, inhibition_error: 'alertmanager HTTP 502' }), now)
+    expect(c.card).toMatchObject({ main: { value: '4' } })
+    expect(c.card?.say).toContain('inhibition not read, so all are counted')
   })
 
   it('no alert at all says so, and is clear', () => {

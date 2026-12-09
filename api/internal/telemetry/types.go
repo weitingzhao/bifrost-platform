@@ -43,12 +43,17 @@ type AlertEntry struct {
 	State       string            `json:"state"`
 	ActiveAt    string            `json:"active_at,omitempty"`
 	Value       string            `json:"value,omitempty"`
+	// Inhibited: Alertmanager holds it back while another alert fires (a
+	// node off on purpose explains it). A silence is not this.
+	Inhibited bool `json:"inhibited,omitempty"`
 }
 
 type AlertsResponse struct {
 	PrometheusURL string       `json:"prometheus_url,omitempty"`
 	Alerts        []AlertEntry `json:"alerts"`
-	GeneratedAt   time.Time    `json:"generated_at"`
+	// InhibitionError says why no alert could be marked Inhibited.
+	InhibitionError string    `json:"inhibition_error,omitempty"`
+	GeneratedAt     time.Time `json:"generated_at"`
 }
 
 type TargetEntry struct {

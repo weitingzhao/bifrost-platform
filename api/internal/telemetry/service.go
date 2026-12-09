@@ -197,11 +197,11 @@ func (s *Service) Alerts(ctx context.Context) (AlertsResponse, error) {
 	if err != nil {
 		return AlertsResponse{}, err
 	}
-	return AlertsResponse{
-		PrometheusURL: promURL,
-		Alerts:        alerts,
-		GeneratedAt:   time.Now().UTC(),
-	}, nil
+	out := AlertsResponse{PrometheusURL: promURL, Alerts: alerts, GeneratedAt: time.Now().UTC()}
+	if err := markInhibited(ctx, s.alertmanagerURL(), out.Alerts); err != nil {
+		out.InhibitionError = err.Error()
+	}
+	return out, nil
 }
 
 func (s *Service) Targets(ctx context.Context, state string) (TargetsResponse, error) {

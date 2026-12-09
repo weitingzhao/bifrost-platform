@@ -5125,8 +5125,8 @@
       ],
       "own_card": true,
       "summary": {
-        "main": "how many alerts Prometheus says are firing right now (the alerts of GET /api/v1/telemetry/alerts whose state is firing)",
-        "say": "how many are critical, warning, info or none by the rule's own severity, how many are pending, and which node is on standby",
+        "main": "how many alerts are firing right now (the alerts of GET /api/v1/telemetry/alerts whose state is firing and that Alertmanager does not inhibit)",
+        "say": "how many are critical, warning, info or none by the rule's own severity, how many are pending or inhibited, and which node is on standby",
         "state": "watch while an alert with severity critical or warning is firing; clear when only info, none or pending are left, or nothing; unmeasured when the source is not read or answers an error",
         "exceptions": "the firing alerts at critical, then warning, with what they are about and how long each has been active; at most 3",
         "reads": [

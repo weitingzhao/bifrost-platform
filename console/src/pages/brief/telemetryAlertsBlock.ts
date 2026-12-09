@@ -9,8 +9,9 @@
  * and orders them (critical, then warning, then the rest, firing before pending), it works nothing out.
  *
  * "info" and "none" are not for a person to act on (an elastic-standby marker, a watchdog): they are listed but do not
- * make the card watch. Prometheus does not know what Alertmanager silences, so while a node is on standby its alerts are
- * still counted here; the card names the standby node rather than guessing which alerts it explains. A failed read, or an answer with `error`, is unmeasured, never 0 firing (LAW-8).
+ * make the card watch. An alert the platform marks inhibited (Alertmanager holds it back while a node is off on purpose)
+ * is listed as inhibited, counted apart, and does not make it watch; when the platform could not ask Alertmanager
+ * (inhibition_error) every alert counts and the card says so. A failed read, or an answer with `error`, is unmeasured, never 0 firing (LAW-8).
  * Made by scripts/ui-blocks/new_block.py --shape object, then filled in by hand.
  */
 
@@ -32,8 +33,9 @@ export type PromAlert = {
   state: string
   active_at?: string
   value?: string
+  inhibited?: boolean
 }
-export type TelemetryAlertsAnswer = { alerts: PromAlert[]; generated_at?: string }
+export type TelemetryAlertsAnswer = { alerts: PromAlert[]; generated_at?: string; inhibition_error?: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
 
@@ -60,12 +62,13 @@ const HREF = '#brief?b=telemetry-alerts'
 const SOURCE = '/api/v1/telemetry/alerts (engine infra · telemetry.alerts)'
 
 const sev = (a: PromAlert): string => a.labels.severity ?? 'none'
+const isFiring = (a: PromAlert): boolean => a.state === 'firing' && !a.inhibited
 /** Firing at critical or warning; info and none are listed only (a standby marker, a watchdog). */
-const serious = (a: PromAlert): boolean => a.state === 'firing' && sev(a) !== 'info' && sev(a) !== 'none'
+const serious = (a: PromAlert): boolean => isFiring(a) && sev(a) !== 'info' && sev(a) !== 'none'
 const RANK: Record<string, number> = { critical: 0, warning: 1, info: 2, none: 3 }
-/** Order: firing first (critical, then warning), then the rest, then pending; ties by name. */
+/** Order: firing first (critical, then warning), then the rest, then pending, then inhibited; ties by name. */
 const order = (a: PromAlert, b: PromAlert): number =>
-  (a.state === 'firing' ? 0 : 1) - (b.state === 'firing' ? 0 : 1)
+  (isFiring(a) ? 0 : a.inhibited ? 2 : 1) - (isFiring(b) ? 0 : b.inhibited ? 2 : 1)
   || (RANK[sev(a)] ?? 4) - (RANK[sev(b)] ?? 4)
   || (a.labels.alertname ?? '').localeCompare(b.labels.alertname ?? '')
 
@@ -91,7 +94,7 @@ function table(id: TelemetryAlertsId, src: BriefSources, now: number): Block {
   const rows: Cell[][] = [...r.data.alerts].sort(order).map(a => [
     { text: a.labels.alertname ?? '–' },
     whereText(a) ? { text: whereText(a) } : muted('–'),
-    { text: a.state, ...(a.state === 'firing' ? { tone: 'down' as const } : {}) },
+    a.inhibited ? muted('inhibited') : { text: a.state, ...(isFiring(a) ? { tone: 'down' as const } : {}) },
     serious(a) ? { text: sev(a), tone: 'down' as const } : muted(sev(a)),
     { text: sinceText(a, now) },
     whatText(a) ? { text: clip(whatText(a), 140) } : muted('–'),
@@ -119,15 +122,16 @@ function card(id: TelemetryAlertsId, src: BriefSources, now: number): CardSummar
     return { ...base, main: { value: '–', unit: '' }, say: `${READ_MISS_TEXT[failKind(r.reason)]}: ${text}`, state: 'unmeasured', exceptions: [] }
   }
   const alerts = r.data.alerts
-  const firing = alerts.filter(a => a.state === 'firing')
-  const pending = alerts.length - firing.length
+  const firing = alerts.filter(isFiring)
+  const inhibited = alerts.filter(a => a.inhibited).length
+  const pending = alerts.length - firing.length - inhibited
   const bad = alerts.filter(serious)
   const crit = bad.filter(a => sev(a) === 'critical').length
   const standby = standbyNodes(alerts)
   const exceptions = exceptionsOf(alerts, now)
   const say = alerts.length === 0
     ? 'no alert is firing or pending'
-    : `${crit} critical, ${bad.length - crit} warning, ${firing.length - bad.length} info or none; ${pending} pending${standby.length ? `; ${standby.join(', ')} on standby, its alerts included` : ''}`
+    : `${crit} critical, ${bad.length - crit} warning, ${firing.length - bad.length} info or none; ${pending} pending${inhibited ? `; ${inhibited} inhibited` : ''}${standby.length ? `; ${standby.join(', ')} on standby` : ''}${r.data.inhibition_error ? '; inhibition not read, so all are counted' : ''}`
   return {
     ...base, at: r.data.generated_at || base.at,
     main: { value: String(firing.length), unit: 'firing', tone: bad.length === 0 ? 'done' : crit > 0 ? 'you' : 'idle' },
