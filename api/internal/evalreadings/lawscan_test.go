@@ -1,13 +1,11 @@
 package evalreadings
 
 import (
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 )
 
 // Origin: 2026-12-01, the four law scanners (infra scripts/laws/) ran by hand
@@ -195,15 +193,5 @@ func TestLawScanOfLabel(t *testing.T) {
 	}
 	if _, ok := by["law_scan_ui_api_direct"].Labels["of"]; ok {
 		t.Fatalf("a repository without of leaves the label out: %+v", by["law_scan_ui_api_direct"].Labels)
-	}
-}
-
-// Every scan the readout reads is one the platform accepts: ui_block_standard was read here but refused at the door
-// (400, laws-checkup 12-09), so its reading stayed unmeasured with nothing in the logs but the job's line.
-func TestEveryScanReadIsAcceptedOnPost(t *testing.T) {
-	for _, scan := range lawScans {
-		if !slices.Contains(checkup.LawScans, scan) {
-			t.Errorf("law_scan_%s is read, but POST /api/v1/readings/law-scan refuses scan %q (checkup.LawScans)", scan, scan)
-		}
 	}
 }

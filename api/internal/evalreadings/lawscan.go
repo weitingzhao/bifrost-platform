@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 )
 
 // LawScanDefinitionVersion is the version of the law_scan_<scan> readings.
@@ -25,7 +26,9 @@ const LawScanDefinitionVersion = "3"
 // block of a lower data layer, blocks with no layer, and blocks drawn after
 // a block of a lower layer in a product's order. ui_hardcoded_ids counts code
 // lines naming a roster seat or ledger entry id in a string literal.
-var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids", "ui_block_lacks", "ui_block_asks_guessed", "ui_block_standard", "ui_widgets_outside", "ui_trade_widgets", "ui_routes_no_block", "ui_events_unseen", "ui_readings_no_block", "ui_routes_no_tool", "ui_blocks_no_summary", "ui_skills_dangling", "ui_ledger_counts"}
+// The scans read here are the ones POST /api/v1/readings/law-scan accepts: one list (checkup.LawScans), so a scan
+// can never be read here and refused at the door (ui_block_standard was, 400, laws-checkup 12-09).
+var lawScans = checkup.LawScans
 
 // lawFlowScans count hits on the commits that entered main in a span (git
 // log --since/--until); the others count what main's head holds.
