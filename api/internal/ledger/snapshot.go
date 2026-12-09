@@ -173,9 +173,11 @@ func (rt Routes) Snapshot(ctx context.Context) (Snapshot, error) {
 			return c, err
 		}
 	}
-	if rt.Evidence.Reach != nil {
-		st := rt.Evidence.Reach.Export(ctx)
-		s.Reach = &st
+	if f := rt.Evidence.Reach; f != nil {
+		if g := f(); g != nil {
+			st := g.Export(ctx)
+			s.Reach = &st
+		}
 	}
 	ctx = context.WithValue(ctx, readingDeadlineKey{}, time.Now().Add(readingWait))
 	ctx = withPageMemo(context.WithValue(ctx, commitsUnreadKey{}, new(string)))

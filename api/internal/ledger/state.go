@@ -100,7 +100,7 @@ type Evidence struct {
 	// optional; a snapshot keeps them so another build applies its own reach
 	// to the same reads (snapshot.go).
 	Raw   func(ctx context.Context) ([]Commit, []ManifestApply, error)
-	Reach *GitopsReach
+	Reach func() *GitopsReach
 }
 
 // RequestState is an approval card's or a question's state as an item's

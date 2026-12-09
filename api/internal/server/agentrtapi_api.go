@@ -226,6 +226,18 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			}
 			return a.LedgerEvidence.Commits(ctx)
 		},
+		Raw: func(ctx context.Context) ([]ownerassembly.LedgerCommit, []ownerassembly.LedgerManifestApply, error) {
+			if a == nil || a.LedgerEvidence.Raw == nil {
+				return nil, nil, errors.New("the agent runtime is not wired")
+			}
+			return a.LedgerEvidence.Raw(ctx)
+		},
+		Reach: func() *ownerassembly.LedgerGitopsReach {
+			if a == nil || a.LedgerEvidence.Reach == nil {
+				return nil
+			}
+			return a.LedgerEvidence.Reach()
+		},
 		Audit: func(ctx context.Context, item string) (ownerassembly.LedgerVerdict, bool, error) {
 			if a == nil || a.LedgerEvidence.Audit == nil {
 				return ownerassembly.LedgerVerdict{}, false, nil

@@ -404,3 +404,21 @@ func TestGitopsReachAppliedManifestsByPath(t *testing.T) {
 		t.Fatalf("one applied-path list asked for, the commit unread: %+v %+v", want, fresh[0])
 	}
 }
+
+// 2026-12-09: market-data's k8s/base was applied at its own commit c6be3fb1;
+// infra's list at that commit was never read, so 1698 infra commits read
+// unread and the ledger's percentages were null for hours (5-approvals/I56).
+// An apply of another repository asks no list; one whose commit the lineage
+// does not have, or has in infra, still does.
+func TestGitopsReachLeavesOutAnotherRepositorysApply(t *testing.T) {
+	commits := []Commit{
+		{Repo: "bifrost-platform-plugin-market-data", SHA: "c6be3fb190472a0e", Landed: true},
+		{Repo: reachInfraRepo, SHA: "aaaa1111ffff", Landed: true},
+		{Repo: "bifrost-platform", SHA: "aaaa1111eeee", Landed: true},
+	}
+	applies := []ManifestApply{{Path: "k8s/base", Rev: "c6be3fb1"}, {Path: "k8s/x", Rev: "aaaa1111"}, {Path: "k8s/y", Rev: "bbbb2222"}}
+	got := infraApplies(commits, applies)
+	if len(got) != 2 || got[0].Path != "k8s/x" || got[1].Path != "k8s/y" {
+		t.Fatalf("infra's applies: %+v", got)
+	}
+}

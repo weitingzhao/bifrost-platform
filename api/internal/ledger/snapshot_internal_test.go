@@ -60,7 +60,7 @@ func TestASnapshotReplaysToWhatWasServed(t *testing.T) {
 		Raw: func(context.Context) ([]Commit, []ManifestApply, error) {
 			return append([]Commit(nil), raw...), nil, nil
 		},
-		Reach: reach,
+		Reach: func() *GitopsReach { return reach },
 		ReleaseStep: func(_ context.Context, repo, sha string) (string, error) {
 			return StepRelease, nil
 		},

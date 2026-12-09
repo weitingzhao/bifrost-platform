@@ -523,6 +523,37 @@ func applyManifestApplies(commits []Commit, f reachFacts) (want []reachRead) {
 	return want
 }
 
+// infraApplies is the applies planned at a commit of the infra repository:
+// an apply record names its commit and not the repository, and a plugin's
+// manifests are applied from its own. One whose commit the lineage has in
+// another repository and not in infra is left out: infra's list at that
+// commit can never be read, which kept every infra commit no path settles
+// unread (事故 2026-12-09, market-data c6be3fb1 applied under k8s/base).
+func infraApplies(commits []Commit, applies []ManifestApply) []ManifestApply {
+	elsewhere := map[string]bool{} // rev -> true in another repository, false in infra
+	for _, a := range applies {
+		if _, seen := elsewhere[a.Rev]; seen || a.Rev == "" {
+			continue
+		}
+		for _, c := range commits {
+			if !strings.HasPrefix(c.SHA, a.Rev) && !strings.HasPrefix(mainSHA(c), a.Rev) {
+				continue
+			}
+			elsewhere[a.Rev] = c.Repo != reachInfraRepo
+			if c.Repo == reachInfraRepo {
+				break
+			}
+		}
+	}
+	var out []ManifestApply
+	for _, a := range applies {
+		if !elsewhere[a.Rev] {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 // prodRuns answers rule 3 from the cache (callers hold g.mu); nil when the
 // reach has no running reader.
 func (g *GitopsReach) prodRuns() func(repo string) (ProdRunning, bool) {
@@ -573,6 +604,7 @@ func (g *GitopsReach) ApplyWith(ctx context.Context, commits []Commit, applies [
 	if g == nil || g.apps == nil {
 		return
 	}
+	applies = infraApplies(commits, applies)
 	actx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	apps := g.apps(actx)
 	cancel()

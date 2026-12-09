@@ -455,7 +455,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	}
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		Raw:   raw,
-		Reach: reach,
+		Reach: func() *ownerassembly.LedgerGitopsReach { return reach },
 		Commits: func(ctx context.Context) ([]ownerassembly.LedgerCommit, error) {
 			out, applies, err := raw(ctx)
 			if err != nil {
