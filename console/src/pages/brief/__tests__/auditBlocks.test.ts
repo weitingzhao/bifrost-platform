@@ -68,6 +68,9 @@ describe('audit page: Verified', () => {
     // Past due only: the partly row is not an overdue check.
     expect(card('#brief?preset=verify', 'audit-overdue', { ledgerLines: l as never }).main.value).toBe('0')
   })
+  it('links its Interface line to the audit line\'s column', () => {
+    expect(card('#brief?preset=verify', 'audit-conclusion').side![0]).toMatchObject({ href: '#brief?b=line-capabilities&line=12-audit' })
+  })
   it('adds judged partly and not fixed from one line\'s page', () => {
     const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })
     // By verification.state, delivered items only: verifying 2 + overdue 1 + short 1 + none 2; I30 is not delivered.

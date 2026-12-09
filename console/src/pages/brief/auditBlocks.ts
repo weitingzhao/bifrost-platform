@@ -214,7 +214,7 @@ export function auditBlock(id: AuditBlockId, spec: BriefSpec, src: BriefSources,
 
 /** The conclusion format v1: the Interface line first under the number (capabilityBlocks.interfaceLine). */
 function withInterface(c: CardSummary, src: BriefSources): CardSummary {
-  return { ...c, side: [interfaceLine(src.capabilities, AUDIT_SEAT).text, ...(c.side ?? [])] }
+  return { ...c, side: [interfaceLine(src.capabilities, AUDIT_SEAT), ...(c.side ?? [])] }
 }
 
 function cardBase(id: AuditBlockId, spec: BriefSpec, now: number, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'size'>): CardSummary {

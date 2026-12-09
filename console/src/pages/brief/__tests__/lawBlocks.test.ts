@@ -39,12 +39,13 @@ describe('law-conclusion', () => {
   it('draws the Interface line first and links each exception to its row', () => {
     const c = conclusion({ ok: true, data: issuesOf(answer) })
     expect(c.main.value).toBe('1')
-    expect(c.side![0]).toMatch(/^Interface: 10 routes · 2 MCP tools · 0 actions · /)
+    // The whole object, so the card's line opens the line's own column (ADDING-A-BLOCK, conclusion format v1).
+    expect(c.side![0]).toEqual({ text: expect.stringMatching(/^Interface: 10 routes · 2 MCP tools · 0 actions · /), href: '#brief?b=line-capabilities&line=1-plan' })
     expect(c.exceptions.map(e => e.href)).toEqual(['#brief?b=law-issues&row=ISSUE-2'])
     expect(c.table).toBeUndefined()
   })
   it('keeps the Interface line when the issues are not read', () => {
     const c = conclusion({ ok: false, reason: 'HTTP 503' })
-    expect([c.state, c.side![0].startsWith('Interface: ')]).toEqual(['unmeasured', true])
+    expect([c.state, c.side![0]]).toEqual(['unmeasured', { text: expect.stringMatching(/^Interface: /), href: '#brief?b=line-capabilities&line=1-plan' }])
   })
 })

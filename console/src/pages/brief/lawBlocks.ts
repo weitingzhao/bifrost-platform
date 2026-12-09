@@ -46,7 +46,7 @@ export function lawBlock(id: LawBlockId, _spec: BriefSpec, src: BriefSources, no
   const r = src.ownerIssues
   if (!r?.ok) {
     const why = r ? `issues not read: ${r.reason}` : 'issues not read'
-    const side = id === 'law-conclusion' ? { side: [interfaceLine(src.capabilities, LAW_SEAT).text] } : {}
+    const side = id === 'law-conclusion' ? { side: [interfaceLine(src.capabilities, LAW_SEAT)] } : {}
     return { ...base, rows: [], notes: [], empty: why, card: card({ main: { value: '–', unit: '' }, say: why, state: 'unmeasured', ...side }) }
   }
   const { issues, by_stage, came_back_after_law } = r.data
@@ -85,7 +85,7 @@ export function lawBlock(id: LawBlockId, _spec: BriefSpec, src: BriefSources, no
       state: nowhere.length ? 'watch' : 'clear',
       chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
       exceptions: shown.map((i): CardException => ({ key: 'you', text: `${i.issue} ${clip(i.title, 30)}`, aside: i.to ? `conflict · ${i.times}×` : `${i.times}×`, href: rowHref(i) })),
-      ...(conclusion ? { side: [interfaceLine(src.capabilities, LAW_SEAT).text], link: { text: 'issues ›', href: '#brief?b=law-issues' } } : { table: { columns: ['Issue', 'Action', 'Said'], layout: 'list', rows } }),
+      ...(conclusion ? { side: [interfaceLine(src.capabilities, LAW_SEAT)], link: { text: 'issues ›', href: '#brief?b=law-issues' } } : { table: { columns: ['Issue', 'Action', 'Said'], layout: 'list', rows } }),
       notMeasured: NOT_SERVED,
     }),
   }
