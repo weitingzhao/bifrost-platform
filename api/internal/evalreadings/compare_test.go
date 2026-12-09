@@ -85,3 +85,34 @@ func TestHandlerCompare(t *testing.T) {
 		t.Fatalf("previous window %+v, window %+v, %d readings", body.Previous, body.Window, len(body.Readings))
 	}
 }
+
+// Origin: the station's task (2026-12-09): a tool called in the window before
+// and not in this one had no row, so the page worked the window before out
+// itself. It reads 0 here, where the name is measured the same way.
+func TestCompareNamesWhatStopped(t *testing.T) {
+	t.Parallel()
+	row := func(name, ver, unit, label string, val float64) Reading {
+		return Reading{Name: name, Labels: map[string]string{"l": label}, Value: &val, Unit: unit, Status: StatusOK, Definition: Definition{Version: ver}, Window: Window{Days: 1}}
+	}
+	cur := []Reading{
+		row("calls", "2", "count", "a", 5), row("calls", "2", "count", "b", 5),
+		row("newer", "2", "count", "a", 5), row("wait", "1", "seconds", "a", 5),
+		{Name: "unread", Unit: "count", Status: StatusUnmeasured},
+	}
+	prev := []Reading{
+		row("calls", "2", "count", "a", 3), row("calls", "2", "count", "gone", 4), row("calls", "2", "count", "0.044", 4),
+		row("newer", "1", "count", "gone", 4), row("newer", "1", "count", "a", 4), row("wait", "1", "seconds", "gone", 4), row("wait", "1", "seconds", "a", 4),
+		row("unread", "1", "count", "gone", 4), row("unread", "1", "count", "a", 4),
+	}
+	got := Compare(cur, prev)
+	if len(got) != len(cur)+1 {
+		t.Fatalf("%d rows: %+v", len(got), got)
+	}
+	c := got[len(cur)]
+	if c.Labels["l"] != "gone" || c.Value == nil || *c.Value != 0 || c.Prev == nil || *c.Prev != 4 || *c.Delta != -4 || c.Status != StatusOK {
+		t.Errorf("what stopped: %+v", c)
+	}
+	if *prev[1].Value != 4 {
+		t.Error("the earlier window's own row changed")
+	}
+}

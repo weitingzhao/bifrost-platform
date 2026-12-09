@@ -115,6 +115,10 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 				" The label stale names the repositories whose record scanned a commit other than the one the platform's universe named for that repository (platform_universe_commit): the scanner read another checkout than the one the platform knows, so that repository's count may not match it. It does not say the number is old."+
 				" The label of, when every repository's record sends one, is the sum of what the scans looked at, the value being the part of it found (a layer of Brief spec 5a reads of minus value wired of of)")
 		d.Version = LawScanDefinitionVersion
+		d.Counts = CountsStock
+		if lawFlowScans[scan] {
+			d.Counts = CountsFlow
+		}
 		if samples[scan] == 0 {
 			out = append(out, finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
 				Note: "no law.scan.recorded for this scan in the window (placed by since, else checked_at, a stock checked in the first 3 hours of a day in the day before)"}, false))

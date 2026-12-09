@@ -55,7 +55,7 @@ func TestLawScanReadings(t *testing.T) {
 	if d.Status != StatusOK || *d.Value != 7 || d.Samples != 3 || d.Labels["by_repo"] != "infra 4, platform 3" || d.Labels["stale"] != "platform" {
 		t.Fatalf("debt: %+v", d)
 	}
-	if o := by["law_scan_origin"]; o.Status != StatusOK || *o.Value != 0 {
+	if o := by["law_scan_origin"]; o.Status != StatusOK || *o.Value != 0 || o.Definition.Counts != CountsFlow || d.Definition.Counts != CountsStock {
 		t.Fatalf("a scan that found nothing is 0, measured: %+v", o)
 	}
 	for _, name := range []string{"law_scan_label", "law_scan_clause_refs", "law_scan_words", "law_scan_owner_law"} {

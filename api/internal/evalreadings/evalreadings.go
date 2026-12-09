@@ -99,7 +99,16 @@ type Definition struct {
 	Source  string `json:"source"`
 	Rule    string `json:"rule"`
 	Code    string `json:"code"`
+	// Counts says what a law scan's number is: CountsStock (what main holds)
+	// or CountsFlow (hits on the commits of the window); empty elsewhere.
+	Counts string `json:"counts,omitempty"`
 }
+
+// The values of Definition.Counts.
+const (
+	CountsStock = "stock"
+	CountsFlow  = "flow"
+)
 
 // Reading is one number.
 type Reading struct {

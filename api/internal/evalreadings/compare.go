@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -48,7 +49,8 @@ func readingKey(r Reading) string {
 // not a dimension, and change every day. A name with several rows (one per
 // wall, task or repo) pairs row by row on name and labels. A row the previous
 // window does not have is "absent" there: for a labelled count that means
-// none, not an unmeasured window.
+// none, not an unmeasured window. The other way round, a labelled count only
+// the previous window has follows the current rows with value 0 (stopped).
 func Compare(cur, prev []Reading) []Compared {
 	rows := func(list []Reading) map[string]int {
 		n := map[string]int{}
@@ -92,5 +94,46 @@ func Compare(cur, prev []Reading) []Compared {
 		}
 		out = append(out, c)
 	}
+	return append(out, stopped(out, prev, key)...)
+}
+
+// stopped is a row of value 0 for each labelled count of the previous window
+// that the current one, where the name is measured by the same definition, has
+// no row for. A row one of whose labels is a number is left out: such a label
+// is its window's breakdown, and the row it belongs to may only have changed.
+func stopped(cur []Compared, prev []Reading, key func(Reading) string) []Compared {
+	have := map[string]bool{}
+	measured := map[string]Reading{}
+	for _, c := range cur {
+		have[key(c.Reading)] = true
+		if c.Status == StatusOK {
+			measured[c.Name] = c.Reading
+		}
+	}
+	var out []Compared
+	for _, p := range prev {
+		now, ok := measured[p.Name]
+		if !ok || p.Unit != "count" || p.Value == nil || *p.Value == 0 || len(p.Labels) == 0 ||
+			have[key(p)] || now.Definition.Version != p.Definition.Version || breakdown(p.Labels) {
+			continue
+		}
+		zero, delta := 0.0, -*p.Value
+		c := Compared{Reading: p, Prev: p.Value, PrevStatus: p.Status, Delta: &delta}
+		if p.Goal != nil {
+			c.PrevMet = p.Goal.Met
+		}
+		c.Value, c.Status, c.Samples, c.Window, c.Goal = &zero, StatusOK, 0, now.Window, nil
+		c.Note = "no record in this window; the window before had some"
+		out = append(out, c)
+	}
 	return out
+}
+
+func breakdown(labels map[string]string) bool {
+	for _, v := range labels {
+		if _, err := strconv.ParseFloat(v, 64); err == nil {
+			return true
+		}
+	}
+	return false
 }
