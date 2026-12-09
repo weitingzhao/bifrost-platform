@@ -103,6 +103,8 @@
   "rule": "A finding that stays, with its reason: renaming moves every caller (skills, hooks, docs, CAPABILITIES.md) and every open session's tool list for no change in behaviour, so a name from before v2 stays and the rules bind new tools; a kept name is renamed only together with a change to what the tool does. naming.kept lists them apart from naming.findings; a kept entry that no longer matches a finding is listed in naming.kept_stale and is removed from here.",
   "files_counted": "2026-12-08: files under agent-config, bifrost-platform, bifrost-trade-frontend, bifrost-research and bifrost-ui that name the tool (tools.json and node_modules left out)",
   "entries": [
+  {"tool": "put_brief_note", "probe": "noun_route", "reason": "names what is written (a note on a brief); the artifact route is only where it is kept"},
+  {"tool": "put_summary_proposal", "probe": "noun_route", "reason": "names what is written (a summary's proposed arrangement); the artifact route is only where it is kept"},
   {"tool": "get_agent_threads", "probe": "get_collection", "reason": "named before v2; 4 files name it"},
   {"tool": "get_bus_states", "probe": "get_collection", "reason": "named before v2; 77 files name it"},
   {"tool": "get_catalog_repositories", "probe": "get_collection", "reason": "named before v2; 33 files name it"},

@@ -1447,23 +1447,10 @@
     "why": "mcp/trade is its own package; its tools are not in tools.json, so they are not judged"
    }
   ],
-  "counts": {
-   "noun_route": 2
-  },
-  "findings": [
-   {
-    "probe": "noun_route",
-    "tool": "put_brief_note",
-    "why": "no word of the name is in its route /api/v1/agentrt/artifacts/{id}"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "put_summary_proposal",
-    "why": "no word of the name is in its route /api/v1/agentrt/artifacts/{id}"
-   }
-  ],
+  "counts": {},
+  "findings": [],
   "kept_counts": {
-   "noun_route": 6,
+   "noun_route": 8,
    "get_collection": 20,
    "verb": 4,
    "list_single": 1
@@ -1636,6 +1623,18 @@
     "tool": "market_data_heal",
     "why": "starts with \"market\", which is not a verb in naming.json",
     "reason": "the market-data plugin's own name for its tool, called as market_data_*; 226 files name it"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "put_brief_note",
+    "why": "no word of the name is in its route /api/v1/agentrt/artifacts/{id}",
+    "reason": "names what is written (a note on a brief); the artifact route is only where it is kept"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "put_summary_proposal",
+    "why": "no word of the name is in its route /api/v1/agentrt/artifacts/{id}",
+    "reason": "names what is written (a summary's proposed arrangement); the artifact route is only where it is kept"
    },
    {
     "probe": "noun_route",
