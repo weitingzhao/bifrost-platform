@@ -33,14 +33,14 @@ export type PlanBar = {
   /** What the percent counts, said once: "4 of 21 items with evidence". */
   percentOf: string
   commits: { done: number; total: number } | null
-  /** Items whose state the ledger could not read yet (right after a release, items-v3): no percent while any is. */
+  /** Items whose state the ledger could not read yet (items-v3): no percent while any is. */
   unread?: number
   /** The rollup's delivery (I37): items_delivered of items_total, percent_delivered, left_ids; null: not served. */
   delivered?: { n: number; of: number; pct: number | null; left: string[]; /** Each left id with its title and delivery as served (null title: not found). */ items?: LeftItem[] } | null
 }
 
 /** What a bar says in place of its percent while items are not read yet. */
-export const unreadText = (n: number): string => `${n} item${n === 1 ? '' : 's'} being read after a release`
+export const unreadText = (n: number): string => `${n} item${n === 1 ? '' : 's'} not read yet`
 
 /** One row of a section. Text the line wrote is marked where it is drawn (where, blocked); the rest is the system's. */
 export type PlanItem = {

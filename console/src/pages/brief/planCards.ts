@@ -526,7 +526,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       // draws no number (I41).
       main: reading ? { value: 'reading', unit: `delivered: ${v.bar.unread ? `${v.bar.unread} item${v.bar.unread === 1 ? '' : 's'} not read yet` : 'the ledger serves no share yet'}` }
         : lineDl ? { value: `${Math.round(lineDl.pct!)}%`, unit: 'delivered' } : { value: '–', unit: 'delivered: not measured' },
-      say: reading ? 'delivery being read after a release' : lineDl ? `${lineDl.n} of ${lineDl.of} delivered · ${lineDl.left.length} not delivered` : 'delivery not served by the ledger',
+      say: reading ? 'delivery not read yet' : lineDl ? `${lineDl.n} of ${lineDl.of} delivered · ${lineDl.left.length} not delivered` : 'delivery not served by the ledger',
       side: lineDl && !reading ? [`${lineDl.n} of ${lineDl.of} items delivered`] : [],
       ...(lineDl && !reading ? {} : { state: 'unmeasured' as const }),
       // The undelivered as one link to the list with their titles, no ids here (I42 rule, ui-design m_01M973NHT5).

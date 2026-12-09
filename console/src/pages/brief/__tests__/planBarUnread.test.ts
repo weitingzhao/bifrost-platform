@@ -8,8 +8,8 @@ describe('barOf while items are unread', () => {
     const b = barOf({ items_done: 0, items_open: 12, items_unread: 12 })
     expect(b.percent).toBeNull()
     expect(b.unread).toBe(12)
-    expect(b.percentOf).toBe('12 items being read after a release')
-    expect(barText(b)).toMatch(/^done share pending: 12 items being read after a release/)
+    expect(b.percentOf).toBe('12 items not read yet')
+    expect(barText(b)).toMatch(/^done share pending: 12 items not read yet/)
   })
   it('reads as before when nothing is unread', () => {
     const b = barOf({ items_done: 4, items_open: 4, percent_done: 50, items_unread: 0 })
