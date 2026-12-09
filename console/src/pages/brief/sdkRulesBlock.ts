@@ -18,7 +18,7 @@ import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, CardTable } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { type Probe, PROBE_SINCE, probeOf, probeText } from './sdkProbes'
-import { BOOK_CHECKS, type BookLayerId, readCheck, shareText, totalOf } from './sdkBook'
+import { BOOK_CHECKS, type BookLayerId, readCheck, SCAN_RULE, shareText, totalOf } from './sdkBook'
 
 export const SDK_RULES_BLOCKS = defineBlocks('sdk-rules')
 export type SdkRulesId = (typeof SDK_RULES_BLOCKS)[number]
@@ -60,7 +60,9 @@ const NOTES = [
 ]
 
 /** A rule's drift: its reading's value when measured, null when not, and why. */
-export type Drift = { rule: Rule; value: number | null; of: number | null; why: string; probe?: Probe }
+/** old: the reading was counted under another rule version of the scan (another unit: lines, not files), so it is no
+ *  drift of this rule and in no sum, as the SDK card leaves it out (sdkBook readCheck). */
+export type Drift = { rule: Rule; value: number | null; of: number | null; why: string; probe?: Probe; old?: { rule: string; n: number } }
 
 export function driftsOf(src: BriefSources, now = Date.now()): { ok: true; drifts: Drift[] } | { ok: false; why: string; kind: ReturnType<typeof failKind> } {
   if (!src.evaluation.ok) return { ok: false, why: plainReason(src.evaluation.reason).text, kind: failKind(src.evaluation.reason) }
@@ -70,6 +72,8 @@ export function driftsOf(src: BriefSources, now = Date.now()): { ok: true; drift
     const rs = rowsOf(ev, rule.reading)
     const value = sumOf(rs)
     const ofLabel = rs.find(r => r.labels?.of != null)?.labels?.of
+    const old = value == null ? undefined : rs.find(r => r.value != null && r.labels?.rule && r.labels.rule !== SCAN_RULE)?.labels?.rule
+    if (old) return { rule, value: null, of: null, old: { rule: old, n: Math.round(value!) }, why: `counted by the scan's rule ${old}, main has ${SCAN_RULE}: another unit, no drift of this rule until the next daily scan`, probe: probeOf(rs, PROBE_SINCE[rule.reading], now) }
     return { rule, value: value == null ? null : Math.round(value), of: ofLabel != null && /^\d+$/.test(ofLabel) ? Number(ofLabel) : null, why: rs.find(r => r.note)?.note ?? `${rule.reading}: not measured`, probe: probeOf(rs, PROBE_SINCE[rule.reading], now) }
   }) }
 }
@@ -79,6 +83,7 @@ export function driftOf(d: Drift): { text: string; key: 'done' | 'todo' | 'idle'
   const r = d.rule
   if (r.held === 'frame') return { text: '0 by construction', key: 'done' }
   if (r.held === 'none') return { text: 'not checked', key: 'todo' }
+  if (d.old) return { text: `${d.old.n} places · old scan`, key: null, why: d.why }
   // No number: the probe says whether it is due (a wait) or silent or unknown (a fault, marked as drift is).
   if (d.value == null) return { text: d.probe ? probeText(d.probe) : 'not measured', key: d.probe && d.probe.state !== 'waiting' ? 'idle' : null, why: d.why }
   if (!d.value) return { text: '0', key: 'done' }

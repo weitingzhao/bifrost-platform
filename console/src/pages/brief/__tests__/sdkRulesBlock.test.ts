@@ -50,6 +50,18 @@ describe('sdk-rules', () => {
     expect(b.card!.main).toMatchObject({ value: '89.7%', unit: 'keep the rules', aside: '2611 of 2912 · 2 of 3 rules drifting · 5 not in the sum' })
   })
 
+  // 2026-12-09 01:00 CT on PROD: the SDK card left the three rule 1 records out (old scan, no total) while this card
+  // counted them as 3 of 7 rules drifting, 395 "files" that were lines: the Standard column and this card disagreed.
+  it('a reading counted under another rule version of the scan is no drift and in no sum, as on the SDK card', () => {
+    const old = (scan: string, value: number, rule = '1'): Reading => ({ name: `law_scan_ui_${scan}`, value, labels: { rule } })
+    const b = sdkRulesBlock('sdk-rules', spec, sources([old('api_direct', 395), old('api_imports', 272, '1, 2'), old('layer_unset', 53), r('hardcoded_ids', 0)]), now)
+    expect(b.card!.main).toMatchObject({ value: '0 of 1', unit: 'drifting' })
+    expect(b.card!.exceptions).toEqual([])
+    const cell = b.rows.find(row => row[2]!.text === 'law_scan_ui_api_direct')![3]!
+    expect(cell.text).toBe('395 places · old scan')
+    expect(cell.title).toContain("counted by the scan's rule 1, main has 2")
+  })
+
   it('a failed read says why and draws no drift', () => {
     const b = sdkRulesBlock('sdk-rules', spec, sources(null), now)
     expect(b.card).toMatchObject({ state: 'unmeasured', say: 'read failed: readings: HTTP 502' })
