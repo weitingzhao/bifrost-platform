@@ -111,9 +111,9 @@ describe('preset=compute', () => {
     metric('compute_gpu_temperature_max', '°C', [{ value: 70 }]),
   ])
 
-  it('is a registered preset of six blocks for the compute line, and every block reads only the compute readings', async () => {
+  it('is the registered page of the compute line, and its telemetry is the one compute read', async () => {
     expect(page.preset).toBe('compute')
-    expect(page.cards).toEqual(['compute-conclusion', 'compute-pressure', 'compute-room', 'compute-disks', 'compute-homes', 'compute-gpu'])
+    expect(page.cards).toEqual(['compute-conclusion', 'compute-pressure', 'compute-room', 'compute-disks', 'compute-homes', 'compute-gpu', 'agent-runners'])
     expect(briefPlan(page).compute).toBe(true)
     const asked: string[] = []
     await readBriefSources(page, p => { asked.push(p); return Promise.resolve({ namespace: '', metrics: DETAIL, generated_at: '' }) })

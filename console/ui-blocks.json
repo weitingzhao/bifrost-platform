@@ -3325,6 +3325,7 @@
       "kind": "block",
       "families": ["S", "M", "L"],
       "name": "Pressure on the nodes",
+      "tab": "Pressure",
       "own_card": true,
       "answers": "Each node's CPU use, CPU and memory pressure, load per CPU and OOM kills, with the cluster's evictions, scheduling time and throttled containers",
       "ask": [
@@ -3419,6 +3420,7 @@
       "kind": "block",
       "families": ["S", "M", "L"],
       "name": "Homes and CI guests",
+      "tab": "Homes",
       "own_card": true,
       "answers": "Whose home each node is, the CI guests on the database homes now and at most, the minutes each pain line fired, and nodes missing from the home register",
       "ask": [
@@ -5410,7 +5412,7 @@
     {
       "id": "compute",
       "name": "Compute",
-      "answers": "Is the compute enough and does anything hurt it: pain lines, room per node, pressure, disks, the database homes' CI guests and the 4090, one widget per block",
+      "answers": "Is the compute enough and does anything hurt it: pain lines, room per node, pressure, disks, the database homes' CI guests, the 4090 and the runners that fix nodes, one widget per block",
       "url": "#brief?preset=compute&line=6-compute",
       "owner": "compute",
       "line": "6-compute",
@@ -5421,7 +5423,8 @@
         "compute-room",
         "compute-disks",
         "compute-homes",
-        "compute-gpu"
+        "compute-gpu",
+        "agent-runners"
       ]
     },
     {
