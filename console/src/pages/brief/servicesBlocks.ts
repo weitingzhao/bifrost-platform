@@ -360,7 +360,7 @@ function tools(c: Ctx): Block {
       by, gist(desc.get(n)),
     ].filter(Boolean).join(' · ')
     return [
-      { text: n, ...(sub ? { sub } : {}), ...(desc.get(n) ? { title: desc.get(n) } : {}) },
+      { text: n, ...(sub ? { sub } : {}), ...(desc.get(n) ? { title: desc.get(n), hoverOnly: true } : {}) },
       num(k), beforeOf(k, both, n),
       k === 0 ? muted('–') : valueText(fail.get(n)),
     ] as Cell[]
@@ -408,7 +408,7 @@ function skillsBlock(c: Ctx): Block {
     const m = main?.get(n)
     const sub = [gist(m?.description), m?.laws.length ? `cites ${m.laws.join(', ')}` : ''].filter(Boolean).join(' · ')
     return [
-      { text: n, ...(sub ? { sub } : {}), ...(m?.description ? { title: `${m.description}${m.path ? ` (${m.path})` : ''}` } : {}) },
+      { text: n, ...(sub ? { sub } : {}), ...(m?.description ? { title: `${m.description}${m.path ? ` (${m.path})` : ''}`, hoverOnly: true } : {}) },
       !Array.isArray(rs) ? rs : measured ? num(k) : notMeasured(rs[0]?.note),
       measured ? beforeOf(k, both, n) : muted('–'),
       rep instanceof Map ? (rep.has(n) ? { text: String(rep.get(n)) } : muted('0', 'no host reports it now')) : rep,
