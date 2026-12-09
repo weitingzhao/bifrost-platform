@@ -107,7 +107,6 @@
   {"tool": "put_summary_proposal", "probe": "noun_route", "reason": "names what is written (a summary's proposed arrangement); the artifact route is only where it is kept"},
   {"tool": "get_agent_threads", "probe": "get_collection", "reason": "named before v2; 4 files name it"},
   {"tool": "get_bus_states", "probe": "get_collection", "reason": "named before v2; 77 files name it"},
-  {"tool": "get_catalog_repositories", "probe": "get_collection", "reason": "named before v2; 33 files name it"},
   {"tool": "get_checklist_signals", "probe": "get_collection", "reason": "named before v2; 92 files name it"},
   {"tool": "get_cluster_nodes", "probe": "get_collection", "reason": "named before v2; 294 files name it"},
   {"tool": "get_delivery_pipelines", "probe": "get_collection", "reason": "named before v2; 113 files name it"},

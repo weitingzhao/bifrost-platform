@@ -29,8 +29,8 @@ func TestUniverseNamesTheRepositoriesAndCommits(t *testing.T) {
 }
 
 // 2026-12-01, the CI line: the repository registry was kept each round but
-// no read route gave its rows, so ciscore would have parsed the infra file.
-// GET /catalog/repositories answers the kept rows with where and when they
+// nothing gave its rows, so ciscore would have parsed the infra file.
+// Scanner.Repositories answers the kept rows with where and when they
 // were read. The control: before any round kept the registry it says so and
 // is not measured.
 func TestRepositoriesAnswerTheKeptRegistry(t *testing.T) {

@@ -1,7 +1,7 @@
 import { REPO, SHA } from './toolSchemas.js'
 import { z } from 'zod'
 import { jsonResult, platformGet } from './platformClient.js'
-import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, uiBlocksPath, GET_UI_BLOCKS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, overlapPath, GET_OVERLAP_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
+import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, uiBlocksPath, GET_UI_BLOCKS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, overlapPath, GET_OVERLAP_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
 import { CI_SCORECARD_PATH, GET_CI_SCORECARD_DESCRIPTION, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
 import type { Reg } from './toolRegistry.js'
 
@@ -186,13 +186,5 @@ export function registerCatalogTools(reg: Reg): void {
     {},
     async () => jsonResult(await platformGet(CI_SCORECARD_PATH)),
     { level: 'read', method: 'GET', route: '/api/v1/ci/scorecard', role: 'viewer', phase: 'Agent' },
-  )
-
-  reg(
-    'get_catalog_repositories',
-    GET_CATALOG_REPOSITORIES_DESCRIPTION,
-    {},
-    async () => jsonResult(await platformGet(REPOSITORIES_PATH)),
-    { level: 'read', method: 'GET', route: '/api/v1/catalog/repositories', role: 'viewer', phase: 'Agent' },
   )
 }

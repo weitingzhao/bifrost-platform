@@ -150,7 +150,7 @@ type Source struct {
 }
 
 // Registry is the organisation's repository registry as the map reads it
-// (catalog's GET /api/v1/catalog/repositories). Measured is false before
+// (catalog's Scanner.Repositories). Measured is false before
 // the map has read it once.
 type Registry struct {
 	Measured bool

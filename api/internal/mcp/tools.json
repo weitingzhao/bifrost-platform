@@ -30,7 +30,6 @@
     "get_brief",
     "get_bus_states",
     "get_catalog_index",
-    "get_catalog_repositories",
     "get_checklist_signals",
     "get_ci_scorecard",
     "get_cluster_nodes",
@@ -394,14 +393,6 @@
    "level": "read",
    "method": "GET",
    "route": "/api/v1/catalog/index",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
-   "name": "get_catalog_repositories",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/catalog/repositories",
    "role": "viewer",
    "phase": "Agent"
   },
@@ -1442,7 +1433,7 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 156,
+  "judged_tools": 155,
   "unjudged": {
    "noun_route": [
     "get_brief",
@@ -1460,7 +1451,7 @@
   "findings": [],
   "kept_counts": {
    "noun_route": 8,
-   "get_collection": 20,
+   "get_collection": 19,
    "verb": 4,
    "list_single": 1
   },
@@ -1488,12 +1479,6 @@
     "tool": "get_bus_states",
     "why": "get_ names one object; \"states\" is a collection (list_)",
     "reason": "named before v2; 77 files name it"
-   },
-   {
-    "probe": "get_collection",
-    "tool": "get_catalog_repositories",
-    "why": "get_ names one object; \"repositories\" is a collection (list_)",
-    "reason": "named before v2; 33 files name it"
    },
    {
     "probe": "get_collection",

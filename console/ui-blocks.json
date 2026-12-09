@@ -30,7 +30,6 @@
     {"route": "/api/v1/catalog/owner", "line": "0-2-catalog", "why": "looks one thing up, no whole to ask about (m_01M9E0WNRZ)"},
     {"route": "/api/v1/catalog/ui-blocks", "line": "0-2-catalog", "why": "a list for programs (m_01M9E0WNRZ)"},
     {"route": "/api/v1/catalog/universe", "line": "0-2-catalog", "why": "a list for programs (m_01M9E0WNRZ)"},
-    {"route": "/api/v1/catalog/repositories", "line": "0-2-catalog", "why": "map-inventory answers it by repository (m_01M9E0WNRZ)"},
     {"route": "/api/v1/catalog/overlap", "line": "0-2-catalog", "why": "nobody asked it yet (m_01M9E0WNRZ)"},
     {"route": "/api/v1/bus/effect", "line": "8-2-comm-desk", "page_only": true, "why": "the Console draws them whole, on runtime observation (m_01M9E0X23B)"},
     {"route": "/api/v1/bus/nextgen", "line": "8-2-comm-desk", "page_only": true, "why": "the Console draws them whole, on runtime observation (m_01M9E0X23B)"},

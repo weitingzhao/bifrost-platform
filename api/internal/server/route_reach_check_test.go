@@ -232,7 +232,6 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/catalog/universe":   {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-12-01 (map line, the CI line's ask): the repository registry's
 	// rows as the last round kept them (read-only).
-	"GET /api/v1/catalog/repositories": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-14: the approval records counted, for the Ops page (read-only).
 	"GET /api/v1/readings/approvals": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-30 (LAW-6 八, s16, #797): what the system waits on, read by

@@ -3,7 +3,6 @@ package catalog
 import (
 	"encoding/json"
 	"log/slog"
-	"net/http"
 	"sort"
 	"strconv"
 	"time"
@@ -188,7 +187,7 @@ func orNone(s string) string {
 	return s
 }
 
-// Repositories is the answer of GET /catalog/repositories: the registry's
+// Repositories is the registry's
 // rows as the last round read them, with where they were read from. Measured
 // is false before any round kept the registry.
 type Repositories struct {
@@ -217,11 +216,4 @@ func (s *Scanner) Repositories() Repositories {
 		out.At = &at
 	}
 	return out
-}
-
-// RepositoriesRoute is GET /catalog/repositories.
-type RepositoriesRoute struct{ Scanner *Scanner }
-
-func (rt RepositoriesRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, rt.Scanner.Repositories())
 }
