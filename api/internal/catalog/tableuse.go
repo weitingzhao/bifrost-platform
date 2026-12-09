@@ -51,12 +51,28 @@ type CapTableUse struct {
 	Writes []string `json:"writes"`
 }
 
+// openReads is the tables a domain's shared_storage contract opens to
+// others' SQL, each with the domains saying so: a row naming the whole table
+// with a versioned read shape (agentrt.event's eventlog.ReadShape).
+func openReads(ds []capDomain) map[string][]string {
+	out := map[string][]string{}
+	for _, d := range ds {
+		for _, s := range d.Contracts.SharedStorage {
+			if s.ReadShapeVersion > 0 {
+				out[s.Table] = append(out[s.Table], d.ID)
+			}
+		}
+	}
+	return out
+}
+
 // tableUses is every domain's SQL on another domain's table, and how many
 // (domain, table) pairs were looked at. A package only tests import (a test
 // kit) is not production code and is left out; a table with no row is the
-// codeguard's matter, not this one's. ok is false when no package's SQL was
+// codeguard's matter, not this one's; nor is a read of a table its own domain
+// opens by contract (openReads), while a write still counts. ok is false when no package's SQL was
 // read or the table has no rows.
-func tableUses(u *Uses, rows json.RawMessage) (out []CapTableUse, pairs int, ok bool) {
+func tableUses(u *Uses, rows json.RawMessage, open map[string][]string) (out []CapTableUse, pairs int, ok bool) {
 	var owners map[string]struct {
 		Domains []string `json:"domains"`
 	}
@@ -92,7 +108,9 @@ func tableUses(u *Uses, rows json.RawMessage) (out []CapTableUse, pairs int, ok 
 			return by[k]
 		}
 		for _, t := range p.TableReads {
-			if r := at(t); r != nil {
+			if r := at(t); r != nil && !slices.ContainsFunc(open["agentrt."+t], func(d string) bool {
+				return slices.Contains(owners["agentrt/"+t].Domains, d)
+			}) {
 				r.Reads = append(r.Reads, p.Dir)
 			}
 		}
@@ -104,7 +122,7 @@ func tableUses(u *Uses, rows json.RawMessage) (out []CapTableUse, pairs int, ok 
 	}
 	out = []CapTableUse{}
 	for k, r := range by {
-		if slices.Contains(owners["agentrt/"+k.table].Domains, k.domain) {
+		if slices.Contains(owners["agentrt/"+k.table].Domains, k.domain) || len(r.Reads)+len(r.Writes) == 0 {
 			continue
 		}
 		sort.Strings(r.Reads)

@@ -24,7 +24,7 @@ func TestTableUsesAreAnotherDomainsProductionSQL(t *testing.T) {
 		{Dir: "plan", Domain: "plan", TableWrites: []string{"message"}, TestImports: []string{"kit"}},
 		{Dir: "kit", Domain: "audit", TableWrites: []string{"event"}},
 	}}
-	out, pairs, ok := tableUses(u, rows)
+	out, pairs, ok := tableUses(u, rows, nil)
 	if !ok || pairs != 4 || len(out) != 2 {
 		t.Fatalf("%v %d %+v", ok, pairs, out)
 	}
@@ -38,7 +38,22 @@ func TestTableUsesAreAnotherDomainsProductionSQL(t *testing.T) {
 	if *row.Value != 2 || *row.Of != 4 || row.Why != "1 of them write: plan writes agentrt.message (coordination)" {
 		t.Errorf("S12: %+v", row)
 	}
-	if _, _, ok := tableUses(&Uses{Packages: []GoPackage{{Dir: "x", Domain: "plan"}}}, rows); ok {
+	// a versioned read shape of the table's own domain opens its reads, no
+	// other domain's does, and no write (m_01M9E23FX9)
+	var d, other capDomain
+	if err := json.Unmarshal([]byte(`{"id":"foundation","contracts":{"shared_storage":[{"table":"agentrt.event","read_shape_version":1}]}}`), &d); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`{"id":"plan","contracts":{"shared_storage":[{"table":"agentrt.event","read_shape_version":1},{"table":"agentrt.message","read_shape_version":1}]}}`), &other); err != nil {
+		t.Fatal(err)
+	}
+	if got, n, _ := tableUses(u, rows, openReads([]capDomain{d})); len(got) != 1 || got[0].Domain != "plan" || n != 4 {
+		t.Errorf("opened by its owner: %d %+v", n, got)
+	}
+	if got, _, _ := tableUses(u, rows, openReads([]capDomain{other})); len(got) != 2 {
+		t.Errorf("only the owner opens it: %+v", got)
+	}
+	if _, _, ok := tableUses(&Uses{Packages: []GoPackage{{Dir: "x", Domain: "plan"}}}, rows, nil); ok {
 		t.Error("no SQL read at all is unknown, not 0")
 	}
 }

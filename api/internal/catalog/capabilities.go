@@ -449,8 +449,9 @@ type capDomain struct {
 			Consumers []string `json:"consumers"`
 		} `json:"events"`
 		SharedStorage []struct {
-			Table string `json:"table"`
-			Owner string `json:"owner"`
+			Table            string `json:"table"`
+			Owner            string `json:"owner"`
+			ReadShapeVersion int    `json:"read_shape_version"`
 		} `json:"shared_storage"`
 	} `json:"contracts"`
 }
@@ -1073,7 +1074,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	c.gaps(in, contractTools, routeOf)
 	c.PrefixSpread = prefixSpread(in.Domains)
 	c.Domains = domainSenses(in, c.Lines)
-	if uses, pairs, ok := tableUses(in.Uses, in.Tables); ok {
+	if uses, pairs, ok := tableUses(in.Uses, in.Tables, openReads(in.Domains)); ok {
 		c.TableUses, c.tablePairs = uses, pairs
 	}
 	if !c.Measured {
