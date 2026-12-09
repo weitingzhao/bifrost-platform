@@ -12,8 +12,8 @@
  *   Standard   does it follow the SDK's rules (drift; the rules and their guards are sdk-rules)
  *   Used       did anyone use it in the window (value)
  * Denominator: a thing is connected, a gap (it should be and is not, listed by the line it belongs to), or exempt (it
- * needs no consumer, with a registered reason). No exemption is registered yet, so every one counts: that is said on
- * the page. A layer is connected when every check of it reads 0 gaps.
+ * needs no consumer, with a registered reason: routes_no_block of ui-blocks.json). An exempt one is in no count; the
+ * page says how many there are. A layer is connected when every check of it reads 0 gaps.
  *
  * Every number is a reading's own (GET /api/v1/readings/evaluation; law_scan_ui_* from scripts/ui-blocks/scan.py, run
  * by the daily laws-checkup) or a list the platform serves (MCP tools, skills, the block registry). A cell nothing

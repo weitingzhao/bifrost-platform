@@ -73,6 +73,8 @@ export type LayerScheme = { source: string; parents: Record<string, string | nul
 export const UI_BLOCKS = REGISTRY.blocks as RegisteredBlock[]
 export const LAYERS = REGISTRY.layers as Record<string, LayerScheme>
 export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
+/** The GET routes a line looked at and will not draw, each with why (the scan leaves them out of its gaps). */
+export const ROUTES_NO_BLOCK = REGISTRY.routes_no_block as { route: string; line: string; why: string }[]
 export const UI_PRESETS = ((REGISTRY as { presets?: RegisteredPreset[] }).presets ?? []) as RegisteredPreset[]
 
 /** The registered ids a module draws. Returns them as given; it exists so the scanner can find them. */

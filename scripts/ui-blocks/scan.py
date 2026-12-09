@@ -45,7 +45,8 @@ only the registered ones):
 One on whether what the system serves can be seen (spec 0: the blocks are where an agent sees the whole system):
   routes_no_block  GET routes of config/domain-ownership.json's contracts (request_response) that no registered
                    block's reads names (liveness probes left out); a path parameter matches any value, the query
-                   is left out. The ref names the domain, so the reading splits by domain; lower is better
+                   is left out, and a route the registry says needs none (routes_no_block). The ref names the domain,
+                   so the reading splits by domain; lower is better
 
 Five more, one per layer of the SDK, each counting what is not wired to the layer above or beside it (spec 5a:
 sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
@@ -383,7 +384,8 @@ def block_parts(registry, path):
     lacks, guessed = [], []
     for b in registry['blocks']:
         miss = [w for w, ok in (('no S', 'S' in (b.get('families') or [])), ('no card', bool(b.get('summary'))),
-                                ('no ask', bool(b.get('ask'))), ('no line', bool(b.get('line')))) if not ok]
+                                ('no ask', bool(b.get('ask'))), ('no line', bool(b.get('line')))) if not ok
+                and not (w == 'no card' and b.get('kind') == 'scene')]
         if miss:
             lacks.append((path, where(b['id']), f"{b['id']}: {', '.join(miss)}"))
         elif b.get('ask_source') != 'said':
@@ -461,10 +463,12 @@ def contract_gets(ownership_path):
 
 
 def routes_no_block(ownership_path, registry):
-    """(path, line, ref) of every GET route in the domains' contracts that no registered block reads."""
+    """(path, line, ref) of every GET route in the domains' contracts that no registered block reads, but the ones
+    the registry says need none, with why (routes_no_block)."""
     text = read(ownership_path)
     owned = json.loads(text)
     read_by_blocks = {route_key(r) for b in registry['blocks'] for r in (b.get('reads') or [])}
+    read_by_blocks |= {route_key(r['route']) for r in registry.get('routes_no_block') or [] if r.get('why')}
     out = []
     for d in owned.get('domains', []):
         for r in (d.get('contracts') or {}).get('request_response') or []:
@@ -773,6 +777,7 @@ def main():
     ownership_path = os.path.join(PLATFORM, 'config', 'domain-ownership.json')
     unseen = routes_no_block(ownership_path, registry)
     gets = contract_gets(ownership_path)
+    none_needed = len([r for r in registry.get('routes_no_block') or [] if r.get('why')])
     rocket_path = os.path.join(PLATFORM, 'api', 'internal', 'bus', 'registry', 'rocket.yaml')
     evalreadings_path = os.path.join(PLATFORM, 'api', 'internal', 'evalreadings', 'evalreadings.go')
     tools_path = os.path.join(PLATFORM, 'api', 'internal', 'mcp', 'tools.json')
@@ -859,7 +864,8 @@ def main():
             # of: the widgets drawn, registered blocks and sections outside; the Trade panels, none registered yet.
             'ui_widgets_outside': ('widget-outside', outside, [console_src], len(ids) + len(outside)),
             'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else [], len(trade)),
-            'ui_routes_no_block': ('route-no-block', unseen, [ownership_path], gets),
+            # of: the routes less the ones the registry says need no block.
+            'ui_routes_no_block': ('route-no-block', unseen, [ownership_path], gets - none_needed),
             'ui_events_unseen': ('event-unseen', events, [rocket_path], event_types(rocket_path)),
             # of: the event types the Go code declares.
             'ui_events_off_register': ('event-off-register', off_register, [rocket_path], len(declared_events(api_dir))),

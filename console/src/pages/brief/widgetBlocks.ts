@@ -42,12 +42,15 @@ const HREF = '#brief?b=widget-inventory'
 /**
  * Which of its parts a registered block lacks (Brief spec 1a, have or lack: the delivery standard), in short words;
  * empty when it has them all. Registered (A) is given here; system numbers (B) and the text face (D) are held by
- * registryReads.test and briefSourcesPlan.test for every block, so they are not counted again.
+ * registryReads.test and briefSourcesPlan.test for every block, so they are not counted again. A scene shows the whole
+ * and has no one conclusion to say, so it needs no card (W3).
  */
+const needsCard = (b: RegisteredBlock) => b.kind !== 'scene'
+
 export function lacks(b: RegisteredBlock): string[] {
   const out: string[] = []
   if (!b.families?.includes('S')) out.push('no S')
-  if (!b.summary) out.push('no card')
+  if (!b.summary && needsCard(b)) out.push('no card')
   if (!b.ask?.length) out.push('no ask')
   if (!b.line) out.push('no line')
   return out
@@ -66,7 +69,7 @@ function byLine(blocks: readonly RegisteredBlock[]): LineRow[] {
     const r = m.get(b.line) ?? { line: b.line, blocks: 0, products: [], noCard: 0, whole: 0, guessed: 0 }
     r.blocks++
     if (!r.products.includes(b.product)) r.products.push(b.product)
-    if (!b.summary) r.noCard++
+    if (!b.summary && needsCard(b)) r.noCard++
     if (!lacks(b).length) {
       r.whole++
       if (weak(b).length) r.guessed++
@@ -97,7 +100,8 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
   const outsideN = consoleOutside + (trade ?? 0)
   const outsideFiles = Object.keys(outside).length
   const actionSections = Object.values(ACTION_AREAS as Record<string, { sections: number }>).reduce((n, a) => n + a.sections, 0)
-  const withCard = blocks.filter(b => b.summary).length
+  const cards = blocks.filter(needsCard).length
+  const withCard = blocks.filter(b => b.summary && needsCard(b)).length
   const whole = blocks.filter(b => !lacks(b).length)
   const keeps = whole.length
   const said = whole.filter(b => !weak(b).length).length
@@ -107,7 +111,7 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
     { value: String(lines.length), label: 'lines keep blocks', group: 'Registry' },
     { value: `${keeps}/${blocks.length + outsideN}`, label: 'of every widget drawn', aside: 'registered with every part', title: 'Brief spec 1a: have or lack counts every widget drawn; a section outside the registry lacks every part. The daily scan reports the outside ones as law_scan_ui_widgets_outside', ...(keeps < blocks.length + outsideN ? { tone: 'down' as const } : {}), group: 'Have' },
     { value: `${keeps}/${blocks.length}`, label: 'have every part', aside: 'S, a card, an ask, a line', ...(keeps < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
-    { value: `${withCard}/${blocks.length}`, label: 'have a card (summary)', ...(withCard < blocks.length ? { tone: 'down' as const } : {}), group: 'Have' },
+    { value: `${withCard}/${cards}`, label: 'have a card (summary)', aside: 'scenes need none', ...(withCard < cards ? { tone: 'down' as const } : {}), group: 'Have' },
     { value: `${said}/${keeps}`, label: 'asks from the Owner\'s words', aside: 'of those with every part; the rest guessed', ...(said < keeps ? { tone: 'down' as const } : {}), group: 'Good' },
     { value: String(consoleOutside), label: 'sections outside the registry', aside: `in ${outsideFiles} files`, title: 'OpsSection on the older Console pages; widgetInventory.test records any that grow (a probe)', ...(outsideN ? { tone: 'down' as const } : {}), group: 'Outside' },
     { value: String(actionSections), label: 'action areas, not widgets', aside: `in ${Object.keys(ACTION_AREAS).length} files`, title: 'actionAreas.json: where the Owner approves or answers; each names the registered block that shows the same read-only (spec 1a)', group: 'Outside' },

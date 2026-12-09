@@ -101,7 +101,7 @@ Agent view 的层级（v1.8，2026-12-08）：页面上能点的上下层，文�
 
 **操作区不是 widget，不进分母（v1.5，12-08 应 5-approvals 问）。** 积木只读，答「现在怎么样」；做事走 MCP 工具，不走积木。Owner 批卡、答问题的地方（有批准、驳回、回答这些操作）是操作区，登记在 `console/src/pages/brief/actionAreas.json`：写明哪个文件、几块、谁在那里操作、做什么，还有 `reads_with`，也就是哪块登记过的积木能只读地看到同样的东西。`reads_with` 不是登记过的积木，就不能算操作区：操作区要躲开分母，前提是 agent 在积木上照样看得到。`widgetInventory.test` 核这几条，计数时减去这些块。
 
-**覆盖面的另一头：系统有的数，有没有积木读（v1.5，sdk-widget-shell/I13）。** 领域合约（`config/domain-ownership.json`）里的每个 GET 读口，都该有一块登记过的积木在 `reads` 里读它；没有的，那个数在系统里，人和 agent 在 Brief 上都看不到。每日扫描出 `law_scan_ui_routes_no_block`，每条记录写明属于哪个领域。健康检查类读口不算。12-08：183 个里 147 个没有积木读。MCP 工具调哪条读口、哪些读口没人调、哪些工具没人认领，line-capabilities 已经有，不重做。
+**覆盖面的另一头：系统有的数，有没有积木读（v1.5，sdk-widget-shell/I13）。** 领域合约（`config/domain-ownership.json`）里的每个 GET 读口，都该有一块登记过的积木在 `reads` 里读它；没有的，那个数在系统里，人和 agent 在 Brief 上都看不到。每日扫描出 `law_scan_ui_routes_no_block`，每条记录写明属于哪个领域。健康检查类读口不算；一条线看过、决定不做的（按 id 取一条、别的块已经答了），登记在 `ui-blocks.json` 的 `routes_no_block`，写明是谁、为什么，扫描就不再算它是缺口。12-08：183 个里 147 个没有积木读。MCP 工具调哪条读口、哪些读口没人调、哪些工具没人认领，line-capabilities 已经有，不重做。
 
 **还没定，先跑一阵看：** 一条线要不要允许多块结论；分组之外，大厅还要不要再分一层。看到实际用的情况再改，不预先加层。
 
@@ -111,7 +111,7 @@ Agent view 的层级（v1.8，2026-12-08）：页面上能点的上下层，文�
 |---|---|---|---|
 | W1 | 登记在 `console/ui-blocks.json`，id 全局唯一、kebab-case | 不登记，规范管不到，agent 也不知道它存在 | `blockRegistry.test`；登记外的老页面分区：`widgetInventory.test` 探针，只记不拦（升成只许减的棘轮要 Owner 批，LAW-1.8） |
 | W2 | 声明档 `families`，必须有 S，再加一个大档（L 或 XL）就合规；声明的每一档都打得开（读者在卡角选哪一档，框架都用同一张卡画，见 5d） | 广场和 summary 顶部只放 S；打不开的档等于假登记 | `widgetContract.test`（契约 1、6、7） |
-| W3 | 有卡片形 `summary`：一个数、一句话、状态、≤3 条例外 | summary 和临时拼装都用卡片；没卡片只能退成默认 S 脸 | 未守：记在 widget-inventory（No card 列），只报 |
+| W3 | 有卡片形 `summary`：一个数、一句话、状态、≤3 条例外。`kind: scene` 的不要求：它看的是全貌，没有一句结论可说 | summary 和临时拼装都用卡片；没卡片只能退成默认 S 脸 | 未守：记在 widget-inventory（No card 列），只报 |
 | W4 | 数只从系统来；读不到写 not measured，不拿 0 冒充，回 200 但答复带 `error` 的也算读不到；块文件只挑、排、说，不算（换单位、挑 all 行、按路由自己的判定挑状态算「说」；阈值、差值、加总算「算」）。evaluation 读数是闭窗口，终点是昨天结束（芝加哥），答「此刻」的块要写明是哪天 | 不漂移（LAW-8、ZONE-2） | `briefSourcesPlan.test`、`registryReads.test`（reads 由代码生成） |
 | W5 | 文字版说同样的数；文字版默认只给前 12 行（`DIGEST_ROWS`），整表要给 agent 的块在 `Block` 上写 `wholeInText: true` | 人和 agent 看到的不能两样 | `brief.test`、`agentViewParity.test` |
 | W6 | `ask` 写人会怎么问它；`ask_source: said` 只用于抄自 owner_said 记录的原话，任务信里转述的也是 `guessed` | agent 按人的说法找积木；找不到就会退回去扫代码 | 未守：widget-inventory（Asks guessed 列），只报 |

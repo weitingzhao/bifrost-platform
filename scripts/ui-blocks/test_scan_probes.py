@@ -30,6 +30,20 @@ class Reads(unittest.TestCase):
                 {'method': 'GET', 'path': '/api/v1/things/{name}'}, {'method': 'GET', 'path': '/api/v1/lost'},
                 {'method': 'GET', 'path': '/healthz'}, {'method': 'POST', 'path': '/api/v1/write'}]}}]}))
             self.assertEqual([r for _, _, r in scan.routes_no_block(own, registry)], ['x: GET /api/v1/lost'])
+            # 12-09 (m_01M9DZC1HE): a route a line will not draw was ordered again every round. One the registry says
+            # needs none, with why, is left out; one named without a why is still found.
+            none = {**registry, 'routes_no_block': [{'route': '/api/v1/lost', 'why': 'fetched by id'}]}
+            self.assertEqual(scan.routes_no_block(own, none), [])
+            bare = {**registry, 'routes_no_block': [{'route': '/api/v1/lost'}]}
+            self.assertEqual(len(scan.routes_no_block(own, bare)), 1)
+
+    def test_routes_said_to_need_no_block_are_routes_of_a_contract(self):
+        registry = json.loads(scan.read(os.path.join(scan.PLATFORM, 'console', 'ui-blocks.json')))
+        owned = json.loads(scan.read(os.path.join(scan.PLATFORM, 'config', 'domain-ownership.json')))
+        gets = {r['path'] for d in owned['domains'] for r in (d.get('contracts') or {}).get('request_response') or [] if r['method'] == 'GET'}
+        for r in registry['routes_no_block']:
+            self.assertIn(r['route'], gets)
+            self.assertTrue(r['why'] and r['line'], r)
 
     def test_api_imports_of_clients_but_the_engine(self):
         # Found: a view importing an api/ client that requests /api/v1. Left out: the engine client, a client that
@@ -68,6 +82,7 @@ class Blocks(unittest.TestCase):
             {'id': 'whole', 'families': ['S'], 'summary': {'x': 1}, 'ask': ['q'], 'line': 'l', 'ask_source': 'said'},
             {'id': 'guess', 'families': ['S'], 'summary': {'x': 1}, 'ask': ['q'], 'line': 'l'},
             {'id': 'bare', 'families': ['M'], 'ask': ['q'], 'line': 'l'},
+            {'id': 'city', 'kind': 'scene', 'families': ['S'], 'ask': ['q'], 'line': 'l', 'ask_source': 'said'},  # a scene needs no card
         ]}
         with tempfile.TemporaryDirectory() as d:
             p = write(d, 'ui-blocks.json', json.dumps(reg, indent=1))

@@ -10,7 +10,7 @@
 
 import { ALIGNMENT_READING, missOf } from './alignmentBlocks'
 import { BOOK_CHECKS, BOOK_LAYERS, BOOK_OUTSIDE, BOOK_UNIT, type BookQuestion, type CheckRead, type Effort, readCheck, shareText, type Total, totalOf } from './sdkBook'
-import { defineBlocks, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
+import { defineBlocks, ROUTES_NO_BLOCK, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Reading, READ_MISS_TEXT, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { ScanPlacesOne } from './scanPlaces'
@@ -52,7 +52,7 @@ const businessText = (g: ReturnType<typeof businessGap>) => `Business domains: $
 const SOURCE = 'law_scan_ui_* readings, brief_block_reads, mcp_tool_calls, skill_calls (GET /api/v1/readings/evaluation) · the MCP tool list, the skills main declares, the block registry · places: GET /api/v1/readings/law-scan/places'
 const CONCEPT = 'A fact reaches a person or an agent through four layers: it happens (Sources), the platform opens it (Reads), a block draws it (Blocks), a summary, a tool or a skill leads to the block (Assembly). Each layer is asked the same three questions.'
 const QUESTION_NOTES = QUESTIONS.map(q => `${q.name}: ${q.asks}.`)
-const DENOMINATOR = 'Denominator: every thing is connected, a gap (listed by the line it belongs to), or exempt with a registered reason. No exemption is registered yet, so every one counts.'
+const DENOMINATOR = 'Denominator: every thing is connected, a gap (listed by the line it belongs to), or exempt with a registered reason (ui-blocks.json routes_no_block), which is in no count.'
 
 const VERDICT_TONE = { done: undefined, idle: 'down', todo: 'muted', none: 'muted' } as const
 const gridCellOf = (c: GridCell, link?: string): Cell => ({ text: c.text, title: c.title, ...(VERDICT_TONE[c.verdict] ? { tone: VERDICT_TONE[c.verdict] } : {}), ...(link ? { href: link } : {}) })
@@ -292,7 +292,7 @@ function layerRows(l: LayerRead, src: BriefSources, days: number, now: number): 
     : [[muted(`no SDK rule is written for ${l.layer.layer.toLowerCase()} yet`, 'a gap of the standard: sdk-rules lists every rule'), NO_PROBE, ...NO_STEPS, muted('–'), muted('–'), muted('–')]]
   const used = l.used.length ? l.used.map(u => useRow(u, ladder.get(u.use.reading)!)) : [[muted(`whether ${l.layer.has} are used`), NO_PROBE, ...NO_STEPS, muted('–'), muted('–'), muted('–')]]
   return [
-    head(`${q(0)} · none exempt yet, every one counts`), ...l.wired.map(g => wiredRow(g, src, ladder.get(g.check.reading)!)),
+    head(`${q(0)}${l.layer.key === 'reads' && ROUTES_NO_BLOCK.length ? ` · ${ROUTES_NO_BLOCK.length} GET routes exempt, each with why` : ''}`), ...l.wired.map(g => wiredRow(g, src, ladder.get(g.check.reading)!)),
     head(q(1)), ...rules,
     head(`${q(2)} (last ${days} days)`), ...used,
   ]

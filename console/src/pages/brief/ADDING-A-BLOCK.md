@@ -106,7 +106,8 @@ id 已被占、不是 kebab-case、产品或 preset 或领域不存在、读数�
 然后填块文件：
 
 - **卡**：填 `main`（大数和单位）、`say`（一句话）、`state`、`exceptions`（最多 3 行，要人管的那几行；每行要 `key`、`text`、`aside`、`href` 四样，`href` 指到整表里那一行）。`id`、`name`、`scope`、`at`、
-  `every`、`href`、`source`、`size`、`chart` 骨架已经带上（`scope` 要改成它数的是什么）。登记里 `summary` 的同名几格写成同样的意思。
+  `every`、`href`、`source`、`size`、`chart` 骨架已经带上（`scope` 要改成它数的是什么）。登记里 `summary` 的同名几格写成同样的意思。脚本改 `ui-blocks.json` 会打乱它的排版，按文本插入。
+- Plan 的节（`plan-*`）不走块模块：卡片登记在 `planCards.ts` 的 `PLAN_CARD_BLOCKS` 和 `FULL_FORM`，所以没有 `own_card`；登记的 `url` 留 `part=` 那种地址，改成 `b=<id>@s` 会让 `SECTION_INFO` 找不到它。
 - **`state`** 只有三个：`clear`、`watch`、`unmeasured`。
 - **颜色**：例外的 `key` 和 `main.tone` 只用六个状态词：
 
