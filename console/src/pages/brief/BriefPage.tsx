@@ -8,7 +8,9 @@ import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
-import { moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
+import { ProposalBar } from './ProposalBar'
+import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './summaryProposal'
+import { arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
 import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
 import { headParts, headServes } from './headParts'
@@ -251,7 +253,16 @@ export function BriefPage() {
   // The user's own list for this summary, or a summary of their own (BRIEF-SPEC 5f), laid over what the address says.
   const user = useBriefPages()
   const asked = useSpec()
-  const spec = useMemo(() => applyLayout(asked, user.pages), [asked, user.pages])
+  // An agent's proposed arrangement (BRIEF-SPEC 5l): drawn in place of the user's own until they keep or dismiss it.
+  const proposalRead = useQuery({ queryKey: ['brief', 'proposal', asked.proposal], queryFn: ({ signal }) => fetchArtifactText(proposalPath(asked.proposal!), signal).then(r => r.text),
+    enabled: Boolean(asked.proposal), staleTime: Infinity, retry: false })
+  const proposal: SummaryProposal | { why: string } | null = asked.proposal ? (proposalRead.data != null ? proposalOf(proposalRead.data, layoutKey(asked)) : proposalRead.error ? { why: `not read: ${proposalRead.error.message}` } : null) : null
+  const proposed = isDrawable(proposal) ? proposal : null
+  const pages = useMemo(() => {
+    const key = layoutKey(asked)
+    return proposed && key ? { ...user.pages, [key]: proposed.def } : user.pages
+  }, [asked, user.pages, proposed])
+  const spec = useMemo(() => applyLayout(asked, pages), [asked, pages])
   const plan = briefPlan(spec)
   // One read per opening says the brief was viewed, on which face and with which blocks (brief-use). A failure costs
   // the page nothing.
@@ -357,7 +368,13 @@ export function BriefPage() {
     saveArrangement(spec, user, a)
   }
   const nameOf = (id: string) => (id in arrangement.groups ? arrangement.groups[id]!.title || 'Group' : widgetName(id))
-  const arrange = editing && layoutKey(spec) ? {
+  const leaveProposal = () => { window.location.hash = briefHash({ ...asked, proposal: null }) }
+  const keepProposal = () => {
+    if (!proposed) return
+    keep(arrangementOf(proposed.def, []), 'Kept the proposed arrangement')
+    leaveProposal()
+  }
+  const arrange = editing && !proposed && layoutKey(spec) ? {
     movable: (id: string) => placed.has(id),
     move: (id: string, t: Parameters<typeof moveTo>[2]) => keep(moveTo(arrangement, id, t), 'into' in t ? `${nameOf(id)} moved into ${nameOf(t.into)}` : `${nameOf(id)} moved`),
     remove: (id: string) => keep(takeOff(arrangement, id), id in arrangement.groups ? `${nameOf(id)} ungrouped` : `${nameOf(id)} taken off`),
@@ -467,6 +484,7 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
+      {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
       {planCardsValue ? <PlanCardsView value={planCardsValue} spec={spec} only={tiled ? picked : null} opening={opening} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (

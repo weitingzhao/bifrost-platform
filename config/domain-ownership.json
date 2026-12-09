@@ -1500,7 +1500,8 @@
         "commands": [
           {"kind": "mcp_tool", "name": "save_engine_reads", "routes": ["/api/v1/*"]},
           {"kind": "mcp_tool", "name": "get_brief"},
-          {"kind": "mcp_tool", "name": "put_brief_note"}
+          {"kind": "mcp_tool", "name": "put_brief_note"},
+          {"kind": "mcp_tool", "name": "put_summary_proposal", "routes": ["/api/v1/catalog/ui-blocks", "/api/v1/agentrt/artifacts/{id}"]}
         ],
         "shared_storage": [],
         "package_exports": [
@@ -1523,7 +1524,7 @@
     {"seat": "8-3-metrics", "domain": "payload", "paths": ["mcp/trade", "api/internal/tradeagent"], "tools": ["get_trade_api", "list_trade_domains", "trade_mcp_capabilities", "trade_mcp_health"], "source": "the payload domain stays payload; Foundation, keeping payload, lends this slice to Metrics (m_01M9A6ADBC7A1120TF2RN0W2C0) until payload has a seat of its own"},
     {"seat": "11-station", "domain": "coordination", "routes": ["/api/v1/agentrt/seats"], "source": "moved from Bus's rest by 8-2-comm-desk m_01M9A5F0JKEVAS02XG2X4TM2Y7, 11-station agreed m_01M9A5ENPX"},
     {"seat": "sdk-widget-shell", "domain": "foundation", "paths": ["mcp/platform", "mcp/unifi", "mcp/README.md", "api/internal/mcp"], "source": "12-08 13-mcp folded into sdk-widget-shell (SDK · Architecture, hand-over m_01M9BANPYC); was: bifrost-trade-infra agent-config/charters/cards/13-mcp.yaml owns (the routes behind each domain's tools are not its own: not_mine); api/internal/mcp added on 13-mcp's ask m_01M9AB6JAYKRMKK9WHSEZX6S7Y, 6-compute (the package's domain) agreed m_01M9ABCRSWMTMT4WAJEBDRM7DX"},
-    {"seat": "sdk-widget-shell", "domain": "ui", "tools": ["get_brief", "put_brief_note"], "source": "bifrost-trade-infra agent-config/charters/seats.yaml (sdk-widget-shell, an owner seat since infra 6939d67a): the brief's MCP tools are the Widget line's (SDK secretary's ruling, m_01M9AETX0Y); the rest of ui stays 10-cockpit's"},
+    {"seat": "sdk-widget-shell", "domain": "ui", "tools": ["get_brief", "put_brief_note", "put_summary_proposal"], "source": "bifrost-trade-infra agent-config/charters/seats.yaml (sdk-widget-shell, an owner seat since infra 6939d67a): the brief's MCP tools are the Widget line's (SDK secretary's ruling, m_01M9AETX0Y); the rest of ui stays 10-cockpit's"},
     {"seat": "8-5-ci-brief", "domain": "coordination", "source": "8-5-ci-brief letter m_01M9A55ARVJ073FW6NXEYEDGAJ: opens no API of its own, writes the console's ci-* blocks"},
     {"seat": "8-6-station-brief", "domain": "coordination", "source": "8-6-station-brief letter m_01M9A55KCXV1XGEPJB011AYGQT: opens no API of its own, writes the console's station-* blocks"},
     {"seat": "8-4-cadence", "domain": "coordination", "source": "8-4-cadence letter m_01M9A118WX65E3CSQAX19GZBR1: planning opens no API of its own (its routes are approvals')"}

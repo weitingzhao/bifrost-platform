@@ -83,6 +83,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'get_evaluation_readings',
   'get_brief',
   'put_brief_note',
+  'put_summary_proposal',
   'get_approval_readings',
   'get_waits',
   'get_wall_blocks',

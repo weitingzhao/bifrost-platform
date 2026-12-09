@@ -4,6 +4,7 @@ import { isRFC3339, putArtifact } from './runtimeTools.js'
 import { repoUsersPath, GET_REPO_USERS_DESCRIPTION } from './catalogTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath } from './busTools.js'
 import { GET_BRIEF_DESCRIPTION, PUT_BRIEF_NOTE_DESCRIPTION, NOTE_LINE, briefText, putBriefNote } from './briefTool.js'
+import { PROPOSE_SUMMARY_DESCRIPTION, proposeSummary } from './summaryProposal.js'
 import type { Reg } from './toolRegistry.js'
 
 /** Readings and the bus: repository users, records, approval and evaluation readings, the brief, events. Registered by index.ts on the full server. */
@@ -114,6 +115,25 @@ export function registerReadingsTools(reg: Reg): void {
     PUT_BRIEF_NOTE_DESCRIPTION,
     { text: z.string().min(1).max(4000).describe('The note, plain text'), days: z.number().int().min(1).max(31).optional().describe('The window the words are about (the address days), when they say better or worse'), line: z.string().regex(NOTE_LINE).optional().describe('The seat or line this note is for; lets its latest note be found without an id') },
     async ({ text, days, line }) => jsonResult(await putBriefNote(text, putArtifact, days, line)),
+    { level: 'routine', method: 'PUT', route: '/api/v1/agentrt/artifacts/{id}', phase: 'Agent' },
+  )
+
+  const place = z.union([
+    z.string().min(1).max(64).describe('A widget id'),
+    z.object({ group: z.string().min(1).max(60).describe('The question the group answers'), size: z.enum(['L', 'XL']), blocks: z.array(z.string().min(1).max(64)).min(1).max(20) }),
+  ])
+  reg(
+    'put_summary_proposal',
+    PROPOSE_SUMMARY_DESCRIPTION,
+    {
+      page: z.string().min(1).max(64).describe('The summary: a preset id (sdk, plan, station, …) or my-<name> for a new one of the user\'s own'),
+      theme: z.string().min(1).max(200).describe('The subject the page is arranged for, in the user\'s words'),
+      why: z.string().min(1).max(1000).describe('The reasoning, one or two sentences'),
+      layout: z.array(place).min(1).max(60).describe('The page in reading order'),
+      reasons: z.record(z.string(), z.string().max(200)).optional().describe('A few words per widget id: why it is here'),
+      title: z.string().max(60).optional().describe('The title of a new summary of the user\'s own (my-<name>)'),
+    },
+    async (input) => jsonResult(await proposeSummary(input, platformGet, putArtifact)),
     { level: 'routine', method: 'PUT', route: '/api/v1/agentrt/artifacts/{id}', phase: 'Agent' },
   )
 

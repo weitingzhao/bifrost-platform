@@ -518,21 +518,21 @@
   .card[data-size=hero] > .card-hero-top > .card-big > small { display: block; margin-top: 4px; }
 }
 
-/* A group (BRIEF-SPEC 5i): one place, L or XL, holding cards in the page's own cells and rows. Its name and, editing,
- * its tools float on its top edge over the gap between rows, so its cards keep their whole height. */
+/* A group (BRIEF-SPEC 5i): one place, L or XL, holding cards in the page's own cells and rows. Its name sits on its own
+ * row inside the frame, and the frame keeps a margin round its cards, so a group reads as a section of the page and its
+ * cards never touch its edge (12-08: the name floating on the edge over the cards read as crowded). */
 .cards-group { display: block; }
-.cards-group-box { position: relative; box-sizing: border-box; height: 100%; display: flex; padding: 9px 3px 3px;
-  border-radius: 22px; border: 1px solid var(--table-rule); background: color-mix(in srgb, var(--foreground) 2.5%, transparent); }
-.cards-group-h { position: absolute; z-index: 3; top: calc(var(--gap) / -2 - 8px); left: 14px; right: 14px; display: flex; align-items: center; gap: 8px; height: 18px;
-  pointer-events: none; font-size: 11px; font-weight: 650; letter-spacing: .02em; color: var(--foreground); }
-.cards-group-h > * { pointer-events: auto; padding: 0 8px; border-radius: 999px; background: var(--background); border: 1px solid var(--table-rule); line-height: 16px; }
-.cards-group-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
-.cards-group-title { all: unset; box-sizing: border-box; padding: 0 8px; border-radius: 999px; background: var(--background); border: 1px dashed var(--table-rule); line-height: 16px; min-width: 6ch; max-width: 50%; font: inherit; }
-.cards-group-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; font-weight: 400; background: none !important; border: none !important; padding: 0 !important; }
+.cards-group-box { position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px;
+  border-radius: 20px; border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); background: color-mix(in srgb, var(--foreground) 2.5%, transparent); }
+.cards-group-h { display: flex; align-items: center; gap: 10px; min-height: 22px; padding: 0 2px;
+  font-size: 12.5px; font-weight: 650; letter-spacing: .01em; color: var(--foreground); }
+.cards-group-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cards-group-title { all: unset; box-sizing: border-box; padding: 1px 4px; border-bottom: 1px dashed var(--table-rule); min-width: 6ch; max-width: 60%; font: inherit; }
+.cards-group-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; font-weight: 400; }
 .cards-group-tools .card-size { position: static; opacity: 1; transform: none; pointer-events: auto; box-shadow: none; }
 .cards-group-off { all: unset; cursor: pointer; font-size: 10.5px; color: var(--muted-foreground); padding: 0 8px; line-height: 16px; border-radius: 999px; border: 1px solid var(--table-rule); background: var(--background); }
 .cards-group-off:hover { color: var(--foreground); }
-.cards-inner { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+.cards-inner { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); padding: 0; }
 .cards[data-cols="2"] .cards-inner { grid-auto-rows: auto; }
 .cards-group-empty { grid-column: 1 / -1; margin: 0; display: grid; place-items: center; font-size: 12px; color: var(--muted-foreground);
   border: 1px dashed var(--table-rule); border-radius: 16px; margin-inline: calc(var(--gap) / 2); }
@@ -542,8 +542,6 @@
 .cards[data-editing] .cards-group > .card-size { display: none; }
 .cards-group[data-into] > .cards-group-box { border-color: var(--color-info, #6cb4ff); background: color-mix(in srgb, var(--color-info, #6cb4ff) 10%, transparent); }
 .cards-group[data-dragging] > .cards-group-box { box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
-/* Editing, a group's own tools and its cards' corners (size, ×) would meet on its top edge: its cards start lower. */
-.cards[data-editing] .cards-group-box { padding-top: 26px; }
 
 /* Still reading (BRIEF-SPEC 5j): the card keeps its place with bars where its number and lines will be; once a read is
  * slow it says what it waits for and how long, in the warning colour after SLOW_AFTER_MS. */
@@ -557,3 +555,19 @@
 @keyframes still-reading { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .still-reading-bar { animation: none; } }
 @container card (max-width: 190px) { .still-reading-bar[data-w="short"] { display: none; } }
+
+/* An agent's proposed arrangement (BRIEF-SPEC 5l): a bar over the page while it is previewed. */
+.proposal-bar { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--color-info, #6cb4ff) 45%, transparent); background: color-mix(in srgb, var(--color-info, #6cb4ff) 9%, transparent); }
+.proposal-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-info, #6cb4ff); }
+.proposal-text { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 12.5px; }
+.proposal-text p { margin: 0; }
+.proposal-head { font-weight: 600; }
+.proposal-why { color: var(--muted-foreground); }
+.proposal-reasons summary { cursor: pointer; color: var(--muted-foreground); font-size: 12px; }
+.proposal-reasons ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; color: var(--muted-foreground); }
+.proposal-reasons b { color: var(--foreground); font-weight: 600; margin-right: 4px; }
+.proposal-actions { flex: none; display: flex; gap: 8px; }
+.proposal-actions button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--table-rule); }
+.proposal-keep { background: var(--color-info, #6cb4ff); color: #06121f; border-color: transparent !important; }
+.proposal-off:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }

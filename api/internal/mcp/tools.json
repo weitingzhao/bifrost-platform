@@ -112,6 +112,7 @@
     "put_artifact",
     "put_brief_note",
     "put_ledger_entry",
+    "put_summary_proposal",
     "read_message",
     "record_external_work_event",
     "record_owner_issues",
@@ -1085,6 +1086,14 @@
    "phase": "Agent"
   },
   {
+   "name": "put_summary_proposal",
+   "level": "routine",
+   "method": "PUT",
+   "route": "/api/v1/agentrt/artifacts/{id}",
+   "role": null,
+   "phase": "Agent"
+  },
+  {
    "name": "query_prometheus",
    "level": "read",
    "method": "GET",
@@ -1424,7 +1433,7 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 154,
+  "judged_tools": 155,
   "unjudged": {
    "noun_route": [
     "get_brief",
@@ -1439,12 +1448,17 @@
    }
   ],
   "counts": {
-   "noun_route": 1
+   "noun_route": 2
   },
   "findings": [
    {
     "probe": "noun_route",
     "tool": "put_brief_note",
+    "why": "no word of the name is in its route /api/v1/agentrt/artifacts/{id}"
+   },
+   {
+    "probe": "noun_route",
+    "tool": "put_summary_proposal",
     "why": "no word of the name is in its route /api/v1/agentrt/artifacts/{id}"
    }
   ],
