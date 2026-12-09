@@ -241,6 +241,7 @@
         "sdk-layer-blocks",
         "sdk-layer-assembly",
         "sdk-rules",
+        "sdk-orders",
         "agent-runners",
         "bus-problems",
         "memory-store",
@@ -4802,6 +4803,44 @@
       }
     },
     {
+      "id": "sdk-orders",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Orders",
+      "answers": "Which work the SDK ordered from each line, where each order stands, and what that line's blocks still miss",
+      "ask": [
+        "派给谁了，改了没有",
+        "哪条线还没对齐",
+        "他们有没有对齐"
+      ],
+      "ask_source": "said",
+      "url": "#brief?b=sdk-orders",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/agentrt/tasks",
+        "/api/v1/catalog/seats",
+        "/api/v1/readings/law-scan/places"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "the task letters the SDK's seat sent another line and has not settled (GET /api/v1/agentrt/tasks)",
+        "say": "how many are with the lines, handed back for the SDK to check, past due, and how many were accepted in 30 days",
+        "state": "watch when one is past due or handed back and not judged, clear otherwise; unmeasured when the letters or the roster are not read",
+        "exceptions": "the past due, then the handed back, at most 3",
+        "reads": [
+          "/api/v1/agentrt/tasks",
+          "/api/v1/catalog/seats"
+        ],
+        "chart": "segments: past due, to check, with the lines",
+        "size": "s"
+      }
+    },
+    {
       "id": "agent-runners",
       "product": "brief",
       "kind": "block",
@@ -5217,6 +5256,7 @@
         "sdk-layer-blocks",
         "sdk-layer-assembly",
         "sdk-alignment",
+        "sdk-orders",
         "sdk-rules",
         "widget-inventory",
         "sdk-read-times",
@@ -5229,7 +5269,7 @@
       "plain": "S",
       "groups": [
         { "title": "By layer: the SDK card's four rows, adding up to it", "size": "XL", "blocks": ["sdk-layer-sources", "sdk-layer-reads", "sdk-layer-blocks", "sdk-layer-assembly"] },
-        { "title": "Standard: do the widgets keep it, and read fast", "size": "XL", "blocks": ["sdk-alignment", "sdk-rules", "widget-inventory", "sdk-read-times"] },
+        { "title": "Standard: do the widgets keep it, and read fast", "size": "XL", "blocks": ["sdk-alignment", "sdk-orders", "sdk-rules", "widget-inventory", "sdk-read-times"] },
         { "title": "Services for agents", "size": "XL", "blocks": ["services-skills", "services-hooks", "services-tools", "map-agent-services", "services-current"] }
       ]
     },

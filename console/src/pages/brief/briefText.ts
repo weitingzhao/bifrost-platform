@@ -165,7 +165,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     compute: needs(b, ...COMPUTE_BLOCKS),
     map: needs(b, 'map-conclusion'),
     mapStatus: needs(b, ...MAP_BLOCKS),
-    alignment: needs(b, 'sdk-alignment', 'sdk-conclusion'),
+    alignment: needs(b, 'sdk-alignment', 'sdk-conclusion', 'sdk-orders'),
     mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
     auditTasks: needs(b, 'audit-desk'),
     issues: needs(b, 'law-conclusion', 'law-issues'),

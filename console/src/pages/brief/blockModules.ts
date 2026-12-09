@@ -27,6 +27,7 @@ import { SDK_LAYER } from './sdkLayerBlocks'
 import { READ_TIMES } from './readTimesBlocks'
 import { ALIGNMENT } from './alignmentBlocks'
 import { SDK_RULES } from './sdkRulesBlock'
+import { SDK_ORDERS } from './sdkOrdersBlock'
 import { AGENT_RUNNERS } from './agentRunnersBlock'
 import { BUS_PROBLEMS } from './busProblemsBlock'
 import { MEMORY_STORE } from './memoryStoreBlock'
@@ -73,6 +74,7 @@ export const MODULES = [
   READ_TIMES,
   ALIGNMENT,
   SDK_RULES,
+  SDK_ORDERS,
   AGENT_RUNNERS,
   BUS_PROBLEMS,
   MEMORY_STORE,
