@@ -28,7 +28,7 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, mark, of, lead, summary, stripBelow, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text }: {
+export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text, as, page }: {
   title: string
   /** The window said whole, on the short form's hover. */
   windowFull?: string | null
@@ -36,13 +36,14 @@ export function BriefHead({ title, mark, of, lead, summary, stripBelow, scope, j
   tools?: ReactNode
   /** The address as=text: the same view as an agent reads it, one click from the page (viewHref). */
   text?: string | null
+  /** The face drawn now, and the address of the page's own face. */
+  as?: 'page' | 'text'
+  page?: string | null
   /** Who and where, from useBriefHead and nowhere else (CI line m_01M98KGSTB): the level chip (lobby › summary › page › widget);
    *  a line's seat as the roster names it, its id, domain and whether it is awake; the seat's duty card (GET
    *  /catalog/seat), a badge that opens it; the agent sitting it as its harness reported it (GET /agent/threads); the
    *  account. Required, so a new page cannot draw a head without them. */
   of: BriefHeadOf
-  /** The class the page is on, kept as a person walks from page to page. */
-  lead?: BandKind | null
   /** A summary page's widgets in one line (Owner 12-06): each card's number in its colour, a click away from the card. */
   summary?: CardSummary[] | null
   /** A widget alone: its kind, the mark its card carries (KindMark). */
@@ -72,11 +73,10 @@ export function BriefHead({ title, mark, of, lead, summary, stripBelow, scope, j
 }) {
   const [asksOpen, setAsksOpen] = useState(false)
   const { kind, seat } = of
-  // The widget's kind stays with its name: the mark its card carries.
-  const trail: Trail = !kind ? { here: title } : kind.level === 'widget' ? (kind.up ? { here: kind.up.name, leaf: kind.name } : { here: 'Widgets', leaf: kind.name }) : { here: kind.level === 'lobby' ? 'All domains' : kind.name }
+  const trail: Trail = kind?.level === 'lobby' ? {} : { leaf: kind?.name ?? title, home: kind?.up?.href ?? null }
   return (
     <header className="brief-head" data-testid="brief-head">
-      <TopBar of={of} trail={trail} lead={lead} line={seat?.seat ?? null} tools={tools} textHref={text}
+      <TopBar of={of} trail={trail} line={seat?.seat ?? null} tools={tools} as={as} pageHref={page} textHref={text}
         clock={read != null || written != null ? <HeadClock written={written ?? null} read={read ?? null} every={every ?? null} onRefresh={onRefresh} /> : null} />
       {mark ? <span className="brief-title-kind"><KindName kind={mark} /></span> : null}
       {jumps && jumps.length > 1 ? (

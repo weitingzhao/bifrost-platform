@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CLASS_IDS, UI_BLOCKS, type RegisteredBlock } from '../blockRegistry'
 import { findIn } from '../findWidget'
+import { scopeAddress, scopeOf, stepOf } from '../scope'
+import { boardOf, everyView, scopeText } from '../scopeBoard'
 import { laidOut, putOn, takenOff } from '../scopeArrange'
 import { totalOf } from '../scopeClasses'
 import { DOMAINS } from '../scopeDomains'
@@ -86,6 +88,39 @@ describe('a widget plugged in', () => {
     const lab = [block('x', 'health', DOMAINS[0]!.id), block('y', 'health', DOMAINS[0]!.id)]
     const got = widgetsOf(data([card('x', 4, 4), { ...card('y', 4, 4), state: 'unmeasured' } as CardSummary]), lab, none)
     expect(count(got.health.whole)).toEqual({ n: 1, of: 2 })
+  })
+})
+
+// owner_said be17a8c1, 40ce39aa and the ones after (2026-12-09): one lobby, two rows, whose and what.
+describe('the two rows', () => {
+  const d = data(WIDGET_BLOCKS.map(b => card(b.id, 1, 2))), all = widgetsOf(d)
+  const every = (dom: string | null) => ({ kind: 'now' as const, dom, wid: null, every: true as const })
+  it('two choices make an address, one left out is all, and it opens what it says', () => {
+    expect(scopeAddress(every(null))).toBe('#brief')
+    expect(scopeAddress({ kind: 'debt', dom: null, wid: null })).toBe('#brief?lead=debt')
+    for (const dom of [null, ...DOMAINS.map(x => x.id)]) {
+      expect(scopeOf(scopeAddress(every(dom)))).toEqual(every(dom))
+      for (const kind of CLASS_IDS) expect(scopeOf(scopeAddress({ kind, dom, wid: null }))).toEqual({ kind, dom, wid: null })
+    }
+  })
+  it('an old address opens the lobby at that domain', () => {
+    for (const x of DOMAINS.filter(y => y.preset)) expect(scopeOf(`#brief?preset=${x.preset}`)).toMatchObject({ dom: x.id, every: true })
+    expect(scopeOf('#brief?preset=ci&lead=all')).toMatchObject({ dom: 'ci', every: true })
+    expect(scopeOf('#brief?preset=plan&line=10-cockpit')).toBeNull()
+  })
+  it('the classes step round, all of them among them', () => {
+    expect(stepOf(every('ci'), 1)).toMatchObject({ kind: CLASS_IDS[0], dom: 'ci' })
+    expect(stepOf({ kind: CLASS_IDS[0]!, dom: 'ci', wid: null }, -1)).toMatchObject({ every: true, dom: 'ci' })
+  })
+  it('the table is a row a domain, each number the one its own page shows', () => {
+    const rows = boardOf(all)
+    expect(rows.filter(r => r.dom).map(r => r.dom)).toEqual(DOMAINS.map(x => x.id))
+    for (const r of rows.filter(x => x.dom)) for (const c of r.cells) expect(c.total).toEqual(totalOf(c.kind, pick(all, { kind: c.kind, dom: r.dom, wid: null })))
+  })
+  it('an agent reads the same choice: every domain by name, a domain’s widgets class by class', () => {
+    const text = (dom: string | null) => scopeText(all, every(dom), everyView(all, dom, d))
+    for (const x of DOMAINS) expect(text(null)).toContain(`${x.name}: `)
+    for (const w of pick(all, { kind: 'health', dom: 'ci', wid: null })) expect(text('ci')).toContain(w.name)
   })
 })
 

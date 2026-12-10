@@ -1,30 +1,34 @@
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
+import { LayoutGrid } from 'lucide-react'
 import { UndoToast } from '@bifrost/ui'
 import { serverFetch } from '@/api/serverContact'
 import { widgetsOf as orderedIds } from './arrangement'
-import { CLASSES, CLASS_IDS, type BandKind } from './blockRegistry'
+import { CLASSES, CLASS_BY_ID, CLASS_IDS, type BandKind } from './blockRegistry'
 import { BriefHead } from './BriefHead'
 import { briefViewHeader, parseBriefHash } from './briefSpec'
 import { KindIcon } from './cards/KindMark'
 import { ProposalBar } from './ProposalBar'
-import { type Scope, outOf, proposalIn, scopeAddress, scopeOf } from './scope'
+import { type Scope, asText, proposalIn, scopeAddress, scopeOf, stepOf, textAddress } from './scope'
+import { DomainBoard } from './DomainBoard'
+import { boardOf, everyView, redIn, scopeText } from './scopeBoard'
 import type { Laid } from './scopeArrange'
 import { useScopeData } from './scopeData'
-import { DOMAIN_BY_ID } from './scopeDomains'
 import { ScopeStage } from './scopeStage'
 import { totalOf } from './scopeClasses'
 import { type PageView, type Widgets, domainLine, pageOf, pick, textOf, widgetsOf } from './scopeWidgets'
 import { PageTools } from './SummaryEditor'
-import { useBriefPages } from './useBriefPages'
-import { guestHomes, sparesOn, useScopeArrange } from './useScopeArrange'
+import { type UserPages, useBriefPages } from './useBriefPages'
+import type { ScopeData } from './widgets/widget'
+import { WhoseRow } from './WhoseRow'
+import { guestHomes, sparesOn, useKeptPage, useScopeArrange } from './useScopeArrange'
 import { useBriefHead } from './useBriefHead'
 import './brief.css'
 import './scope.css'
 
 /*
- * One page for every scope: the lobby (every domain), a summary (one domain) and one widget of it. The bar, the five
- * classes, the verdict, the row of ways one level down and the three slots beside stand at the same place and size
- * whatever the scope; only the widgets in the middle change, and they are the registry's, picked by class and domain.
+ * One page, the lobby, and two rows that choose what it shows: whose (every domain or one) and what (every class or one).
+ * A click on one leaves the other. The rows, the verdict and the three slots beside stand at the same place and size
+ * whatever is chosen; only the middle changes, and its widgets are the registry's, picked by class and domain.
  */
 
 const orderOf = (l: Laid) => orderedIds(l.a)
@@ -41,37 +45,57 @@ function Texture({ kind }: { kind: BandKind }) {
 }
 
 /** The frame, and in the middle of it what stands there. */
-export function ScopeFrame({ scope, all, view: v, children }: { scope: Scope; all: Widgets; view: PageView; children: ReactNode }) {
-  const { kind, dom } = scope
-  const at = CLASSES.findIndex(c => c.id === kind)
+export function ScopeFrame({ scope, all, view: v, user, text, children }: { scope: Scope; all: Widgets; view: PageView; user: UserPages; text: boolean; children: ReactNode }) {
+  const { kind, dom, every } = scope
+  const at = every ? 0 : CLASSES.findIndex(c => c.id === kind) + 1
+  const href = (s: Scope) => (text ? textAddress(s) : scopeAddress(s))
+  const red = useMemo(() => redIn(boardOf(all)), [all])
   return (
     <section className="lf" style={{ '--tabs': CLASSES.length } as CSSProperties}>
+      <WhoseRow scope={scope} red={red} user={user} text={text} />
       <nav className="lf-tabs" aria-label="Classes">
+        <a className="lf-tab lf-tab-all" href={href({ kind, dom, wid: null, every: true })} data-testid="lf-tab-all" {...(every ? { 'aria-current': 'page' as const } : {})}><LayoutGrid className="kind-icon" aria-hidden="true" /><b>All</b><small>At once</small></a>
         {CLASSES.map(c => {
           const t = totalOf(c.id, pick(all, { kind: c.id, dom, wid: null }))
           return (
-            <a key={c.id} className="lf-tab" href={scopeAddress({ kind: c.id, dom, wid: null })} data-testid={`lf-tab-${c.id}`} {...(c.id === kind ? { 'aria-current': 'page' as const } : {})}>
+            <a key={c.id} className="lf-tab" href={href({ kind: c.id, dom, wid: null })} data-testid={`lf-tab-${c.id}`} {...(c.id === kind && !every ? { 'aria-current': 'page' as const } : {})}>
               <KindIcon kind={c.id} /><b>{c.name}{t?.wrong ? <span className="lf-dot" title="Something here is wrong" /> : null}</b><i>{textOf(t)}</i><small>{c.asks}</small>
             </a>
           )
         })}
       </nav>
-      <div className="lf-card" data-first={at === 0 ? '' : undefined} data-last={at === CLASSES.length - 1 ? '' : undefined}>
-        <div className="lf-verdict" data-testid="lf-verdict" {...(v.tone ? { 'data-tone': v.tone } : {})}>
-          <Texture kind={kind} />
-          <div className="lf-big">{v.big}{v.unit ? <sup>{v.unit}</sup> : null}</div>
+      {text ? children : (
+      <div className="lf-card" data-first={at === 0 ? '' : undefined} data-last={at === CLASSES.length ? '' : undefined}>
+        <div className="lf-verdict" data-testid="lf-verdict" {...(v.tone ? { 'data-tone': v.tone } : {})} {...(v.big ? {} : { 'data-none': '' })}>
+          {every ? null : <Texture kind={kind} />}
+          {v.big ? <div className="lf-big">{v.big}{v.unit ? <sup>{v.unit}</sup> : null}</div> : null}
           <div className="lf-say"><em>{v.what}</em><p title={v.say}>{v.say}</p></div>
         </div>
-        <nav className="lf-doms" data-testid="lf-doms" aria-label={dom ? 'Widgets' : 'Domains'}>
-          {dom ? <a className="lf-up" href={scopeAddress({ kind, dom: null, wid: null })}>‹ All domains</a> : null}
-          {v.doors.map(d => <a key={d.id} className="lf-dom" href={scopeAddress(d.to)} data-door={d.id} {...(d.none ? { 'data-none': '' } : {})} {...(d.on ? { 'aria-current': 'true' as const } : {})}>{d.name}{d.value ? <b {...(d.tone ? { 'data-tone': d.tone } : {})}>{d.value}</b> : null}{d.on ? null : <em>›</em>}</a>)}
-          {v.stray ? <span className="lf-dom lf-stray" data-none="" title="What belongs to no domain: counted here, and on no domain's page">No domain<b>{v.stray}</b></span> : null}
-        </nav>
         <div className="lf-body">
-          <div className="lf-stage" data-testid="lf-stage">{children}</div>
+          <div className="lf-stage" data-testid="lf-stage">
+            {v.doors.length ? (
+              <nav className="lf-doms" data-testid="lf-doms" aria-label="The other widgets here">
+                {v.doors.map(d => <a key={d.id} className="lf-dom" href={scopeAddress(d.to)} data-door={d.id} {...(d.on ? { 'aria-current': 'true' as const } : {})}>{d.name}{d.value ? <b {...(d.tone ? { 'data-tone': d.tone } : {})}>{d.value}</b> : null}</a>)}
+              </nav>
+            ) : null}
+            {children}
+          </div>
           <aside className="lf-rail" data-testid="lf-rail">{v.slots.map(s => <div key={s.head}><h4>{s.head}</h4><strong title={s.value} {...(s.unmeasured ? { 'data-none': '' } : {})}>{s.value}</strong><p>{s.note}</p></div>)}</aside>
         </div>
       </div>
+      )}
+    </section>
+  )
+}
+
+/** One class of a domain under all its classes: its number and its widgets, in the order kept for its own page. */
+function ClassSection({ kind, dom, all, data, user }: { kind: BandKind; dom: string; all: Widgets; data: ScopeData; user: UserPages }) {
+  const scope: Scope = { kind, dom, wid: null }
+  const page = useKeptPage(scope, all, user), view = pageOf(all, scope, data, orderOf(page.laid)), own = pick(all, scope), t = totalOf(kind, own)
+  return (
+    <section className="lf-sect" data-class={kind}>
+      <h2><a href={scopeAddress(scope)}><KindIcon kind={kind} />{CLASS_BY_ID[kind].name}</a>{t ? <b {...(t.tone ? { 'data-tone': t.tone } : {})}>{textOf(t)}</b> : null}<span>{t ? t.what : view.reading ? 'reading' : own.length ? '' : 'no widget yet'}</span></h2>
+      {own.length || page.widgets.size ? <ScopeStage scope={scope} view={view} laid={page.laid} widgets={page.widgets} sizes={page.sizes} editing={null} /> : null}
     </section>
   )
 }
@@ -83,32 +107,34 @@ export function useScope(): Scope | null {
   return useMemo(() => scopeOf(hash), [hash])
 }
 
-/** Left and right change the class, Escape goes one level out; neither while the page is being edited. */
-function useKeys(scope: Scope, done: (() => void) | null) {
+/** Left and right change the class, Escape leaves a widget; neither while the page is being edited. */
+function useKeys(scope: Scope, text: boolean, done: (() => void) | null) {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [role=menu], details[open]')) return
       if (done) { if (e.key === 'Escape') done(); return }
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-      const to = step ? { ...scope, wid: null, kind: CLASS_IDS[(CLASS_IDS.indexOf(scope.kind) + step + CLASS_IDS.length) % CLASS_IDS.length]! } : e.key === 'Escape' ? outOf(scope) : null
-      if (to) window.location.hash = scopeAddress(to)
+      const to = e.key === 'ArrowRight' ? stepOf(scope, 1) : e.key === 'ArrowLeft' ? stepOf(scope, -1) : e.key === 'Escape' && scope.wid ? { ...scope, wid: null } : null
+      if (to) window.location.hash = text ? textAddress(to) : scopeAddress(to)
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [scope, done])
+  }, [scope, text, done])
 }
 
+/** The class pages a scope draws: its own, or each of them. */
+const pagesOf = (s: Scope): Scope[] => (s.every ? CLASS_IDS.map(kind => ({ kind, dom: s.dom, wid: null })) : [s])
+
 export function ScopePage({ scope }: { scope: Scope }) {
-  const { kind, dom, wid } = scope
+  const { kind, dom, wid, every } = scope
   const user = useBriefPages()
-  const { data, readers, at, refresh } = useScopeData(dom, guestHomes(user, scope), sparesOn(user, scope))
+  const on = pagesOf(scope)
+  const { data, readers, at, refresh } = useScopeData(dom, [...new Set(on.flatMap(s => guestHomes(user, s)))], on.flatMap(s => sparesOn(user, s)))
   const all = useMemo(() => widgetsOf(data), [data])
-  const hash = window.location.hash, hex = wid ? null : proposalIn(hash)
+  const hash = window.location.hash, hex = wid || every ? null : proposalIn(hash), text = asText(hash)
   const page = useScopeArrange(scope, all, user, hex)
-  const view = pageOf(all, scope, data, orderOf(page.laid))
-  const domain = dom ? DOMAIN_BY_ID.get(dom)! : null
+  const view = every ? everyView(all, dom, data) : pageOf(all, scope, data, orderOf(page.laid))
   const one = wid ? view.widgets.find(w => w.id === wid) : undefined
-  useKeys(scope, page.editing?.done ?? null)
+  useKeys(scope, text, page.editing?.done ?? null)
   // A widget just found says where the page stands instead.
   const found = page.spot != null
   // eslint-disable-next-line react-hooks/exhaustive-deps -- on entering a page, not when a found widget has been shown
@@ -116,17 +142,21 @@ export function ScopePage({ scope }: { scope: Scope }) {
   // One read per opening says the page was viewed, on which address (brief-use). A failure costs the page nothing.
   const seen = briefViewHeader(parseBriefHash(hash))
   useEffect(() => { serverFetch('/health', { cache: 'no-store', headers: { 'X-Bifrost-View': seen } }, { observe: false }).catch(() => undefined) }, [seen])
-  const of = useBriefHead({ kind: one ? { level: 'widget', name: one.name, up: { name: domain?.name ?? 'All domains', href: scopeAddress({ kind, dom, wid: null }) } } : domain ? { level: 'summary', name: domain.name } : { level: 'lobby', name: 'Summaries' }, line: dom ? domainLine(dom) : null })
+  const of = useBriefHead({ kind: one ? { level: 'widget', name: one.name, up: { name: 'Lobby', href: scopeAddress({ ...scope, wid: null }) } } : { level: 'lobby', name: 'Lobby' }, line: dom ? domainLine(dom) : null })
   const leave = () => { window.location.hash = scopeAddress(scope) }
+  const stage = () => {
+    if (text) return <pre className="brief-text" data-testid="brief-text">{view.reading ? 'reading the system…' : scopeText(all, scope, view)}</pre>
+    if (every && dom == null) return <DomainBoard rows={boardOf(all)} reading={view.reading} />
+    if (every) return CLASS_IDS.map(k => <ClassSection key={`${k}/${dom}`} kind={k} dom={dom!} all={all} data={data} user={user} />)
+    return <ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={page.laid} widgets={page.widgets} sizes={page.sizes} editing={page.editing} spot={page.spot}
+      bar={page.proposal ? <ProposalBar proposal={page.proposal.read} name={page.proposal.name} onKeep={() => { page.proposal!.keep(); leave() }} onDismiss={leave} /> : null} />
+  }
   return (
     <main className="brief brief-scope" data-testid="brief-scope" data-wide="">
-      <BriefHead title={domain?.name ?? 'All domains'} of={of} lead={kind} tools={<PageTools on={page.tools} />} read={at} onRefresh={refresh} text={domain && !domain.preset ? null : `${scopeAddress({ kind, dom, wid: null })}&as=text`} />
+      <BriefHead title="Lobby" of={of} tools={<PageTools on={page.tools} />} read={at} onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
       {readers}
       {page.undo ? <UndoToast key={page.undo.n} open message={page.undo.said} onAction={page.undo.run} onClose={page.undo.forget} /> : null}
-      <ScopeFrame scope={scope} all={all} view={view}>
-        <ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={page.laid} widgets={page.widgets} sizes={page.sizes} editing={page.editing} spot={page.spot}
-          bar={page.proposal ? <ProposalBar proposal={page.proposal.read} name={page.proposal.name} onKeep={() => { page.proposal!.keep(); leave() }} onDismiss={leave} /> : null} />
-      </ScopeFrame>
+      <ScopeFrame scope={scope} all={all} view={view} user={user} text={text}>{stage()}</ScopeFrame>
     </main>
   )
 }

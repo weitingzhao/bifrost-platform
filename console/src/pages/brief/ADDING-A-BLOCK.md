@@ -1,4 +1,4 @@
-# 怎么加一块积木（v2.2，2026-12-09）
+# 怎么加一块积木（v2.3，2026-12-09）
 
 每条线自己写自己的块文件（2026-12-07 起）。卡片外框和取数地址归 ui-console；登记结构、检查、文本版、脚手架和本页归
 SDK · Architecture（席位 sdk-widget-shell）。
@@ -22,6 +22,17 @@ v2.0 按两个冷启动试点改（12-09，sdk-widget-shell/I17：一块读 eval
 | 取数编排、地址 | ui-console | `BriefPage.tsx`、`briefSpec.ts`、`briefCards.ts`、`briefModel.ts`、`briefCells.ts`、`api/briefReads.ts` |
 | 文本版、登记结构、`blockRegistry.ts`、契约检查、脚手架 | SDK · Architecture | `briefText.ts`、`ui-blocks.json`、`__tests__/widgetContract.test.ts`、`scripts/ui-blocks/new_block.py` |
 | 规范文字（尺寸表、场景、颜色） | ui-design | bifrost-ui `docs/VISUAL-LANGUAGE.md` |
+
+## 第一条：先概括，图只画一遍
+
+动手前先答两句（规范 5r）：
+
+1. **这一块的一个数、一句话是什么？** 说不出来，先别画。数要能往上加：停了几件、达没达到目标、交付了几条、欠几件、成了几件。
+2. **已经有块画这份数了吗？** 有，就并进那一块（`widgets/<名字>.widget.ts` 的 `with` 能把别的块的卡一起拿来画），
+   不另画一张；被并的在登记里写 `no_widget`。
+
+登记里多写两个字段：`class`（now、health、build、debt、history 里的一个）、`home`（算在哪个领域；各领域都有行的写 `null`）。
+写完它就在自己领域的页和大厅里，不用改页面代码；缺了什么，大厅页脚会写出来。
 
 ## 加一块
 

@@ -9,10 +9,10 @@ import { findIn, matchOf } from './findWidget'
 import { type Scope, scopeAddress } from './scope'
 import { type Laid, grouped, groupSet, laidOut, moved, pageKey, proposedDef, putOn, sorted, takenOff, unsorted } from './scopeArrange'
 import { type Sort, SORTS, sortBy } from './scopeClasses'
-import { DOMAIN_BY_ID } from './scopeDomains'
 import type { Editing } from './scopeStage'
-import { SPARE_BLOCKS, WIDGET_BLOCKS, type Widgets, guest, homeOf, pick, waiting } from './scopeWidgets'
+import { SPARE_BLOCKS, WIDGET_BLOCKS, type Widgets, boardsOf, guest, homeOf, pick, waiting } from './scopeWidgets'
 import type { ToolsOn } from './SummaryEditor'
+import { DOMAIN_BY_ID } from './scopeDomains'
 import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './summaryProposal'
 import type { UserPages } from './useBriefPages'
 import type { Widget } from './widgets/widget'
@@ -51,6 +51,18 @@ export type Arranged = {
   undo: { said: string; n: number; run: () => void; forget: () => void } | null
 }
 
+/** A page as it is kept: its own widgets, those a person put there, and where each stands. */
+function pageAt(scope: Scope, all: Widgets, def: BriefPageDef | undefined, read: (own: readonly Widget[]) => BriefPageDef | undefined = () => def) {
+  const own = pick(all, { ...scope, wid: null }), ids = own.map(w => w.id), shown = read(own), byId = new Map(own.map(w => [w.id, w]))
+  for (const id of [...(shown?.blocks ?? []), ...Object.values(shown?.groups ?? {}).flatMap(g => g.blocks)]) { if (byId.has(id)) continue; const b = byName.get(id), w = guest(all, id, scope.dom) ?? (b?.class === scope.kind && (isSpare.has(id) || homeOf(b) !== scope.dom) ? waiting(b) : undefined); if (w) byId.set(id, w) }
+  return { ids, shown, byId, laid: laidOut(shown, ids, (sort: Sort, id) => { const w = byId.get(id); return w ? sortBy(sort)(w) : null }) }
+}
+/** A page drawn and not edited: one class of a domain under all its classes. */
+export function useKeptPage(scope: Scope, all: Widgets, user: UserPages): { laid: Laid; widgets: ReadonlyMap<string, Widget>; sizes: CardSizes } {
+  const key = pageKey(scope), sizes = useCardSizes(key), { laid, byId } = pageAt(scope, all, user.pages[key])
+  return { laid, widgets: byId, sizes }
+}
+
 /** A change that can be taken back, on the page it was made to. */
 type Step = { key: string; def: BriefPageDef | undefined; sizes: Record<string, Family | 'default'> }
 
@@ -68,15 +80,8 @@ export function useScopeArrange(scope: Scope, all: Widgets, user: UserPages, hex
   const read = useQuery({ queryKey: ['brief', 'proposal', hex], queryFn: ({ signal }) => fetchArtifactText(proposalPath(hex!), signal).then(r => r.text), enabled: hex != null, staleTime: Infinity, retry: false })
   const asked = hex == null ? null : read.data != null ? proposalOf(read.data, key) : read.error ? { why: `not read: ${read.error.message}` } : null
 
-  const own = useMemo(() => pick(all, { ...scope, wid: null }), [all, scope])
-  const ids = own.map(w => w.id)
-  const was = user.pages[key], shown = isDrawable(asked) ? proposedDef(asked.def, ids) : was
-  const byId = useMemo(() => {
-    const m = new Map(own.map(w => [w.id, w]))
-    for (const id of [...(shown?.blocks ?? []), ...Object.values(shown?.groups ?? {}).flatMap(g => g.blocks)]) { if (m.has(id)) continue; const b = byName.get(id), w = guest(all, id, scope.dom) ?? (b?.class === scope.kind && (isSpare.has(id) || homeOf(b) !== scope.dom) ? waiting(b) : undefined); if (w) m.set(id, w) }
-    return m
-  }, [all, own, shown, scope.dom, scope.kind])
-  const laid = laidOut(shown, ids, (sort: Sort, id) => { const w = byId.get(id); return w ? sortBy(sort)(w) : null })
+  const was = user.pages[key], proposed = isDrawable(asked) ? asked.def : null
+  const { ids, shown, byId, laid } = useMemo(() => pageAt(scope, all, was, own => (proposed ? proposedDef(proposed, own.map(w => w.id)) : was)), [all, scope, was, proposed])
 
   // A change that is not a sort is made to the person's own order, which a sort lies over.
   const under = laidOut(unsorted(shown), ids, () => null)
@@ -96,13 +101,13 @@ export function useScopeArrange(scope: Scope, all: Widgets, user: UserPages, hex
   }
   const picked: CardSizes = { ...sizes, choose: (id, z) => { step(z === 'default' ? `${nameOf(id)} back to its own size` : `${nameOf(id)} made ${z}`); sizes.choose(id, z) } }
   const anySize = [...byId.keys()].some(id => sizes.chosen(id))
-  const reset = was || anySize ? () => { step('Back to the default'); put(undefined); for (const id of byId.keys()) if (sizes.chosen(id)) sizes.choose(id, 'default') } : null
+  const reset = !scope.every && (was || anySize) ? () => { step('Back to the default'); put(undefined); for (const id of byId.keys()) if (sizes.chosen(id)) sizes.choose(id, 'default') } : null
   const add = (id: string) => keep(putOn(under, was, id), `${nameOf(id)} added`)
   const group = () => { setEditing(true); keep(grouped(laid), 'New group') }
   const remove = (id: string) => keep(takenOff(under, was, id), id in laid.a.groups ? `${nameOf(id)} ungrouped` : `${nameOf(id)} taken off`)
   const placed = new Set([...laid.a.order, ...Object.values(laid.a.groups).flatMap(g => g.blocks)])
   const off = laid.off.filter(id => !placed.has(id) && isWidget.has(id)).map(id => ({ id, name: nameOf(id) }))
-  const arranging = editing && asked == null && scope.wid == null
+  const arranging = editing && asked == null && scope.wid == null && !scope.every
 
   /* Finding a widget, whatever page is open: it stands on its own class's page of this scope, and that page opens. */
   const pageOfBlock = (b: RegisteredBlock): Scope => ({ kind: b.class!, dom: scope.dom, wid: null })
@@ -132,11 +137,11 @@ export function useScopeArrange(scope: Scope, all: Widgets, user: UserPages, hex
     window.location.hash = scopeAddress(to)
   }
   const tools: ToolsOn = {
-    find, add: take, prompt: 'Find a widget', still: scope.wid ? 'A widget alone has nothing to arrange' : null,
+    find, add: take, prompt: 'Find a widget', still: scope.wid ? 'A widget alone has nothing to arrange' : scope.every ? 'Choose a class to arrange its page' : null,
     editing: arranging, setEditing,
     sort: { by: laid.by, ways: [...(was && (!was.sort || was.blocks.length) ? [{ id: 'own', name: 'Your own order' }] : []), ...SORTS], choose: id => keep(sorted(laid, was, id as Sort | 'own'), `Sorted: ${(SORTS.find(s => s.id === id)?.name ?? 'your own order').toLowerCase()}`) },
     reset: reset ? { word: 'Back to the default', run: reset } : null,
-    user,
+    user, boards: boardsOf(scope.dom),
   }
   return {
     laid, widgets: byId, sizes: picked, setEditing, tools,
@@ -146,7 +151,7 @@ export function useScopeArrange(scope: Scope, all: Widgets, user: UserPages, hex
       add, group, off, undo: mine.length ? back : null, reset, done: () => setEditing(false),
     } : null,
     proposal: hex == null ? null : { read: asked, name: nameOf, keep: () => { if (isDrawable(asked)) keep(proposedDef(asked.def, ids), 'Kept the proposed arrangement') } },
-    spot: spot?.key === key && !scope.wid ? { id: spot.id, n: spot.n } : null,
+    spot: spot?.key === key && !scope.wid && !scope.every ? { id: spot.id, n: spot.n } : null,
     undo: said?.key === key ? { said: said.text, n: said.n, run: back, forget: () => setSaid(null) } : null,
   }
 }

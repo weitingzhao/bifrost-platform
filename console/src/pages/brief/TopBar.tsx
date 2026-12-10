@@ -1,12 +1,8 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { ArrowDownWideNarrow, Ellipsis, House, Pencil, Search, User } from 'lucide-react'
 import type { SeatCard } from '@/api/seatCard'
-import { CLASS_IDS, type BandKind, UI_PRESETS } from './blockRegistry'
 import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveBlocks'
 import { openerOf } from './opener'
-import { presetAddress } from './lobby'
-import { scopeAddress } from './scope'
-import { DOMAINS } from './scopeDomains'
 import type { BriefHeadOf } from './useBriefHead'
 import './topBar.css'
 
@@ -16,8 +12,8 @@ import './topBar.css'
  * its place, greyed, and says why on hover. Nothing a page shows moves it.
  */
 
-/** Where the page sits, after Summaries: the domain (or what stands for one) and the widget on it. */
-export type Trail = { here: string; leaf?: string | null; hereHref?: string | null }
+/** Where the page sits: the lobby, or after it the widget or page open; home: where in the lobby it belongs. */
+export type Trail = { leaf?: string | null; home?: string | null }
 
 /** The kept numbers on this computer (dev server, PROD_READ_SNAPSHOT): nobody signs in to them. */
 const isLocalSample = () => typeof document !== 'undefined' && document.documentElement.dataset.localSample != null
@@ -68,35 +64,20 @@ function Who({ of, line }: { of: BriefHeadOf; line?: string | null }) {
   )
 }
 
-/** Summaries › the domain, its name opening every other › the widget. What is already there never moves as you go in. */
-function Where({ trail, lead, line }: { trail: Trail; lead: BandKind | null; line: string | null }) {
-  const kind = lead ?? 'now', others = UI_PRESETS.filter(p => !DOMAINS.some(d => d.preset === p.id))
+/** The lobby, and after it what is open in it: a widget, or a page that is none of its own. */
+function Where({ trail }: { trail: Trail }) {
   return (
     <nav className="tb-where" aria-label="Where you are" data-testid="tb-where">
-      <a className="tb-home" href={scopeAddress({ kind, dom: null, wid: null })} title="Every domain"><House aria-hidden="true" />Summaries</a>
-      <em aria-hidden="true">›</em>
-      <details className="tb-pop" data-testid="brief-switch" {...(trail.leaf ? {} : { 'data-last': '' })}>
-        <summary title="Every other page">{trail.here}</summary>
-        <div className="tb-card tb-list">
-          <a href={scopeAddress({ kind, dom: null, wid: null })} {...(trail.here === 'All domains' ? { 'aria-current': 'page' as const } : {})}>All domains</a>
-          {DOMAINS.map(d => <a key={d.id} href={scopeAddress({ kind: lead ?? 'health', dom: d.id, wid: null })} {...(d.name === trail.here ? { 'aria-current': 'page' as const } : {})}>{d.name}</a>)}
-          <hr />
-          {others.map(p => <a key={p.id} href={presetAddress(p, line)} {...(p.name === trail.here ? { 'aria-current': 'page' as const } : {})}>{p.name}</a>)}
-          <a href="#brief?lead=all">Every page, as tiles</a>
-        </div>
-      </details>
-      {trail.leaf ? <><em aria-hidden="true">›</em><h1 title={trail.leaf}>{trail.leaf}</h1></> : <h1 className="sr-only">{trail.here}</h1>}
+      <a className="tb-home" href={trail.home ?? '#brief'} title="The lobby: every domain, every class"><House aria-hidden="true" />Lobby</a>
+      {trail.leaf ? <><em aria-hidden="true">›</em><h1 title={trail.leaf}>{trail.leaf}</h1></> : <h1 className="sr-only">Lobby</h1>}
     </nav>
   )
 }
 
 const off = (what: string) => `${what}: this page is no arrangement of widgets`
-
-export function TopBar({ of, trail, lead = null, line = null, tools, clock, as = 'page', pageHref, textHref }: {
+export function TopBar({ of, trail, line = null, tools, clock, as = 'page', pageHref, textHref }: {
   of: BriefHeadOf
   trail: Trail
-  /** The class the page is on, kept on the way out and across. */
-  lead?: BandKind | null
   /** The line the page names, for the pages that are opened for one. */
   line?: string | null
   /** The page's own search, Edit, Sort and more; greyed in their place when it has none. */
@@ -119,7 +100,7 @@ export function TopBar({ of, trail, lead = null, line = null, tools, clock, as =
     <>
       <div className="tb" ref={bar} data-testid="top-bar">
         <div className="tb-in">
-          <div className="tb-left"><Where trail={trail} lead={lead && CLASS_IDS.includes(lead) ? lead : null} line={line} /><Who of={of} line={line} /></div>
+          <div className="tb-left"><Where trail={trail} /><Who of={of} line={line} /></div>
           <div className="tb-right">
             <div className="tb-tools" data-testid="tb-tools">{tools ?? <div className="sum-tools"><button type="button" className="sum-btn" disabled title={off('Find')}><Search aria-hidden="true" /><u>Find a widget</u></button><button type="button" className="sum-btn" disabled title={off('Edit')}><Pencil aria-hidden="true" /><u>Edit</u></button><button type="button" className="sum-btn" disabled title={off('Sort')}><ArrowDownWideNarrow aria-hidden="true" /><u>Sort</u></button><button type="button" className="sum-btn sum-icon" disabled title={off('More')} aria-label="More"><Ellipsis aria-hidden="true" /></button></div>}</div>
             <div className="tb-clock" data-testid="tb-clock">{clock ?? <span className="tb-none" title="This page has not read the system yet">not read</span>}</div>

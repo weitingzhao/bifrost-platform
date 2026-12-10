@@ -168,7 +168,7 @@ export function BriefLobby() {
       <main className="brief" data-testid="brief-lobby-text">
         {goalReaders}
         {readers.map(p => <TileReader key={`${p.id}|${line ?? ''}`} preset={p} line={line} onCard={onCard} />)}
-        <TopBar of={head} trail={{ here: 'All domains' }} as="text" pageHref={lobbyHref(line, false)} />
+        <TopBar of={head} trail={{}} as="text" pageHref={lobbyHref(line, false)} />
         <pre className="brief-text" data-testid="brief-text">{reading ? 'reading the system…' : lobbyText(all, opening)}</pre>
       </main>
     )

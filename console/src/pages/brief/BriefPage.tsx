@@ -14,6 +14,7 @@ import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from '.
 import { ProposalBar } from './ProposalBar'
 import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './summaryProposal'
 import { arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
+import { WhoseRow } from './WhoseRow'
 import { useBriefPages } from './useBriefPages'
 import { TopBar } from './TopBar'
 import { BriefHead, SummaryStrip } from './BriefHead'
@@ -423,7 +424,7 @@ export function BriefPage() {
   if (spec.as === 'text')
     return (
       <main className="brief" data-testid="brief">
-        <TopBar of={headOf} trail={headOf.kind?.level === 'widget' ? { here: headOf.kind.up?.name ?? 'Widgets', leaf: headOf.kind.name } : { here: headOf.kind?.name ?? spec.pageTitle ?? 'Brief' }} as="text" pageHref={viewHref(spec, 'page')} />
+        <TopBar of={headOf} trail={{ leaf: headOf.kind?.name ?? spec.pageTitle ?? 'Brief', home: headOf.kind?.up?.href ?? null }} as="text" pageHref={viewHref(spec, 'page')} />
         {built ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, built, sub, denied, noteList, headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined))}</pre> : <pre className="brief-text">reading the system…</pre>}
       </main>
     )
@@ -502,6 +503,7 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
+      {spec.preset || spec.page ? <div className="lf lf-lone"><WhoseRow scope={null} page={spec.page ?? null} user={user} /></div> : null}
       {goal ? <SummaryGoalView s={goal} alone={picked != null} tabs={strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />

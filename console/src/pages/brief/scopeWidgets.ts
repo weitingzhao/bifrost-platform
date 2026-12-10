@@ -7,6 +7,7 @@
 
 import { CLASS_BY_ID, CLASS_IDS, UI_BLOCKS, UI_PRESETS, pageLine, type BandKind, type RegisteredBlock } from './blockRegistry'
 import { isPlanCard, isSummaryWidget } from './briefSpec'
+import { presetAddress } from './lobby'
 import type { Scope } from './scope'
 import { DOMAINS, DOMAIN_BY_ID, domainOfSeat } from './scopeDomains'
 import { cardWidget } from './widgets/card'
@@ -27,6 +28,11 @@ export const domainLine = (dom: string): string | null => {
   return (p && pageLine(p)) ?? d.seats.find(s => !s.endsWith('*')) ?? null
 }
 
+/** The pages that are no domain's (a Board, what is owed), for the domain chosen; none when all are. */
+export const boardsOf = (dom: string | null): { name: string; href: string }[] => {
+  const line = dom && domainLine(dom)
+  return line ? UI_PRESETS.filter(p => !DOMAINS.some(d => d.preset === p.id)).map(p => ({ name: p.name, href: presetAddress(p, line) })) : []
+}
 
 const MODULES: ReadonlyMap<string, WidgetModule> = new Map(Object.values(import.meta.glob<{ default: WidgetModule }>('./widgets/*.widget.ts', { eager: true })).map(m => [m.default.block, m.default]))
 
@@ -82,8 +88,8 @@ export function guest(all: Widgets, id: string, dom: string | null): Widget | un
 export const textOf = (t: Total | null) => (t ? `${t.text}${t.unit ?? ''}` : '–')
 
 /* ---------- a page: what stands in the frame ---------- */
-export type Door = { id: string; name: string; value: string; tone?: Tone; to: Scope; on: boolean; none?: boolean }
-export type PageView = { reading: boolean; why: string | null; big: string; unit?: string; tone?: Tone; what: string; say: string; doors: Door[]; stray: string | null; slots: Slot[]; widgets: Widget[]; refused: { name: string; why: string }[] }
+export type Door = { id: string; name: string; value: string; tone?: Tone; to: Scope; on: boolean }
+export type PageView = { reading: boolean; why: string | null; big: string; unit?: string; tone?: Tone; what: string; say: string; /** The others of its domain and class, beside a widget alone. */ doors: Door[]; slots: Slot[]; widgets: Widget[]; refused: { name: string; why: string }[] }
 
 /** The page at a scope: the frame's words, the ways one level down, the widgets to draw; order: the order they are shown in. */
 export function pageOf(all: Widgets, scope: Scope, d: ScopeData, order: readonly string[] = []): PageView {
@@ -93,12 +99,8 @@ export function pageOf(all: Widgets, scope: Scope, d: ScopeData, order: readonly
   const { why } = all[kind], reading = all[kind].reading.some(h => h == null || dom == null || h === dom)
   const t = totalOf(kind, here)
   const domSlots = slotsOf(kind, one ? [one] : here, dom, d)
-  const doors: Door[] = dom == null
-    ? [{ id: 'all', name: 'All', value: '', to: { kind, dom: null, wid: null }, on: true }, ...DOMAINS.map(x => { const own = pick(all, { kind, dom: x.id, wid: null }), n = totalOf(kind, own); return { id: x.id, name: x.name, value: n ? textOf(n) : '', ...(n?.wrong && n.tone === 'bad' ? { tone: 'bad' as const } : {}), to: { kind, dom: x.id, wid: null }, on: false, none: !own.length } })]
-    : [{ id: 'all', name: `All of ${nameOf(dom)}`, value: '', to: { kind, dom, wid: null }, on: !one }, ...here.map(w => ({ id: w.id, name: w.name, value: w.value, ...(w.tone === 'bad' ? { tone: w.tone } : {}), to: { kind, dom, wid: w.id }, on: w.id === wid }))]
-  const loose = dom == null ? totalOf(kind, all[kind].parts.filter(w => w.domain == null)) : null
-  const stray = loose && (loose.count.of ?? loose.count.n) ? textOf(loose) : null
-  const frame = { doors, stray, slots: domSlots, refused: dom == null ? all[kind].refused : [] }
+  const doors: Door[] = !one ? [] : [{ id: 'all', name: 'All', value: '', to: { kind, dom, wid: null }, on: false }, ...here.map(w => ({ id: w.id, name: w.name, value: w.value, ...(w.tone === 'bad' ? { tone: w.tone } : {}), to: { kind, dom, wid: w.id }, on: w.id === wid }))]
+  const frame = { doors, slots: domSlots, refused: dom == null ? all[kind].refused : [] }
   if (one) return { ...frame, reading: false, why: null, big: one.value.replace(/%$/, ''), ...(one.value.endsWith('%') ? { unit: '%' } : {}), ...(one.tone ? { tone: one.tone } : one.met ? { tone: 'ok' as const } : {}), what: one.unit || one.name, say: one.say.replace(/^[a-z](?=[a-z]* )/, x => (kind === 'now' ? x : x.toUpperCase())), widgets: [one] }
   if (reading && !here.some(w => countOf(w))) return { ...frame, reading: true, why: null, big: '–', what: 'Reading the system', say: '', slots: frame.slots.map(s => slot(s.head, null, '')), widgets: here }
   if (why && !all[kind].whole.length) return { ...frame, reading: false, why, big: '–', what: 'not read', say: why, slots: frame.slots.map(s => slot(s.head, null, why)), widgets: [] }

@@ -61,10 +61,13 @@ const lineRead = (line: string): ReadDef<LedgerLine> => { const [params, ...olde
 const query = <T,>(key: unknown[], r: ReadDef<T>, staleTime: number) => ({ queryKey: key, queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal), staleTime, retry: false })
 const ms = (s: string | undefined) => { const t = Date.parse(s ?? ''); return Number.isNaN(t) ? null : t }
 
-/** more: the homes of widgets of other domains that stand on the page; spare: the blocks on it that no page counts. */
+/** The chosen domain's cards first, then the others': the first row says where something is in the red.
+ *  more: the homes of widgets of other domains that stand on the page; spare: the blocks on it that no page counts. */
 export function useScopeData(dom: string | null, more: readonly (string | null)[] = [], spare: readonly string[] = []): { data: ScopeData; readers: React.ReactNode; at: number | null; refresh: () => void } {
   const [read, setRead] = useState<ReadonlyMap<string | null, Cards>>(new Map())
   const onRead = useCallback((of: string | null, d: Cards) => setRead(m => new Map(m).set(of, d)), [])
+  const first = (r: { dom: string | null }) => r.dom == null || dom == null || r.dom === dom || more.includes(r.dom)
+  const wide = dom == null || CARD_READS.filter(first).every(r => read.has(r.dom))
   const [lines, debt, map, verdicts, nodes] = useQueries({ queries: [
     query(['brief', 'ledger-lines'], LINES_READ, 60_000),
     query(['scope', 'debt'], DEBT_READ, 300_000),
@@ -72,7 +75,7 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
     query(['scope', 'verdicts'], VERDICTS_READ, 300_000),
     query(['telemetry', 'compute'], NODES_READ as ReadDef<ReturnType<typeof computeReadingsOf>>, 60_000),
   ] })
-  const going = (lines.data?.lines ?? []).filter(l => l.current_round?.items_total && (dom == null || domainOfSeat(l.id) === dom)).map(l => l.id)
+  const going = (lines.data?.lines ?? []).filter(l => l.current_round?.items_total && (wide || domainOfSeat(l.id) === dom)).map(l => l.id)
   const ledgers = useQueries({ queries: going.map(id => query(['brief', 'ledger', id], lineRead(id), 300_000)) })
   const nodeRows: Read<NodeRow[]> | undefined = nodes.data ? { ok: true, data: nodes.data.metrics.flatMap(m => (m.points ?? []).flatMap(p => { const node = p.labels?.nodename; return node && p.value != null ? [{ metric: m.id, node, value: p.value }] : [] })) } : nodes.isError ? { ok: false, reason: String(nodes.error) } : undefined
   const rounds = new Map<string, { started: number | null; due: number | null }>(), titles = new Map<string, string>()
@@ -85,7 +88,7 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const all = [lines, debt, map, verdicts, nodes, ...ledgers]
   const at = all.reduce<number | null>((t, q) => (q.dataUpdatedAt ? Math.max(t ?? 0, q.dataUpdatedAt) : t), null)
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
-  const reads = [...CARD_READS.filter(r => r.dom == null || dom == null || r.dom === dom || more.includes(r.dom)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
+  const reads = [...CARD_READS.filter(r => wide || first(r)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
   const data: ScopeData = { now: Date.now(), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
   return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }

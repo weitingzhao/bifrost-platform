@@ -67,7 +67,7 @@ describe('every brief head names its seat and agent', () => {
       return `${home}: ${tools.join(' ')}`
     })
     expect(new Set(bars).size, bars.join(' / ')).toBe(1)
-    expect(bars[0]).toContain('Summaries')
+    expect(bars[0]).toContain('Lobby')
   })
 })
 

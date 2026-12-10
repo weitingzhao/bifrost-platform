@@ -39,7 +39,7 @@ export function saveArrangement(spec: BriefSpec, user: UserPages, a: Arrangement
 }
 
 /** Closes a popover on a click outside it or Escape. */
-function useDismiss(open: boolean, close: () => void) {
+export function useDismiss(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -70,8 +70,8 @@ export type ToolsOn = {
   /** Back to the default, when there is something to take back. */
   reset: { word: string; run: () => void } | null
   user: UserPages
-  /** The page of the user's own that is open. */
-  own?: string | null
+  /** The pages that are of no class, for the domain chosen. */
+  boards?: { name: string; href: string }[]
 }
 
 /** The tools of any page a person arranges: Add, Edit, Sort and more, in the page's bar. */
@@ -81,11 +81,9 @@ export function PageTools({ on }: { on: ToolsOn }) {
   const [finding, setFinding] = useState(false)
   const [menu, setMenu] = useState(false)
   const [sorting, setSorting] = useState(false)
-  const [title, setTitle] = useState('')
   const findRef = useDismiss(finding, () => setFinding(false))
   const menuRef = useDismiss(menu, () => setMenu(false))
   const sortRef = useDismiss(sorting, () => setSorting(false))
-  const own = Object.entries(user.pages).filter(([k]) => k.startsWith(OWN_PREFIX))
   const can = finding ? on.find(find.trim()) : []
   const [at, setAt] = useState<number | null>(null)
   const best = Math.max(0, can.findIndex(b => b.best)), sel = Math.min(at ?? best, can.length - 1)
@@ -99,14 +97,6 @@ export function PageTools({ on }: { on: ToolsOn }) {
   }, [])
   const listRef = useRef<HTMLUListElement>(null)
   useEffect(() => { listRef.current?.querySelector('[data-sel]')?.scrollIntoView?.({ block: 'nearest' }) }, [sel, find])
-  const create = () => {
-    const t = title.trim()
-    if (!t) return
-    const k = ownKey(t, Object.keys(user.pages))
-    user.save(k, { title: t, blocks: [] })
-    setTitle(''); setMenu(false)
-    window.location.hash = `#brief?page=${k}`
-  }
   const ways = (close: () => void) => on.sort?.ways.map(w => <button key={w.id} type="button" className="sum-item" role="menuitemradio" aria-checked={w.id === on.sort!.by} onClick={() => { on.sort!.choose(w.id); close() }}>{w.name}</button>)
   return (
     <div className="sum-tools" data-testid="summary-tools">
@@ -140,7 +130,7 @@ export function PageTools({ on }: { on: ToolsOn }) {
         {sorting && on.sort ? <div className="sum-pop sum-menu sum-sort" role="menu">{ways(() => setSorting(false))}</div> : null}
       </div>
       <div className="sum-more" ref={menuRef}>
-        <button type="button" className="sum-btn sum-icon" aria-expanded={menu} aria-label="More: your summaries, a new one, reset" onClick={() => setMenu(m => !m)}><Ellipsis aria-hidden="true" /></button>
+        <button type="button" className="sum-btn sum-icon" aria-expanded={menu} aria-label="More: the Board, reset" onClick={() => setMenu(m => !m)}><Ellipsis aria-hidden="true" /></button>
         {menu ? (
           <div className="sum-pop sum-menu" role="menu">
             {/* A narrow bar holds this button alone: the others are in here. */}
@@ -149,11 +139,8 @@ export function PageTools({ on }: { on: ToolsOn }) {
               {on.editing && on.group ? <button type="button" className="sum-item" onClick={() => { on.group!(); setMenu(false) }}>New group</button> : null}
               {on.sort && !on.still ? <><span>Sort</span>{ways(() => setMenu(false))}</> : null}
             </div>
-            {own.length ? <div className="sum-own"><span>Yours</span>{own.map(([k, p]) => <a key={k} href={`#brief?page=${k}`} aria-current={k === on.own ? 'page' : undefined} onClick={() => setMenu(false)}>{p.title || k}</a>)}</div> : null}
-            <div className="sum-new">
-              <input type="text" placeholder="New summary: its name" value={title} maxLength={60} onChange={e => setTitle(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') create() }} aria-label="Name of a new summary" />
-              <button type="button" className="sum-btn" disabled={!title.trim()} onClick={create}>Create</button>
-            </div>
+            {on.boards?.map(b => <a key={b.name} className="sum-item" href={b.href} onClick={() => setMenu(false)}>{b.name}</a>)}
+            {!on.boards?.length && !on.reset ? <p className="sum-note sum-wide">Nothing more here.</p> : null}
             {on.reset ? <button type="button" className="sum-item" onClick={() => { on.reset!.run(); setMenu(false) }}>{on.reset.word}</button> : null}
             {user.note ? <p className="sum-note">{user.note}</p> : null}
           </div>
@@ -182,7 +169,7 @@ export function SummaryTools({ spec, user, editing, setEditing }: { spec: BriefS
       prompt: 'Find a widget',
       editing, setEditing, group: () => saveArrangement(spec, user, addGroup(arr).a),
       reset: kept ? { word: spec.page ? 'Delete this summary' : 'Back to the default list', run: () => { user.save(key, { reset: true }); if (spec.page) window.location.hash = '#brief' } } : null,
-      user, own: spec.page ?? null,
+      user,
     }} />
   )
 }
