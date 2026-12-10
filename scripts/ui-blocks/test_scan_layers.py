@@ -49,6 +49,11 @@ class Layers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = write(d, 'evalreadings.go', 'for _, name := range append([]string{"seen", "lost"}, more()...) {')
             self.assertEqual([r for _, _, r in scan.readings_no_block(p, REGISTRY)], ['lost'])
+            self.assertEqual(scan.reading_names(p, REGISTRY), 2)
+            # Registered as needing none, with why: neither a gap nor in the whole.
+            none = {**REGISTRY, 'readings_no_block': [{'name': 'lost', 'why': 'for programs'}]}
+            self.assertEqual((scan.readings_no_block(p, none), scan.reading_names(p, none)), ([], 1))
+            self.assertEqual(len(scan.readings_no_block(p, {**REGISTRY, 'readings_no_block': [{'name': 'lost'}]})), 1)
 
     def test_routes_no_tool_calls(self):
         with tempfile.TemporaryDirectory() as d:
@@ -84,7 +89,7 @@ class Totals(unittest.TestCase):
     def test_reading_names(self):
         with tempfile.TemporaryDirectory() as d:
             p = write(d, 'evalreadings.go', 'for _, name := range append([]string{"seen", "lost"}, more()...) {')
-            self.assertEqual(scan.reading_names(p), 2)
+            self.assertEqual(scan.reading_names(p, {}), 2)
 
     def test_contract_gets_leave_probes_and_writes_out(self):
         with tempfile.TemporaryDirectory() as d:

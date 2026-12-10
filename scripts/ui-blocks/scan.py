@@ -56,7 +56,8 @@ sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
                    no registered block reads, nor the list it looks one up in; less those whose ref the registry says
                    needs none (sources)
   readings_no_block  evaluation reading names of api/internal/evalreadings/evalreadings.go's list that no block's
-                   reads names with ?name= (reads; the map's check names, added at run time, are not in it)
+                   reads names with ?name= (reads; the map's check names, added at run time, are not in it), but for those
+                   the registry says need none, with why (readings_no_block)
   routes_no_tool   GET routes of the contracts an agent cannot read: no MCP tool of api/internal/mcp/tools.json
                    calls it, no block with a text face reads it, and the registry does not say it needs none; an
                    agent reaches that number only by building a request (reads, the sideways edge)
@@ -595,19 +596,27 @@ def events_off_register(api_dir, rocket_path):
     return [e for e in declared_events(api_dir) if e[2] not in known]
 
 
-def reading_names(evalreadings_path):
-    """The evaluation reading names of the readout's list: what readings_no_block counts against."""
+def reading_names(evalreadings_path, registry):
+    """The evaluation reading names of the readout's list, those that need no block left out: what readings_no_block
+    counts against."""
     m = re.search(r'for _, name := range append\(\[\]string\{(.*?)\}', read(evalreadings_path), re.S)
-    return len(re.findall(r'"([a-z0-9_]+)"', m.group(1))) if m else 0
+    return len(set(re.findall(r'"([a-z0-9_]+)"', m.group(1))) - readings_for_programs(registry)) if m else 0
+
+
+def readings_for_programs(registry):
+    """The registered readings no person asks for (readings_no_block, with why)."""
+    return {r['name'] for r in registry.get('readings_no_block') or [] if r.get('why')}
 
 
 def readings_no_block(evalreadings_path, registry):
-    """(path, line, ref) of every evaluation reading name of the readout's list that no block's reads names."""
+    """(path, line, ref) of every evaluation reading name of the readout's list that no block's reads names, but for those the
+    registry says need none, with why (readings_no_block)."""
     text = read(evalreadings_path)
     m = re.search(r'for _, name := range append\(\[\]string\{(.*?)\}', text, re.S)
     if not m:
         return []
     named = {n for b in registry['blocks'] for r in (b.get('reads') or []) for n in re.findall(r'[?&]name=([a-z0-9_]+)', r)}
+    named |= readings_for_programs(registry)
     at = line_of(text, m.start())
     return [(evalreadings_path, at, n) for n in re.findall(r'"([a-z0-9_]+)"', m.group(1)) if n not in named]
 
@@ -920,7 +929,7 @@ def main():
         'trade_widgets': len(trade) if has_trade else None,
         'routes_no_block': len(unseen),
         'contract_gets': gets,
-        'layer_of': {'events': events_to_see(rocket_path, registry), 'readings': reading_names(evalreadings_path), 'routes': gets,
+        'layer_of': {'events': events_to_see(rocket_path, registry), 'readings': reading_names(evalreadings_path, registry), 'routes': gets,
                      'brief_blocks': brief_blocks(registry), 'skill_addresses': skill_addresses(a.skills) if has_skills_dir else None},
         'events_unseen': len(events),
         'events_off_register': len(off_register),
@@ -976,7 +985,7 @@ def main():
             'ui_events_unseen': ('event-unseen', events, [rocket_path, registry_path], events_to_see(rocket_path, registry)),
             # of: the event types the Go code declares.
             'ui_events_off_register': ('event-off-register', off_register, [rocket_path], len(declared_events(api_dir))),
-            'ui_readings_no_block': ('reading-no-block', readings, [evalreadings_path], reading_names(evalreadings_path)),
+            'ui_readings_no_block': ('reading-no-block', readings, [evalreadings_path], reading_names(evalreadings_path, registry)),
             'ui_routes_no_tool': ('route-no-tool', no_tool, [ownership_path, registry_path], gets - len(needs_no_reader(registry))),
             'ui_blocks_no_summary': ('block-no-summary', no_summary, [registry_path], brief_blocks(registry)),
             'ui_skills_dangling': ('skill-dangling', dangling, [a.skills] if has_skills_dir else [],
