@@ -218,6 +218,7 @@ modules:
       # Reads the ruler, the ownership table and the wall tests the ruler names,
       # and runs "go list" inside api/ to score the tree it is in.
       api/internal/domainscore: ["api", "config/quality-ruler.json", "config/domain-ownership.json"]
+      api/internal/evalreadings: ["api/internal/evalreadings", "config/domain-ownership.json"]
       # Its tests hold kustomization bodies with "../" bases as strings; they
       # read nothing outside the package.
       api/internal/ledger: ["api/internal/ledger"]
