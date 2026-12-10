@@ -1,3 +1,4 @@
+import { stillCounting } from '@/lib/market-data/backgroundAnswer'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -225,6 +226,10 @@ export function MarketDataCoverageTab({
           ) : summaryErr != null ? (
             <p className="m-0 text-[var(--text-dense-meta)] text-[var(--destructive)]">
               {summaryErr}
+            </p>
+          ) : stillCounting(summaryQ.data) ? (
+            <p className="m-0 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
+              Counting rows…
             </p>
           ) : counts != null ? (
             <div className="flex flex-wrap gap-2">

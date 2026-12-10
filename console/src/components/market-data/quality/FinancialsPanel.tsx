@@ -1,3 +1,4 @@
+import { stillCounting } from '@/lib/market-data/backgroundAnswer'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -124,7 +125,7 @@ export function FinancialsPanel() {
   return (
     <div className="flex flex-col gap-4">
       <FinancialsOverviewStrip
-        loading={byTypeQ.isLoading || coverageQ.isLoading || universeQ.isLoading}
+        loading={byTypeQ.isLoading || stillCounting(byType.value) || coverageQ.isLoading || universeQ.isLoading}
         universeTickers={universe.value?.total_tickers ?? 0}
         counts={counts}
         shortInterest={counts.short_interest ?? 0}

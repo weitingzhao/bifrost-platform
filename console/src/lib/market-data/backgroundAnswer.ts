@@ -22,6 +22,12 @@ export function isComputing(answer: unknown): boolean {
   return (answer as BackgroundAnswer | null | undefined)?.computing === true;
 }
 
+/** The first count is still running: its answer has no figures yet, which is not a count of zero. */
+export function stillCounting(answer: unknown): boolean {
+  const counts = (answer as { counts?: object } | null | undefined)?.counts;
+  return isComputing(answer) && Object.keys(counts ?? {}).length === 0;
+}
+
 function ageSec(answer: unknown): number | null {
   const v = (answer as BackgroundAnswer | null | undefined)?.age_sec;
   return typeof v === "number" ? v : null;

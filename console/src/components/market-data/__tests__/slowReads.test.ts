@@ -8,8 +8,10 @@ import { dbSummaryQuery, financialsByTypeQuery } from '../slowReads'
 const ROOT = join(__dirname, '../../..')
 
 describe('the minute-long market-data reads', () => {
-  it.each([dbSummaryQuery, financialsByTypeQuery])('are asked every ten minutes and never retried', q => {
-    expect(q.refetchInterval).toBe(600_000)
+  it.each([dbSummaryQuery, financialsByTypeQuery])('are asked every ten minutes (sooner while a count runs) and never retried', q => {
+    const poll = q.refetchInterval as (query: { state: { data?: unknown } }) => number
+    expect(poll({ state: { data: { ok: true, counts: { stock_daily: 7 } } } })).toBe(600_000)
+    expect(poll({ state: { data: { ok: true, counts: {}, computing: true } } })).toBe(15_000)
     expect(q.staleTime).toBe(600_000)
     expect(q.retry).toBe(false)
     expect(q.refetchOnWindowFocus).toBe(false)

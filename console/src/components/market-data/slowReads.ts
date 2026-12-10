@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { fetchCoverageDbSummary, fetchReadinessFinancialsByType } from '@/api/marketDataPlugin'
+import { pollWhileComputing } from '@/lib/market-data/backgroundAnswer'
 
 /**
  * The two plugin reads that count whole tables: each takes about a minute, as long as the proxy waits (2026-12-09).
@@ -10,7 +11,8 @@ export const SLOW_READ_MS = 10 * 60_000
 
 const slow = {
   staleTime: SLOW_READ_MS,
-  refetchInterval: SLOW_READ_MS,
+  // From market-data 0.87.7 they answer from a cache at once: while a count runs behind it, ask again soon.
+  refetchInterval: pollWhileComputing(SLOW_READ_MS),
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
   retry: false,

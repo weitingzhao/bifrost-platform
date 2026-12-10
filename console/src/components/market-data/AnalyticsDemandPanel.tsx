@@ -21,7 +21,7 @@ import {
   ScoreRing,
 } from '@/components/market-data/overviewDash'
 import { fmtCount, toneByLevel } from '@/components/market-data/overviewDashModel'
-import { ageLabel, pollWhileComputing } from '@/lib/market-data/backgroundAnswer'
+import { ageLabel, pollWhileComputing, stillCounting } from '@/lib/market-data/backgroundAnswer'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { financialsByTypeQuery } from '@/components/market-data/slowReads'
 
@@ -201,7 +201,7 @@ export function AnalyticsDemandPanel({
     awaiting: {
       inventory: notYet(inventoryQ),
       dimensions: notYet(dimensionsQ),
-      financials: notYet(financialsQ),
+      financials: notYet(financialsQ) || stillCounting(financialsQ.data),
       freshness: notYet(probeQ),
     },
   })

@@ -147,7 +147,9 @@ export type CoverageDbSummary = {
     status?: string
     updated_at?: string
   }>
-  generated_at?: string
+  generated_at?: string | null
+  /** A count is running behind the answer; until the first one ends `counts` is empty, not zero. */
+  computing?: boolean
   error?: string
 }
 
@@ -530,6 +532,8 @@ export type FinancialsByTypeResponse = {
     cash_flow_symbols?: number
     ratio_symbols?: number
   }
+  /** A count is running behind the answer; until the first one ends `counts` is empty, not zero. */
+  computing?: boolean
   error?: string
 }
 
