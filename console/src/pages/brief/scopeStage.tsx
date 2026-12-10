@@ -46,7 +46,7 @@ function EditStrip({ on }: { on: Editing }) {
 }
 
 /** The widgets at their places: a row is twelve wide, and a widget takes its size's share of it. */
-function Grid({ laid, widgets, sizes, editing, most, spot }: { laid: Laid; widgets: ReadonlyMap<string, Widget>; sizes: CardSizes; editing: Editing | null; most: number; spot: string | null }) {
+function Grid({ laid, widgets, sizes, editing, most, spot, lone }: { lone: boolean; laid: Laid; widgets: ReadonlyMap<string, Widget>; sizes: CardSizes; editing: Editing | null; most: number; spot: string | null }) {
   const grid = useRef<HTMLDivElement>(null)
   const { drop, start } = useArrange(editing ? { movable: () => true, move: editing.move, remove: editing.remove, setGroup: editing.setGroup } : undefined, grid)
   const { order, groups } = laid.a
@@ -57,11 +57,11 @@ function Grid({ laid, widgets, sizes, editing, most, spot }: { laid: Laid; widge
   const cell = (id: string) => {
     const w = widgets.get(id)
     if (!w) return null
-    const size = sizes.chosen(id) ?? sizeOf(w)
+    const size = lone ? 'XL' : sizes.chosen(id) ?? sizeOf(w)
     return (
       <div key={id} className="cards-cell lf-cell" data-id={id} data-family={size} {...(id === spot ? { 'data-spot': '' } : {})} {...marks(id)}>
         <WidgetView w={w} size={size} />
-        <SizePick id={id} name={w.name} fallback={sizeOf(w)} sizes={sizes} />
+        {lone ? null : <SizePick id={id} name={w.name} fallback={sizeOf(w)} sizes={sizes} />}
         {editing ? <button type="button" className="card-remove" aria-label={`Take ${w.name} off this page`} title="Take it off this page" onClick={() => editing.remove(id)}>×</button> : null}
       </div>
     )
@@ -92,7 +92,7 @@ function Grid({ laid, widgets, sizes, editing, most, spot }: { laid: Laid; widge
   return <div ref={grid} className="lf-widgets" {...(editing ? { 'data-editing': '' } : {})}>{there.slice(0, editing ? undefined : most).map(id => (id in groups ? group(id) : cell(id)))}</div>
 }
 
-export function ScopeStage({ scope, view, laid, widgets, sizes, editing, spot = null, bar }: {
+export function ScopeStage({ scope, view, laid, widgets, sizes, editing, spot = null, lone = false, bar }: {
   scope: Scope
   view: PageView
   laid: Laid
@@ -102,6 +102,8 @@ export function ScopeStage({ scope, view, laid, widgets, sizes, editing, spot = 
   editing: Editing | null
   /** A widget just found: it is brought into view and marked. */
   spot?: { id: string; n: number } | null
+  /** One widget picked to be shown alone: it takes the whole width, whatever size it is kept at. */
+  lone?: boolean
   /** What stands over the widgets: an agent's proposal. */
   bar?: ReactNode
 }) {
@@ -123,7 +125,7 @@ export function ScopeStage({ scope, view, laid, widgets, sizes, editing, spot = 
   return (
     <>
       {strip}
-      <Grid laid={laid} widgets={widgets} sizes={sizes} editing={editing} most={all ? n : FIRST} spot={there ? spot!.id : null} />
+      <Grid laid={laid} widgets={widgets} sizes={sizes} editing={editing} lone={lone} most={all ? n : FIRST} spot={there ? spot!.id : null} />
       {n > FIRST && !editing ? <button type="button" className="lf-rest" onClick={() => setAll(x => !x)}>{all ? 'Show the first ones only' : `Show ${n - FIRST} more`}</button> : null}
       {view.refused.map(r => <p key={r.name} className="lf-refused">{r.name} is not shown: {r.why}.</p>)}
     </>

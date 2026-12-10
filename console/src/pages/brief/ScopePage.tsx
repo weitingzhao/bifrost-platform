@@ -93,7 +93,7 @@ function ClassSection({ kind, dom, only, all, data, user }: { kind: BandKind; do
   return (
     <section className="lf-sect" data-class={kind}>
       <h2><a href={scopeAddress({ kind, dom })}><KindIcon kind={kind} />{CLASS_BY_ID[kind].name}</a>{t ? <b {...(t.tone ? { 'data-tone': t.tone } : {})}>{textOf(t)}</b> : null}<span>{t ? t.what : view.reading ? 'reading' : own.length ? '' : 'no widget yet'}</span></h2>
-      {own.length || page.widgets.size ? <ScopeStage scope={scope} view={view} laid={narrowed(page.laid, ids.length ? ids : null)} widgets={page.widgets} sizes={page.sizes} editing={null} /> : null}
+      {own.length || page.widgets.size ? <ScopeStage scope={scope} view={view} laid={narrowed(page.laid, ids.length ? ids : null)} lone={ids.length === 1} widgets={page.widgets} sizes={page.sizes} editing={null} /> : null}
     </section>
   )
 }
@@ -134,6 +134,9 @@ export function ScopePage({ scope }: { scope: Scope }) {
   const shown = every ? (dom == null ? [] : pagesOf({ kind, dom, every }).flatMap(s => keptOrder(s, all, user))) : inOrder(page.laid).flatMap(id => page.widgets.get(id) ?? [])
   const picked = only && shown.some(w => only.includes(w.id)) ? shown.filter(w => only.includes(w.id)) : null
   const one = picked?.length === 1 ? picked[0] : undefined
+  // Widgets picked that the page does not have: an address from elsewhere. It is all of the page, and its address says so.
+  const stale = !!only && !picked && !view.reading && !view.partial
+  useEffect(() => { if (stale && !text) window.location.replace(scopeAddress({ ...scope, only: [] })) }, [stale, text, scope])
   useKeys(scope, text, page.editing?.done ?? null)
   // A widget just found says where the page stands instead.
   const found = page.spot != null
@@ -150,7 +153,7 @@ export function ScopePage({ scope }: { scope: Scope }) {
     const picks = shown.length > 1 && !page.editing ? <PickRow scope={scope} widgets={shown} picked={picked ?? []} sum={every ? '' : textOf(numberOf(all, kind, dom).total)} /> : null
     if (every) return <>{picks}{classesShown(all, scope).map(k => <ClassSection key={`${k}/${dom}`} kind={k} dom={dom!} only={picked ? only : undefined} all={all} data={data} user={user} />)}</>
     if (only && !picked && view.reading) return <p className="lf-wait">Reading the system.</p>
-    return <>{picks}<ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} widgets={page.widgets} sizes={page.sizes} editing={page.editing} spot={page.spot}
+    return <>{picks}<ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} lone={!!one} widgets={page.widgets} sizes={page.sizes} editing={page.editing} spot={page.spot}
       bar={page.proposal ? <ProposalBar proposal={page.proposal.read} name={page.proposal.name} onKeep={() => { page.proposal!.keep(); leave() }} onDismiss={leave} /> : null} /></>
   }
   return (

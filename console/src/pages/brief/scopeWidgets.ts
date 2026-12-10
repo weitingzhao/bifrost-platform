@@ -133,6 +133,6 @@ export function pageOf(all: Widgets, scope: Scope, d: ScopeData, order: readonly
   if (why && !all[kind].whole.length) return { ...frame, reading: false, why, big: '–', what: 'not read', say: why, slots: frame.slots.map(s => slot(s.head, null, why)), widgets: [] }
   const name = CLASS_BY_ID[kind].name
   if (!here.length) return { ...frame, reading: false, why: null, big: '–', what: 'nothing yet', say: `${dom ? nameOf(dom) : 'No domain'} has nothing under ${name} yet.`, widgets: [] }
-  if (!t) return { ...frame, reading: false, why: null, big: '–', what: here.some(w => w.met === null) ? 'not measured' : 'not counted', say: here.length === 1 ? here[0]!.say : ruleOf(kind).says(here, dom, d, num.dark), widgets: here }
+  if (!t) return { ...frame, reading: false, why: null, big: here.some(w => w.dark || w.met === null) ? '–' : '', what: here.some(w => w.dark) ? 'not read' : here.some(w => w.met === null) ? 'not measured' : 'Not counted', say: here.length === 1 ? here[0]!.say : ruleOf(kind).says(here, dom, d, num.dark), widgets: here }
   return { ...frame, ...wide, ...(reading ? { partial: true } : {}), reading: false, why: null, big: t.text, ...(t.unit ? { unit: t.unit } : {}), ...(t.tone ? { tone: t.tone } : {}), what: t.what, say: ruleOf(kind).says(here, dom, d, num.dark), widgets: here }
 }
