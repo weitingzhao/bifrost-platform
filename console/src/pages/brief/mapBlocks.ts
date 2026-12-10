@@ -42,7 +42,7 @@ export const offMapRepo = (spec: Pick<BriefSpec, 'repo'>) => (spec.repo && OFF_M
 /** The status parts the map's blocks read, in one read: the lights, the classes compared with the running system, the
  *  MCP tools and skills by domain, and each place's coverage. */
 export const MAP_STATUS_PARTS = 'domains,checks,agent_services,inventory,progress,round'
-export const mapStatusPath = () => `/api/v1/catalog/status?parts=${MAP_STATUS_PARTS}`
+export const mapStatusPath = () => addressOf({ group: 'catalog', name: 'status', params: { parts: MAP_STATUS_PARTS } })
 export const mapPoolPath = (repo = MAP_REPO) => addressOf({ group: 'catalog', name: 'unperceived', params: { repo } })
 export const mapIndexPath = () => addressOf({ group: 'catalog', name: 'index', params: {} })
 

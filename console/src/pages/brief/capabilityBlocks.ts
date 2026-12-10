@@ -132,7 +132,7 @@ export function capabilitiesOf(body: unknown): Capabilities {
  *  domain graph was not measured. references_to_base: imports of the base, which ask no contract. */
 export type CapReference = { kind: string; from: string; to: string; imports: number; prod_imports: number; test_imports: number; events: number; registered: number; unregistered: number; wrong_way: boolean; unregistered_pairs?: string[] }
 export type CapRefs = { references: CapReference[] | null; references_to_base?: number }
-export const CAP_REFS_PATH = '/api/v1/catalog/status?parts=references,references_to_base'
+export const CAP_REFS_PARTS = 'references,references_to_base'
 export function capRefsOf(body: unknown): CapRefs {
   const o = body as Partial<CapRefs> | null
   if (!o || typeof o !== 'object' || !('references' in o)) throw new Error('domain references: the answer has no references')
@@ -147,7 +147,7 @@ export type CapShapeDomain = { id: string; packages: number; package_share?: num
 export type CapSize = { packages: number; package_share?: number; verdict?: string }
 export type CapShape = { measured: boolean; why?: string; packages?: number; rules?: string[]; domains: CapShapeDomain[] }
 /** Its own read, apart from the references: a platform without the shape part answers 400, and only the shape goes. */
-export const CAP_SHAPE_PATH = '/api/v1/catalog/status?parts=shape'
+export const CAP_SHAPE_PARTS = 'shape'
 export function capShapeOf(body: unknown): CapShape {
   const o = (body as { shape?: Partial<CapShape> } | null)?.shape
   if (!o || typeof o !== 'object') throw new Error('domain shape: the answer has no shape')
@@ -159,7 +159,7 @@ export function capShapeOf(body: unknown): CapShape {
  *  counted whole and not read inside; id '' holds what is in no part. */
 export type CapPart = { domain: string; id: string; name: string; seat?: string; files: number | null; inside: boolean; workloads: number | null; repositories?: { repo: string }[] }
 /** Its own read: a platform without it answers 400, and only these rows go. */
-export const CAP_PARTS_PATH = '/api/v1/catalog/status?parts=parts'
+export const CAP_PARTS_PARTS = 'parts'
 export function capPartsOf(body: unknown): CapPart[] {
   const o = (body as { parts?: unknown } | null)?.parts
   if (!Array.isArray(o)) throw new Error('domain parts: the answer has no parts')
@@ -545,7 +545,7 @@ function domainsTable(c: Capabilities, refs?: Read<CapRefs>): Pick<Block, 'rows'
     ...(rows.length ? {} : { empty: 'no line owns a domain on the map' }),
     lead: `${rows.length} domains, largest first. A domain is one part of the system map; a line owns one or more. Domains should talk only through what they register (API routes, MCP tools, events, a registered Go surface): Uses and Used by count the production imports between domains, and mark the ones no contract registers. ${shared.length ? `${shared.length} domain${shared.length > 1 ? 's are' : ' is'} owned by more than one line (${shared.map(r => `${r.d} ${r.owners.length}`).join(', ')}).` : 'Every domain has one owner.'}`,
     notes: [...(c.prefix_spread?.length ? [`URL prefixes on several domains: ${prefixText(c)}.`] : []), ...commonNotes(c)],
-    rules: [`Links: GET ${CAP_REFS_PATH}, the map's import graph of the domains above the base (Go packages by domain-ownership.json paths); imports of the base ask no contract and are counted apart. A domain reading another's tables directly is not measured.`, ...commonRules(c)],
+    rules: [`Links: GET ${addressOf({ group: 'catalog', name: 'status', params: { parts: CAP_REFS_PARTS } })}, the map's import graph of the domains above the base (Go packages by domain-ownership.json paths); imports of the base ask no contract and are counted apart. A domain reading another's tables directly is not measured.`, ...commonRules(c)],
   }
 }
 

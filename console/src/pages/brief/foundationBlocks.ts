@@ -9,6 +9,7 @@
  * unknown, never 0 (LAW-8); what no read serves yet is listed as not measured, so it is not taken for fine.
  */
 
+import { addressOf } from './engineReads'
 import type { DomainReference, DomainStatusResponse, DomainStatusRow } from '@/domains/foundation/catalog/api/domainStatus'
 import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted, notMeasured } from './briefCells'
@@ -26,7 +27,7 @@ export const FOUNDATION_DOMAINS = String(ENTRY?.params?.domains ?? '').split(','
 const REPO = String(ENTRY?.params?.repo ?? '')
 
 export const FOUNDATION_STATUS_PARTS = 'domains,references,references_to_base,inventory,off_map_by_domain'
-export const foundationStatusPath = () => `/api/v1/catalog/status?parts=${FOUNDATION_STATUS_PARTS}`
+export const foundationStatusPath = () => addressOf({ group: 'catalog', name: 'status', params: { parts: FOUNDATION_STATUS_PARTS } })
 
 type Status = Omit<DomainStatusResponse, 'references'> & { references?: DomainReference[] | null }
 
@@ -46,7 +47,7 @@ export const FOUNDATION_READINGS = ['server_assembly_bypass']
 export const FOUNDATION_NOT_SERVED: { what: string; why: string }[] = []
 
 /** The newest foundation.acceptance.measured however old (GET /bus/acceptance; bus/acceptance/acceptance.go). */
-export const FOUNDATION_ACCEPTANCE_PATH = '/api/v1/bus/acceptance'
+export const FOUNDATION_ACCEPTANCE_PATH = addressOf({ group: 'bus', name: 'acceptance', params: {} })
 export type AcceptanceReading = { recorded_at?: string; by?: string; ruler?: number; score?: string; items?: string[] | string; platform_commit?: string; read_at?: string }
 /** reading is null before the first measurement. */
 export type FoundationAcceptance = { reading: AcceptanceReading | null }

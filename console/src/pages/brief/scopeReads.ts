@@ -6,7 +6,7 @@ import { parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
 import { computeReadingsOf } from './computeBlocks'
 import { ledgerOf, type LedgerLine } from './lineBlocks'
-import { type LineDebt, DEBT_ALL_PATH, lineDebtOf } from './lineDebt'
+import { type LineDebt, lineDebtOf } from './lineDebt'
 import { type LedgerLines, ledgerLinesOf } from './linesBlocks'
 import { cardIdsOf } from './plugged'
 import { DOMAINS } from './scopeDomains'
@@ -42,7 +42,7 @@ export function readTimes({ address, ids }: Pick<CardRead, 'address' | 'ids'>, t
 
 export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
 /** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */
-export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', path: `${DEBT_ALL_PATH}?entries=true`, parse: lineDebtOf }
+export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', engine: { group: 'agents', name: 'ledger-debt', params: { entries: 'true' } }, parse: lineDebtOf }
 export const MAP_READ: ReadDef<ReturnType<typeof aliveMapOf>> = { label: 'workforce', engine: { group: 'catalog', name: 'workforce', params: {} }, parse: aliveMapOf }
 export const VERDICTS_READ: ReadDef<Evaluation> = evaluationRead(7, ['audit_conclusions'], true)
 export const NODES_READ: ReadDef<ReturnType<typeof computeReadingsOf>> = { label: 'compute readings', engine: { group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } }, parse: computeReadingsOf }

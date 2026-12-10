@@ -87,6 +87,7 @@
   "catalog:services-manifest": "/api/v1/catalog/services-manifest",
   "catalog:search": "/api/v1/catalog/search",
   "catalog:overlap": "/api/v1/catalog/overlap",
+  "catalog:repositories": "/api/v1/catalog/repositories",
   "catalog:capabilities": "/api/v1/catalog/capabilities",
   "agents:progress": "/api/v1/agentrt/progress",
   "agents:plan": "/api/v1/agentrt/plan",

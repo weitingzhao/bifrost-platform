@@ -7,7 +7,7 @@ import { CARDS_LIMIT, PLAN_DAYS, ledgerOf } from './lineBlocks'
 import { aliveMapOf } from './aliveBlocks'
 import { DIVISION_DESK } from './mapDivision'
 import { overlapOf } from './mapDivision'
-import { CAP_PARTS_PATH, CAP_REFS_PATH, CAP_SHAPE_PATH, capabilitiesOf, capPartsOf, capRefsOf, capShapeOf } from './capabilityBlocks'
+import { CAP_PARTS_PARTS, CAP_REFS_PARTS, CAP_SHAPE_PARTS, capabilitiesOf, capPartsOf, capRefsOf, capShapeOf } from './capabilityBlocks'
 import { LINEAGE_DAYS, lineageOf } from './liveActivity'
 import { lineDebtOf } from './lineDebt'
 import { guardHintsOf, STATION_SEAT, stationAsksOf } from './stationBlocks'
@@ -17,7 +17,7 @@ import { ciLineageOf } from './ciRhythm'
 import { allIdleOf } from './teamIdle'
 import { questionsOf, requestsOf } from './ownerBlocks'
 import { type Reach, readReach } from './reachBlock'
-import { readScanPlaces, type ScanPlaces as ScanPlacesRead, scanPlacesPath } from './scanPlaces'
+import { readScanPlaces, type ScanPlaces as ScanPlacesRead, scanPlacesRead } from './scanPlaces'
 import { ALIGNMENT_READING } from './alignmentBlocks'
 import { scanPlacesOneOf } from './scanPlaces'
 import { OWED_SCANS } from './owedBlocks'
@@ -30,9 +30,9 @@ import { CI_LINE, ciTargetsOf } from './ciGlance'
 import type { BriefSources, Evaluation, Read, ServicesManifest, SessionManifest } from './briefModel'
 import { computeReadingsOf } from './computeBlocks'
 import { approvalReadingsOf } from './approvalsBlocks'
-import { MAILBOXES_PATH, OBSERVE_HOURS, busObserveOf, mailboxesOf } from './mailBlocks'
-import { MAP_REPO, mapIndexOf, mapPoolOf, mapStatusOf, mapStatusPath } from './mapBlocks'
-import { FOUNDATION_ACCEPTANCE_PATH, foundationAcceptanceOf, foundationStatusOf, foundationStatusPath } from './foundationBlocks'
+import { OBSERVE_HOURS, busObserveOf, mailboxesOf } from './mailBlocks'
+import { MAP_REPO, mapIndexOf, mapPoolOf, mapStatusOf, MAP_STATUS_PARTS } from './mapBlocks'
+import { foundationAcceptanceOf, foundationStatusOf, FOUNDATION_STATUS_PARTS } from './foundationBlocks'
 import type { BriefSpec } from './briefSpec'
 import type { BlockModule } from './blockModule'
 import { MODULES } from './blockModules'
@@ -277,15 +277,15 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       page: { key: ['brief', 'capabilities'], staleTime: 60_000, retry: false },
     }),
     entry({
-      key: 'capRefs', on: plan.capRefs, label: 'domain references', path: CAP_REFS_PATH, parse: capRefsOf,
+      key: 'capRefs', on: plan.capRefs, label: 'domain references', engine: { group: 'catalog', name: 'status', params: { parts: CAP_REFS_PARTS } }, parse: capRefsOf,
       page: { key: ['brief', 'cap-refs'], staleTime: 60_000, retry: false },
     }),
     entry({
-      key: 'capShape', on: plan.capShape, label: 'domain shape', path: CAP_SHAPE_PATH, parse: capShapeOf,
+      key: 'capShape', on: plan.capShape, label: 'domain shape', engine: { group: 'catalog', name: 'status', params: { parts: CAP_SHAPE_PARTS } }, parse: capShapeOf,
       page: { key: ['brief', 'cap-shape'], staleTime: 60_000, retry: false },
     }),
     entry({
-      key: 'capParts', on: plan.capParts, label: 'domain parts', path: CAP_PARTS_PATH, parse: capPartsOf,
+      key: 'capParts', on: plan.capParts, label: 'domain parts', engine: { group: 'catalog', name: 'status', params: { parts: CAP_PARTS_PARTS } }, parse: capPartsOf,
       page: { key: ['brief', 'cap-parts'], staleTime: 60_000, retry: false, holds: false, meanwhile: 'the applications inside a domain' },
     }),
     entry({
@@ -311,8 +311,8 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       page: { key: ['brief', 'debt-all'], staleTime: 300_000, retry: false },
     }),
     entry({
-      // One request per scan (the route takes one); no engine read serves them yet, so both faces ask the platform.
-      key: 'scanPlaces', on: plan.scanPlaces.length > 0, label: 'law-scan places', path: scanPlacesPath(plan.scanPlaces[0] ?? OWED_SCANS[0]!, spec.days),
+      // One request per scan (the route takes one).
+      key: 'scanPlaces', on: plan.scanPlaces.length > 0, label: 'law-scan places', engine: scanPlacesRead(plan.scanPlaces[0] ?? OWED_SCANS[0]!, spec.days),
       run: get => readScanPlaces(plan.scanPlaces, spec.days, get), parse: b => b as ScanPlacesRead,
       page: { key: ['brief', 'scan-places', spec.days, plan.scanPlaces.join(',')], staleTime: 300_000, retry: false, holds: false, meanwhile: 'the scans\' places' },
     }),
@@ -334,7 +334,7 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       page: { key: ['brief', 'audit-tasks'], staleTime: 30_000, retry: false, poll: true },
     }),
     entry({
-      key: 'ownerIssues', on: plan.issues, label: 'owner issues', engine: { group: 'agents', name: 'owner-issues', params: {} }, parse: issuesOf,
+      key: 'ownerIssues', on: plan.issues, label: 'owner issues', engine: { group: 'agents', name: 'owner-issues', params: { brief: '1' } }, parse: issuesOf,
       page: { key: ['brief', 'owner-issues'], staleTime: 60_000, retry: false },
     }),
     entry({
@@ -364,9 +364,9 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       key: 'busObserve', on: plan.busObserve, label: 'bus observe', engine: { group: 'bus', name: 'observe', params: { hours: String(OBSERVE_HOURS) } },
       parse: busObserveOf, page: { key: ['brief', 'bus-observe'], staleTime: 60_000, retry: false },
     }),
-    // Every mailbox's backlog: read from the platform by both faces (no engine read serves it yet).
+    // Every mailbox's backlog.
     entry<'mailboxes'>({
-      key: 'mailboxes', on: plan.mailboxes, label: 'mailboxes', path: MAILBOXES_PATH,
+      key: 'mailboxes', on: plan.mailboxes, label: 'mailboxes', engine: { group: 'agents', name: 'mailboxes', params: {} },
       parse: mailboxesOf, page: { key: ['brief', 'mailboxes'], staleTime: 60_000, retry: false },
     }),
     // The compute line's conclusion: the same read and cache as the Infrastructure page's Compute readings.
@@ -374,18 +374,18 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       key: 'computeReadings', on: plan.compute, label: 'compute readings', engine: { group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } },
       parse: computeReadingsOf, page: { key: ['telemetry', 'compute'], staleTime: 60_000, retry: false },
     }),
-    // The map's blocks: the same reads as the foundation pages. The status (lights, the classes' checks, agent services,
-    // inventory) is read from the platform by both faces.
+    // The map's blocks: the same reads as the foundation pages. The status is the lights, the classes' checks, agent
+    // services and inventory.
     entry<'mapStatus'>({
-      key: 'mapStatus', on: plan.mapStatus, label: 'domain status', path: mapStatusPath(),
+      key: 'mapStatus', on: plan.mapStatus, label: 'domain status', engine: { group: 'catalog', name: 'status', params: { parts: MAP_STATUS_PARTS } },
       parse: mapStatusOf, page: { key: ['brief', 'map-status'], staleTime: 60_000, retry: false },
     }),
     entry<'foundationStatus'>({
-      key: 'foundationStatus', on: plan.foundationStatus, label: 'domain status', path: foundationStatusPath(),
+      key: 'foundationStatus', on: plan.foundationStatus, label: 'domain status', engine: { group: 'catalog', name: 'status', params: { parts: FOUNDATION_STATUS_PARTS } },
       parse: foundationStatusOf, page: { key: ['brief', 'foundation-status'], staleTime: 60_000, retry: false },
     }),
     entry<'foundationAcceptance'>({
-      key: 'foundationAcceptance', on: plan.foundationAcceptance, label: 'decoupling acceptance', path: FOUNDATION_ACCEPTANCE_PATH,
+      key: 'foundationAcceptance', on: plan.foundationAcceptance, label: 'decoupling acceptance', engine: { group: 'bus', name: 'acceptance', params: {} },
       parse: foundationAcceptanceOf, page: { key: ['brief', 'foundation-acceptance'], staleTime: 60_000, retry: false },
     }),
     entry<'mapPool'>({
@@ -406,9 +406,9 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       parse: approvalReadingsOf, page: { key: ['readings', 'approvals'], staleTime: 60_000, retry: false },
     }),
     // The places behind the standard's alignment (sdk-alignment): one scan's, over the last day (a stock: its newest
-    // record). No engine read serves the places yet, so both faces ask the platform, as the owed page does.
+    // record).
     entry<'alignmentPlaces'>({
-      key: 'alignmentPlaces', on: plan.alignment, label: 'alignment places', path: scanPlacesPath(ALIGNMENT_READING, 1),
+      key: 'alignmentPlaces', on: plan.alignment, label: 'alignment places', engine: scanPlacesRead(ALIGNMENT_READING, 1),
       parse: scanPlacesOneOf, page: { key: ['brief', 'alignment-places'], staleTime: 300_000, retry: false },
     }),
     ...moduleSourceReads(spec),

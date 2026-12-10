@@ -1,9 +1,12 @@
 /*
  * The places behind the owed page's scan rows: GET /api/v1/readings/law-scan/places?scan=<scan>&days=<days> (platform
  * 526f4e9eb), one read per law scan the page counts, over the same window as the readings (10-cockpit/I113, task
- * m_01M9A8222803). The route answers one scan at a time; no engine read serves it yet, so both faces read the
- * platform. A scan whose places could not be read says why, and its rows say unknown: never an empty list.
+ * m_01M9A8222803). The route answers one scan at a time. A scan
+ * whose places could not be read says why, and its rows say unknown: never an empty list.
  */
+
+import type { RunGet } from './briefReadList'
+import type { EngineRead } from './engineReads'
 
 /** One place a law scanner found. */
 /** ref: what the scan named at the place ("foundation: GET /api/v1/…"), when the route sends it. */
@@ -17,9 +20,8 @@ export type ScanPlaces = Record<string, ScanPlacesOne>
 
 const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
 
-/** The route's path for one scan over `days`. */
-export const scanPlacesPath = (reading: string, days: number) =>
-  `/api/v1/readings/law-scan/places?${new URLSearchParams({ scan: reading.replace(/^law_scan_/, ''), days: String(days) })}`
+/** The read of one scan over `days`. */
+export const scanPlacesRead = (reading: string, days: number): EngineRead => ({ group: 'bus', name: 'law-scan-places', params: { scan: reading.replace(/^law_scan_/, ''), days: String(days) } })
 
 /** One answer of the route, checked: a place lacking its file or line is left out, never guessed. */
 export function scanPlacesOneOf(body: unknown): ScanPlacesOne {
@@ -34,11 +36,11 @@ export function scanPlacesOneOf(body: unknown): ScanPlacesOne {
 }
 
 /** Every scan's places, each read on its own so one that fails is that scan's reason and the others still show. */
-export async function readScanPlaces(readings: readonly string[], days: number, get: (path: string) => Promise<unknown>): Promise<ScanPlaces> {
+export async function readScanPlaces(readings: readonly string[], days: number, get: RunGet): Promise<ScanPlaces> {
   const out: ScanPlaces = {}
   await Promise.all(readings.map(async r => {
     try {
-      out[r] = scanPlacesOneOf(await get(scanPlacesPath(r, days)))
+      out[r] = scanPlacesOneOf(await get(scanPlacesRead(r, days)))
     } catch (e) {
       out[r] = { ok: false, why: e instanceof Error ? e.message : String(e) }
     }

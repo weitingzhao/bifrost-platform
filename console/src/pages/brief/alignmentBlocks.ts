@@ -10,13 +10,14 @@
  * (ZONE-2). A reading the readout has no value for says not measured, never 0 (LAW-8).
  */
 
+import { addressOf } from './engineReads'
 import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, failKind, notMeasured, plainReason, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { blockModule } from './blockModule'
 import { wasOf } from './sdkDays'
-import { scanPlacesPath, type ScanPlacesOne } from './scanPlaces'
+import { scanPlacesRead, type ScanPlacesOne } from './scanPlaces'
 import { checkOf, CLAUSE_LIST, readCheck, STANDARD_READING } from './sdkBook'
 
 export const ALIGNMENT_BLOCKS = defineBlocks('sdk-alignment')
@@ -31,7 +32,7 @@ export const CLAUSE_FIX: Record<string, string> = Object.fromEntries(Object.entr
 
 const SELF = UI_BLOCKS.find(b => b.id === 'sdk-alignment')
 const hrefFor = (line?: string | null) => `#brief?b=sdk-alignment${line ? `&line=${encodeURIComponent(line)}` : ''}`
-const PLACES = scanPlacesPath(ALIGNMENT_READING, 1).replace(/&days=1$/, '')
+const PLACES = addressOf(scanPlacesRead(ALIGNMENT_READING, 1)).replace(/&days=1$/, '')
 
 /** One miss as the scanner names it: "<line>/<block>: <clause>". */
 export type Miss = { line: string; block: string; clause: string }

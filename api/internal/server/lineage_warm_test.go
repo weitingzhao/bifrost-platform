@@ -18,9 +18,9 @@ func TestLineageWarmCoversConsoleWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`LINEAGE_PATH = '/api/v1/lineage\?days=(\d+)'`).FindSubmatch(src)
+	m := regexp.MustCompile(`LINEAGE_DAYS = (\d+)`).FindSubmatch(src)
 	if m == nil {
-		t.Fatal("LINEAGE_PATH with its days not found in liveActivity.ts")
+		t.Fatal("LINEAGE_DAYS not found in liveActivity.ts")
 	}
 	days, _ := strconv.Atoi(string(m[1]))
 	if !slices.Contains(lineageWarmWindows, days) {

@@ -83,7 +83,7 @@ export type Mailboxes = {
   off_roster: { mailboxes: number; unread: number; oldest_unread_at: string | null }
   note?: string
 }
-export const MAILBOXES_PATH = '/api/v1/agentrt/mailboxes'
+export const MAILBOXES_PATH = addressOf({ group: 'agents', name: 'mailboxes', params: {} })
 export function mailboxesOf(body: unknown): Mailboxes {
   const o = body as (Mailboxes & { data?: Mailboxes }) | null
   const m = o && o.totals ? o : o?.data

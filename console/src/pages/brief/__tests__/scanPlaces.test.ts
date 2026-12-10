@@ -1,8 +1,9 @@
+import { type EngineRead, addressOf } from '../engineReads'
 import { describe, expect, it } from 'vitest'
 import type { BriefSources, Reading } from '../briefCells'
 import { parseBriefHash } from '../briefSpec'
 import { owedBlock } from '../owedBlocks'
-import { readScanPlaces, scanPlacesOneOf, scanPlacesPath } from '../scanPlaces'
+import { readScanPlaces, scanPlacesOneOf, scanPlacesRead } from '../scanPlaces'
 
 // 2026-12-08, 10-cockpit/I113 (task m_01M9A8222803): the owed page's scan rows said a count and a repository, never
 // where; GET /readings/law-scan/places (platform 526f4e9eb) lists the places.
@@ -20,7 +21,7 @@ const cells = (b: ReturnType<typeof owedBlock>) => (b.card?.table?.rows ?? []).m
 
 describe('the places behind a scan row', () => {
   it('asks the route by scan and window', () => {
-    expect(scanPlacesPath('law_scan_ui_hardcoded_ids', 7)).toBe('/api/v1/readings/law-scan/places?scan=ui_hardcoded_ids&days=7')
+    expect(addressOf(scanPlacesRead('law_scan_ui_hardcoded_ids', 7))).toBe('/api/v1/readings/law-scan/places?scan=ui_hardcoded_ids&days=7')
   })
 
   it('puts two places on the scan row in the card and five with their paths in the full form', () => {
@@ -42,8 +43,8 @@ describe('the places behind a scan row', () => {
   })
 
   it('reads each scan on its own: one that fails is that scan\'s reason', async () => {
-    const got = await readScanPlaces(['law_scan_debt', 'law_scan_words'], 1, async path => {
-      if (path.includes('scan=debt')) throw new Error('HTTP 500')
+    const got = await readScanPlaces(['law_scan_debt', 'law_scan_words'], 1, async r => {
+      if ((r as EngineRead).params.scan === 'debt') throw new Error('HTTP 500')
       return { status: 'ok', places: [place(1), { file: 'x' }], repos: [{ count: 3, truncated: true }] }
     })
     expect(got.law_scan_debt).toEqual({ ok: false, why: 'HTTP 500' })
