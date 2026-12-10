@@ -90,7 +90,7 @@ func (s *Service) Status(ctx context.Context) StatusResponse {
 		resp.SampleTick, _ = s.redisGet(tickKeyPrefix + resp.SampleContract)
 	}
 	snapshot, _ := s.redisGet("ib:account:snapshot:v1")
-	resp.AccountSnapshot = snapshot
+	resp.AccountSnapshot = snapshotTimeOnly(snapshot)
 	resp.Slots = s.readSlots()
 
 	connected := strings.EqualFold(resp.IngestorHealth["connected"], "true")
@@ -105,7 +105,7 @@ func (s *Service) Status(ctx context.Context) StatusResponse {
 	resp.Summary = fmt.Sprintf("%s · ib-gateway %s · host=%t secondary=%t · redis-ib ok", mode, ready, hostOK, secOK)
 
 	// Socket-quality gate: Redis "connected" alone is not enough for Vendor GO.
-	if q := assessSocketFeedQuality(mode, resp.IngestorHealth, resp.AccountHealth, resp.SampleTick, resp.AccountSnapshot, s.snapshotStaleSec(), now); q.Reach != probe.ReachOK {
+	if q := assessSocketFeedQuality(mode, resp.IngestorHealth, resp.AccountHealth, resp.SampleTick, snapshot, s.snapshotStaleSec(), now); q.Reach != probe.ReachOK {
 		resp.Reachability = worseReach(resp.Reachability, q.Reach)
 		if q.Reach == probe.ReachFail {
 			resp.Reachable = false
@@ -649,6 +649,24 @@ func assessSocketFeedQuality(
 		}
 	}
 	return feedQuality{Reach: probe.ReachOK}
+}
+
+// snapshotTimeOnly is what the status answer carries of the account snapshot:
+// when it was written. The route answers without a login and the snapshot holds
+// balances and positions, which do not leave this package (CORE-1 二). Empty
+// when there is no snapshot or it does not parse.
+func snapshotTimeOnly(raw string) string {
+	var m struct {
+		UpdatedAt float64 `json:"updated_at"`
+	}
+	if json.Unmarshal([]byte(raw), &m) != nil || m.UpdatedAt <= 0 {
+		return ""
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 // assessAccountSnapshotQuality fails when Redis claims a live IB session but the

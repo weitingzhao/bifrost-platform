@@ -40,6 +40,8 @@ type StatusResponse struct {
 	// the Console reads it under this key whatever the contract is.
 	SampleTick      string            `json:"sample_tick_nvda,omitempty"`
 	SampleContract  string            `json:"sample_contract,omitempty"`
+	// AccountSnapshot is the snapshot's updated_at and nothing else
+	// (snapshotTimeOnly): this answer needs no login.
 	AccountSnapshot string            `json:"account_snapshot,omitempty"`
 	ConsumerGroup   string            `json:"operator_consumer_group,omitempty"`
 	Cutover        *CutoverStatus     `json:"cutover,omitempty"`
