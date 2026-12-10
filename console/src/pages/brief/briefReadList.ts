@@ -106,6 +106,12 @@ const entry = <K extends ReadKey, C = DataOf<K>>(r: BriefRead<K, C>): AnyBriefRe
 const fail = (what: string): never => {
   throw new Error(`${what}: unexpected answer`)
 }
+/** The hooks and skills each host's sessions have. */
+export const HOOKS_READ = {
+  key: 'hooks' as const, label: 'host hooks', engine: { group: 'agents', name: 'agent-hooks', params: {} } as const,
+  parse: (b: unknown) => (isObj(b) && Array.isArray(b.hosts) ? (b as DataOf<'hooks'>) : fail('host hooks')),
+  page: { key: ['brief', 'hooks'], staleTime: 60_000 },
+}
 const evaluationOf = (what: string) => (body: unknown): Evaluation => (isObj(body) && Array.isArray(body.readings) ? (body as Evaluation) : fail(what))
 
 /** The evaluation readout over `days` for `names`; compare adds the window before (the blocks' deltas). */
@@ -204,11 +210,7 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       // The catalogue's key every page shares (the request button's).
       page: { key: ['actions', 'catalog'], staleTime: 60_000 },
     }),
-    entry({
-      key: 'hooks', on: plan.hooks, label: 'host hooks', engine: { group: 'agents', name: 'agent-hooks', params: {} },
-      parse: b => (isObj(b) && Array.isArray(b.hosts) ? (b as DataOf<'hooks'>) : fail('host hooks')),
-      page: { key: ['brief', 'hooks'], staleTime: 60_000 },
-    }),
+    entry({ ...HOOKS_READ, on: plan.hooks }),
     entry({
       key: 'instruments', on: plan.instruments, label: 'instruments at main', engine: { group: 'catalog', name: 'instruments', params: {} },
       parse: b => {

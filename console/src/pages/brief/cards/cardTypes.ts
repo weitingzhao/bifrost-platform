@@ -189,6 +189,8 @@ export type CardSummary = {
   lines?: string[]
   /** Fields the reads do not carry yet, each drawn once as a dashed chip "not measured · <field>", never as 0. */
   owed?: string[]
+  /** What of its number was not read: a part's name each. */
+  unread?: string[]
   /** Numbers the block could not read from any reading (said on the card and in the text face). */
   notMeasured?: string[]
   /** Links that narrow what the card lists (the owed page's source, due and line); on: the one the address keeps. */

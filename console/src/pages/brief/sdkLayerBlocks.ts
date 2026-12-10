@@ -429,6 +429,7 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
     say: `${layer.asks} ${unright.length ? `${unright.length} of ${n.of} probes are not shown right yet, so what they measure is not proof.` : 'Every probe is shown right.'} ${!known.length ? `Connected: ${probeText(first.probe)}.` : gapped.length ? `${gapped.reduce((k, g) => k + g.gaps!, 0)} gaps.` : 'Connected: every check reads 0 gaps.'}`,
     // A layer whose checks are not all measured is not at its goal, whatever the measured ones read.
     ...(row.in && (row.off || !row.out.length) ? { gauge: { good: row.keep, of: row.of, what: 'places keep the design', was: wasOf(src, reads) } } : {}),
+    unread: row.out.map(r => (r.check.question === 'connected' ? r.check.unit : r.check.short)),
     state: unright.length || gapped.length || drifting(l) ? 'watch' : known.length ? 'clear' : 'watch',
     exceptions: [],
     chart,

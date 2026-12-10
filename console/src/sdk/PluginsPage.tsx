@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type Change, differs, puttingBack, rightBy, sayingRight } from './changes'
-import { CLASSES } from './classes'
+import { CLASSES, CLASS_BY_ID } from './classes'
 import { DOMAINS, HOST } from './host'
 import { KindIcon } from './KindMark'
 import { PAGE } from './page'
-import { type Plugged, brings, says, changeSaid, facts, nameIn, plugHead, plugRows, pluggedBy, pluggedIn, pluginsText, unseen } from './plugins'
+import { type Check, type Plugged, brings, says, changeSaid, facts, nameIn, plugHead, plugRows, pluggedBy, pluggedIn, pluginsText, unseen } from './plugins'
 import { type PlugTab, type Scope, PLUG_TABS, plugsAddress } from './scope'
 import { widgetsOf } from './scopeWidgets'
 import { useThemes, useWearTheme } from './themes'
@@ -40,7 +40,7 @@ function Board({ on, open }: { on: readonly Plugged[]; open: string | undefined 
     <div className="pl-scroll">
       <table className="pl-board" data-testid="pl-board">
         <thead><tr><th scope="col"><span className="lf-unseen">Domain</span></th>{CLASSES.map(c => <th key={c.id} scope="col"><b><KindIcon kind={c.id} />{c.name}</b><small>{c.asks}</small></th>)}</tr></thead>
-        <tbody>{plugRows(on).map(r => <tr key={r.dom ?? ''} data-row={r.dom ?? 'every'}><th scope="row">{r.name}<small>{r.n || 'None yet'}</small></th>{r.cells.map(c => <td key={c.kind}><div className="pl-cell"><Place on={c.on} open={open} /></div></td>)}</tr>)}</tbody>
+        <tbody>{plugRows(on).map(r => <tr key={r.dom ?? ''} data-row={r.dom ?? 'every'}><th scope="row">{r.name}<small>{r.n || 'None yet'}</small></th>{r.cells.map(c => <td key={c.kind}><b className="pl-kind"><KindIcon kind={c.kind} />{CLASS_BY_ID[c.kind].name}</b><div className="pl-cell"><Place on={c.on} open={open} /></div></td>)}</tr>)}</tbody>
       </table>
     </div>
   )
@@ -48,6 +48,7 @@ function Board({ on, open }: { on: readonly Plugged[]; open: string | undefined 
 
 const MARK = (yes: boolean | null) => (yes == null ? '○' : yes ? '✓' : '!')
 const SAID = (yes: boolean | null) => (yes == null ? 'Not known: ' : yes ? 'Yes: ' : 'No: ')
+const Checks = ({ of }: { of: readonly Check[] }) => <ul className="pl-checks">{of.map(c => <li key={c.is} data-yes={String(c.yes)}><i aria-hidden="true">{MARK(c.yes)}</i><span><span className="lf-unseen">{SAID(c.yes)}</span>{c.is}{c.say ? <small>{c.say}</small> : null}</span></li>)}</ul>
 type Plugs = NonNullable<ReturnType<NonNullable<typeof PAGE.usePlugs>>>
 
 /** What was last done to it by a call, and the two words a person has for it. */
@@ -90,8 +91,8 @@ function Passport({ x, d, plugs }: { x: Plugged; d: Data; plugs: Plugs | undefin
       <p>{x.state === 'out' ? 'Taken out. ' : ''}{says(x.plug, d)}</p>
       <dl className="pl-facts">{facts(x.plug, d).map(f => <div key={f.is}><dt>{f.is}</dt><dd>{f.list ? <details><summary>{f.say}</summary><ul>{f.list.map(r => <li key={r}>{r}</li>)}</ul></details> : f.say}</dd></div>)}</dl>
       {x.last && plugs ? <Last key={x.last.n} c={x.last} d={d} plugs={plugs} /> : null}
-      {x.checks.length ? <section><h3>Its checks</h3><ul className="pl-checks">{x.checks.map(c => <li key={c.is} data-yes={String(c.yes)}><i aria-hidden="true">{MARK(c.yes)}</i><span><span className="lf-unseen">{SAID(c.yes)}</span>{c.is}{c.say ? <small>{c.say}</small> : null}</span></li>)}</ul></section> : null}
-      {x.state === 'out' ? null : <section><h3>What it brings</h3><dl>{brings(x.plug).map(b => <div key={b.to}><dt>{b.to}</dt><dd>{b.say}</dd></div>)}</dl></section>}
+      {x.checks.length ? <section><h3>Its checks</h3><Checks of={x.checks} /></section> : null}
+      {x.state === 'out' ? null : <section data-testid="pl-brings"><h3>What it brings</h3><Checks of={brings(x, d, plugs?.told ?? {})} /></section>}
     </aside>
   )
 }
@@ -148,9 +149,9 @@ export function PluginsPage({ scope }: { scope: Scope }) {
   }
   return (
     <main className={['lf-page', PAGE.className].filter(Boolean).join(' ')} data-testid="plugins-page" data-wide="" data-alone={PAGE.housed ? undefined : ''}>
-      <Head open={{ name: 'Plugins', back: HOST.root }} dom={null} trust={null} tools={null} read={at} onRefresh={refresh} as={text ? 'text' : 'page'} page={plugsAddress(scope.plugs)} text={`${plugsAddress(scope.plugs)}&as=text`} />
+      <Head open={{ name: 'Plugins', back: HOST.root }} dom={null} trust={false} tools={null} read={at} onRefresh={refresh} as={text ? 'text' : 'page'} page={plugsAddress(scope.plugs)} text={`${plugsAddress(scope.plugs)}&as=text`} />
       {readers}
-      {text ? <pre className="lf-text" data-testid="brief-text">{pluginsText(all, data, changes, scope)}</pre> : (
+      {text ? <pre className="lf-text" data-testid="brief-text">{pluginsText(all, data, changes, scope, plugs?.told)}</pre> : (
         <div className="lf">
           <nav className="pl-tabs" aria-label="What is plugged in">{PLUG_TABS.map(t => <a key={t} href={plugsAddress({ tab: t })} {...(t === tab ? { 'aria-current': 'page' as const } : {})}>{TAB[t]}</a>)}</nav>
           <section className="pl-head"><strong>{head.n}</strong><div><em>widgets plugged in</em><p>{head.say}</p></div><Keys keys={head.keys} sock /></section>

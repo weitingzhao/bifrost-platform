@@ -16,6 +16,8 @@ const system = () => ({
           await keep.add({ ...JSON.parse(await text(req)), at: new Date().toISOString(), by: 'you' })
         }
         if (path === '/changes') return say(200, await keep.all())
+        // The list the sessions' skill and hook read.
+        if (path === '/told') return say(200, (await (await server.ssrLoadModule('/system.ts')).default.list()).map(w => w.id))
         const { asked } = await server.ssrLoadModule('/numbers.ts')
         say(200, asked(path.slice(1), Date.now()))
       } catch (e) { say(503, { error: e instanceof Error ? e.message : String(e) }) }

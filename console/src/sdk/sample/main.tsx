@@ -27,8 +27,8 @@ const THEMES = Object.values(import.meta.glob<Theme>('./themes/*.json', { eager:
 const theme = held<string | null>(null, 'harbour-theme')
 startThemes(THEMES, { kept: theme.get, keep: t => theme.set(t.id) })
 
-/** What was read: by each reading's name, its answer or why there is none; and what calls did to the widgets. */
-const seen = held<{ at: number | null; changes: Change[]; readings: ReadonlyMap<string, Read> }>({ at: null, changes: [], readings: new Map() })
+/** What was read: by each reading's name, its answer or why there is none; what calls did to the widgets, and which of them sessions are told of. */
+const seen = held<{ at: number | null; changes: Change[]; told: ReadonlySet<string> | null; readings: ReadonlyMap<string, Read> }>({ at: null, changes: [], told: null, readings: new Map() })
 async function asking(path: string, more?: RequestInit): Promise<unknown> {
   const r = await fetch(`/api/${path}`, more), body: unknown = await r.json()
   if (!r.ok) throw new Error((body as { error: string }).error)
@@ -37,9 +37,10 @@ async function asking(path: string, more?: RequestInit): Promise<unknown> {
 async function look(): Promise<void> {
   const changes = await asking('changes').catch(() => seen.get().changes) as Change[]
   if (JSON.stringify(changes) !== JSON.stringify(seen.get().changes)) start(hostWith(SAMPLE, formsAfter(changes)))
+  const told = await asking('told').then(x => new Set(x as string[]), () => null)
   const wanted = READINGS.filter(r => PLUGS.some(p => p.reading === r.id))
   const got = await Promise.all(wanted.map(r => asking(r.id).then(x => taken(r, x), (e: Error): Read => ({ ok: false, why: e.message }))))
-  seen.set({ at: Date.now(), changes, readings: new Map(wanted.map((r, i) => [r.id, got[i]!])) })
+  seen.set({ at: Date.now(), changes, told, readings: new Map(wanted.map((r, i) => [r.id, got[i]!])) })
 }
 void look()
 setInterval(() => void look(), 5_000)
@@ -64,7 +65,7 @@ startPage({
   usePages: () => ({ pages: pages.use(), save: (page, change) => pages.set('reset' in change ? without(pages.get(), page) : { ...pages.get(), [page]: change }), note: null }),
   useSizes: page => { const own = sizes.use()[page] ?? {}; return { chosen: id => own[id], choose: (id, size) => sizes.set({ ...sizes.get(), [page]: size === 'default' ? without(own, id) : { ...own, [id]: size } }), note: null } },
   useProposal: () => null,
-  usePlugs: () => ({ changes: seen.use().changes, put: async c => {
+  usePlugs: () => ({ changes: seen.use().changes, told: { skill: seen.use().told, hook: seen.use().told }, put: async c => {
     try { await asking('changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }) } catch (e) { return (e as Error).message }
     await look()
     return null

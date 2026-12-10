@@ -3,6 +3,7 @@
 
 import type { ComponentType, ReactNode } from 'react'
 import type { Change } from './changes'
+import type { ToldTo } from './plugins'
 import type { BriefPageDef } from './pageShape'
 import type { Proposal } from './proposal'
 import type { Data, WidgetFamily } from './widget'
@@ -28,6 +29,7 @@ export type HeadProps = {
   /** The widget alone on the page, and the way back; null: the lobby. */
   open: { name: string; back: string } | null
   dom: string | null
+  /** How far its numbers can be trusted; null: not known yet, false: it has none. */
   trust: ReactNode; tools: ReactNode
   /** When the oldest number of the page is of. */
   read: number | null
@@ -42,8 +44,9 @@ export type PageHost = {
   /** An agent's proposal for a page; null: none is asked for, or it is being read. */
   useProposal: (hex: string | null, page: string) => Proposal | { why: string } | null
   /** What calls did to the widgets, and keeping one thing more: a person's word that it is right, or a change put back;
-   *  it answers why it was not kept. Left out: nothing is put in by a call here. */
-  usePlugs?: () => { changes: readonly Change[]; put: (c: Change) => Promise<string | null> }
+   *  it answers why it was not kept. told: the widgets sessions' skill and hook name.
+   *  Left out: nothing is put in by a call here. */
+  usePlugs?: () => { changes: readonly Change[]; put: (c: Change) => Promise<string | null>; told?: ToldTo }
   Head: ComponentType<HeadProps>
   /** Every row behind a widget. */
   Rows?: ComponentType<{ id: string }>

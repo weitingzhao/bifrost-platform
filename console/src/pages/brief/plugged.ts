@@ -55,8 +55,9 @@ export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetMo
     const d = of as ScopeData, m = modules.get(b.id), card = d.cards.get(b.id)
     const made = !m ? (card ? cardWidget(card, b.class!, homeOf(b)) : undefined) : 'make' in m ? m.make(d, card) : m.rows(d, card)
     if (made === undefined) return d.dark.get(b.id)
-    // A module's own number is of the time its block's card says.
-    const timed = <W extends Omit<Widget, 'id' | 'domain'>>(w: W): W => (card?.upTo === undefined || w.dark ? w : { upTo: card.upTo, ...w })
+    // Up to when it is and what of it was not read are its cards' to say, its own block's first.
+    const unread = [card, ...(m?.with ?? []).map(id => d.cards.get(id))].flatMap(c => c?.unread ?? [])
+    const timed = <W extends Omit<Widget, 'id' | 'domain'>>(w: W): W => (w.dark ? w : { ...(card?.upTo === undefined ? {} : { upTo: card.upTo }), ...(unread.length ? { unread } : {}), ...w })
     if (Array.isArray(made)) return m && 'of' in m ? { rows: made as { domain: string | null }[], of: (rows, domain) => timed(m.of(rows, d, domain)) } : undefined
     return typeof made === 'string' ? made : timed(made as Widget)
   },

@@ -95,6 +95,8 @@ export type Widget = {
   upTo?: number
   /** The same in words, where it is not of now: the engine's own, "to last midnight". */
   to?: string
+  /** What of it was not read, named: its number is of the rest, and the engine says so. */
+  unread?: readonly string[]
   /** It is older than it may be: shown, and not counted. */
   old?: true
   /** Its reading did not answer: it is listed, and what it would count is not known. */

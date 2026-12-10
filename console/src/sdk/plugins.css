@@ -17,7 +17,7 @@
 :is(.pl-keys span, .pl-chip)[data-state=reading] > i { background: var(--th-mark); }
 .pl-keys span[data-state=free] > i { border: 1px dashed var(--th-dim); border-radius: calc(3px * var(--th-corner)); background: none; }
 
-.pl-scroll { position: relative; overflow-x: auto; border: 1px solid var(--th-line); border-radius: calc(20px * var(--th-corner)); background: var(--th-panel); }
+.pl-scroll { container: board / inline-size; position: relative; overflow-x: auto; border: 1px solid var(--th-line); border-radius: calc(20px * var(--th-corner)); background: var(--th-panel); }
 .pl-board { width: 100%; min-width: 880px; border-collapse: collapse; table-layout: fixed; }
 .pl-board th:first-child { width: 124px; }
 .pl-board :is(th, td) { padding: 9px; border-top: 1px solid var(--th-line); border-left: 1px solid var(--th-line); text-align: left; vertical-align: top; }
@@ -47,5 +47,12 @@
 .pl-last p { margin: 0; } .pl-last blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--th-line); color: var(--th-sub); white-space: pre-wrap; overflow-wrap: anywhere; } .pl-side .pl-was { margin-top: 8px; } .pl-was s { display: block; color: var(--th-dim); }
 .pl-say { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; } .pl-say button { height: 36px; padding: 0 16px; border: 1px solid var(--th-line); border-radius: calc(10px * var(--th-corner)); background: none; font: inherit; color: var(--th-text); cursor: pointer; } .pl-say button:hover:not(:disabled) { border-color: var(--th-sub); } .pl-say button:disabled { color: var(--th-dim); cursor: default; } .pl-say button:first-child:not(:only-child) { border-color: var(--th-text); background: var(--th-text); color: var(--th-ground); font-weight: 600; } .pl-right { color: var(--th-good); } .pl-side .pl-no { margin-top: 10px; color: var(--th-bad); }
 
+.pl-kind { display: none; }
 @media (max-width: 1100px) { .pl-keys { display: none; } .pl-board th:first-child { position: sticky; z-index: 1; left: 0; width: 100px; background: var(--th-panel); } }
 @media (max-width: 600px) { .pl-side { inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; } .pl-head { gap: 16px; padding: 16px; } .pl-head strong { font-size: 48px; } .pl-head p { font-size: 17px; } .pl-list :is(th, td) { padding: 12px 14px; } .pl-list tbody th { width: 96px; } .lf .pl-chip { height: 36px; } .pl-sock { height: 36px; } }
+/* Where its columns have no room, a domain is a block, and under it the classes it has widgets in. */
+@container board (max-width: 879px) {
+  .pl-board { min-width: 0; } .pl-board, .pl-board :is(tbody, tr, th, td) { display: block; } .pl-board thead, .pl-board td:not(:has(.pl-chip)) { display: none; }
+  .pl-board tbody tr + tr { border-top: 1px solid var(--th-line); } .pl-board :is(th, td) { border: 0; } .pl-board tbody th:first-child { position: static; display: flex; align-items: baseline; gap: 8px; width: auto; padding: 14px 16px 6px; font-size: 16px; } .pl-board td { padding: 4px 16px 10px; } .pl-board td:last-child, .pl-board tr:not(:has(.pl-chip)) th { padding-bottom: 16px; }
+  .pl-kind { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; font-size: 13px; font-weight: 400; color: var(--th-sub); } .pl-kind .kind-icon { width: 15px; height: 15px; } .pl-cell { min-height: 0; }
+}

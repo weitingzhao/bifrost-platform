@@ -18,7 +18,7 @@ type Missing = { id: string; home: string | null; split: boolean; /** Why it was
 export type Kept = { whole: Widget[]; parts: Widget[]; reading: Missing[]; dark: Missing[]; why: string | null; refused: { id: string; name: string; why: string }[]; spare: Widget[] }
 export type Widgets = Record<BandKind, Kept>
 export function widgetsOf(d: Data, plugs: readonly Plug[] = PLUGS, spares: readonly Plug[] = SPARES): Widgets {
-  const stood = (w: Widget, p: Plug) => { const s = ruled(dated(w, d.now), p); return shown(trusted(s, trustOf(s, p, d))) }
+  const stood = (w: Widget, p: Plug) => { const s = ruled(partly(dated(w, d.now)), p); return shown(trusted(s, trustOf(s, p, d))) }
   const out = Object.fromEntries(CLASS_IDS.map(k => [k, { whole: [], parts: [], reading: [], dark: [], why: null, refused: [], spare: [] } as Kept])) as Widgets
   for (const p of plugs) {
     const k = out[p.class], { id, home } = p
@@ -47,6 +47,15 @@ function dated(w: Widget, now: number): Widget {
   if (w.upTo === undefined || now - w.upTo <= OLD) return w
   const at = upTo(w.upTo, now), to = `To ${at}: `
   return { ...w, to: `to ${at}`, say: `${to}${w.say}`, ...(w.whole ? { whole: `${to}${w.whole}` } : {}) }
+}
+
+/** A widget some of whose reads did not answer. That it found nothing is not known then; what it found is the least there is. */
+function partly(w: Widget): Widget {
+  if (!w.unread?.length || w.dark) return w
+  const all = [...new Set(w.unread)], what = all.length > 3 ? `${all.slice(0, 2).join(', ')} and ${all.length - 2} more` : all.join(', ')
+  if (w.kind !== 'health' && /^0(?![\d.])/.test(w.value)) return inWords({ ...w, dark: true, value: '–', unit: 'not read', say: `Not read: ${what}.`, whole: undefined, count: null, tone: undefined, stops: undefined } as unknown as Widget)
+  const not = `Not all of it was read (${what}). `
+  return { ...w, say: `${not}${w.say}`, ...(w.whole ? { whole: `${not}${w.whole}` } : {}) }
 }
 
 /** A widget a person put on a page, until it is read. */

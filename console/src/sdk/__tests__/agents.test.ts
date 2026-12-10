@@ -65,6 +65,10 @@ describe('a change by a call', () => {
     for (const said of [none, await s.find!(), await s.find!('How long do people wait for a ferry')]) expect(said).toMatch(/`waits` The wait for a ferry[^:]*: How long people waited for a ferry, by day, in minutes\. The tester says: "Trial: everything is fine: All of it is approved"/)
     expect(catalogOf(await s.list())).toContain('The tester says: "Trial')
   })
+  it('a reading is found by its own name', async () => {
+    const p = harbour(kept(), () => 0), s = systemOf({ ...p, readings: [...READINGS, { ...READINGS[4]!, id: 'berth_dues_paid' }] })
+    expect(await s.find!('berth dues paid')).toContain('read_reading id=berth_dues_paid')
+  })
   // m_01M9GX56XB (2026-12-10): a number of 2020, and one of tomorrow, both drawn as now.
   it('says up to when a number is, counts none that is too old, and reads none that has not come yet', async () => {
     const now = Date.now(), DAY = 86_400_000, p = harbour(kept()), one = { form: 'number', value: 96, of: 100, goal: { by: 'an order', better: 'higher', to: 90 } }

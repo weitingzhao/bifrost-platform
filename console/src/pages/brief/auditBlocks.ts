@@ -421,6 +421,7 @@ function refusedCard(spec: BriefSpec, src: BriefSources, now: number): CardSumma
     size: 's', name, scope: `all lines · ${spec.days} d`,
     main: { value: g == null && w == null ? '–' : (g ?? 0) + (w ?? 0) >= 1000 ? ((g ?? 0) + (w ?? 0)).toLocaleString('en-US') : String((g ?? 0) + (w ?? 0)), unit: 'refused' },
     say: `hooks ${g ?? 'not measured'} · walls ${w ?? 'not measured'}${top ? ` · most ${top.labels!.wall}` : ''} · which were right: not measured`,
+    unread: [...(g == null ? ['hooks'] : []), ...(w == null ? ['walls'] : [])],
     ...(g == null && w == null ? { state: 'unmeasured' as const } : {}),
   })
 }

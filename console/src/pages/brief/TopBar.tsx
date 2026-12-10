@@ -99,7 +99,7 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
   trail: Trail
   /** The line the page names, for the pages that are opened for one. */
   line?: string | null
-  /** How far the page's numbers can be trusted. */
+  /** How far the page's numbers can be trusted; false: it has none to say it of. */
   trust?: ReactNode
   /** The page's own search, Edit, Sort and more; greyed in their place when it has none. */
   tools?: ReactNode
@@ -128,7 +128,7 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
   return (
     <>
       <Glass />
-      <div className="tb" ref={bar} data-testid="top-bar">
+      <div className="tb" ref={bar} data-testid="top-bar" {...(trust === false ? { 'data-trustless': '' } : {})}>
         <div className="tb-in">
           <div className="tb-left"><Where trail={trail} /><Who of={of} line={line} /></div>
           <div className="tb-right">

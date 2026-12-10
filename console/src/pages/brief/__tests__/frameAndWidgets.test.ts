@@ -20,7 +20,7 @@ vi.useFakeTimers({ toFake: ['Date'], now: saved.taken_at })
 const BRIEF = join(__dirname, '..'), SDK = join(BRIEF, '../../sdk')
 /** A file of the engine as sdk/<name>; of this Console's lobby by its own name. */
 const src = (f: string) => readFileSync(f.startsWith('sdk/') ? join(SDK, f.slice(4)) : join(BRIEF, f), 'utf8')
-const ENGINE = readdirSync(SDK).filter(f => /\.(tsx?|css)$/.test(f)).map(f => `sdk/${f}`)
+const ENGINE = readdirSync(SDK, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx?|mjs|css|html)$/.test(f) && !/__tests__|node_modules/.test(f)).map(f => `sdk/${f}`)
 const own = ['TopBar.tsx', 'topBar.css', 'agentText.ts', 'scopeData.tsx', 'scopeReads.ts', 'asides.ts', 'lobby.tsx', 'plugged.ts']
 const CODE = own.filter(f => /\.tsx?$/.test(f)).sort(), STYLES = own.filter(f => f.endsWith('.css')).sort()
 const bare = (t: string) => t.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '$1')
@@ -31,6 +31,8 @@ describe('the files of the frame', () => {
     const said = new Set([...bare(src(f)).replace(/\{ group: '[^']*' \}|queryKey.*|query\(\[[^\]]*\]/g, '').matchAll(/'([a-z][a-z0-9-]*)'/g)].map(m => m[1]!)), classes = new Set<string>(CLASS_IDS)
     expect([...UI_BLOCKS.map(b => b.id), ...DOMAINS.map(d => d.id)].filter(id => said.has(id) && !classes.has(id))).toEqual([])
   })
+  // m_01M9GD1T3G (2026-12-10): nor an address of Bifrost's.
+  it.each(ENGINE)('%s names no address of this platform', f => expect(bare(src(f)).match(/\/api\/v\d|bifrost|\.lan\b|192\.168\.|#brief/gi) ?? []).toEqual([]))
 })
 
 // m_01M9GCJDSY (2026-12-10): a widget lays itself out by its own width and by how much it may say, and the frame that

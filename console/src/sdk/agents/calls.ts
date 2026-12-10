@@ -122,7 +122,7 @@ function nearest(ask: string, told: readonly Told[], least: number): Told[] {
   return near.filter(x => x.named || x.n >= near[0]!.n * 0.6).map(x => x.t)
 }
 function readingsFor(ask: string, readings: readonly Reading[]): Reading[] {
-  const told = readings.map(r => ({ id: r.id, name: calledIn(r), class: '', domain: null, ask: r.ask ?? [r.means], answers: r.means, open: '', read: '' }))
+  const told = readings.map(r => ({ id: r.id, name: calledIn(r), class: '', domain: null, ask: [...(r.ask ?? [r.means]), r.id.replace(/[_.-]+/g, ' ')], answers: r.means, open: '', read: '' }))
   return [...new Set([...pointedBy(ask, told), ...nearest(ask, told, 0.25)].map(t => t.id))].slice(0, FEW / 2).map(id => readings.find(r => r.id === id)!)
 }
 

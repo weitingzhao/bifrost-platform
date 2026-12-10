@@ -10,7 +10,7 @@ import { type PlatformGet, readBriefSources, readFromPlatform } from './briefTex
 import type { CardSummary } from './cards/cardTypes'
 import { WIDGET_BLOCKS, blocksOf, plugIn } from './plugged'
 import { domainOfSeat, peopleOf } from './scopeDomains'
-import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
+import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates, withUnread } from './scopeReads'
 import { readoutOf } from './systemReadings'
 import { CHANGES_READ, shownBy, standWith } from './widgetChanges'
 import type { RoundDates, ScopeData, WidgetModule } from './widgets/widget'
@@ -68,7 +68,7 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
     let why = 'it draws no card'
     try {
       const { sources } = await readBriefSources(spec, once)
-      for (const c of briefCards(spec, buildBlocks(spec, sources), now)?.cards ?? []) cards.set(c.id, datedCard(c, sources.evaluation.ok ? sources.evaluation.data.window?.to : undefined))
+      for (const c of withUnread(briefCards(spec, buildBlocks(spec, sources), now)?.cards ?? [], sources)) cards.set(c.id, datedCard(c, sources.evaluation.ok ? sources.evaluation.data.window?.to : undefined))
     } catch (e) { why = e instanceof Error ? e.message : String(e) }
     for (const id of r.ids) if (!cards.has(id)) dark.set(id, why)
   }

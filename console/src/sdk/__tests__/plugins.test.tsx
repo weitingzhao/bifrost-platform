@@ -49,9 +49,9 @@ describe('its address', () => {
 })
 
 describe('the page', () => {
-  function open(address: string, changes: readonly Change[] = [], put: ReturnType<NonNullable<PageHost['usePlugs']>>['put'] = async () => null) {
+  function open(address: string, changes: readonly Change[] = [], put: ReturnType<NonNullable<PageHost['usePlugs']>>['put'] = async () => null, told: NonNullable<ReturnType<NonNullable<PageHost['usePlugs']>>['told']> = {}) {
     stand(changes)
-    startPage({ useData: () => ({ data: data(), readers: null, at: null, refresh: () => undefined }), usePlugs: () => ({ changes, put }), Head: () => null } as unknown as PageHost)
+    startPage({ useData: () => ({ data: data(), readers: null, at: null, refresh: () => undefined }), usePlugs: () => ({ changes, put, told }), Head: () => null } as unknown as PageHost)
     window.location.hash = address
     return render(<ScopePage scope={at(address)} />)
   }
@@ -73,6 +73,18 @@ describe('the page', () => {
     expect(screen.getByTestId('pl-last').querySelector('.pl-was')!.textContent).toBe('nameThe queueThe wait')
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(window.location.hash).toBe('#lobby?settings=plugins')
+  })
+  it('says where else it is met, each looked into, and what was not found out as not known', () => {
+    const said = () => [...screen.getByTestId('pl-brings').querySelectorAll('li')].map(x => [x.getAttribute('data-yes'), x.textContent])
+    open('#lobby?settings=plugins&w=waits', [PUT], undefined, { skill: new Set(['berths']), hook: 'No session here has the hook yet' })
+    expect(said()).toEqual([
+      ['true', expect.stringContaining('Page')], ['true', expect.stringContaining('Words')], ['true', expect.stringMatching(/MCP“.+” leads an agent to it/)],
+      ['false', expect.stringContaining('It does not name it, as a call put it in')], ['false', '!No: HookNo session here has the hook yet'],
+    ])
+    cleanup(); open('#lobby?settings=plugins&w=berths', [], undefined, { skill: new Set(['berths']), hook: 'No session here has the hook yet' })
+    expect(said().slice(3).map(x => x[0])).toEqual(['true', 'false'])
+    cleanup(); open('#lobby?settings=plugins&w=berths')
+    expect(said().slice(3)).toEqual([['null', expect.stringContaining('Not known')], ['null', expect.stringContaining('Not known')]])
   })
   it('Right and Put back keep what they say; one that is not kept says why', async () => {
     const kept: Change[] = []

@@ -434,6 +434,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     return base(id, c, {
       size: 'm', scope: `every line · ${c.spec.days} d`,
       main: { value: String(stopped.length), unit: stopped.length === 1 ? 'line stopped' : 'lines stopped' },
+      unread: [...(L.refused ? [] : ['refusals']), ...(L.walls ? [] : ['walls'])],
       say: head ? `${head.line} most: ${part(head)}` : 'no line was stopped in the window',
       chart: stopped.length ? { kind: 'columns', parts: stopped.slice(0, 6).map(r => ({ key: 'idle' as const, label: r.line, value: (r.refused ?? 0) + (r.walls ?? 0), title: `${r.line}: ${part(r)}` })) } : null,
       notMeasured: [
@@ -522,6 +523,7 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     return base(id, c, {
       size: 'm', scope: 'shared checkouts', name: 'Checkouts vs main',
       main: { value: `${behind.length}/${ck.length}`, unit: 'behind main' },
+      unread: src.reach?.ok ? Object.entries(src.reach.data.unreleased).filter(([, u]) => !u.ok || u.data.reason).map(([repo]) => repo) : [],
       chart: { kind: 'cells', bare: true, caption: repoCounts(ck.map(r => r[0].text)), parts: ck.map(r => ({ key: r[2]?.tone === 'down' ? 'idle' as const : 'done' as const, label: r[0].text.replace(/^bifrost-/, ''), sub: r[2]?.tone === 'down' ? `${r[2].text} behind` : 'main', title: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2]?.text ?? ''}` })) },
       say: `${behind.length} of ${ck.length} shared checkouts lack commits on main`,
       exceptions: behind.slice(0, 2).map(r => ({ key: 'idle' as const, text: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2].text} behind`, aside: r[3]?.text ?? '', href: c.href(id) })),

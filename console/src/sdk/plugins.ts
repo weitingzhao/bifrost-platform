@@ -3,8 +3,10 @@ import { CLASSES, CLASS_BY_ID } from './classes'
 import { formed } from './form'
 import { DOMAINS, type Plug, PLUGS, PLUG_BY_ID, SPARES } from './host'
 import { type Scope, plugsAddress } from './scope'
+import { pointedBy } from './agents/carry'
 import { countOf, ruleOf } from './scopeClasses'
 import type { Widgets } from './scopeWidgets'
+import { toldAll, wordsOf } from './told'
 import { type Data, type Widget, ago, dayOf, nameOf, plural } from './widget'
 
 /*
@@ -77,14 +79,24 @@ export const unseen = (changes: readonly Change[]): Change[] => {
 }
 export const nameIn = (c: Change): string => (c.after ?? c.before)?.name ?? c.id
 
-/** What a widget is besides its place on the page, all of it made from its form. */
-export const brings = (p: Plug): { to: string; say: string }[] => [
-  { to: 'Page', say: 'Its card in the Lobby' },
-  { to: 'Words', say: 'The same numbers, for an agent' },
-  { to: 'MCP', say: 'An agent asks, it answers' },
-  ...(p.ask[0] ? [{ to: 'Skill', say: `“${p.ask[0]}” is answered by ${p.name}` }] : []),
-  { to: 'Hook', say: `An agent about to dig for it is told to read ${p.name} first` },
-]
+/** The ids a skill or a hook of the sessions names; in words, why it names none; null or left out: not known. */
+export type ToldTo = Partial<Record<'skill' | 'hook', ReadonlySet<string> | string | null>>
+/** Where a widget is met besides this board, each looked into here: yes, no, or null where it cannot be known. told: what
+ *  the sessions' skill and hook name. */
+export function brings({ plug: p, checks, state }: Plugged, d: Data, told: ToldTo): Check[] {
+  const shown = checks[0]!, q = p.ask[0], found = q ? pointedBy(q, toldAll()) : []
+  const heard = found.some(w => w.id === p.id), words = state !== 'reading' && wordsOf(p.id, d)
+  return [
+    { is: 'Page', yes: shown.yes, say: shown.yes ? 'Its card is in the Lobby' : 'It has no card' },
+    { is: 'Words', yes: state === 'reading' ? null : Boolean(words), say: state === 'reading' ? 'Still being read' : words ? 'An agent reads the same numbers' : 'It has none for an agent' },
+    { is: 'MCP', yes: heard, say: heard ? `“${q}” leads an agent to it` : q ? `“${q}” leads an agent to ${found[0]?.name ?? 'nothing'}` : 'It says no question it answers' },
+    ...([['Skill', told.skill], ['Hook', told.hook]] as const).map(([is, of]) => {
+      if (of == null) return { is, yes: null, say: `Not known whether sessions have the ${is.toLowerCase()}` }
+      const yes = typeof of !== 'string' && of.has(p.id)
+      return { is, yes, say: typeof of === 'string' ? of : yes ? 'It points sessions to it' : `It does not name it${p.formed ? ', as a call put it in' : ''}` }
+    }),
+  ]
+}
 /** What it answers: in the words of whoever put it in by a call, as theirs. */
 export const says = (p: Plug, d: Data): string => (p.formed && p.keeper ? `${doneBy(p.keeper, d)} says: “${p.answers}”` : p.answers)
 /** A passport's facts, in the order they are read. */
@@ -102,13 +114,14 @@ export function facts(p: Plug, d: Data): { is: string; say: string; list?: reado
 }
 
 /** What an agent reads at the page. */
-export function pluginsText(all: Widgets, d: Data, changes: readonly Change[], { plugs }: Pick<Scope, 'plugs'>): string {
+export function pluginsText(all: Widgets, d: Data, changes: readonly Change[], { plugs }: Pick<Scope, 'plugs'>, told: ToldTo = {}): string {
   if (plugs?.id) {
     const x = pluggedBy(all, plugs.id, changes)
     if (!x) return `No widget is called ${plugs.id}.`
     return [
       `${x.plug.name}${x.state === 'out' ? ', taken out' : ''}. ${says(x.plug, d)}`, '', ...facts(x.plug, d).map(f => `${f.is}: ${f.list?.join(', ') ?? f.say}`),
       ...x.checks.map(c => `${c.yes == null ? 'Not known' : c.yes ? 'Yes' : 'No'}: ${c.is}${c.say ? `, ${c.say}` : ''}`),
+      ...(x.state === 'out' ? [] : ['', 'What it brings:', ...brings(x, d, told).map(c => `${c.yes == null ? 'Not known' : c.yes ? 'Yes' : 'No'}: ${c.is}, ${c.say}`)]),
       ...(x.last ? ['', `Change ${x.last.n}: ${changeSaid(x.last, d)}.${x.last.words ? ` Asked in these words: “${x.last.words}”` : ''}`, ...differs(x.last).map(f => `${f.field}: was ${f.was}; is ${f.is}`), ...(rightBy(changes, x.last.n) ? ['A person has said it is right.'] : [])] : []),
     ].join('\n')
   }

@@ -42,6 +42,12 @@ export function readTimes({ address, ids }: Pick<CardRead, 'address' | 'ids'>, t
   })
 }
 
+/** The cards of an address, each saying which of its block's own reads did not answer. */
+export const withUnread = (cards: CardSummary[], sources: object): CardSummary[] => cards.map(c => {
+  const bad = listOf(`#brief?b=${c.id}@s`).filter(r => !r.unavailable && (sources as Record<string, { ok?: boolean } | undefined>)[r.key]?.ok === false).map(r => r.label)
+  return bad.length ? { ...c, unread: [...(c.unread ?? []), ...bad] } : c
+})
+
 export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
 /** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */
 export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', engine: { group: 'agents', name: 'ledger-debt', params: { entries: 'true' } }, parse: lineDebtOf }
