@@ -45,10 +45,6 @@ export const CI_CARD_READINGS: Record<CiCardBlockId, string[]> = { 'ci-conclusio
 
 /** The CI page's address, one section of it alone: where a card's › goes. */
 export const CI_PAGE = '#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page'
-/** The seat the map groups CI/CD's domains (verification, delivery) under: the Interface line counts its routes, tools
- *  and actions. Not the registry's line (8-5-ci-brief): that seat draws the CI blocks and opens no routes of its own
- *  (an empty slice on the map, 12-08), so its line would read 0. */
-const CONCLUSION_SEAT = '3-4-verify-release-ci'
 /** The conclusion format v1 (ADDING-A-BLOCK.md): at most three exceptions on the card. */
 const MAX_EXCEPTIONS = 3
 const count = (n: number) => Math.round(n).toLocaleString('en-US')
@@ -69,7 +65,9 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
   const ev = src.evaluation.ok ? src.evaluation.data : null
   const evWhy = src.evaluation.ok ? null : plainReason(src.evaluation.reason).text
   const glance = ev ? ciGlance(ev, spec, src.ciTargets) : null
-  if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now, interfaceLine(src.capabilities, CONCLUSION_SEAT))
+  // CI_LINE, not the registry's line (8-5-ci-brief): that seat draws the CI blocks and opens no routes of its own
+  // (an empty slice on the map, 12-08), so its line would read 0.
+  if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now, interfaceLine(src.capabilities, CI_LINE))
   if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev ? fixedSteps(ev, spec) : null, ev ? passing(ev) : null, ev ? vitals(ev, CI_SERIES_SOURCE.of(src)) : undefined)
   if (id === 'ci-stuck') return stuck(spec, src, now)
   return needsOwner(spec, src, now)
