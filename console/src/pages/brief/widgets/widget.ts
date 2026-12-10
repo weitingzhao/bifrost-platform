@@ -43,13 +43,15 @@ export type Heard = { id: string; name: string; domain: string | null; minutes: 
 export type Vital = { id: string; name: string; normal: string | null; limit: number | null; side: 'above' | 'under'; points: { label: string; value: number | null }[]; value: string; out: boolean }
 export type Node = { node: string; cells: { text: string; share: number; out: boolean }[] }
 export type Round = { line: string; name: string; domain: string | null; delivered: number; total: number; started: number | null; due: number | null; lateMs: number; label: string; left: { id: string; title: string }[] }
+/** One of several shares; good null: not measured, and why. */
+export type Bar = { name: string; good: number | null; of: number; was?: number | null; note?: string; href?: string }
 export type Debt = { id: string; domain: string | null; days: number | null; urgent: boolean; title: string; state: string }
 export type Verdict = { id: string; text: string; domain: string | null; verdict: 'met' | 'partly' | 'missed' | 'unread' }
 export type OnProd = { met: number; partly: number; booked: number; unchecked: number }
 /** The shapes a widget hands its rows over in; any class may use any of them, and each has one
  *  drawing (WidgetView.DRAWINGS), used wherever the widget stands.
  *  track: things at stations; pulse: who was heard when; sheet: rows by columns; trend: a series and its normal range;
- *  share: so many of so many; round: items of one round; age: things by how long they have waited; verdicts and checks:
+ *  share: so many of so many; bars: several of those by name, the furthest off first; round: items of one round; age: things by how long they have waited; verdicts and checks:
  *  what came true and what was looked at; word: one value, in words. */
 export type Draw =
   | { as: 'track'; stations: string[]; runs: Run[]; none: string }
@@ -57,6 +59,7 @@ export type Draw =
   | { as: 'sheet'; heads: string[]; nodes: Node[] }
   | { as: 'trend'; rows: Vital[] }
   | { as: 'share'; good: number; of: number; was: number | null }
+  | { as: 'bars'; rows: Bar[] }
   | { as: 'round'; now: number; rounds: Round[] }
   | { as: 'age'; debts: Debt[] }
   | { as: 'verdicts'; verdicts: Verdict[] }
@@ -103,8 +106,8 @@ export const widget = (m: OneModule): OneModule => m
 export const splitWidget = <R extends { domain: string | null }>(m: SplitModule<R>): SplitModule<R> => m
 
 /** The shapes there are; a widget in none of them has no drawing. */
-export const SHAPES: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'share', 'round', 'age', 'verdicts', 'checks', 'word', 'own']
-const WIDE: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'round', 'age']
+export const SHAPES: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'share', 'bars', 'round', 'age', 'verdicts', 'checks', 'word', 'own']
+const WIDE: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'bars', 'round', 'age']
 /** The size it starts at: the whole row or half of it, by its shape or its own word, the same on every page. */
 export const sizeOf = (w: Widget): WidgetFamily => w.size ?? (WIDE.includes(w.draw.as) ? 'XL' : 'L')
 

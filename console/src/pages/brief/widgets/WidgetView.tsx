@@ -6,7 +6,7 @@ import { parseBriefHash } from '../briefSpec'
 import { briefPlan } from '../briefText'
 import { scopeAddress } from '../scope'
 import { useBriefSources } from '../useBriefSources'
-import { type Draw, type Heard, type Vital, type Widget, nameOf, span } from './widget'
+import { type Bar, type Draw, type Heard, type Vital, type Widget, nameOf, pct, span } from './widget'
 import './widget.css'
 
 /*
@@ -95,6 +95,17 @@ const Sheet = ({ d }: { d: Of<'sheet'> }) => <table className="wd-sheet"><thead>
 const Wants = ({ w }: { w: Widget }) => (w.rows?.length ? <ul className="wd-rows">{w.rows.slice(0, 3).map((r, i) => <li key={i} title={r.title ?? [r.text, r.aside].filter(Boolean).join(', ')}><span>{r.text}</span><small>{r.aside}</small></li>)}</ul> : null)
 const Share = ({ w, d }: { w: Widget; d: Of<'share'> }) => <><div className="wd-bar"><i style={{ width: `${Math.min(1, d.good / d.of) * 100}%` }} />{d.was == null ? null : <u style={{ left: `${d.was * 100}%` }} title="where it was" />}</div><Wants w={w} /></>
 
+const Bars = ({ d }: { d: Of<'bars'> }) => {
+  const at = (r: Bar) => (r.good == null || !r.of ? 2 : r.good / r.of)
+  return <ul className="wd-bars">{[...d.rows].sort((a, b) => at(a) - at(b)).map(r => (
+    <li key={r.name} title={r.note}>
+      {r.href ? <a href={r.href}>{r.name}</a> : <span>{r.name}</span>}
+      <div className="wd-bar">{r.good == null || !r.of ? null : <i style={{ width: `${Math.min(1, r.good / r.of) * 100}%` }} />}{r.was == null ? null : <u style={{ left: `${r.was * 100}%` }} title="where it was" />}</div>
+      <small>{r.good == null || !r.of ? 'not measured' : <><b>{pct(r.good, r.of)}</b> {r.good} of {r.of}</>}</small>
+    </li>
+  ))}</ul>
+}
+
 /* ---------- Build ---------- */
 function Schedule({ w, d, room: W }: { w: Widget; d: Of<'round'>; room: number }) {
   const { now } = d, rs = [...d.rounds].sort((a, b) => b.lateMs - a.lateMs || (a.due ?? Infinity) - (b.due ?? Infinity))
@@ -178,7 +189,7 @@ function Checks({ d: { prod: p } }: { d: Of<'checks'> }) {
 }
 
 /** The one drawing of each shape. */
-export const DRAWINGS: { [K in As]: (p: { w: Widget; d: Of<K>; room: number }) => ReactNode } = { track: Track, pulse: Pulse, sheet: Sheet, trend: Trend, share: Share, word: Wants, round: Schedule, age: Age, verdicts: Verdicts, checks: Checks, own: ({ d }) => d.view() }
+export const DRAWINGS: { [K in As]: (p: { w: Widget; d: Of<K>; room: number }) => ReactNode } = { track: Track, pulse: Pulse, sheet: Sheet, trend: Trend, share: Share, bars: Bars, word: Wants, round: Schedule, age: Age, verdicts: Verdicts, checks: Checks, own: ({ d }) => d.view() }
 /** What a shape has more of, for one whose rows the widget holds already. */
 const MORE: { [K in As]?: (p: { w: Widget; d: Of<K> }) => ReactNode } = { round: Left, age: DebtList, verdicts: ({ w, d }) => <Judged w={w} rows={worstFirst(d).slice(6)} /> }
 const hasMore = (w: Widget) => (w.draw.as === 'round' ? w.draw.rounds.some(r => r.left.length) : w.draw.as === 'age' ? true : w.draw.as === 'verdicts' ? w.draw.verdicts.length > 6 : !w.split)

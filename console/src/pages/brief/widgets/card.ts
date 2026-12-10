@@ -20,7 +20,7 @@ export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null
   const at = (r: Run) => (draw.as === 'track' ? draw.stations[r.station] ?? '' : '')
   return {
     id: c.id, kind, domain, name: c.tab ?? c.name,
-    value: dark ? '–' : g?.of ? pct(g.good, g.of) : c.main.value, unit: dark ? 'not read' : g?.of ? `${g.good} of ${g.of}` : c.main.unit, say: dark ? c.say || 'It was not read.' : firstSay(c.say),
+    value: dark ? '–' : g?.of ? pct(g.good, g.of) : c.main.value, unit: dark ? 'not read' : g?.of ? `${g.good} of ${g.of}` : c.main.unit, say: dark ? (!c.say || /HTTP \d{3}|\(engine\)/.test(c.say) ? 'Its reading did not answer.' : c.say) : firstSay(c.say),
     ...(kind === 'health' ? { met, ...(met === false ? { tone: g?.of && g.good / g.of >= 0.8 ? 'warn' as const : 'bad' as const } : {}) } : {}),
     ...(stuck && kind === 'now' && !dark ? {
       value: String(stuck.length || (draw.as === 'track' ? draw.runs.length : 0)), unit: stuck.length ? 'stopped' : 'under way', ...(stuck.length ? { tone: 'bad' as const } : {}),

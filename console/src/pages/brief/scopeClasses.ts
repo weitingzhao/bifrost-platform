@@ -43,10 +43,10 @@ const prodOf = (ws: readonly Widget[]): OnProd => sumOf(ws, 'checks').reduce((a,
 const red = (w: Widget) => w.tone === 'bad' || w.met === false || !!w.stops?.length || !!w.late
 /** The widgets in the red by name, in the order the page shows them; one of them alone says its own worst row. */
 const look = (ws: readonly Widget[], own: (w: Widget) => [string, string], fine: string): Slot => {
-  const bad = ws.filter(red)
+  const bad = ws.filter(red), many = new Set(bad.map(w => w.domain)).size > 1
   if (!bad.length) return slot('Needs a look', 'Nothing', fine)
   if (bad.length === 1) return slot('Needs a look', ...own(bad[0]!))
-  return slot('Needs a look', plural(bad.length, 'widget'), bad.map(w => w.name + (w.domain ? `, ${nameOf(w.domain)}` : '')).join('; '))
+  return slot('Needs a look', plural(bad.length, 'widget'), bad.map(w => w.name + (w.domain && many ? `, ${nameOf(w.domain)}` : '')).join('; '))
 }
 const worstRow = (w: Widget): [string, string] => [w.name, w.worst ? [w.worst.value, w.worst.note === w.name ? '' : w.worst.note].filter(Boolean).join(', ') : [w.value, w.unit].filter(Boolean).join(' ')]
 

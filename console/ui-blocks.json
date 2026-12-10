@@ -2974,6 +2974,80 @@
       }
     },
     {
+      "id": "sdk-conclusion",
+      "class": "health",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "SDK",
+      "tab": "Five layers",
+      "own_card": true,
+      "answers": "How whole the SDK is: five layers (sources, reads, blocks, assembly, code), each asked the same three questions: Connected (is what the layer has used by the layer above), Standard (does it follow the SDK's rules), Used (did anyone use it in the window)",
+      "ask": [
+        "SDK 覆盖全了吗",
+        "整个系统都看得到吗"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=sdk-conclusion",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/agentrt/artifacts",
+        "/api/v1/catalog/capabilities",
+        "/api/v1/governance/instruments",
+        "/api/v1/mcp/tools",
+        "/api/v1/readings/evaluation?name=brief_block_reads",
+        "/api/v1/readings/evaluation?name=bus_events",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
+        "/api/v1/readings/evaluation?name=law_scan_ui_api_imports",
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_asks_guessed",
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
+        "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
+        "/api/v1/readings/evaluation?name=law_scan_ui_code_copied",
+        "/api/v1/readings/evaluation?name=law_scan_ui_events_off_register",
+        "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen",
+        "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_inverted",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_order",
+        "/api/v1/readings/evaluation?name=law_scan_ui_layer_unset",
+        "/api/v1/readings/evaluation?name=law_scan_ui_page_logic",
+        "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
+        "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
+        "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
+        "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
+        "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
+        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
+        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
+        "/api/v1/readings/evaluation?name=mcp_tool_calls",
+        "/api/v1/readings/evaluation?name=skill_calls",
+        "/api/v1/readings/law-scan/places"
+      ],
+      "summary": {
+        "main": "layers connected of four: a layer is connected when every check of it reads 0 gaps (law_scan_ui_* readings)",
+        "say": "where the gaps are, or that every layer is connected; before the first daily scan, that Connected is not measured yet",
+        "state": "watch while any layer has gaps or a business domain has no summary; clear when all four are connected and every domain has one",
+        "exceptions": "the two checks with the most gaps, each linked to its places; the business domains with no summary",
+        "chart": "none; a matrix, a row a layer and a column a question, each cell its share and verdict",
+        "size": "hero",
+        "reads": [
+          "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
+          "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen",
+          "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
+          "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
+          "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
+          "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
+          "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
+          "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
+          "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling"
+        ]
+      }
+    },
+    {
       "id": "widget-inventory",
       "class": "health",
       "product": "brief",
@@ -3037,6 +3111,7 @@
     },
     {
       "id": "sdk-alignment",
+      "no_widget": "Widgets (widget-inventory) counts the same blocks",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -4897,81 +4972,8 @@
       }
     },
     {
-      "id": "sdk-conclusion",
-      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
-      "class": "health",
-      "product": "brief",
-      "kind": "block",
-      "families": [
-        "S",
-        "XL"
-      ],
-      "name": "SDK",
-      "own_card": true,
-      "answers": "How whole the SDK is: five layers (sources, reads, blocks, assembly, code), each asked the same three questions: Connected (is what the layer has used by the layer above), Standard (does it follow the SDK's rules), Used (did anyone use it in the window)",
-      "ask": [
-        "SDK 覆盖全了吗",
-        "整个系统都看得到吗"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=sdk-conclusion",
-      "owner": "ui",
-      "line": "sdk-widget-shell",
-      "reads": [
-        "/api/v1/agentrt/artifacts",
-        "/api/v1/catalog/capabilities",
-        "/api/v1/governance/instruments",
-        "/api/v1/mcp/tools",
-        "/api/v1/readings/evaluation?name=brief_block_reads",
-        "/api/v1/readings/evaluation?name=bus_events",
-        "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
-        "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
-        "/api/v1/readings/evaluation?name=law_scan_ui_api_imports",
-        "/api/v1/readings/evaluation?name=law_scan_ui_block_asks_guessed",
-        "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
-        "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
-        "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
-        "/api/v1/readings/evaluation?name=law_scan_ui_code_copied",
-        "/api/v1/readings/evaluation?name=law_scan_ui_events_off_register",
-        "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen",
-        "/api/v1/readings/evaluation?name=law_scan_ui_hardcoded_ids",
-        "/api/v1/readings/evaluation?name=law_scan_ui_layer_inverted",
-        "/api/v1/readings/evaluation?name=law_scan_ui_layer_order",
-        "/api/v1/readings/evaluation?name=law_scan_ui_layer_unset",
-        "/api/v1/readings/evaluation?name=law_scan_ui_page_logic",
-        "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
-        "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
-        "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
-        "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
-        "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
-        "/api/v1/readings/evaluation?name=mcp_tool_calls",
-        "/api/v1/readings/evaluation?name=skill_calls",
-        "/api/v1/readings/law-scan/places"
-      ],
-      "summary": {
-        "main": "layers connected of four: a layer is connected when every check of it reads 0 gaps (law_scan_ui_* readings)",
-        "say": "where the gaps are, or that every layer is connected; before the first daily scan, that Connected is not measured yet",
-        "state": "watch while any layer has gaps or a business domain has no summary; clear when all four are connected and every domain has one",
-        "exceptions": "the two checks with the most gaps, each linked to its places; the business domains with no summary",
-        "chart": "none; a matrix, a row a layer and a column a question, each cell its share and verdict",
-        "size": "hero",
-        "reads": [
-          "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_block",
-          "/api/v1/readings/evaluation?name=law_scan_ui_events_unseen",
-          "/api/v1/readings/evaluation?name=law_scan_ui_readings_no_block",
-          "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
-          "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
-          "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
-          "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
-          "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-          "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling"
-        ]
-      }
-    },
-    {
       "id": "sdk-layer-sources",
+      "no_widget": "a row of Five layers (sdk-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5030,6 +5032,7 @@
     },
     {
       "id": "sdk-layer-reads",
+      "no_widget": "a row of Five layers (sdk-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5089,6 +5092,7 @@
     },
     {
       "id": "sdk-layer-blocks",
+      "no_widget": "a row of Five layers (sdk-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5151,6 +5155,7 @@
     },
     {
       "id": "sdk-layer-assembly",
+      "no_widget": "a row of Five layers (sdk-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5213,6 +5218,7 @@
     },
     {
       "id": "sdk-layer-code",
+      "no_widget": "a row of Five layers (sdk-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5273,6 +5279,7 @@
     },
     {
       "id": "sdk-rules",
+      "no_widget": "Five layers (sdk-conclusion) counts the same drift",
       "class": "health",
       "product": "brief",
       "kind": "block",
