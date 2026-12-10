@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js'
 import { SharedTransport, keyCheck, refusal } from './httpServe.js'
 import { connectionKey } from './supervisor.js'
 import { bifrostSessionId } from './sessionId.js'
@@ -66,6 +67,26 @@ test('a cancelled or abandoned call leaves nothing in flight', async () => {
   assert.equal(transport.inFlight(), 0)
   await c.close()
   http.close()
+})
+
+// Origin: 2026-12-10 (m_01M9GPDVG4): 8801 moved to code with two new tools and told 4 of the open sessions; the others'
+// GET stream had gone with an earlier restart, their client had stopped asking for it, and they kept the old list.
+test('a session that read another server\'s tools is told they changed on the answer to its next call, once', async () => {
+  const before = await shared(), after = await shared()
+  let at = before.url
+  const front = createServer((req, res) => { if (req.method === 'GET') return void res.writeHead(405).end(); void (at === before.url ? before : after).transport.handle(req, res) })
+  await new Promise<void>((r) => front.listen(0, '127.0.0.1', r))
+  const c = await client(new URL(`http://127.0.0.1:${(front.address() as AddressInfo).port}/mcp`), 'local_a')
+  let told = 0
+  c.setNotificationHandler(ToolListChangedNotificationSchema, () => { told++ })
+  const who = async () => text(await c.callTool({ name: 'who', arguments: {} }))
+  await c.listTools()
+  assert.deepEqual([await who(), told], ['local_a claude', 0], 'it has read them')
+  at = after.url
+  assert.deepEqual([await who(), told], ['local_a claude', 1])
+  assert.deepEqual([await who(), told], ['local_a claude', 1])
+  await c.close()
+  for (const s of [front, before.http, after.http]) { s.closeAllConnections(); s.close() }
 })
 
 test('only loopback is served, and never a browser', () => {

@@ -20,7 +20,9 @@
  * the connection open; it is not an MCP message and does not reset Claude Code's per-call idle timer, so long
  * waits are capped as on stdio (waitCap.ts). A client that
  * hangs up cancels its calls. The server starts no stream of its own (GET is 405): the client's GET stream is held
- * by the supervisor in front (supervisor.ts Notices), which tells it list_changed when it moves to new code.
+ * by the supervisor in front (supervisor.ts Notices), which tells it list_changed when it moves to new code. A client
+ * gives that stream up for good after two failed tries to open it again (a restarted supervisor takes longer), so a
+ * session that has not read this server's tools is told on the answer to its next call as well.
  */
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -32,6 +34,7 @@ export const PING_MS = 15_000
 const MAX_BODY = 4 << 20
 const THREAD = /^[A-Za-z0-9._:-]{1,128}$/
 const HARNESSES = new Set(['claude', 'codex', 'other'])
+const LIST_CHANGED: Msg[] = ['tools', 'prompts'].map((x) => ({ jsonrpc: '2.0', method: `notifications/${x}/list_changed` }))
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1'])
 
 type Id = string | number
@@ -79,6 +82,8 @@ export class SharedTransport implements Transport {
   /** session + client id -> our id, to route notifications/cancelled. */
   private readonly byClient = new Map<string, string>()
   private readonly threads = new Set<string>()
+  /** The sessions that read this server's tools, or were told to: one that read another server's is told once. */
+  private readonly told = new Set<string>()
 
   /** authorized: whether a request's Authorization header may use this server (keyCheck). */
   constructor(
@@ -166,6 +171,12 @@ export class SharedTransport implements Transport {
 
     const stream = new Stream(res, initialize ? { 'Mcp-Session-Id': session } : {})
     stream.open = requests.length
+    const who = initialize ? '' : session || caller || ''
+    if (who && !this.told.has(who)) {
+      const reads = requests.some((m) => m.method === 'tools/list')
+      if (reads || requests.some((m) => m.method === 'tools/call')) this.told.add(who)
+      if (!reads && this.told.has(who)) for (const m of LIST_CHANGED) stream.write(m)
+    }
     const mine: string[] = []
     res.on('close', () => {
       // The client hung up: cancel what it was still waiting for.
