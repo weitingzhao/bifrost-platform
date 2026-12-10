@@ -50,6 +50,8 @@
     {"route": "/api/v1/watchlist/union", "line": "0-foundation-decouple", "why": "a list for programs (m_01M9E0W0NA)"},
     {"route": "/api/v1/satellite/bus-deep", "line": "0-foundation-decouple", "page_only": true, "why": "for finding a fault, and the Console draws the topology (m_01M9E0W0NA)"},
     {"route": "/api/v1/topology", "line": "0-foundation-decouple", "page_only": true, "why": "for finding a fault, and the Console draws the topology (m_01M9E0W0NA)"},
+    {"route": "/api/v1/dev-sessions/", "line": "6-compute", "why": "for one developer's own services on the Mac, looked up by name: bdev and its MCP tools read it (m_01M9FEE637)"},
+    {"route": "/api/v1/dev-sessions/{name}/logs", "line": "6-compute", "why": "for one developer's own services on the Mac, looked up by name: bdev and its MCP tools read it (m_01M9FEE637)"},
     {"route": "/api/v1/agentrt/laws/citers", "line": "1-plan", "why": "fetched by clause: who cites it"},
     {"route": "/engine/v1/live", "line": "sdk-widget-shell", "why": "the engine carries a read: a block names the platform route behind it"},
     {"route": "/engine/v1/domains", "line": "sdk-widget-shell", "why": "the engine carries a read: a block names the platform route behind it"},
