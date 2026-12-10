@@ -118,7 +118,7 @@ export function LobbyNow({ onStopped }: { onStopped: (n: number) => void }) {
           </div>
           <aside className="cast-rail"><div className="cast-dec"><h3 className="cast-h">Deciding</h3><div className="cast-dec-box">
             {stuck.length ? <div className="cast-fact"><small>Stuck</small>{stuck.slice(0, 4).map(x => <span key={x.id} className="cast-stuck" title={x.title}><b>{x.text}</b><em>{x.domain}</em><em data-tone="you">{span(x.seconds ?? 0)}</em></span>)}</div> : null}
-            {facts.map(f => <div key={f.label} className="cast-fact" title={f.title}><small>{f.label}</small><span><b {...(f.tone ? { 'data-tone': f.tone } : f.value === 'none' ? { 'data-none': '' } : {})}>{f.value}</b>{f.aside ? <em>{f.aside}</em> : null}</span></div>)}
+            {facts.map(f => <div key={f.label} className="cast-fact" title={f.title}><small>{f.label}</small><span><b {...(f.tone ? { 'data-tone': f.tone } : /^no(ne| cards)$/.test(f.value) ? { 'data-none': '' } : {})}>{f.value}</b>{f.aside ? <em>{f.aside}</em> : null}</span></div>)}
           </div></div></aside>
         </div>
       </>}

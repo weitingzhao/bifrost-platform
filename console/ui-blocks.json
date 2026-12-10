@@ -2643,7 +2643,11 @@
       "url": "#brief?b=lines-now",
       "owner": "ui",
       "line": "sdk-widget-shell",
-      "reads": ["/api/v1/agentrt/team-idle", "/api/v1/catalog/workforce"],
+      "reads": [
+        "/api/v1/agent/threads",
+        "/api/v1/agentrt/team-idle",
+        "/api/v1/catalog/workforce"
+      ],
       "summary": {
         "main": "how many sessions are working",
         "say": "how many work, wait, stopped answering, are free",

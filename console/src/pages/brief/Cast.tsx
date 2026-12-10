@@ -35,7 +35,7 @@ export function factsOf(kind: BandKind, cards: readonly CardSummary[]): CastFact
     const top = still[0]
     const stuck: CastFact[] = !read.length ? [] : [top ? { label: 'Stuck', value: still.length > 1 ? `${still.length}` : top.text, aside: still.length > 1 ? `longest ${top.text}, ${span(top.seconds ?? 0)}` : span(top.seconds ?? 0), tone: 'you' } : { label: 'Stuck', value: 'none' }]
     const needs = cards.find(c => c.id === 'ci-needs-owner')
-    const you: CastFact[] = needs && !needs.reading && needs.state !== 'unmeasured' ? [{ label: 'Waits on you', value: /^[1-9]/.test(needs.main.value) ? needs.main.value : 'none', ...(!/^[1-9]/.test(needs.main.value) ? {} : { tone: 'you' as const, href: needs.href }) }] : []
+    const you: CastFact[] = needs && !needs.reading && needs.state !== 'unmeasured' ? [{ label: 'Waits on you', value: /^[1-9]/.test(needs.main.value) ? needs.main.value : 'no cards', ...(!/^[1-9]/.test(needs.main.value) ? {} : { tone: 'you' as const, href: needs.href }) }] : []
     return [...stuck, ...you, ...own]
   }
   if (kind === 'debt') {
@@ -58,7 +58,7 @@ export function Deciding({ kind, cards }: { kind: BandKind; cards: readonly Card
       <h3 className="cast-h">Deciding</h3>
       <div className="cast-dec-box">
         {facts.map(f => {
-          const inner = <><small>{f.label}</small><span><b {...(f.tone ? { 'data-tone': f.tone } : f.value === 'none' ? { 'data-none': '' } : {})}>{f.value}</b>{f.aside ? <em>{f.aside}</em> : null}</span></>
+          const inner = <><small>{f.label}</small><span><b {...(f.tone ? { 'data-tone': f.tone } : /^no(ne| cards)$/.test(f.value) ? { 'data-none': '' } : {})}>{f.value}</b>{f.aside ? <em>{f.aside}</em> : null}</span></>
           return f.href ? <a key={f.label} className="cast-fact" href={f.href} title={f.title}>{inner}</a> : <div key={f.label} className="cast-fact" title={f.title}>{inner}</div>
         })}
         {owed.length ? <p className="cast-owed">No reading yet: {owed.map((o, i) => (i ? o[0]!.toLowerCase() + o.slice(1) : o)).join(', ')}</p> : null}
