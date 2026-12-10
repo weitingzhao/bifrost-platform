@@ -12,13 +12,14 @@ import { answerIn, readingsIn } from './systemReadings'
 export const CHANGES_PATH = '/api/v1/agentrt/brief/widgets'
 export const CHANGES_READ: ReadDef<Change[]> = {
   label: 'widget changes', engine: { group: 'agents', name: 'brief-widgets', params: {} },
-  parse: body => { const c = (body as { changes?: Change[] } | null)?.changes; if (!Array.isArray(c)) throw new Error('widget changes: unexpected answer'); return c },
+  // Who made one, as the map calls everyone.
+  parse: body => { const c = (body as { changes?: Change[] } | null)?.changes; if (!Array.isArray(c)) throw new Error('widget changes: unexpected answer'); return c.map(x => ({ ...x, by: x.by.replace(/^thread:/, '') })) },
 }
 
 let on = '[]'
 /** The engine standing on this Console's own widgets and what the changes left; nothing is done again for the same ones. */
 export function standWith(changes: readonly Change[]): readonly WidgetForm[] {
-  const forms = formsAfter(changes.map(c => ({ ...c, by: c.by.replace(/^thread:/, '') }))), now = JSON.stringify(forms)
+  const forms = formsAfter(changes), now = JSON.stringify(forms)
   if (now !== on) { on = now; start(hostWith(HOST_OF, forms)) }
   return forms
 }

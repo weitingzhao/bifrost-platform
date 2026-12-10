@@ -40,6 +40,8 @@ export type Place = {
 }
 type Calls = { find: string; widget: (id: string) => string; reading: (id: string) => string; try: string; make: string; undo: string }
 const CALLS: Calls = { find: 'find_widgets', widget: id => `read_widget id=${id}`, reading: id => `read_reading id=${id}`, try: 'try_change', make: 'make_change', undo: 'undo_change' }
+const nameIn = (people: Data['people'], by: string): string => people?.get(by)?.name ?? (by || 'somebody')
+const peopleOf = (p: Place) => p.people?.().catch(() => undefined)
 const callsOf = (p: Place): Calls => ({ ...CALLS, ...p.calls })
 /** A list no longer than is read: past that, where the rest is. */
 const FEW = 24
@@ -143,9 +145,9 @@ export function systemOf(p: Place): System {
   }
   /** The widgets as an agent is told of them, those a call put in by what they show. */
   const telling = async (forms: readonly WidgetForm[], readings: readonly Reading[]): Promise<Told[]> => {
-    const people = forms.length ? await p.people?.().catch(() => undefined) : undefined
+    const people = forms.length ? await peopleOf(p) : undefined
     standOn(p, forms)
-    return toldAll(T.widget).map(w => { const f = forms.find(x => x.id === w.id), r = readings.find(x => x.id === f?.reading); return f ? { ...w, shown: { name: r ? calledIn(r) : f.reading, means: r?.means ?? f.reading, by: people?.get(f.by ?? '')?.name ?? (f.by || 'somebody') } } : w })
+    return toldAll(T.widget).map(w => { const f = forms.find(x => x.id === w.id), r = readings.find(x => x.id === f?.reading); return f ? { ...w, shown: { name: r ? calledIn(r) : f.reading, means: r?.means ?? f.reading, by: nameIn(people, f.by ?? '') } } : w })
   }
   const list = (cs: Check[]) => cs.map(c => (c.no ? `- no: ${c.is}. Found: ${ended(c.no)}` : `- yes: ${c.is}${c.note ? `: ${ended(c.note)}` : '.'}`)).join('\n')
   const readingLine = (r: Reading) => { const by = PLUGS.filter(x => x.reading === r.id).map(x => x.id); return `- \`${r.id}\`${r.name ? ` ${r.name}` : ''} (${r.form}${r.domain ? `, ${nameOf(r.domain)}` : ''}): ${r.means}. Read: ${T.reading(r.id)}. ${by.length ? `Shown by ${by.join(', ')}.` : 'No widget shows it.'}` }
@@ -170,14 +172,14 @@ export function systemOf(p: Place): System {
       return got.ok ? `${r.id}: ${r.means}.${late ? ` Late: ${late}.` : ''}\n${answered(got.answer)}` : `${r.id}: not read, ${got.why}.`
     },
     connect: async () => {
-      const [all, readings] = await Promise.all([p.keep.all(), asked()]), forms = formsAfter(all), got = await Promise.all(readings.map(r => readOf(r, p.ask)))
+      const [all, readings, people] = await Promise.all([p.keep.all(), asked(), peopleOf(p)]), forms = formsAfter(all), got = await Promise.all(readings.map(r => readOf(r, p.ask)))
       standOn(p, forms)
       const own = p.host.plugs.filter(x => !x.spare).map(x => x.id), dark = readings.filter((_, i) => !got[i]!.ok)
       return [
         `You are connected to ${p.name}. ${p.about}`,
         `Runs: ${p.runs}. Repository: ${p.repository ?? 'none of its own'}.`,
         `There now: ${plural(PLUGS.length, 'widget')} in ${plural(DOMAINS.length, 'domain')}; ${readings.length - dark.length} of ${readings.length} readings answer${dark.length ? ` (not ${few(dark.map(r => r.id), 'reading one says why')})` : ''}.`,
-        `Changed by a call: ${all.length ? all.slice(-5).map(c => `${c.n}, ${c.did} ${c.id}, by ${c.by}`).join('; ') : 'nothing yet'}.`,
+        `Changed by a call: ${all.length ? all.slice(-5).map(c => `${c.n}, ${c.did} ${c.id}, by ${nameIn(people, c.by)}`).join('; ') : 'nothing yet'}.`,
         '', `To look: ${T.find}, ${T.widget('…')}, ${T.reading('…')}.`,
         `To change: ${T.try} changes nothing and answers every check; ${T.make} makes what a try passed; ${T.undo} puts back what was there, the latest change first. Nobody is asked first.`,
         `You may put in a widget, and change or take out one that a call put in (${forms.map(f => f.id).join(', ') || 'none yet'}). You may not change those in the code of ${p.name} (${few(own, `${T.find} lists them`)}), and nothing here writes into ${p.name}.`,

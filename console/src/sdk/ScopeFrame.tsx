@@ -61,7 +61,7 @@ function Tabs({ tabs }: { tabs: readonly Tab[] }) {
   return (
     <nav className="lf-tabs" aria-label="Classes">
       {tabs.map(t => t.kind === null
-        ? <a key="all" className="lf-tab lf-tab-all" href={t.href} {...here(t)}><LayoutGrid className="kind-icon" aria-hidden="true" /><b>{t.name}</b><small>{t.asks}</small></a>
+        ? <a key="all" className="lf-tab" href={t.href} {...here(t)}><LayoutGrid className="kind-icon" aria-hidden="true" /><b>{t.name}</b><small>{t.asks}</small></a>
         : <a key={t.kind} className="lf-tab" href={t.href} {...here(t)}>
             <KindIcon kind={t.kind} />{t.red ? <Dot /> : null}<b>{t.name}</b><i className="lf-n" {...(t.reading ? { 'data-partial': '', title: `${t.reading} still being read` } : {})}>{t.said}{t.wide ? <small>{t.wide}</small> : null}</i><small>{t.asks}</small>
           </a>)}

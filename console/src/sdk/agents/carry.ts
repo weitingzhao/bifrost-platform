@@ -152,7 +152,7 @@ export const lineOf = (w: Told): string => (w.heard ? `${[w.domain, w.class].fil
 /** What the hook adds to a prompt; null: no widget answers it. */
 export const hintOf = (found: readonly Told[]): string | null => (found.length ? `A widget answers this. Read it before looking anywhere else:\n${found.map(w => `- ${lineOf(w)}`).join('\n')}` : null)
 /** The skill's catalog. */
-export const catalogOf = (all: readonly Told[], list = all.filter(w => !w.heard), line = lineOf): string => [...new Set(list.map(w => w.domain))].map(d => `## ${d ?? 'No domain'}\n\n${list.filter(w => w.domain === d).map(w => `- ${line(w)}`).join('\n')}`).join('\n\n')
+export const catalogOf = (all: readonly Told[], list = all.filter(w => !w.heard), line = lineOf): string => [...new Set(list.map(w => w.domain))].map(d => `## ${d ?? 'Every domain'}\n\n${list.filter(w => w.domain === d).map(w => `- ${line(w)}`).join('\n')}`).join('\n\n')
 /** What answers a question. Words that find nothing do not say that nothing answers it: every widget then, short, for whoever asked to choose from. read: how one is read. */
 export function answersTo(ask: string, all: readonly Told[], read: string): string {
   const found = pointedBy(ask, all)

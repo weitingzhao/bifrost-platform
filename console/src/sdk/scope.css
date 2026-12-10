@@ -4,6 +4,8 @@
 /* The one page's frame (ScopePage): every height here is fixed, so a tab or a domain never moves what is around it.
    Colour says good or bad and nothing else. */
 .lf { color: var(--th-text); font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+/* For a reader that does not see. */
+.lf-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lf a { color: inherit; text-decoration: none; } .lf h3, .lf h4, .lf p { margin: 0; }
 .lf-tabs { display: grid; grid-template-columns: repeat(var(--tabs), 1fr); position: relative; z-index: 1; }
 .lf .lf-tab { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; align-content: center; height: 82px; padding: 12px 18px; border: 1px solid transparent; border-bottom: 0; border-radius: calc(16px * var(--th-corner)) calc(16px * var(--th-corner)) 0 0; color: var(--th-sub); }

@@ -26,9 +26,9 @@
 .pl-board th small { display: block; overflow: hidden; font-size: 13px; font-weight: 400; color: var(--th-dim); text-overflow: ellipsis; white-space: nowrap; }
 .pl-cell { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; min-height: 38px; }
 .lf .pl-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; height: 30px; padding: 0 10px; border: 1px solid transparent; border-radius: calc(9px * var(--th-corner)); box-sizing: border-box; background: color-mix(in srgb, var(--th-text) 10%, transparent); font: inherit; font-size: 13px; color: var(--th-text); white-space: nowrap; cursor: pointer; }
-.pl-chip > span:not(.sr-only) { overflow: hidden; text-overflow: ellipsis; } .lf .pl-chip:hover { border-color: var(--th-sub); } .lf .pl-chip[aria-current] { background: var(--th-text); color: var(--th-ground); } .lf .pl-more { border-color: var(--th-line); background: none; color: var(--th-sub); }
+.pl-chip > span:not(.lf-unseen) { overflow: hidden; text-overflow: ellipsis; } .lf .pl-chip:hover { border-color: var(--th-sub); } .lf .pl-chip[aria-current] { background: var(--th-text); color: var(--th-ground); } .lf .pl-more { border-color: var(--th-line); background: none; color: var(--th-sub); }
 .pl-sock { width: 30px; height: 30px; border: 1px dashed color-mix(in srgb, var(--th-text) 22%, transparent); border-radius: calc(9px * var(--th-corner)); box-sizing: border-box; }
-.pl-foot { margin: 12px 0 0; font-size: 13px; color: var(--th-dim); }
+.lf .pl-foot { margin: 12px 0 0; font-size: 13px; color: var(--th-dim); }
 
 .pl-news { margin: 0 0 20px; } .pl-news h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; } .pl-news ul { display: grid; gap: 1px; margin: 0; padding: 0; border: 1px solid var(--th-line); border-radius: calc(14px * var(--th-corner)); background: var(--th-panel); list-style: none; overflow: hidden; }
 .lf .pl-news a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 11px 16px; } .lf .pl-news a:hover { background: var(--th-fill); } .pl-news b { font-weight: 600; } .pl-news span { font-size: 14px; color: var(--th-sub); }

@@ -29,6 +29,7 @@ describe('a widget put on this Console by a call', () => {
     expect(passed).toMatch(/^Passed/)
     expect(await system.do!({ try: id!, words: 'as asked', by: '' })).toMatch(/^Change 1 is made: .*get_brief w=guard-blocks-week/)
     expect(await brief()).toMatch(/Writes the guard refused[^\n]*53[\s\S]*To act on it: get_wall_blocks\./)
+    expect(await system.connect!()).toContain('put in guard-blocks-week, by x.')
     await system.undo!({ change: 1, by: '' })
     expect(await brief()).toBe('No widget is called guard-blocks-week.')
   })

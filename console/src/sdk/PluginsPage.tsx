@@ -4,7 +4,7 @@ import { CLASSES } from './classes'
 import { DOMAINS, HOST } from './host'
 import { KindIcon } from './KindMark'
 import { PAGE } from './page'
-import { type Plugged, brings, changeSaid, facts, nameIn, plugHead, plugRows, pluggedBy, pluggedIn, pluginsText, unseen } from './plugins'
+import { type Plugged, brings, says, changeSaid, facts, nameIn, plugHead, plugRows, pluggedBy, pluggedIn, pluginsText, unseen } from './plugins'
 import { type PlugTab, type Scope, PLUG_TABS, plugsAddress } from './scope'
 import { widgetsOf } from './scopeWidgets'
 import { useThemes, useWearTheme } from './themes'
@@ -25,13 +25,13 @@ const MOST = 5
 
 function Chip({ x, open }: { x: Plugged; open: boolean }) {
   const say = x.state === 'reading' ? 'still being read' : x.why || 'on and counted'
-  return <a className="pl-chip" data-state={x.state} href={plugsAddress({ tab: 'widgets', ...(open ? {} : { id: x.plug.id }) })} title={`${x.plug.name}: ${say}`} {...(open ? { 'aria-current': 'true' as const } : {})}><i aria-hidden="true" /><span>{x.plug.name}</span><span className="sr-only">, {say}</span></a>
+  return <a className="pl-chip" data-state={x.state} href={plugsAddress({ tab: 'widgets', ...(open ? {} : { id: x.plug.id }) })} title={`${x.plug.name}: ${say}`} {...(open ? { 'aria-current': 'true' as const } : {})}><i aria-hidden="true" /><span>{x.plug.name}</span><span className="lf-unseen">, {say}</span></a>
 }
 
 function Place({ on, open }: { on: readonly Plugged[]; open: string | undefined }) {
   const [all, setAll] = useState(false)
   const most = all || on.length <= MOST ? on.length : MOST - 1
-  if (!on.length) return <span className="pl-sock" title="A free place"><span className="sr-only">A free place</span></span>
+  if (!on.length) return <span className="pl-sock" title="A free place"><span className="lf-unseen">A free place</span></span>
   return <>{on.slice(0, most).map(x => <Chip key={x.plug.id} x={x} open={x.plug.id === open} />)}{on.length > most ? <button type="button" className="pl-chip pl-more" onClick={() => setAll(true)}>{on.length - most} more</button> : null}</>
 }
 
@@ -39,7 +39,7 @@ function Board({ on, open }: { on: readonly Plugged[]; open: string | undefined 
   return (
     <div className="pl-scroll">
       <table className="pl-board" data-testid="pl-board">
-        <thead><tr><th scope="col"><span className="sr-only">Domain</span></th>{CLASSES.map(c => <th key={c.id} scope="col"><b><KindIcon kind={c.id} />{c.name}</b><small>{c.asks}</small></th>)}</tr></thead>
+        <thead><tr><th scope="col"><span className="lf-unseen">Domain</span></th>{CLASSES.map(c => <th key={c.id} scope="col"><b><KindIcon kind={c.id} />{c.name}</b><small>{c.asks}</small></th>)}</tr></thead>
         <tbody>{plugRows(on).map(r => <tr key={r.dom ?? ''} data-row={r.dom ?? 'every'}><th scope="row">{r.name}<small>{r.n || 'None yet'}</small></th>{r.cells.map(c => <td key={c.kind}><div className="pl-cell"><Place on={c.on} open={open} /></div></td>)}</tr>)}</tbody>
       </table>
     </div>
@@ -87,11 +87,11 @@ function Passport({ x, d, plugs }: { x: Plugged; d: Data; plugs: Plugs | undefin
     <aside className="pl-side" role="dialog" aria-label={`${x.plug.name}: its passport`} data-testid="pl-passport">
       <a className="pl-x" ref={at} href={shut} aria-label="Close">×</a>
       <h2>{x.plug.name}</h2>
-      <p>{x.state === 'out' ? 'Taken out. ' : ''}{x.plug.answers}</p>
+      <p>{x.state === 'out' ? 'Taken out. ' : ''}{says(x.plug, d)}</p>
       <dl className="pl-facts">{facts(x.plug, d).map(f => <div key={f.is}><dt>{f.is}</dt><dd>{f.list ? <details><summary>{f.say}</summary><ul>{f.list.map(r => <li key={r}>{r}</li>)}</ul></details> : f.say}</dd></div>)}</dl>
       {x.last && plugs ? <Last key={x.last.n} c={x.last} d={d} plugs={plugs} /> : null}
-      {x.checks.length ? <section><h3>Its checks</h3><ul className="pl-checks">{x.checks.map(c => <li key={c.is} data-yes={String(c.yes)}><i aria-hidden="true">{MARK(c.yes)}</i><span><span className="sr-only">{SAID(c.yes)}</span>{c.is}{c.say ? <small>{c.say}</small> : null}</span></li>)}</ul></section> : null}
-      {x.state === 'out' ? null : <section><h3>What it brings</h3><dl className="pl-brings">{brings(x.plug).map(b => <div key={b.to}><dt>{b.to}</dt><dd>{b.say}</dd></div>)}</dl></section>}
+      {x.checks.length ? <section><h3>Its checks</h3><ul className="pl-checks">{x.checks.map(c => <li key={c.is} data-yes={String(c.yes)}><i aria-hidden="true">{MARK(c.yes)}</i><span><span className="lf-unseen">{SAID(c.yes)}</span>{c.is}{c.say ? <small>{c.say}</small> : null}</span></li>)}</ul></section> : null}
+      {x.state === 'out' ? null : <section><h3>What it brings</h3><dl>{brings(x.plug).map(b => <div key={b.to}><dt>{b.to}</dt><dd>{b.say}</dd></div>)}</dl></section>}
     </aside>
   )
 }
@@ -151,7 +151,7 @@ export function PluginsPage({ scope }: { scope: Scope }) {
       <Head open={{ name: 'Plugins', back: HOST.root }} dom={null} trust={null} tools={null} read={at} onRefresh={refresh} as={text ? 'text' : 'page'} page={plugsAddress(scope.plugs)} text={`${plugsAddress(scope.plugs)}&as=text`} />
       {readers}
       {text ? <pre className="lf-text" data-testid="brief-text">{pluginsText(all, data, changes, scope)}</pre> : (
-        <div className="lf pl">
+        <div className="lf">
           <nav className="pl-tabs" aria-label="What is plugged in">{PLUG_TABS.map(t => <a key={t} href={plugsAddress({ tab: t })} {...(t === tab ? { 'aria-current': 'page' as const } : {})}>{TAB[t]}</a>)}</nav>
           <section className="pl-head"><strong>{head.n}</strong><div><em>widgets plugged in</em><p>{head.say}</p></div><Keys keys={head.keys} sock /></section>
           {part()}

@@ -20,5 +20,5 @@ export function usePlugs(): { changes: readonly Change[]; put: (c: Change) => Pr
     window.setTimeout(() => { void client.invalidateQueries({ queryKey: CHANGES_KEY }) }, AGAIN)
     return null
   }
-  return { changes: (q.data ?? []).map(c => ({ ...c, by: c.by.replace(/^thread:/, '') })), put }
+  return { changes: q.data ?? [], put }
 }

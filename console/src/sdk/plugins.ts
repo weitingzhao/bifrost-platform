@@ -85,6 +85,8 @@ export const brings = (p: Plug): { to: string; say: string }[] => [
   ...(p.ask[0] ? [{ to: 'Skill', say: `“${p.ask[0]}” is answered by ${p.name}` }] : []),
   { to: 'Hook', say: `An agent about to dig for it is told to read ${p.name} first` },
 ]
+/** What it answers: in the words of whoever put it in by a call, as theirs. */
+export const says = (p: Plug, d: Data): string => (p.formed && p.keeper ? `${doneBy(p.keeper, d)} says: “${p.answers}”` : p.answers)
 /** A passport's facts, in the order they are read. */
 export function facts(p: Plug, d: Data): { is: string; say: string; list?: readonly string[] }[] {
   const reads = p.reads ?? (p.reading ? [p.reading] : [])
@@ -105,7 +107,7 @@ export function pluginsText(all: Widgets, d: Data, changes: readonly Change[], {
     const x = pluggedBy(all, plugs.id, changes)
     if (!x) return `No widget is called ${plugs.id}.`
     return [
-      `${x.plug.name}${x.state === 'out' ? ', taken out' : ''}. ${x.plug.answers}`, '', ...facts(x.plug, d).map(f => `${f.is}: ${f.list?.join(', ') ?? f.say}`),
+      `${x.plug.name}${x.state === 'out' ? ', taken out' : ''}. ${says(x.plug, d)}`, '', ...facts(x.plug, d).map(f => `${f.is}: ${f.list?.join(', ') ?? f.say}`),
       ...x.checks.map(c => `${c.yes == null ? 'Not known' : c.yes ? 'Yes' : 'No'}: ${c.is}${c.say ? `, ${c.say}` : ''}`),
       ...(x.last ? ['', `Change ${x.last.n}: ${changeSaid(x.last, d)}.${x.last.words ? ` Asked in these words: “${x.last.words}”` : ''}`, ...differs(x.last).map(f => `${f.field}: was ${f.was}; is ${f.is}`), ...(rightBy(changes, x.last.n) ? ['A person has said it is right.'] : [])] : []),
     ].join('\n')

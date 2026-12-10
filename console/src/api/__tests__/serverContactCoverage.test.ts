@@ -8,10 +8,11 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 /**
  * Every request to the platform goes through serverFetch, so the decision
  * pages know when the server last answered. A bare fetch() would be a request
- * the page cannot account for. The two exceptions: serverFetch itself, and the
- * build-drift check, which reads the page shell (/index.html), not the API.
+ * the page cannot account for. The exceptions: serverFetch itself, and the
+ * build-drift check, which reads the page shell (/index.html), not the API;
+ * and the SDK's sample, a page of its own that asks a made-up system.
  */
-const ALLOWED = new Set(['api/serverContact.ts', 'pwa/useConsoleBuildDrift.ts'])
+const ALLOWED = new Set(['api/serverContact.ts', 'pwa/useConsoleBuildDrift.ts', 'sdk/sample/main.tsx'])
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -23,7 +24,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out
 }
 
-it('no source file calls fetch() directly except the two allowed ones', () => {
+it('no source file calls fetch() directly except the allowed ones', () => {
   const bare = walk(SRC)
     .map(file => path.relative(SRC, file).split(path.sep).join('/'))
     .filter(file => !ALLOWED.has(file))

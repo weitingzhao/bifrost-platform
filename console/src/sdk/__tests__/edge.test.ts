@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
  * (m_01M9GKD8HV): index.ts, and agents/index.ts where there is no page.
  */
 const SDK = join(__dirname, '..')
-const FILES = readdirSync(SDK, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx?|mjs|css)$/.test(f) && !f.startsWith('__tests__'))
+const FILES = readdirSync(SDK, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx?|mjs|css)$/.test(f) && !/^__tests__|node_modules/.test(f))
 const LENT = /^(node:.*|vite|(react|react-dom|lucide-react)(\/.*)?)$/
 /** Every file or package a file takes in: import, export from, import(), require, vite's glob, @import, url(). */
 const takesIn = (code: string): string[] => [...code.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:\bfrom|\bimport|\brequire|@import|import\.meta\.glob(?:<[^>]*>)?)\s*\(?\s*\[?\s*(['"`])([^'"`]+)\1|\burl\(\s*['"]?([^'")]+)/g)].map(m => (m[2] ?? m[3])!)
@@ -22,6 +22,19 @@ describe('the engine', () => {
   it('would be found taking one in, however it is written', () => {
     expect(takesIn("import { a } from '../pages/x'\nexport * from \"@/api/y\"\nconst z = await import(`../z`)\nimport '@bifrost/ui/style.css'\nimport.meta.glob<{ d: 1 }>('../w/*.ts')")).toEqual(['../pages/x', '@/api/y', '../z', '@bifrost/ui/style.css', '../w/*.ts'])
     expect(takesIn("@import '../a.css'; b { background: url(../c.png) }")).toEqual(['../a.css', '../c.png'])
+  })
+})
+
+/** The classes a file's markup wears, as far as they are written out in it. */
+const worn = (code: string): string[] => [...code.matchAll(/className=(?:"([^"]*)"|\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\})/g)].flatMap(m => (m[1] != null ? [m[1]] : [...m[2]!.matchAll(/'([^']*)'|`([^`]*)`/g)].map(x => x[1] ?? x[2]!))).flatMap(x => x.replace(/\$\{[^}]*\}/g, ' ').split(/\s+/)).filter(Boolean)
+describe('its looks', () => {
+  // The sample showed it (2026-12-10): a class of the Console's does nothing where there is no Console.
+  it('it wears no class but those of its own styles', () => {
+    const own = new Set(FILES.filter(f => f.endsWith('.css')).flatMap(f => [...readFileSync(join(SDK, f), 'utf8').matchAll(/\.([a-z][\w-]*)/gi)].map(m => m[1])))
+    const all = FILES.filter(f => f.endsWith('.tsx')).flatMap(f => worn(readFileSync(join(SDK, f), 'utf8')).map(c => [f, c] as const))
+    expect(all.length).toBeGreaterThan(100)
+    expect(all.filter(([, c]) => !own.has(c))).toEqual([])
+    expect(worn("<i className=\"a b\" /><i className={x ? 'c' : `d ${y} e`} />")).toEqual(['a', 'b', 'c', 'd', 'e'])
   })
 })
 

@@ -6,9 +6,11 @@
  * other harness takes the server alone: node <folder>/agents/server.mjs. system.ts is the system (carry.ts, System).
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { build } from 'vite'
+// vite, as whoever runs this has it: beside the engine, or where this is run.
+const { build } = await import('vite').catch(() => import(pathToFileURL(createRequire(join(process.cwd(), 'x')).resolve('vite')).href))
 
 const [from, to] = process.argv.slice(2)
 if (!from || !to) { console.error('node install.mjs <system.ts> <folder>'); process.exit(2) }

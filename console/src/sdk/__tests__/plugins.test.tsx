@@ -92,7 +92,7 @@ describe('the page', () => {
     stand([PUT, RENAMED])
     const said = (a: string) => pluginsText(widgetsOf(data()), data(), [PUT, RENAMED], at(a))
     expect(said('#lobby?settings=plugins')).toMatch(/4 widgets plugged in[^]*Docks: Now Berths \[berths\] \| Debt Repairs \[repairs\][^]*Not counted:\n- The wait: [^]*no person has said a word of it yet:\n- change 2, The wait: Changed by Bob/)
-    expect(said('#lobby?settings=plugins&w=waits')).toMatch(/^The wait\.[^]*Asked in these words: “a better name”\nname: was The queue; is The wait/)
+    expect(said('#lobby?settings=plugins&w=waits')).toMatch(/^The wait\. Bob says: “How long the queue is”[^]*Asked in these words: “a better name”\nname: was The queue; is The wait/)
     expect(said('#lobby?settings=plugins&w=gone')).toBe('No widget is called gone.')
   })
 })

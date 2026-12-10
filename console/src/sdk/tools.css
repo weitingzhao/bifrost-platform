@@ -120,3 +120,8 @@
 .sum-item:hover { background: color-mix(in srgb, var(--th-text) 8%, transparent); }
 .sum-note { margin: 0; padding: 0 4px; font-size: 11px; color: var(--th-sub); }
 @media (max-width: 767px) { .sum-tools { order: 5; flex-basis: 100%; max-width: none; } }
+/* In a narrow bar the search stands in the ⋯. */
+.sum-item.sum-under { display: none; }
+@media (max-width: 600px) { .sum-item.sum-under { display: block; } .sum-tools .sum-find:not([data-open]) { position: absolute; width: 1px; padding: 0; overflow: hidden; opacity: 0; pointer-events: none; } }
+/* Alone, with no house's bar to place it, what opens from the tools stays on a narrow page. */
+@media (max-width: 600px) { .lf-page[data-alone] .sum-tools { position: relative; } .lf-page[data-alone] .sum-more { position: static; } .lf-page[data-alone] .sum-tools .sum-pop { left: 0; right: auto; width: min(280px, calc(100vw - 32px)); } }

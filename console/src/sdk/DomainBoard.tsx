@@ -13,7 +13,7 @@ function Value({ c }: { c: BoardCell }) {
 export function DomainBoard({ rows, reading }: { rows: readonly BoardRow[]; reading: boolean }) {
   return (
     <table className="lf-board" data-testid="lf-board" {...(reading ? { 'data-reading': '' } : {})}>
-      <thead><tr><th scope="col"><span className="sr-only">Domain</span></th>{CLASSES.map(k => <th key={k.id} scope="col"><a href={scopeAddress({ kind: k.id, dom: null })} title={`${k.name} in every domain`}><KindIcon kind={k.id} /><span>{k.name}</span></a></th>)}</tr></thead>
+      <thead><tr><th scope="col"><span className="lf-unseen">Domain</span></th>{CLASSES.map(k => <th key={k.id} scope="col"><a href={scopeAddress({ kind: k.id, dom: null })} title={`${k.name} in every domain`}><KindIcon kind={k.id} /><span>{k.name}</span></a></th>)}</tr></thead>
       <tbody>
         {rows.map(r => (
           <tr key={r.name} data-row={r.dom ?? 'none'} {...(r.dom ? {} : { 'data-none': '' })}>
