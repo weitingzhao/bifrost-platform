@@ -155,12 +155,11 @@ export function registerReadingsTools(reg: Reg): void {
     'put_summary_proposal',
     PROPOSE_SUMMARY_DESCRIPTION,
     {
-      page: z.string().min(1).max(64).describe('The page: <class>-<domain> or <class>-all for one class of a domain or of every domain (health-ci, debt-all), a preset id (sdk, plan, …), or my-<name> for a new one of the user\'s own'),
+      page: z.string().min(1).max(64).describe('The page: <class>-<domain> or <class>-all for one class of a domain or of every domain (health-ci, debt-all)'),
       theme: z.string().min(1).max(200).describe('The subject the page is arranged for, in the user\'s words'),
       why: z.string().min(1).max(1000).describe('The reasoning, one or two sentences'),
       layout: z.array(place).min(1).max(60).describe('The page in reading order'),
       reasons: z.record(z.string(), z.string().max(200)).optional().describe('A few words per widget id: why it is here'),
-      title: z.string().max(60).optional().describe('The title of a new summary of the user\'s own (my-<name>)'),
     },
     async (input) => jsonResult(await proposeSummary(input, platformGet, putArtifact)),
     { level: 'routine', method: 'PUT', route: '/api/v1/agentrt/artifacts/{id}', phase: 'Agent' },

@@ -65,13 +65,18 @@ const NUMBER: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'fi
 /** The classes a domain's page shows one under another: those something is picked from, else each. */
 export const classesShown = (all: Widgets, { dom, only }: Scope): readonly BandKind[] => { const own = only ? CLASS_IDS.filter(k => numberOf(all, k, dom).ws.some(w => only.includes(w.id))) : []; return own.length ? own : CLASS_IDS }
 const calledBy = (id: string) => { const p = PLUG_BY_ID.get(id); return p?.tab ?? p?.name ?? id }
+/** The frame's words over a page a person made, whose widgets are on it alone (within). */
+export function ownView(on: Widgets, d: Data, title: string, widgets: readonly Widget[]): PageView {
+  if (!widgets.length) return { why: null, big: '', what: title, refused: [], widgets: [], reading: false, say: 'Nothing is on it yet: find a widget, and it is put here.', slots: [] }
+  return { ...everyView(on, null, d), what: title, widgets: [...widgets] }
+}
 /** The widgets of a scope that could not be read, by name. */
 export const unreadIn = (all: Widgets, s: Scope): string[] => (s.every ? CLASS_IDS : [s.kind]).flatMap(k => [
   ...all[k].dark.filter(x => s.dom == null || x.split || x.home === s.dom).map(x => calledBy(x.id)), ...numberOf(all, k, s.dom, s.only).ws.filter(w => w.dark).map(w => (w.value === '–' ? w.name : `${w.name} in part`)),
 ])
 /** What an agent reads at a scope: the words the page shows, its widgets one a line. */
 export function scopeText(all: Widgets, s: Scope, view: PageView, at: number | null = null, now = Date.now()): string {
-  const head = [s.dom ? nameOf(s.dom) : 'All domains', s.every ? 'all classes' : CLASS_BY_ID[s.kind].name].join(', ')
+  const head = s.own ? view.what : [s.dom ? nameOf(s.dom) : 'All domains', s.every ? 'all classes' : CLASS_BY_ID[s.kind].name].join(', ')
   const line = (w: Widget) => `- ${w.name}${w.domain && !s.dom ? ` (${nameOf(w.domain)})` : ''}: ${[w.value, w.unit].filter(Boolean).join(' ')}${countOf(w) || w.dark ? '' : ', not counted'}. ${(w.dark ? w.say : w.whole ?? w.say).replace(/([^.!?])$/, '$1.')}${w.trust ? ` ${w.trust.wrong ? 'Trust: wrong' : `Trust ${w.trust.score}%`}.` : ''}`
   const cls = (k: BandKind) => { const { ws, total: t } = numberOf(all, k, s.dom, s.only); return [`${CLASS_BY_ID[k].name}: ${t ? `${textOf(t)} ${t.what}` : ws.length ? 'not counted' : 'nothing yet'}`, ...ws.map(line)] }
   const gone = unreadIn(all, s), trust = trustIn(all, s)
@@ -79,7 +84,7 @@ export function scopeText(all: Widgets, s: Scope, view: PageView, at: number | n
   return [
     `${head} (${scopeAddress(s)})${at == null ? '' : `, the oldest read ${ago(Math.max(60, (now - at) / 1000))} old`}${gone.length ? `, ${gone.length} not read: ${gone.join(', ')}` : at == null ? '' : ', all read'}${trust ? `, trust ${trustText(trust)} (${plural(trust.n, 'widget')}, ${trust.whole} at 100%, ${trust.wrong} wrong)` : ''}`, '', view.big ? `${view.big}${view.unit ?? ''}${view.wide ? ` (${view.wide})` : ''} ${view.what}. ${view.say}` : view.say,
     ...view.slots.map(x => `${x.head}: ${x.value}${x.note ? `, ${x.note}` : ''}`), ...[DOMAIN_BY_ID.get(s.dom ?? '')?.about].filter(x => x != null), '',
-    ...(!s.every ? view.widgets.map(line) : s.dom ? classesShown(all, s).flatMap(k => [...cls(k), '']) : rows()),
+    ...(!s.every || s.own ? view.widgets.map(line) : s.dom ? classesShown(all, s).flatMap(k => [...cls(k), '']) : rows()),
   ].join('\n').trimEnd()
 }
 /** The domains with something in the red. */

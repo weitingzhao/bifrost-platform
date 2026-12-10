@@ -7,10 +7,10 @@ import { KindIcon } from './KindMark'
 import { ProposalBar } from './ProposalBar'
 import { type Scope, asText, proposalIn, scopeAddress, scopeOf, stepOf, textAddress } from './scope'
 import { DomainBoard } from './DomainBoard'
-import { boardOf, classesShown, everyView, scopeText } from './scopeBoard'
+import { boardOf, classesShown, everyView, ownView, scopeText } from './scopeBoard'
 import type { Laid } from './scopeArrange'
 import { ScopeStage } from './scopeStage'
-import { type Counted, type Widgets, numberOf, pageOf, textOf, widgetsOf } from './scopeWidgets'
+import { type Counted, type Widgets, numberOf, pageOf, textOf, widgetsOf, within } from './scopeWidgets'
 import type { Data } from './widget'
 import { ScopeFrame } from './ScopeFrame'
 import { type Way, useWay } from './ways'
@@ -66,20 +66,22 @@ function useKeys(scope: Scope, text: boolean, done: (() => void) | null) {
 }
 
 /** The class pages a scope draws: its own, or each of them. */
-const pagesOf = (s: Scope): Scope[] => (s.every ? CLASS_IDS.map(kind => ({ kind, dom: s.dom })) : [s])
+const pagesOf = (s: Scope): Scope[] => (s.every && !s.own ? CLASS_IDS.map(kind => ({ kind, dom: s.dom })) : [s])
 
 export function ScopePage({ scope }: { scope: Scope }) {
-  const { kind, dom, only, every } = scope
+  const { kind, dom, only, own } = scope, every = scope.every && !own
   useWearTheme()
   const user = PAGE.usePages()
   const on = pagesOf(scope)
   const { data, readers, at, refresh } = PAGE.useData(dom, [...new Set(on.flatMap(s => guestHomes(user, s)))], on.flatMap(s => sparesOn(user, s)))
   const all = useMemo(() => widgetsOf(data), [data])
-  const trust = useMemo(() => trustIn(all, scope), [all, scope])
-  const hash = window.location.hash, hex = only || every ? null : proposalIn(hash), text = asText(hash)
+  const hash = window.location.hash, hex = only || scope.every ? null : proposalIn(hash), text = asText(hash)
   const page = useScopeArrange(scope, all, user, hex)
-  const view = every ? everyView(all, dom, data, only) : pageOf(all, scope, data, orderOf(page.laid))
   const shown = every ? (dom == null ? [] : pagesOf({ kind, dom, every }).flatMap(s => keptOrder(s, all, user))) : inOrder(page.laid).flatMap(id => page.widgets.get(id) ?? [])
+  const ids = own ? shown.map(w => w.id).join() : null, counted = useMemo(() => (ids == null ? all : within(all, ids.split(','))), [all, ids])
+  const trust = useMemo(() => trustIn(counted, scope), [counted, scope])
+  const title = own ? user.pages[own]?.title ?? 'A summary of your own' : ''
+  const view = every ? everyView(all, dom, data, only) : own ? ownView(counted, data, title, shown) : pageOf(all, scope, data, orderOf(page.laid))
   const picked = only && shown.some(w => only.includes(w.id)) ? shown.filter(w => only.includes(w.id)) : null
   const one = picked?.length === 1 ? picked[0] : undefined
   // Widgets picked that the page does not have: an address from elsewhere. It is all of the page, and its address says so.
@@ -96,19 +98,20 @@ export function ScopePage({ scope }: { scope: Scope }) {
   const choose = (w: Way) => { setWay(w); if (w === 'summary' && only?.length === 1) window.location.hash = scopeAddress({ ...scope, only: [] }) }
   const leave = () => { window.location.hash = scopeAddress(scope) }
   const stage = () => {
-    if (text) return <pre className="lf-text" data-testid="brief-text">{view.reading ? 'reading the system…' : scopeText(all, scope, view, at)}</pre>
+    if (text) return <pre className="lf-text" data-testid="brief-text">{view.reading ? 'reading the system…' : scopeText(counted, scope, view, at)}</pre>
     // A Summary's tiles are its widgets: only those picked out of them have to be told. Balanced keeps the line with nothing to pick, so that what is under it does not move.
-    const picks = shown.length > 1 && !page.editing && (way === 'balanced' || (way === 'summary' && picked)) ? <PickRow key={`${kind}/${dom}/${every}`} scope={scope} widgets={shown} picked={picked ?? []} lines={way === 'balanced' ? 1 : 2} sum={every ? '' : sumSaid(numberOf(all, kind, dom))} /> : way === 'balanced' ? <div className="lf-pickrow" /> : null
+    const picks = shown.length > 1 && !page.editing && (way === 'balanced' || (way === 'summary' && picked)) ? <PickRow key={`${kind}/${dom}/${every}`} scope={scope} widgets={shown} picked={picked ?? []} lines={way === 'balanced' ? 1 : 2} sum={scope.every ? '' : sumSaid(numberOf(all, kind, dom))} /> : way === 'balanced' ? <div className="lf-pickrow" /> : null
     if (every && dom == null) return <>{picks}<DomainBoard rows={boardOf(all)} reading={view.reading} /></>
     if (every) return <>{picks}{classesShown(all, scope).map(k => <ClassSection key={`${k}/${dom}`} way={way} kind={k} dom={dom!} only={picked ? only : undefined} all={all} data={data} user={user} />)}</>
     if (only && !picked && view.reading) return <>{picks}<p className="lf-wait">Reading the system.</p></>
-    return <>{picks}<ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} lone={!!one} widgets={page.widgets} sizes={page.sizes} editing={page.editing} way={way} spot={page.spot}
+    return <>{picks}<ScopeStage key={own ?? `${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} lone={!!one} widgets={page.widgets} sizes={page.sizes} editing={page.editing} way={way} spot={page.spot}
       bar={page.proposal ? <ProposalBar proposal={page.proposal.read} name={page.proposal.name} onKeep={() => { page.proposal!.keep(); leave() }} onDismiss={leave} /> : null} /></>
   }
   const { Head, Undo } = PAGE
+  const leaf = one ? { name: one.name, back: scopeAddress({ ...scope, only: [] }) } : own ? { name: title, back: scopeAddress({ kind, dom, every: true }) } : null
   return (
     <main className={['lf-page', PAGE.className].filter(Boolean).join(' ')} data-testid="brief-scope" data-wide="">
-      <Head open={one ? { name: one.name, back: scopeAddress({ ...scope, only: [] }) } : null} dom={dom} trust={trust ? <TrustTop trust={trust} /> : null} tools={<PageTools on={page.tools} />} read={at} onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
+      <Head open={leaf} dom={dom} trust={trust ? <TrustTop trust={trust} /> : null} tools={<PageTools on={page.tools} />} read={at} onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
       {readers}
       {page.undo ? <Undo key={page.undo.n} message={page.undo.said} onAction={page.undo.run} onClose={page.undo.forget} /> : null}
       <ScopeFrame scope={scope} all={all} view={view} user={user} text={text} signIn={!!data.signedOut} way={way} choose={choose} shown={shown} picked={picked}>{stage()}</ScopeFrame>

@@ -61,12 +61,11 @@ export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetMo
 })
 const spareOf = (b: (typeof SPARE_BLOCKS)[number]): Plug => ({ ...plugOf(b, new Map()), spare: true, of_domain: b.plan })
 
-const KEYS = new Set(['lead', 'at', 'w', 'by', 'line', 'preset', 'as', 'days', 'proposal'])
+const KEYS = new Set(['lead', 'at', 'w', 'by', 'line', 'preset', 'as', 'days', 'proposal', 'own'])
 /** The domain an address opens the lobby at; undefined: it opens a page with its own blocks named, or a Board. */
 function opens(hash: string, q: URLSearchParams): string | null | undefined {
   const preset = q.get('preset') === 'lobby' ? null : q.get('preset')
-  // A proposal for a page with its own blocks; without a page there is nothing to preview, and the lobby opens.
-  if ([...q.keys()].some(k => !KEYS.has(k)) || (preset && q.get('proposal') && !q.get('lead'))) return undefined
+  if ([...q.keys()].some(k => !KEYS.has(k))) return undefined
   const dom = preset ? DOMAINS.find(d => d.preset === preset)?.id : DOMAINS.find(d => d.id === q.get('at'))?.id ?? null
   return !preset && !parseBriefHash(hash).lobby ? undefined : dom
 }

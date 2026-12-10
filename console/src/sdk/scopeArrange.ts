@@ -10,7 +10,7 @@ import type { Scope } from './scope'
  */
 
 /** The key a person's arrangement of a page is kept under (agentrt brief pages): its class and its scope. */
-export const pageKey = ({ kind, dom }: Pick<Scope, 'kind' | 'dom'>): string => `${kind}-${dom ?? 'all'}`
+export const pageKey = ({ kind, dom, own }: Pick<Scope, 'kind' | 'dom' | 'own'>): string => own ?? `${kind}-${dom ?? 'all'}`
 
 /** A page as it is shown: its places in order, and whose order that is ('own': the person's). */
 export type Laid = { a: Arrangement; off: string[]; by: Sort | 'own' }

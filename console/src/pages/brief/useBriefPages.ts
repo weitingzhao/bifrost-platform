@@ -50,11 +50,10 @@ export function useBriefPages(): UserPages {
     set(page, 'reset' in change ? null : { ...(change.title ? { title: change.title } : {}), blocks: change.blocks, ...(change.groups && Object.keys(change.groups).length ? { groups: change.groups } : {}), ...(change.off?.length ? { off: change.off } : {}), ...(change.sort ? { sort: change.sort } : {}) })
     put.mutate({ page, change })
   }
-  const address = (k: string) => `#brief?page=${k}`
   return {
     pages, save,
-    own: Object.entries(pages).filter(([k]) => k.startsWith(OWN_PREFIX)).map(([key, p]) => ({ key, title: p.title || key, href: address(key) })),
-    create: title => { const k = ownKey(title, Object.keys(pages)); save(k, { title, blocks: [] }); return address(k) },
+    own: Object.entries(pages).filter(([k]) => k.startsWith(OWN_PREFIX)).map(([key, p]) => ({ key, title: p.title || key })),
+    create: title => { const k = ownKey(title, Object.keys(pages)); save(k, { title, blocks: [] }); return k },
     note: failed ?? (live.isLoading || (!viaEngine && !Object.keys(here).length) ? null : !viaEngine ? 'summaries are kept, but this engine does not read them back yet: they hold in this tab only'
       : q.isError ? `summaries not read: ${(q.error as Error).message}` : null),
   }

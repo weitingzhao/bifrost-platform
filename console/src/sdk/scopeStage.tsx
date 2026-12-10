@@ -128,6 +128,7 @@ export function ScopeStage({ way, scope, from = scope, view, laid, widgets, size
   const strip = <>{bar}{editing ? <EditStrip on={editing} /> : null}</>
   if (!n && !Object.keys(groups).length) {
     const name = CLASS_BY_ID[scope.kind].name, off = view.widgets.length > 0
+    if (scope.own) return <>{strip}<div className="lf-empty"><b>{view.what}</b><p>{view.say}</p></div></>
     return <>{strip}<div className="lf-empty"><KindIcon kind={scope.kind} /><b>{view.reading ? 'Reading the system' : view.why ? 'Not read' : off ? 'Every widget is taken off' : `${scope.dom ? nameOf(scope.dom) : 'No domain'} has no ${name} widget yet`}</b><p>{view.reading ? 'It takes a few seconds.' : view.why ?? (off ? 'Find puts one back.' : 'The page looks the same once one is registered.')}</p></div></>
   }
   return (

@@ -13,8 +13,8 @@ export type UserPages = {
   save: (page: string, change: BriefPageDef | { reset: true }) => void
   /** Why they are not kept or not read, when so. */
   note: string | null
-  /** The pages of their own, and making one, which answers its address. */
-  own?: readonly { key: string; title: string; href: string }[]
+  /** The pages of their own (my-…), and making one, which answers its key. */
+  own?: readonly { key: string; title: string }[]
   create?: (title: string) => string
 }
 /** The sizes a person gave the widgets of one page. */

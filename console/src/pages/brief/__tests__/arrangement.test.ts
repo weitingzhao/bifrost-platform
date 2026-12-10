@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pagesOf } from '@/api/briefPages'
 import { addGroup, arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from '../../../sdk/arrangement'
-import { applyLayout, parseBriefHash } from '../briefSpec'
 import { layout } from '../cards/cardLayout'
 
 // 2026-12-08, BRIEF-SPEC 5i (Owner): widgets grouped in one place of a summary, drawn L or XL, the cards inside in the
@@ -38,9 +37,7 @@ describe('groups', () => {
   it('reads groups from the platform and lays a kept summary\'s cards out with its groups\' widgets', () => {
     const pages = pagesOf({ pages: { sdk: { blocks: ['sdk-conclusion', 'group-1'], groups: { 'group-1': { title: 'Use', size: 'L', blocks: ['services-hooks', 'services-skills'] }, 'bad': { size: 'L', blocks: [] }, 'group-2': { size: 'M', blocks: [] } } } } }).pages
     expect(Object.keys(pages.sdk!.groups!)).toEqual(['group-1'])
-    const spec = applyLayout(parseBriefHash('#brief?preset=sdk'), pages)
-    expect(spec.cards).toEqual(['sdk-conclusion', 'services-hooks', 'services-skills'])
-    expect(spec.arrangement?.order).toEqual(['sdk-conclusion', 'group-1'])
+    expect(widgetsOf(arrangementOf(pages.sdk, []))).toEqual(['sdk-conclusion', 'services-hooks', 'services-skills'])
   })
 
   it('keeps a group at its family\'s width and as many rows as it holds, never widened to fill a row', () => {

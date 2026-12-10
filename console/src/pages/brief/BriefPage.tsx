@@ -2,7 +2,7 @@ import { Fragment, type CSSProperties, type ReactNode, useEffect, useLayoutEffec
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
 import {
-  DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, InfoDot, SegmentControl, UndoToast, ViewState,
+  DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, InfoDot, SegmentControl, ViewState,
 } from '@bifrost/ui'
 import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
@@ -10,18 +10,12 @@ import { cardsUnderOpening, summaryGoal, tilesUnderOpening } from './summaryGoal
 import { SummaryGoalView } from './SummaryGoalView'
 import { KindFace } from './cards/KindFace'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
-import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
-import { ProposalBar } from '../../sdk/ProposalBar'
-import { type SummaryProposal, isDrawable, proposalOf, proposalId } from './summaryProposal'
-import { arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from '../../sdk/arrangement'
-import { WhoseRow } from '../../sdk/WhoseRow'
-import { useBriefPages } from './useBriefPages'
 import { TopBar } from './TopBar'
 import { BriefHead, SummaryStrip } from './BriefHead'
 import { UI_PRESETS, KIND_OF } from './blockRegistry'
 import { headParts, headServes } from './headParts'
 import { StillReading } from './cards/StillReading'
-import { type BriefCards, blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
+import { blocksBesideCards, briefCards, builtPlan, fullAddress, planAddress } from './briefCards'
 import { FullHead, ItemsFull } from './FullForm'
 import { itemsFull } from './itemsFull'
 import type { PlanCardId } from './planCards'
@@ -35,7 +29,7 @@ import { reloadIfNewer } from './briefReload'
 import { readLineTasks } from './handedOut'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Evaluation, type Read, buildBlocks } from './briefModel'
-import { type BlockId, type BriefSpec, type CardId, applyLayout, briefHash, layoutKey, briefViewHeader, opensInPlace, parseBriefHash, toggleOpen } from './briefSpec'
+import { type BlockId, type BriefSpec, type CardId, briefHash, briefViewHeader, grouped, opensInPlace, parseBriefHash, toggleOpen } from './briefSpec'
 import type { CardOpening } from './cards/Cards'
 import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
 import { headWhere, viewHref } from './headWhere'
@@ -263,19 +257,7 @@ export function BlockView({ block, days, named = true, fullHead }: { block: Bloc
 
 export function BriefPage() {
   useWearTheme()
-  // The user's own list for this summary, or a summary of their own (BRIEF-SPEC 5f), laid over what the address says.
-  const user = useBriefPages()
-  const asked = useSpec()
-  // An agent's proposed arrangement (BRIEF-SPEC 5l): drawn in place of the user's own until they keep or dismiss it.
-  const proposalRead = useQuery({ queryKey: ['brief', 'proposal', asked.proposal], queryFn: ({ signal }) => fetchArtifactText(proposalId(asked.proposal!), signal).then(r => r.text),
-    enabled: Boolean(asked.proposal), staleTime: Infinity, retry: false })
-  const proposal: SummaryProposal | { why: string } | null = asked.proposal ? (proposalRead.data != null ? proposalOf(proposalRead.data, layoutKey(asked)) : proposalRead.error ? { why: `not read: ${proposalRead.error.message}` } : null) : null
-  const proposed = isDrawable(proposal) ? proposal : null
-  const pages = useMemo(() => {
-    const key = layoutKey(asked)
-    return proposed && key ? { ...user.pages, [key]: proposed.def } : user.pages
-  }, [asked, user.pages, proposed])
-  const spec = useMemo(() => applyLayout(asked, pages), [asked, pages])
+  const asked = useSpec(), spec = useMemo(() => grouped(asked), [asked])
   const plan = briefPlan(spec)
   // One read per opening says the brief was viewed, on which face and with which blocks (brief-use). A failure costs
   // the page nothing.
@@ -315,9 +297,8 @@ export function BriefPage() {
   const onBoard = spec.line != null && spec.preset === 'plan'
   // Summaries drawn as tiles with the one-widget pick (Owner 12-07): the Board, CI/CD (8-5-ci-brief F2, m_01M97MEZZD)
   // and the Station (8-6-station-brief) first.
-  // Since 12-08 every registered summary (Owner: the SDK page's head showed nothing and led nowhere), and a summary of
-  // the user's own (BRIEF-SPEC 5f).
-  const tiled = onBoard || (spec.preset != null && UI_PRESETS.some(p => p.id === spec.preset)) || spec.page != null
+  // Since 12-08 every registered summary (Owner: the SDK page's head showed nothing and led nowhere).
+  const tiled = onBoard || (spec.preset != null && UI_PRESETS.some(p => p.id === spec.preset))
   // The preset's pairing counts its tools' calls and skills' runs on their own read (registry serves).
   const servesUse = useQuery({ queryKey: ['brief', 'serves-use', spec.days, plan.servesNames.join(',')], queryFn: ({ signal }) => fetchBriefEvaluation(spec.days, plan.servesNames, signal, false), enabled: plan.servesNames.length > 0, staleTime: 60_000, retry: false })
   // The CI page reads this window and the one before by day (By day, the tiles' small lines) and what each environment
@@ -367,44 +348,10 @@ export function BriefPage() {
   // (Owner 12-07: the card said 58 s to go while the head said 28 s).
   // The widget the board's summary strip shows alone; another address starts again from All.
   const [picked, setPicked] = useState<string | null>(null)
-  // The summary being edited (BRIEF-SPEC 5f, 5h): the panel is open and its cards are dragged to move them.
-  const [editing, setEditing] = useState(false)
-  useEffect(() => { setEditing(false) }, [spec.preset, spec.page])
-  const arrangement = summaryArrangement(spec, user)
-  const placed = new Set([...arrangement.order, ...widgetsOf(arrangement)])
-  // Every change is kept at once and can be taken back for five seconds, by the toast or ⌘Z (BRIEF-SPEC 5h: change
-  // without asking, then offer the way back). A second change while the toast is up starts its five seconds again
-  // and goes back one step.
-  const [undo, setUndo] = useState<{ from: typeof arrangement; said: string; n: number } | null>(null)
-  const keep = (a: typeof arrangement, said: string) => {
-    if (a === arrangement) return
-    setUndo(u => ({ from: arrangement, said, n: (u?.n ?? 0) + 1 }))
-    saveArrangement(spec, user, a)
-  }
-  const nameOf = (id: string) => (id in arrangement.groups ? arrangement.groups[id]!.title || 'Group' : widgetName(id))
-  const leaveProposal = () => { window.location.hash = briefHash({ ...asked, proposal: null }) }
-  const keepProposal = () => {
-    if (!proposed) return
-    keep(arrangementOf(proposed.def, []), 'Kept the proposed arrangement')
-    leaveProposal()
-  }
-  const arrange = editing && !proposed && layoutKey(spec) ? {
-    movable: (id: string) => placed.has(id),
-    move: (id: string, t: Parameters<typeof moveTo>[2]) => keep(moveTo(arrangement, id, t), 'into' in t ? `${nameOf(id)} moved into ${nameOf(t.into)}` : `${nameOf(id)} moved`),
-    remove: (id: string) => keep(takeOff(arrangement, id), id in arrangement.groups ? `${nameOf(id)} ungrouped` : `${nameOf(id)} taken off`),
-    setGroup: (key: string, change: { title?: string; size?: 'L' | 'XL' }) => keep(setGroup(arrangement, key, change), change.size ? `${nameOf(key)} made ${change.size}` : `Group renamed`),
-  } : undefined
   useEffect(() => { setPicked(null) }, [spec.line, spec.preset])
   useEscCloses(spec.as === 'page' && opensInPlace(spec) ? spec.open ?? [] : [], id => { window.location.hash = briefHash({ ...spec, open: (spec.open ?? []).filter(x => x !== id) }) })
   const readAt = Math.max(ev.dataUpdatedAt, ledger.dataUpdatedAt) || null
-  const planCardsFresh = built ? briefCards(spec, built, readAt ?? undefined) : null
-  // While a summary reads again after its list changed (moved, grouped, added: BRIEF-SPEC 5h, 5i), its last cards stay,
-  // in the new order and without what was taken off, so the page does not go blank under the user's hand.
-  const lastCards = useRef<{ key: string; v: BriefCards } | null>(null)
-  const pageKey = layoutKey(spec)
-  if (planCardsFresh && pageKey) lastCards.current = { key: pageKey, v: planCardsFresh }
-  const stale = !planCardsFresh && pageKey && lastCards.current?.key === pageKey ? lastCards.current.v : null
-  const planCardsValue = planCardsFresh ?? (stale && spec.cards ? { ...stale, cards: spec.cards.flatMap(id => stale.cards.filter(c => c.id === id)) } : null)
+  const planCardsValue = built ? briefCards(spec, built, readAt ?? undefined) : null
   const blocks = built ? blocksBesideCards(spec, built) : null
   // Full forms: plan-items draws its own rows; the others head the plan drawing's sections.
   const planView = built ? builtPlan(built) : null
@@ -426,7 +373,7 @@ export function BriefPage() {
   if (spec.as === 'text')
     return (
       <main className="brief" data-testid="brief">
-        <TopBar of={headOf} trail={{ leaf: headOf.kind?.name ?? spec.pageTitle ?? 'Brief', home: headOf.kind?.up?.href ?? null }} as="text" pageHref={viewHref(spec, 'page')} />
+        <TopBar of={headOf} trail={{ leaf: headOf.kind?.name ?? 'Brief', home: headOf.kind?.up?.href ?? null }} as="text" pageHref={viewHref(spec, 'page')} />
         {built ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, built, sub, denied, noteList, headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined))}</pre> : <pre className="brief-text">reading the system…</pre>}
       </main>
     )
@@ -481,9 +428,8 @@ export function BriefPage() {
       {/* Every level draws the same head (Owner 12-07): a widget alone too, its own name and faces under it. */}
       {(
         <BriefHead
-          title={spec.pageTitle ?? head?.title ?? 'Brief'}
+          title={head?.title ?? 'Brief'}
           of={headOf}
-          whose={spec.preset || spec.page ? <div className="lf lf-lone"><WhoseRow scope={null} page={spec.page ?? null} user={user} /></div> : null}
           mark={planCardsValue == null && [...spec.full, ...spec.blocks].length === 1 ? KIND_OF.get([...spec.full, ...spec.blocks][0]!) : undefined}
           text={viewHref(spec, 'text')}
           // A widget alone keeps its scope, ask and source under its own head (FullHead): not twice.
@@ -491,7 +437,6 @@ export function BriefPage() {
           jumps={head?.jumps}
           window={head?.usesDays ? windowShort(spec, ev.data?.window?.from, ev.data?.window?.to) : null}
           windowFull={head?.usesDays ? sub.replace(/^Read [^·]+ · /, '') : null}
-          tools={!alone && layoutKey(spec) ? <SummaryTools spec={spec} user={user} editing={editing} setEditing={setEditing} /> : null}
           read={readAt}
           written={head?.written ?? null}
           tags={alone ? undefined : head?.tags}
@@ -507,9 +452,7 @@ export function BriefPage() {
         />
       )}
       {goal ? <SummaryGoalView s={goal} alone={picked != null} tabs={strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
-      {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
-      <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
-      {cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
+      {cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />

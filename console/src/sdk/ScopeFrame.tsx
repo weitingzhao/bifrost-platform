@@ -29,7 +29,7 @@ type Tab = { kind: BandKind | null; name: string; asks: string; href: string; on
 function tabsOf(all: Widgets, scope: Scope, text: boolean): Tab[] {
   const { kind, dom, every, only } = scope, href = (s: Scope) => (text ? textAddress(s) : scopeAddress(s))
   return [
-    { kind: null, name: 'All', asks: 'At once', href: href({ kind, dom, every: true }), on: !!every, said: '', red: false, reading: 0 },
+    { kind: null, name: 'All', asks: 'At once', href: href({ kind, dom, every: true }), on: !!every && !scope.own, said: '', red: false, reading: 0 },
     ...CLASSES.map(c => {
       const mine = every || c.id === kind ? only : undefined, { total: t, reading, red } = numberOf(all, c.id, dom, mine), { tab } = widerThan(all, c.id, dom, mine)
       return { kind: c.id, name: c.name, asks: c.asks, href: href({ kind: c.id, dom }), on: c.id === kind && !every, said: `${t || !reading ? textOf(t) : ''}${reading ? '…' : ''}`, tone: t?.tone, red, reading, wide: tab }
@@ -86,7 +86,7 @@ function Summary({ scope, view: v, signIn, children, tabs }: Inner) {
 }
 
 type Inner = Of & { tabs: readonly Tab[]; elsewhere: boolean; list: ReactNode }
-const whoseOf = (scope: Scope) => (scope.dom ? nameOf(scope.dom) : 'All domains')
+const whoseOf = (scope: Scope) => (scope.own ? 'Your own' : scope.dom ? nameOf(scope.dom) : 'All domains')
 /** The button that opens the domains, to who does not see it. elsewhere: a domain that is not shown has something in the red. */
 const whoseName = (scope: Scope, elsewhere: boolean) => `Domain: ${whoseOf(scope)}${elsewhere ? ', another one is in the red' : ''}`
 const WhoseFace = ({ scope, elsewhere, short }: { scope: Scope; elsewhere: boolean; /** All, where the row has no room for more. */ short?: boolean }) => <><span>{short && !scope.dom ? 'All' : whoseOf(scope)}</span><ChevronDown aria-hidden="true" />{elsewhere ? <Dot /> : null}</>

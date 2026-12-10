@@ -28,7 +28,7 @@ const Repos = ({ f }: { f: ReposFace }) => (
   <div className="rp">
     <div className="rp-r rp-h"><span>Repository</span><span>On the map</span><span className="rp-k">Kept by</span><span className="rp-u">Used by</span><span className="rp-c">Last change</span></div>
     {f.groups.map(g => <section key={g.name}><h5>{g.name}<i>{g.rows.length}</i><small>{g.about}</small></h5>{g.rows.map(r => <Repo key={r.name} r={r} />)}</section>)}
-    {f.rest.length ? <p>{f.rest.map(x => <span key={x.label}><b>{x.label}:</b> {x.names.join(', ')}. </span>)}</p> : null}
+    {f.rest.map(x => <p key={x.label}><b>{x.label}:</b> {x.names.join(', ')}</p>)}
   </div>
 )
 export function MapFaceView({ face }: { face: MapFace }) {

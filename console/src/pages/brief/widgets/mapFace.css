@@ -23,7 +23,7 @@
 .rp-n { min-width: 0; } .rp-n b { display: block; font-weight: 560; overflow-wrap: anywhere; } .rp-n small { display: block; font-size: 13px; color: var(--th-sub); } .rp-n .rp-in { color: var(--th-dim); }
 .rp-map { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 9px; align-items: center; min-height: 21px; } .rp-map em { font-style: normal; font-size: 13px; text-align: right; color: var(--th-sub); white-space: nowrap; } .rp-map > em:only-child { grid-column: 1 / -1; } .rp-r[data-bad] em { color: var(--th-warn); }
 .rp-k, .rp-u, .rp-c { display: none; min-width: 0; color: var(--th-sub); overflow-wrap: anywhere; } .rp-h :is(.rp-k, .rp-u, .rp-c) { color: inherit; } .rp-r[data-off] .rp-c { color: var(--th-warn); }
-.rp > p { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--th-line); font-size: 13px; color: var(--th-dim); } .rp > p b { font-weight: 560; color: var(--th-sub); }
+.rp > p { margin-top: 4px; font-size: 13px; color: var(--th-dim); } .rp > section + p { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--th-line); } .rp > p b { font-weight: 560; color: var(--th-sub); }
 .rp a { color: inherit; text-decoration: underline; text-decoration-color: var(--th-line); text-underline-offset: 3px; } .rp a:hover { color: var(--th-text); text-decoration-color: currentColor; }
 @container wd (max-width: 360px) { .rp-r { grid-template-columns: minmax(0, 1fr); } .rp-map { max-width: 220px; } }
 @container wd (min-width: 620px) { .rp-r { grid-template-columns: minmax(0, 1fr) 150px 92px 92px; } .rp .rp-h { display: grid; } .rp-k, .rp-c { display: block; } .rp-n .rp-in { display: none; } }

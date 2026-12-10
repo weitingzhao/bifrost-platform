@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { ENGINE_SIZES_PATH, ENGINE_SIZES_READ, type BriefSizes, fetchBriefSizes, putBriefSize, sizesOnEngine } from '@/api/briefSizes'
 import { engineQueryKey } from '@/api/engine'
 import { useEngineLive } from '@/api/engineLive'
-import type { CardSizes } from '../../../sdk/page'
-import type { Family } from './cardTypes'
+import type { CardSizes } from '../../sdk/page'
+import type { Family } from './cards/cardTypes'
 
 export type { CardSizes }
 

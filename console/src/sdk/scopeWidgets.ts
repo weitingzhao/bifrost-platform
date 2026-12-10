@@ -58,6 +58,12 @@ export function guest(all: Widgets, id: string, dom: string | null): Widget | un
 /** The widgets picked out of a page, or every one when none of them is there. */
 export const chosen = <T extends { id: string }>(ws: readonly T[], only: readonly string[] | undefined): readonly T[] => { const own = only ? ws.filter(w => only.includes(w.id)) : []; return own.length ? own : ws }
 
+/** These widgets alone, as if there were no other: what a page a person made counts. */
+export function within(all: Widgets, ids: readonly string[]): Widgets {
+  const of = <T extends { id: string }>(xs: readonly T[]) => xs.filter(x => ids.includes(x.id))
+  return Object.fromEntries(CLASS_IDS.map(k => [k, { ...all[k], whole: of(all[k].whole), parts: of(all[k].parts), reading: of(all[k].reading), dark: of(all[k].dark), refused: [] } as Kept])) as Widgets
+}
+
 /** A class's number in a scope, over the widgets picked when some are. What is still being read is said to be, and
  *  nothing is called good while some of it is not read. */
 export type Counted = { ws: readonly Widget[]; total: Total | null; /** Something of it is in the red, counted or not. */ red: boolean; reading: number; dark: number; /** What of it is not read yet, in words. */ left: string }

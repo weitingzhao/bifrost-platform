@@ -1,6 +1,6 @@
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
-import { type Scope, scopeAddress, textAddress } from './scope'
+import { type Scope, ownScope, scopeAddress, textAddress } from './scope'
 import { DOMAINS } from './host'
 import type { UserPages } from './page'
 import { useDismiss } from './useDismiss'
@@ -21,7 +21,7 @@ function NewSummary({ create: make, named = false }: { create: NonNullable<UserP
     if (!t) return
     const to = make(t)
     setTitle(''); setOpen(false)
-    window.location.hash = to
+    window.location.hash = scopeAddress(ownScope(to))
   }
   return (
     <div className="lf-new" ref={ref}>
@@ -32,10 +32,8 @@ function NewSummary({ create: make, named = false }: { create: NonNullable<UserP
 }
 
 type Whose = {
-  /** The choice the page shows; null on a page that is none of the lobby's. */
-  scope: Scope | null
-  /** The own summary it shows. */
-  page?: string | null
+  /** The choice the page shows. */
+  scope: Scope
   /** The domains with something in the red; null: all of them. */
   red?: ReadonlySet<string | null>
   user: UserPages
@@ -43,18 +41,18 @@ type Whose = {
   text?: boolean
 }
 /** The choices themselves. */
-function Choices({ scope, page, red, user, text }: Whose) {
-  const href = (dom: string | null) => { const to: Scope = scope ? { ...scope, dom, only: [] } : { kind: 'now', dom, every: true }; return text ? textAddress(to) : scopeAddress(to) }
+function Choices({ scope, red, user, text }: Whose) {
+  const href = (dom: string | null) => { const { own: _, ...rest } = scope, to: Scope = { ...rest, dom, only: [] }; return text ? textAddress(to) : scopeAddress(to) }
   const own = user.own ?? []
   const choice = (id: string | null, name: string, about?: string | null) => (
-    <a key={id ?? 'all'} className="lf-whose-a" data-whose={id ?? 'all'} href={href(id)} title={about ?? undefined} {...(!page && scope && scope.dom === id ? { 'aria-current': 'page' as const } : {})}>{name}{id && red?.has(id) ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</a>
+    <a key={id ?? 'all'} className="lf-whose-a" data-whose={id ?? 'all'} href={href(id)} title={about ?? undefined} {...(!scope.own && scope.dom === id ? { 'aria-current': 'page' as const } : {})}>{name}{id && red?.has(id) ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</a>
   )
   return (
     <>
       {choice(null, 'All')}
       {DOMAINS.map(d => choice(d.id, d.name, d.about))}
       {own.length ? <i aria-hidden="true" /> : null}
-      {own.map(p => <a key={p.key} className="lf-whose-a" data-whose={p.key} href={p.href} title="A summary of your own" {...(page === p.key ? { 'aria-current': 'page' as const } : {})}>{p.title}</a>)}
+      {own.map(p => <a key={p.key} className="lf-whose-a" data-whose={p.key} href={scopeAddress(ownScope(p.key))} title="A summary of your own" {...(scope.own === p.key ? { 'aria-current': 'page' as const } : {})}>{p.title}</a>)}
     </>
   )
 }
@@ -73,10 +71,9 @@ export function useInSight(row: RefObject<HTMLElement | null>, at: unknown): voi
 }
 
 export function WhoseRow(of: Whose) {
-  const { scope, page } = of
+  const { scope } = of
   const row = useRef<HTMLDivElement>(null)
-  const at = page ?? (scope ? scope.dom ?? '' : null)
-  useInSight(row, at)
+  useInSight(row, scope.own ?? scope.dom ?? '')
   return (
     <nav className="lf-whose" aria-label="Whose" data-testid="lf-whose">
       <div className="lf-whose-in" ref={row}>

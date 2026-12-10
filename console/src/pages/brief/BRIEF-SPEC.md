@@ -335,12 +335,9 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 
 一个 Summary 里放哪些 widget、按什么顺序，归用户定，不写死在代码里。用户也能用登记过的 widget 拼一个自己的 Summary。
 
-- 预设（preset=sdk 这类）登记的那张名单只是默认值；用户存了自己的名单，就按用户的画。「Back to the default list」把名单恢复成默认。
-- 自己的 Summary 用 `#brief?page=my-<名字>` 打开，新建时是空的，可以加、删、排序；「Delete this summary」把它删掉。
-- 每个预设页和自己的页，标题下都有一个「Customize」：
-  - 列出当前的 widget，每个可以往前、往后挪，或者拿掉；
-  - 按名字搜全部登记过的 widget，点一下加进来；
-  - 恢复默认，或者新建一个自己的 Summary。
+- 每一类的页，登记的排法只是默认值；用户存了自己的，就按用户的画。「Back to the default」恢复默认。
+- 自己的 Summary 用 `#brief?own=my-<名字>` 打开，和大厅的页是同一个外框（12-10 起）：新建时是空的，找到一块就放上来，可以拖动、拿掉；「Delete this summary」把它删掉。
+- 大厅的每一页和自己的页，顶栏都有 Find、Edit：Edit 里拖动、拿掉、分组、恢复默认；Find 按名字搜全部登记过的 widget，点一下加进来；第一排的「New summary」新建一个自己的。预设页（`#brief?preset=`）只读（12-10 起），排法用登记的那份。
 - 看板类的 widget（plan-*）要读某一条线的计划，只在地址里带了 line= 的页面上才列出来。
 - 存储：平台 briefpages，按用户存，`GET/PUT /api/v1/agentrt/brief/pages`；读的时候走引擎（agents?read=brief-pages）。写不进去时（例如本机只读），改动只留在当前标签页，面板上写明这一点。
 - 只改页面上画什么：每块 widget 读什么数照旧，Agent 读到的文字版跟着当前这页的名单走。
@@ -446,9 +443,9 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 规则：
 
 1. **agent 只提方案，不替人存。**
-   - 工具 `put_summary_proposal`：交上页（预设 id，或 `my-<名>` 新页）、主题、理由、排法（按阅读顺序，每一项是积木 id 或 `{group, size, blocks}`），以及每块积木一句为什么。
+   - 工具 `put_summary_proposal`：交上页（`<类>-<领域>`，或 `<类>-all`）、主题、理由、排法（按阅读顺序，每一项是积木 id 或 `{group, size, blocks}`），以及每块积木一句为什么。
    - 工具按积木登记逐个核对：Summary 放不下的积木、同一块出现两次，一律拒绝。
-   - 核对通过后存成一份 artifact（格式 `bifrost.summary-proposal/1`），回一个地址 `#brief?preset=<id>&proposal=<sha256>`。
+   - 核对通过后存成一份 artifact（格式 `bifrost.summary-proposal/1`），回一个地址 `#brief?lead=<类>&at=<领域>&proposal=<sha256>`。
 2. **打开地址先预览。**
    - 页面照提案的排法画，顶部一条提示条写：为什么主题排的、理由、每块的原因（点开才显示）。
    - 这个 Console 画不了的积木，提示条上点名，不画出来。

@@ -5,15 +5,15 @@ import { CLASS_IDS, UI_BLOCKS, type RegisteredBlock } from '../blockRegistry'
 import { parseBriefHash } from '../briefSpec'
 import { findIn } from '../../../sdk/findWidget'
 import { scopeAddress, scopeOf, stepOf } from '../../../sdk/scope'
-import { boardOf, everyView, scopeText } from '../../../sdk/scopeBoard'
-import { laidOut, putOn, takenOff } from '../../../sdk/scopeArrange'
+import { boardOf, everyView, ownView, scopeText } from '../../../sdk/scopeBoard'
+import { laidOut, pageKey, putOn, takenOff } from '../../../sdk/scopeArrange'
 import { inRed, pct } from '../../../sdk/widget'
 import { refusal, ruleOf, stood, totalOf } from '../../../sdk/scopeClasses'
 import { historyAside } from '../asides'
 import { cardReads } from '../scopeReads'
 import { DOMAINS, domainOfSeat } from '../scopeDomains'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, homeOf, plugOf } from '../plugged'
-import { chosen, numberOf, pageOf, pick, widgetsOf as madeOf } from '../../../sdk/scopeWidgets'
+import { chosen, numberOf, pageOf, pick, widgetsOf as madeOf, within } from '../../../sdk/scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
 import { earlierOf, reportOf } from '../check/checks'
 import verdictsWidget from '../widgets/verdicts.widget'
@@ -122,8 +122,19 @@ describe('the two rows', () => {
       expect(parseBriefHash(`#brief${q}`).lobby, q).toBe(true)
       expect(scopeOf(`#brief${q}`), q).toEqual({ kind: 'now', dom: null, every: true })
     }
-    // A proposal for a page with its own blocks opens that page.
-    expect(scopeOf('#brief?preset=ci&proposal=x')).toBeNull()
+    expect(scopeOf('#brief?lead=health&at=nowhere')).toEqual({ kind: 'health', dom: null })
+  })
+  it('a summary of one’s own stands at its own address, of every class, and says what is on it alone', () => {
+    const mine = scopeOf('#brief?own=my-morning')!
+    expect([mine, scopeAddress(mine), pageKey(mine)]).toEqual([{ kind: CLASS_IDS[0], dom: null, every: true, own: 'my-morning' }, '#brief?own=my-morning', 'my-morning'])
+    expect(scopeOf('#brief?own=not mine')?.own).toBeUndefined()
+    expect(ownView(all, d, 'Morning', [])).toMatchObject({ what: 'Morning', big: '', widgets: [] })
+    const on = [pick(all, { kind: 'health', dom: null })[0]!, pick(all, { kind: 'debt', dom: null })[0]!]
+    const text = scopeText(all, mine, ownView(within(all, on.map(w => w.id)), d, 'Morning', on))
+    expect(text).toContain('Morning (#brief?own=my-morning)')
+    expect(text.split('\n').filter(l => l.startsWith('- '))).toHaveLength(2)
+    // A widget that is not on it says nothing there.
+    expect(ownView(within(all, ['map-inventory']), d, 'Morning', on).say).not.toContain('stopped')
   })
   it('the classes step round, all of them among them', () => {
     expect(stepOf(every('ci'), 1)).toMatchObject({ kind: CLASS_IDS[0], dom: 'ci' })

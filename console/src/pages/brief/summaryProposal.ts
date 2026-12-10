@@ -1,5 +1,5 @@
 /*
- * An agent's proposed arrangement of a summary (BRIEF-SPEC 5l): the page opens #brief?preset=<id>&proposal=<sha256 hex>
+ * An agent's proposed arrangement of a summary (BRIEF-SPEC 5l): the page opens #brief?lead=<class>&at=<domain>&proposal=<sha256 hex>
  * laid out as proposed, says why, and keeps it for the user only when they choose Keep (undoable); Dismiss leaves their
  * page as it was. The proposal is an artifact the MCP tool put_summary_proposal stored (format
  * bifrost.summary-proposal/1); the page checks it again here, so a widget the Console does not draw, or a proposal for

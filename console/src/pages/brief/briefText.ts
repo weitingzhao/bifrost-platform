@@ -4,7 +4,7 @@ import { type EngineRead, addressOf, addressOfRead } from './engineReads'
 import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames } from './briefModel'
 import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
 import { COMPUTE_BLOCKS } from './computeBlocks'
-import { type BlockId, type BriefSpec, applyLayout, briefHash } from './briefSpec'
+import { type BlockId, type BriefSpec, briefHash, grouped } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
 import { type HeadServes, headParts, headServes, servesReadings, servesText } from './headParts'
@@ -388,13 +388,12 @@ export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, n
   // A name that does not exist is said, with the names there are. It was the default blocks whole, a screen of numbers
   // nobody asked for (2026-12-09: four sessions out of four paid for it, asking for preset=audit).
   if (spec.noSuch) return `No summary or block of that name. Summaries (preset=): ${UI_PRESETS.map(p => p.id).join(', ')}. Blocks (b=): find one with find_capability, or read the registry at get_ui_blocks.`
-  // The preset's own groups, as the page opens them (applyLayout); a user's kept arrangement is the user's, not read here.
-  const drawn = spec.page ? spec : applyLayout(spec, {})
+  const drawn = grouped(spec)
   const r = await briefFromPlatform(drawn, get, now)
   return briefText(drawn, r.blocks, r.head, false, r.notes, r.serves)
 }
 
-/** The cards' text in their order, each group of the user's (BRIEF-SPEC 5i) under its name: a line "Group: <name>
+/** The cards' text in their order, each group (BRIEF-SPEC 5k) under its name: a line "Group: <name>
  *  (L, n widgets)" before its first card, its cards indented one step so a reader sees where the group ends. */
 export function withGroups(cards: readonly CardSummary[], spec: Pick<BriefSpec, 'arrangement'>): string[] {
   const groups = spec.arrangement?.groups ?? {}

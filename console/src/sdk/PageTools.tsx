@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { ArrowDownWideNarrow, Check, Ellipsis, Group, Pencil, Search } from 'lucide-react'
+import { ArrowDownWideNarrow, Check, Ellipsis, Pencil, Search } from 'lucide-react'
 import { BarMore } from './barMore'
 import { type BandKind, CLASS_BY_ID } from './classes'
 import { KindIcon } from './KindMark'
@@ -19,8 +19,6 @@ export type ToolsOn = {
   still?: string | null
   editing: boolean
   setEditing: (on: boolean) => void
-  /** A new group, on a page whose edit strip has no button for it. */
-  group?: () => void
   sort?: { by: string; ways: readonly { id: string; name: string }[]; choose: (id: string) => void }
   /** Back to the default, when there is something to take back. */
   reset: { word: string; run: () => void } | null
@@ -80,7 +78,6 @@ export function PageTools({ on }: { on: ToolsOn }) {
       <button type="button" className="sum-btn" aria-pressed={on.editing} disabled={on.still != null} onClick={() => on.setEditing(!on.editing)} title={on.still ?? (on.editing ? 'Keep this order and stop editing' : 'Edit: drag cards to move them, × to take one off, the corner to size it')}>
         {on.editing ? <Check aria-hidden="true" /> : <Pencil aria-hidden="true" />}{on.editing ? 'Done' : 'Edit'}
       </button>
-      {on.editing && on.group ? <button type="button" className="sum-btn" onClick={on.group} title="A group: one place, L or XL, that holds widgets you drag into it"><Group aria-hidden="true" />Group</button> : null}
       <div className="sum-more" ref={sortRef}>
         <button type="button" className="sum-btn" disabled={!on.sort || on.still != null} aria-expanded={sorting} onClick={() => setSorting(x => !x)} title={on.still ?? (on.sort ? 'Sort this page' : 'Sort: only a page of one class is sorted')} data-testid="sum-sort"><ArrowDownWideNarrow aria-hidden="true" />Sort</button>
         {sorting && on.sort ? <div className="sum-pop sum-menu sum-sort" role="menu">{ways(() => setSorting(false))}</div> : null}
@@ -93,7 +90,6 @@ export function PageTools({ on }: { on: ToolsOn }) {
             <button type="button" className="sum-item tb-under" data-under="600" onClick={() => { setMenu(false); setFinding(true); field.current?.focus() }}>Find a widget</button>
             <div className="sum-narrow">
               <button type="button" className="sum-item" disabled={on.still != null} onClick={() => { on.setEditing(!on.editing); setMenu(false) }}>{on.editing ? 'Stop editing' : 'Edit'}</button>
-              {on.editing && on.group ? <button type="button" className="sum-item" onClick={() => { on.group!(); setMenu(false) }}>New group</button> : null}
               {on.sort && !on.still ? <><span>Sort</span>{ways(() => setMenu(false))}</> : null}
             </div>
             {on.boards?.map(b => <a key={b.name} className="sum-item" href={b.href} onClick={() => setMenu(false)}>{b.name}</a>)}
