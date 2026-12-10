@@ -1,0 +1,18 @@
+// Package assembly is the ui domain's entry for the server.
+//
+// The parts of this domain the server binds, named here so the server reaches
+// the domain only through this entry (TD-604). Each is the same type.
+package assembly
+
+import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/briefpages"
+	"github.com/weitingzhao/bifrost-platform/api/internal/briefsizes"
+)
+
+// BriefSizesHandlers (briefsizes) serves GET and PUT /agentrt/brief/sizes:
+// each user's widget sizes on the brief (BRIEF-SPEC 5d).
+type BriefSizesHandlers = briefsizes.Handlers
+
+// BriefPagesHandlers (briefpages) serves GET and PUT /agentrt/brief/pages:
+// each user's own summaries (BRIEF-SPEC 5f).
+type BriefPagesHandlers = briefpages.Handlers
