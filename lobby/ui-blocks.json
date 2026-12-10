@@ -262,29 +262,29 @@
       "line": "10-cockpit",
       "shows": "ledger.line",
       "blocks": [
+        "plan-note",
+        "plan-idle",
+        "plan-debt",
+        "plan-decisions",
         "plan-goal",
         "plan-goals",
         "plan-rounds",
-        "plan-note",
         "plan-conclusion",
         "plan-closing",
+        "plan-scorecard",
         "plan-rhythm",
         "plan-happening",
-        "plan-idle",
-        "plan-needs-you",
         "plan-items",
         "plan-push-today",
         "plan-verifying",
         "plan-verify",
         "plan-backlog",
-        "plan-scorecard",
         "plan-depends",
         "plan-candidates",
+        "plan-changed",
+        "plan-needs-you",
         "plan-handed-out",
-        "plan-unanswered",
-        "plan-debt",
-        "plan-decisions",
-        "plan-changed"
+        "plan-unanswered"
       ]
     },
     {
@@ -921,6 +921,7 @@
       "url": "#brief?b=line-plan&line=<line>&part=idle",
       "owner": "ui",
       "line": "10-cockpit",
+      "shows": "ledger.line",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1017,6 +1018,7 @@
       "url": "#brief?b=line-plan&line=<line>&part=needs-you",
       "owner": "ui",
       "line": "10-cockpit",
+      "shows": "ledger.task",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1169,6 +1171,7 @@
       "url": "#brief?b=line-plan&line=<line>&part=debt",
       "owner": "ui",
       "line": "10-cockpit",
+      "shows": "ledger.line",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1215,6 +1218,7 @@
       "url": "#brief?b=line-plan&line=<line>&part=decisions",
       "owner": "ui",
       "line": "10-cockpit",
+      "shows": "ledger.line",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1261,6 +1265,7 @@
       "url": "#brief?b=line-plan&line=<line>&part=changed",
       "owner": "ui",
       "line": "10-cockpit",
+      "shows": "ledger.item",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1623,6 +1628,7 @@
       "url": "#brief?b=plan-note&line=<line>",
       "owner": "ui",
       "line": "10-cockpit",
+      "shows": "ledger.line",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1670,6 +1676,7 @@
       "url": "#brief?b=plan-goals@s&line=<line>",
       "owner": "ui",
       "line": "8-4-cadence",
+      "shows": "ledger.goal",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1717,6 +1724,7 @@
       "url": "#brief?b=plan-backlog@s&line=<line>",
       "owner": "coordination",
       "line": "8-4-cadence",
+      "shows": "ledger.item",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1764,6 +1772,7 @@
       "url": "#brief?b=plan-scorecard@s&line=<line>",
       "owner": "coordination",
       "line": "8-4-cadence",
+      "shows": "ledger.standard",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
@@ -1812,6 +1821,7 @@
       "url": "#brief?b=plan-verify@s&line=<line>",
       "owner": "ui",
       "line": "8-4-cadence",
+      "shows": "ledger.item",
       "within": null,
       "reads": [
         "/api/v1/agent/sessions/manifests",
