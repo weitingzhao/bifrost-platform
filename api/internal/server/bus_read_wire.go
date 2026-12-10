@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/drill"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
@@ -53,7 +52,7 @@ func (s *Server) busObserve() coordassembly.BusObserveHandler {
 }
 
 func (s *Server) busEffect() coordassembly.BusEffectDeps {
-	d := coordassembly.BusEffectDeps{ProblemEvidence: coordassembly.BusEffectProblemEvidence(s.bus.db, drill.Stream), Promql: s.promql, RecordedRuns: coordassembly.BusEffectRecordedRuns(s.bus.db)}
+	d := coordassembly.BusEffectDeps{ProblemEvidence: coordassembly.BusEffectProblemEvidence(s.bus.db, coordassembly.BusDrillStream), Promql: s.promql, RecordedRuns: coordassembly.BusEffectRecordedRuns(s.bus.db)}
 	if s.delivery != nil {
 		d.CachedRuns = s.delivery.CachedRunsOf
 	}

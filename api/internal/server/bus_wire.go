@@ -20,7 +20,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
 	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/drill"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
@@ -146,7 +145,7 @@ func busLogf(format string, args ...any) { slog.Info(fmt.Sprintf(format, args...
 // for the relay, drills included: a drill goes through the relay to the stream,
 // which is what it proves.
 var (
-	busEventsAfter   = coordassembly.BusRelayEventsAfterOf(eventlog.EventFilter{HiddenPrefixes: []string{drill.StreamPrefix}})
+	busEventsAfter   = coordassembly.BusRelayEventsAfterOf(eventlog.EventFilter{HiddenPrefixes: []string{coordassembly.BusDrillStreamPrefix}})
 	relayEventsAfter = coordassembly.BusRelayEventsAfterOf(eventlog.EventFilter{})
 )
 

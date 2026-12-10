@@ -10,6 +10,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/cataloglanding"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/dailynotice"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/drill"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/effect"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gate"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gatecluster"
@@ -61,6 +62,12 @@ type BusCatalogusersWriter = catalogusers.Writer
 type BusDailynoticeSources = dailynotice.Sources
 
 var BusDailynoticeStartOnProd = dailynotice.StartOnProd
+
+// From drill: only the server may use these (drill_test.go).
+var BusDrillRun = drill.Run
+var BusDrillStream = drill.Stream
+
+const BusDrillStreamPrefix = drill.StreamPrefix
 
 // From effect.
 type BusEffectDeps = effect.Deps

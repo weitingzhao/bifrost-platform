@@ -1254,7 +1254,7 @@
       "tier": 1,
       "source": "domains/8-2-comm-desk/charter.md",
       "contracts": {
-        "public_packages": ["api/internal/coordination/assembly", "api/internal/agentrt/coord", "api/internal/agentrt/coordapi", "api/internal/agentrt/windownotice", "api/internal/evalreadings", "api/internal/evalreadings/checkup", "api/internal/saidstream", "api/internal/threadinbox", "api/internal/bus/cards", "api/internal/bus/drill", "api/internal/bus/gatecluster", "api/internal/bus/guardhint", "api/internal/bus/hostdeploy", "api/internal/bus/ownernotice", "api/internal/bus/regressions"],
+        "public_packages": ["api/internal/coordination/assembly", "api/internal/agentrt/coord", "api/internal/agentrt/coordapi", "api/internal/agentrt/windownotice", "api/internal/evalreadings", "api/internal/evalreadings/checkup", "api/internal/saidstream", "api/internal/threadinbox", "api/internal/bus/cards", "api/internal/bus/gatecluster", "api/internal/bus/guardhint", "api/internal/bus/hostdeploy", "api/internal/bus/ownernotice", "api/internal/bus/regressions"],
         "measured_at": "d8dc802c",
         "go_surface": [
           {"name": "api/internal/agentrt/coord.AlertClaim", "users": ["api/internal/agentrt/planwiring"], "why": "records a policy_alert when a plan note or assessment text claims the Owner's approval; planwiring hands it to the plan store as its coordination port"},
@@ -1353,9 +1353,9 @@
           {"name": "api/internal/coordination/assembly.OpsAgentAlertFact", "users": ["api/internal/server"], "why": "the bus's entry for the server (TD-604): server wires the ledger's relay, the gate, the subscriptions, the watches and the bus reads through it"},
           {"name": "api/internal/coordination/assembly.OpsAgentHandler", "users": ["api/internal/server"], "why": "the bus's entry for the server (TD-604): server wires the ledger's relay, the gate, the subscriptions, the watches and the bus reads through it"},
           {"name": "api/internal/coordination/assembly.OpsAgentNewHandler", "users": ["api/internal/server"], "why": "the bus's entry for the server (TD-604): server wires the ledger's relay, the gate, the subscriptions, the watches and the bus reads through it"},
-          {"name": "api/internal/bus/drill.Run", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
-          {"name": "api/internal/bus/drill.Stream", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
-          {"name": "api/internal/bus/drill.StreamPrefix", "users": ["api/internal/server"], "why": "the server mounts and starts the bus's parts (routes, writers, watchers); to go through a coordination entrance"},
+          {"name": "api/internal/coordination/assembly.BusDrillRun", "users": ["api/internal/server"], "why": "the bus's entry for the server (TD-604): the server starts the drill and hides its streams through it"},
+          {"name": "api/internal/coordination/assembly.BusDrillStream", "users": ["api/internal/server"], "why": "the bus's entry for the server (TD-604): the server starts the drill and hides its streams through it"},
+          {"name": "api/internal/coordination/assembly.BusDrillStreamPrefix", "users": ["api/internal/server"], "why": "the bus's entry for the server (TD-604): the server starts the drill and hides its streams through it"},
           {"name": "api/internal/coordination/assembly.CheckupAPI", "users": ["api/internal/server"], "why": "the checkup readings' entrance: server mounts the coverage and law-scan records and reads their listing through it"},
           {"name": "api/internal/coordination/assembly.CheckupExcluded", "users": ["api/internal/server"], "why": "the checkup readings' entrance: server mounts the coverage and law-scan records and reads their listing through it"},
           {"name": "api/internal/coordination/assembly.CheckupListing", "users": ["api/internal/server"], "why": "the checkup readings' entrance: server mounts the coverage and law-scan records and reads their listing through it"},

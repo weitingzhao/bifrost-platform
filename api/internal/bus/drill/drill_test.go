@@ -214,11 +214,12 @@ func TestPassWritesOnceADayOnDrillStreamsOnly(t *testing.T) {
 }
 
 // Same origin: no ordinary caller may write a drill, and the bus's one ledger
-// read must hide them. Only the server's wiring imports this package, and every
-// ledger read it hands the relay and the gate is the one that hides the streams.
+// read must hide them. Only coordination's entry for the server imports this
+// package, only the server uses that entry's drill names, and every ledger read
+// it hands the relay and the gate is the one that hides the streams.
 func TestOnlyTheWiringUsesTheDrillAndTheBusReadHidesIt(t *testing.T) {
 	root := "../.."
-	var wired []string
+	var wired, users []string
 	err := filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return err
@@ -230,6 +231,9 @@ func TestOnlyTheWiringUsesTheDrillAndTheBusReadHidesIt(t *testing.T) {
 		inDrill := strings.HasPrefix(filepath.ToSlash(p), "../../bus/drill/")
 		if !inDrill && strings.Contains(string(src), `internal/bus/drill"`) {
 			wired = append(wired, filepath.ToSlash(p))
+		}
+		if strings.Contains(string(src), ".BusDrill") {
+			users = append(users, filepath.ToSlash(p))
 		}
 		if filepath.Base(filepath.Dir(p)) == "server" {
 			for _, line := range strings.Split(string(src), "\n") {
@@ -244,18 +248,23 @@ func TestOnlyTheWiringUsesTheDrillAndTheBusReadHidesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range wired {
-		if !strings.HasPrefix(p, "../../server/") {
-			t.Errorf("%s imports bus/drill; only the server's wiring may", p)
+		if !strings.HasPrefix(p, "../../coordination/assembly/") {
+			t.Errorf("%s imports bus/drill; only coordination's assembly may", p)
 		}
 	}
-	if len(wired) == 0 {
+	for _, p := range users {
+		if !strings.HasPrefix(p, "../../server/") {
+			t.Errorf("%s uses the drill; only the server's wiring may", p)
+		}
+	}
+	if len(wired) == 0 || len(users) == 0 {
 		t.Fatal("nothing wires the drill")
 	}
 	src, err := os.ReadFile("../../server/bus_wire.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(src), "HiddenPrefixes: []string{drill.StreamPrefix}") {
+	if !strings.Contains(string(src), "HiddenPrefixes: []string{coordassembly.BusDrillStreamPrefix}") {
 		t.Error("busEventsAfter must hide drill.StreamPrefix streams from the relay, the gate and the observer")
 	}
 }
