@@ -45,7 +45,7 @@ describe('the registry', () => {
 })
 
 describe('the page', () => {
-  const PAGE = ['ScopePage.tsx', 'scopeStage.tsx', 'scopeWidgets.ts', 'scopeClasses.ts', 'scopeData.tsx', 'scopeArrange.ts', 'useScopeArrange.ts', 'findWidget.ts', 'scope.ts']
+  const PAGE = ['ScopePage.tsx', 'ScopeFrame.tsx', 'ThinLine.tsx', 'ways.tsx', 'scopeStage.tsx', 'scopeWidgets.ts', 'scopeClasses.ts', 'scopeData.tsx', 'scopeArrange.ts', 'useScopeArrange.ts', 'findWidget.ts', 'scope.ts']
   it.each(PAGE)('%s names no widget and no domain', file => {
     const src = readFileSync(join(BRIEF, file), 'utf8')
     // A read's own name (telemetry's compute group) is no domain of the page.

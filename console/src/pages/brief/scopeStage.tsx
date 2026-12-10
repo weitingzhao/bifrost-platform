@@ -5,11 +5,12 @@ import { SizePick } from './cards/Cards'
 import type { CardSizes } from './cards/useCardSizes'
 import { KindIcon } from './cards/KindMark'
 import { CLASS_BY_ID } from './blockRegistry'
-import type { Scope } from './scope'
+import { type Scope, scopeAddress } from './scope'
 import type { Laid } from './scopeArrange'
 import type { PageView } from './scopeWidgets'
 import { WidgetView } from './widgets/WidgetView'
-import { type Widget, nameOf, sizeOf } from './widgets/widget'
+import { type Widget, nameOf, redFirst, sizeOf } from './widgets/widget'
+import type { Way } from './ways'
 
 /*
  * The middle of a page: its widgets where the page's arrangement puts them, each placed as it is. The page draws none of
@@ -46,7 +47,7 @@ function EditStrip({ on }: { on: Editing }) {
 }
 
 /** The widgets at their places: a row is twelve wide, and a widget takes its size's share of it. */
-function Grid({ laid, widgets, sizes, editing, most, spot, lone }: { lone: boolean; laid: Laid; widgets: ReadonlyMap<string, Widget>; sizes: CardSizes; editing: Editing | null; most: number; spot: string | null }) {
+function Grid({ laid, widgets, sizes, editing, most, spot, lone, way, from }: { way: Way; /** Where one opened is left to. */ from: Scope; lone: boolean; laid: Laid; widgets: ReadonlyMap<string, Widget>; sizes: CardSizes; editing: Editing | null; most: number; spot: string | null }) {
   const grid = useRef<HTMLDivElement>(null)
   const { drop, start } = useArrange(editing ? { movable: () => true, move: editing.move, remove: editing.remove, setGroup: editing.setGroup } : undefined, grid)
   const { order, groups } = laid.a
@@ -57,11 +58,11 @@ function Grid({ laid, widgets, sizes, editing, most, spot, lone }: { lone: boole
   const cell = (id: string) => {
     const w = widgets.get(id)
     if (!w) return null
-    const size = lone ? 'XL' : sizes.chosen(id) ?? sizeOf(w)
+    const size = way === 'summary' ? 'tile' : lone ? 'XL' : sizes.chosen(id) ?? sizeOf(w)
     return (
-      <div key={id} className="cards-cell lf-cell" data-id={id} data-family={size} {...(id === spot ? { 'data-spot': '' } : {})} {...marks(id)}>
-        <WidgetView w={w} size={size} />
-        {lone ? null : <SizePick id={id} name={w.name} fallback={sizeOf(w)} sizes={sizes} />}
+      <div key={id} className="cards-cell lf-cell" data-id={id} data-family={size} {...(lone ? { 'data-lone': '' } : {})} {...(id === spot ? { 'data-spot': '' } : {})} {...marks(id)}>
+        <WidgetView w={w} size={size} to={size === 'tile' ? scopeAddress({ ...from, only: [id] }) : undefined} whole={lone && way === 'widgets'} />
+        {lone || size === 'tile' ? null : <SizePick id={id} name={w.name} fallback={sizeOf(w)} sizes={sizes} />}
         {editing ? <button type="button" className="card-remove" aria-label={`Take ${w.name} off this page`} title="Take it off this page" onClick={() => editing.remove(id)}>×</button> : null}
       </div>
     )
@@ -88,12 +89,16 @@ function Grid({ laid, widgets, sizes, editing, most, spot, lone }: { lone: boole
       </div>
     )
   }
-  const there = order.filter(id => id in groups || widgets.has(id))
+  // What is in the red stands first, then what is short; the order kept is not changed, and while it is edited it is what shows.
+  const kept = order.filter(id => id in groups || widgets.has(id)), there = way === 'summary' || editing ? kept : redFirst(kept, id => (groups[id]?.blocks ?? [id]).map(b => widgets.get(b)))
   return <div ref={grid} className="lf-widgets" {...(editing ? { 'data-editing': '' } : {})}>{there.slice(0, editing ? undefined : most).map(id => (id in groups ? group(id) : cell(id)))}</div>
 }
 
-export function ScopeStage({ scope, view, laid, widgets, sizes, editing, spot = null, lone = false, bar }: {
+export function ScopeStage({ way, scope, from = scope, view, laid, widgets, sizes, editing, spot = null, lone = false, bar }: {
+  way: Way
   scope: Scope
+  /** The page this is a section of. */
+  from?: Scope
   view: PageView
   laid: Laid
   /** Every widget the page may show, by its block: its own, and the ones a person put on it. */
@@ -125,7 +130,7 @@ export function ScopeStage({ scope, view, laid, widgets, sizes, editing, spot = 
   return (
     <>
       {strip}
-      <Grid laid={laid} widgets={widgets} sizes={sizes} editing={editing} lone={lone} most={all ? n : FIRST} spot={there ? spot!.id : null} />
+      <Grid laid={laid} widgets={widgets} sizes={sizes} editing={editing} lone={lone} way={way} from={from} most={all ? n : FIRST} spot={there ? spot!.id : null} />
       {n > FIRST && !editing ? <button type="button" className="lf-rest" onClick={() => setAll(x => !x)}>{all ? 'Show the first ones only' : `Show ${n - FIRST} more`}</button> : null}
       {view.refused.map(r => <p key={r.name} className="lf-refused">{r.name} is not shown: {r.why}.</p>)}
     </>

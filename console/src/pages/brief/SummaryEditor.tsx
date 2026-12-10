@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { BarMore } from './barMore'
 import { ArrowDownWideNarrow, Check, Ellipsis, Group, Pencil, Search } from 'lucide-react'
 import { type BandKind, CLASS_BY_ID, CLASS_IDS, UI_BLOCKS } from './blockRegistry'
 import { type BriefSpec, isPlanCard, isSummaryWidget, layoutKey, presetArrangement } from './briefSpec'
@@ -42,7 +43,8 @@ export function useDismiss(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
-    const out = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) close() }
+    // What a button in it opens (the account's menu) is drawn elsewhere and is still of it.
+    const out = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[data-radix-popper-content-wrapper]')) close() }
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
     document.addEventListener('pointerdown', out)
     document.addEventListener('keydown', esc)
@@ -75,7 +77,7 @@ export type ToolsOn = {
 
 /** The tools of any page a person arranges: Add, Edit, Sort and more, in the page's bar. */
 export function PageTools({ on }: { on: ToolsOn }) {
-  const { user } = on
+  const { user } = on, more = useContext(BarMore)
   const [find, setFind] = useState('')
   const [finding, setFinding] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -133,6 +135,7 @@ export function PageTools({ on }: { on: ToolsOn }) {
         {menu ? (
           <div className="sum-pop sum-menu" role="menu">
             {/* A narrow bar holds this button alone: the others are in here. */}
+            <button type="button" className="sum-item tb-under" data-under="600" onClick={() => { setMenu(false); setFinding(true); field.current?.focus() }}>Find a widget</button>
             <div className="sum-narrow">
               <button type="button" className="sum-item" disabled={on.still != null} onClick={() => { on.setEditing(!on.editing); setMenu(false) }}>{on.editing ? 'Stop editing' : 'Edit'}</button>
               {on.editing && on.group ? <button type="button" className="sum-item" onClick={() => { on.group!(); setMenu(false) }}>New group</button> : null}
@@ -140,6 +143,7 @@ export function PageTools({ on }: { on: ToolsOn }) {
             </div>
             {on.boards?.map(b => <a key={b.name} className="sum-item" href={b.href} onClick={() => setMenu(false)}>{b.name}</a>)}
             {!on.boards?.length && !on.reset ? <p className="sum-note sum-wide">Nothing more here.</p> : null}
+            {more}
             {on.reset ? <button type="button" className="sum-item" onClick={() => { on.reset!.run(); setMenu(false) }}>{on.reset.word}</button> : null}
             {user.note ? <p className="sum-note">{user.note}</p> : null}
           </div>

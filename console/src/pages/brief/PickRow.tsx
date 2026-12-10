@@ -45,13 +45,32 @@ export function PickRow({ scope, widgets, picked, sum }: { scope: Scope; widgets
   const all = open || widgets.some((w, i) => i + 1 >= fit && on.includes(w.id))
   const href = (only: string[]) => scopeAddress({ ...scope, only: only.length === widgets.length ? [] : only })
   return (
-    <nav className="lf-picks" ref={row} aria-label="Widgets shown" data-testid="lf-picks" data-picked={on.join() || undefined}>
+    <div className="lf-pickrow"><span>Widgets</span><nav className="lf-picks" ref={row} aria-label="Widgets shown" data-testid="lf-picks" data-picked={on.join() || undefined}>
       <a className="lf-pick" data-pick="all" href={href([])} {...(on.length ? {} : { 'aria-current': 'true' as const })}>All{sum ? <b>{sum}</b> : null}</a>
       {widgets.map((w, i) => {
         const is = on.includes(w.id), tone = inRed(w) ? 'bad' : totalOf(w.kind, [w])?.tone ?? w.tone, part = partOf(w)
         return <a key={w.id} className="lf-pick" data-pick={w.id} {...(!all && i + 1 >= fit ? { 'data-rest': '' } : {})} href={href(is ? on.filter(x => x !== w.id) : [...on, w.id])} title={is ? `Show the page without ${w.name}` : on.length ? `Show ${w.name} too` : `Show ${w.name} alone`} {...(is ? { 'aria-current': 'true' as const } : {})}>{w.name}{part ? <b {...(tone ? { 'data-tone': tone } : {})}>{part}</b> : w.dark ? <small>not read</small> : null}</a>
       })}
       <button type="button" className="lf-pick" data-more="" {...(rest ? {} : { 'data-rest': '' })} aria-expanded={all} onClick={() => setOpen(!all)} disabled={all && !open}>{all ? 'Fewer' : `${rest} more`}</button>
-    </nav>
+    </nav></div>
+  )
+}
+
+/** The same as a menu: one opens alone; with some picked, another is added to them or taken back. */
+export function PickMenu({ scope, widgets, picked }: { scope: Scope; widgets: readonly Widget[]; picked: readonly Widget[] }) {
+  const on = picked.map(w => w.id), href = (only: string[]) => scopeAddress({ ...scope, only: only.length === widgets.length ? [] : only })
+  return (
+    <div className="lf-which">
+      <a href={href([])} {...(on.length ? {} : { 'aria-current': 'true' as const })}>All of them<b>{widgets.length}</b></a>
+      {widgets.map(w => {
+        const is = on.includes(w.id), tone = inRed(w) ? 'bad' : w.tone
+        return (
+          <div key={w.id}>
+            <a href={href([w.id])} {...(is ? { 'aria-current': 'true' as const } : {})}>{w.name}<b {...(tone ? { 'data-tone': tone } : {})}>{w.value}</b></a>
+            {on.length ? <a data-stay="" className="lf-too" href={href(is ? on.filter(x => x !== w.id) : [...on, w.id])} title={is ? `Show the page without ${w.name}` : `Show ${w.name} too`} aria-label={is ? `Show the page without ${w.name}` : `Show ${w.name} too`}>{is ? '−' : '+'}</a> : null}
+          </div>
+        )
+      })}
+    </div>
   )
 }

@@ -27,7 +27,7 @@ const short = (t: number) => new Date(t).toLocaleDateString('en-US', { timeZone:
 const home = (w: Widget, domain: string | null): string | undefined => (domain ? scopeAddress({ kind: w.kind, dom: domain }) : undefined)
 
 /** The room the drawing has, in pixels, so a chart is drawn at its true size and its words never shrink. */
-function useRoom() {
+function useRoom(drawn: boolean) {
   const box = useRef<HTMLDivElement>(null), [room, setRoom] = useState(900)
   useEffect(() => {
     const el = box.current
@@ -35,7 +35,7 @@ function useRoom() {
     const on = new ResizeObserver(([e]) => { const n = Math.round(e!.contentRect.width); if (n > 0) setRoom(Math.max(260, n)) })
     on.observe(el)
     return () => on.disconnect()
-  }, [])
+  }, [drawn])
   return { box, room }
 }
 
@@ -213,24 +213,27 @@ function Rows({ id }: { id: string }) {
 /** The widgets opened to every row: they stay so while a person walks from page to page. */
 const opened = new Set<string>()
 
-/** size: how big it stands, S to XL: what shows follows from it, the drawing is the same one. */
-export function WidgetView({ w, size }: { w: Widget; size: WidgetFamily }) {
-  const { box, room } = useRoom()
-  const key = `${w.id}/${w.domain}`, [open, setOpen] = useState(opened.has(key))
-  const toggle = () => { if (open) opened.delete(key); else opened.add(key); setOpen(!open) }
+/** size: how big it stands, S to XL: what shows follows from it, the drawing is the same one; a tile is its number and its
+ *  sentence alone. whole: it stands alone, open to every row it has until it is left. */
+export function WidgetView({ w, size, whole = false, to }: { w: Widget; size: WidgetFamily | 'tile'; whole?: boolean; /** Where its name leads, when not its own domain's page. */ to?: string | undefined }) {
+  const tile = size === 'tile', { box, room } = useRoom(!tile)
+  const key = `${w.id}/${w.domain}`, [kept, setKept] = useState(opened.has(key)), [shut, setShut] = useState(false), [was, setWas] = useState(whole)
+  if (was !== whole) { setWas(whole); setShut(false) }
+  const open = whole ? !shut : kept
+  const toggle = () => { if (whole) return setShut(open); if (open) opened.delete(key); else opened.add(key); setKept(!open) }
   const as = w.draw.as, D = DRAWINGS[as] as (p: { w: Widget; d: Draw; room: number }) => ReactNode, M = MORE[as] as ((p: { w: Widget; d: Draw }) => ReactNode) | undefined
   return (
     <article className="wd" data-widget={w.id} data-shape={as} data-size={size} {...(w.tone ? { 'data-tone': w.tone } : {})} {...(w.value === '–' ? { 'data-none': '' } : {})}>
       <header>
-        <h3><a href={scopeAddress({ kind: w.kind, dom: w.domain, only: [w.id] })}>{w.name}</a></h3>
-        {w.domain ? <a className="wd-dom" href={home(w, w.domain)}>{nameOf(w.domain)} ›</a> : null}
+        <h3><a href={to ?? scopeAddress({ kind: w.kind, dom: w.domain, only: [w.id] })}>{w.name}</a></h3>
+        {w.domain && !tile ? <a className="wd-dom" href={home(w, w.domain)}>{nameOf(w.domain)} ›</a> : null}
         <p className="wd-num"><strong>{w.value}</strong>{w.unit ? <small>{w.unit}</small> : null}</p>
       </header>
       <p className="wd-say" title={w.say}>{w.say.charAt(0).toUpperCase() + w.say.slice(1)}</p>
-      <div className="wd-draw" ref={box}><D w={w} d={w.draw} room={room} /></div>
-      {hasMore(w) ? <button type="button" className="wd-open" aria-expanded={open} onClick={toggle}>{open ? 'Show less' : 'Show all'}</button> : null}
+      {tile ? null : <div className="wd-draw" ref={box}><D w={w} d={w.draw} room={room} /></div>}
+      {!tile && hasMore(w) ? <button type="button" className="wd-open" aria-expanded={open} onClick={toggle}>{open ? 'Show less' : 'Show all'}</button> : null}
       {w.trust ? <TrustMark trust={w.trust} name={w.name} /> : null}
-      {open ? <div className="wd-detail">{M ? <M w={w} d={w.draw} /> : blocksOf(w.id).map((b, i) => <div key={b}>{i ? <h4>{UI_BLOCKS.find(x => x.id === b)?.name}</h4> : null}<Rows id={b} /></div>)}</div> : null}
+      {!tile && open ? <div className="wd-detail">{M ? <M w={w} d={w.draw} /> : blocksOf(w.id).map((b, i) => <div key={b}>{i ? <h4>{UI_BLOCKS.find(x => x.id === b)?.name}</h4> : null}<Rows id={b} /></div>)}</div> : null}
     </article>
   )
 }

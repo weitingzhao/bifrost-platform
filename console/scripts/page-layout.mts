@@ -14,12 +14,13 @@ import { savedConsole } from './saved-console.mts'
 let chrome: ChildProcess | undefined, saved: Awaited<ReturnType<typeof savedConsole>> | null = null
 const failed = (why: unknown): never => { console.error('not looked at:', why); chrome?.kill('SIGKILL'); saved?.end(); process.exit(2) }
 process.on('uncaughtException', failed); process.on('unhandledRejection', failed)
-setTimeout(() => failed('it took more than ten minutes'), 600_000).unref()
+setTimeout(() => failed('it took more than twenty minutes'), 1_200_000).unref()
 
 const to = process.argv[2] ?? 'http://127.0.0.1:5180'
 if (!to.startsWith('http')) saved = await savedConsole(to, 9100 + Math.floor(Math.random() * 100) * 2)
 const base = saved?.base ?? to, CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const WIDTHS = [390, 601, 640, 700, 768, 820, 900, 933, 1000, 1050, 1100, 1150, 1200, 1280, 1440]
+const WAYS = ['summary', 'balanced', 'widgets']
 const PAGES = ['brief?lead=now', 'brief?lead=health', 'brief?lead=build', 'brief?lead=debt', 'brief?lead=history', 'brief?lead=all', 'brief?preset=ci&lead=now', 'brief?preset=compute&lead=health', 'brief?preset=sdk&lead=all', 'brief?lead=health&w=market-data-freshness']
 
 /** In the page: what is wrong with how it is drawn. */
@@ -49,6 +50,8 @@ function wrong(): string[] {
   const inside = (e: Element) => [...e.querySelectorAll('*')]
   for (const e of document.querySelectorAll('.tb')) apart('top bar', inside(e))
   for (const e of document.querySelectorAll('.lf-tab')) apart('tab', inside(e))
+  for (const [where, at] of [['first row', '.lf-top'], ['filters', '.lf-filters'], ['line', '.lf-line'], ['summary', ':is(.lf-panel, .lf-verdict)']] as const) for (const e of document.querySelectorAll(at)) apart(where, inside(e).filter(x => !x.closest('.lf-tex')))
+  for (const e of document.querySelectorAll('.tb-where:not(:has(h1:not(.sr-only))), .lf-classes, .lf-it:is([data-part=dom], [data-part=cls]) > button > span')) if (e.scrollWidth > e.clientWidth + 1) out.push(`${name(e)} is cut`)
   for (const e of document.querySelectorAll<HTMLElement>('.wd')) {
     apart(`card ${e.dataset.widget}`, [...inside(e.querySelector('header')!), ...e.querySelectorAll('.tr')])
     const h = e.querySelector('h3')!
@@ -81,16 +84,20 @@ if (saved) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ cons
 await send('Page.navigate', { url: `${base}/#brief` }); await size(1440); await sleep(6000)
 for (const p of PAGES) await open(p, 1500)
 if (!await ask(() => document.querySelectorAll('.wd').length)) failed(`no widget is drawn at ${base}`)
-for (const w of WIDTHS) { await size(w); for (const p of PAGES) { await open(p, saved ? 400 : 1500); for (const x of await ask(wrong)) found.push(`${w} #${p}  ${x}`) } }
-for (const w of [390, 1440]) {
-  await size(w)
-  for (const p of PAGES) {
-    await open(p, saved ? 900 : 2500); const a = await ask(boxes)
-    await send('Runtime.evaluate', { expression: `document.head.insertAdjacentHTML('beforeend','<style id=no-trust>.tr{display:none!important}</style>')` }); await sleep(300)
-    const b = await ask(boxes); await send('Runtime.evaluate', { expression: `document.getElementById('no-trust').remove()` })
-    const i = a.findIndex((x, n) => x !== b[n]); if (i >= 0) found.push(`${w} #${p}  Trust moves ${a[i]} (to ${b[i]})`)
+for (const way of WAYS) {
+  await open(PAGES[0]!, 600); await send('Runtime.evaluate', { expression: `document.querySelector('.lf-way [data-way=${way}]').click()` })
+  if (await ask(() => document.querySelector('.lf')?.getAttribute('data-way')) !== way) failed(`${way} cannot be chosen at ${base}`)
+  for (const w of WIDTHS) { await size(w); for (const p of PAGES) { await open(p, saved ? 400 : 1200); for (const x of await ask(wrong)) found.push(`${way} ${w} #${p}  ${x}`) } }
+  for (const w of [390, 1440]) {
+    await size(w)
+    for (const p of PAGES) {
+      await open(p, saved ? 900 : 2000); const a = await ask(boxes)
+      await send('Runtime.evaluate', { expression: `document.head.insertAdjacentHTML('beforeend','<style id=no-trust>.tr{display:none!important}</style>')` }); await sleep(300)
+      const b = await ask(boxes); await send('Runtime.evaluate', { expression: `document.getElementById('no-trust').remove()` })
+      const i = a.findIndex((x, n) => x !== b[n]); if (i >= 0) found.push(`${way} ${w} #${p}  Trust moves ${a[i]} (to ${b[i]})`)
+    }
   }
 }
 ws.close(); chrome.kill('SIGTERM'); saved?.end(); await sleep(500); rmSync(home, { recursive: true, force: true, maxRetries: 3 })
-console.log(found.length ? found.join('\n') : `${PAGES.length} pages at ${WIDTHS.length} widths: nothing lies on another, is cut or moves`)
+console.log(found.length ? found.join('\n') : `${PAGES.length} pages, ${WAYS.length} ways, ${WIDTHS.length} widths: nothing lies on another, is cut or moves`)
 process.exit(found.length ? 1 : 0)

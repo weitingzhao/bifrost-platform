@@ -116,6 +116,11 @@ export type Widget = {
 
 /** In the red: what somebody is to act on today. Stopped, late, or broken; short of a goal, however far, is not. */
 export const inRed = (w: Widget): boolean => !!w.stops?.length || !!w.late || !!w.fault
+/** What is in the red first, then what is short, then the rest, each in the order given. */
+export const redFirst = (ids: readonly string[], of: (id: string) => readonly (Widget | undefined)[]): string[] => {
+  const rank = (w: Widget | undefined) => (!w ? 2 : w.tone === 'bad' || inRed(w) ? 0 : w.tone === 'warn' ? 1 : 2), at = (id: string) => Math.min(2, ...of(id).map(rank))
+  return [...ids].sort((a, b) => at(a) - at(b))
+}
 
 /** Not answered yet (undefined), or not read and why (a string). */
 export type Unread = undefined | string
