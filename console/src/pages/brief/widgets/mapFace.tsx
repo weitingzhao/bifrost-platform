@@ -1,16 +1,5 @@
-import { createElement } from 'react'
-import { KIND_OF } from '../blockRegistry'
-import type { FaceRow, MapCard, MapFace } from '../mapFace'
-import { cardWidget } from './card'
-import { type OneModule, type Widget, widget } from './widget'
-
-/** A map block's card as a widget: the card's own number and words, drawn as its rows (mapFace). */
-export const mapWidget = (block: string, of?: (w: Widget, card: MapCard) => Widget): OneModule => widget({ block, make: (_d, c) => {
-  if (!c) return undefined
-  const card = c as MapCard, face = card.mapFace, w = { ...cardWidget(card, KIND_OF.get(block)!, 'map'), ...(card.state === 'unmeasured' && card.notMeasured?.[0] ? { unit: 'not measured', say: `${card.say.replace(/\.$/, '')}: ${card.notMeasured[0]}.` } : {}) }
-  const said = w.met === false ? { ...w, wrong: w.say } : w, made = of ? of(said, card) : said
-  return face ? { ...made, size: made.size ?? 'L', draw: { as: 'own', view: () => createElement(MapFaceView, { face }) } } : made
-} })
+import type { FaceRow, MapFace } from '../mapFace'
+import { drawMapFaces } from './mapWidget'
 
 /** So many rows show; the block's own rows say the rest (Show all). */
 const SHOWN = 6
@@ -36,3 +25,5 @@ export function MapFaceView({ face }: { face: MapFace }) {
     </div>
   )
 }
+
+drawMapFaces(face => <MapFaceView face={face} />)

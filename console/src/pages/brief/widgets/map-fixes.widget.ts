@@ -1,4 +1,4 @@
-import { mapWidget } from './mapFace'
+import { mapWidget } from './mapWidget'
 
 /** What the fixes did: each number that was short and moved, and whether it got to its aim. */
 export default mapWidget('map-fixes', (w, c) => {
