@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import '../widgetModules'
 import { readScope } from '../agentText'
 import { CLASS_IDS, UI_BLOCKS } from '../blockRegistry'
-import { boardOf, type Draw, everyView, numberOf, pageOf, scopeOf, type Widget, type Widgets } from '../../../sdk/agents/index'
+import { boardOf, type Draw, everyView, numberOf, pageOf, scopeOf, type Widget, type Widgets } from 'bifrost-sdk/agents'
 import { DOMAINS } from '../scopeDomains'
 import saved from './saved/widget-readings.json'
 
@@ -17,10 +17,10 @@ import saved from './saved/widget-readings.json'
 // The blocks read the clock themselves, and the suite's is ten years on (clockShift).
 vi.useFakeTimers({ toFake: ['Date'], now: saved.taken_at })
 
-const BRIEF = join(__dirname, '..'), SDK = join(BRIEF, '../../sdk')
+const BRIEF = join(__dirname, '..'), SDK = join(BRIEF, '../../../node_modules/bifrost-sdk/sdk')
 /** A file of the engine as sdk/<name>; of this Console's lobby by its own name. */
 const src = (f: string) => readFileSync(f.startsWith('sdk/') ? join(SDK, f.slice(4)) : join(BRIEF, f), 'utf8')
-const ENGINE = readdirSync(SDK, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx?|mjs|css|html)$/.test(f) && !/__tests__|node_modules/.test(f)).map(f => `sdk/${f}`)
+const ENGINE = readdirSync(SDK, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx?|mjs|css|html)$/.test(f) && !/__tests__/.test(f)).map(f => `sdk/${f}`)
 const own = ['TopBar.tsx', 'topBar.css', 'agentText.ts', 'scopeData.tsx', 'scopeReads.ts', 'asides.ts', 'lobby.tsx', 'plugged.ts']
 const CODE = own.filter(f => /\.tsx?$/.test(f)).sort(), STYLES = own.filter(f => f.endsWith('.css')).sort()
 const bare = (t: string) => t.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '$1')

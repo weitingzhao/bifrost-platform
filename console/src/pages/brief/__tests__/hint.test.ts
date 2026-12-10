@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { pointedBy } from '../../../sdk/agents/index'
+import { pointedBy } from 'bifrost-sdk/agents'
 import told from '../told'
 
 /*

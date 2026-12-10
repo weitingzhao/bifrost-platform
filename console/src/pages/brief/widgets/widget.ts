@@ -5,7 +5,7 @@
  * here (<name>.widget.ts), found by its file name.
  */
 
-import type { Data, Unread, Widget } from '../../../sdk/agents/index'
+import type { Data, Unread, Widget } from 'bifrost-sdk/agents'
 import type { CardSummary } from '../cards/cardTypes'
 import type { Evaluation, Read } from '../briefCells'
 import type { LedgerLines } from '../linesBlocks'
@@ -15,7 +15,7 @@ import type { Person } from '../scopeDomains'
 export {
   type Bar, type Checked, type Debt, type Draw, type Heard, type Node, type Round, type Run, type Slot, type Stop, type Trend, type Unread, type Verdict, type Vital, type Widget,
   DAY, ago, dayOf, nameOf, pct, plural, scopeAddress, span, trendOf,
-} from '../../../sdk/agents/index'
+} from 'bifrost-sdk/agents'
 
 /** The telemetry rows the check-up of the nodes is drawn from. */
 export type NodeRow = { metric: string; node: string; value: number }

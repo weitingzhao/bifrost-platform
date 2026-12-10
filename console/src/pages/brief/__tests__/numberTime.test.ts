@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageOf, widgetsOf } from '../../../sdk/agents/index'
+import { pageOf, widgetsOf } from 'bifrost-sdk/agents'
 import type { CardSummary } from '../cards/cardTypes'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, plugOf } from '../plugged'
 import { datedCard, ofDays } from '../scopeReads'

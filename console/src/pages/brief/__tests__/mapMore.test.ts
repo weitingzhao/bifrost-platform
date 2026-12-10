@@ -4,7 +4,7 @@ import { parseBriefHash } from '../briefSpec'
 import { MAP_LINE, mapBlock, mapStatusPath } from '../mapBlocks'
 import type { MapCard } from '../mapFace'
 import { WIDGET_BLOCKS, homeOf, plugOf } from '../plugged'
-import { widgetsOf } from '../../../sdk/agents/index'
+import { widgetsOf } from 'bifrost-sdk/agents'
 import type { ScopeData } from '../widgets/widget'
 import '../widgetModules'
 

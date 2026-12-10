@@ -1,5 +1,5 @@
 // Package briefwidgets keeps the changes agents make to the Console's widgets
-// by a call (console src/sdk/agents/calls.ts): a widget that is a form alone
+// by a call (bifrost-sdk, sdk/agents/calls.ts): a widget that is a form alone
 // put in, changed or taken out, with who did it, in whose words it was asked
 // for, what was there before and what is there since. The widgets there are,
 // are what the changes leave; a form names a reading and grants nothing.

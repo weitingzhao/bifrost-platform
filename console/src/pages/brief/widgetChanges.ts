@@ -1,4 +1,4 @@
-import { type Change, formsAfter, hostWith, type Read, type Reading, start, taken, type WidgetForm } from '../../sdk/agents/index'
+import { type Change, formsAfter, hostWith, type Read, type Reading, start, taken, type WidgetForm } from 'bifrost-sdk/agents'
 import type { Evaluation, Read as Answered } from './briefCells'
 import type { ReadDef } from './briefReadList'
 import { HOST_OF } from './plugged'

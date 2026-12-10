@@ -1,4 +1,4 @@
-import { type Data, dayOf, plural, type Slot, slot, type Widget } from '../../sdk/agents/index'
+import { type Data, dayOf, plural, type Slot, slot, type Widget } from 'bifrost-sdk/agents'
 import { domainOfSeat } from './scopeDomains'
 import { type ScopeData, read } from './widgets/widget'
 

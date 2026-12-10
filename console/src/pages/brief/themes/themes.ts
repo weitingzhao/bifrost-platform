@@ -1,5 +1,5 @@
 import { chooseConsoleLook, wearConsoleLook } from '@/lib/shell/useConsoleAppearance'
-import { followRest, startThemes, type Theme } from '../../../sdk'
+import { followRest, startThemes, type Theme } from 'bifrost-sdk'
 import { HOST_OF } from '../plugged'
 import type { Look } from './tokens'
 import './wear.css'

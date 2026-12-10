@@ -10,7 +10,7 @@ import { engineServes, type EngineLive } from '@/api/engineLive'
  * (agents?read=brief-pages, the viewer's own sign-in passed on); written to the platform.
  */
 
-import { type BriefGroup, type BriefPageDef, isGroupKey } from '../sdk/agents/index'
+import { type BriefGroup, type BriefPageDef, isGroupKey } from 'bifrost-sdk/agents'
 export { type BriefGroup, type BriefPageDef, isGroupKey }
 export type PageMap = Record<string, BriefPageDef>
 export type BriefPages = { pages: PageMap; version: number }

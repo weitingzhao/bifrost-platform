@@ -269,6 +269,6 @@ conclusion 一上来就要在 `CONCLUSION_FORMAT` 里。
 ## What an agent gets of it
 
 Nothing to write. From the form (`ask`, `answers`, its class and domain) the engine makes the skill's catalog line, the
-questions the hook points by, and the call that reads it, `get_brief w=<id>` (src/sdk/agents, src/sdk/told.ts;
+questions the hook points by, and the call that reads it, `get_brief w=<id>` (bifrost-sdk: sdk/agents, sdk/told.ts;
 `/widgets.json` beside the page is the list). A form they cannot be made from fails `pull.test.ts`, which also takes every
-widget out and puts it in again. As an install for another system: `node src/sdk/agents/install.mjs <system.ts> <folder>`.
+widget out and puts it in again. As an install for another system: `node node_modules/bifrost-sdk/sdk/agents/install.mjs <system.ts> <folder>`.

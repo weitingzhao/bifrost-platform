@@ -1,4 +1,4 @@
-import type { Theme } from '../../../sdk/agents/index'
+import type { Theme } from 'bifrost-sdk/agents'
 import type { VisualStyle } from '@/lib/shell/useConsoleAppearance'
 
 /** One of the Console's own looks: the whole Console wears it, as its Look menu has it. */

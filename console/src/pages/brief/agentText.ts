@@ -1,5 +1,5 @@
 import { ownTime } from '../../api/readAges'
-import { everyView, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from '../../sdk/agents/index'
+import { everyView, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
 import { addressOfRead } from './engineReads'
 import type { Read } from './briefCells'
 import { briefCards } from './briefCards'

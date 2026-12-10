@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Change, Read } from '../../../sdk/agents/index'
+import type { Change, Read } from 'bifrost-sdk/agents'
 import { scopeTextFromPlatform } from '../agentText'
 import type { Evaluation } from '../briefCells'
 import { compare } from '../check/sourceCheck'

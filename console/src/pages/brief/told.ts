@@ -1,4 +1,4 @@
-import { toldAll } from '../../sdk/agents/index'
+import { toldAll } from 'bifrost-sdk/agents'
 import './plugged'
 
 /* What an agent is told of this Console's widgets: /widgets.json beside the page (vite.config.ts), which the sessions'

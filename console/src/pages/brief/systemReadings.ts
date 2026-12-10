@@ -1,4 +1,4 @@
-import { type Answer, type Goal, inAmount, type Reading } from '../../sdk/agents/index'
+import { type Answer, type Goal, inAmount, type Reading } from 'bifrost-sdk/agents'
 import type { Evaluation, Reading as Row } from './briefCells'
 import { type ReadDef, evaluationRead } from './briefReadList'
 import { wordsFor } from './readingWords'

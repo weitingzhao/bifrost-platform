@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { COLOURS, type Theme, wrongWith } from '../../../../sdk'
+import { COLOURS, type Theme, wrongWith } from 'bifrost-sdk'
 import { THEMES } from '../themes'
 import type { Look } from '../tokens'
 

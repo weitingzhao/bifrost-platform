@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { BarMore, ThemeMenu } from '../../sdk'
+import { BarMore, ThemeMenu } from 'bifrost-sdk'
 import { ArrowDownWideNarrow, Ellipsis, House, Pencil, Search, User } from 'lucide-react'
 import type { SeatCard } from '@/api/seatCard'
 import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveBlocks'

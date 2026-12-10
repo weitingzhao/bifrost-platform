@@ -1,4 +1,4 @@
-import { type Change, type Place, type System, systemOf } from '../../sdk/agents/index'
+import { type Change, type Place, type System, systemOf } from 'bifrost-sdk/agents'
 import { type PlatformGet, readFromPlatform } from './briefText'
 import type { Evaluation } from './briefCells'
 import { HOST_OF, domainLine } from './plugged'
@@ -31,7 +31,7 @@ export function widgetSystem(get: PlatformGet, post: (path: string, body: unknow
   const place: Place = {
     id: 'bifrost', name: 'Bifrost',
     about: 'Its widgets are its Console’s: the Lobby, a page a class and a domain, at https://ops.bifrost.lan/#brief?lead=all for a person and by get_brief for you. One put in here is on every reader’s page, and in get_brief, within a minute, with no release.',
-    runs: 'on this platform, for everyone', repository: 'bifrost-platform (the engine is console/src/sdk, the widgets in code console/src/pages/brief)',
+    runs: 'on this platform, for everyone', repository: 'bifrost-platform (the widgets in code are console/src/pages/brief; the engine is the repository bifrost-sdk, taken as a package)',
     host: HOST_OF, readings: async () => readingsIn(await readout()), ask: async id => answerIn(id, await readout()), data: async () => bare(now()),
     people: async () => { const r = await readFromPlatform(MAP_READ, get); return r.ok ? peopleOf(r.data) : undefined },
     keep: {

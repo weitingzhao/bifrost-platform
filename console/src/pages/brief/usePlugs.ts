@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
 import { pageRead } from '@/api/briefReads'
 import { serverFetch } from '@/api/serverContact'
-import type { Change, PageHost } from '../../sdk'
+import type { Change, PageHost } from 'bifrost-sdk'
 import { HOOKS_READ } from './briefReadList'
 import { CHANGES_PATH, CHANGES_READ } from './widgetChanges'
 

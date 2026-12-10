@@ -4,7 +4,8 @@ import { UndoToast } from '@bifrost/ui'
 import { fetchArtifactText } from '@/api/briefReads'
 import { serverFetch } from '@/api/serverContact'
 import { askToSignIn } from '@/lib/shell/signIn'
-import { type HeadProps, startPage } from '../../sdk'
+import 'bifrost-sdk/style.css'
+import { type HeadProps, startPage } from 'bifrost-sdk'
 import { BriefHead } from './BriefHead'
 import { BlockView } from './BriefPage'
 import { UI_BLOCKS } from './blockRegistry'
@@ -60,4 +61,4 @@ function useSeen(hash: string) {
 
 startPage({ useData: useScopeData, usePages: useBriefPages, useSizes: useCardSizes, useProposal, useSeen, usePlugs, Head, Rows, Undo: ({ message, onAction, onClose }) => <UndoToast open message={message} onAction={onAction} onClose={onClose} />, signIn: askToSignIn, housed: true, className: 'brief brief-scope' })
 
-export { ScopePage, useScope } from '../../sdk'
+export { ScopePage, useScope } from 'bifrost-sdk'

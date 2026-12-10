@@ -1,1 +1,0 @@
-{ "id": "paper", "name": "Paper", "mode": "light", "colours": { "ground": "#f6f1e7", "panel": "#fffdf8", "text": "#2b2620", "accent": "#1f5f8b", "good": "#00695c", "warn": "#a16207", "bad": "#b3261e" } }

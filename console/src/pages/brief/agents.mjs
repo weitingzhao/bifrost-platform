@@ -1,5 +1,5 @@
 /*
- * Bifrost as the engine's agents' half takes a system (sdk/agents/carry.ts, System): its widgets, as its Console says
+ * Bifrost as the engine's agents' half takes a system (bifrost-sdk, sdk/agents/carry.ts, System): its widgets, as its Console says
  * them now. The numbers are the platform's own tool's, get_brief. WIDGETS_SYSTEM names this file for hint.mjs and
  * catalog.mjs, which a session on this network runs from a checkout; the list is never the checkout's.
  */

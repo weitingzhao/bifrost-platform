@@ -1,7 +1,7 @@
 import { readScope } from '../agentText'
 import { CLASS_IDS } from '../blockRegistry'
 import type { PlatformGet } from '../briefText'
-import { pct, scopeOf, type Widget, type Widgets } from '../../../sdk/agents/index'
+import { pct, scopeOf, type Widget, type Widgets } from 'bifrost-sdk/agents'
 import type { CheckRow } from './checks'
 import type { Pair, Way } from './way'
 import { WAYS } from './ways'

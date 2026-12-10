@@ -30,7 +30,7 @@ async function world(without: string | null) {
   const reg = structuredClone(REGISTRY) as unknown as { blocks: Entry[] }
   if (without) reg.blocks = reg.blocks.filter(b => b.id !== without)
   vi.doMock('../../../../ui-blocks.json', () => ({ default: reg, ...reg }))
-  const [{ readScope, scopeTextFromPlatform }, { CLASS_IDS, catalogOf, pointedBy, scopeOf, toldAll, wrongWithTold }] = await Promise.all([import('../agentText'), import('../../../sdk/agents/index')])
+  const [{ readScope, scopeTextFromPlatform }, { CLASS_IDS, catalogOf, pointedBy, scopeOf, toldAll, wrongWithTold }] = await Promise.all([import('../agentText'), import('bifrost-sdk/agents')])
   await import('../widgetModules')
   const get = async (p: string) => { const b = reads[p] ?? merged(p); if (b == null) throw new Error('HTTP 503'); return structuredClone(b) }
   const { all } = await readScope(scopeOf('#brief?lead=all')!, get as never, NOW)

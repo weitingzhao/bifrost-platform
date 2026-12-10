@@ -6,7 +6,7 @@
  * another summary, is said, not drawn.
  */
 
-import { type BriefGroup, isDrawable, isGroupKey, type Proposal } from '../../sdk/agents/index'
+import { type BriefGroup, isDrawable, isGroupKey, type Proposal } from 'bifrost-sdk/agents'
 import { isSummaryWidget } from './briefSpec'
 import { isObj } from './briefKit'
 

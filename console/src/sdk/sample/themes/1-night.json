@@ -1,1 +1,0 @@
-{ "id": "night", "name": "Night", "mode": "dark", "colours": { "ground": "#101418", "panel": "#1a2027", "text": "#e8edf2", "accent": "#6cb6ff", "good": "#5fd39a", "warn": "#e8c15a", "bad": "#ff7d6b" } }

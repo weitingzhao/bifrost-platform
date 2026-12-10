@@ -5,7 +5,7 @@ import type { Reg } from './toolRegistry.js'
 
 /** The Console's widgets, changed by a call: an agent connects, looks, tries a change, makes it and undoes it, and the
  *  page everyone reads has it with no release (m_01M9GN494PP2CXKREF5M4DBRSP). What each call does is the engine's
- *  (console/src/sdk/agents/calls.ts). Registered by index.ts on the full server. */
+ *  (bifrost-sdk, sdk/agents/calls.ts). Registered by index.ts on the full server. */
 export function registerWidgetTools(reg: Reg): void {
   // The platform keeps a change with the session that made it, so who it is by is not said here.
   const system = () => widgetSystem(path => platformGet(path), (path, body) => platformSend('POST', path, body)), by = 'this session'

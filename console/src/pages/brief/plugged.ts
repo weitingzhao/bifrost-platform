@@ -1,4 +1,4 @@
-import { type Data, type Host, type Plug, type Widget, start } from '../../sdk/agents/index'
+import { type Data, type Host, type Plug, type Widget, start } from 'bifrost-sdk/agents'
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
 import { isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'

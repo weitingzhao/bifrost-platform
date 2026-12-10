@@ -23,6 +23,8 @@ it('what get_brief loads imports no package of the Console\'s', () => {
     // Its markup is react's once it is built.
     if (file.endsWith('.tsx')) packages.push(`${file.slice(BRIEF.length + 1)}: react`)
     for (const to of importsOf(file)) {
+      // The engine, which the server has by itself (mcp/platform/src/enginePackage.ts).
+      if (to === 'bifrost-sdk/agents') continue
       if (!to.startsWith('.')) { packages.push(`${file.slice(BRIEF.length + 1)}: ${to}`); continue }
       const at = resolve(dirname(file), to), found = [at, `${at}.ts`, `${at}.tsx`, `${at}/index.ts`].find(f => existsSync(f) && /\.\w+$/.test(f))
       if (found && /\.tsx?$/.test(found)) visit(found)

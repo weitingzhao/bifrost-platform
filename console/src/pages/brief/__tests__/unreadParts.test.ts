@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import saved from './saved/widget-readings.json'
 import { readScope } from '../agentText'
 import '../widgetModules'
-import { CLASS_IDS, type Widget, scopeOf } from '../../../sdk/agents/index'
+import { CLASS_IDS, type Widget, scopeOf } from 'bifrost-sdk/agents'
 
 type Rows = { readings: { name: string; value: number | null; note?: string }[] }
 const { taken_at: NOW, reads } = saved as unknown as { taken_at: number; reads: Record<string, unknown> }
