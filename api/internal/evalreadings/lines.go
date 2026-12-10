@@ -61,7 +61,7 @@ func (s ledgerSource) domain(session string) string {
 
 func lineDef(source, rule string) Definition {
 	d := def(source, rule+"; domain = the seat roster's domain_id for the session, as the map last kept the roster, or of the seat a thread sat before the one sitting it now (the roster's successions); unknown when the session is in neither or its seat has no domain")
-	d.Version, d.Code = LineDefinitionVersion, "api/internal/evalreadings/lines.go"
+	d.Version, d.Code, d.bySeat = LineDefinitionVersion, "api/internal/evalreadings/lines.go", true
 	return d
 }
 

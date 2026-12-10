@@ -102,6 +102,9 @@ type Definition struct {
 	// Counts says what a law scan's number is: CountsStock (what main holds)
 	// or CountsFlow (hits on the commits of the window); empty elsewhere.
 	Counts string `json:"counts,omitempty"`
+	// bySeat: the reading puts sessions on seats by the roster and its
+	// successions (seathistory.go).
+	bySeat bool
 }
 
 // The values of Definition.Counts.
@@ -214,6 +217,10 @@ type Lookups struct {
 	Files       CommitFiles
 	PathOwner   PathOwner
 	SeatDomains SeatDomains
+	// SeatsRead says whether the roster's successions, which DomainOf,
+	// SeatDomains and Auditors go by, have been read since the process
+	// started; nil: they are.
+	SeatsRead func() bool
 	// LedgerWaits is the ledger's waits at an instant (ledger.Routes.
 	// StructureAt), for ledger_wait_cycles and ledger_waits_unowned.
 	LedgerWaits LedgerWaits
@@ -234,6 +241,9 @@ type Lookups struct {
 // Compute returns every reading of the window. db nil leaves the ledger
 // readings unmeasured; prom nil leaves the Prometheus readings unmeasured.
 func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Window) ([]Reading, error) {
+	// Asked before anything is computed: read later, part of the sessions
+	// would already be on no seat.
+	seatsRead := lk.SeatsRead == nil || lk.SeatsRead()
 	// The Prometheus readings do not wait for the ledger: both run at once.
 	var promOut []Reading
 	promDone := make(chan struct{})
@@ -280,6 +290,9 @@ func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Windo
 	<-promDone
 	out = append(out, promOut...)
 	out = append(out, unmeasured(w)...)
+	if !seatsRead {
+		out = withoutSeats(ctx, out)
+	}
 	return out, nil
 }
 

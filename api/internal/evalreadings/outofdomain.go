@@ -201,7 +201,7 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 	src := "agent commits as lineage reads them from Gitea (main and branches; Claude-Session trailer), each commit's changed paths (Gitea, through delivery), each path's owner (the map, GET /catalog/owner over config/domain-ownership.json) and the seat roster (domain and also_domains)"
 	mk := func(name, rule string) Definition {
 		d := def(src, rule)
-		d.Version, d.Code = OutOfDomainDefinitionVersion, "api/internal/evalreadings/outofdomain.go"
+		d.Version, d.Code, d.bySeat = OutOfDomainDefinitionVersion, "api/internal/evalreadings/outofdomain.go", true
 		return d
 	}
 	cross := "commits whose time is in the window; a path crosses when the map covers it and none of its owning domains is one of the author seat's domains (its own or also_domains); each (commit, touched domain) counts once"

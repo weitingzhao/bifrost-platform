@@ -74,7 +74,7 @@ func (s ledgerSource) auditConclusionReadings(w Window) []Reading {
 	const name = "audit_conclusions"
 	d := def("agentrt.artifact kind verify, body schema "+auditConclusionSchema+", stored by a thread that sits the audit's seat now or sat it before (the roster and its successions)",
 		"per subject (subject.kind, subject.id) of kind ledger_item, standard, law_standard or alert, the newest conclusion created in the window; a conclusion another one stored before the window's end supersedes (supersedes_artifact_id, or the body's supersedes) is not counted; counted by verdict, subject_kind and line (subject.id before its first /: a ledger line, or the law of a law_standard; alert for an alert); a writer is counted for every conclusion it stored, whenever in its tenure; the note lists the counted subjects")
-	d.Version, d.Code = AuditConclusionDefinitionVersion, "api/internal/evalreadings/auditconclusions.go"
+	d.Version, d.Code, d.bySeat = AuditConclusionDefinitionVersion, "api/internal/evalreadings/auditconclusions.go", true
 	unmeasured := func(note string) []Reading {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: note}, false)}
 	}

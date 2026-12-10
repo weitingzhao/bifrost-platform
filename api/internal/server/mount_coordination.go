@@ -58,10 +58,15 @@ func (s *Server) mountCoordination(r chi.Router) {
 	// A thread that sat a seat before the one sitting it now (the roster's
 	// successions) reads as that seat's: a line's earlier sessions are the
 	// line's, so a window before a seat changed hands keeps its domain.
-	pastSeat := func(session string, seat func(catalog.Seat) []string) []string {
+	// nil: the roster's history is not read yet (coord.SuccessionReader).
+	successors := func() coordassembly.CoordSuccessors {
 		doc := s.catalogScanner().Seats()
 		now, sitting := doc.SittingNow()
-		pred := s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting}).Predecessors
+		return s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting})
+	}
+	pastSeat := func(session string, seat func(catalog.Seat) []string) []string {
+		doc := s.catalogScanner().Seats()
+		pred := successors().Predecessors
 		for _, st := range doc.Seats {
 			if st.Domain == "" || st.Thread == "" || st.Via == "liaison" {
 				continue
@@ -116,6 +121,7 @@ func (s *Server) mountCoordination(r chi.Router) {
 	}, time.Now)
 	lookups := coordassembly.EvalLookups{Tasks: s.evalFailedTasks, UnitInstalls: evalUnitInstalls, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
 		Commits: agentCommits, Files: commitFiles, PathOwner: pathOwner, SeatDomains: seatDomains,
+		SeatsRead: func() bool { return successors() != nil },
 		D10: func() (string, error) {
 			if s.cfg == nil {
 				return "", errors.New("no platform config")
@@ -149,8 +155,7 @@ func (s *Server) mountCoordination(r chi.Router) {
 		// ones that sat it before (the roster's successions).
 		Auditors: func() []string {
 			doc := s.catalogScanner().Seats()
-			now, sitting := doc.SittingNow()
-			pred := s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting}).Predecessors
+			pred := successors().Predecessors
 			var out []string
 			for _, st := range doc.Seats {
 				if st.Thread == "" || st.Via == "liaison" || (st.Domain != "audit" && !slices.Contains(st.AlsoDomains, "audit")) {
