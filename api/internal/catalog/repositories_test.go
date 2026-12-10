@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -90,5 +91,45 @@ func TestATierOfMoreThanSixteenRepositoriesIsAProblem(t *testing.T) {
 	c = run()
 	if strings.Join(c.Problems, "|") != "tier payload: 17 repositories, more than 16" {
 		t.Errorf("problems %q", c.Problems)
+	}
+}
+
+// 2026-12-10, m_01M9GD5X: a new repository is created in one call that writes
+// its registry row and nothing in the platform's repository, so its claim is
+// read from that row. The controls: a written review wins, a retired row and
+// a repository with its own table claim nothing from the registry.
+func TestARepositoryWithNoTableIsClaimedByItsRegistryRow(t *testing.T) {
+	k := memKept{}
+	plain := Tree{Commit: "c", Files: []string{"README.md", "src/a.py"}, Read: func(string) ([]byte, bool, error) { return nil, false, nil }}
+	tabled := Tree{Commit: "c", Files: []string{"README.md", OwnershipPath}, Read: func(p string) ([]byte, bool, error) {
+		return []byte(`{"packages":{},"paths":{}}`), p == OwnershipPath, nil
+	}}
+	trees := map[string]Tree{"fresh": plain, "shop": plain, "reviewed": plain, "left": plain, "nodomain": plain, "tabled": tabled}
+	s := &Scanner{Kept: k, Source: func(_ context.Context, r string) (Tree, error) { return trees[r], nil }}
+	rows, _ := json.Marshal(keptRepoRows{Repo: "infra", Path: "k/repositories.yaml", Rows: []RepositoryRow{
+		{Name: "fresh", Tier: "shared", Domain: "ui"}, {Name: "shop", Tier: "payload", Domain: "payload"},
+		{Name: "reviewed", Domain: "payload"}, {Name: "left", Tier: RetiredTier, Domain: "ui"}, {Name: "nodomain"}, {Name: "tabled", Domain: "payload"},
+	}})
+	_ = s.kept().Write(keptRepoRegistry, rows)
+	_ = s.kept().Write(keptOthers, []byte(`{"reviewed":{".":{"verdict":"claim","domain":"delivery","reason":"r"}}}`))
+	for repo, want := range map[string]string{"fresh": "ui", "shop": "payload", "reviewed": "delivery", "left": "", "nodomain": "", "tabled": ""} {
+		p, err := s.ScanOnce(context.Background(), repo)
+		if err != nil || !p.Measured {
+			t.Fatalf("%s: %+v %v", repo, p, err)
+		}
+		if got := s.repoClaim(repo); got != want {
+			t.Errorf("%s: repoClaim %q, want %q", repo, got, want)
+		}
+		if p.Whole != (repo == "shop") {
+			t.Errorf("%s: whole %v", repo, p.Whole)
+		}
+		for _, e := range p.Entries {
+			if e.Path == "." && ((want != "") != (e.Review != nil) || (e.Review != nil && e.Review.Domain != want)) {
+				t.Errorf("%s: %s reviewed %+v, want %q", repo, e.Path, e.Review, want)
+			}
+		}
+		if repo == "fresh" && (p.Unreviewed != 0 || len(p.Entries) != 2) {
+			t.Errorf("fresh: every entry is claimed: %+v", p)
+		}
 	}
 }

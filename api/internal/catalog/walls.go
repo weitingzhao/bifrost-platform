@@ -1203,7 +1203,9 @@ func (s *Scanner) domainAt(repo, p string) string {
 	return s.repoClaim(repo)
 }
 
-// repoClaim is the domain the map's review claims a whole repository for.
+// repoClaim is the domain the map's review claims a whole repository for; with
+// no review, and no ownership table of the repository's own, the domain its
+// row of the repository registry names.
 func (s *Scanner) repoClaim(repo string) string {
 	claims := map[string]map[string]Review{}
 	if raw, err := s.kept().Read(keptOthers); err == nil && raw != nil {
@@ -1211,6 +1213,14 @@ func (s *Scanner) repoClaim(repo string) string {
 	}
 	if c, ok := claims[repo]["."]; ok && c.Verdict == VerdictClaim {
 		return c.Domain
+	} else if ok {
+		return ""
+	}
+	if o, err := s.lastOwners(repo); err != nil || o == nil || o.HasTable {
+		return ""
+	}
+	if r := s.registryClaim(repo); r != nil {
+		return r.Domain
 	}
 	return ""
 }

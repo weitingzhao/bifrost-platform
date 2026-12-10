@@ -312,6 +312,15 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 	p.ScannedAt = now
 	reviews := map[string]Review{}
 	if err == nil && p.Measured {
+		// A repository with no table of its own is claimed whole by its row of
+		// the repository registry; a written review of an entry wins.
+		if _, hasTable, terr := t.Read(OwnershipPath); terr == nil && !hasTable {
+			if r := s.registryClaim(repo); r != nil {
+				for _, e := range p.Entries {
+					reviews[e.Path] = *r
+				}
+			}
+		}
 		for path, r := range s.reviewsFromElsewhere(repo) {
 			reviews[path] = r
 		}
@@ -345,12 +354,15 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 	return p, s.kept().Write(keptName(repo), raw)
 }
 
-// tenantWhole: the map reviewed repo's whole-repository entry as a claim for
-// tenant, so it is kept whole: tenants' repositories and databases are not
+// tenantWhole: repo's whole-repository entry is claimed for tenant (by the
+// map's review, or with none by the repository registry), so it is kept whole: tenants' repositories and databases are not
 // looked into this round (ISSUE-71).
 func (s *Scanner) tenantWhole(repo string) bool {
-	r, ok := s.reviewsFromElsewhere(repo)["."]
-	return ok && r.Verdict == VerdictClaim && r.Domain == "payload"
+	if r, ok := s.reviewsFromElsewhere(repo)["."]; ok {
+		return r.Verdict == VerdictClaim && r.Domain == "payload"
+	}
+	r := s.registryClaim(repo)
+	return r != nil && r.Domain == "payload"
 }
 
 // reviewsFromElsewhere are repo's reviews written in another repository's

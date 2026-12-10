@@ -84,6 +84,25 @@ func (s *Scanner) keepRepoRegistry(repo string, t Tree) {
 	}
 }
 
+// registryClaim is the claim a repository's row of the kept registry makes
+// of the whole repository, nil for no row, a row with no domain or a retired
+// one. The caller applies it only to a repository with no ownership table of
+// its own, and only where no review is written (m_01M9GD5X).
+func (s *Scanner) registryClaim(repo string) *Review {
+	raw, err := s.kept().Read(keptRepoRegistry)
+	var k keptRepoRows
+	if err != nil || raw == nil || json.Unmarshal(raw, &k) != nil {
+		return nil
+	}
+	for _, r := range k.Rows {
+		if r.Name == repo && r.Domain != "" && r.Tier != RetiredTier {
+			return &Review{Verdict: VerdictClaim, Domain: r.Domain, By: "registry",
+				Reason: "the repository registry's row (" + k.Repo + ":" + k.Path + ")"}
+		}
+	}
+	return nil
+}
+
 // repositoryCheck compares the registry with the organization's listing:
 // listed but not registered, registered (and not retired) but not listed.
 // Problems are a row named twice, a row with no name, a domain the table
