@@ -54,9 +54,9 @@ export function useShowMore<T>(items: readonly T[], limit: number): {
   }
 }
 
-/** True on a phone-width viewport (under 640px), following resizes. */
-export function useNarrow(): boolean {
-  const query = '(max-width: 639px)'
+/** True on a narrow viewport (a phone's, under 640px, when no width is named), following resizes. */
+export function useNarrow(under = 640): boolean {
+  const query = `(max-width: ${under - 1}px)`
   const read = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
   const [narrow, setNarrow] = useState(read)
   useEffect(() => {
@@ -65,6 +65,6 @@ export function useNarrow(): boolean {
     const on = () => setNarrow(mq.matches)
     mq.addEventListener('change', on)
     return () => mq.removeEventListener('change', on)
-  }, [])
+  }, [query])
   return narrow
 }

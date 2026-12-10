@@ -28,11 +28,11 @@ export function useWay(alone: boolean): [Way, (w: Way) => void] {
   return [alone && lent ? 'widgets' : way, choose]
 }
 
-/** The three, one pressed. Each way draws its own, so the pressed one takes the focus back. */
+/** The three, one pressed. */
 export function WaySwitch({ way, choose }: { way: Way; choose: (w: Way) => void }) {
   return (
     <div className="lf-way" role="group" aria-label="How the page is seen" data-testid="lf-way">
-      {WAYS.map(w => <button key={w.id} type="button" data-way={w.id} aria-pressed={w.id === way} aria-label={w.name} title={w.title} onClick={() => { choose(w.id); requestAnimationFrame(() => document.querySelector<HTMLElement>('.lf-way [aria-pressed=true]')?.focus()) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={w.draws} /></svg><span>{w.name}</span></button>)}
+      {WAYS.map(w => <button key={w.id} type="button" data-way={w.id} aria-pressed={w.id === way} aria-label={w.name} title={w.title} onClick={() => choose(w.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={w.draws} /></svg><span>{w.name}</span></button>)}
     </div>
   )
 }

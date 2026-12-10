@@ -110,11 +110,11 @@ export function ScopePage({ scope }: { scope: Scope }) {
   const leave = () => { window.location.hash = scopeAddress(scope) }
   const stage = () => {
     if (text) return <pre className="brief-text" data-testid="brief-text">{view.reading ? 'reading the system…' : scopeText(all, scope, view, at)}</pre>
-    if (every && dom == null) return <DomainBoard rows={boardOf(all)} reading={view.reading} />
-    // A Summary's tiles are its widgets: only those picked out of them have to be told.
-    const picks = shown.length > 1 && !page.editing && (way === 'balanced' || (way === 'summary' && picked)) ? <PickRow key={`${kind}/${dom}/${every}`} scope={scope} widgets={shown} picked={picked ?? []} sum={every ? '' : sumSaid(numberOf(all, kind, dom))} /> : null
+    // A Summary's tiles are its widgets: only those picked out of them have to be told. Balanced keeps the line with nothing to pick, so that what is under it does not move.
+    const picks = shown.length > 1 && !page.editing && (way === 'balanced' || (way === 'summary' && picked)) ? <PickRow key={`${kind}/${dom}/${every}`} scope={scope} widgets={shown} picked={picked ?? []} lines={way === 'balanced' ? 1 : 2} sum={every ? '' : sumSaid(numberOf(all, kind, dom))} /> : way === 'balanced' ? <div className="lf-pickrow" /> : null
+    if (every && dom == null) return <>{picks}<DomainBoard rows={boardOf(all)} reading={view.reading} /></>
     if (every) return <>{picks}{classesShown(all, scope).map(k => <ClassSection key={`${k}/${dom}`} way={way} kind={k} dom={dom!} only={picked ? only : undefined} all={all} data={data} user={user} />)}</>
-    if (only && !picked && view.reading) return <p className="lf-wait">Reading the system.</p>
+    if (only && !picked && view.reading) return <>{picks}<p className="lf-wait">Reading the system.</p></>
     return <>{picks}<ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} lone={!!one} widgets={page.widgets} sizes={page.sizes} editing={page.editing} way={way} spot={page.spot}
       bar={page.proposal ? <ProposalBar proposal={page.proposal.read} name={page.proposal.name} onKeep={() => { page.proposal!.keep(); leave() }} onDismiss={leave} /> : null} /></>
   }

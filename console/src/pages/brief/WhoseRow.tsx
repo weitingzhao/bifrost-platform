@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { type Scope, scopeAddress, textAddress } from './scope'
 import { DOMAINS, onMap } from './scopeDomains'
@@ -66,15 +66,19 @@ export function WhoseList(of: Whose) {
   return <div className="lf-doms"><Choices {...of} /><NewSummary user={of.user} named /></div>
 }
 
+/** The chosen one is brought into the width of a row that scrolls sideways, the page itself not moved. */
+export function useInSight(row: RefObject<HTMLElement | null>, at: unknown): void {
+  useEffect(() => {
+    const r = row.current, x = r?.querySelector<HTMLElement>('[aria-current]')
+    if (r && x && (x.offsetLeft < r.scrollLeft || x.offsetLeft + x.offsetWidth > r.scrollLeft + r.clientWidth)) r.scrollLeft = x.offsetLeft - (r.clientWidth - x.offsetWidth) / 2
+  }, [row, at])
+}
+
 export function WhoseRow(of: Whose) {
   const { scope, page } = of
   const row = useRef<HTMLDivElement>(null)
   const at = page ?? (scope ? scope.dom ?? '' : null)
-  // The chosen one is brought into the row's width, the page itself not moved.
-  useEffect(() => {
-    const r = row.current, x = r?.querySelector<HTMLElement>('[aria-current]')
-    if (r && x && (x.offsetLeft < r.scrollLeft || x.offsetLeft + x.offsetWidth > r.scrollLeft + r.clientWidth)) r.scrollLeft = x.offsetLeft - (r.clientWidth - x.offsetWidth) / 2
-  }, [at])
+  useInSight(row, at)
   return (
     <nav className="lf-whose" aria-label="Whose" data-testid="lf-whose">
       <div className="lf-whose-in" ref={row}>

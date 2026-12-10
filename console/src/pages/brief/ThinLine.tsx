@@ -10,7 +10,7 @@ export type LinePart = { id: string; /** What it is, for who does not see it. */
 /** Before the first opens, so that crossing the line opens none; and after the mouse has left, so that a slip does not close one. */
 const OPENS = 90, CLOSES = 220
 
-export function ThinLine({ parts, children }: { parts: readonly LinePart[]; children?: ReactNode }) {
+export function ThinLine({ parts }: { parts: readonly LinePart[] }) {
   const [open, setOpen] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null), timer = useRef(0), into = useRef(false)
   const set = (to: string | null) => { window.clearTimeout(timer.current); setOpen(to) }
@@ -50,7 +50,6 @@ export function ThinLine({ parts, children }: { parts: readonly LinePart[]; chil
           {open === p.id ? <div className="lf-drop" onKeyDown={menuKey} onClick={e => { if ((e.target as Element).closest('a:not([data-stay])')) set(null) }}><div>{p.menu}</div></div> : null}
         </div>
       ))}
-      {children}
     </div>
   )
 }

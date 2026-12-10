@@ -76,6 +76,23 @@ function Where({ trail }: { trail: Trail }) {
   )
 }
 
+/** How far the page is scrolled before what passes under its head is all behind glass. */
+const GLASS = 56
+/** One sheet behind the bar and the row under it, come up as the page is scrolled. Where the bar scrolls away with the
+ *  page (a phone) it waits until the row stands at the top. */
+function Glass() {
+  const sheet = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const on = () => {
+      const g = sheet.current, bar = g?.nextElementSibling
+      if (g && bar) g.style.opacity = String(Math.min(1, Math.max(0, (window.scrollY - (getComputedStyle(bar).position === 'fixed' ? 0 : bar.clientHeight)) / GLASS)))
+    }
+    on(); window.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on)
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on) }
+  }, [])
+  return <div className="tb-glass" ref={sheet} aria-hidden="true" />
+}
+
 const off = (what: string) => `${what}: this page is no arrangement of widgets`
 export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page', pageHref, textHref }: {
   of: BriefHeadOf
@@ -110,6 +127,7 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
   const face = (on: 'page' | 'text', word: string, href: string | null | undefined, why: string) => as === on ? <span aria-current="page">{word}</span> : href ? <a href={href}>{word}</a> : <span aria-disabled="true" title={why}>{word}</span>
   return (
     <>
+      <Glass />
       <div className="tb" ref={bar} data-testid="top-bar">
         <div className="tb-in">
           <div className="tb-left"><Where trail={trail} /><Who of={of} line={line} /></div>

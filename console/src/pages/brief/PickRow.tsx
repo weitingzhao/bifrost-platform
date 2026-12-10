@@ -7,51 +7,59 @@ import { type Widget, inRed } from './widgets/widget'
 /** What a widget puts into its class's number: so many, or so many of so many; nothing for one that counts none. */
 const partOf = (w: Widget): string => { const t = totalOf(w.kind, [w]), c = countOf(w); return w.kind === 'health' ? (t ? textOf(t) : w.met === null ? '–' : '') : !c ? '' : c.of == null ? String(c.n) : `${c.n}/${c.of}` }
 
-const LINES = 2, GAP = 6
-/** How many of the row's things stand in its two lines, with room kept for the one that says how many more; all of them
- *  when they do. Those that do not stay measurable and unseen. */
-function useFit(row: RefObject<HTMLElement | null>, key: string): number {
-  const [fit, setFit] = useState(Infinity)
+/** How many lines things of these widths take in a row this wide. */
+const linesOf = (ws: readonly number[], room: number, gap: number) => ws.reduce<[number, number]>(([n, at], w) => (at + w > room && at ? [n + 1, w + gap] : [n, at + w + gap]), [1, 0])[0]
+
+/** Which of the row's things stand in its lines, with room kept for the one that says how many more: null, all of
+ *  them, when they do; else the first, then the picked, then the rest in order. */
+export function standing(ws: readonly number[], on: readonly boolean[], more: number, room: number, gap: number, lines: number): number[] | null {
+  if (linesOf(ws, room, gap) <= lines) return null
+  const all = ws.map((_, i) => i), first = [...all.filter(i => !i || on[i]), ...all.filter(i => i && !on[i])]
+  for (let n = first.length - 1; n > 1; n--) {
+    const stand = first.slice(0, n).sort((a, b) => a - b)
+    if (linesOf([...stand.map(i => ws[i]!), more], room, gap) <= lines) return stand
+  }
+  return [0]
+}
+
+/** Those that do not stay measurable and unseen. */
+function useFit(row: RefObject<HTMLElement | null>, key: string, lines: number): number[] | null {
+  const [fit, setFit] = useState<number[] | null>(null)
   useLayoutEffect(() => {
     const r = row.current
     if (!r) return
     const measure = () => {
-      const all = [...r.querySelectorAll<HTMLElement>('[data-pick]')].map(x => x.offsetWidth), room = r.clientWidth
+      const all = [...r.querySelectorAll<HTMLElement>('[data-pick]')], room = r.clientWidth
       if (!room) return
-      const lines = (ws: readonly number[]) => ws.reduce<[number, number]>(([n, at], w) => (at + w > room && at ? [n + 1, w + GAP] : [n, at + w + GAP]), [1, 0])[0]
-      const more = r.querySelector<HTMLElement>('[data-more]')?.offsetWidth ?? 80
-      let n = all.length
-      if (lines(all) > LINES) while (n > 1 && lines([...all.slice(0, n), more]) > LINES) n--
-      setFit(n)
+      const next = standing(all.map(x => x.offsetWidth), all.map(x => x.hasAttribute('aria-current')), Math.max(r.querySelector<HTMLElement>('[data-more]')?.offsetWidth ?? 0, 80), room, parseFloat(getComputedStyle(r).columnGap) || 0, lines)
+      setFit(was => (was?.join() === next?.join() ? was : next))
     }
     measure()
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     ro?.observe(r)
     return () => ro?.disconnect()
-  }, [row, key])
+  }, [row, key, lines])
   return fit
 }
 
-/** The third row: which widgets. With all of them shown, one picked is shown alone; another is added, one picked already
- *  is taken back, and with none left all are shown. Each says what it puts into the number above, which is of those
- *  picked; how the page is kept is not touched. Two lines of it stand, and the rest open from the last. */
-export function PickRow({ scope, widgets, picked, sum }: { scope: Scope; widgets: readonly Widget[]; picked: readonly Widget[]; /** What all of them come to. */ sum: string }) {
+/** Which widgets. With all of them shown, one picked is shown alone; another is added, one picked already is taken back,
+ *  and with none left all are shown. Each says what it puts into the number above, which is of those picked; how the page
+ *  is kept is not touched. So many lines of it stand, and the rest open from the last. */
+export function PickRow({ scope, widgets, picked, sum, lines }: { scope: Scope; widgets: readonly Widget[]; picked: readonly Widget[]; /** What all of them come to. */ sum: string; lines: number }) {
   const row = useRef<HTMLElement>(null)
   const [open, setOpen] = useState(false)
   const on = picked.map(w => w.id)
-  const fit = useFit(row, widgets.map(w => w.name + partOf(w)).join('|') + sum)
-  const rest = Math.max(0, widgets.length + 1 - fit)
-  // One that is picked is always in sight.
-  const all = open || widgets.some((w, i) => i + 1 >= fit && on.includes(w.id))
+  const fit = useFit(row, widgets.map(w => w.name + partOf(w) + (on.includes(w.id) ? '*' : '')).join('|') + sum, lines)
+  const rest = fit ? widgets.length + 1 - fit.length : 0
   const href = (only: string[]) => scopeAddress({ ...scope, only: only.length === widgets.length ? [] : only })
   return (
-    <div className="lf-pickrow"><span>Widgets</span><nav className="lf-picks" ref={row} aria-label="Widgets shown" data-testid="lf-picks" data-picked={on.join() || undefined}>
+    <div className="lf-pickrow"><nav className="lf-picks" ref={row} aria-label="Widgets shown" data-testid="lf-picks" data-picked={on.join() || undefined} {...(open || lines > 1 ? { 'data-wraps': '' } : {})}>
       <a className="lf-pick" data-pick="all" href={href([])} {...(on.length ? {} : { 'aria-current': 'true' as const })}>All{sum ? <b>{sum}</b> : null}</a>
       {widgets.map((w, i) => {
         const is = on.includes(w.id), tone = inRed(w) ? 'bad' : totalOf(w.kind, [w])?.tone ?? w.tone, part = partOf(w)
-        return <a key={w.id} className="lf-pick" data-pick={w.id} {...(!all && i + 1 >= fit ? { 'data-rest': '' } : {})} href={href(is ? on.filter(x => x !== w.id) : [...on, w.id])} title={is ? `Show the page without ${w.name}` : on.length ? `Show ${w.name} too` : `Show ${w.name} alone`} {...(is ? { 'aria-current': 'true' as const } : {})}>{w.name}{part ? <b {...(tone ? { 'data-tone': tone } : {})}>{part}</b> : w.dark ? <small>not read</small> : null}</a>
+        return <a key={w.id} className="lf-pick" data-pick={w.id} {...(!open && fit && !fit.includes(i + 1) ? { 'data-rest': '' } : {})} href={href(is ? on.filter(x => x !== w.id) : [...on, w.id])} title={is ? `Show the page without ${w.name}` : on.length ? `Show ${w.name} too` : `Show ${w.name} alone`} {...(is ? { 'aria-current': 'true' as const } : {})}>{w.name}{part ? <b {...(tone ? { 'data-tone': tone } : {})}>{part}</b> : w.dark ? <small>not read</small> : null}</a>
       })}
-      <button type="button" className="lf-pick" data-more="" {...(rest ? {} : { 'data-rest': '' })} aria-expanded={all} onClick={() => setOpen(!all)} disabled={all && !open}>{all ? 'Fewer' : `${rest} more`}</button>
+      <button type="button" className="lf-pick" data-more="" {...(rest ? {} : { 'data-rest': '' })} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Fewer' : `${rest} more`}</button>
     </nav></div>
   )
 }

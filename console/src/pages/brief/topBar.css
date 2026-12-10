@@ -1,7 +1,14 @@
 /* The bar over every #brief page (TopBar): fixed, so no page's width or scrollbar moves what is in it. */
 html:has(.tb) { scrollbar-gutter: stable; }
-.tb { --tb-ln: color-mix(in srgb, var(--foreground) 14%, transparent); --tb-sub: color-mix(in srgb, var(--foreground) 68%, transparent); --tb-dim: color-mix(in srgb, var(--foreground) 50%, transparent); position: fixed; inset: 0 0 auto; z-index: 20; height: 48px; background: color-mix(in srgb, var(--background) 94%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--tb-ln); color: var(--tb-sub); font-variant-numeric: tabular-nums; }
+.tb { --tb-ln: color-mix(in srgb, var(--foreground) 14%, transparent); --tb-sub: color-mix(in srgb, var(--foreground) 68%, transparent); --tb-dim: color-mix(in srgb, var(--foreground) 50%, transparent); position: fixed; inset: 0 0 auto; z-index: 20; height: 48px; color: var(--tb-sub); font-variant-numeric: tabular-nums; }
 .tb-room { height: 48px; }
+/* One ground under the bar and the lobby's row: neither is painted, the page's light falls on both from the middle of the top, a hairline parts them, and once the page is scrolled one sheet of glass stands behind both (Glass, TopBar.tsx). */
+.tb::after { content: ''; position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 13%, transparent) 14% 86%, transparent); pointer-events: none; }
+.tb-glass { position: fixed; inset: 0 0 auto; z-index: 14; height: 48px; opacity: 0; background: color-mix(in srgb, var(--background) 74%, transparent); backdrop-filter: blur(20px) saturate(1.3); border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); pointer-events: none; }
+body:has(.lf-row) .tb-glass { height: 100px; }
+html[data-ops-theme] body:has(.tb):not(:has([data-live-pane])) { --tb-light: rgb(52 104 184 / .26); --tb-glow: rgb(133 96 232 / .1); background-image: radial-gradient(75% 460px at 50% -60px, var(--tb-light), transparent 75%), radial-gradient(704px 576px at 18% 106%, var(--tb-glow), transparent 70%); }
+html[data-ops-theme='light'] body:has(.tb):not(:has([data-live-pane])) { --tb-light: rgb(70 150 255 / .18); --tb-glow: rgb(150 115 240 / .1); }
+html[data-ops-style='grayscale'] body:has(.tb):not(:has([data-live-pane])) { --tb-light: rgb(148 158 180 / .14); --tb-glow: transparent; }
 .tb-in { display: flex; align-items: center; justify-content: space-between; gap: 20px; max-width: 1440px; height: 48px; margin: 0 auto; padding: 0 16px; }
 .tb u { text-decoration: none; } .tb a { color: inherit; text-decoration: none; }
 .tb-left { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 0 1 auto; } .tb-who { flex: 0 1 auto; min-width: 0; } .tb-where { flex: 0 1 auto; min-width: 68px; }
@@ -33,10 +40,11 @@ html:has(.tb) { scrollbar-gutter: stable; }
 @media (max-width: 1180px) { .tb-left > .tb-who { display: none; } .tb .sum-wide { display: none; } .tb-under[data-under="1180"] { display: block; } .tb-over { display: none !important; } }
 /* The name of what is open takes the room first. */
 @media (max-width: 1380px) { .tb:has(h1:not(.sr-only)) .tb-left > .tb-who, .tb:has(h1:not(.sr-only)) .tb-over { display: none !important; } .tb:has(h1:not(.sr-only)) .tb-under[data-under="1180"] { display: block; } }
-@media (max-width: 760px) { .tb { position: absolute; } .tb-clock { display: none; } .tb-under[data-under="760"] { display: block; } .tb-right { gap: 6px; } }
+@media (max-width: 760px) { .tb { position: absolute; } .tb-glass { display: none; } body:has(.lf-row) .tb-glass { display: block; height: 52px; } .tb-clock { display: none; } .tb-under[data-under="760"] { display: block; } .tb-right { gap: 6px; } }
 @media (max-width: 600px) { .tb-under[data-under="600"], .sum-item.tb-under[data-under="600"] { display: block; } .tb .tb-console, .tb-account { display: none; } .tb .sum-find:not([data-open]) { position: absolute; width: 1px; padding: 0; overflow: hidden; opacity: 0; pointer-events: none; } .tb .sum-find[data-open] { top: 6px; } .tb .sum-more { position: static; } .tb .sum-menu, .tb-tools > * > .tb-pop > .tb-card, .tb .tb-pop.tb-under > .tb-card { position: absolute; top: 44px; left: 16px; right: 16px; width: auto; max-width: none; } .tb .tb-pop.tb-under { position: static; } }
 /* Signed out, the way in is in the bar at any width. */
 @media (max-width: 600px) { .tb:has(.tb-account [aria-label="Sign in"]) .tb-account { display: flex; min-width: 0; } .tb:has(.tb-account [aria-label="Sign in"]) .tr-top, .tb:has(.tb-account [aria-label="Sign in"]) .tb-under-account { display: none; } }
 @media (max-width: 420px) { .tb-account { min-width: 0; } .tb-account .badge-ui { display: none; } }
 /* On a phone the house alone leads home from a widget, and its name has the room Trust leaves, whether Trust is read yet or not. */
 @media (max-width: 600px) { .tb:has(h1:not(.sr-only)) .tb-home { gap: 0; font-size: 0; } .tb:has(h1:not(.sr-only)) .tb-left { max-width: calc(100vw - 306px); } .tb:has(h1:not(.sr-only)) .tb-where { min-width: 0; } }
+@media (max-width: 600px) { body:has(.lf-row) .tb-glass { height: 46px; } }

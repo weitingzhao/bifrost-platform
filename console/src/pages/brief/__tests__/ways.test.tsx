@@ -1,8 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standing } from '../PickRow'
+import { ScopeFrame } from '../ScopeFrame'
 import { ThinLine } from '../ThinLine'
+import { TopBar } from '../TopBar'
 import { WAY_KEY, WaySwitch, useWay } from '../ways'
-import { redFirst, type Widget } from '../widgets/widget'
+import { pageOf, widgetsOf } from '../scopeWidgets'
+import { type ScopeData, redFirst, type Widget } from '../widgets/widget'
 
 /*
  * m_01M9FBHBT6 (2026-12-10): the lobby seen three ways, one kept by the person, and the thin line's menus.
@@ -82,4 +86,42 @@ it('what is in the red stands first, then what is short, each in the order kept'
   const w = (id: string, x: Partial<Widget> = {}) => [id, { id, ...x } as Widget] as const
   const all = new Map([w('a'), w('b', { tone: 'warn' }), w('c', { fault: 'failing' }), w('d'), w('e', { tone: 'bad' })])
   expect(redFirst(['a', 'b', 'g', 'c', 'd', 'e'], id => (id === 'g' ? ['d', 'c'] : [id]).map(x => all.get(x)))).toEqual(['g', 'c', 'e', 'b', 'a', 'd'])
+})
+
+/* m_01M9GC4324 (2026-12-10): the switch moved when it was pressed, and so did all that stood under it. */
+describe('the first row', () => {
+  const d: ScopeData = { now: 0, cards: new Map(), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() }
+  const all = widgetsOf(d, []), user = { pages: {}, save: () => undefined } as never
+  const draw = (w: 'summary' | 'balanced' | 'widgets', dom: string | null = null) => {
+    const scope = { kind: 'now' as const, dom }
+    return <ScopeFrame scope={scope} all={all} view={pageOf(all, scope, d)} user={user} text={false} way={w} choose={() => undefined}><p>widgets</p></ScopeFrame>
+  }
+  it('is the first thing in all three, with the switch at its end, and the switch pressed is the same one after', () => {
+    const { container, rerender } = render(draw('summary')), pressed = screen.getByRole('button', { name: 'Balanced' })
+    for (const w of ['balanced', 'widgets', 'summary'] as const) for (const dom of [null, 'ci']) {
+      rerender(draw(w, dom))
+      const row = container.querySelector('.lf')!.firstElementChild!
+      expect([row.className, row.lastElementChild!.className], w).toEqual(['lf-row', 'lf-way'])
+      expect(screen.getByRole('button', { name: 'Balanced' })).toBe(pressed)
+      expect(container.textContent).toContain('widgets')
+    }
+  })
+  it('Balanced says what its number counts', () => {
+    render(draw('balanced')); expect(screen.getByTestId('lf-verdict').querySelector('em')!.textContent).toBe('nothing yet')
+  })
+  it('the glass behind it comes up as the page is scrolled', () => {
+    const { container } = render(<TopBar of={{ seat: null } as never} trail={{}} />), glass = container.querySelector<HTMLElement>('.tb-glass')!
+    const at = (y: number) => { Object.defineProperty(window, 'scrollY', { value: y, configurable: true }); fireEvent.scroll(window); return Number(glass.style.opacity) }
+    expect([at(0), at(28), at(400)]).toEqual([0, 0.5, 1])
+    at(0)
+  })
+})
+
+it('the chips that stand are the first, then the picked, then as many as there is room for, in their order', () => {
+  const on = (...ids: number[]) => Array.from({ length: 8 }, (_, i) => ids.includes(i)), ws = Array<number>(8).fill(100)
+  expect(standing(ws, on(), 80, 1000, 2, 1)).toBeNull()
+  expect(standing(ws, on(), 80, 500, 2, 1)).toEqual([0, 1, 2, 3])
+  expect(standing(ws, on(7), 80, 500, 2, 1)).toEqual([0, 1, 2, 7])
+  expect(standing(ws, on(), 80, 300, 2, 2)).toEqual([0, 1, 2, 3])
+  expect(standing(ws, on(), 80, 120, 2, 1)).toEqual([0])
 })
