@@ -64,12 +64,19 @@ export function sessionsOf(threads: readonly BackgroundThread[], map: AliveMap, 
   const own = line ? seen.get(line)?.thread : undefined
   const openedByLine = (m: AliveMember) => m.invited_by != null && (m.invited_by === line || (own != null && bare(m.invited_by) === bare(own)))
   const byKey = new Map(threads.map(t => [`${t.vendor} ${t.thread}`, t]))
-  return all.filter(m => !line || m.seat === line || openedByLine(m)).flatMap((m): BackgroundSession[] => {
+  // One session may sit several seats: it is one row, named by every seat of these it sits, and its jobs count once.
+  const bySession = new Map<string, BackgroundSession>()
+  for (const m of all.filter(x => !line || x.seat === line || openedByLine(x))) {
     const s = m.sessions?.[0]
-    if (!s) return []
-    const name = m.thread_title || m.display_name || m.seat
-    return [{ name: m.seat === line || !bare(m.seat).startsWith('local_') ? m.seat : name, of: m.invited_by ?? null, background: byKey.get(`${s.vendor} ${s.thread}`)?.background ?? null }]
-  }).sort((a, b) => jobsIn(b) - jobsIn(a))
+    if (!s) continue
+    const key = `${s.vendor} ${s.thread}`
+    const title = m.thread_title || m.display_name || m.seat
+    const name = m.seat === line || !bare(m.seat).startsWith('local_') ? m.seat : title
+    const seen = bySession.get(key)
+    if (seen) seen.name = `${seen.name}, ${name}`
+    else bySession.set(key, { name, of: m.invited_by ?? null, background: byKey.get(key)?.background ?? null })
+  }
+  return [...bySession.values()].sort((a, b) => jobsIn(b) - jobsIn(a))
 }
 
 const jobsIn = (s: BackgroundSession) => (s.background ? s.background.tasks.length + (s.background.more ?? 0) : 0)

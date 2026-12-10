@@ -54,6 +54,18 @@ describe('line-background', () => {
     expect(b.notes).toEqual(['2 of 3 sessions never reported: what they run is not known.'])
   })
 
+  // 2026-12-10, the hourly widget check (m_01M9FB3Q7KQGQ0Q663GNVC9E5X): 52 jobs where there were 50.
+  it('a session that sits several seats is one row per job, named by them all, and its jobs count once', () => {
+    const seats = { domains: [{ domain: 'x', members: ['a-seat', 'b-seat'].map(seat => ({ seat, thread: 'thread:local_z', kind: 'owner', sessions: [{ vendor: 'claude', thread: 's-z' }] })) }] }
+    const threads = [row('s-z', jobs([{ id: 'b1', description: 'doorbell', started_at: at(3) }]))]
+    const b = lineBackgroundBlock('line-background', parseBriefHash('#brief?b=line-background'), {
+      [`src:${LINE_BACKGROUND_SOURCE.name}`]: { ok: true, data: backgroundThreadsOf({ threads }) },
+      [`src:${LINE_BACKGROUND_SEATS.name}`]: { ok: true, data: aliveMapOf(seats) },
+    } as unknown as BriefSources, now)
+    expect(texts(b)).toEqual([['a-seat, b-seat', 'doorbell', '3m', '5m ago']])
+    expect(b.card).toMatchObject({ main: { value: '1', unit: 'job' }, say: 'in 1 session · longest 3m: doorbell' })
+  })
+
   it('a failed read says why, and an answer it does not know is refused', () => {
     expect(build(null).card).toMatchObject({ state: 'unmeasured', say: 'read failed: background jobs: HTTP 502' })
     expect(() => backgroundThreadsOf({ nope: 1 })).toThrow(/no list in it/)
