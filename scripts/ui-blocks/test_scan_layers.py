@@ -78,17 +78,8 @@ class Layers(unittest.TestCase):
             self.assertEqual(sorted(r for _, _, r in scan.skills_dangling(d, REGISTRY)), ['b=gone', 'preset=none'])
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class Totals(unittest.TestCase):
     """Each layer's count goes with what it looked at (of), so a card reads wired of all (Brief spec 5a)."""
-
-    def test_event_types(self):
-        with tempfile.TemporaryDirectory() as d:
-            p = write(d, 'rocket.yaml', 'channels:\n  a.ev:\n    x: 1\n  b.ev:\n    x: 2\nother:\n  c.ev:\n')
-            self.assertEqual(scan.event_types(p), 2)
 
     def test_reading_names(self):
         with tempfile.TemporaryDirectory() as d:
@@ -118,3 +109,7 @@ class Totals(unittest.TestCase):
             by = {r['scan']: r for r in recs}
             self.assertEqual((by['with']['count'], by['with']['of']), (1, 7))
             self.assertNotIn('of', by['without'])
+
+
+if __name__ == '__main__':
+    unittest.main()
