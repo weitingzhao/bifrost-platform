@@ -400,6 +400,8 @@ export type MarketStatusResponse = {
   db?: string
   polygon_configured?: boolean
   freshness_summary?: MarketStatusFreshnessItem[]
+  /** The trading session the feeds should hold now. */
+  session?: string | null
   error?: string
 }
 

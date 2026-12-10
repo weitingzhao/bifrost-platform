@@ -9,7 +9,6 @@ import { fetchDataFreshness } from '@/api/cluster'
 import { useLiveInterval } from '@/domains/foundation/bus/liveRefresh'
 import { fetchClusterPostgresBackupStatus } from '@/domains/foundation/backup/api'
 import { fetchDeliveryPipelines, fetchPipelineRuns, fetchReleaseWindow } from '@/api/delivery'
-import { fetchCoverageDimensions } from '@/api/marketDataDimensions'
 import { fetchMarketStatus, isProxyError } from '@/api/marketDataPlugin'
 import { fetchReleaseRecords } from '@/api/releases'
 import { actionCatalogQuery, actionDomainsOf } from '@/api/actions'
@@ -61,8 +60,6 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   const backupQ = useQuery({ queryKey: ['cluster', 'postgres', 'backup-status'], queryFn: fetchClusterPostgresBackupStatus, enabled: blocks.system, refetchInterval: 60_000, retry: false })
   const copiesQ = useQuery({ queryKey: ['cluster', 'data-freshness'], queryFn: fetchDataFreshness, enabled: blocks.system, refetchInterval: 60_000, retry: false })
   const researchQ = useQuery({ queryKey: ['research-engine-orchestration'], queryFn: fetchOrchestrationStatus, enabled: tiles, refetchInterval: 60_000, retry: 1 })
-  // The session moves while the page stays open on a phone; read it again every minute (review 221 B6).
-  const dimsQ = useQuery({ queryKey: ['market-data', 'coverage', 'dimensions'], queryFn: fetchCoverageDimensions, enabled: tiles, staleTime: 60_000, refetchInterval: 60_000 })
   const marketQ = useQuery({ queryKey: ['market-data', 'vitals', 'analytics'], queryFn: fetchMarketStatus, enabled: tiles, refetchInterval: 60_000, retry: 1 })
   const plugins = usePlugins(tiles)
 
@@ -99,8 +96,9 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   const marketData = current(marketQ)
   const marketItems = marketData != null && !isProxyError(marketData) && marketData.ok !== false ? marketData.freshness_summary ?? [] : undefined
   const marketError = marketQ.isError ? errorText(marketQ.error) : marketData != null && (isProxyError(marketData) || marketData.ok === false) ? 'market-data plugin did not answer' : null
-  const dims = current(dimsQ)
-  const session: string | null | undefined = dimsQ.isError ? null : dims != null ? (dims.session ?? null) : undefined
+  // The session comes with the feeds' rows: /coverage/dimensions serves a computed report hours old, which kept the tile
+  // on the day before all evening (12-09, TD-590).
+  const session: string | null | undefined = marketItems != null && marketData != null && !isProxyError(marketData) ? (marketData.session ?? null) : undefined
   const researchData = current(researchQ)
   const research = researchData != null && !isResearchProxyError(researchData) ? researchData.data : undefined
   const researchError = researchQ.isError ? errorText(researchQ.error) : researchData != null && isResearchProxyError(researchData) ? researchData.error : null

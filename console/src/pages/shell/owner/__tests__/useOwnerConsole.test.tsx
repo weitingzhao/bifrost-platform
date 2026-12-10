@@ -23,8 +23,7 @@ vi.mock('@/api/releases', () => ({ fetchReleaseRecords: api.records }))
 vi.mock('@/api/client', async importOriginal => ({ ...(await importOriginal<object>()), operatorToken: () => 'token' }))
 vi.mock('@/api/agentRuntimeGoals', () => ({ fetchRuntimeGoal: api.goal }))
 vi.mock('@/api/researchEngine', async importOriginal => ({ ...(await importOriginal<object>()), fetchOrchestrationStatus: vi.fn(async () => ({ ok: true, data: { verdict: 'healthy', job_name: 'x', overdue: false, detail: '' } })) }))
-vi.mock('@/api/marketDataDimensions', () => ({ fetchCoverageDimensions: vi.fn(async () => ({ session: '2026-10-16' })) }))
-vi.mock('@/api/marketDataPlugin', async importOriginal => ({ ...(await importOriginal<object>()), fetchMarketStatus: vi.fn(async () => ({ ok: true, freshness_summary: [] })) }))
+vi.mock('@/api/marketDataPlugin', async importOriginal => ({ ...(await importOriginal<object>()), fetchMarketStatus: vi.fn(async () => ({ ok: true, session: '2026-10-16', freshness_summary: [{ dimension: 'stock_daily', last_run_at: '2026-10-16T21:05:00Z', due_at: null, late: false }] })) }))
 vi.mock('@/api/plugins', () => ({ usePlugins: (enabled = true) => {
   api.probeEnabled.push(enabled)
   return { list: [{ id: 'ib-gateway', name: 'IB Gateway', repo: 'r', status_path: '/s', ...api.plugin }], error: null, refetch: () => {} }
@@ -153,9 +152,11 @@ describe('useOwnerConsole', () => {
     await waitFor(() => expect(result.current.tiles[1]).toMatchObject({ name: 'Plugins', state: 'Unknown' }))
   })
 
-
-
-
+  // 2026-12-09 (TD-590): the tile took its session from a cached report and stayed on the day before all evening.
+  it('counts the feeds for the session their own read names', async () => {
+    const { result } = run({ system: false, work: false, chief: false, services: true })
+    await waitFor(() => expect(result.current.tiles[0]).toMatchObject({ name: 'Market data', figure: '1/1 for session', detail: 'feeds that ran for session 2026-10-16' }))
+  })
 
   it('with a node on standby, the cluster\'s evidence moves its alerts to noise; without it they stay', async () => {
     api.alerts.mockResolvedValue({ alerts: alertsFixture.alerts })
