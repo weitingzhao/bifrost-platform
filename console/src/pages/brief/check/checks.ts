@@ -22,7 +22,7 @@ export function reportOf(body: unknown): CheckReport {
   if (!Array.isArray(b.widgets)) throw new Error('widget checks: unexpected answer')
   return { checked_at: b.checked_at ?? '', widgets: b.widgets.filter(w => typeof w?.id === 'string'), ...(Array.isArray(b.days) ? { days: b.days } : {}) }
 }
-export const CHECKS_READ: ReadDef<CheckReport> = { label: 'widget checks', path: CHECKS_PATH, parse: reportOf }
+export const CHECKS_READ: ReadDef<CheckReport> = { label: 'widget checks', engine: { group: 'agents', name: 'brief-checks', params: {} }, parse: reportOf }
 
 /** The answers of a report that still hold. */
 export function agreementsOf(r: CheckReport | undefined, now: number): ReadonlyMap<string, Agreement> {

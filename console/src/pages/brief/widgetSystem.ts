@@ -33,7 +33,8 @@ export function widgetSystem(get: PlatformGet, post: (path: string, body: unknow
     runs: 'on this platform, for everyone', repository: 'bifrost-platform (the engine is console/src/sdk, the widgets in code console/src/pages/brief)',
     host: HOST_OF, readings: async () => readingsIn(await readout()), ask: async id => answerIn(id, await readout()), data: async () => bare(now()),
     keep: {
-      all: async () => { const r = await readFromPlatform(CHANGES_READ, get); if (!r.ok) throw new Error(r.reason); return r.data },
+      // Of the platform itself: the engine gives an answer again for five seconds, and a change that was just made has to be in this one.
+      all: async () => { const r = await readFromPlatform({ ...CHANGES_READ, engine: undefined, path: CHANGES_PATH }, get); if (!r.ok) throw new Error(r.reason); return r.data },
       // The platform writes who and when.
       add: async ({ n, words, did, id, before, after, checks, of }: Change) => { await post(CHANGES_PATH, { n, words, did, id, before, after, checks, ...(of ? { of } : {}) }) },
     },

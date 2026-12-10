@@ -134,6 +134,8 @@
   "agents:tasks": "/api/v1/agentrt/tasks",
   "agents:brief-sizes": "/api/v1/agentrt/brief/sizes",
   "agents:brief-pages": "/api/v1/agentrt/brief/pages",
+  "agents:brief-widgets": "/api/v1/agentrt/brief/widgets",
+  "agents:brief-checks": "/api/v1/agentrt/brief/checks",
   "agents:team-idle": "/api/v1/agentrt/team-idle",
   "agents:letters-asks": "/api/v1/agentrt/letters/asks",
   "agents:ledger-lines": "/api/v1/agentrt/ledger/lines",

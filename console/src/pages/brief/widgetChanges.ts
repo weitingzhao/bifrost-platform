@@ -14,7 +14,7 @@ import { answerIn } from './systemReadings'
 
 export const CHANGES_PATH = '/api/v1/agentrt/brief/widgets'
 export const CHANGES_READ: ReadDef<Change[]> = {
-  label: 'widget changes', path: CHANGES_PATH,
+  label: 'widget changes', engine: { group: 'agents', name: 'brief-widgets', params: {} },
   parse: body => { const c = (body as { changes?: Change[] } | null)?.changes; if (!Array.isArray(c)) throw new Error('widget changes: unexpected answer'); return c },
 }
 
