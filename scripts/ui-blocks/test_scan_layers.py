@@ -34,6 +34,16 @@ class Layers(unittest.TestCase):
             p = write(d, 'rocket.yaml', 'channels:\n  seen.ev:\n    x-bifrost:\n      ref: "/api/v1/things/{id}"\n'
                                          '      domain: x\n  lost.ev:\n    x-bifrost:\n      ref: "/api/v1/other"\n      domain: y\n')
             self.assertEqual([r for _, _, r in scan.events_unseen(p, REGISTRY)], ['y: lost.ev'])
+            self.assertEqual(scan.events_to_see(p, REGISTRY), 2)
+            # A block that reads the whole list shows what one of it did.
+            whole = {'blocks': [{'id': 'a', 'reads': ['/api/v1/things?status=open']}]}
+            self.assertEqual([r for _, _, r in scan.events_unseen(p, whole)], ['y: lost.ev'])
+            # Registered as needing none, with why: neither a gap nor in the whole.
+            none = {**REGISTRY, 'routes_no_block': [{'route': '/api/v1/other', 'why': 'for programs'}]}
+            self.assertEqual([r for _, _, r in scan.events_unseen(p, none)], [])
+            self.assertEqual(scan.events_to_see(p, none), 1)
+            none['routes_no_block'] = [{'route': '/api/v1/other'}]
+            self.assertEqual([r for _, _, r in scan.events_unseen(p, none)], ['y: lost.ev'])
 
     def test_readings_no_block_names(self):
         with tempfile.TemporaryDirectory() as d:

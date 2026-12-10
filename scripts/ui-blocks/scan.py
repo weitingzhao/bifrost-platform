@@ -53,7 +53,8 @@ Five more, one per layer of the SDK, each counting what is not wired to the laye
 sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
   events_off_register  event types the Go code declares that rocket.yaml does not list
   events_unseen    event types of api/internal/bus/registry/rocket.yaml whose ref (the route that reads them)
-                   no registered block reads (sources)
+                   no registered block reads, nor the list it looks one up in; less those whose ref the registry says
+                   needs none (sources)
   readings_no_block  evaluation reading names of api/internal/evalreadings/evalreadings.go's list that no block's
                    reads names with ?name= (reads; the map's check names, added at run time, are not in it)
   routes_no_tool   GET routes of the contracts an agent cannot read: no MCP tool of api/internal/mcp/tools.json
@@ -479,7 +480,7 @@ def routes_no_block(ownership_path, registry):
     text = read(ownership_path)
     owned = json.loads(text)
     read_by_blocks = {route_key(r) for b in registry['blocks'] for r in (b.get('reads') or [])}
-    read_by_blocks |= {route_key(r['route']) for r in registry.get('routes_no_block') or [] if r.get('why')}
+    read_by_blocks |= exempt_routes(registry)
     out = []
     for d in owned.get('domains', []):
         for r in (d.get('contracts') or {}).get('request_response') or []:
@@ -494,11 +495,29 @@ def block_route_keys(registry):
     return {route_key(r) for b in registry['blocks'] for r in (b.get('reads') or [])}
 
 
+def exempt_routes(registry):
+    """The routes the registry says need no block, with why."""
+    return {route_key(r['route']) for r in registry.get('routes_no_block') or [] if r.get('why')}
+
+
 def events_unseen(rocket_path, registry):
-    """(path, line, ref) of every event type whose ref no registered block reads. Read by indentation, not by a
+    """(path, line, ref) of every event type no registered block shows: none reads its ref, nor the list its ref
+    looks one up in (/approvals for /approvals/{id}). One whose ref the registry says needs no block is left out."""
+    seen = block_route_keys(registry) | exempt_routes(registry)
+    return [(rocket_path, at, f'{domain}: {name}') for name, at, ref, domain in event_refs(rocket_path)
+            if not (ref and {route_key(ref), re.sub(r'/\*$', '', route_key(ref))} & seen)]
+
+
+def events_to_see(rocket_path, registry):
+    """The number of event types a block is to show: what events_unseen counts against."""
+    none = exempt_routes(registry)
+    return sum(1 for _, _, ref, _ in event_refs(rocket_path) if not (ref and route_key(ref) in none))
+
+
+def event_refs(rocket_path):
+    """(name, line, ref, domain) of every event type under rocket.yaml's channels. Read by indentation, not by a
     YAML library: the CI step and the daily job run a bare python image (channels at two spaces, fields below)."""
     text = read(rocket_path)
-    seen = block_route_keys(registry)
     head = re.search(r'^channels:\s*$', text, re.M)
     if not head:
         return []
@@ -507,8 +526,8 @@ def events_unseen(rocket_path, registry):
     out, name, at, ref, domain = [], None, 0, None, 'unknown'
 
     def close():
-        if name and not (ref and route_key(ref) in seen):
-            out.append((rocket_path, at, f'{domain}: {name}'))
+        if name:
+            out.append((name, at, ref, domain))
 
     for n, line in enumerate(body.splitlines(), start):
         m = re.match(r'^  ([A-Za-z0-9_.-]+):\s*$', line)
@@ -574,20 +593,6 @@ def events_off_register(api_dir, rocket_path):
     register."""
     known = rocket_types(rocket_path)
     return [e for e in declared_events(api_dir) if e[2] not in known]
-
-
-def event_types(rocket_path):
-    """The number of event types under rocket.yaml's channels: what events_unseen counts against."""
-    text = read(rocket_path)
-    head = re.search(r'^channels:\s*$', text, re.M)
-    if not head:
-        return 0
-    n = 0
-    for line in text[head.end() + 1:].splitlines():
-        if re.match(r'^\S', line):
-            break
-        n += bool(re.match(r'^  [A-Za-z0-9_.-]+:\s*$', line))
-    return n
 
 
 def reading_names(evalreadings_path):
@@ -915,7 +920,7 @@ def main():
         'trade_widgets': len(trade) if has_trade else None,
         'routes_no_block': len(unseen),
         'contract_gets': gets,
-        'layer_of': {'events': event_types(rocket_path), 'readings': reading_names(evalreadings_path), 'routes': gets,
+        'layer_of': {'events': events_to_see(rocket_path, registry), 'readings': reading_names(evalreadings_path), 'routes': gets,
                      'brief_blocks': brief_blocks(registry), 'skill_addresses': skill_addresses(a.skills) if has_skills_dir else None},
         'events_unseen': len(events),
         'events_off_register': len(off_register),
@@ -968,7 +973,7 @@ def main():
             'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else [], len(trade)),
             # of: the routes less the ones the registry says need no block.
             'ui_routes_no_block': ('route-no-block', unseen, [ownership_path], gets - none_needed),
-            'ui_events_unseen': ('event-unseen', events, [rocket_path], event_types(rocket_path)),
+            'ui_events_unseen': ('event-unseen', events, [rocket_path, registry_path], events_to_see(rocket_path, registry)),
             # of: the event types the Go code declares.
             'ui_events_off_register': ('event-off-register', off_register, [rocket_path], len(declared_events(api_dir))),
             'ui_readings_no_block': ('reading-no-block', readings, [evalreadings_path], reading_names(evalreadings_path)),
