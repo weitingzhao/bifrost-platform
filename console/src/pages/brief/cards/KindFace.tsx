@@ -27,7 +27,7 @@ function useElapsed(key: string) {
   return s
 }
 
-function Stations({ f }: { f: Extract<Face, { kind: 'stations' }> }) {
+function Stations({ f, most }: { f: Extract<Face, { kind: 'stations' }>; most: number }) {
   const elapsed = useElapsed(f.at)
   const n = f.stations.length
   const moving = f.runs.filter(r => r.state === 'moving').length
@@ -35,13 +35,15 @@ function Stations({ f }: { f: Extract<Face, { kind: 'stations' }> }) {
   const stopped = f.runs.filter(r => r.state === 'stopped').length
   return (
     <div className="kf-now" style={{ '--n': n } as CSSProperties}>
-      <p className="kf-count"><b>{moving}</b>moving{waiting ? <><b>{waiting}</b>waiting</> : null}{stopped ? <><b data-tone="you">{stopped}</b>stopped</> : null}</p>
+      {f.runs.length ? <p className="kf-count">{([['stopped', stopped], ['moving', moving], ['waiting', waiting]] as const).map(([k, x]) => (x ? <span key={k}><b {...(k === 'stopped' ? { 'data-tone': 'you' } : {})}>{x}</b>{f.words?.[k] ?? k}</span> : null))}</p> : null}
       <div className="kf-stations">{f.stations.map(s => <span key={s}>{s}</span>)}</div>
-      {f.runs.length ? f.runs.map(r => (
+      {f.runs.length ? f.runs.slice(0, most).map(r => (
         <div key={r.id} className="kf-track" data-run={r.state} title={r.title ?? r.text} style={{ '--at': r.station } as CSSProperties}>
           <span className="kf-car"><span>{r.text}</span>{r.seconds == null ? null : <b>{clock(r.seconds + (r.state === 'stopped' ? 0 : elapsed))}</b>}</span>
+          {r.note ? <em className="kf-note" {...(r.station > (n - 1) / 2 ? { 'data-left': '' } : {})}>{r.note}</em> : null}
         </div>
-      )) : <p className="band-none">Nothing is on the way</p>}
+      )) : <p className="kf-none">{f.none ?? 'Nothing is on the way'}</p>}
+      {f.runs.length > most ? <p className="kf-more">+{f.runs.length - most} more</p> : null}
     </div>
   )
 }
@@ -115,9 +117,10 @@ function Ageing({ f }: { f: Extract<Face, { kind: 'ageing' }> }) {
   )
 }
 
-export function KindFace({ face }: { face: Face }) {
+/** most: how many of a board's rows are drawn before "+N more". */
+export function KindFace({ face, most = Infinity }: { face: Face; most?: number }) {
   switch (face.kind) {
-    case 'stations': return <Stations f={face} />
+    case 'stations': return <Stations f={face} most={most} />
     case 'vitals': return <div className="kf-vitals">{face.rows.map(r => <Vital key={r.id} r={r} />)}</div>
     case 'timeline': return <Timeline f={face} />
     case 'ageing': return <Ageing f={face} />

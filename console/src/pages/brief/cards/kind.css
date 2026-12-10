@@ -57,3 +57,6 @@
   .kf-stations { font-size: 11px; } .kf-car { padding: 0 8px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .kf-track::before, .kf-track .kf-car { animation: none !important; } }
+.kf-note { position: absolute; right: 0; top: 13px; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px 0 10px; font-size: 12px; font-style: normal; color: var(--muted-foreground); background: var(--card); } .kf-note[data-left] { right: auto; left: 0; padding: 0 10px 0 4px; }
+@media (max-width: 720px) { .kf-track:has(.kf-note) { height: 62px; } .kf-note, .kf-note[data-left] { left: 0; right: 0; top: 40px; max-width: 100%; padding: 0; background: none; } }
+.kf-count { display: flex; flex-wrap: wrap; gap: 2px 24px; } .kf-count > span { margin: 0; white-space: nowrap; }

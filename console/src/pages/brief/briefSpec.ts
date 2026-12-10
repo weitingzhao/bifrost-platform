@@ -38,7 +38,7 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['page', 'proposal', 'b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'band', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
+const KEYS = new Set(['page', 'proposal', 'b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'band', 'only', 'kind', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
 export const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = isOwnCard
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
@@ -134,6 +134,8 @@ export type BriefSpec = {
   group: CardState | null
   /** One band of a preset that draws bands (band=now), or one of its blocks (band=ci-issues); null: all. */
   band?: string | null
+  /** With band: the other kinds fold to their names (only=1). */
+  only?: boolean
   /** One item's row in the items' full form (row=I25): the card's chip lands on it (design review 12-06 B3). */
   row: string | null
   /** The owed page's filters: one source (of=plan|debt|scan), and only overdue or due within a week (due=). */
@@ -301,6 +303,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   const bd = q.get('band')
   const band = bd && (bd === 'now' || bd === 'health' || bd === 'build' || bd === 'debt' || about?.blocks.includes(bd)) ? bd : null
   if (bd && !band) ignored++
+  const only = q.get('only') === '1'
   const rw = q.get('row')
   let row: string | null = null
   if (rw != null && rw !== '') {
@@ -354,7 +357,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   }
   const rules = q.get('rules') === '1'
   const whole = q.get('whole') === '1'
-  const lobby = [...q.keys()].every(k => k === 'line' || k === 'as')
+  const lobby = [...q.keys()].every(k => k === 'line' || k === 'as' || k === 'kind')
   let words = false
   const w = q.get('words')
   if (w === '1') words = true
@@ -394,11 +397,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { ...(noSuch ? { noSuch } : {}), ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, ...(whole ? { whole } : {}), lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(page ? { page } : {}), ...(proposal ? { proposal } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, ...(band ? { band } : {}), row, of, due, auditState, auditOrder, ignored }
+  return { ...(noSuch ? { noSuch } : {}), ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, ...(whole ? { whole } : {}), lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(only ? { only } : {}), ...(page ? { page } : {}), ...(proposal ? { proposal } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, ...(band ? { band } : {}), row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; whole?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; proposal?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; band?: string | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; whole?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; proposal?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; band?: string | null; only?: boolean; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
@@ -438,6 +441,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)
   if (spec.group) q.set('group', spec.group)
   if (spec.band) q.set('band', spec.band)
+  if (spec.only) q.set('only', '1')
   if (spec.row) q.set('row', spec.row)
   if (spec.of) q.set('of', spec.of)
   if (spec.due) q.set('due', spec.due)

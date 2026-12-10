@@ -116,13 +116,15 @@ export type FlowLane = { label: string; live?: boolean; bad?: boolean; rows: { i
 /** A widget alone, drawn the way its kind is read (KindFace); what the block has no reading for is left out. */
 export type KindFace =
   /** Now: things at stations, in order. seconds: how long at this one, as of at. */
-  | { kind: 'stations'; at: string; stations: string[]; runs: { id: string; text: string; title?: string; station: number; seconds: number | null; state: 'moving' | 'waiting' | 'stopped' }[] }
+  | { kind: 'stations'; at: string; stations: string[]; runs: { id: string; text: string; title?: string; station: number; seconds: number | null; /** What it is at, in its own words. */ note?: string | undefined; state: 'moving' | 'waiting' | 'stopped' }[]; /** The states in this thing's own words. */ words?: Record<'moving' | 'waiting' | 'stopped', string>; /** Said when nothing is at any station. */ none?: string }
   /** Health: measures by day. limit and side: the normal range is above or under it; null: none is set. */
   | { kind: 'vitals'; rows: { id: string; name: string; normal: string | null; limit: number | null; side: 'above' | 'under'; points: { label: string; value: number | null; text?: string }[]; value: string; out: boolean }[] }
   /** Build: work in time (ms); end null: no finish date. due: when the whole is due. */
   | { kind: 'timeline'; now: number; due: number | null; rows: { id: string; text: string; title?: string; start: number; end: number | null; state: 'doing' | 'todo'; aside: string }[] }
   /** Debt: how long each has been owed. what: what a row is. */
   | { kind: 'ageing'; what: string; rows: { id: string; text: string; title?: string; seconds: number; age: string }[] }
+
+export type CastFact = { label: string; value: string; aside?: string; title?: string; href?: string; tone?: 'you' }
 
 export type CardSummary = {
   /** The registered block id (plan-items). */
@@ -147,6 +149,8 @@ export type CardSummary = {
   flow?: FlowLane[]
   /** How the widget is drawn alone, in its kind's shape. */
   face?: KindFace
+  /** What helps judge the block's kind where it leads (Cast, Deciding): one question answered in a word or two. */
+  cast?: CastFact[]
   /** How well it stands (CardGauge); its card's main comes from gaugeMain. */
   gauge?: CardGauge
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */

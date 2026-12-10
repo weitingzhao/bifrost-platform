@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
 import {
@@ -8,7 +8,9 @@ import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { cardsUnderOpening, summaryGoal, tilesUnderOpening } from './summaryGoal'
 import { SummaryGoalView } from './SummaryGoalView'
-import { BandTabs, BandsView, BlockAlone, bandsOf } from './BandsView'
+import { bandsOf } from './BandsView'
+import { KindFace } from './cards/KindFace'
+import { CastView } from './Cast'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
 import { ProposalBar } from './ProposalBar'
@@ -503,19 +505,22 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
-      {goal ? <SummaryGoalView s={goal} alone={bands != null || picked != null} tabs={bands ? <BandTabs bands={bands} spec={spec} /> : strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
+      {goal ? <SummaryGoalView s={goal} alone={bands != null || picked != null} tabs={bands ? null : strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
-      {bands && spec.band && bands.some(b => b.cards.some(c => c.id === spec.band)) ? <BlockAlone bands={bands} id={spec.band} block={built?.find(b => b.id === spec.band)} whole={b => <BlockView block={b} days={spec.days} named={false} />} />
-        : bands ? <BandsView bands={spec.band ? bands.filter(b => b.kind === spec.band) : bands} /> : cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
+      {bands ? <CastView bands={bands} spec={spec} built={built} whole={b => <BlockView block={b} days={spec.days} named={false} />} />
+        : cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />
       ) : null}
       <NowOnly.Provider value={nowOnly}>
       {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : (
-        <BlockView key={`${i.id}-${k}`} block={i} days={spec.days} named={items.length > 1 || planCardsValue != null}
+        <Fragment key={`${i.id}-${k}`}>
+        {items.length === 1 && i.card?.face?.kind === 'stations' && planCardsValue == null ? <div className="bands"><KindFace face={i.card.face} /></div> : null}
+        <BlockView block={i} days={spec.days} named={items.length > 1 || planCardsValue != null}
           fullHead={i.id === 'line-plan' && drawnFull.length ? fullHeadOf(drawnFull, "in the plan's standard order") : undefined} />
+        </Fragment>
       ))) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
       </NowOnly.Provider>
     </main>

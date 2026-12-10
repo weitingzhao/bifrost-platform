@@ -5,6 +5,7 @@ import { SERVICES } from './servicesBlocks'
 import { CI } from './ciSections'
 import { CI_CARD, CI_REPORT } from './ciReport'
 import { CI_NOW } from './ciNowBlock'
+import { LINES_NOW } from './linesNowBlock'
 import { LINES_PLAN } from './linesBlocks'
 import { LINE_PLAN } from './lineBlocks'
 import { NEEDS_OWNER } from './ownerBlocks'
@@ -55,6 +56,7 @@ export const MODULES = [
   CI,
   CI_REPORT,
   CI_NOW,
+  LINES_NOW,
   LINES_PLAN,
   LINE_PLAN,
   NEEDS_OWNER,

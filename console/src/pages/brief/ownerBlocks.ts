@@ -160,6 +160,10 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
         state: rows.length || notRead.length ? 'watch' as const : 'clear' as const,
         exceptions: rows.slice(0, 3).map(r => ({ key: 'you' as const, text: r.cells[0]!.text, aside: `${r.cells[1]!.text} · ${agoText(r.at, now)}`, href, title: r.cells[0]!.title ?? r.cells[0]!.text })),
         size: rows.length ? 'm' as const : 's' as const,
+        // Each thing asked, at him until he answers; how long is since it was asked.
+        face: { kind: 'stations' as const, at: new Date(now).toISOString(), stations: ['Asked', 'You', 'Answered'], none: 'Nothing waits on you', words: { moving: 'moving', waiting: 'waiting on you', stopped: 'stopped' },
+          runs: rows.map((r, i) => ({ id: String(i), text: r.cells[0]!.text, title: r.cells[0]!.title ?? r.cells[0]!.text, station: 1, seconds: Math.max(0, (now - Date.parse(r.at)) / 1000), state: 'waiting' as const })) },
+        cast: [{ label: 'Waits on you', value: rows.length ? String(rows.length) : 'none', ...(rows.length ? { aside: agoText(oldest!.at, now), tone: 'you' as const, href } : {}) }],
         ...(rows.length || notRead.length ? {} : { zero: true }),
       }),
   }

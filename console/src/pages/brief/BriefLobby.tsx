@@ -12,6 +12,8 @@ import { type Bucket, GATHERS_SAY, askLobby, lobbyText, type LobbyTile, type Til
 import { tileCardOf } from './lobbyRead'
 import { type GoalRead, goalOf, goalPresets, goalTile, lobbyGoal } from './lobbyGoal'
 import { SummaryGoalView } from './SummaryGoalView'
+import { LOBBY_KINDS, LobbyNow, LobbyStrip } from './LobbyCast'
+import { KIND_NAME, type LobbyKind } from './cards/KindMark'
 import './brief.css'
 
 /*
@@ -24,8 +26,8 @@ import './brief.css'
 
 /** The line the lobby was opened from (#brief?line=…) and its face (as=text: what get_brief gives), kept as the hash
  *  changes. */
-function useLobbyAddress(): { line: string | null; text: boolean } {
-  const read = () => { const q = new URLSearchParams(location.hash.split('?')[1] ?? ''); return { line: q.get('line'), text: q.get('as') === 'text' } }
+function useLobbyAddress(): { line: string | null; text: boolean; kind: LobbyKind | 'all' } {
+  const read = () => { const q = new URLSearchParams(location.hash.split('?')[1] ?? ''); return { line: q.get('line'), text: q.get('as') === 'text', kind: (q.get('kind') === 'all' ? 'all' : LOBBY_KINDS.find(k => k === q.get('kind')) ?? 'now') as LobbyKind | 'all' } }
   const [at, setAt] = useState(read)
   useEffect(() => { const on = () => setAt(read()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
   return at
@@ -138,7 +140,8 @@ function AskBox({ line }: { line: string | null }) {
 
 export function BriefLobby() {
   // Opened from a line's page, the lobby carries that line's seat and the agent sitting it, the same head as there.
-  const { line, text } = useLobbyAddress()
+  const { line, text, kind } = useLobbyAddress()
+  const [stopped, setStopped] = useState(0)
   const head = useBriefHead({ kind: { level: 'lobby', name: 'Summaries' }, line })
   // The user's own summaries (BRIEF-SPEC 5f): a group of their own at the top, with the way to make one.
   const user = useBriefPages()
@@ -167,6 +170,14 @@ export function BriefLobby() {
         <pre className="brief-text" data-testid="brief-text">{reading ? 'reading the system…' : lobbyText(all, opening)}</pre>
       </main>
     )
+  if (kind !== 'all')
+    return (
+      <main className="brief brief-lobby" data-testid="brief-lobby" data-wide="">
+        <BriefHead title="Every domain, one kind at a time" of={head} text={lobbyHref(line, true)} scope={<a className="lobby-console" href="#" title="Open the Ops Console">Ops Console ›</a>} />
+        <LobbyStrip kind={kind} stopped={stopped} />
+        {kind === 'now' ? <LobbyNow onStopped={setStopped} /> : <p className="lobby-none">{KIND_NAME[kind]} is not drawn yet: Now comes first.</p>}
+      </main>
+    )
   return (
     <main className="brief brief-lobby" data-testid="brief-lobby" data-wide="">
       {/* The same head as every brief page, at the top level (Owner 12-07): the level chip, the account on the right. */}
@@ -180,6 +191,7 @@ export function BriefLobby() {
         picked={bucket ? picked : null}
         onPick={setPicked}
       />
+      <LobbyStrip kind="all" stopped={stopped} />
       <AskBox line={line} />
       {goalReaders}
       {opening && !bucket ? <SummaryGoalView s={opening} /> : null}

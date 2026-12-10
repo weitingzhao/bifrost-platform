@@ -31,10 +31,13 @@ const ORDER = ['done', 'doing', 'waiting', 'idle', 'you', 'todo']
 const stepsOf = (c: CardSummary) => [...(c.legend ?? [])].sort((x, y) => ORDER.indexOf(x.key) - ORDER.indexOf(y.key))
 
 /** A line's plan, on a page that is not its board. */
-const nameOf = (c: CardSummary) => (c.id === 'plan-conclusion' ? 'Plan' : c.name)
+export const nameOf = (c: CardSummary) => (c.id === 'plan-conclusion' ? 'Plan' : c.name)
+
+/** How many are owed: each thing the block ages, else its rows. */
+const owedOf = (c: CardSummary) => (c.face?.kind === 'ageing' ? c.face.rows.length : (c.table?.rows ?? []).filter(r => !r.group).length)
 
 /** A block in two words, for its place in the page's head: its number, then what it counts. */
-function tile(b: Band, c: CardSummary): { value: string; unit: string; tone?: string } {
+export function tile(b: Band, c: CardSummary): { value: string; unit: string; tone?: string } {
   if (c.reading) return { value: '–', unit: 'reading' }
   if (unread(c) && !c.flow) return { value: '–', unit: 'not read' }
   if (c.flow) {
@@ -42,7 +45,7 @@ function tile(b: Band, c: CardSummary): { value: string; unit: string; tone?: st
     const n = going.reduce((a, l) => a + l.rows.length, 0)
     return going.every(l => l.bad) ? { value: String(n), unit: going[0]?.rows[0]?.aside ?? '', ...(n ? { tone: 'you' } : {}) } : { value: String(n), unit: going.length === 1 ? going[0]!.label.split(' ')[0]!.toLowerCase() : 'going on' }
   }
-  if (b.kind === 'debt') return { value: String((c.table?.rows ?? []).filter(r => !r.group).length), unit: 'left' }
+  if (b.kind === 'debt') return { value: String(owedOf(c)), unit: 'left' }
   if (b.kind === 'health' && c.gauge) return { value: shareText(c.gauge), unit: fracText(c.gauge), tone: gradeOf(c.gauge).key }
   if (b.kind === 'build' && !c.legend) return { value: 'No round', unit: '' }
   return { value: c.main.value, unit: c.main.unit.length > 12 ? c.main.unit.split(' ')[0]! : c.main.unit, ...(c.main.tone === 'you' ? { tone: 'you' } : {}) }
@@ -112,22 +115,21 @@ export function BlockAlone({ bands, id, block, whole }: { bands: Band[]; id: str
 }
 
 /** A block's face alone. What stands still in the band's other blocks is on the same board. */
-function faceOf(b: Band, c: CardSummary): CardSummary['face'] {
+export function faceOf(b: Band, c: CardSummary): CardSummary['face'] {
   if (unread(c) || c.face?.kind !== 'stations') return unread(c) ? undefined : c.face
   const still = b.cards.flatMap(o => (o !== c && o.face?.kind === 'stations' ? o.face.runs.filter(r => r.state === 'stopped') : []))
   return { ...c.face, runs: [...c.face.runs, ...still] }
 }
 
 /** The number over a face: a share and what it counts, a plan's, or what is left. */
-function AloneNumber({ b, c }: { b: Band; c: CardSummary }) {
+export function AloneNumber({ b, c }: { b: Band; c: CardSummary }) {
   if (b.kind === 'health' && c.gauge) return <p className="band-share" data-tone={gradeOf(c.gauge).key}><b>{shareText(c.gauge)}</b><span>{fracText(c.gauge)}</span><span className="band-goal">{BLOCK_GOAL.get(c.id)}</span></p>
   if (b.kind === 'build') return <p className="band-count"><b>{c.legend ? c.main.value : 'No round'}</b>{c.legend ? c.main.unit : 'no finish date · '}{c.say}</p>
-  const n = (c.table?.rows ?? []).filter(r => !r.group).length
-  return <p className="band-count"><b>{n}</b>left{c.face?.kind === 'ageing' && c.face.rows.length !== n ? `, ${c.face.rows.length} branches` : ''} · goal: {BLOCK_GOAL.get(c.id) ?? 'none set'}</p>
+  return <p className="band-count"><b>{owedOf(c)}</b>left · goal: {BLOCK_GOAL.get(c.id) ?? 'none set'}</p>
 }
 
 /** A Now block with no steps, alone: its number and its sentence. */
-const moment = (c: CardSummary) => (
+export const moment = (c: CardSummary) => (
   <div className="band-card">
     <BlockHead kind="now" c={c} />
     {unread(c) ? notRead(c) : <><span className="band-count"><b {...(c.main.tone === 'you' ? { 'data-tone': 'you' } : {})}>{c.main.value}</b>{c.main.unit}{c.main.aside ? `, ${c.main.aside}` : ''}</span><span className="band-goal">{c.say}</span></>}
@@ -137,7 +139,7 @@ const moment = (c: CardSummary) => (
 const notRead = (c: CardSummary) => <p key={c.id} className="band-none"><a href={c.href}>{c.name}</a>: {c.reading ? 'reading' : c.say}</p>
 
 /** What a Now card could not read, the sources that gave one reason together. */
-function missing(c: CardSummary) {
+export function missing(c: CardSummary) {
   if (!c.notMeasured?.length) return unread(c) ? notRead(c) : null
   const by = new Map<string, string[]>()
   for (const t of c.notMeasured) { const i = t.indexOf(': '); const why = i < 0 ? '' : t.slice(i + 2); by.set(why, [...(by.get(why) ?? []), i < 0 ? t : t.slice(0, i)]) }
@@ -218,4 +220,4 @@ function debt(b: Band) {
   })}</>
 }
 
-const FACE: Record<BandKind, (b: Band) => ReactNode> = { now, health, build, debt }
+export const FACE: Record<BandKind, (b: Band) => ReactNode> = { now, health, build, debt }
