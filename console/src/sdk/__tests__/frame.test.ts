@@ -17,6 +17,13 @@ const bare = (t: string) => t.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '$1')
 describe('the frame', () => {
   it.each(CODE)('%s does not read how a widget is drawn', f => expect(bare(src(f)).match(/\.draw\b|\bdraw\s*[:}]/g) ?? []).toEqual([]))
   it.each(STYLES)('%s names no part inside a widget', f => expect(bare(src(f)).match(/\.wd\b[^,{]*|\.map-[\w-]+|\.brief-(block|cell|figure|source)[\w-]*/g) ?? []).toEqual([]))
+  /** A part of a widget by its tag alone, from the place the frame gives it. */
+  const byTag = (css: string) => css.match(/\.lf-(?:cell|in)\b[^\s>+~,{]*(?:\s*>\s*|\s+)(?:[^,{]*[\s>])?(?:[a-z][\w-]*)(?=[\s>:.[,{])/g) ?? []
+  it.each(STYLES)('%s reaches for none by its tag', f => expect(byTag(bare(src(f)))).toEqual([]))
+  it('one that did would be found', () => {
+    for (const x of ['.lf-cell article h3 { color: red }', '.lf-in > article{ }', '.lf-cell[data-family=S] > .lf-in h3, b { }']) expect(byTag(x)).not.toEqual([])
+    expect(byTag('.lf-cell > .card-size { display: none } .lf-in { height: 100% } .lf-cell > :is(.card-size, .tr) { opacity: 0 }')).toEqual([])
+  })
   it.each(CODE)('%s looks for no part inside a widget', f => expect(bare(src(f)).match(/[.'"`]wd(-\w+)?\b/g) ?? []).toEqual([]))
 })
 

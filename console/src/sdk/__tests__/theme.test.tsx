@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { COLOURS, ROLES, type Theme, rolesOf, styleOf, wrongWith } from '../theme'
@@ -58,7 +58,8 @@ describe('the themes', () => {
 /** What the engine and the widgets are drawn in: roles, and no colour of their own. */
 describe('a style asks for a role, never for a colour', () => {
   const src = path.resolve(__dirname, '..'), brief = path.resolve(src, '../pages/brief')
-  const files = [src, path.join(brief, 'widgets')].flatMap(d => readdirSync(d).filter(f => /\.(css|tsx?)$/.test(f)).map(f => path.join(d, f))).concat(path.join(brief, 'topBar.css'))
+  // The widgets of the system it lies in, where it lies in one.
+  const files = [src, path.join(brief, 'widgets')].filter(d => existsSync(d)).flatMap(d => readdirSync(d).filter(f => /\.(css|tsx?)$/.test(f)).map(f => path.join(d, f))).concat([path.join(brief, 'topBar.css')].filter(f => existsSync(f)))
   const NAMED = /(?:color|background|fill|stroke|border(?:-\w+)*|outline|shadow|flood-color|stop-color)\s*[:=]\s*[^;]*\b(white|black|red|green|blue|yellow|orange|gr[ae]y|silver|gold|purple|pink|cyan|teal|navy)\b/i
   it.each(files.filter(f => !/[\\/](theme|themes)\.ts$/.test(f)))('%s', f => {
     const t = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')
