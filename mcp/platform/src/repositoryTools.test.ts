@@ -44,8 +44,10 @@ test('one that is used is not retired, and the answer names who; one only mentio
 
 test('one whose users cannot be read is not retired', async () => {
   const { calls, sh } = shell('{"ok": true}')
-  const out = await repository({ op: 'retire', name: 'bifrost-x' }, true, { get: async () => ({ error: 'down' }), who: 'w', sh, env })
+  const get = async () => { throw new Error('HTTP 404 no repository') }
+  const out = await repository({ op: 'retire', name: 'bifrost-x' }, true, { get, who: 'w', sh, env })
   assert.equal(out.ok, false)
+  assert.match(String(out.against), /HTTP 404.*every ten minutes/)
   assert.ok(py(calls).every(c => c.includes('--check')))
   assert.throws(() => usersInTheWay({ error: 'down' }))
 })

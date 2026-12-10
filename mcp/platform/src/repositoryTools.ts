@@ -85,8 +85,8 @@ export async function repository(ask: RepositoryAsk, act: boolean, { get, who, s
     let users: string[]
     try {
       users = usersInTheWay(await get(repoUsersPath(ask.name)))
-    } catch {
-      users = ['who uses it could not be read (get_repo_users); ask again']
+    } catch (e) {
+      users = [`who uses it is not known yet (${(e as Error).message.slice(0, 200)}); the platform reads it every ten minutes, so ask again then`]
     }
     if (users.length > 0) return { ...checked, ok: false, against: users }
     if (!act) return checked
