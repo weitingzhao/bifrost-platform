@@ -51,7 +51,7 @@ export function northStarOf(body: unknown): NorthStarAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const NORTH_STAR_SOURCE = blockSource<NorthStarAnswer>({
-  name: 'north-star', label: 'north star', path: '/api/v1/agentrt/ledger/north-star', engine: { group: 'agents', name: 'north-star', params: {} },
+  name: 'north-star', label: 'north star', engine: { group: 'agents', name: 'north-star', params: {} },
   parse: northStarOf, page: { staleTime: 60_000, retry: false },
 })
 

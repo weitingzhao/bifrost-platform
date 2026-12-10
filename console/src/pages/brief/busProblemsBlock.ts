@@ -42,7 +42,7 @@ export function busProblemsOf(body: unknown): BusProblemsAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const BUS_PROBLEMS_SOURCE = blockSource<BusProblemsAnswer>({
-  name: 'bus-problems', label: 'problems', path: '/api/v1/bus/problems', engine: { group: 'bus', name: 'problems', params: {} },
+  name: 'bus-problems', label: 'problems', engine: { group: 'bus', name: 'problems', params: {} },
   parse: busProblemsOf, page: { staleTime: 60_000, retry: false },
 })
 

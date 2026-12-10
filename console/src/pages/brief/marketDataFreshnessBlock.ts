@@ -36,7 +36,7 @@ export function marketDataFreshnessOf(body: unknown): MarketDataFreshnessAnswer 
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const MARKET_DATA_FRESHNESS_SOURCE = blockSource<MarketDataFreshnessAnswer>({
-  name: 'market-data-freshness', label: 'market data', path: '/api/v1/plugins/market-data/status', engine: { group: 'tenant', name: 'market.plugin-status', params: {} },
+  name: 'market-data-freshness', label: 'market data', engine: { group: 'tenant', name: 'market.plugin-status', params: {} },
   parse: marketDataFreshnessOf, page: { staleTime: 60_000, retry: false },
 })
 

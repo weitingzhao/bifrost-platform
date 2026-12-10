@@ -20,15 +20,15 @@ import { waitText } from './reachBlock'
 export const LINES_NOW_BLOCKS = defineBlocks('lines-now')
 
 const page = { staleTime: 15_000, retry: false, poll: true } as const
-export const LINES_NOW_TEAM = blockSource<TeamIdleRead>({ name: 'lines-now-team', label: 'side sessions', path: ALL_IDLE_PATH, engine: { group: 'agents', name: 'team-idle', params: { all: '1' } }, page, parse: allIdleOf })
-export const LINES_NOW_MAP = blockSource<AliveMap>({ name: 'lines-now-map', label: 'workforce', path: WORKFORCE_PATH, engine: { group: 'catalog', name: 'workforce', params: {} }, page, parse: aliveMapOf })
+export const LINES_NOW_TEAM = blockSource<TeamIdleRead>({ name: 'lines-now-team', label: 'side sessions', engine: { group: 'agents', name: 'team-idle', params: { all: '1' } }, page, parse: allIdleOf })
+export const LINES_NOW_MAP = blockSource<AliveMap>({ name: 'lines-now-map', label: 'workforce', engine: { group: 'catalog', name: 'workforce', params: {} }, page, parse: aliveMapOf })
 type Session = { vendor: string; thread: string; status: string; at: string }
 const sessionsOf = (body: unknown): Session[] => {
   const list = (body as { threads?: unknown } | null)?.threads
   if (!Array.isArray(list)) throw new Error('sessions: unexpected answer')
   return list as Session[]
 }
-export const LINES_NOW_SESSIONS = blockSource<Session[]>({ name: 'lines-now-sessions', label: 'sessions', path: '/api/v1/agent/threads', engine: { group: 'agents', name: 'threads', params: {} }, page, parse: sessionsOf })
+export const LINES_NOW_SESSIONS = blockSource<Session[]>({ name: 'lines-now-sessions', label: 'sessions', engine: { group: 'agents', name: 'threads', params: {} }, page, parse: sessionsOf })
 
 /** A ledger item last written longer ago than this says nothing about now. */
 const DOING_FRESH_MS = 86_400_000

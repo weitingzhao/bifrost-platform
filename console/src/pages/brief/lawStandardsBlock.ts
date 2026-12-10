@@ -41,7 +41,7 @@ export function lawStandardsOf(body: unknown): LawStandardsAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const LAW_STANDARDS_SOURCE = blockSource<LawStandardsAnswer>({
-  name: 'law-standards', label: 'law standards', path: '/api/v1/agentrt/laws', engine: { group: 'agents', name: 'laws', params: {} },
+  name: 'law-standards', label: 'law standards', engine: { group: 'agents', name: 'laws', params: {} },
   parse: lawStandardsOf, page: { staleTime: 60_000, retry: false },
 })
 

@@ -25,7 +25,7 @@ export const fullCiDailyOf = (body: unknown): FullCiDailyRow[] => answerRows(bod
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const FULL_CI_DAILY_SOURCE = blockSource<FullCiDailyRow[]>({
-  name: 'full-ci-daily', for: ['full-ci-daily'], label: 'full ci', path: '/api/v1/units/full-ci', engine: { group: 'agents', name: 'units-full-ci', params: {} },
+  name: 'full-ci-daily', for: ['full-ci-daily'], label: 'full ci', engine: { group: 'agents', name: 'units-full-ci', params: {} },
   parse: fullCiDailyOf, page: { staleTime: 60_000, retry: false },
 })
 

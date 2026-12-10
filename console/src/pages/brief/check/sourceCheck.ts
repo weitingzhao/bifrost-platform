@@ -40,17 +40,17 @@ const clip = (s: string) => { const t = s.replace(/\p{Cc}+/gu, ' ').trim(); retu
 export async function checkOnce(get: PlatformGet, now: number, ways: Readonly<Record<string, Way>> = WAYS, spoil: (w: Widget) => string = lineOf, only?: ReadonlySet<string>): Promise<CheckRow[]> {
   const asked = new Map<string, Promise<unknown>>()
   // A read the widget and its way share is asked once: they speak of the same moment.
-  const once: PlatformGet = p => { const was = asked.get(p); if (was) return was; const r = get(p); asked.set(p, r); return r }
+  const once: PlatformGet = (p, read) => { const was = asked.get(p); if (was) return was; const r = get(p, read); asked.set(p, r); return r }
   const { all } = await readScope(scopeOf('#brief?lead=all')!, once, now)
   return Promise.all(widgetsIn(all).filter(w => !only || only.has(w.id)).map(async (w): Promise<CheckRow> => {
     const way = ways[w.id], id = { id: w.id, ...(w.share && w.share.of > 0 && w.share.good >= 0 ? { good: w.share.good, of: w.share.of } : {}) }
     if (w.value === '–' || w.value === 'not measured') {
       if (!way?.none) return { id: w.id, agrees: null, say: 'not read' }
-      try { const none = way.none(await Promise.all(way.reads.map(once))); return { id: w.id, agrees: none, say: none ? 'no number yet, here nor at its source' : 'no number here, and its source has one' } }
+      try { const none = way.none(await Promise.all(way.reads.map(p => once(p)))); return { id: w.id, agrees: none, say: none ? 'no number yet, here nor at its source' : 'no number here, and its source has one' } }
       catch (e) { return { id: w.id, agrees: null, say: clip(`its source could not be read: ${e instanceof Error ? e.message : String(e)}`) } }
     }
     if (!way) return { ...id, agrees: null, say: 'no second way to its number yet' }
-    try { const c = compare(spoil(w), way, await Promise.all(way.reads.map(once)), now); return { ...id, agrees: c.agrees, say: clip(c.say) } }
+    try { const c = compare(spoil(w), way, await Promise.all(way.reads.map(p => once(p))), now); return { ...id, agrees: c.agrees, say: clip(c.say) } }
     catch (e) { return { ...id, agrees: null, say: clip(`its source could not be read: ${e instanceof Error ? e.message : String(e)}`) } }
   }))
 }

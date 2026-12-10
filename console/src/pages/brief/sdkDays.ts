@@ -16,11 +16,10 @@ const NAMES = BOOK_CHECKS.filter(c => c.from !== 'map').map(c => c.reading)
 /** The engine's bus read takes 16 names (EVAL_NAMES_PER_READ; this module loads inside blockModules, which
  *  briefReadList imports, so it takes no value from there). */
 const PARTS = Array.from({ length: Math.ceil(NAMES.length / 16) }, (_, i) => ({ series: 'day', days: '7', name: NAMES.slice(i * 16, (i + 1) * 16).join(',') }))
-const pathOf = (p: Record<string, string>) => `/api/v1/readings/evaluation?${new URLSearchParams(p)}`
 
 export const SDK_DAYS_SOURCE = blockSource<Reading[]>({
-  name: 'sdk-days', label: 'each check by day', path: pathOf(PARTS[0]!), engine: { group: 'bus', name: 'evaluation', params: PARTS[0]! },
-  run: get => Promise.all(PARTS.map(p => get('evaluation', p, pathOf(p)))),
+  name: 'sdk-days', label: 'each check by day', engine: { group: 'bus', name: 'evaluation', params: PARTS[0]! },
+  run: get => Promise.all(PARTS.map(p => get({ group: 'bus', name: 'evaluation', params: p }))),
   parse: body => {
     const parts = Array.isArray(body) ? (body as Evaluation[]) : []
     if (!parts.length || parts.some(p => !Array.isArray(p?.readings))) throw new Error('each check by day: the answer has no readings')

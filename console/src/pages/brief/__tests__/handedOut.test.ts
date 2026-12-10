@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { PlanDrawing } from '../PlanDrawing'
-import { type HandedTask, readLineTasks, sidesOf, tasksOf, tasksPath } from '../handedOut'
+import { type HandedTask, readLineTasks, sidesOf, tasksOf } from '../handedOut'
 import type { AliveMap } from '../aliveBlocks'
 import { linePlanBlock, type LedgerLine } from '../lineBlocks'
 import { briefText, readBriefSources } from '../briefText'
@@ -88,8 +88,7 @@ describe('line-plan Handed out', () => {
       return {}
     }
     const { sources } = await readBriefSources(spec, get)
-    expect(calls.filter(p => p.startsWith('/api/v1/agentrt/tasks'))).toEqual([tasksPath(session)])
-    expect(new URLSearchParams(tasksPath(session).split('?')[1]).get('state')).toBe('all')
+    expect(calls.filter(p => p.startsWith('/api/v1/agentrt/tasks'))).toEqual([`/api/v1/agentrt/tasks?${new URLSearchParams({ for: `thread:${session}`, state: 'all' })}`])
     expect(briefText(spec, buildBlocks(spec, sources), 'fixture')).toContain('not read — tasks: task store unavailable')
     const withoutSeat = buildBlocks(spec, { evaluation: { ok: true, data: {} }, ledger: { ok: true, data: ledger }, seats: { ok: false, reason: 'roster offline' } })[0]
     expect(plan(withoutSeat).handedOut.reason).toBe('not read — roster: roster offline')

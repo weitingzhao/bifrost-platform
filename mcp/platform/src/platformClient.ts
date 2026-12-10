@@ -316,6 +316,14 @@ export async function platformGetViewed(path: string, view: string): Promise<unk
   return JSON.parse(text) as unknown
 }
 
+/** A GET of the UI engine in front of this platform (base: its Console's address), as the same reader. */
+export async function engineGet(base: string, path: string, headers: Record<string, string> = {}): Promise<unknown> {
+  const r = await send(`${base}${path}`, { method: 'GET', headers: { ...requestHeaders(false), ...headers } })
+  const text = await r.text()
+  // A read the engine refuses says why in its body ({error}); anything that is not its JSON is not the engine's answer.
+  try { return JSON.parse(text) as unknown } catch { throw new Error(`engine: HTTP ${r.status}`) }
+}
+
 /** Bypass the write gate. Local bdev tools and the approval routes use this. */
 export async function platformSend(method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH', path: string, body?: unknown): Promise<unknown> {
   if (method === 'POST' || method === 'PUT' || method === 'PATCH') return rawSend(method, path, body)

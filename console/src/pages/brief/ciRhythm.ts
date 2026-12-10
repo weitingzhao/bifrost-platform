@@ -41,7 +41,6 @@ export function ciLineageDays(spec: Pick<BriefSpec, 'blocks' | 'days'>): number 
  * The read's path and answer check, shared by the page (through the engine, briefReadList's ciLineage read) and get_brief's
  * text face (readBriefSources, straight from the platform), so both read the same thing and refuse the same answers.
  */
-export const ciLineagePath = (days: number) => `/api/v1/lineage?${new URLSearchParams({ days: String(days), graph: 'true' })}`
 export function ciLineageOf(body: unknown): LineageResponse {
   const o = body as LineageResponse | null
   if (!o || typeof o !== 'object' || !Array.isArray(o.graph) || !o.graph.every(g => g && typeof g.repo === 'string' && Array.isArray(g.main) && Array.isArray(g.markers)))
@@ -116,8 +115,7 @@ const MAIN_TO_PROD = 'main_to_prod_p50_seconds'
 export const BY_DAY_OF = 7
 const SERIES_PARAMS = { series: 'day', days: String(BY_DAY_OF), name: [...Object.values(DEPLOYS), MAIN_TO_PROD].join(',') }
 export const CI_RELEASES_SOURCE = blockSource<Evaluation>({
-  name: 'ci-releases', label: 'releases per day', path: `/api/v1/readings/evaluation?${new URLSearchParams(SERIES_PARAMS)}`,
-  engine: { group: 'bus', name: 'evaluation', params: SERIES_PARAMS },
+  name: 'ci-releases', label: 'releases per day', engine: { group: 'bus', name: 'evaluation', params: SERIES_PARAMS },
   parse: body => {
     if (typeof body === 'object' && body != null && Array.isArray((body as { readings?: unknown }).readings)) return body as Evaluation
     throw new Error('releases per day: the answer has no readings')

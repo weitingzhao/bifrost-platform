@@ -5,6 +5,7 @@
  * frame, the module. new_block.py --source writes a file that uses it.
  */
 
+import { addressOf } from './engineReads'
 import { BLOCK_NAME } from './blockRegistry'
 import { blockModule, noReadings, type BlockModule } from './blockModule'
 import type { BlockSource } from './blockSource'
@@ -36,8 +37,8 @@ export type SourceBlock<I extends string, T> = {
 export type SourceBlockModule<I extends string> = BlockModule<I, true> & { build: (id: I, spec: BriefSpec, src: BriefSources, now?: number) => Block }
 
 export function sourceBlock<I extends string, T>(d: SourceBlock<I, T>): SourceBlockModule<I> {
-  const { engine, path, label, of } = d.source
-  const from = `${path.split('?')[0]} (engine ${engine.group} · ${engine.name})`
+  const { engine, label, of } = d.source
+  const from = `${addressOf(engine).split('?')[0]} (engine ${engine.group} · ${engine.name})`
   const build = (id: I, _spec: BriefSpec, src: BriefSources, now = Date.now()): Block => {
     const r = of(src)
     const at = new Date(now).toISOString()

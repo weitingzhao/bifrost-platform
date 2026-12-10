@@ -23,13 +23,14 @@ import { agoText } from './lineBlocks'
 import { interfaceLine } from './capabilityBlocks'
 import { blockModule, noReadings } from './blockModule'
 import { CT_TIME } from './briefKit'
+import { addressOf } from './engineReads'
 
 export const MAIL_BLOCKS = defineBlocks('bus-conclusion', 'mail-backlog', 'mail-asks', 'bus-traffic')
 export type MailBlockId = (typeof MAIL_BLOCKS)[number]
 
 /** The letters' window: the longest the read takes. */
 export const OBSERVE_HOURS = 168
-export const busObservePath = () => `/api/v1/bus/observe?${new URLSearchParams({ hours: String(OBSERVE_HOURS) })}`
+export const busObservePath = () => addressOf({ group: 'bus', name: 'observe', params: { hours: String(OBSERVE_HOURS) } })
 export function busObserveOf(body: unknown): BusObserve {
   const o = body as (BusObserve & { data?: BusObserve }) | null
   const p = o && Array.isArray(o.seats) ? o : o?.data

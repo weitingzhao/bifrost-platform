@@ -1,3 +1,4 @@
+import { addressOfRead } from './engineReads'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { pageRead } from '@/api/briefReads'
@@ -70,7 +71,7 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   })
   const all = [lines, debt, map, verdicts, nodes, ...ledgers]
   // The page is as old as its oldest number: what it counts itself, and the cards of the domains it shows.
-  const own = [LINES_READ, DEBT_READ, MAP_READ, VERDICTS_READ, NODES_READ, ...going.map(lineRead)].map((r, i) => (all[i]!.dataUpdatedAt ? ageOf(r.path, all[i]!.dataUpdatedAt) : null))
+  const own = [LINES_READ, DEBT_READ, MAP_READ, VERDICTS_READ, NODES_READ, ...going.map(lineRead)].map((r, i) => (all[i]!.dataUpdatedAt ? ageOf(addressOfRead(r), all[i]!.dataUpdatedAt) : null))
   const at = [...own, ...[...read].map(([of, x]) => (dom == null || of === dom || more.includes(of) ? x.oldest : null))].reduce<number | null>((t, x) => (x == null ? t : Math.min(t ?? x, x)), null)
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
   const reads = [...cardReads().filter(r => wide || first(r)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]

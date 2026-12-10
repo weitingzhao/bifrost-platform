@@ -38,7 +38,7 @@ export function ownerSaidOf(body: unknown): OwnerSaidAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. latest=true: past 50 the route keeps the newest. */
 export const OWNER_SAID_SOURCE = blockSource<OwnerSaidAnswer>({
-  name: 'owner-said', label: 'owner words', path: '/api/v1/agentrt/owner-said?limit=50&latest=true', engine: { group: 'agents', name: 'owner-said', params: { limit: '50', latest: 'true' } },
+  name: 'owner-said', label: 'owner words', engine: { group: 'agents', name: 'owner-said', params: { limit: '50', latest: 'true' } },
   parse: ownerSaidOf, page: { staleTime: 60_000, retry: false },
 })
 

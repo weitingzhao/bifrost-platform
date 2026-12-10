@@ -3,6 +3,7 @@ import { defineBlocks } from './blockRegistry'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { blockModule, noReadings } from './blockModule'
 import type { LedgerLines, LedgerLinesRow } from './linesBlocks'
+import { addressOf } from './engineReads'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 export const CAPABILITY_BLOCKS = defineBlocks('line-capabilities')
@@ -115,7 +116,7 @@ export type CapDomain = { id: string; name?: string; about?: string | null; task
 export type CapTest = { key: string; met: boolean | null; na: boolean; gap: string }
 export type CapStandard = { id: string; title: string; value: number | null; target: number; best?: number | null; best_at?: string | null; measured: boolean; why?: string; /** Each time its value changed, oldest first (m_01M9E0CG); null: it has not; absent: the map keeps none yet. */ steps?: { at: string; from: number; to: number; commit?: string }[] | null; /** How many were checked this read, and of what (0-2-catalog m_01M9BXXW); null when not measured. */ of?: number | null; of_what?: string | null }
 
-export const CAPABILITIES_PATH = '/api/v1/catalog/capabilities'
+export const CAPABILITIES_PATH = addressOf({ group: 'catalog', name: 'capabilities', params: {} })
 const NOT_SERVED = 'not served'
 
 /** The map's answer, the platform's or the engine's ({data: …}). */

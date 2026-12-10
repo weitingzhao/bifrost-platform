@@ -31,8 +31,7 @@ const SERIES_PARAMS = { series: 'day', days: String(ciSeriesDays(SERIES_DAYS_OF)
 /** The read briefReadList's seriesRead makes, written here: this module loads inside blockModules, which briefReadList
  *  imports, so it takes no value from briefReadList. */
 export const CI_SERIES_SOURCE = blockSource<Evaluation>({
-  name: 'ci-series', label: 'per-day readings', path: `/api/v1/readings/evaluation?${new URLSearchParams(SERIES_PARAMS)}`,
-  engine: { group: 'bus', name: 'evaluation', params: SERIES_PARAMS },
+  name: 'ci-series', label: 'per-day readings', engine: { group: 'bus', name: 'evaluation', params: SERIES_PARAMS },
   parse: body => {
     if (typeof body === 'object' && body != null && Array.isArray((body as { readings?: unknown }).readings)) return body as Evaluation
     throw new Error('per-day readings: the answer has no readings')

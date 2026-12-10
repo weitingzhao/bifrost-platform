@@ -30,16 +30,6 @@ export const SLOW_S = 2.5
 export const TOP_S = 10
 
 export const READ_TIME_QUERIES = { p90: 'engine.reads.slow', p50: 'engine.reads.median', calls: 'engine.reads.calls' } as const
-/** The PromQL behind each name, as the engine holds it; the text face asks the platform with it. */
-const PROD = 'namespace="bifrost-platform-prod"'
-export const READ_TIME_PROMQL: Record<keyof typeof READ_TIME_QUERIES, string> = {
-  p90: `histogram_quantile(0.9, sum by (le, handler, read) (rate(engine_read_seconds_bucket{${PROD}}[1d])))`,
-  p50: `histogram_quantile(0.5, sum by (le, handler, read) (rate(engine_read_seconds_bucket{${PROD}}[1d])))`,
-  calls: `sum by (handler, read) (increase(engine_read_seconds_count{${PROD}}[1d]))`,
-}
-const promqlPath = (q: string) => `/api/v1/telemetry/promql?q=${encodeURIComponent(q)}`
-export const READ_TIMES_PATH = promqlPath(READ_TIME_PROMQL.p90)
-
 type Point = { labels?: Record<string, string>; value?: number | string | null }
 const pointsOf = (body: unknown, what: string): Point[] => {
   const b = body as { points?: unknown; data?: { points?: unknown } } | null
@@ -69,7 +59,7 @@ export function readTimesOf(body: unknown): ReadTime[] {
 
 /** The three named queries, each through the face's getter. */
 export const readTimesRun = async (get: RunGet) => {
-  const ask = (k: keyof typeof READ_TIME_QUERIES) => get('telemetry.query', { q: READ_TIME_QUERIES[k] }, promqlPath(READ_TIME_PROMQL[k]))
+  const ask = (k: keyof typeof READ_TIME_QUERIES) => get({ group: 'infra', name: 'telemetry.query', params: { q: READ_TIME_QUERIES[k] } })
   const [p90, p50, calls] = await Promise.all([ask('p90'), ask('p50'), ask('calls')])
   return { p90, p50, calls }
 }
@@ -117,7 +107,7 @@ function cardOf(ts: ReadTime[] | null, reason: string | null): CardSummary {
 /** How long each engine read takes: three of the engine's named PromQL queries in one read (sdk-widget-shell/I36:
  *  the first source a block file declares for itself). */
 export const READ_TIMES_SOURCE = blockSource<ReadTime[]>({
-  name: 'read-times', label: 'read times', path: READ_TIMES_PATH, engine: { group: 'infra', name: 'telemetry.query', params: {} },
+  name: 'read-times', label: 'read times', engine: { group: 'infra', name: 'telemetry.query', params: {} },
   run: readTimesRun, parse: readTimesOf, page: { staleTime: 60_000, retry: false },
 })
 

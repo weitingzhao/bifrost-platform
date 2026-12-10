@@ -3,6 +3,7 @@
 // could be added to one and not the other. Both are built from briefReadList now; this holds the page's half to the
 // list (which engine reads go out for a recipe), the text face's half to the same list (which paths), and a failed
 // page read to that source's reason.
+import { addressOfRead } from '../engineReads'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -89,7 +90,7 @@ describe('the page asks the engine for what briefReadList marks', () => {
     const spec = parseBriefHash(hash)
     const marked = briefReadList(spec, briefPlan(spec)).filter(r => r.on && !r.unavailable)
     const paths = await textPaths(hash)
-    for (const r of marked) expect(paths, r.key).toContain(r.path)
+    for (const r of marked) expect(paths, r.key).toContain(addressOfRead(r))
   })
 
   it('a failed page read is that source\'s reason, never a 0', async () => {

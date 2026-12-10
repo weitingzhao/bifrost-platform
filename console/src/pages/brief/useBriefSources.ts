@@ -1,3 +1,4 @@
+import { addressOfRead } from './engineReads'
 import { type UseQueryResult, useQueries } from '@tanstack/react-query'
 import { pageRead } from '@/api/briefReads'
 import { parseMcpDirectory } from '@/api/governanceMcp'
@@ -52,7 +53,7 @@ export function useBriefSources(spec: BriefSpec, plan: BriefPlan): BriefReads {
       return {
       queryKey: r.page.key,
       queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal, (body: unknown) => { const out = parse(body); keep(r.page.key, body); return out }),
-      initialData: () => { let raw: unknown; const k = takeKept(r.page.key, body => { raw = body; return parse(body) }); if (k) noteAge(r.path, raw, k.at); keptAt = k?.at ?? 0; return k?.data },
+      initialData: () => { let raw: unknown; const k = takeKept(r.page.key, body => { raw = body; return parse(body) }); if (k) noteAge(addressOfRead(r), raw, k.at); keptAt = k?.at ?? 0; return k?.data },
       initialDataUpdatedAt: () => keptAt || undefined,
       enabled: r.page.on ?? r.on,
       staleTime: r.page.staleTime,
@@ -77,7 +78,7 @@ export function useBriefSources(spec: BriefSpec, plan: BriefPlan): BriefReads {
     // the block is drawn as still reading anyway (pending), never as failed.
     sources[r.key] = derived(i) ?? { ok: false, reason: `still reading ${r.page.meanwhile ?? r.label}; the page fills it in when it comes` }
   })
-  const times = list.flatMap((r, i) => ((r.page.on ?? r.on) && results[i]!.dataUpdatedAt ? [ageOf(r.path, results[i]!.dataUpdatedAt)] : []))
+  const times = list.flatMap((r, i) => ((r.page.on ?? r.on) && results[i]!.dataUpdatedAt ? [ageOf(addressOfRead(r), results[i]!.dataUpdatedAt)] : []))
   const waiting = list.some((r, i) => (r.page.holds ?? r.page.on ?? r.on) && results[i]!.isPending)
   const pending = new Map(list.flatMap((r, i) => ((r.page.on ?? r.on) && results[i]!.isPending ? [[r.key as string, r.page.meanwhile ?? r.label] as const] : [])))
   return {

@@ -42,7 +42,7 @@ export function memoryStoreOf(body: unknown): MemoryStoreAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const MEMORY_STORE_SOURCE = blockSource<MemoryStoreAnswer>({
-  name: 'memory-store', label: 'memory readings', path: '/api/v1/agentrt/memories/readings', engine: { group: 'agents', name: 'memory-readings', params: {} },
+  name: 'memory-store', label: 'memory readings', engine: { group: 'agents', name: 'memory-readings', params: {} },
   parse: memoryStoreOf, page: { staleTime: 60_000, retry: false },
 })
 

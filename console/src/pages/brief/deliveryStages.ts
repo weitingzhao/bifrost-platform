@@ -1,5 +1,5 @@
 import type { Read } from './briefCells'
-import { commitsByWork, type Lineage, type LineageCommit, LINEAGE_PATH } from './liveActivity'
+import { commitsByWork, type Lineage, type LineageCommit, LINEAGE_DAYS } from './liveActivity'
 import type { LedgerEntry } from './lineBlocks'
 import { type CommitEvidence, NOTE_NO_RELEASE, NOTE_STEP_NOT_READ } from './stuckStage'
 import { CT_DAY } from './briefKit'
@@ -134,8 +134,7 @@ const STATE: Record<string, PlanRhythmRow['state']> = { ok: 'done', pending: 'pr
 
 /** Each item's commits in the lineage's window as runs on one clock; open items without one say why. */
 export function rhythmOf(open: readonly LedgerEntry[], done: readonly LedgerEntry[], hasKey: (e: LedgerEntry) => boolean, lineage: Read<Lineage> | undefined, now: number): PlanRhythm {
-  // The lineage's window, from its path; read here, not at load (lineBlocks and liveActivity import each other's modules).
-  const DAYS = Number(new URLSearchParams(LINEAGE_PATH.split('?')[1] ?? '').get('days') ?? 2)
+  const DAYS = LINEAGE_DAYS
   const empty = (reason: string): PlanRhythm => ({ from: now - DAYS * 86_400_000, to: now, rows: [], commits: 0, releases: 0, medianMinutes: null, reason })
   if (!lineage) return empty('not read: the commits were not asked for')
   if (!lineage.ok) return empty(lineage.reason)

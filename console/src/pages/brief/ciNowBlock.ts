@@ -34,15 +34,15 @@ export type ReleaseWindow = { open: boolean; window?: { who?: string; what?: str
 const page = { staleTime: 15_000, retry: false, poll: true } as const
 
 export const READY_QUEUE_SOURCE = blockSource<ReadyQueue>({
-  name: 'ci-now-ready-queue', label: 'ready queue', path: '/api/v1/delivery/ready-queue', engine: { group: 'delivery', name: 'ready-queue', params: {} }, page,
+  name: 'ci-now-ready-queue', label: 'ready queue', engine: { group: 'delivery', name: 'ready-queue', params: {} }, page,
   parse: b => { if (isObj(b) && typeof b.as_of === 'string' && Array.isArray(b.repos)) return b as unknown as ReadyQueue; throw new Error('ready queue: unexpected answer') },
 })
 export const WINDOW_SOURCE = blockSource<ReleaseWindow>({
-  name: 'ci-now-release-window', label: 'release window', path: '/api/v1/delivery/release-window', engine: { group: 'delivery', name: 'release-window', params: {} }, page,
+  name: 'ci-now-release-window', label: 'release window', engine: { group: 'delivery', name: 'release-window', params: {} }, page,
   parse: b => { if (isObj(b) && typeof b.open === 'boolean') return b as unknown as ReleaseWindow; throw new Error('release window: unexpected answer') },
 })
 const runsSource = (name: string) => blockSource<PipelineRuns>({
-  name: `ci-now-${name.replace(/^bifrost-/, '')}`, label: `runs of ${short(name)}`, path: `/api/v1/delivery/pipelines/${name}/runs`, engine: { group: 'delivery', name: 'pipeline-runs', params: { name } }, page,
+  name: `ci-now-${name.replace(/^bifrost-/, '')}`, label: `runs of ${short(name)}`, engine: { group: 'delivery', name: 'pipeline-runs', params: { name } }, page,
   // The answer keeps 200 when the cluster did not answer: its own word says so (reachability).
   parse: b => {
     if (!isObj(b) || !Array.isArray(b.runs)) throw new Error(`runs of ${name}: unexpected answer`)

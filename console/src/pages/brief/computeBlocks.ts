@@ -20,6 +20,7 @@ import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, REA
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary, ChartPart } from './cards/cardTypes'
 import { blockModule, noReadings } from './blockModule'
+import { addressOf } from './engineReads'
 
 /** The compute line's page (preset=compute; spec compute-conclusion-spec, 12-07): its conclusion and five detail
  *  blocks, every one from the same single read. */
@@ -32,7 +33,7 @@ export const COMPUTE_READINGS = noReadings(COMPUTE_BLOCKS)
 /** The line the block reports on: its registry entry's (ui-blocks.json), not an id written here. */
 export const COMPUTE_LINE = UI_BLOCKS.find(b => b.id === 'compute-conclusion')?.line ?? ''
 
-export const computeReadingsPath = () => `/api/v1/telemetry/overview?${new URLSearchParams({ group: 'compute' })}`
+export const computeReadingsPath = () => addressOf({ group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } })
 export function computeReadingsOf(body: unknown): TelemetryOverviewResponse {
   if (body == null || typeof body !== 'object' || !Array.isArray((body as TelemetryOverviewResponse).metrics)) throw new Error('compute readings: unexpected answer')
   return body as TelemetryOverviewResponse

@@ -219,7 +219,7 @@ def source_block_file(a: argparse.Namespace) -> str:
  * {a.name} (#brief?b={a.id}; line {a.line}): {a.answers}.
  *
  * It reads its own source, declared here (blockSource.ts, Brief spec 3b): the page through the engine ({group} · {name},
- * ZONE-2), get_brief from the platform ({a.source}). A failed read says why, never 0 (LAW-8). This file only picks and
+ * ZONE-2), get_brief through it too ({a.source}). A failed read says why, never 0 (LAW-8). This file only picks and
  * lays out what the source answered; a number that needs working out is worked out behind the route, not here.
  * Made by scripts/ui-blocks/new_block.py; the TODOs are the line's to fill in.
  */
@@ -236,9 +236,9 @@ export type {T}Row = Record<string, unknown>
 /** The answer checked: a list of rows, or it throws, so a failed read is a reason, never an empty block. */
 export const {c}Of = (body: unknown): {T}Row[] => answerRows(body, '{a.name}')
 
-/** Its source: the page asks the engine, get_brief the platform path. */
+/** Its source: the engine's read; the page and get_brief ask the same one. */
 export const {C}_SOURCE = blockSource<{T}Row[]>({{
-  name: '{a.id}', label: '{a.name.lower()}', path: '{a.source}', engine: {{ group: '{group}', name: '{name}', params: {{}} }},
+  name: '{a.id}', label: '{a.name.lower()}', engine: {{ group: '{group}', name: '{name}', params: {{}} }},
   parse: {c}Of, page: {{ staleTime: 60_000, retry: false }},
 }})
 
@@ -321,7 +321,7 @@ def object_block_file(a: argparse.Namespace) -> str:
  * {a.name} (#brief?b={a.id}; line {a.line}): {a.answers}.
  *
  * It reads its own source, declared here (blockSource.ts, Brief spec 3b): the page through the engine ({group} · {name},
- * ZONE-2), get_brief from the platform ({a.source}). The route answers one object. A failed read, or an answer that
+ * ZONE-2), get_brief through it too ({a.source}). The route answers one object. A failed read, or an answer that
  * says it could not look (error), says why, never 0 (LAW-8). This file only picks and lays out what the source
  * answered; a number that needs working out is worked out behind the route, not here.
  * Made by scripts/ui-blocks/new_block.py --shape object; the TODOs are the line's to fill in.
@@ -342,9 +342,9 @@ export function {c}Of(body: unknown): {T}Answer {{
   return body
 }}
 
-/** Its source: the page asks the engine, get_brief the platform path. */
+/** Its source: the engine's read; the page and get_brief ask the same one. */
 export const {C}_SOURCE = blockSource<{T}Answer>({{
-  name: '{a.id}', label: '{a.name.lower()}', path: '{a.source}', engine: {{ group: '{group}', name: '{name}', params: {{}} }},
+  name: '{a.id}', label: '{a.name.lower()}', engine: {{ group: '{group}', name: '{name}', params: {{}} }},
   parse: {c}Of, page: {{ staleTime: 60_000, retry: false }},
 }})
 

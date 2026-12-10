@@ -15,7 +15,7 @@ import { clip } from './briefKit'
 
 /** Two days of commits, so the last 24 hours are whole whatever the hour. The read is cached on the platform for up
  *  to five minutes: a commit can take that long to show; a task letter's read or delivery shows at the next refresh. */
-export const LINEAGE_PATH = '/api/v1/lineage?days=2'
+export const LINEAGE_DAYS = 2
 export const RECENT_HOURS = 24
 /** The page asks again this often while it is open and in front (a hidden tab does not ask). Each ask reads the
  *  ledger, which reads every commit's release step: 30 s with pages left open multiplied that load (事故 2026-12-05). */

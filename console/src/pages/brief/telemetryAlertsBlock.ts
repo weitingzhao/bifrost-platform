@@ -47,7 +47,7 @@ export function telemetryAlertsOf(body: unknown): TelemetryAlertsAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const TELEMETRY_ALERTS_SOURCE = blockSource<TelemetryAlertsAnswer>({
-  name: 'telemetry-alerts', label: 'firing alerts', path: '/api/v1/telemetry/alerts', engine: { group: 'infra', name: 'telemetry.alerts', params: {} },
+  name: 'telemetry-alerts', label: 'firing alerts', engine: { group: 'infra', name: 'telemetry.alerts', params: {} },
   parse: telemetryAlertsOf, page: { staleTime: 60_000, retry: false },
 })
 

@@ -24,7 +24,7 @@ export const stgSmokeOf = (body: unknown): StgSmokeRow[] => answerRows(body, 'ST
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const STG_SMOKE_SOURCE = blockSource<StgSmokeRow[]>({
-  name: 'stg-smoke', for: ['stg-smoke'], label: 'stg smoke', path: '/api/v1/delivery/stg/smoke', engine: { group: 'delivery', name: 'stg-smoke', params: {} },
+  name: 'stg-smoke', for: ['stg-smoke'], label: 'stg smoke', engine: { group: 'delivery', name: 'stg-smoke', params: {} },
   parse: stgSmokeOf, page: { staleTime: 60_000, retry: false },
 })
 

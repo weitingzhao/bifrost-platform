@@ -1,12 +1,14 @@
 import { plugIn } from '../src/pages/brief/plugged'
 import type { WidgetModule } from '../src/pages/brief/widgets/widget'
 import { CHECKS_PATH, type CheckReport } from '../src/pages/brief/check/checks'
+import { type EngineRead, engineAnswer } from '../src/pages/brief/engineReads'
 import { checkSources } from '../src/pages/brief/check/sourceCheck'
 
 /*
  * The hourly check as a program (lobby-check.mjs beside the Console's page, built by vite.check.config.ts; the CronJob
- * lobby-check runs the one of the Console it checks): reads the platform with a reporter's token, posts each widget's
- * answer, prints what is wrong or could not be told. PLATFORM_API, PLATFORM_TOKEN, BIFROST_SESSION; DRY=1 posts nothing.
+ * lobby-check runs the one of the Console it checks): reads a widget through the UI engine as the page does, and its
+ * source from the platform, with a reporter's token; posts each widget's answer, prints what is wrong or could not be
+ * told. PLATFORM_API, UI_ENGINE, PLATFORM_TOKEN, BIFROST_SESSION; DRY=1 posts nothing.
  */
 
 plugIn(Object.values(import.meta.glob<{ default: WidgetModule }>('../src/pages/brief/widgets/*.widget.ts', { eager: true })).map(m => m.default))
@@ -14,7 +16,12 @@ plugIn(Object.values(import.meta.glob<{ default: WidgetModule }>('../src/pages/b
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined>; exit: (n: number) => never; stdout: { write: (s: string, done?: () => void) => void } } }).process
 const say = (line: string) => env.stdout.write(`${line}\n`)
 const API = env.env.PLATFORM_API ?? 'http://platform-api:8780'
+const ENGINE = env.env.UI_ENGINE ?? 'http://ui-engine:8796'
 const headers = { Authorization: `Bearer ${env.env.PLATFORM_TOKEN ?? ''}`, 'Content-Type': 'application/json', 'X-Bifrost-Session': env.env.BIFROST_SESSION ?? 'cronjob:lobby-check' }
+const askEngine = async (path: string, more: Record<string, string> = {}) => {
+  const r = await fetch(ENGINE + path, { headers: { ...headers, ...more }, signal: AbortSignal.timeout(60_000) })
+  try { return await r.json() as unknown } catch { throw new Error(`engine: HTTP ${r.status}`) }
+}
 const ask = async (path: string, init: RequestInit = {}) => {
   const r = await fetch(API + path, { ...init, headers, signal: AbortSignal.timeout(60_000) })
   if (!r.ok) throw new Error(`${path.split('?')[0]} HTTP ${r.status}`)
@@ -23,10 +30,10 @@ const ask = async (path: string, init: RequestInit = {}) => {
 // A handful at a time: the job is nobody's hurry, and the platform answers people meanwhile.
 const line: (() => void)[] = []
 let going = 0
-const get = async (path: string) => {
+const get = async (path: string, read?: EngineRead) => {
   if (going >= 6) await new Promise<void>(go => line.push(go))
   going++
-  try { return await ask(path) } finally { going--; line.shift()?.() }
+  try { return await (read ? engineAnswer(read, askEngine) : ask(path)) } finally { going--; line.shift()?.() }
 }
 
 const rows = await checkSources(get, Date.now, () => new Promise(r => setTimeout(r, 90_000)))

@@ -1,3 +1,4 @@
+import type { EngineRead } from '../engineReads'
 import { describe, expect, it } from 'vitest'
 import { SDK_RULE_LIST, sdkRulesBlock } from '../sdkRulesBlock'
 import { GRID } from '../sdkGrid'
@@ -77,7 +78,7 @@ describe('an evaluation read of more names than the engine takes', () => {
     const def = evaluationRead(7, names, true)
     expect(def.run).toBeDefined()
     const asked: string[] = []
-    const body = await def.run!(async (_read, p) => { asked.push(p.name!); return { window: {}, readings: p.name!.split(',').map(name => ({ name, value: 1 })) } })
+    const body = await def.run!(async r => { const p = (r as EngineRead).params; asked.push(p.name!); return { window: {}, readings: p.name!.split(',').map(name => ({ name, value: 1 })) } })
     expect(asked).toEqual([names.slice(0, EVAL_NAMES_PER_READ).join(','), 'r16'])
     expect(def.parse(body).readings.map(r => r.name)).toEqual(names)
     expect(evaluationRead(7, names.slice(0, 16), true).run).toBeUndefined()
@@ -86,10 +87,10 @@ describe('an evaluation read of more names than the engine takes', () => {
   it('fails, never joins, when the parts answer different windows; the per-day read is split the same way', async () => {
     const names = Array.from({ length: 20 }, (_, i) => `r${i}`)
     let n = 0
-    const get = async (_read: string, p: Record<string, string>) => ({ window: { to: n++ ? '2026-12-09' : '2026-12-08' }, readings: p.name!.split(',').map(name => ({ name, value: 1 })) })
+    const get = async (r: EngineRead | string) => ({ window: { to: n++ ? '2026-12-09' : '2026-12-08' }, readings: (r as EngineRead).params.name!.split(',').map(name => ({ name, value: 1 })) })
     await expect(evaluationRead(7, names, false).run!(get)).rejects.toThrow('different windows')
     const asked: string[] = []
-    await seriesRead(7, names).run!(async (_read, p) => { asked.push(p.series!); return { window: {}, readings: [] } })
+    await seriesRead(7, names).run!(async r => { asked.push((r as EngineRead).params.series!); return { window: {}, readings: [] } })
     expect(asked).toEqual(['day', 'day'])
   })
 })

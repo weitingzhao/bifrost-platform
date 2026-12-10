@@ -42,10 +42,14 @@ export function briefAddress(args: BriefArgs): string {
 type Spec = { blocks: string[] }
 type SpecModule = { parseBriefHash(hash: string): Spec }
 type GetText = (path: string) => Promise<{ media_type: string; text: string }>
+/** One of the engine's reads by name (console/src/pages/brief/engineReads.ts). */
+type EngineRead = { group: string; name: string; params: Record<string, string> }
+type Get = (path: string, read?: EngineRead) => Promise<unknown>
 type TextModule = {
-  briefTextFromPlatform(spec: Spec, get: (path: string) => Promise<unknown>, now?: number, getText?: GetText): Promise<string>
-  briefJsonFromPlatform(spec: Spec, get: (path: string) => Promise<unknown>, now?: number, getText?: GetText): Promise<unknown>
-  scopeTextFromPlatform(address: string, get: (path: string) => Promise<unknown>, files: string[], now?: number): Promise<string | null>
+  briefTextFromPlatform(spec: Spec, get: Get, now?: number, getText?: GetText): Promise<string>
+  briefJsonFromPlatform(spec: Spec, get: Get, now?: number, getText?: GetText): Promise<unknown>
+  scopeTextFromPlatform(address: string, get: Get, files: string[], now?: number): Promise<string | null>
+  engineAnswer(read: EngineRead, ask: (path: string, headers?: Record<string, string>) => Promise<unknown>): Promise<unknown>
 }
 
 /** Where the Console's brief modules are, from this file (mcp/platform/src → console/src/pages/brief). */
@@ -58,15 +62,21 @@ export const BRIEF_MODULES = new URL('../../../console/src/pages/brief/', import
  * STG's own is stg.<console_host> (k8s/overlays/platform-stg/ops-ingressroute.yaml). Unknown: the bare address.
  */
 export function briefPageUrl(address: string, health: unknown, env: NodeJS.ProcessEnv = process.env): string {
+  const at = consoleUrl(health, env)
+  return at ? `${at}/${address}` : address
+}
+
+/** The Console of the platform this server reads, which its UI engine is behind (/engine); null when it is not known. */
+export function consoleUrl(health: unknown, env: NodeJS.ProcessEnv = process.env): string | null {
   const set = env.PLATFORM_CONSOLE_URL?.trim().replace(/\/$/, '')
-  if (set) return `${set}/${address}`
+  if (set) return set
   const h = (health ?? {}) as { namespace?: unknown; console_host?: unknown }
   const host = typeof h.console_host === 'string' && h.console_host ? h.console_host : null
   const ns = typeof h.namespace === 'string' ? h.namespace : ''
-  if (!host) return address
-  if (ns === 'bifrost-platform-prod') return `https://${host}/${address}`
-  if (ns === 'bifrost-platform-stg') return `https://stg.${host}/${address}`
-  return address
+  if (!host) return null
+  if (ns === 'bifrost-platform-prod') return `https://${host}`
+  if (ns === 'bifrost-platform-stg') return `https://stg.${host}`
+  return null
 }
 
 let loaded: Promise<SpecModule & TextModule> | undefined
@@ -86,7 +96,7 @@ function briefModules(): Promise<SpecModule & TextModule> {
     const { tsImport } = await import('tsx/esm/api')
     const spec = (await tsImport(specUrl, import.meta.url)) as SpecModule
     const text = (await tsImport(textUrl, import.meta.url)) as TextModule
-    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform, briefJsonFromPlatform: text.briefJsonFromPlatform, scopeTextFromPlatform: text.scopeTextFromPlatform }
+    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform, briefJsonFromPlatform: text.briefJsonFromPlatform, scopeTextFromPlatform: text.scopeTextFromPlatform, engineAnswer: text.engineAnswer }
   })().catch((err) => {
     loaded = undefined
     throw err
@@ -99,33 +109,40 @@ const widgetFiles = (): string[] => readdirSync(new URL('widgets/', BRIEF_MODULE
 
 export async function briefText(
   args: BriefArgs,
-  get: (path: string) => Promise<unknown>,
+  platform: (path: string) => Promise<unknown>,
   now?: number,
-  getText?: GetText,
+  texts?: GetText,
   getViewed?: (path: string, view: string) => Promise<unknown>,
   git: Git = checkoutGit(),
+  engine?: (base: string, path: string, headers?: Record<string, string>) => Promise<unknown>,
 ): Promise<string> {
-  const { parseBriefHash, briefTextFromPlatform, briefJsonFromPlatform, scopeTextFromPlatform } = await briefModules()
+  const { parseBriefHash, briefTextFromPlatform, briefJsonFromPlatform, scopeTextFromPlatform, engineAnswer } = await briefModules()
   const address = briefAddress(args)
   const spec = parseBriefHash(address)
   const json = args.format === 'json'
   // The one read that says this call viewed the brief and which blocks (brief-use). json counts as the agent's face,
   // format=text: the platform's view counter knows page and text only (api/internal/httpmetrics views.go).
-  const health = (getViewed ? getViewed('/health', briefView(spec.blocks)) : get('/health')).catch(() => null)
+  const health = (getViewed ? getViewed('/health', briefView(spec.blocks)) : platform('/health')).catch(() => null)
+  // The page's own door: what the engine reads is asked of it, with no second way when it does not answer. A platform
+  // whose engine is not known (a local one) is read by its addresses.
+  const base = engine ? consoleUrl(await health) : null
+  const read = (r: EngineRead) => engineAnswer(r, (path, headers) => engine!(base!, path, headers))
+  const get: Get = (path, r) => (base && r ? read(r) : platform(path))
+  const getText: GetText | undefined = texts && base ? async path => ({ media_type: NOTE_MEDIA, text: JSON.stringify(await read({ group: 'agents', name: 'artifact', params: { artifact: decodeURIComponent(path.split('/').pop() ?? '') } })) }) : texts
   // A summary page has one face for an agent, its words: they come as one field.
   if (json && (args.lead || args.at || args.w)) {
     const [text, h] = await Promise.all([scopeTextFromPlatform(address, get, widgetFiles(), now), health])
-    const drift = await briefCodeDrift(h, get, git)
+    const drift = await briefCodeDrift(h, platform, git)
     return JSON.stringify({ text, ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
   }
   if (json) {
     const [data, h] = await Promise.all([briefJsonFromPlatform(spec, get, now, getText), health])
-    const drift = await briefCodeDrift(h, get, git)
+    const drift = await briefCodeDrift(h, platform, git)
     return JSON.stringify({ ...(data as object), ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
   }
   const said = async () => (args.whole ? null : await scopeTextFromPlatform(address, get, widgetFiles(), now)) ?? briefTextFromPlatform(spec, get, now, getText)
   const [text, h] = await Promise.all([said(), health])
-  const drift = await briefCodeDrift(h, get, git)
+  const drift = await briefCodeDrift(h, platform, git)
   return `${text}${drift ? `\n\n${drift}` : ''}\n\npage: ${briefPageUrl(address, h)}`
 }
 

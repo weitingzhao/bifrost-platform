@@ -4,7 +4,6 @@ import type { Cell, Read } from './briefCells'
 import { agoText, type LedgerEntry } from './lineBlocks'
 
 /** The task-letter read used by list_tasks, including closed tasks in its 30-day window. */
-export const tasksPath = (session: string) => `/api/v1/agentrt/tasks?${new URLSearchParams({ for: `thread:${session.replace(/^thread:/, '')}`, state: 'all' })}`
 
 export type HandedTask = {
   task_id: string

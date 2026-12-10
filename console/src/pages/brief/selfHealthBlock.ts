@@ -36,7 +36,7 @@ export function selfHealthOf(body: unknown): SelfHealthAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const SELF_HEALTH_SOURCE = blockSource<SelfHealthAnswer>({
-  name: 'self-health', label: 'platform self-check', path: '/api/v1/self-health', engine: { group: 'infra', name: 'self-health', params: {} },
+  name: 'self-health', label: 'platform self-check', engine: { group: 'infra', name: 'self-health', params: {} },
   parse: selfHealthOf, page: { staleTime: 60_000, retry: false },
 })
 

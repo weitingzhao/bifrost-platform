@@ -4,6 +4,7 @@ import { agoText } from './lineBlocks'
 import { defineBlocks } from './blockRegistry'
 import { blockModule, noReadings } from './blockModule'
 import { clip } from './briefKit'
+import { addressOf } from './engineReads'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 export const NEEDS_OWNER_BLOCKS = defineBlocks('needs-owner')
@@ -53,8 +54,8 @@ export type OwnerAsksRead = { requests?: Read<OwnerRequest[]>; questions?: Read<
 /** The Owner's cards and questions as the reads hold them, only those that were read. */
 export const ownerAsksOf = (src: Pick<BriefSources, 'ownerRequests' | 'ownerQuestions'>): OwnerAsksRead => ({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) })
 
-export const REQUESTS_PATH = '/api/v1/approvals?status=pending'
-export const QUESTIONS_PATH = '/api/v1/questions?status=open'
+export const REQUESTS_PATH = addressOf({ group: 'agents', name: 'approvals', params: { status: 'pending' } })
+export const QUESTIONS_PATH = addressOf({ group: 'agents', name: 'questions', params: { status: 'open' } })
 
 const listOf = (body: unknown, key: string): unknown[] => {
   const o = body as Record<string, unknown> | null

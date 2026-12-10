@@ -32,7 +32,7 @@ export function dataHusbandryOf(body: unknown): DataHusbandryAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const DATA_HUSBANDRY_SOURCE = blockSource<DataHusbandryAnswer>({
-  name: 'data-husbandry', label: 'data lanes', path: '/api/v1/data-husbandry', engine: { group: 'catalog', name: 'data-husbandry', params: {} },
+  name: 'data-husbandry', label: 'data lanes', engine: { group: 'catalog', name: 'data-husbandry', params: {} },
   parse: dataHusbandryOf, page: { staleTime: 60_000, retry: false },
 })
 

@@ -23,6 +23,7 @@ import type { RoundDates, ScopeData, WidgetModule } from './widgets/widget'
 
 export { parseBriefHash } from './briefSpec'
 export { briefJsonFromPlatform, briefTextFromPlatform } from './briefText'
+export { engineAnswer } from './engineReads'
 
 let plugged: Promise<void> | undefined
 /** The widgets' modules, from the addresses of their files (widgets/*.widget.ts). */
@@ -48,7 +49,7 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
   // As the page: the oldest of the answers' own times, where an answer says none, now.
   let at = now
   const times = new Map<string, number>()
-  const once: PlatformGet = path => { const was = asked.get(path); if (was) return was; const r = get(path).then(b => { const t = Math.min(now, ownTime(b) ?? now); times.set(path, t); at = Math.min(at, t); return b }); asked.set(path, r); return r }
+  const once: PlatformGet = (path, read) => { const was = asked.get(path); if (was) return was; const r = get(path, read).then(b => { const t = Math.min(now, ownTime(b) ?? now); times.set(path, t); at = Math.min(at, t); return b }); asked.set(path, r); return r }
   // One class: its own widgets, of every domain, as its number is set beside the whole's. All of them: the domain's.
   // Widgets named: they alone, so that one is read as fast as it answers.
   const named = scope.only ? WIDGET_BLOCKS.filter(b => scope.only!.includes(b.id)) : []

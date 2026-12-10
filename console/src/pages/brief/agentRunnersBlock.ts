@@ -39,7 +39,7 @@ export function agentRunnersOf(body: unknown): AgentRunnersAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const AGENT_RUNNERS_SOURCE = blockSource<AgentRunnersAnswer>({
-  name: 'agent-runners', label: 'agent runners', path: '/api/v1/agent/bridge', engine: { group: 'agents', name: 'agent-bridge', params: {} },
+  name: 'agent-runners', label: 'agent runners', engine: { group: 'agents', name: 'agent-bridge', params: {} },
   parse: agentRunnersOf, page: { staleTime: 60_000, retry: false },
 })
 

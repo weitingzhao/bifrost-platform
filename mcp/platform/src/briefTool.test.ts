@@ -182,3 +182,19 @@ test('get_brief opens a summary page at a class, a domain and the widgets picked
   assert.match((await briefText({}, dead)).split('\n')[0]!, /^All domains, all classes \(#brief\)/)
   assert.match(JSON.parse(await briefText({ lead: 'now', format: 'json' }, dead)).text, /^All domains, Now/)
 })
+
+// Task m_01M9GETJ3Y (12-10): agents read by the page's door. One address is written in one place (the engine's), so a
+// read is asked of the engine by name; an engine that does not answer leaves the read unread, never 0 and never read
+// another way.
+test('get_brief reads through the engine, and an engine that is down reads as not read', async () => {
+  const health = { namespace: 'bifrost-platform-prod', console_host: 'ops.example' }
+  const plain: string[] = [], asked: string[] = []
+  const get = async (p: string) => { plain.push(p); return p === '/health' ? health : Promise.reject(new Error(`HTTP 404 ${p}`)) }
+  const run = (engine: (base: string, path: string) => Promise<unknown>) => briefText({ b: 'line-alive' }, get, undefined, undefined, undefined, () => { throw new Error('no git') }, engine)
+  const down = await run(async (base, p) => { asked.push(base + p); throw new Error('engine: HTTP 502') })
+  assert.deepEqual(asked, ['https://ops.example/engine/v1/catalog?read=workforce'])
+  assert.match(down, /not read[^\n]*engine: HTTP 502/)
+  assert.ok(!plain.some(p => p.includes('/catalog/workforce')), 'the platform is not asked in its place')
+  const empty = await run(async () => ({ data: null, evidence: [{ outcome: 'failed', detail: 'HTTP 503' }] }))
+  assert.match(empty, /not read[^\n]*HTTP 503/)
+})

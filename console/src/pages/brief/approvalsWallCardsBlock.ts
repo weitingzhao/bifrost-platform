@@ -46,7 +46,7 @@ export function approvalsWallCardsOf(body: unknown): ApprovalsWallCardsAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path (the route's default window, 30 days). */
 export const APPROVALS_WALL_CARDS_SOURCE = blockSource<ApprovalsWallCardsAnswer>({
-  name: 'approvals-wall-cards', label: 'walls that made cards', path: '/api/v1/readings/wall-blocks', engine: { group: 'agents', name: 'wall-blocks', params: {} },
+  name: 'approvals-wall-cards', label: 'walls that made cards', engine: { group: 'agents', name: 'wall-blocks', params: {} },
   parse: approvalsWallCardsOf, page: { staleTime: 60_000, retry: false },
 })
 

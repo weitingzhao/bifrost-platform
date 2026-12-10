@@ -40,7 +40,7 @@ export function lawMaintenanceOf(body: unknown): LawMaintenanceAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const LAW_MAINTENANCE_SOURCE = blockSource<LawMaintenanceAnswer>({
-  name: 'law-maintenance', label: 'law upkeep', path: '/api/v1/agentrt/laws/maintenance', engine: { group: 'agents', name: 'laws-maintenance', params: {} },
+  name: 'law-maintenance', label: 'law upkeep', engine: { group: 'agents', name: 'laws-maintenance', params: {} },
   parse: lawMaintenanceOf, page: { staleTime: 60_000, retry: false },
 })
 

@@ -16,13 +16,14 @@ import { type Block, type BriefSources, type Cell, type Read, READ_MISS_TEXT, fa
 import type { BriefSpec } from './briefSpec'
 import type { CardException, CardSummary } from './cards/cardTypes'
 import { blockModule } from './blockModule'
+import { addressOf } from './engineReads'
 
 export const APPROVALS_BLOCKS = defineBlocks('approvals-readings')
 export type ApprovalsBlockId = (typeof APPROVALS_BLOCKS)[number]
 /** Not evaluation readings: the approval readings are their own route. */
 export const APPROVALS_READINGS: Record<ApprovalsBlockId, string[]> = { 'approvals-readings': [] }
 
-export const APPROVALS_PATH = '/api/v1/readings/approvals'
+export const APPROVALS_PATH = addressOf({ group: 'agents', name: 'approval-readings', params: {} })
 /** The route's answer, checked as the CI page checks it: one the rows cannot use is a failed read, never an empty
  *  table. */
 export function approvalReadingsOf(body: unknown): ApprovalReadings {

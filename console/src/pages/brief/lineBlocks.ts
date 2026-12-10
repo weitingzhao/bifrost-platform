@@ -167,7 +167,6 @@ export const goalIdOf = (line: string, goal: string) => (goal.includes('/') ? go
 /** The line's ledger read; with a goal, ?parent= cuts it to that goal and what sits under it, with the goal's rollup
  *  (a platform without the parameter answers the whole line, and the block cuts it itself). */
 /** done=all: every done item, so stages, rounds and the done list count all of them, not the newest five. */
-export const ledgerPath = (line: string) => `/api/v1/agentrt/ledger/lines/${encodeURIComponent(line)}?days=${PLAN_DAYS}&done=all`
 
 /** The line out of the platform's answer. When it carries done.all, that list is the line's done items and their count;
  *  a platform or engine that does not pass done=all leaves the newest five and the page says how many it counted. */
@@ -226,8 +225,7 @@ export const waitsOnOwner = (e: LedgerEntry) =>
 
 
 /** The platform's cards, newest 500 in summary (GET /api/v1/approvals?status=all&view=summary&limit=500). */
-const CARDS_LIMIT = 500
-export const CARDS_PATH = `/api/v1/approvals?status=all&view=summary&limit=${CARDS_LIMIT}`
+export const CARDS_LIMIT = 500
 
 /** The card an item says it waits on, as the platform has it: pending (on the Owner now), decided, expired, not
  *  found, or not read; whether the line's own session asked it. Nothing when the item names no card number. */
@@ -911,7 +909,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'rhythm': [`Delivery rhythm: each item with a commit in the lineage's last two days, on one clock (Chicago); each commit a run from its own time to when it reached STG and PROD (the lineage's reached[]). "main" is the commit's own time: the lineage serves no time of reaching main. Open items with no commit in the window say why. Newest first.`],
     'needs-you': [
       ...said(ownerItems.concat(noCardItems)),
-      `Waiting on you (Needs you, and the on you count): only what is open on the platform now: items whose request (approval:<n> or question:<n>) the ledger reads open, items whose named card is pending and not expired (${CARDS_PATH}), and the cards and questions the line's session has open. A card already executed, rejected, expired or withdrawn is not on you: its item stays in In progress with the card's state. An item that says it waits on the Owner with no card the platform shows (no number, not among its newest cards, or cards not read) is listed apart and not counted.${noCard.length ? ` ${noCard.length} such.` : ''}${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
+      `Waiting on you (Needs you, and the on you count): only what is open on the platform now: items whose request (approval:<n> or question:<n>) the ledger reads open, items whose named card is pending and not expired (GET /api/v1/approvals, the newest ${CARDS_LIMIT}), and the cards and questions the line's session has open. A card already executed, rejected, expired or withdrawn is not on you: its item stays in In progress with the card's state. An item that says it waits on the Owner with no card the platform shows (no number, not among its newest cards, or cards not read) is listed apart and not counted.${noCard.length ? ` ${noCard.length} such.` : ''}${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
     ],
     'in-progress': [
       ...(stuck ? [`Where the open work waits: each in-progress item at its furthest-behind commit (the ledger's evidence: not on main, or on main and not on PROD), placed on STG when an STG deliverable runs it or a newer commit of main (${'GET /api/v1/delivery/released'}, ${'/delivery/unreleased'}), with how long it has waited there; a release stage names the release window (GET /api/v1/delivery/release-window). A commit no release carries (the ledger reads a bifrost-trade-infra commit of governance files only: agent-config/, scripts/, docs/) is placed by each host's shared checkout instead (GET /api/v1/agent/sessions/manifests), never on STG or PROD; one whose files were not read is not placed. Moved: an item written, changed or with a commit in the last 24h.`] : []),

@@ -14,9 +14,10 @@ import { CT_DAY } from './briefKit'
 import { REGISTERED_DOMAINS, UI_BLOCKS } from './blockRegistry'
 import type { HandedTask, TaskList } from './handedOut'
 import type { OverlapTotals } from '@/domains/foundation/catalog/api/domainStatus'
+import { addressOf } from './engineReads'
 
 /** Whether the borders are kept: what the sessions of the last 7 days changed in other domains. */
-export const OVERLAP_PATH = '/api/v1/catalog/overlap'
+export const OVERLAP_PATH = addressOf({ group: 'catalog', name: 'overlap', params: {} })
 /** A session that changed files of a domain not its seat's, and which domains. */
 export type Crossing = { session: string; seat?: string; domains?: string[]; out_of_domain_files: number; touched?: { domain: string; files: number; samples?: string[] }[] }
 /** A Chicago day of the window, the first and the last not whole: the files the lines changed, and those in other domains. */

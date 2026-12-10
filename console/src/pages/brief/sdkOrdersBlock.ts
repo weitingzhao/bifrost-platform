@@ -10,6 +10,7 @@
  * it. A delivered order is not done here until the SDK has judged it. The summaries are the letters' own words.
  */
 
+import { addressOfRead } from './engineReads'
 import { defineBlocks, UI_BLOCKS } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, READ_MISS_TEXT, type SeatEntry, failKind, muted, plainReason, seatByThread, seatsOf, secondsText } from './briefCells'
 import type { BriefSpec } from './briefSpec'
@@ -18,7 +19,6 @@ import { blockModule, noReadings } from './blockModule'
 import { blockSource } from './blockSource'
 import { missOf } from './alignmentBlocks'
 import { type HandedTask, type TaskList, tasksOf } from './handedOut'
-import { rosterTasksPath } from './stationBlocks'
 
 export const SDK_ORDERS_BLOCKS = defineBlocks('sdk-orders')
 export type SdkOrdersId = (typeof SDK_ORDERS_BLOCKS)[number]
@@ -28,11 +28,11 @@ const SELF = UI_BLOCKS.find(b => b.id === 'sdk-orders')
 const SEAT = SELF?.line ?? ''
 
 export const SDK_ORDERS_SOURCE = blockSource<TaskList>({
-  name: 'sdk-orders', label: 'orders', path: rosterTasksPath(SEAT), engine: { group: 'agents', name: 'tasks', params: { for: `roster:${SEAT}`, state: 'all' } },
+  name: 'sdk-orders', label: 'orders', engine: { group: 'agents', name: 'tasks', params: { for: `roster:${SEAT}`, state: 'all' } },
   parse: tasksOf, page: { staleTime: 60_000, retry: false },
 })
 export const SDK_ORDER_SEATS = blockSource<SeatEntry[]>({
-  name: 'sdk-order-seats', label: 'seats', path: '/api/v1/catalog/seats', engine: { group: 'catalog', name: 'seats', params: {} },
+  name: 'sdk-order-seats', label: 'seats', engine: { group: 'catalog', name: 'seats', params: {} },
   parse: seatsOf, page: { staleTime: 300_000, retry: false },
 })
 
@@ -87,7 +87,7 @@ function table(src: BriefSources, now: number): Block {
   const base = {
     id: 'sdk-orders' as const, title: (SELF?.name ?? 'Orders'), columns: ['Line', 'Order', 'State', 'Sent', 'Due', 'Still missing'],
     cols: [{ width: '14%', wrap: 'normal' as const }, { width: '42%', role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'normal' as const }, undefined],
-    source: `task letters the SDK's seat sent (GET ${SDK_ORDERS_SOURCE.path}), the roster (GET ${SDK_ORDER_SEATS.path}), law_scan_ui_block_standard's places`,
+    source: `task letters the SDK's seat sent (GET ${addressOfRead(SDK_ORDERS_SOURCE)}), the roster (GET ${addressOfRead(SDK_ORDER_SEATS)}), law_scan_ui_block_standard's places`,
     wholeInText: true as const,
     rules: ['An order is past due when its date has passed and the line has not handed it back; to check when the line has and the SDK has not judged it. Still missing: the line\'s misses of the widget standard by the last daily scan, without questions still guessed.'],
   }

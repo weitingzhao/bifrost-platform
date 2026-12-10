@@ -16,7 +16,7 @@ export type SourceKey = `src:${string}`
 
 export type BlockSource<T = unknown> = ReadDef<T> & {
   /** Required: a view reads only through the engine (ZONE-2). Where no engine runs, or it does not serve this read,
-   *  the page says "not served by the engine" and never reads the platform; `path` is the text face's (get_brief). */
+   *  the page says "not served by the engine" and never reads the platform. */
   engine: EngineRead
   /** kebab-case, unique over every module (blockSources.test). */
   name: string

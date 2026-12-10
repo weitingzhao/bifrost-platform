@@ -55,11 +55,11 @@ export function networkAnomaliesOf(body: unknown): NetworkAnomalies {
 
 /** Its sources: the page asks the engine, get_brief the platform path. */
 export const NETWORK_STATUS_SOURCE = blockSource<NetworkSla>({
-  name: 'network-status', label: 'network devices', path: '/api/v1/network/sla', engine: { group: 'infra', name: 'network.sla', params: {} },
+  name: 'network-status', label: 'network devices', engine: { group: 'infra', name: 'network.sla', params: {} },
   parse: networkSlaOf, page: { staleTime: 60_000, retry: false },
 })
 export const NETWORK_ANOMALIES_SOURCE = blockSource<NetworkAnomalies>({
-  name: 'network-anomalies', label: 'network anomalies', path: '/api/v1/network/anomalies', engine: { group: 'infra', name: 'network.anomalies', params: {} },
+  name: 'network-anomalies', label: 'network anomalies', engine: { group: 'infra', name: 'network.anomalies', params: {} },
   parse: networkAnomaliesOf, page: { staleTime: 60_000, retry: false },
 })
 

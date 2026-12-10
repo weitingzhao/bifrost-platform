@@ -22,7 +22,6 @@ export const LAW_READINGS: Record<LawBlockId, string[]> = { 'law-conclusion': []
 /** The legislation line's seat: law-conclusion's Interface line (conclusion format v1). */
 export const LAW_SEAT = UI_BLOCKS.find(b => b.id === 'law-conclusion')?.line ?? ''
 
-export const ISSUES_PATH = '/api/v1/agentrt/owner-issues?brief=1'
 export type IssuesRead = Pick<OwnerIssuesAnswer, 'issues' | 'came_back_after_law'> & { by_stage: Record<string, number> }
 
 export function issuesOf(body: unknown): IssuesRead {

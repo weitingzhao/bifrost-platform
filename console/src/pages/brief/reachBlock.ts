@@ -1,3 +1,4 @@
+import type { EngineRead } from './engineReads'
 import { type Block, type Cell, type McpOverview, type Read, type SessionManifest, muted, notMeasured } from './briefCells'
 import { defineBlocks } from './blockRegistry'
 import { CT_TIME, isObj } from './briefKit'
@@ -74,8 +75,7 @@ export function hostCheckouts(sessions: readonly SessionManifest[]): HostCheckou
 const ASKED_MAX = 20
 const HEAD = /^[0-9a-f]{7,40}$/
 
-/** A read of one platform answer: the engine's group read on the page, the platform path in get_brief. */
-export type ReachGet = (read: 'released' | 'unreleased' | 'session-manifests', params: Record<string, string>, path: string, group?: string) => Promise<unknown>
+export type ReachGet = (read: EngineRead) => Promise<unknown>
 
 /** The environments a reach row is about: STG and PROD, read (no reason) and naming commits. */
 const placed = (r: Released['running'][number]) => r.environment !== '' && !r.reason && r.commits != null
@@ -84,8 +84,8 @@ const placed = (r: Released['running'][number]) => r.environment !== '' && !r.re
  *  main has that PROD lacks and how far those checkouts are behind. */
 export async function readReach(get: ReachGet): Promise<Reach> {
   const [body, checkouts] = await Promise.all([
-    get('released', {}, '/api/v1/delivery/released'),
-    get('session-manifests', {}, '/api/v1/agent/sessions/manifests', 'agents').then(
+    get({ group: 'delivery', name: 'released', params: {} }),
+    get({ group: 'agents', name: 'session-manifests', params: {} }).then(
       (b): Read<HostCheckouts[]> => (isObj(b) && Array.isArray(b.sessions) ? { ok: true, data: hostCheckouts(b.sessions as SessionManifest[]) } : { ok: false, reason: 'session manifests: unexpected answer' }),
       (e: unknown): Read<HostCheckouts[]> => ({ ok: false, reason: e instanceof Error ? e.message : String(e) })),
   ])
@@ -96,7 +96,7 @@ export async function readReach(get: ReachGet): Promise<Reach> {
     try {
       const heads = [...new Set((checkouts.ok ? checkouts.data : []).map(c => c.heads[repo] ?? ''))].filter(h => HEAD.test(h)).slice(0, ASKED_MAX)
       const params: Record<string, string> = { repo, ...(heads.length ? { at: heads.join(',') } : {}) }
-      const u = await get('unreleased', params, `/api/v1/delivery/unreleased?${new URLSearchParams(params)}`)
+      const u = await get({ group: 'delivery', name: 'unreleased', params })
       if (!isObj(u)) throw new Error('unexpected answer')
       return [repo, { ok: true, data: u as Unreleased }]
     } catch (e) {

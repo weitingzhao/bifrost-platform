@@ -9,6 +9,7 @@
  * (LAW-8). The report comes at the end of a turn, so each row says how old it is.
  */
 
+import { addressOfRead } from './engineReads'
 import { type AliveMap, type AliveMember, WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
 import { blockModule, noReadings } from './blockModule'
 import { BLOCK_NAME, defineBlocks } from './blockRegistry'
@@ -43,11 +44,11 @@ export function backgroundThreadsOf(body: unknown): BackgroundThread[] {
 }
 
 export const LINE_BACKGROUND_SOURCE = blockSource<BackgroundThread[]>({
-  name: 'line-background', label: 'background jobs', path: '/api/v1/agent/threads', engine: { group: 'agents', name: 'threads', params: {} },
+  name: 'line-background', label: 'background jobs', engine: { group: 'agents', name: 'threads', params: {} },
   parse: backgroundThreadsOf, page: { staleTime: 30_000, retry: false },
 })
 export const LINE_BACKGROUND_SEATS = blockSource<AliveMap>({
-  name: 'line-background-seats', label: 'workforce', path: WORKFORCE_PATH, engine: { group: 'catalog', name: 'workforce', params: {} },
+  name: 'line-background-seats', label: 'workforce', engine: { group: 'catalog', name: 'workforce', params: {} },
   parse: aliveMapOf, page: { staleTime: 60_000, retry: false },
 })
 
@@ -96,7 +97,7 @@ export function lineBackgroundBlock(id: LineBackgroundId, spec: BriefSpec, src: 
   const base = {
     id, title, columns: ['Session', 'Job', 'Running for', 'As of'],
     cols: [{ width: '24%', role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'word' as const }, undefined, undefined],
-    source: `the sessions' heartbeats (GET ${LINE_BACKGROUND_SOURCE.path}, background) and the map's workforce (GET ${WORKFORCE_PATH})`,
+    source: `the sessions' heartbeats (GET ${addressOfRead(LINE_BACKGROUND_SOURCE)}, background) and the map's workforce (GET ${WORKFORCE_PATH})`,
     wholeInText: true as const,
     rules: ['A job is what the session itself last said it left running: its own words for it, never the command. As of: how long ago the session said so, at the end of a turn; a session closed since then may have stopped it.'],
   }

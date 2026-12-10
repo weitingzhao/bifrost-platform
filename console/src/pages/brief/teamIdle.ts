@@ -1,4 +1,5 @@
 import type { Read } from './briefCells'
+import { addressOf } from './engineReads'
 
 /*
  * Who is idle and why (LANE-FACE3-NOW, plan page round 3, block plan-idle): one row per side session of the line's
@@ -34,7 +35,7 @@ export type TeamIdleRead = {
 }
 
 /** Every thread's mail waiting unread past the watch's line (team-idle all=1; the station's doorbell). */
-export const ALL_IDLE_PATH = '/api/v1/agentrt/team-idle?all=1'
+export const ALL_IDLE_PATH = addressOf({ group: 'agents', name: 'team-idle', params: { all: '1' } })
 export function allIdleOf(body: unknown): TeamIdleRead {
   if (body == null || typeof body !== 'object') throw new Error('team idle: unexpected answer')
   return body as TeamIdleRead

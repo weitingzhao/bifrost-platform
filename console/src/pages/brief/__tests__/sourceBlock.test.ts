@@ -9,7 +9,7 @@ import { answerObject, answerRows, sourceBlock } from '../sourceBlock'
 
 const ids = ['pg-backups'] as const
 const source = blockSource<number>({
-  name: 'kit-test', label: 'kit', path: '/api/v1/kit?latest=true', engine: { group: 'infra', name: 'kit', params: {} },
+  name: 'kit-test', label: 'kit', engine: { group: 'agents', name: 'owner-said', params: { latest: 'true' } },
   parse: b => Number(b), page: { staleTime: 1, retry: false },
 })
 const kit = sourceBlock({
@@ -23,7 +23,7 @@ const src = (read: unknown) => ({ [`src:${source.name}`]: read }) as unknown as 
 describe('sourceBlock', () => {
   it('an answer read: the block\'s own rows and card in the frame everyone gets', () => {
     const b = kit.build('pg-backups', spec, src({ ok: true, data: 3 }), now)
-    expect(b).toMatchObject({ id: 'pg-backups', title: 'Postgres backups', source: '/api/v1/kit (engine infra · kit)', columns: ['Kit'], rows: [[{ text: '3' }]] })
+    expect(b).toMatchObject({ id: 'pg-backups', title: 'Postgres backups', source: '/api/v1/agentrt/owner-said (engine agents · owner-said)', columns: ['Kit'], rows: [[{ text: '3' }]] })
     expect(b.card).toMatchObject({ scope: 'kits', href: '#brief?b=pg-backups', size: 's', source: 'system', at: '2026-12-09T18:00:00.000Z', exceptions: [], chart: null, state: 'clear', main: { value: '3' } })
   })
 

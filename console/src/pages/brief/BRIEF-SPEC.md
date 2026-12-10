@@ -153,7 +153,7 @@ export const COMPUTE: BlockModule = { ids: COMPUTE_BLOCKS, readings: COMPUTE_REA
 
 ```ts
 export const DESK_SOURCE = blockSource<DeskRow[]>({
-  name: 'desk', label: 'desk', path: '/api/v1/…', engine: { group: 'agents', name: 'desk', params: {} },
+  name: 'desk', label: 'desk', engine: { group: 'agents', name: 'desk', params: {} },
   parse: deskOf, page: { staleTime: 60_000 },
 })
 // 一个源、一张表、一张卡的块（脚手架生成的就是）：框架接管名字、没读到、卡的底子和模块（5p）。
@@ -163,7 +163,7 @@ export const DESK = sourceBlock({ ids, source: DESK_SOURCE, scope: '…', frame:
 框架把各模块的源接在读表末尾（`briefReadList` 的 `moduleSourceReads`）。页面要了 `for` 里的块（作块、卡或整页都算），两面都会读这个源；没要就不读。
 块里用 `DESK_SOURCE.of(src)` 取：读到了是数据，没读到是原因，从来不是 0。一块要读几个源的，用 `blockModule` 自己写 build。新开一个源，不改 `BriefSources`、`briefPlan`、读表、来源测试里的任何一个框架文件。
 
-- `engine` 必填（ZONE-2）：页面只经引擎读。引擎还没提供这条读时，页面写「not served by the engine」，不悄悄回到平台去读；`path` 只给文字版（get_brief）用。引擎没有的读，找引擎线加。
+- `engine` 必填（ZONE-2）：页面和 get_brief 都经引擎读，同一个门。读的平台地址只写在引擎里（`engineReads.json` 是引擎 `read-paths.json` 的拷贝）。引擎读不到就是没读到，两面都不另找一条路去读，也从来不是 0。引擎没有的读，找引擎线加。
 - `name` 用 kebab-case，全部模块里不重名（`blockSources.test.ts` 守）。
 - 框架里原有的源（`BriefSources` 的具名字段）照旧，搬不搬由它的主人定。第一个搬过来的是 `sdk-read-times`。
 

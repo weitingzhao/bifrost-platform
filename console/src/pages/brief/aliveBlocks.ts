@@ -3,6 +3,7 @@ import { type Block, type Cell, type Read, muted } from './briefCells'
 import { agoText } from './lineBlocks'
 import { defineBlocks } from './blockRegistry'
 import { blockModule, noReadings } from './blockModule'
+import { addressOf } from './engineReads'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 export const LINE_ALIVE_BLOCKS = defineBlocks('line-alive')
@@ -49,7 +50,7 @@ export type AliveMap = {
   notes?: string[]
 }
 
-export const WORKFORCE_PATH = '/api/v1/catalog/workforce'
+export const WORKFORCE_PATH = addressOf({ group: 'catalog', name: 'workforce', params: {} })
 
 /** The map out of the platform's answer or the engine's ({data: …}). */
 export function aliveMapOf(body: unknown): AliveMap {

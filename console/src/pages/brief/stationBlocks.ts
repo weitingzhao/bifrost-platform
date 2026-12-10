@@ -51,15 +51,12 @@ export type GuardHints = { days: number; since: string; total: number; kinds: { 
  * The station page's platform reads, as paths and checks the page (through the engine) and get_brief's text face
  * (readBriefSources, straight from the platform) share, so both read the same thing and refuse the same answers.
  */
-export const guardHintsPath = (days: number) => `/api/v1/bus/guard-hints?${new URLSearchParams({ days: String(days) })}`
 export function guardHintsOf(body: unknown): GuardHints {
   if (body == null || typeof body !== 'object' || !Array.isArray((body as GuardHints).kinds)) throw new Error('guard hints: unexpected answer')
   return body as GuardHints
 }
 /** Every task to roster:<seat>, all states (station-desk, audit-desk). */
-export const rosterTasksPath = (seat: string) => `/api/v1/agentrt/tasks?${new URLSearchParams({ for: `roster:${seat}`, state: 'all' })}`
 /** The asks sent to the station and how it answered them, the last week (letters-asks; counts and waits, no text). */
-export const stationAsksPath = () => `/api/v1/agentrt/letters/asks?${new URLSearchParams({ to: `roster:${STATION_SEAT}` })}`
 export function stationAsksOf(body: unknown): StationAsks {
   const asks = (body as { asks?: StationAsks } | null)?.asks
   if (!asks || typeof asks.asked !== 'number') throw new Error('asks: unexpected answer')

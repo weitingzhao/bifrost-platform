@@ -37,7 +37,6 @@ export type LedgerLinesRow = {
 /** The parts of the all-lines read this block reads. */
 export type LedgerLines = { lines: LedgerLinesRow[]; rollup?: Rollup; goal?: string; daily?: LedgerDay[]; /** The wait graph over every line. */ structure?: LedgerStructure }
 
-export const LINES_PATH = '/api/v1/agentrt/ledger/lines?days=7'
 
 export function ledgerLinesOf(body: unknown): LedgerLines {
   const o = body as (LedgerLines & { data?: LedgerLines }) | null

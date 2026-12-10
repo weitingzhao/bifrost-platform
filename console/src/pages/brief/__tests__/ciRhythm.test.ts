@@ -7,7 +7,7 @@ import { type Evaluation, plainReason } from '../briefCells'
 import { isCiPage } from '../ciPage'
 import { briefPlan, briefTextFromPlatform } from '../briefText'
 import { buildBlocks } from '../briefModel'
-import { CI_RELEASES_SOURCE, ciLineageOf, ciLineagePath, ciMergesBlock, ciMergesModel, ciRhythmBlock, ciRhythmModel } from '../ciRhythm'
+import { CI_RELEASES_SOURCE, ciLineageOf, ciMergesBlock, ciMergesModel, ciRhythmBlock, ciRhythmModel } from '../ciRhythm'
 
 const NOW = Date.parse('2026-12-06T18:00:00Z')
 const H = 3_600_000
@@ -86,9 +86,9 @@ describe('ci-rhythm', () => {
     expect(byDay.filter(d => d.stg != null || d.prod != null).map(d => [d.label, d.stg, d.prod])).toEqual([['Dec 4', null, 0], ['Dec 5', 4, 3]])
     expect(ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW).rows[2][1]).toMatchObject({ text: '–' })
     expect(ciRhythmBlock({ ok: true, data: LINEAGE }, { days: 7 }, NOW, RELEASES).lead).toBe('Worse than before: all repos PROD releases 4→3')
-    expect(CI_RELEASES_SOURCE.path).toContain('stg_deploys%2Cprod_deploys')
+    expect(CI_RELEASES_SOURCE.engine.params.name).toContain('stg_deploys,prod_deploys')
     // PROD 2026-12-09: 30 days of it took 11 s cold; only the default week is read, and another window draws no days.
-    expect(CI_RELEASES_SOURCE.path).toContain('days=7')
+    expect(CI_RELEASES_SOURCE.engine.params.days).toBe('7')
     expect(ciRhythmModel(LINEAGE, 14, NOW, RELEASES).byDay.every(d => d.prod == null)).toBe(true)
   })
 
@@ -162,7 +162,7 @@ describe('ci report blocks in the brief', () => {
   // same numbers as the page's blocks.
   it('gives the text face the same numbers as the page', async () => {
     const spec = parseBriefHash('#brief?b=ci-rhythm,ci-merges&as=text')
-    const get = (path: string) => (path === ciLineagePath(15) ? Promise.resolve(LINEAGE) : Promise.reject(new Error('HTTP 404')))
+    const get = (path: string) => (path === '/api/v1/lineage?days=15&graph=true' ? Promise.resolve(LINEAGE) : Promise.reject(new Error('HTTP 404')))
     const text = await briefTextFromPlatform(spec, get, NOW)
     expect(text).toContain('platform | 2 (before 2) | 1 (before 1) | 2 (before 2) | 18h (before 14h) | 0')
     expect(text).toContain('Total | 1 | 2 | 4d (Dec 2)')

@@ -55,7 +55,7 @@ export function approvalsWaitsOf(body: unknown): ApprovalsWaitsAnswer {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const APPROVALS_WAITS_SOURCE = blockSource<ApprovalsWaitsAnswer>({
-  name: 'approvals-waits', label: 'who waits on whom', path: '/api/v1/readings/waits', engine: { group: 'agents', name: 'waits', params: {} },
+  name: 'approvals-waits', label: 'who waits on whom', engine: { group: 'agents', name: 'waits', params: {} },
   parse: approvalsWaitsOf, page: { staleTime: 60_000, retry: false },
 })
 

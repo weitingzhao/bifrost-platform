@@ -1,12 +1,13 @@
-import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
+import { addressOfRead } from './engineReads'
+import { aliveMapOf } from './aliveBlocks'
 import type { Evaluation } from './briefCells'
 import { type ReadDef, LEDGER_LINES_ENGINE_ASKS, LEDGER_LINE_ENGINE_ASKS, briefReadList, evaluationRead } from './briefReadList'
 import { parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
-import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
-import { ledgerOf, ledgerPath, type LedgerLine } from './lineBlocks'
+import { computeReadingsOf } from './computeBlocks'
+import { ledgerOf, type LedgerLine } from './lineBlocks'
 import { type LineDebt, DEBT_ALL_PATH, lineDebtOf } from './lineDebt'
-import { type LedgerLines, LINES_PATH, ledgerLinesOf } from './linesBlocks'
+import { type LedgerLines, ledgerLinesOf } from './linesBlocks'
 import { cardIdsOf } from './plugged'
 import { DOMAINS } from './scopeDomains'
 import type { NodeRow, RoundDates } from './widgets/widget'
@@ -32,20 +33,20 @@ const listOf = (address: string) => { const had = lists.get(address); if (had) r
 /** When the oldest reading behind each block's card is of, the cards of an address read together; a block none of whose
  *  reads has come in is not in it. */
 export function readTimes({ address, ids }: Pick<CardRead, 'address' | 'ids'>, timeOf: (path: string) => number | null): [string, number][] {
-  const all = new Map(listOf(address).map(r => [r.key as string, r.path]))
+  const all = new Map(listOf(address).map(r => [r.key as string, addressOfRead(r)]))
   return ids.flatMap(id => {
     const ts = listOf(`#brief?b=${id}@s`).flatMap(r => { const p = all.get(r.key as string), t = p == null ? null : timeOf(p); return t == null ? [] : [t] })
     return ts.length ? [[id, Math.min(...ts)] as [string, number]] : []
   })
 }
 
-export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', path: LINES_PATH, engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
+export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
 /** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */
 export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', path: `${DEBT_ALL_PATH}?entries=true`, parse: lineDebtOf }
-export const MAP_READ: ReadDef<ReturnType<typeof aliveMapOf>> = { label: 'workforce', path: WORKFORCE_PATH, engine: { group: 'catalog', name: 'workforce', params: {} }, parse: aliveMapOf }
+export const MAP_READ: ReadDef<ReturnType<typeof aliveMapOf>> = { label: 'workforce', engine: { group: 'catalog', name: 'workforce', params: {} }, parse: aliveMapOf }
 export const VERDICTS_READ: ReadDef<Evaluation> = evaluationRead(7, ['audit_conclusions'], true)
-export const NODES_READ: ReadDef<ReturnType<typeof computeReadingsOf>> = { label: 'compute readings', path: computeReadingsPath(), engine: { group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } }, parse: computeReadingsOf }
-export const lineRead = (line: string): ReadDef<LedgerLine> => { const [params, ...older] = LEDGER_LINE_ENGINE_ASKS(line); return { label: 'ledger', path: ledgerPath(line), engine: { group: 'agents', name: 'ledger-line', params: params!, older }, parse: ledgerOf } }
+export const NODES_READ: ReadDef<ReturnType<typeof computeReadingsOf>> = { label: 'compute readings', engine: { group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } }, parse: computeReadingsOf }
+export const lineRead = (line: string): ReadDef<LedgerLine> => { const [params, ...older] = LEDGER_LINE_ENGINE_ASKS(line); return { label: 'ledger', engine: { group: 'agents', name: 'ledger-line', params: params!, older }, parse: ledgerOf } }
 
 /** The nodes' readings, a row a node and reading. */
 export const nodeRowsOf = (d: ReturnType<typeof computeReadingsOf>): NodeRow[] => d.metrics.flatMap(m => (m.points ?? []).flatMap(p => { const node = p.labels?.nodename; return node && p.value != null ? [{ metric: m.id, node, value: p.value }] : [] }))

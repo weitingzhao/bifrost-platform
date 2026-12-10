@@ -1,5 +1,6 @@
 import { summaryGoal, summaryGoalText } from './summaryGoal'
-import { readLineTasks, tasksOf, tasksPath } from './handedOut'
+import { readLineTasks, tasksOf } from './handedOut'
+import { type EngineRead, addressOf, addressOfRead } from './engineReads'
 import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames } from './briefModel'
 import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
 import { COMPUTE_BLOCKS } from './computeBlocks'
@@ -334,8 +335,10 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   return out.join('\n')
 }
 
-/** A platform GET (the MCP server's own client, with its token): the answer's body, or a throw. */
-export type PlatformGet = (path: string) => Promise<unknown>
+/** One read of the platform by its address: the answer's body, or a throw. read: the engine's read of it, which is asked
+ *  in its place by whoever can reach the engine (get_brief does: one door with the page's). */
+export type PlatformGet = (path: string, read?: EngineRead) => Promise<unknown>
+const ofEngine = (get: PlatformGet, e: EngineRead) => get(addressOf(e), e)
 
 async function readOne<T>(what: string, run: () => Promise<unknown>, check: (body: unknown) => T): Promise<Read<T>> {
   try {
@@ -347,7 +350,7 @@ async function readOne<T>(what: string, run: () => Promise<unknown>, check: (bod
 
 /** One read of the list from the platform directly: its path, or its requests' paths (reach). */
 export function readFromPlatform<C, D>(r: ReadDef<C, D>, get: PlatformGet): Promise<Read<D>> {
-  const run = () => (r.unavailable ? Promise.reject(new Error(r.unavailable)) : r.run ? r.run((_read, _params, path) => get(path)) : get(r.path))
+  const run = () => (r.unavailable ? Promise.reject(new Error(r.unavailable)) : r.run ? r.run(e => (typeof e === 'string' ? get(e) : ofEngine(get, e))) : get(addressOfRead(r), r.engine))
   return readOne(r.label, run, b => (r.derive ? r.derive(r.parse(b)) : (r.parse(b) as unknown as D)))
 }
 
@@ -369,7 +372,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
   const workforce = read.workforce as BriefSources['workforce']
   const session = seats?.ok ? seats.data.find(s => s.seat === spec.line)?.thread : undefined
   const tasks = plan.tasks && session && spec.line
-    ? await readOne('tasks', () => readLineTasks(spec.line!, session, async x => tasksOf(await get(tasksPath(x))), workforce?.ok ? async () => workforce.data : async () => WORKFORCE_READ.parse(await get(WORKFORCE_READ.path))), b => b as Awaited<ReturnType<typeof readLineTasks>>)
+    ? await readOne('tasks', () => readLineTasks(spec.line!, session, async x => tasksOf(await ofEngine(get, { group: 'agents', name: 'tasks', params: { for: `thread:${x.replace(/^thread:/, '')}`, state: 'all' } })), workforce?.ok ? async () => workforce.data : async () => WORKFORCE_READ.parse(await ofEngine(get, WORKFORCE_READ.engine!))), b => b as Awaited<ReturnType<typeof readLineTasks>>)
     : undefined
   const ns = health.ok ? health.data : null
   const sources = {
@@ -417,12 +420,13 @@ async function briefFromPlatform(spec: BriefSpec, get: PlatformGet, now: number,
   const lineNoteFor = spec.blocks.includes('line-plan') ? spec.line : null
   const ciNoteFor = briefPlan(spec).ciNote
   const noteLines = conclusionLines([...spec.blocks, ...(spec.cards ?? [])])
+  const list = (p: string) => get(p, { group: 'agents', name: 'artifacts', params: Object.fromEntries(new URLSearchParams(p.split('?')[1])) })
   const [{ sources: read, evaluation }, notes, lineNote, ciNote, conclusionNotes] = await Promise.all([
     readBriefSources(spec, get),
-    getText ? readNotes(spec.notes.map(n => n.id), get, getText, now) : Promise.resolve(spec.notes.map(n => ({ id: n.id, missing: 'notes are not read here' }))),
-    lineNoteFor && getText ? latestLineNote(lineNoteFor, get, getText, now) : Promise.resolve(lineNoteFor ? { missing: 'notes are not read here' } : undefined),
-    ciNoteFor && getText ? latestLineNote(CI_LINE, get, getText, now) : Promise.resolve(ciNoteFor ? { missing: 'notes are not read here' } : undefined),
-    noteLines.length && getText ? latestLineNotes(noteLines, get, getText, now) : Promise.resolve(undefined),
+    getText ? readNotes(spec.notes.map(n => n.id), list, getText, now) : Promise.resolve(spec.notes.map(n => ({ id: n.id, missing: 'notes are not read here' }))),
+    lineNoteFor && getText ? latestLineNote(lineNoteFor, list, getText, now) : Promise.resolve(lineNoteFor ? { missing: 'notes are not read here' } : undefined),
+    ciNoteFor && getText ? latestLineNote(CI_LINE, list, getText, now) : Promise.resolve(ciNoteFor ? { missing: 'notes are not read here' } : undefined),
+    noteLines.length && getText ? latestLineNotes(noteLines, list, getText, now) : Promise.resolve(undefined),
   ])
   const sources = { ...read, ...(ciNote ? { ciNote } : {}), ...(conclusionNotes ? { conclusionNotes } : {}) }
   // The address's own note for the plan's line takes the plan's note place, as on the page (slottedNote).

@@ -4796,8 +4796,7 @@
       "owner": "plan",
       "line": "1-plan",
       "reads": [
-        "/api/v1/agentrt/owner-said",
-        "/api/v1/agentrt/owner-said?limit=50&latest=true"
+        "/api/v1/agentrt/owner-said"
       ],
       "own_card": true,
       "summary": {
@@ -4806,7 +4805,7 @@
         "state": "clear when read (nothing for anyone to do); unmeasured when the source is not read or answers an error",
         "exceptions": "none: his words are not a fault",
         "reads": [
-          "/api/v1/agentrt/owner-said?limit=50&latest=true"
+          "/api/v1/agentrt/owner-said"
         ],
         "chart": "none",
         "size": "s"

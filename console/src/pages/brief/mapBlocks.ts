@@ -18,6 +18,7 @@ import type { MapCard } from './mapFace'
 import { fixesBlock, keptUpBlock, scanBlock, unclaimedBlock } from './mapMore'
 import { type ProgressDay, type ProgressKey, wasOf } from './mapProgress'
 import { type SummaryGoal, summaryGoal } from './summaryGoal'
+import { addressOf } from './engineReads'
 
 /** The map's page (preset=map, the map line for the Owner, 12-07): its conclusion and five detail blocks. */
 export const MAP_BLOCKS = defineBlocks('map-conclusion', 'map-whole', 'map-division', 'map-off-map', 'map-domains', 'map-agent-services', 'map-checks', 'map-inventory', 'map-scan', 'map-kept-up', 'map-unclaimed', 'map-fixes')
@@ -42,8 +43,8 @@ export const offMapRepo = (spec: Pick<BriefSpec, 'repo'>) => (spec.repo && OFF_M
  *  MCP tools and skills by domain, and each place's coverage. */
 export const MAP_STATUS_PARTS = 'domains,checks,agent_services,inventory,progress,round'
 export const mapStatusPath = () => `/api/v1/catalog/status?parts=${MAP_STATUS_PARTS}`
-export const mapPoolPath = (repo = MAP_REPO) => `/api/v1/catalog/unperceived?${new URLSearchParams({ repo })}`
-export const mapIndexPath = () => '/api/v1/catalog/index'
+export const mapPoolPath = (repo = MAP_REPO) => addressOf({ group: 'catalog', name: 'unperceived', params: { repo } })
+export const mapIndexPath = () => addressOf({ group: 'catalog', name: 'index', params: {} })
 
 export function mapStatusOf(body: unknown): DomainStatusResponse {
   if (body == null || typeof body !== 'object' || !Array.isArray((body as DomainStatusResponse).domains)) throw new Error('domain status: incomplete answer')

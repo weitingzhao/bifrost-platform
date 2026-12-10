@@ -8,8 +8,9 @@ import { newerBuild, reloadIfNewer } from '../briefReload'
 import { type CheckoutPlace, type HostCheckouts, hostCheckouts, reachBlock, readReach, waitText } from '../reachBlock'
 import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
-import { ledgerOf, ledgerPath, linePlanBlock } from '../lineBlocks'
-import { LEDGER_LINE_ENGINE_ASKS, LEDGER_LINES_ENGINE_ASKS, askInTurn } from '@/api/briefReads'
+import { ledgerOf, linePlanBlock } from '../lineBlocks'
+import { LEDGER_LINE_ENGINE_ASKS, LEDGER_LINES_ENGINE_ASKS } from '@/api/briefReads'
+import { addressOf, askInTurn } from '../engineReads'
 import { linesPlanBlock } from '../linesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
@@ -776,10 +777,10 @@ describe('services-reach', () => {
   })
   it('asks how far each checkout\'s own commit is behind, and nothing of a checkout that names none', async () => {
     const asked: string[] = []
-    const r = await readReach(async (read, _params, path) => {
-      asked.push(path)
-      return read === 'released' ? { running: [{ deliverable: 'p', environment: 'prod', commits: { 'bifrost-platform': 'a', 'bifrost-ui': 'b' } }] }
-        : read === 'session-manifests' ? { sessions: [{ session: 's', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'c2c2c2c2', 'bifrost-ui': 'not a commit' }, checkouts_at: '2026-12-10T08:00:00Z' }] }
+    const r = await readReach(async read => {
+      asked.push(addressOf(read))
+      return read.name === 'released' ? { running: [{ deliverable: 'p', environment: 'prod', commits: { 'bifrost-platform': 'a', 'bifrost-ui': 'b' } }] }
+        : read.name === 'session-manifests' ? { sessions: [{ session: 's', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'c2c2c2c2', 'bifrost-ui': 'not a commit' }, checkouts_at: '2026-12-10T08:00:00Z' }] }
         : { repo: 'x' }
     })
     expect(asked.filter(p => p.includes('unreleased'))).toEqual(['/api/v1/delivery/unreleased?repo=bifrost-platform&at=c2c2c2c2', '/api/v1/delivery/unreleased?repo=bifrost-ui'])
@@ -982,7 +983,7 @@ describe('line-plan', () => {
   // 2026-12-04, approvals line (c516157a7): the line read takes ?parent=<goal> and answers that goal alone with its
   // rollup; items may name delivered_by (other lines' items) whose states and progress are theirs.
   it('reads the goal the ledger cut with ?parent=, and says which lines deliver an item', () => {
-    expect(ledgerPath('10-cockpit')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7&done=all')
+    expect(addressOf({ group: 'agents', name: 'ledger-line', params: LEDGER_LINE_ENGINE_ASKS('10-cockpit')[0]! })).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7&done=all')
     const cut = {
       ...ledger,
       goals: [{ id: '3-4-verify-release-ci/G2', title: 'Plans read by the system', rollup: { items_done: 3, items_open: 1, percent_done: 75, by_state: { ok: 3, pending: 1 } } }],

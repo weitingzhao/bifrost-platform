@@ -5,13 +5,18 @@
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { readScope, plug } from '../src/pages/brief/agentText'
+import { type EngineRead, engineAnswer } from '../src/pages/brief/engineReads'
 import { scopeOf } from '../src/sdk/scope'
 import { keepFuller, saveReading, watched } from '../src/pages/brief/spoil'
 
 const failed: string[] = []
 const base = process.argv[2] ?? 'http://127.0.0.1:5180', here = new URL('../src/pages/brief/', import.meta.url)
 const reads = new Map<string, { body: unknown; used: Set<string> }>()
-const get = async (path: string) => { const r = await fetch(base + path); if (!r.ok) failed.push(path); if (!r.ok) throw new Error(`HTTP ${r.status}`); const read = { body: await r.json() as unknown, used: new Set<string>() }; reads.set(path, read); return watched(read.body, read.used) }
+const get = async (path: string, of?: EngineRead) => {
+  const ask = async (p: string) => { const r = await fetch(base + p); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<unknown> }
+  const read = { body: await (of ? engineAnswer(of, ask) : ask(path)).catch(e => { failed.push(path); throw e }), used: new Set<string>() }
+  reads.set(path, read); return watched(read.body, read.used)
+}
 await plug(readdirSync(new URL('widgets/', here)).filter(f => f.endsWith('.widget.ts')).map(f => new URL(`widgets/${f}`, here).href))
 const now = Date.now()
 await readScope(scopeOf('#brief?lead=all')!, get, now)

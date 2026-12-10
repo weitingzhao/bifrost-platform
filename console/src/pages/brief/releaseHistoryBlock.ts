@@ -25,7 +25,7 @@ export const releaseHistoryOf = (body: unknown): ReleaseHistoryRow[] => answerRo
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const RELEASE_HISTORY_SOURCE = blockSource<ReleaseHistoryRow[]>({
-  name: 'release-history', for: ['release-history'], label: 'releases', path: '/api/v1/releases', engine: { group: 'delivery', name: 'releases', params: {} },
+  name: 'release-history', for: ['release-history'], label: 'releases', engine: { group: 'delivery', name: 'releases', params: {} },
   parse: releaseHistoryOf, page: { staleTime: 60_000, retry: false },
 })
 

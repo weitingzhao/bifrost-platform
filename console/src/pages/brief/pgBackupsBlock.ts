@@ -51,7 +51,7 @@ export function pgBackupsOf(body: unknown): PgBackupStatus {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const PG_BACKUPS_SOURCE = blockSource<PgBackupStatus>({
-  name: 'pg-backups', label: 'postgres backups', path: '/api/v1/cluster/postgres/backup-status', engine: { group: 'infra', name: 'cluster.postgres-backup', params: {} },
+  name: 'pg-backups', label: 'postgres backups', engine: { group: 'infra', name: 'cluster.postgres-backup', params: {} },
   parse: pgBackupsOf, page: { staleTime: 60_000, retry: false },
 })
 

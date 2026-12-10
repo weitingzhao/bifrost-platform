@@ -35,7 +35,7 @@ export function ibGatewayOf(body: unknown): IbGatewayStatus {
 
 /** Its source: the page asks the engine, get_brief the platform path. */
 export const IB_GATEWAY_SOURCE = blockSource<IbGatewayStatus>({
-  name: 'ib-gateway', label: 'IB gateway', path: '/api/v1/plugins/ib-gateway/status', engine: { group: 'infra', name: 'ib-gateway.status', params: {} },
+  name: 'ib-gateway', label: 'IB gateway', engine: { group: 'infra', name: 'ib-gateway.status', params: {} },
   parse: ibGatewayOf, page: { staleTime: 60_000, retry: false },
 })
 
