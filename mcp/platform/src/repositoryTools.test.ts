@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CHECK_REPOSITORY_DESCRIPTION, repository, REQUEST_REPOSITORY_DESCRIPTION, usersInTheWay, type Run } from './repositoryTools.js'
 
-const user = (kind: string) => ({ repos: [{ users: [{ from: 'bifrost-x', kinds: { [kind]: 1 }, files: [{ file: 'package.json', kind }] }] }] })
+const user = (kind: string) => ({ read: { 'bifrost-x': '2026-12-10T20:06:00Z' }, repos: [{ users: [{ from: 'bifrost-x', kinds: { [kind]: 1 }, files: [{ file: 'package.json', kind }] }] }] })
 
 /** A shell whose repo_factory.py answers `answer`; the calls it got are kept. */
 function shell(answer: string): { calls: string[][]; sh: Run } {
@@ -22,6 +22,14 @@ test('a request carries what was asked and the session, from infra main', async 
   assert.deepEqual(calls.map(c => c[3]).filter(x => x === 'fetch' || x === 'worktree'), ['fetch', 'worktree', 'worktree'])
 })
 
+test('a fetch that met a lock is tried again', async () => {
+  const { sh } = shell('{"ok": true}')
+  let met = 0
+  const locked: Run = async (file, args) => (args[2] === 'fetch' && met++ < 2 ? { ok: false, out: '', err: 'cannot lock ref' } : sh(file, args))
+  assert.equal((await repository({ name: 'bifrost-x' }, false, { get: async () => ({}), who: 'w', sh: locked, env, pauseMs: 0 })).ok, true)
+  assert.equal(met, 3)
+})
+
 test('a check pushes nothing', async () => {
   const { calls, sh } = shell('{"ok": true}')
   await repository({ op: 'add', name: 'bifrost-x' }, false, { get: async () => ({}), who: 'w', sh, env })
@@ -34,7 +42,7 @@ test('one that is used is not retired, and the answer names who; one only mentio
     const { calls, sh } = shell('{"ok": true, "commit": "abc"}')
     const out = await repository(ask, true, { get: async () => user(kind), who: 'w', sh, env })
     assert.equal(out.ok, false)
-    assert.match(String(out.against), /bifrost-x still uses it .*package\.json/)
+    assert.match(String(out.against), /bifrost-x still uses it .*package\.json.*retire bifrost-x first.*2:06 PM Chicago time.*ten minutes/)
     assert.ok(py(calls).every(c => c.includes('--check')))
   }
   const { calls, sh } = shell('{"ok": true, "commit": "abc"}')
