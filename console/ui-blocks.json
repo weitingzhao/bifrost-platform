@@ -70,7 +70,8 @@
     {"route": "/engine/check", "line": "sdk-widget-shell", "why": "a probe and a scrape, for machines"},
     {"route": "/metrics", "line": "sdk-widget-shell", "why": "a probe and a scrape, for machines"},
     {"route": "/api/v1/agentrt/brief/sizes", "line": "sdk-widget-shell", "why": "what a reader arranged on the page, the page itself draws it"},
-    {"route": "/api/v1/agentrt/brief/pages", "line": "sdk-widget-shell", "why": "what a reader arranged on the page, the page itself draws it"}
+    {"route": "/api/v1/agentrt/brief/pages", "line": "sdk-widget-shell", "why": "what a reader arranged on the page, the page itself draws it"},
+    {"route": "/api/v1/agentrt/brief/checks", "line": "sdk-widget-shell", "why": "every widget's own trust draws it"}
   ],
   "layers": {
     "ledger": {

@@ -18,6 +18,8 @@ import saved from './saved/widget-readings.json'
 
 // What was found last time is not looked at: a widget found wrong then would be drawn as one.
 vi.mock('../widget-checks.json', () => ({ default: { can_go_bad: {} } }))
+// The blocks read the clock themselves, and the suite's is ten years on (clockShift): to them every date saved is old.
+vi.useFakeTimers({ toFake: ['Date'], now: saved.taken_at })
 const CHECKS = new URL('../widget-checks.json', import.meta.url)
 
 const reads = saved.reads as Record<string, unknown>

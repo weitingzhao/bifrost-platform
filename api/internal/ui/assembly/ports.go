@@ -5,6 +5,7 @@
 package assembly
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/briefchecks"
 	"github.com/weitingzhao/bifrost-platform/api/internal/briefpages"
 	"github.com/weitingzhao/bifrost-platform/api/internal/briefsizes"
 )
@@ -16,3 +17,7 @@ type BriefSizesHandlers = briefsizes.Handlers
 // BriefPagesHandlers (briefpages) serves GET and PUT /agentrt/brief/pages:
 // each user's own summaries (BRIEF-SPEC 5f).
 type BriefPagesHandlers = briefpages.Handlers
+
+// BriefChecksHandlers (briefchecks) serves GET and PUT /agentrt/brief/checks:
+// the hourly check of the brief's widgets against their sources.
+type BriefChecksHandlers = briefchecks.Handlers

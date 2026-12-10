@@ -1638,7 +1638,9 @@
           {"method": "GET", "path": "/api/v1/agentrt/brief/sizes", "handler": "api/internal/briefsizes.Handlers.Get", "consumers": ["console", "engine"]},
           {"method": "PUT", "path": "/api/v1/agentrt/brief/sizes", "handler": "api/internal/briefsizes.Handlers.Put", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/brief/pages", "handler": "api/internal/briefpages.Handlers.Get", "consumers": ["console", "engine"]},
-          {"method": "PUT", "path": "/api/v1/agentrt/brief/pages", "handler": "api/internal/briefpages.Handlers.Put", "consumers": ["console"]}
+          {"method": "PUT", "path": "/api/v1/agentrt/brief/pages", "handler": "api/internal/briefpages.Handlers.Put", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/agentrt/brief/checks", "handler": "api/internal/briefchecks.Handlers.Get", "consumers": ["console", "mcp"]},
+          {"method": "PUT", "path": "/api/v1/agentrt/brief/checks", "handler": "api/internal/briefchecks.Handlers.Put", "consumers": ["agent-scripts"]}
         ],
         "events": [],
         "event_streams": [],
@@ -1651,7 +1653,8 @@
         "shared_storage": [],
         "go_surface": [
           {"name": "api/internal/ui/assembly.BriefSizesHandlers", "users": ["api/internal/server"], "why": "each user's widget sizes on the brief (BRIEF-SPEC 5d): server mounts GET and PUT /brief/sizes through it"},
-          {"name": "api/internal/ui/assembly.BriefPagesHandlers", "users": ["api/internal/server"], "why": "each user's own summaries on the brief (BRIEF-SPEC 5f): server mounts GET and PUT /brief/pages through it"}
+          {"name": "api/internal/ui/assembly.BriefPagesHandlers", "users": ["api/internal/server"], "why": "each user's own summaries on the brief (BRIEF-SPEC 5f): server mounts GET and PUT /brief/pages through it"},
+          {"name": "api/internal/ui/assembly.BriefChecksHandlers", "users": ["api/internal/server"], "why": "the hourly check of the brief's widgets against their sources: server mounts GET and PUT /brief/checks through it"}
         ],
         "public_packages": ["api/internal/ui/assembly"],
         "package_exports": [
@@ -2182,7 +2185,14 @@
         "ui"
       ],
       "status": "assigned",
-      "basis": "2026-12-10 (TD-604): the ui domain's entry for the server; aliases briefsizes.Handlers and briefpages.Handlers, the brief routes the server mounts. Imports ui only."
+      "basis": "2026-12-10 (TD-604): the ui domain's entry for the server; aliases briefsizes.Handlers, briefpages.Handlers and briefchecks.Handlers, the brief routes the server mounts. Imports ui only."
+    },
+    "api/internal/briefchecks": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-10 the hourly check of the brief's widgets against their sources, its last answers; sdk-widget-shell line"
     },
     "api/internal/homelayout": {
       "domains": [

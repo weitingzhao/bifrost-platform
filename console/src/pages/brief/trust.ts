@@ -1,4 +1,5 @@
 import type { RegisteredBlock } from './blockRegistry'
+import type { Agreement } from './check/checks'
 import type { Widget } from './widgets/widget'
 import CHECKS from './widget-checks.json'
 
@@ -17,16 +18,16 @@ export const FRESH_MIN = 30
 export const GOES_BAD: Readonly<Record<string, boolean>> = CHECKS.can_go_bad
 
 const agoMin = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} min ago`
-export function trustOf(w: Widget, b: Pick<RegisteredBlock, 'id' | 'summary' | 'fresh_min'>, d: { now: number; readAt?: ReadonlyMap<string, number>; agrees?: ReadonlyMap<string, boolean> }, goesBad: Readonly<Record<string, boolean>> = GOES_BAD): Trust {
+export function trustOf(w: Widget, b: Pick<RegisteredBlock, 'id' | 'summary' | 'fresh_min'>, d: { now: number; readAt?: ReadonlyMap<string, number>; agrees?: ReadonlyMap<string, Agreement> }, goesBad: Readonly<Record<string, boolean>> = GOES_BAD): Trust {
   const at = d.readAt?.get(b.id), bad = goesBad[b.id], same = d.agrees?.get(b.id), by = b.summary?.goal ? b.summary.goal_by : undefined
   const lately: Answer = w.dark ? { q: 'Read lately', yes: false, say: 'Not read' } : at == null ? { q: 'Read lately', yes: null, say: 'Not checked' } : { q: 'Read lately', yes: d.now - at <= (b.fresh_min ?? FRESH_MIN) * 60_000, say: agoMin(d.now - at) }
   const answers: Answer[] = [
     lately,
     { q: 'Can go bad', yes: bad ?? null, say: bad == null ? 'Not checked' : bad ? 'Yes' : 'No' },
-    { q: 'Agrees with its source', yes: same ?? null, say: same == null ? 'Not checked' : same ? 'Yes' : 'No' },
+    { q: 'Agrees with its source', yes: same?.yes ?? null, say: same == null ? 'Not checked' : `${same.yes || !same.say ? '' : `${same.say}, `}${agoMin(d.now - same.at)}` },
     { q: 'Measures what it says', yes: by ? true : null, say: by ? 'Yes' : 'Not checked' },
   ]
-  const wrong = bad === false || same === false
+  const wrong = bad === false || same?.yes === false
   return { answers, wrong, score: wrong ? 0 : answers.filter(a => a.yes).length * 25 }
 }
 /** A widget with its trust; a wrong one is shown and counts nowhere. */

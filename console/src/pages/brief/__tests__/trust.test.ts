@@ -20,13 +20,13 @@ describe('trust', () => {
     expect(trustOf(w('a'), { id: 'a' } as never, { now: NOW }, {}).score).toBe(0)
     const t = trustOf(w('a'), B, { now: NOW, readAt: new Map([['a', NOW - 5 * 60_000]]) }, { a: true })
     expect([t.score, t.answers.map(a => a.yes), t.answers[0]!.say]).toEqual([75, [true, true, null, true], '5 min ago'])
-    expect(trustOf(w('a'), B, { now: NOW, readAt: new Map([['a', NOW - 31 * 60_000]]), agrees: new Map([['a', true]]) }, { a: true }).score).toBe(75)
+    expect(trustOf(w('a'), B, { now: NOW, readAt: new Map([['a', NOW - 31 * 60_000]]), agrees: new Map([['a', { yes: true, at: NOW, say: '' }]]) }, { a: true }).score).toBe(75)
     expect(trustOf(w('a', { dark: true }), B, { now: NOW, readAt: new Map([['a', NOW]]) }, { a: true }).answers[0]).toMatchObject({ yes: false, say: 'Not read' })
     // A goal nobody is said to have agreed to is not one.
     expect(trustOf(w('a'), { ...B, summary: { goal: 'g' } } as never, { now: NOW }, {}).answers[3]!.yes).toBeNull()
   })
   it('one that cannot go bad, or that its source gives otherwise, is wrong: none at all, shown, and out of its class', () => {
-    for (const t of [trustOf(w('a'), B, { now: NOW, readAt: new Map([['a', NOW]]) }, { a: false }), trustOf(w('a'), B, { now: NOW, agrees: new Map([['a', false]]) }, { a: true })]) expect([t.wrong, t.score]).toEqual([true, 0])
+    for (const t of [trustOf(w('a'), B, { now: NOW, readAt: new Map([['a', NOW]]) }, { a: false }), trustOf(w('a'), B, { now: NOW, agrees: new Map([['a', { yes: false, at: NOW, say: '1 here, 2 at its source' }]]) }, { a: true })]) expect([t.wrong, t.score]).toEqual([true, 0])
     const bad = trusted(ruled(w('a'), { summary: { goal: 'g' } } as never), trustOf(w('a'), B, { now: NOW }, { a: false }))
     const n = numberOf(all([bad, w('b', { met: false, share: { good: 1, of: 2 } })]), 'health', null)
     expect([n.ws.length, n.total?.text]).toEqual([2, '50'])

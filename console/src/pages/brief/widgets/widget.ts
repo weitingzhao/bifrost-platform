@@ -11,6 +11,7 @@ import type { CardSummary } from '../cards/cardTypes'
 import { shareText } from '../cards/cardTypes'
 import type { BandKind, WidgetFamily } from '../blockRegistry'
 import type { Evaluation, Read } from '../briefCells'
+import type { Agreement } from '../check/checks'
 import type { LedgerLines } from '../linesBlocks'
 import type { LineDebt } from '../lineDebt'
 import { DOMAINS, DOMAIN_BY_ID, type Person } from '../scopeDomains'
@@ -26,9 +27,9 @@ export type NodeRow = { metric: string; node: string; value: number }
 export type RoundDates = { started: number | null; due: number | null; daily?: readonly { day: string; items_done?: number }[] }
 export type ScopeData = {
   now: number
-  /** When the oldest reading behind each block is of; agrees: whether it matches its source, where that was checked. */
+  /** When the oldest reading behind each block is of; agrees: whether it shows what its source gives, where the hourly check could tell. */
   readAt?: ReadonlyMap<string, number>
-  agrees?: ReadonlyMap<string, boolean>
+  agrees?: ReadonlyMap<string, Agreement>
   /** Every block's card that has answered, by the block's id; dark: the blocks whose cards could not be worked out, why. */
   cards: ReadonlyMap<string, CardSummary>
   dark: ReadonlyMap<string, string>

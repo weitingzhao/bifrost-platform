@@ -3,6 +3,7 @@ import type { Read } from './briefCells'
 import { briefCards } from './briefCards'
 import { buildBlocks } from './briefModel'
 import { parseBriefHash } from './briefSpec'
+import { CHECKS_READ, type CheckReport, agreementsOf } from './check/checks'
 import { type PlatformGet, readBriefSources, readFromPlatform } from './briefText'
 import type { CardSummary } from './cards/cardTypes'
 import { type Scope, scopeOf } from './scope'
@@ -32,12 +33,14 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
   const scope = scopeOf(address)
   if (!scope) return null
   await plug(files)
-  const { all, data, at } = await readScope(scope, get, now)
+  // Not one of the page's numbers, so its hour does not make the page an hour old.
+  const { all, data, at } = await readScope(scope, get, now, dataOf(await readFromPlatform(CHECKS_READ, get)))
   return scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now)
 }
 
-/** A page's widgets, read from the platform by its paths; at: when the oldest of its answers is of. */
-export async function readScope(scope: Scope, get: PlatformGet, now: number): Promise<{ all: Widgets; data: ScopeData; at: number }> {
+/** A page's widgets, read from the platform by its paths; at: when the oldest of its answers is of. checks: the hourly
+ *  check's answers, for the widgets' trust. */
+export async function readScope(scope: Scope, get: PlatformGet, now: number, checks?: CheckReport): Promise<{ all: Widgets; data: ScopeData; at: number }> {
   const asked = new Map<string, Promise<unknown>>()
   // As the page: the oldest of the answers' own times, where an answer says none, now.
   let at = now
@@ -69,7 +72,7 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number): Pr
     for (const [i, t] of itemTitles(d)) titles.set(i, t)
   }))
   const m = dataOf(map)
-  const data: ScopeData = { now, readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
+  const data: ScopeData = { now, ...(checks ? { agrees: agreementsOf(checks, now) } : {}), readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
   const blocks = WIDGET_BLOCKS.filter(b => wanted.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
   return { all: widgetsOf(data, blocks), data, at }
 }

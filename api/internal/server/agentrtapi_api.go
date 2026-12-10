@@ -56,6 +56,9 @@ type agentrtAPI struct {
 	// DiskFloor retains the historical disk boundary configuration.
 	DiskFloor int64
 	Logf      func(format string, args ...any)
+	// StateDir is where state files are kept, in place of the platform's data
+	// directory (tests).
+	StateDir string
 	// Ask creates the Owner's decision card for a plan change outside the
 	// standing authorization (nil answers such a proposal 503) and for a
 	// mission outside the standing envelope (nil leaves it proposed).
@@ -310,6 +313,14 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		pages := uiassembly.BriefPagesHandlers{DB: func() eventlog.DB { return a.DB }, Who: actorOf}
 		r.With(read, cfg).Get("/brief/pages", pages.Get)
 		r.With(propose, cfg).Put("/brief/pages", pages.Put)
+		// The hourly check of the widgets against their sources (the CronJob lobby-check, a reporter's token): its last
+		// answers. No database: a state file.
+		var checks uiassembly.BriefChecksHandlers
+		if a != nil {
+			checks.Dir = a.StateDir
+		}
+		r.With(read).Get("/brief/checks", checks.Get)
+		r.With(external).Put("/brief/checks", checks.Put)
 		r.With(read, cfg).Get("/artifacts", records.HandleSearchArtifacts)
 		r.With(read, cfg).Get("/artifacts/{id}", records.HandleGetArtifact)
 		r.With(propose, cfg).Post("/messages", coordination.HandleSendMessage)

@@ -168,7 +168,7 @@ intake_tokens:
 			defer recordMu.Unlock()
 			cards = append(cards, c)
 			return fmt.Sprintf("q_%d", len(cards)), nil
-		}, Anchor: anchor}
+		}, Anchor: anchor, StateDir: t.TempDir()}
 	for _, f := range with {
 		f(api)
 	}

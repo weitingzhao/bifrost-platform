@@ -115,6 +115,9 @@ func init() {
 	exempt("a user's own list of the widgets a brief summary shows (BRIEF-SPEC 5f): a preference only that user reads back, which grants nothing and starts nothing; not a cluster write",
 		"PUT /api/v1/agentrt/brief/pages",
 	)
+	exempt("the last answers of the hourly check of the brief's widgets against their sources: a reading, which grants nothing and starts nothing; not a cluster write",
+		"PUT /api/v1/agentrt/brief/checks",
+	)
 	exempt("approval workflow, not a catalog action",
 		"POST /api/v1/approvals",
 		"POST /api/v1/approvals/{id}/approve",

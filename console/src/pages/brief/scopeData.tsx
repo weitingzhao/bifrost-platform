@@ -6,6 +6,7 @@ import { briefCards } from './briefCards'
 import type { Read } from './briefCells'
 import { type BriefSources, buildBlocks } from './briefModel'
 import { parseBriefHash } from './briefSpec'
+import { CHECKS_READ, agreementsOf } from './check/checks'
 import { briefPlan } from './briefText'
 import type { ReadDef } from './briefReadList'
 import type { CardSummary } from './cards/cardTypes'
@@ -49,12 +50,13 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const onRead = useCallback((of: string | null, d: Cards) => setRead(m => new Map(m).set(of, d)), [])
   const first = (r: { dom: string | null }) => r.dom == null || dom == null || r.dom === dom || more.includes(r.dom)
   const wide = dom == null || cardReads().filter(first).every(r => read.has(r.dom))
-  const [lines, debt, map, verdicts, nodes] = useQueries({ queries: [
+  const [lines, debt, map, verdicts, nodes, checks] = useQueries({ queries: [
     query(['brief', 'ledger-lines'], LINES_READ, 60_000),
     query(['scope', 'debt'], DEBT_READ, 300_000),
     query(['brief', 'workforce'], MAP_READ, 30_000),
     query(['scope', 'verdicts'], VERDICTS_READ, 300_000),
     query(['telemetry', 'compute'], NODES_READ, 60_000),
+    query(['scope', 'widget-checks'], CHECKS_READ, 300_000),
   ] })
   const going = linesGoing(lines.data).filter(id => wide || domainOfSeat(id) === dom)
   const ledgers = useQueries({ queries: going.map(id => query(['brief', 'ledger', id], lineRead(id), 300_000)) })
@@ -72,6 +74,6 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
   const reads = [...cardReads().filter(r => wide || first(r)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
-  const data: ScopeData = { now: Date.now(), readAt: new Map(reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : []))), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: readOf(map), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  const data: ScopeData = { now: Date.now(), agrees: agreementsOf(checks.data, Date.now()), readAt: new Map(reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : []))), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: readOf(map), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
   return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }
