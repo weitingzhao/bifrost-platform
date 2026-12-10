@@ -2,7 +2,7 @@ import { cardWidget } from './card'
 import { type Widget, ago, plural, widget } from './widget'
 
 /** The cards that wait on the Owner: they stop nothing by themselves, so they are said and not counted as stopped. */
-export default widget({ block: 'needs-owner', make: (_d, card) => {
+export default widget({ block: 'needs-owner', asks: true, make: (_d, card) => {
   if (!card) return undefined
   const w = cardWidget(card, 'now')
   if (w.value === '–') return { ...w, name: 'Waiting on you', tone: undefined } as Widget

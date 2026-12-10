@@ -1,6 +1,6 @@
 // 10-cockpit/I38 (task m_01M973K3KZB1C4SJ9X08VK8YW8): on PROD 2026-12-06 21:05 CT a line's link on Ledgers
 // (#brief?preset=plan&line=<line>) landed on #command: the shell resolved the #brief address as one of its routes
-// before App could open the brief. The shell leaves a #brief address alone; App opens BriefPage on it.
+// before App could open the brief. The shell leaves a #brief address alone; App sends it on to the Lobby.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'

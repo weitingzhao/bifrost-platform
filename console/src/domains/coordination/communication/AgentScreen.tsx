@@ -18,7 +18,7 @@ import { cameWith, noteAddress, usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
 import { usePlatformAuth } from '@/hooks/usePlatformAuth'
 import { NOTE_SENDER, postOwnerNote } from '@/api/agentMessages'
-import { defineBlocks } from '@/pages/brief/blockRegistry'
+import { defineBlocks } from '@/lib/blocks'
 import './agentScreen.css'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */

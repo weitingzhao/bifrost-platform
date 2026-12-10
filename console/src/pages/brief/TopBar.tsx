@@ -121,7 +121,7 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
     <>
       <div className="tb-under" data-under="1180"><Who of={of} line={line} /></div>
       {clock ? <div className="tb-under" data-under="760">{clock}</div> : null}
-      <div className="tb-under" data-under="600"><a className="sum-item" href="#" title="Open the Ops Console">Ops Console ↗</a><div className="tb-under-account">{account}</div></div>
+      <div className="tb-under" data-under="600"><a className="sum-item" href="/" title="Open the Ops Console">Ops Console ↗</a><div className="tb-under-account">{account}</div></div>
     </>
   )
   const face = (on: 'page' | 'text', word: string, href: string | null | undefined, why: string) => as === on ? <span aria-current="page">{word}</span> : href ? <a href={href}>{word}</a> : <span aria-disabled="true" title={why}>{word}</span>
@@ -136,7 +136,7 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
             <div className="tb-tools" data-testid="tb-tools"><BarMore.Provider value={more}>{tools ?? <div className="sum-tools"><button type="button" className="sum-btn" disabled title={off('Find')}><Search aria-hidden="true" /><u>Find a widget</u></button><button type="button" className="sum-btn" disabled title={off('Edit')}><Pencil aria-hidden="true" /><u>Edit</u></button><button type="button" className="sum-btn" disabled title={off('Sort')}><ArrowDownWideNarrow aria-hidden="true" /><u>Sort</u></button><button type="button" className="sum-btn sum-icon tb-over" disabled title={off('More')} aria-label="More"><Ellipsis aria-hidden="true" /></button><details className="tb-pop tb-under" data-under="1180" onToggle={e => setMoreOpen(e.currentTarget.open)}><summary className="sum-btn sum-icon" aria-label="More"><Ellipsis aria-hidden="true" /></summary><div className="tb-card tb-list">{moreOpen ? more : null}</div></details></div>}</BarMore.Provider></div>
             <div className="tb-clock" data-testid="tb-clock">{clock ?? <span className="tb-none" title="This page has not read the system yet">not read</span>}</div>
             <span className="tb-face" role="group" aria-label="View">{face('page', 'Page', pageHref, 'Already drawn for a person')}{face('text', 'Agent view', textHref, 'This page has no text for an agent yet')}</span>
-            <a className="tb-console" href="#" title="Open the Ops Console" data-testid="tb-console">Ops Console <i aria-hidden="true">↗</i></a>
+            <a className="tb-console" href="/" title="Open the Ops Console" data-testid="tb-console">Ops Console <i aria-hidden="true">↗</i></a>
             <span className="tb-account" data-testid="tb-account">{account}</span>
           </div>
         </div>

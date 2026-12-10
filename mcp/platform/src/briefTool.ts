@@ -71,7 +71,7 @@ export const BRIEF_MODULES = new URL('../../../console/src/pages/brief/', import
  */
 export function briefPageUrl(address: string, health: unknown, env: NodeJS.ProcessEnv = process.env): string {
   const at = consoleUrl(health, env)
-  return at ? `${at}/${address}` : address
+  return at ? `${at}/lobby/${address}` : address
 }
 
 /** The Console of the platform this server reads, which its UI engine is behind (/engine); null when it is not known. */

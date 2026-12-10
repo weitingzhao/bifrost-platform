@@ -5,7 +5,7 @@ import { fetchSelfHealth } from '@/api/core'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { deliveryHref, ENGINE_LANES_PATH, engineLanesOn, fetchLanes, LANES_LIMIT, lanesLine, lineInCity, lineLanesHref, OPEN_IN_CITY } from './deliveryLanesModel'
 import { useEngineLive } from '@/api/engineLive'
-import { defineBlocks } from '@/pages/brief/blockRegistry'
+import { defineBlocks } from '@/lib/blocks'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('scene-lanes')

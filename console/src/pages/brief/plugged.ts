@@ -50,6 +50,7 @@ const formOf = (b: RegisteredBlock) => ({ id: b.id, was: b.was, name: b.name, ta
 export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetModule> = MODULES): Plug => ({
   ...formOf(b),
   get split() { const m = modules.get(b.id); return !!m && 'of' in m },
+  get asks() { const m = modules.get(b.id); return !!m && 'asks' in m },
   parts: () => [b.id, ...(modules.get(b.id)?.with ?? [])].map(id => ({ id, name: UI_BLOCKS.find(x => x.id === id)?.name ?? id })),
   make(of: Data) {
     const d = of as ScopeData, m = modules.get(b.id), card = d.cards.get(b.id)

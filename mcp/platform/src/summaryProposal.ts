@@ -97,7 +97,7 @@ export async function proposeSummary(
   const hex = createHash('sha256').update(content, 'utf8').digest('hex')
   const address = proposalAddress(body.page, hex, registry)
   return {
-    proposal: `sha256:${hex}`, address, url: `https://ops.bifrost.lan/${address}`, stored,
+    proposal: `sha256:${hex}`, address, url: `https://ops.bifrost.lan/lobby/${address}`, stored,
     how: 'Give the user the url: the page opens laid out as proposed, with why, and keeps it only when they choose Keep.',
   }
 }

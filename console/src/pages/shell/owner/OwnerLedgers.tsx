@@ -6,7 +6,6 @@ import { viewerRead } from '@/api/approvals'
 import { authedFetch, parseError } from '@/api/client'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
-import { DEFAULT_DAYS, briefHash } from '@/pages/brief/briefSpec'
 
 const AGENTS = '/engine/v1/agents'
 const LINES = '/api/v1/agentrt/ledger/lines'
@@ -73,7 +72,7 @@ export const northStarQuery = (ready: boolean) => ({
 const errorText = (label: string, e: unknown) => `${label} could not be read: ${e instanceof Error ? e.message : String(e)}`
 const ledgersHref = (line: string) => formatShellHash('command', new URLSearchParams(line ? { section: 'ledgers', line } : { section: 'ledgers' }).toString())
 /** A line's delivery page (the plan preset at that line): where a line's name on Ledgers leads (10-cockpit/I38). */
-export const lineDeliveryHref = (line: string) => briefHash({ blocks: [], preset: 'plan', pipeline: null, days: DEFAULT_DAYS, line })
+export const lineDeliveryHref = (line: string) => `#brief?preset=plan&line=${encodeURIComponent(line)}`
 
 /**
  * Plan → Ledgers: every line's ledger, the states the platform computed from evidence (administration line's

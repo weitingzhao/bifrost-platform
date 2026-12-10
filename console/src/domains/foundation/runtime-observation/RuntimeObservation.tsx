@@ -12,7 +12,7 @@ import { usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { useOpenedSignal, useSignalsLayer } from './signalsContext'
 import { JourneyLookup } from './JourneyLookup'
 import { StateRow } from '@/components/layout/consoleLayoutV0'
-import { defineBlocks } from '@/pages/brief/blockRegistry'
+import { defineBlocks } from '@/lib/blocks'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('scene-signals')

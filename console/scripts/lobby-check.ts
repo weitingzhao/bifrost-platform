@@ -5,8 +5,8 @@ import { type EngineRead, engineAnswer } from '../src/pages/brief/engineReads'
 import { checkSources } from '../src/pages/brief/check/sourceCheck'
 
 /*
- * The hourly check as a program (lobby-check.mjs beside the Console's page, built by vite.check.config.ts; the CronJob
- * lobby-check runs the one of the Console it checks): reads a widget through the UI engine as the page does, and its
+ * The hourly check as a program (lobby-check.mjs beside the Lobby's page, built by vite.check.config.ts; the CronJob
+ * lobby-check runs the one of the Lobby it checks): reads a widget through the UI engine as the page does, and its
  * source from the platform, with a reporter's token; posts each widget's answer, prints what is wrong or could not be
  * told. PLATFORM_API, UI_ENGINE, PLATFORM_TOKEN, BIFROST_SESSION; DRY=1 posts nothing.
  */

@@ -37,8 +37,8 @@ export type ScopeData = Omit<Data, 'people'> & {
 }
 
 /** A block's own way of being a widget, in its home domain. with: other blocks whose cards it is drawn from too (d.cards),
- *  so a block folded into this one is read though it is no widget itself. */
-export type OneModule = { block: string; with?: readonly string[]; make: (d: ScopeData, card: CardSummary | undefined) => Widget | Unread }
+ *  so a block folded into this one is read though it is no widget itself. asks: it says what waits on the Owner. */
+export type OneModule = { block: string; asks?: true; with?: readonly string[]; make: (d: ScopeData, card: CardSummary | undefined) => Widget | Unread }
 /** One whose rows belong to several domains: the rows there are, and the widget any of them make. */
 export type SplitModule<R extends { domain: string | null }> = { block: string; with?: readonly string[]; rows: (d: ScopeData, card: CardSummary | undefined) => R[] | Unread; of: (rows: R[], d: ScopeData, domain: string | null) => Omit<Widget, 'id' | 'domain'> }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each module's rows are its own

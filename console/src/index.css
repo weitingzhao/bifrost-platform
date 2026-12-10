@@ -7,6 +7,9 @@
 /* Built output, not source: the class strings survive tsc verbatim. */
 @source "../../../bifrost-ui/dist/**/*.js";
 @source "./**/*.{ts,tsx}";
+/* The Lobby is another application (src/lobby/lobby.css). */
+@source not "./pages/brief";
+@source not "./lobby";
 
 @custom-variant dark (&:is(.dark *));
 

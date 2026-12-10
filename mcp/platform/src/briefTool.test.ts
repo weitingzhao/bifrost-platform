@@ -62,9 +62,9 @@ test('get_brief passes part and an anchored note through to the Console text', a
 // hand, since no tool answered the whole address; the page line now carries it, the platform's own console on STG.
 test('get_brief answers the page as a whole https address', () => {
   const none = {}
-  assert.equal(briefPageUrl('#brief?b=ci-runs', { namespace: 'bifrost-platform-prod', console_host: 'ops.bifrost.lan' }, none), 'https://ops.bifrost.lan/#brief?b=ci-runs')
-  assert.equal(briefPageUrl('#brief?b=ci-runs', { namespace: 'bifrost-platform-stg', console_host: 'ops.bifrost.lan' }, none), 'https://stg.ops.bifrost.lan/#brief?b=ci-runs')
-  assert.equal(briefPageUrl('#brief', { namespace: 'bifrost-platform-stg', console_host: 'ops.bifrost.lan' }, { PLATFORM_CONSOLE_URL: 'https://x.lan/' }), 'https://x.lan/#brief')
+  assert.equal(briefPageUrl('#brief?b=ci-runs', { namespace: 'bifrost-platform-prod', console_host: 'ops.bifrost.lan' }, none), 'https://ops.bifrost.lan/lobby/#brief?b=ci-runs')
+  assert.equal(briefPageUrl('#brief?b=ci-runs', { namespace: 'bifrost-platform-stg', console_host: 'ops.bifrost.lan' }, none), 'https://stg.ops.bifrost.lan/lobby/#brief?b=ci-runs')
+  assert.equal(briefPageUrl('#brief', { namespace: 'bifrost-platform-stg', console_host: 'ops.bifrost.lan' }, { PLATFORM_CONSOLE_URL: 'https://x.lan/' }), 'https://x.lan/lobby/#brief')
   assert.equal(briefPageUrl('#brief', null, none), '#brief')
 })
 

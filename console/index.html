@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111720" />
     <script>
+      // An address of the Lobby's (src/lib/lobby.ts), sent on before anything of the Console loads.
+      if (/^#?brief(\?|$)/.test(location.hash) && !location.pathname.startsWith('/lobby/')) location.replace('/lobby/' + location.search + location.hash);
+    </script>
+    <script>
       (() => {
         let appearance = 'system', style = 'gradient';
         try {

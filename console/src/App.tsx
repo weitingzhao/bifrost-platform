@@ -3,10 +3,7 @@ import { useLoadEnvironmentRegistry } from '@/api/environmentRegistryLoad'
 import { useLoadPlatformIdentity } from '@/api/platformIdentity'
 import { useEffect, useState } from 'react'
 import { ConsolePage } from '@/pages/ConsolePage'
-import { BriefPage } from '@/pages/brief/BriefPage'
-import { ScopePage, useScope } from '@/pages/brief/lobby'
-import { keepOpener } from '@/pages/brief/opener'
-import { isBriefHash } from '@/pages/brief/briefSpec'
+import { lobbyAddress } from '@/lib/lobby'
 
 export function App() {
   // The environments (ids, namespaces, hosts) every page asks, read once from the platform's registry.
@@ -15,22 +12,17 @@ export function App() {
   useLoadPlatformIdentity()
   // Which reads the UI engine serves here (none where no engine runs), read once; grouped reads go through it.
   useLoadEngineLive()
-  // #brief opens a line's answer as blocks, without the Console's shell (pages/brief).
-  // A class over every domain, one domain or one widget of it is one page (ScopePage): #brief alone, #brief?preset=ci.
-  const brief = useBriefHash()
-  const scope = useScope()
-  // The agent that opened the page stays in the address from page to page.
-  useEffect(() => { keepOpener(); window.addEventListener('hashchange', keepOpener); return () => window.removeEventListener('hashchange', keepOpener) }, [])
-  if (scope) return <ScopePage scope={scope} />
-  return brief ? <BriefPage /> : <ConsolePage />
+  return useLobbyAddress() ? null : <ConsolePage />
 }
 
-function useBriefHash(): boolean {
-  const [on, setOn] = useState(() => isBriefHash(window.location.hash))
+/** An address of the Lobby's, sent on to it; true while that loads. */
+function useLobbyAddress(): boolean {
+  const [to, setTo] = useState(() => lobbyAddress(window.location.hash))
   useEffect(() => {
-    const check = () => setOn(isBriefHash(window.location.hash))
+    const check = () => setTo(lobbyAddress(window.location.hash))
     window.addEventListener('hashchange', check)
     return () => window.removeEventListener('hashchange', check)
   }, [])
-  return on
+  useEffect(() => { if (to) window.location.replace(to) }, [to])
+  return to != null
 }

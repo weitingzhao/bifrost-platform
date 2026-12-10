@@ -18,7 +18,7 @@ import {
 
 const MUTED = 'text-[var(--muted-foreground)]'
 /** The block's own address in the brief: its card and its text face (as=text, get_brief). */
-export const APPROVALS_BLOCK_HREF = '#brief?b=approvals-readings'
+export const APPROVALS_BLOCK_HREF = '/lobby/#brief?b=approvals-readings'
 const errorText = (error: unknown): string | null => (error == null ? null : error instanceof Error ? error.message : String(error))
 
 function Numbers({ cell, emphasis = false }: { cell: NumbersCell; emphasis?: boolean }) {

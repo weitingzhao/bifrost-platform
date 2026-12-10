@@ -15,7 +15,7 @@ import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
 import { usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { useCityContent } from './useCityContent'
 import { cityReadsKey } from './cityReads'
-import { defineBlocks } from '@/pages/brief/blockRegistry'
+import { defineBlocks } from '@/lib/blocks'
 import './cityScreen.css'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
