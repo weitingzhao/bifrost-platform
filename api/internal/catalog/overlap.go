@@ -35,6 +35,9 @@ const overlapTTL = 10 * time.Minute
 // unread (the per-build read budget, or Gitea not answering).
 const overlapPartialTTL = time.Minute
 
+// overlapEvery is the gap between the builds nobody asks for.
+const overlapEvery = time.Hour
+
 // overlapReadsPerBuild bounds the commits whose files one build reads, so a
 // cold start does not ask Gitea for a week of commits at once (TD-619): the
 // rest are read by the next builds, overlapPartialTTL apart.
@@ -502,15 +505,17 @@ func NewOverlapRoute(s *Scanner, in OverlapInputs) OverlapRoute {
 	return OverlapRoute{Scanner: s, In: in, cache: &overlapCache{}}
 }
 
-// Warm schedules the first build after d unless a request has built one.
+// Warm schedules a build after d, and one each overlapEvery from then, unless
+// a request has built one as young: S21 reads it with no one asking.
 func (rt OverlapRoute) Warm(d time.Duration) {
 	time.AfterFunc(d, func() {
 		c := rt.cache
 		c.mu.Lock()
-		if !c.have {
+		if !c.have || rt.Scanner.now().Sub(c.at) >= overlapEvery {
 			rt.startBuildLocked()
 		}
 		c.mu.Unlock()
+		rt.Warm(overlapEvery)
 	})
 }
 
@@ -535,7 +540,9 @@ func (rt OverlapRoute) startBuildLocked() chan struct{} {
 		c.mu.Lock()
 		c.at, c.doc, c.have = doc.ReadAt, doc, true
 		c.mu.Unlock()
-		if doc.partial {
+		if !doc.partial {
+			rt.Scanner.keepOverlapSum(doc)
+		} else {
 			time.AfterFunc(overlapPartialTTL, func() {
 				c.mu.Lock()
 				rt.startBuildLocked()

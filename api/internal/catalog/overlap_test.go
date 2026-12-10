@@ -243,3 +243,23 @@ func TestOverlapCountsByDayAndLeavesOutALinesOwnPart(t *testing.T) {
 		t.Errorf("the repository and the line count: %v", lines)
 	}
 }
+
+// m_01M9FA3FQA: the card says what share is the aim. An old sum reads
+// unmeasured, not as today's.
+func TestS21IsTheShareOfFilesOutOfDomain(t *testing.T) {
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	now := t0.Add(24 * time.Hour)
+	s := overlapScanner(t, now)
+	s.Now = func() time.Time { return now }
+	if r := s.outOfDomainRow(); r.Measured || r.Value != nil {
+		t.Errorf("nothing kept: %+v", r)
+	}
+	s.keepOverlapSum(s.overlap(context.Background(), newOverlapFixture(t0).inputs(), OverlapDays, &overlapFiles{}, 100))
+	if r := s.outOfDomainRow(); !r.Measured || *r.Value != 20 || *r.Of != 5 || r.Target != 5 || r.Why != "1 of 5 files; 2-lineage in plan: 1" {
+		t.Errorf("%+v", r)
+	}
+	now = now.Add(25 * time.Hour)
+	if r := s.outOfDomainRow(); r.Measured {
+		t.Errorf("a day old: %+v", r)
+	}
+}

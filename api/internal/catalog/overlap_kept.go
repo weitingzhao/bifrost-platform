@@ -7,7 +7,9 @@ import (
 	"log/slog"
 	"path"
 	"regexp"
+	"sort"
 	"strings"
+	"time"
 )
 
 // The overlap read keeps the paths of the commits it read, so a release does
@@ -192,4 +194,67 @@ func ownPart(seat, repo, p string, blockLines map[string][]string) bool {
 		}
 	}
 	return false
+}
+
+const keptOverlapSum = "overlap-sum"
+
+// overlapSumStale is how old the kept sum may be before S21 is not measured.
+const overlapSumStale = 24 * time.Hour
+
+// overlapSum is what S21 reads of the newest whole overlap answer.
+type overlapSum struct {
+	At    time.Time `json:"at"`
+	Files int       `json:"files"`
+	Out   int       `json:"out"`
+	// Top are the largest "seat in domain: files", largest first.
+	Top []string `json:"top"`
+}
+
+func (s *Scanner) keepOverlapSum(o Overlap) {
+	type cross struct {
+		name  string
+		files int
+	}
+	by := map[string]int{}
+	for _, x := range o.Sessions {
+		for _, t := range x.Touched {
+			by[x.Seat+" in "+t.Domain] += t.Files
+		}
+	}
+	var all []cross
+	for n, f := range by {
+		all = append(all, cross{n, f})
+	}
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].files != all[j].files {
+			return all[i].files > all[j].files
+		}
+		return all[i].name < all[j].name
+	})
+	k := overlapSum{At: o.ReadAt, Files: o.Totals.Files, Out: o.Totals.OutOfDomainFiles}
+	for _, c := range all[:min(len(all), 5)] {
+		k.Top = append(k.Top, fmt.Sprintf("%s: %d", c.name, c.files))
+	}
+	if raw, err := json.Marshal(k); err == nil {
+		if err := s.kept().Write(keptOverlapSum, raw); err != nil {
+			slog.Warn("catalog: keep the overlap's sum", "err", err)
+		}
+	}
+}
+
+// outOfDomainRow (S21): the share of the files the lines changed that are
+// another domain's, in percent. Target 5, not 0: a change to a contract
+// takes its callers along (m_01M9FA3FQA).
+func (s *Scanner) outOfDomainRow() CapStandard {
+	r := CapStandard{ID: "S21", Title: "files the lines changed in another domain in 7 days, in percent", Target: 5}
+	var k overlapSum
+	raw, err := s.kept().Read(keptOverlapSum)
+	if err != nil || raw == nil || json.Unmarshal(raw, &k) != nil || k.Files == 0 || s.now().Sub(k.At) > overlapSumStale {
+		r.Why = "the sessions' changes were not read whole in the last day"
+		return r
+	}
+	n := percent(float64(k.Out) / float64(k.Files))
+	r.Value, r.Measured, r.Of, r.OfWhat = &n, true, &k.Files, "files changed"
+	r.Why = fmt.Sprintf("%d of %d files; %s", k.Out, k.Files, joinWhy(k.Top))
+	return r
 }

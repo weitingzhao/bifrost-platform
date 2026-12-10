@@ -1388,6 +1388,7 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Sta
 	}
 	ci.Status, ci.HeldRoutes = st, s.heldRoutes()
 	c := buildCapabilities(ci, s.now())
+	c.Standard = append(c.Standard, s.outOfDomainRow())
 	s.keepStandardBest(c.Standard, c.At)
 	s.keepStandardSteps(c.Standard, c.At, k.Commit)
 	c.Commit = k.Commit
