@@ -1,0 +1,63 @@
+"""ask.py: the class and the domain a question opens.
+
+The Owner's own sentences are named by their record (owner_said id) and never written here (the repository is public).
+Their words are read from the file OWNER_SAID names, a JSON list of {message_id, text}; without it those cases skip.
+"""
+import json
+import os
+import pathlib
+import unittest
+
+import ask
+
+REG = ask.registry()
+SAID = {  # owner_said id: the classes it asks for, in the order it asks
+    'd6ec5d05': 'build', '2775ec6a': 'health', '04361562': 'health', '910de240': 'health', 'f18fbe71': 'health',
+    '318cf32d': 'health', '3e240c65': 'health', '1e872f5b': 'health', 'b63a9be7': 'health', 'fda6474a': 'build',
+    '9d9f5298': 'health', '3439e660': 'health', 'fedfa9ae': 'health build', '32354024': 'health', '421d012c': 'now build',
+    '06746d22': 'now', '8c850f52': 'build now', '37f9a2f3': 'build now', 'a4bbf48a': 'build', '562a39df': 'health',
+    '1d4a7020': 'health', 'bf4e90f5': 'health', '1a6b7ed3': 'build', '6b0eae75': 'now', 'd852d43a': 'build',
+    'd8405f92': 'build', '7cfacc84': 'build', '5f08e18b': 'build', '31cfac34': 'build', 'f7553721': 'build',
+    'f005e9ce': 'build', 'a9c1f2fc': 'build', '36a4d2de': 'health', '53dcf4cc': 'now health', '19367bfb': 'now',
+    '8ef62fad': 'build', '43908df6': '', 'c0cd4f23': '', '90c2f72a': '',
+}
+
+
+class Said(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('OWNER_SAID'), 'OWNER_SAID names no file')
+    def test_the_owners_own_sentences(self):
+        rows = json.loads(pathlib.Path(os.environ['OWNER_SAID']).read_text(encoding='utf-8'))
+        for said, want in SAID.items():
+            text = next(r['text'] for r in rows if r['message_id'].startswith(said))
+            with self.subTest(said):
+                self.assertEqual(ask.classes_in(REG, text), want.split())
+
+
+class Five(unittest.TestCase):
+    """m_01M9EMFWD8: five kinds asked of one domain open five classes of it."""
+    ASKS = {'now': '现在在做什么', 'health': '状态怎么样', 'build': '做到哪了', 'debt': '有什么债', 'history': '说的做到了吗，有没有用'}
+
+    def test_five_questions_five_pages_of_the_seats_own_domain(self):
+        for seat, dom in (('3-4-verify-release-ci', 'ci'), ('6-compute', 'compute'), ('0-2-catalog', 'map')):
+            got = [ask.ask(REG, t, seat) for t in self.ASKS.values()]
+            self.assertEqual([g[2] for g in got], list(self.ASKS), seat)
+            self.assertEqual({g[1] for g in got}, {dom}, seat)
+            self.assertEqual(len({g[0] for g in got}), 5, seat)
+
+    def test_the_words_name_another_domain(self):
+        self.assertEqual(ask.ask(REG, 'Compute 怎么样', '3-4-verify-release-ci')[1:], ('compute', 'health'))
+
+    def test_every_domain_is_heard_by_its_own_name(self):
+        for d in REG['domains']:
+            self.assertEqual((ask.domain_in(REG, d['name'] + ' 怎么样') or {}).get('id'), d['id'])
+
+    def test_a_temporary_seat_is_its_inviters_and_one_with_no_domain_opens_all(self):
+        self.assertEqual(ask.ask(REG, '做到哪了', 'temp-x', '6-compute')[1], 'compute')
+        self.assertEqual(ask.ask(REG, '状态怎么样', 'company-coordinator'), ('#brief?lead=health', None, 'health'))
+
+    def test_no_class_heard_is_all_of_them(self):
+        self.assertEqual(ask.ask(REG, '看看 Map', ''), ('#brief?preset=map&line=0-2-catalog', 'map', None))
+
+
+if __name__ == '__main__':
+    unittest.main()
