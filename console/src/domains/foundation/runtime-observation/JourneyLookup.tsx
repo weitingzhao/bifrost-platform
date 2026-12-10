@@ -14,10 +14,10 @@ export function JourneyLookup() {
   const valid = EVENT_ID_PATTERN.test(draft.trim())
   const onTrace = (e: FormEvent) => { e.preventDefault(); if (valid) setId(draft.trim()) }
   return (
-    <section aria-label="Event journey" className="mt-4 flex min-w-0 flex-col gap-2 rounded-md bg-card p-3">
-      <h2 className="m-0 text-sm font-semibold">Event journey</h2>
-      <p className="m-0 text-[var(--text-dense-caption)] text-muted-foreground">Any event id (ev-&lt;n&gt;), from a lamp above or a letter: ledger row, stream message, then each receipt.</p>
-      <form onSubmit={onTrace} className="flex gap-2">
+    <section aria-label="Event journey" className="mx-auto mt-4 flex max-w-[1180px] min-w-0 flex-col gap-2 rounded-2xl bg-card p-4">
+      <h2 className="m-0 text-[13px] font-semibold">Event journey</h2>
+      <p className="m-0 text-xs text-muted-foreground">Any event id (ev-&lt;n&gt;), from a lamp above or a letter: ledger row, stream message, then each receipt.</p>
+      <form onSubmit={onTrace} className="flex max-w-md gap-2">
         <Input aria-label="Event id" placeholder="ev-1234" value={draft} onChange={e => setDraft(e.target.value)} className="font-mono-tabular" />
         <Button type="submit" size="sm" disabled={!valid}>Trace</Button>
       </form>
@@ -62,13 +62,13 @@ function Step({ row, last }: { row: TimelineRow; last: boolean }) {
           <span className={cn('font-semibold', row.missing && 'text-muted-foreground')}>{row.label}</span>
           {row.consumer != null && <span className="font-mono-tabular">{row.consumer}</span>}
           {row.missing && <DenseTag variant="warning">missing</DenseTag>}
-          {row.seq != null && <span className="text-[var(--text-dense-caption)] text-muted-foreground">seq {row.seq}</span>}
+          {row.seq != null && <span className="text-xs text-muted-foreground">seq {row.seq}</span>}
         </span>
-        <span className="font-mono-tabular text-[var(--text-dense-caption)] text-muted-foreground" title={row.at ?? undefined}>
+        <span className="font-mono-tabular text-xs text-muted-foreground" title={row.at ?? undefined}>
           {row.at != null ? clockTime(row.at) : '—'}
           {row.delta != null ? ` · ${row.delta}` : ''}
         </span>
-        {row.note != null && <span className="text-[var(--text-dense-caption)] text-muted-foreground">{row.note}</span>}
+        {row.note != null && <span className="text-xs text-muted-foreground">{row.note}</span>}
       </span>
     </li>
   )
