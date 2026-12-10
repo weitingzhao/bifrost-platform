@@ -54,7 +54,7 @@ export function WhoseRow({ scope, page, red, user, text }: {
   const href = (dom: string | null) => { const to: Scope = scope ? { ...scope, dom, only: [] } : { kind: 'now', dom, every: true }; return text ? textAddress(to) : scopeAddress(to) }
   const own = Object.entries(user.pages).filter(([k]) => k.startsWith(OWN_PREFIX))
   const choice = (id: string | null, name: string) => (
-    <a key={id ?? 'all'} className="lf-whose-a" data-whose={id ?? 'all'} href={href(id)} {...(!page && scope && scope.dom === id ? { 'aria-current': 'page' as const } : {})}>{name}{id && red?.has(id) ? <span className="lf-dot" title="Something here is in the red" /> : null}</a>
+    <a key={id ?? 'all'} className="lf-whose-a" data-whose={id ?? 'all'} href={href(id)} {...(!page && scope && scope.dom === id ? { 'aria-current': 'page' as const } : {})}>{name}{id && red?.has(id) ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</a>
   )
   return (
     <nav className="lf-whose" aria-label="Whose" data-testid="lf-whose">

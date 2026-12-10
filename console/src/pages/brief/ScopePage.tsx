@@ -58,10 +58,10 @@ export function ScopeFrame({ scope, all, view: v, user, text, children }: { scop
       <nav className="lf-tabs" aria-label="Classes">
         <a className="lf-tab lf-tab-all" href={href({ kind, dom, every: true })} data-testid="lf-tab-all" {...(every ? { 'aria-current': 'page' as const } : {})}><LayoutGrid className="kind-icon" aria-hidden="true" /><b>All</b><small>At once</small></a>
         {CLASSES.map(c => {
-          const mine = every || c.id === kind ? only : undefined, { total: t, reading } = numberOf(all, c.id, dom, mine), { tab } = widerThan(all, c.id, dom, mine)
+          const mine = every || c.id === kind ? only : undefined, { total: t, reading, red: inRed } = numberOf(all, c.id, dom, mine), { tab } = widerThan(all, c.id, dom, mine)
           return (
             <a key={c.id} className="lf-tab" href={href({ kind: c.id, dom })} data-testid={`lf-tab-${c.id}`} {...(c.id === kind && !every ? { 'aria-current': 'page' as const } : {})}>
-              <KindIcon kind={c.id} /><b>{c.name}{t?.wrong ? <span className="lf-dot" title="Something here is wrong" /> : null}</b><i {...(reading ? { 'data-partial': '', title: 'Still being read' } : {})}>{textOf(t)}{tab ? <small>{tab}</small> : null}</i><small>{c.asks}</small>
+              <KindIcon kind={c.id} /><b>{c.name}{inRed ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</b><i {...(reading ? { 'data-partial': '', title: 'Still being read' } : {})}>{textOf(t)}{tab ? <small>{tab}</small> : null}</i><small>{c.asks}</small>
             </a>
           )
         })}
@@ -148,9 +148,9 @@ export function ScopePage({ scope }: { scope: Scope }) {
   const of = useBriefHead({ kind: one ? { level: 'widget', name: one.name, up: { name: 'Lobby', href: scopeAddress({ ...scope, only: [] }) } } : { level: 'lobby', name: 'Lobby' }, line: dom ? domainLine(dom) : null })
   const leave = () => { window.location.hash = scopeAddress(scope) }
   const stage = () => {
-    if (text) return <pre className="brief-text" data-testid="brief-text">{view.reading ? 'reading the system…' : scopeText(all, scope, view)}</pre>
+    if (text) return <pre className="brief-text" data-testid="brief-text">{view.reading ? 'reading the system…' : scopeText(all, scope, view, at)}</pre>
     if (every && dom == null) return <DomainBoard rows={boardOf(all)} reading={view.reading} />
-    const picks = shown.length > 1 && !page.editing ? <PickRow scope={scope} widgets={shown} picked={picked ?? []} sum={every ? '' : textOf(numberOf(all, kind, dom).total)} /> : null
+    const picks = shown.length > 1 && !page.editing ? <PickRow key={`${kind}/${dom}/${every}`} scope={scope} widgets={shown} picked={picked ?? []} sum={every ? '' : textOf(numberOf(all, kind, dom).total)} /> : null
     if (every) return <>{picks}{classesShown(all, scope).map(k => <ClassSection key={`${k}/${dom}`} kind={k} dom={dom!} only={picked ? only : undefined} all={all} data={data} user={user} />)}</>
     if (only && !picked && view.reading) return <p className="lf-wait">Reading the system.</p>
     return <>{picks}<ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} lone={!!one} widgets={page.widgets} sizes={page.sizes} editing={page.editing} spot={page.spot}
@@ -158,7 +158,7 @@ export function ScopePage({ scope }: { scope: Scope }) {
   }
   return (
     <main className="brief brief-scope" data-testid="brief-scope" data-wide="">
-      <BriefHead title="Lobby" of={of} tools={<PageTools on={page.tools} />} read={at} onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
+      <BriefHead title="Lobby" of={of} tools={<PageTools on={page.tools} />} read={at} oldest onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
       {readers}
       {page.undo ? <UndoToast key={page.undo.n} open message={page.undo.said} onAction={page.undo.run} onClose={page.undo.forget} /> : null}
       <ScopeFrame scope={scope} all={all} view={view} user={user} text={text}>{stage()}</ScopeFrame>

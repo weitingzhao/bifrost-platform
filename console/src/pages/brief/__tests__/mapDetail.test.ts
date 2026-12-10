@@ -81,7 +81,7 @@ describe('the map detail blocks', () => {
 
   it('map-domains: N good of all, the ones not good listed', () => {
     const b = mapBlock('map-domains', spec('map-domains'), src(), NOW)
-    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['67%', 2, 3])
+    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['66%', 2, 3])
     expect(b.card!.exceptions.map(e => e.text)).toEqual(['foundation: problem'])
     expect(b.rows).toHaveLength(3)
   })
@@ -89,7 +89,7 @@ describe('the map detail blocks', () => {
   it('map-agent-services: the unassigned first in the table, the count on the card', () => {
     const b = mapBlock('map-agent-services', spec('map-agent-services'), src(), NOW)
     expect(b.rows.map(r => r.map(x => x.text).join(' '))).toEqual(['no row of its own 81 24', 'foundation 32 1', 'plan 2 0'])
-    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['53%', 91, 172])
+    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['52%', 91, 172])
   })
 
   // 12-07, the read route's owner (0-2-catalog): seat 51/19 and repository 16/15 were counted as differing; for those

@@ -55,8 +55,8 @@ function card(answer: DataHusbandryAnswer): CardFace {
   const exceptions: CardException[] = bad.slice(0, 3).map(l => ({ key: KEY[l.verdict] ?? 'you', text: l.label ?? l.id, aside: l.verdict, href: HREF, ...(l.detail ? { title: clip(l.detail, 200) } : {}) }))
   const clear = bad.length === 0
   return {
-    at: s.generated_at, main: { value: `${s.lanes.length - bad.length}/${s.lanes.length}`, unit: 'lanes ok', tone: clear ? 'done' : s.overall === 'unknown' ? 'waiting' : 'you' },
-    say: `${s.overall}${s.detail ? `: ${clip(s.detail, 120)}` : ''}`, state: clear ? 'clear' : s.overall === 'unknown' ? 'unmeasured' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
+    at: s.generated_at, main: { value: `${s.lanes.length - bad.length}/${s.lanes.length}`, unit: 'lanes ok', tone: clear ? 'done' : s.overall === 'unknown' ? 'waiting' : 'you' }, met: { good: s.lanes.length - bad.length, of: s.lanes.length },
+    say: `${s.overall}${s.detail ? `: ${clip(s.detail, 120)}` : ''}`, state: clear ? 'clear' : s.overall === 'unknown' ? 'unmeasured' : 'watch', ...(clear || s.overall === 'unknown' ? {} : { fault: s.overall }), exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
   }
 }
 

@@ -81,7 +81,7 @@ function card(answer: MemoryStoreAnswer): CardFace {
   ]
   return {
     exceptions,
-    main: { value: String(a.active), unit: 'entries' },
+    main: { value: String(a.active), unit: 'entries' }, ...(a.table_known ? { met: { good: a.entries - a.no_home.length, of: a.entries } } : {}),
     say: `${a.active} active entries in ${Object.keys(a.by_domain).length} domains; ${a.writes} writes, ${a.cross_domain_writes} into another domain.${a.table_known ? '' : ' Homes not judged: the map has not read the ownership table.'}`,
     state: exceptions.length ? 'watch' : 'clear',
   }

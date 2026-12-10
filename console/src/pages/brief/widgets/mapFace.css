@@ -3,12 +3,12 @@
 .mf li { display: grid; grid-template-columns: minmax(96px, 168px) minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; min-height: 38px; padding: 6px 0; border-top: 1px solid var(--wd-ln); }
 .mf li b { overflow: hidden; text-overflow: ellipsis; font-weight: 560; }
 .mf li u { text-decoration: none; text-align: right; color: var(--wd-sub); white-space: nowrap; }
-.mf li[data-bad] u { color: var(--wd-bad); }
+.mf li[data-bad] u { color: var(--wd-warn); }
 .mf li small { grid-column: 1 / -1; font-size: 13px; color: var(--wd-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mf .mf-mid { min-width: 0; }
 .mf-marks, .mf-bricks { display: flex; flex-wrap: wrap; gap: 3px; }
 .mf-marks i { width: 13px; height: 13px; border-radius: 3px; background: var(--wd-grey); }
-.mf-marks i[data-met=false] { background: var(--wd-bad); }
+.mf-marks i[data-met=false] { background: var(--wd-warn); }
 .mf-marks i[data-met=null] { background: none; border: 1.5px dashed var(--wd-grey); }
 .mf-bricks i { width: 8px; height: 13px; border-radius: 2px; background: var(--wd-grey); }
 .mf-bar { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--foreground) 9%, transparent); }

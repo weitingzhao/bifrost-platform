@@ -62,7 +62,7 @@ function card(answer: AgentRunnersAnswer): CardFace {
   const say = down.length === 0
     ? `all ${all.length} answer ok${primary ? `; primary ${host(primary.url)}` : ''}`
     : `${down.length} of ${all.length} not ok`
-  return { main: { value: `${all.length - down.length}/${all.length}`, unit: 'runners up', tone: down.length ? 'you' : 'done' }, say, state: down.length ? 'watch' : 'clear', exceptions }
+  return { main: { value: `${all.length - down.length}/${all.length}`, unit: 'runners up', tone: down.length ? 'you' : 'done' }, met: { good: all.length - down.length, of: all.length }, say, state: down.length ? 'watch' : 'clear', exceptions }
 }
 
 /** Agent runners (Brief spec 3b): its blocks, and the source they read. */

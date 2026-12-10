@@ -20,7 +20,7 @@ export default widget({
     return {
       id: 'sdk-conclusion', kind: 'health', domain: 'sdk', name: 'Five layers', value: pct(good, of), unit: `${good} of ${of} places keep the design`,
       say: low.good === low.of ? 'Every layer measured keeps the design.' : `${low.name} is the furthest off: ${low.good} of ${low.of}.`,
-      met, share: { good, of }, ...(met ? {} : { tone: 'bad' as const }), worst: { value: low.name, note: `${pct(low.good, low.of)} keep the design` },
+      met, share: { good, of }, ...(met ? {} : { tone: 'warn' as const, ...(low.good < low.of ? { wrong: `${low.good} of ${low.of} ${low.name.toLowerCase()} keep the design.` } : {}) }), worst: { value: low.name, note: `${pct(low.good, low.of)} keep the design` },
       draw: { as: 'bars', rows },
     }
   },

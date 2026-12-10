@@ -97,7 +97,7 @@ function approvalsCard(id: ApprovalsBlockId, a: Assembled, now: number): CardSum
   return {
     ...base,
     at: a.data.as_of,
-    main: { value: String(day.requests.count), unit: `request${day.requests.count === 1 ? '' : 's'}`, aside: day.day },
+    main: { value: String(day.requests.count), unit: `request${day.requests.count === 1 ? '' : 's'}`, aside: day.day }, met: { good: day.approved.count - day.boughtNothing.count, of: day.approved.count },
     say: `${day.approved.count} approved, ${day.done.count} done, ${day.boughtNothing.count} bought nothing, ${day.open.count} open`,
     state: exceptions.length ? 'watch' : 'clear',
     exceptions,

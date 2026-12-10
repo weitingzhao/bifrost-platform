@@ -7,6 +7,7 @@ import type { BriefSpec } from './briefSpec'
 import type { BriefPlan } from './briefText'
 import { LIVE_REFRESH_MS } from './liveActivity'
 import { keep, takeKept } from './readKeep'
+import { ageOf, noteAge } from '@/api/readAges'
 
 /*
  * The page's half of briefReadList: one query per read, through the engine, with the keys and staleness the page has
@@ -31,6 +32,8 @@ export type BriefReads = {
   /** The reads not answered yet, by BriefSources field, with what each reads (its label): a block that reads one is
    *  drawn as still reading, the others are drawn at once (BRIEF-SPEC 5j). */
   pending: ReadonlyMap<string, string>
+  /** The time of the oldest answer among them; null before the first. */
+  oldest: number | null
   /** A read's query, by its BriefSources field (data, error, dataUpdatedAt). */
   query: (key: AnyBriefRead['key']) => UseQueryResult<unknown>
   /** A read's source, derived from what is cached (the CI targets from the CI line's ledger); undefined while unread. */
@@ -49,7 +52,7 @@ export function useBriefSources(spec: BriefSpec, plan: BriefPlan): BriefReads {
       return {
       queryKey: r.page.key,
       queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal, (body: unknown) => { const out = parse(body); keep(r.page.key, body); return out }),
-      initialData: () => { const k = takeKept(r.page.key, parse); keptAt = k?.at ?? 0; return k?.data },
+      initialData: () => { const k = takeKept(r.page.key, body => { noteAge(r.path, body); return parse(body) }); keptAt = k?.at ?? 0; return k?.data },
       initialDataUpdatedAt: () => keptAt || undefined,
       enabled: r.page.on ?? r.on,
       staleTime: r.page.staleTime,
@@ -74,12 +77,14 @@ export function useBriefSources(spec: BriefSpec, plan: BriefPlan): BriefReads {
     // the block is drawn as still reading anyway (pending), never as failed.
     sources[r.key] = derived(i) ?? { ok: false, reason: `still reading ${r.page.meanwhile ?? r.label}; the page fills it in when it comes` }
   })
+  const times = list.flatMap((r, i) => ((r.page.on ?? r.on) && results[i]!.dataUpdatedAt ? [ageOf(r.path, results[i]!.dataUpdatedAt)] : []))
   const waiting = list.some((r, i) => (r.page.holds ?? r.page.on ?? r.on) && results[i]!.isPending)
   const pending = new Map(list.flatMap((r, i) => ((r.page.on ?? r.on) && results[i]!.isPending ? [[r.key as string, r.page.meanwhile ?? r.label] as const] : [])))
   return {
     sources: sources as unknown as BriefReads['sources'],
     waiting,
     pending,
+    oldest: times.length ? Math.min(...times) : null,
     query: key => results[at(key)]!,
     read: key => derived(at(key)) as never,
   }

@@ -67,7 +67,7 @@ function card(answer: MarketDataFreshnessAnswer): CardFace {
   ].slice(0, 3)
   const clear = s.reachability === 'ok' && stale.length === 0 && down.length === 0
   return {
-    at: s.generated_at, main: { value: `${s.freshness.length - stale.length}/${s.freshness.length}`, unit: 'dimensions ok', tone: clear ? 'done' : 'you' },
+    at: s.generated_at, main: { value: `${s.freshness.length - stale.length}/${s.freshness.length}`, unit: 'dimensions ok', tone: clear ? 'done' : 'you' }, met: { good: s.freshness.length - stale.length, of: s.freshness.length },
     say: s.summary ?? `plugin ${s.reachability}`, state: clear ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
   }
 }

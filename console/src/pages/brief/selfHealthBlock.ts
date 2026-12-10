@@ -69,9 +69,9 @@ function card(answer: SelfHealthAnswer): CardFace {
   const clear = s.overall === 'ok'
   return {
     at: s.generated_at,
-    main: { value: `${good}/${s.probes.length}`, unit: 'probes ok', tone: clear ? 'done' : 'you' },
+    main: { value: `${good}/${s.probes.length}`, unit: 'probes ok', tone: clear ? 'done' : 'you' }, met: { good, of: s.probes.length },
     say: clear ? `all ${s.probes.length} probes answer ok` : `overall ${s.overall}: ${s.probes.length - good} of ${s.probes.length} probes not ok`,
-    state: clear ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
+    state: clear ? 'clear' : 'watch', ...(clear ? {} : { fault: s.overall }), exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
   }
 }
 

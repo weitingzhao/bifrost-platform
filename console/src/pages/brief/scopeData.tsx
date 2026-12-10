@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { pageRead } from '@/api/briefReads'
+import { ageOf } from '@/api/readAges'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
 import { briefCards } from './briefCards'
 import type { Evaluation, Read } from './briefCells'
@@ -15,7 +16,7 @@ import { type LineDebt, DEBT_ALL_PATH, lineDebtOf } from './lineDebt'
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from './linesBlocks'
 import { cardIdsOf, domainLine } from './scopeWidgets'
 import { DOMAINS, domainOfSeat, peopleOf } from './scopeDomains'
-import type { NodeRow, ScopeData } from './widgets/widget'
+import type { NodeRow, RoundDates, ScopeData } from './widgets/widget'
 import { readOf, useBriefSources } from './useBriefSources'
 
 /*
@@ -23,13 +24,14 @@ import { readOf, useBriefSources } from './useBriefSources'
  * classes count over every domain (the ledger's lines and their rounds, the debts, the audit's verdicts, the map).
  */
 
-type Cards = { cards: CardSummary[]; why: string | null }
+type Cards = { cards: CardSummary[]; why: string | null; /** When the oldest of its answers is of. */ oldest: number | null }
 
 const cardRead = (dom: string | null, ids: readonly string[], line: string | null) => ({ dom, ids: [...ids], address: `#brief?b=${ids.map(b => `${b}@s`).join(',')}${line ? `&line=${line}` : ''}` })
-/** Every widget's block, read with the others of its home domain for that domain's line. */
-const CARD_READS: readonly { dom: string | null; ids: string[]; address: string }[] = [null, ...DOMAINS.map(d => d.id)].flatMap(dom => {
+/** Every widget's block, read with the others of its home domain. No line is named: a widget says what there is of
+ *  everybody's, and one that says whose has it in its name. */
+export const CARD_READS: readonly { dom: string | null; ids: string[]; address: string }[] = [null, ...DOMAINS.map(d => d.id)].flatMap(dom => {
   const ids = cardIdsOf(dom)
-  return ids.length ? [cardRead(dom, ids, dom ? domainLine(dom) : null)] : []
+  return ids.length ? [cardRead(dom, ids, null)] : []
 })
 
 /** One set of cards. Draws nothing. Works them out again only when one of its own reads answers: some blocks take most
@@ -41,8 +43,8 @@ const CardsReader = memo(function CardsReader({ dom, address, onRead }: { dom: s
   const ev = reads.sources.evaluation
   let d: Cards | null = null
   if (!reads.waiting && !reads.pending.size && ev !== undefined) {
-    try { d = { cards: briefCards(spec, buildBlocks(spec, { ...reads.sources, evaluation: ev, prodRecords: null } as BriefSources))?.cards ?? [], why: null } }
-    catch (e) { d = { cards: [], why: e instanceof Error ? e.message : String(e) } }
+    try { d = { cards: briefCards(spec, buildBlocks(spec, { ...reads.sources, evaluation: ev, prodRecords: null } as BriefSources))?.cards ?? [], why: null, oldest: reads.oldest } }
+    catch (e) { d = { cards: [], why: e instanceof Error ? e.message : String(e), oldest: reads.oldest } }
   }
   const key = d ? JSON.stringify(d) : ''
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says the cards; the array is new every render
@@ -78,15 +80,17 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const going = (lines.data?.lines ?? []).filter(l => l.current_round?.items_total && (wide || domainOfSeat(l.id) === dom)).map(l => l.id)
   const ledgers = useQueries({ queries: going.map(id => query(['brief', 'ledger', id], lineRead(id), 300_000)) })
   const nodeRows: Read<NodeRow[]> | undefined = nodes.data ? { ok: true, data: nodes.data.metrics.flatMap(m => (m.points ?? []).flatMap(p => { const node = p.labels?.nodename; return node && p.value != null ? [{ metric: m.id, node, value: p.value }] : [] })) } : nodes.isError ? { ok: false, reason: String(nodes.error) } : undefined
-  const rounds = new Map<string, { started: number | null; due: number | null }>(), titles = new Map<string, string>()
+  const rounds = new Map<string, RoundDates>(), titles = new Map<string, string>()
   ledgers.forEach((q, i) => {
     if (!q.data) return
     const r = (q.data.rounds ?? []).find(x => x.state === 'current')
-    rounds.set(going[i]!, { started: ms(r?.started), due: ms(r?.expected_close) })
+    rounds.set(going[i]!, { started: ms(r?.started), due: ms(r?.expected_close), ...(q.data.daily ? { daily: q.data.daily } : {}) })
     for (const e of [...(q.data.items ?? []), ...(q.data.done?.recent ?? [])]) if (e.title) titles.set(e.id, e.title)
   })
   const all = [lines, debt, map, verdicts, nodes, ...ledgers]
-  const at = all.reduce<number | null>((t, q) => (q.dataUpdatedAt ? Math.max(t ?? 0, q.dataUpdatedAt) : t), null)
+  // The page is as old as its oldest number: what it counts itself, and the cards of the domains it shows.
+  const own = [LINES_READ, DEBT_READ, MAP_READ, VERDICTS_READ, NODES_READ, ...going.map(lineRead)].map((r, i) => (all[i]!.dataUpdatedAt ? ageOf(r.path, all[i]!.dataUpdatedAt) : null))
+  const at = [...own, ...[...read].map(([of, x]) => (dom == null || of === dom || more.includes(of) ? x.oldest : null))].reduce<number | null>((t, x) => (x == null ? t : Math.min(t ?? x, x)), null)
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
   const reads = [...CARD_READS.filter(r => wide || first(r)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))

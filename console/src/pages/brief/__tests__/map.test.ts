@@ -96,7 +96,7 @@ describe('map-conclusion', () => {
   it('judges the page by its widgets at their goal, coloured by the furthest off, never an average', () => {
     const card = mapBlock('map-conclusion', spec, src(), 0).card!
     // The share first, then now over the goal: the numbers every card and the opening lead with.
-    expect([card.main.value, card.gauge]).toEqual(['17%', { good: 1, of: 6, what: 'widgets at their goal', was: null }])
+    expect([card.main.value, card.gauge]).toEqual(['16%', { good: 1, of: 6, what: 'widgets at their goal', was: null }])
     expect(card.main).toMatchObject({ tone: 'you' })
     expect(card.state).toBe('watch')
     // What to mend, furthest first, as each widget's own card says it; one not read is no thing to mend.

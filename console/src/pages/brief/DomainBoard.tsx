@@ -6,7 +6,7 @@ import { textOf } from './scopeWidgets'
 
 function Value({ c }: { c: BoardCell }) {
   if (!c.total) return <b data-none="">–</b>
-  return <><b {...(c.red ? { 'data-tone': 'bad' } : c.total.tone === 'warn' ? { 'data-tone': 'warn' } : c.total.tone === 'ok' && c.total.count.n ? { 'data-tone': 'ok' } : {})}>{textOf(c.total)}</b>{c.total.unit === '%' ? <i><s style={{ width: `${c.total.text}%` }} {...(c.red ? { 'data-tone': 'bad' } : {})} /></i> : null}</>
+  return <><b {...(c.total.tone === 'ok' && !c.total.count.n ? {} : c.total.tone ? { 'data-tone': c.total.tone } : {})}>{textOf(c.total)}{c.red && c.total.tone !== 'bad' ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</b>{c.total.unit === '%' ? <i><s style={{ width: `${c.total.text}%` }} /></i> : null}</>
 }
 
 /** Every domain, every class: a row opens a domain, a heading a class, a number that class of that domain. */

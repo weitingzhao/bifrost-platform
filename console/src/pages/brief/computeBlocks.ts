@@ -308,7 +308,7 @@ function detailBlock(id: DetailId, src: Read<TelemetryOverviewResponse> | undefi
     return { id, title: BLOCK_NAME.get(id) ?? id, columns: ['Reading', 'Value'], rows: [], empty: `${READ_MISS_TEXT[kind]}: ${why}`, source,
       card: { ...base, main: { value: '–', unit: '' }, say: `${READ_MISS_TEXT[kind]}: ${why}`, state: 'unmeasured', exceptions: [], notMeasured: [why] } }
   }
-  const { rows, wideRows, over, missing, unread } = judge(id, src)
+  const { rows, wideRows, over, held, missing, unread } = judge(id, src)
   const block: Block = {
     id, title: BLOCK_NAME.get(id) ?? id,
     columns: d.cols.length ? [d.perDisk ? 'Node, disk' : 'Node', ...d.cols.map(c => c.head)] : ['Reading', 'Value', 'Target'],
@@ -321,13 +321,14 @@ function detailBlock(id: DetailId, src: Read<TelemetryOverviewResponse> | undefi
       'A reading whose target says "a signal, no target" is shown, not judged: the compute line has no agreed threshold for it yet.',
     ],
   }
-  return { ...block, card: { ...base, ...detailCard(id, src, over, missing, unread.length, rows.length) } }
+  return { ...block, card: { ...base, ...detailCard(id, src, over, missing, unread.length, rows.length), ...(id === 'compute-pressure' && held ? { met: { good: held - over.length, of: held } } : {}) } }
 }
 
 /** A detail block's table rows and what in them is over a stated target. */
-function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok: true }>): { rows: Cell[][]; wideRows: Cell[][]; over: Over[]; missing: string[]; unread: string[] } {
+function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok: true }>): { rows: Cell[][]; wideRows: Cell[][]; over: Over[]; /** How many values were held against a target. */ held: number; missing: string[]; unread: string[] } {
   const d = DETAIL[id], wide = WIDE[id]
   const over: Over[] = []
+  let held = 0
   const missing: string[] = []
   // Only what failed to be read: a reading with no series (the 4090 off all week) leaves nothing unjudged.
   const unread: string[] = []
@@ -343,7 +344,8 @@ function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok:
       if (!has(c.g)) return missCell((c.g as { kind: ReadMiss }).kind, reasonOf(c.g))
       const p = c.g.points.find(x => (d.perDisk ? keyOf(x.labels) : (x.labels?.nodename || x.labels?.node || '')) === k)
       if (!p) return muted('–', `${c.id}: no series for ${k}`)
-      const bad = overTarget(c.g.m)?.(p.value) ?? false
+      const test = overTarget(c.g.m), bad = test?.(p.value) ?? false
+      if (test) held++
       if (bad) over.push({ who: k, what: c.head, value: formatReading(p.value, c.g.m.unit), rid: c.id, n: p.value })
       return { text: valueText(c.g.m, p), title: `${c.id}${c.g.m.target ? ` · target ${c.g.m.target}` : ''}`, ...(bad ? { tone: 'down' as const } : {}) }
     }),
@@ -356,12 +358,13 @@ function judge(id: DetailId, src: Extract<Read<TelemetryOverviewResponse>, { ok:
     const text = g.points.length === 0 ? 'none'
       : g.points.length === 1 && !pointName(g.points[0]!) ? formatReading(g.points[0]!.value, g.m.unit)
       : g.points.map(p => `${pointName(p)} ${formatReading(p.value, g.m.unit)}`).join(', ')
+    if (test) held += g.points.length
     for (const p of g.points) if (test?.(p.value)) over.push({ who: pointName(p) || 'cluster', what: w.head, value: formatReading(p.value, g.m.unit), rid: w.id, n: p.value })
     // Pain minutes: only DiskFlush, Replication and ProdThrottle have the target 0 (the reading's own target).
     if (w.id === 'compute_pain_minutes') for (const p of g.points) if (p.value > 0 && /DiskFlush|Replication|ProdThrottle/.test(p.labels?.alertname ?? '')) over.push({ who: p.labels!.alertname!, what: 'Pain line fired', value: formatReading(p.value, g.m.unit) + ' min', rid: w.id, n: p.value })
     return [{ text: w.head, title: w.id }, { text, title: w.id }, muted(g.m.target ?? '–')]
   })
-  return { rows, wideRows, over, missing, unread }
+  return { rows, wideRows, over, held, missing, unread }
 }
 
 /** A value with its unit: the shared formatter writes no unit for degrees and watts. */

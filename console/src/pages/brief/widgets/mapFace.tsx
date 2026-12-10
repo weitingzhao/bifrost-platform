@@ -9,7 +9,7 @@ import './mapFace.css'
 export const mapWidget = (block: string, of?: (w: Widget, card: MapCard) => Widget): OneModule => widget({ block, make: (_d, c) => {
   if (!c) return undefined
   const card = c as MapCard, face = card.mapFace, w = { ...cardWidget(card, KIND_OF.get(block)!, 'map'), ...(card.state === 'unmeasured' && card.notMeasured?.[0] ? { unit: 'not measured', say: `${card.say.replace(/\.$/, '')}: ${card.notMeasured[0]}.` } : {}) }
-  const made = of ? of(w, card) : w
+  const said = w.met === false ? { ...w, wrong: w.say } : w, made = of ? of(said, card) : said
   return face ? { ...made, size: made.size ?? 'L', draw: { as: 'own', view: () => createElement(MapFaceView, { face }) } } : made
 } })
 

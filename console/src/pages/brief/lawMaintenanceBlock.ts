@@ -59,8 +59,9 @@ function table(answer: LawMaintenanceAnswer): Face {
 function card(answer: LawMaintenanceAnswer): CardFace {
   const d = answer
   const exceptions: CardSummary['exceptions'] = [...d.versions].reverse().filter(unchecked).slice(0, 3).map(v => ({ key: 'you' as const, text: `${v.code} v${v.version} not checked`, aside: when(v.at), href: HREF }))
+  const checked = d.versions.filter(v => v.mustCheck && v.verdict).length
   return {
-    main: { value: String(d.overdueOpen), unit: d.overdueOpen === 1 ? 'check overdue' : 'checks overdue', tone: d.overdueOpen > 0 ? 'you' : 'done' },
+    main: { value: String(d.overdueOpen), unit: d.overdueOpen === 1 ? 'check overdue' : 'checks overdue', tone: d.overdueOpen > 0 ? 'you' : 'done' }, met: { good: checked - d.checkedLate, of: checked + d.overdueOpen },
     say: `${d.versions.length} text version${d.versions.length === 1 ? '' : 's'} since ${CT_DAY.format(Date.parse(d.since))}: ${d.checkedLate} checked late, ${d.reverts} reverted`,
     state: d.overdueOpen > 0 || d.checkedLate > 0 || exceptions.length > 0 ? 'watch' : 'clear',
     exceptions,

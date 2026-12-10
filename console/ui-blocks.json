@@ -1720,6 +1720,7 @@
     {
       "id": "services",
       "class": "health",
+      "sum_of": ["services-tools", "services-skills", "services-hooks"],
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2121,6 +2122,7 @@
         "days": 7
       },
       "summary": {
+        "goal": "Every action asked for is done",
         "main": "action records in the window",
         "say": "done, failed, refused",
         "state": "watch when an action failed; 0 when none was recorded",
@@ -3036,6 +3038,7 @@
         "/api/v1/readings/law-scan/places"
       ],
       "summary": {
+        "goal": "Every place in the SDK's five layers keeps the design",
         "main": "layers connected of four: a layer is connected when every check of it reads 0 gaps (law_scan_ui_* readings)",
         "say": "where the gaps are, or that every layer is connected; before the first daily scan, that Connected is not measured yet",
         "state": "watch while any layer has gaps or a business domain has no summary; clear when all four are connected and every domain has one",
@@ -3078,6 +3081,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets"
       ],
       "summary": {
+        "goal": "Every widget is registered with every part",
         "counted_in": "sdk-layer-blocks",
         "main": "widgets: registered plus sections outside the registry, plus the Trade frontend's panels once law_scan_ui_trade_widgets has a value",
         "say": "how many registered keep the whole standard, how many sections no standard reaches",
@@ -3233,6 +3237,7 @@
         "/api/v1/catalog/status"
       ],
       "summary": {
+        "goal": "Every use between domains keeps to its contract",
         "main": "pairs broken",
         "say": "whether every use is registered and goes down",
         "state": "watch with a broken pair",
@@ -3670,6 +3675,7 @@
         "/api/v1/telemetry/overview"
       ],
       "summary": {
+        "goal": "Every reading is under the target it states",
         "main": "values over a target their reading states (0, <= 1.5, <= 30)",
         "say": "how many readings are over; CPU and memory pressure have no agreed threshold",
         "state": "watch with any over a stated target",
@@ -4586,6 +4592,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every standard that was checked is reached",
         "main": "laws in force with a standard audit found missed",
         "say": "how many laws have no standard measured yet, of all in force",
         "state": "watch with a missed standard or a law with none measured; unmeasured when the register is not read",
@@ -4622,6 +4629,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every change of a law is checked on time",
         "main": "law text versions due a check and still open past their time (the route's overdue_open)",
         "say": "text versions since the window began, how many were checked late and how many reverted",
         "state": "watch with any overdue, checked late or a version due a check with no verdict; unmeasured when not read",
@@ -5045,6 +5053,7 @@
         "/api/v1/bus/observe"
       ],
       "summary": {
+        "goal": "Every topic published is heard by somebody",
         "main": "bus events in the last hour",
         "say": "topics published in the last day that nobody heard",
         "state": "watch with an unheard topic, unmeasured without a rate, clear otherwise",
@@ -5082,6 +5091,7 @@
         "/api/v1/readings/approvals"
       ],
       "summary": {
+        "goal": "Every request approved came to something",
         "main": "requests made on the newest day the records hold, every requester together (GET /api/v1/readings/approvals, each request number once)",
         "say": "of them: approved, done, bought nothing, open",
         "state": "watch with a request of the newest day that bought nothing or is still open, unmeasured when the records are not read, clear otherwise",
@@ -5520,6 +5530,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every runner is up",
         "main": "runners that answer ok, of all listed (2/2)",
         "say": "all answer ok and which one is primary, or how many are not ok",
         "state": "watch when a runner does not say ok or none is listed, clear otherwise; unmeasured when the source is not read or answers an error",
@@ -5590,6 +5601,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every memory has a home domain",
         "main": "active entries of the memory store, unit entries",
         "say": "active entries, in how many domains, and the route's writes and cross-domain writes",
         "state": "watch while an entry has no home, the latest week has notes written nowhere, or a machine has local files not in the store; clear otherwise; unmeasured when the source is not read or answers an error",
@@ -5626,6 +5638,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every database has a backup younger than its limit",
         "main": "the newest completed CNPG backup's age (age_hours of GET /api/v1/cluster/postgres/backup-status); none when no backup completed",
         "say": "whether it ran within the limit (signal), the age, the limit and how many Backup CRs",
         "state": "clear when fresh and signal ok; watch when stale, degraded or no completed backup; unmeasured when the source is not read or the platform could not list the Backups (error)",
@@ -5819,6 +5832,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every probe of the platform answers",
         "main": "how many of the platform's own probes answer ok, of all it lists (6/6)",
         "say": "all probes ok, or the platform's overall verdict and how many probes are not ok",
         "state": "clear when the platform's own overall is ok, watch otherwise; unmeasured when the source is not read or answers an error",
@@ -5854,6 +5868,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every data lane is healthy or at work",
         "main": "how many data lanes have nothing wrong (healthy, due or draining), of all (2/3)",
         "say": "the platform's overall verdict and which lanes it names",
         "state": "clear when every lane is healthy, due or draining; watch when one is caution, missed or degraded; unmeasured when the overall verdict is unknown, or the source is not read or answers an error",
@@ -5889,6 +5904,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every kind of market data is fresh",
         "main": "how many dimensions the platform's verdict calls ok, of all",
         "say": "the plugin's own summary: deployments, jobs, freshness",
         "state": "clear when the plugin is ok, its deployments are up and every dimension is ok; watch otherwise; unmeasured when the plugin is not reached or the source is not read",
@@ -5925,6 +5941,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every network device is online",
         "main": "network devices online of all (devices_up/devices_total of GET /api/v1/network/sla)",
         "say": "the platform's own sentence when all is well; else how many devices are online and how many anomaly alerts, or that the probe fails",
         "state": "clear when the probe works, every device is online and no anomaly rule fires; else watch; unmeasured when either source is not read or answers an error",
@@ -5961,6 +5978,7 @@
       ],
       "own_card": true,
       "summary": {
+        "goal": "Every slot of the gateway is connected",
         "main": "slots holding a TWS session of all (the slots of GET /api/v1/plugins/ib-gateway/status)",
         "say": "that all is up, or the platform's own word for the gateway and how many slots are not connected",
         "state": "clear when the platform reads the gateway as ok and every slot is connected; else watch; unmeasured when the source is not read or answers an error",

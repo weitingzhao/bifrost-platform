@@ -102,7 +102,7 @@ function card(answer: PgBackupStatus): CardFace {
   const say = s.age_hours == null
     ? `no completed backup among ${s.backup_count} Backup CRs`
     : `${ok ? 'ran' : s.signal}: newest ${ageText(s.age_hours)} old, limit ${s.max_age_hours} h; ${s.backup_count} Backup CRs`
-  return { at, main: { ...main, tone: ok ? 'done' : 'you' }, say, state: ok ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}) }
+  return { at, main: { ...main, tone: ok ? 'done' : 'you' }, met: { good: ok ? 1 : 0, of: 1 }, say, state: ok ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}) }
 }
 
 /** Postgres backups (Brief spec 3b): its block, and the source it reads. */

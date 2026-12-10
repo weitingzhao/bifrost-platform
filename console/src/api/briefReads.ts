@@ -1,6 +1,7 @@
 import { authedFetch, parseError } from '@/api/client'
 import { type TaskList, tasksOf } from '@/pages/brief/handedOut'
 import { readThroughEngine } from '@/api/engineGroupRead'
+import { noteAge } from '@/api/readAges'
 import type { AliveMap } from '@/pages/brief/aliveBlocks'
 import type { TeamIdleRead } from '@/pages/brief/teamIdle'
 import { type LettersRead, lettersPath } from '@/pages/brief/noReply'
@@ -28,7 +29,8 @@ export async function askInTurn<T>(asks: Record<string, string>[], ask: (params:
 
 /** One read of briefReadList through the engine: its engine read (the older asks in turn), or its requests (reach),
  *  checked by its parser or by `parse` when the page holds a stricter one. What it returns is what the page caches. */
-export async function pageRead<C, D>(r: ReadDef<C, D>, signal?: AbortSignal, parse: (body: unknown) => C = r.parse): Promise<C> {
+export async function pageRead<C, D>(r: ReadDef<C, D>, signal?: AbortSignal, read: (body: unknown) => C = r.parse): Promise<C> {
+  const parse = (body: unknown) => { noteAge(r.path, body); return read(body) }
   if (r.unavailable) throw new Error(r.unavailable)
   if (!r.engine) {
     const fetchPath = async (path: string) => {
@@ -41,7 +43,7 @@ export async function pageRead<C, D>(r: ReadDef<C, D>, signal?: AbortSignal, par
     return parse(await fetchPath(r.path))
   }
   const { group, name, params, older, headers } = r.engine
-  if (r.run) return parse(await r.run((read, p) => readThroughEngine<unknown>(group, read, p, signal)))
+  if (r.run) return parse(await r.run((of, p) => readThroughEngine<unknown>(group, of, p, signal)))
   const ask = (p: Record<string, string>) => readThroughEngine<unknown>(group, name, p, signal, headers)
   return parse(older?.length ? await askInTurn([params, ...older], ask) : await ask(params))
 }

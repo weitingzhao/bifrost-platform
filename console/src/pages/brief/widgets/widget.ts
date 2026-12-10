@@ -21,8 +21,8 @@ export const span = (s: number) => (s < 3600 ? `${Math.max(1, Math.floor(s / 60)
 
 /** The telemetry rows the check-up of the nodes is drawn from. */
 export type NodeRow = { metric: string; node: string; value: number }
-/** One line's current round as its ledger dates it. */
-export type RoundDates = { started: number | null; due: number | null }
+/** One line's current round as its ledger dates it, and how many of the line's items were done each day. */
+export type RoundDates = { started: number | null; due: number | null; daily?: readonly { day: string; items_done?: number }[] }
 export type ScopeData = {
   now: number
   /** Every block's card that has answered, by the block's id; dark: the blocks whose cards could not be worked out, why. */
@@ -73,6 +73,8 @@ export type Stop = { text: string; say: string; seconds: number; who: string; no
 export type Widget = {
   id: string; kind: BandKind; domain: string | null; name: string
   value: string; unit: string; say: string; tone?: Tone
+  /** Its sentence whole, where say is the start of it: what an agent reads. */
+  whole?: string
   /** What its class adds up: so many, or so many of so many (the classes' rules, scopeClasses.ts). Left out, it is taken
    *  from the drawing's rows; null: it is listed and not counted. */
   count?: { n: number; of?: number } | null
@@ -80,11 +82,15 @@ export type Widget = {
   dark?: true
   /** Past its date (Build). */
   late?: boolean
-  /** Health only: at its goal, short of it, or not measured (null); share: how much of the goal it meets, where that is
+  /** Health only: at its goal, short of it, or not read (null); left out, it has none and is not counted. share: how much of the goal it meets, where that is
    *  a share of something. */
   met?: boolean | null
   share?: { good: number; of: number }
   stops?: Stop[]
+  /** Something of it is broken now: what it is, in a word that follows "is" (degraded, failing). */
+  fault?: string
+  /** Short of its goal: what is wrong, in a sentence its line wrote for that (Health); without one the page says how far it is. */
+  wrong?: string
   /** What it was before, in words. */
   trend?: { value: string; note: string; worse: boolean }
   /** Cards that wait on the Owner: how many, the oldest's seconds. */
@@ -98,6 +104,9 @@ export type Widget = {
   size?: WidgetFamily
   draw: Draw
 }
+
+/** In the red: what somebody is to act on today. Stopped, late, or broken; short of a goal, however far, is not. */
+export const inRed = (w: Widget): boolean => !!w.stops?.length || !!w.late || !!w.fault
 
 /** Not answered yet (undefined), or not read and why (a string). */
 export type Unread = undefined | string

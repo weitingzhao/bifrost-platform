@@ -6,7 +6,9 @@ import { findIn } from '../findWidget'
 import { scopeAddress, scopeOf, stepOf } from '../scope'
 import { boardOf, everyView, scopeText } from '../scopeBoard'
 import { laidOut, putOn, takenOff } from '../scopeArrange'
-import { totalOf } from '../scopeClasses'
+import { inRed, pct } from '../widgets/widget'
+import { refusal, stood, totalOf } from '../scopeClasses'
+import { CARD_READS } from '../scopeData'
 import { DOMAINS } from '../scopeDomains'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
@@ -18,7 +20,7 @@ import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
 const BRIEF = join(__dirname, '..')
 const data = (cards: CardSummary[] = []): ScopeData => ({ now: 0, cards: new Map(cards.map(c => [c.id, c])), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() })
 const card = (id: string, good: number, of: number): CardSummary => ({ id, name: id, scope: '', at: null, every: '', main: { value: String(good), unit: '' }, say: `${id} says.`, state: good === of ? 'clear' : 'watch', exceptions: [], chart: null, href: '', source: 'system', size: 's', gauge: { good, of, what: 'x', was: null } }) as CardSummary
-const block = (id: string, kind: string, home: string | null): RegisteredBlock => ({ ...UI_BLOCKS.find(b => b.kind === 'block')!, id, name: id, class: kind as never, home, product: 'brief', no_widget: undefined, no_summary: undefined }) as RegisteredBlock
+const block = (id: string, kind: string, home: string | null): RegisteredBlock => ({ ...UI_BLOCKS.find(b => b.kind === 'block')!, id, name: id, class: kind as never, home, product: 'brief', no_widget: undefined, no_summary: undefined, sum_of: undefined, summary: kind === 'health' ? { goal: 'All of it' } : undefined }) as unknown as RegisteredBlock
 const none: ReadonlyMap<string, WidgetModule> = new Map()
 
 describe('the registry', () => {
@@ -87,10 +89,11 @@ describe('a widget plugged in', () => {
     const m: WidgetModule = { block: 'bad', make: () => ({ id: 'bad', kind: 'now', domain: null, name: 'Bad', value: '1', unit: '', say: 'x', draw: { as: 'word' } }) }
     expect(widgetsOf(data(), [block('bad', 'now', DOMAINS[0]!.id)], new Map([['bad', m]])).now.refused[0]!.why).toBe('it does not say what is stopped')
   })
-  it('a missed goal and one not measured are both not at their goal', () => {
+  it('one not read is out of the sum, and said', () => {
     const lab = [block('x', 'health', DOMAINS[0]!.id), block('y', 'health', DOMAINS[0]!.id)]
     const got = widgetsOf(data([card('x', 4, 4), { ...card('y', 4, 4), state: 'unmeasured' } as CardSummary]), lab, none)
-    expect(count(got.health.whole)).toEqual({ n: 1, of: 2 })
+    expect(count(got.health.whole)).toEqual({ n: 1, of: 1 })
+    expect(numberOf(got, 'health', null).total!.what).toContain('1 not read')
   })
 })
 
@@ -124,6 +127,71 @@ describe('the two rows', () => {
     const text = (dom: string | null) => scopeText(all, every(dom), everyView(all, dom, d))
     for (const x of DOMAINS) expect(text(null)).toContain(`${x.name}: `)
     for (const w of pick(all, { kind: 'health', dom: 'ci' })) expect(text('ci')).toContain(w.name)
+  })
+})
+
+// m_01M9F090HP (2026-12-09): the numbers that are there are right. Over every registered widget, so a new one cannot break it.
+describe('the numbers agree', () => {
+  const health = WIDGET_BLOCKS.filter(b => b.class === 'health')
+  const alone = (b: RegisteredBlock, c: CardSummary) => widgetsOf(data([c]), [b], none).health.whole[0]!
+  it('a widget reads everyone’s: no card is asked for by a line', () => {
+    expect(CARD_READS.filter(r => /[?&]line=/.test(r.address)).map(r => r.address)).toEqual([])
+    expect(new Set(CARD_READS.flatMap(r => r.ids)).size).toBeGreaterThan(40)
+  })
+  it.each(health.map(b => [b.id, b] as const))('%s: no row to complain of is not a goal met', (id, b) => {
+    const { gauge: _, ...clear } = card(id, 1, 1), w = alone(b, clear as CardSummary)
+    expect([totalOf('health', [w]), w.tone ?? null]).toEqual([null, null])
+  })
+  it.each(health.map(b => [b.id, b] as const))('%s: counts with a goal and not without, and its number moves with what it reads', (id, b) => {
+    const at = [[0, 4], [1, 4], [3, 4], [4, 4]].map(([g, of]) => totalOf('health', [alone(b, card(id, g!, of!))]))
+    const counted = !!b.summary?.goal && !b.sum_of
+    expect(at.map(t => t?.text ?? null)).toEqual(counted ? ['0', '25', '75', '100'] : [null, null, null, null])
+  })
+  it('a card whose number is another one counts by what it says it met', () => {
+    const b = health.find(x => x.summary?.goal && !x.sum_of)!, { gauge: _, ...c } = card(b.id, 1, 1)
+    const w = alone(b, { ...c, main: { value: '23.0 h', unit: 'old' }, met: { good: 1, of: 4 } } as CardSummary)
+    expect([w.value, w.unit, totalOf('health', [w])?.text]).toEqual(['25%', '1 of 4', '25'])
+  })
+  it('every widget of a page is at its goal, short of it, without one, or not read: none is said twice', () => {
+    const cs = health.map((b, i) => (i % 3 === 0 ? card(b.id, i % 2, 1) : i % 3 === 1 ? { ...card(b.id, 1, 1), gauge: undefined } : { ...card(b.id, 1, 1), state: 'unmeasured' as const }) as CardSummary)
+    const all = widgetsOf(data(cs), health, none), n = numberOf(all, 'health', null), say = n.total!.what
+    const said = [/of (\d+) at/, /, (\d+) ha/, /(\d+) not read/].map(re => Number(re.exec(say)?.[1] ?? 0))
+    expect(said.reduce((a, x) => a + x, 0)).toBe(all.health.whole.length)
+  })
+  it('the agent reads how old the oldest number is, what was not read, and which do not count', () => {
+    const b = health.find(x => x.summary?.goal && !x.sum_of)!, bare = health.find(x => !x.summary?.goal)!, gone = health.find(x => x.id !== b.id && x.id !== bare.id)!
+    const all = widgetsOf(data([card(b.id, 1, 4), { ...card(bare.id, 1, 1), gauge: undefined } as CardSummary, { ...card(gone.id, 1, 1), state: 'unmeasured' }]), [b, bare, gone], none), s = { kind: 'health' as const, dom: null }
+    const text = scopeText(all, s, pageOf(all, s, data()), 0, 120_000).split('\n')
+    expect(text[0]).toMatch(/the oldest read 2 min old, 1 not read: ./)
+    expect(text.filter(l => l.startsWith('- ')).map(l => /not counted/.test(l))).toHaveLength(3)
+    expect(text.filter(l => /, not counted\./.test(l))).toHaveLength(1)
+    expect(text.some(l => /: 25% 1 of 4\./.test(l))).toBe(true)
+  })
+  it('one rounding: the card, the chip and the verdict say the same of any share, and 100 is all of it', () => {
+    const b = health.find(x => x.summary?.goal && !x.sum_of)!
+    for (let of = 1; of <= 60; of++) for (let g = 0; g <= of; g++) {
+      const w = alone(b, card(b.id, g, of)), t = totalOf('health', [w])!, v = pageOf(widgetsOf(data([card(b.id, g, of)]), [b], none), { kind: 'health', dom: null }, data())
+      if (new Set([w.value, `${t.text}%`, `${v.big}%`, pct(g, of)]).size > 1 || (t.text === '100') !== (g === of)) throw new Error(`${g} of ${of}: ${w.value} ${t.text} ${v.big} ${pct(g, of)}`)
+    }
+  })
+  it('one that adds others up is shown and not counted', () => {
+    const b = { ...block('sum', 'health', DOMAINS[0]!.id), sum_of: ['a', 'b'] }, w = alone(b, card('sum', 1, 2))
+    expect([refusal(w), totalOf('health', [w])]).toEqual([null, null])
+    expect(UI_BLOCKS.flatMap(x => x.sum_of ?? []).filter(id => !UI_BLOCKS.some(x => x.id === id))).toEqual([])
+  })
+})
+
+// m_01M9EZTQ4J (2026-12-09): red is for what somebody is to act on today.
+describe('red', () => {
+  const w = (x: Partial<Widget>): Widget => stood({ id: 'x', kind: 'health', domain: 'ci', name: 'X', value: '', unit: '', say: 'x', draw: { as: 'word' }, ...x })
+  it('is for stopped, late or broken; short of a goal is amber, however far', () => {
+    expect(w({ met: false, share: { good: 0, of: 9 }, tone: 'bad' }).tone).toBe('warn')
+    expect(w({ met: false, fault: 'degraded' }).tone).toBe('bad')
+    expect([w({ late: true }), w({ fault: 'failing' }), w({ stops: [{ text: 'a', say: 'a', seconds: 1, who: '', note: '' }] }), w({ tone: 'bad' })].map(inRed)).toEqual([true, true, true, false])
+  })
+  it('the table’s sentence says what', () => {
+    const b = block('gate', 'health', DOMAINS[0]!.id), all = widgetsOf(data([{ ...card('gate', 1, 2), fault: 'degraded' } as CardSummary]), [b], none)
+    expect(everyView(all, null, data()).say).toBe(`${DOMAINS[0]!.name}'s gate degraded.`)
   })
 })
 

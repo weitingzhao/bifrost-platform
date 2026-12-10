@@ -2,8 +2,10 @@ import { type CardSummary, movedBy } from '../cards/cardTypes'
 import type { BandKind } from '../blockRegistry'
 import { type Draw, type Run, type Widget, ago, firstSay, nameOf, pct } from './widget'
 
-/** A registered block's card as a widget: what every block is drawn from unless it has a module of its own. */
-const metOf = (c: CardSummary): boolean | null => (c.reading || c.state === 'unmeasured' ? null : c.gauge ? c.gauge.of > 0 && c.gauge.good >= c.gauge.of : c.state === 'clear')
+/** A registered block's card as a widget: what every block is drawn from unless it has a module of its own. met: at its
+ *  goal, which its gauge or its met says; null: not read; undefined: it gives no share of a goal, and no row to complain of is none. */
+const shareOf = (c: CardSummary) => (c.gauge?.of ? c.gauge : c.met?.of ? c.met : null)
+const metOf = (c: CardSummary): boolean | null | undefined => { const s = shareOf(c); return c.reading || c.state === 'unmeasured' ? null : s ? s.good >= s.of : undefined }
 function drawOf(c: CardSummary, kind: BandKind): Draw {
   if (kind === 'now' && c.face?.kind === 'stations') return { as: 'track', stations: c.face.stations, runs: c.face.runs as Run[], none: c.say }
   if (kind === 'health' && c.face?.kind === 'vitals' && c.face.rows.some(r => r.points.some(p => p.value != null))) return { as: 'trend', rows: c.face.rows.map(r => ({ id: r.id, name: r.name, normal: r.normal, limit: r.limit, side: r.side, points: r.points, value: r.value, out: r.out })) }
@@ -12,7 +14,7 @@ function drawOf(c: CardSummary, kind: BandKind): Draw {
 }
 /** The page gives it its home (widgetsOf); domain is for the words that name one. */
 export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null = null): Widget {
-  const met = metOf(c), dark = met == null, g = c.gauge
+  const met = metOf(c), dark = met === null, g = c.gauge, s = shareOf(c)
   const m = g ? movedBy(g) : null
   const ex = c.exceptions[0]
   const draw = drawOf(c, kind)
@@ -20,8 +22,8 @@ export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null
   const at = (r: Run) => (draw.as === 'track' ? draw.stations[r.station] ?? '' : '')
   return {
     id: c.id, kind, domain, name: c.tab ?? c.name,
-    value: dark ? '–' : g?.of ? pct(g.good, g.of) : c.main.value, unit: dark ? 'not read' : g?.of ? `${g.good} of ${g.of}` : c.main.unit, say: dark ? (!c.say || /HTTP \d{3}|\(engine\)/.test(c.say) ? 'Its reading did not answer.' : c.say) : firstSay(c.say),
-    ...(kind === 'health' ? { met, ...(g?.of && !dark ? { share: { good: g.good, of: g.of } } : {}), ...(met === false ? { tone: g?.of && g.good / g.of >= 0.8 ? 'warn' as const : 'bad' as const } : {}) } : {}),
+    value: dark ? '–' : g?.of ? pct(g.good, g.of) : c.main.value, unit: dark ? 'not read' : g?.of ? `${g.good} of ${g.of}` : c.main.unit, say: dark ? (!c.say || /HTTP \d{3}|\(engine\)/.test(c.say) ? 'Its reading did not answer.' : c.say) : firstSay(c.say), ...(c.say && !dark ? { whole: c.say } : {}),
+    ...(kind === 'health' ? { met, ...(s && !dark ? { share: { good: s.good, of: s.of } } : {}), ...(c.fault ? { fault: c.fault } : {}), ...(met === false ? { tone: 'warn' as const } : {}) } : {}),
     ...(stuck && kind === 'now' && !dark ? {
       value: String(stuck.length || (draw.as === 'track' ? draw.runs.length : 0)), unit: stuck.length ? 'stopped' : 'under way', ...(stuck.length ? { tone: 'bad' as const } : {}),
       ...(stuck[0] ? { say: `${stuck[0].text} has been stuck at ${at(stuck[0])} for ${ago(stuck[0].seconds ?? 0)}.` } : {}),

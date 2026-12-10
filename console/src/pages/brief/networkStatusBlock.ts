@@ -118,7 +118,7 @@ function card(id: NetworkStatusId, src: BriefSources, now: number): CardSummary 
   const say = !s.probe_ok ? `probe failing (streak ${s.probe_fail_streak ?? '?'}): devices not read`
     : clear ? `${s.summary ?? 'all devices online'}; no anomaly`
     : `${s.devices_up}/${s.devices_total} devices online; ${an.data.count} anomaly alert${an.data.count === 1 ? '' : 's'}`
-  return { ...base, main: { value: `${s.devices_up}/${s.devices_total}`, unit: 'online', tone: clear ? 'done' : 'you' }, say, state: clear ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}) }
+  return { ...base, main: { value: `${s.devices_up}/${s.devices_total}`, unit: 'online', tone: clear ? 'done' : 'you' }, met: { good: s.devices_up, of: s.devices_total }, say, state: clear ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}) }
 }
 
 export function networkStatusBlock(id: NetworkStatusId, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {

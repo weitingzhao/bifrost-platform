@@ -79,9 +79,9 @@ function card(id: IbGatewayId, src: BriefSources, now: number): CardSummary {
   const clear = up(g.reachability) && exceptions.length === 0
   const red = exceptions.some(e => e.key === 'you') || on === 0
   return {
-    ...base, main: { value: `${on}/${g.slots.length}`, unit: 'slots connected', tone: clear ? 'done' : red ? 'you' : 'idle' },
+    ...base, main: { value: `${on}/${g.slots.length}`, unit: 'slots connected', tone: clear ? 'done' : red ? 'you' : 'idle' }, met: { good: on, of: g.slots.length },
     say: clear ? 'the gateway is up and every slot holds a session' : `the platform reads the gateway as ${g.reachability}; ${g.slots.length - on} of ${g.slots.length} slots not connected`,
-    state: clear ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
+    state: clear ? 'clear' : 'watch', ...(up(g.reachability) ? {} : { fault: g.reachability }), exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
   }
 }
 

@@ -67,6 +67,7 @@ function card(answer: LawStandardsAnswer): CardFace {
   }
   return {
     main: { value: String(missed.length), unit: missed.length === 1 ? 'law missing a standard' : 'laws missing a standard', tone: missed.length > 0 ? 'you' : 'done' },
+    met: { good: laws.reduce((s, l) => s + l.reached, 0), of: laws.reduce((s, l) => s + l.reached + l.missed, 0) },
     say: `${none.length} of ${laws.length} laws have no standard measured yet`,
     state: missed.length > 0 || none.length > 0 ? 'watch' : 'clear',
     exceptions,

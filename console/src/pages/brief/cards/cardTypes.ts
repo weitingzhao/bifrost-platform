@@ -89,7 +89,7 @@ export function gradeOf(g: Pick<CardGauge, 'good' | 'of'>): { word: 'Healthy' | 
 /** The share in words; never 100% while something is still short. */
 export function shareText(g: Pick<CardGauge, 'good' | 'of'>): string {
   const p = g.of ? (g.good / g.of) * 100 : 100
-  return `${p < 100 ? Math.min(99, Math.round(p)) : 100}%`
+  return `${Math.min(100, Math.floor(p + 1e-9))}%`
 }
 /** Where it came from: up or down from what it was. */
 export function movedText(g: CardGauge): { text: string; dir: 'up' | 'down' | 'none' } | null {
@@ -149,10 +149,16 @@ export type CardSummary = {
   face?: KindFace
   /** How well it stands (CardGauge); its card's main comes from gaugeMain. */
   gauge?: CardGauge
+  /** How many of all it looked at are as its registry goal says, for a card whose number is another one: what it counts
+   *  for in Health. */
+  met?: { good: number; of: number }
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
   link?: { text: string; href: string; title?: string }
   /** clear: nothing to watch; watch: has exceptions; unmeasured: the number could not be read. */
   state: 'clear' | 'watch' | 'unmeasured'
+  /** Something of it is broken now, in a word that follows "is" (degraded, failing): the one thing that puts a widget of
+   *  its goal in the red; short of a goal is not it. */
+  fault?: string
   exceptions: CardException[]
   chart: CardChart | null
   /** The full form, where the card's › and its number go. */

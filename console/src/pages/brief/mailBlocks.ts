@@ -252,6 +252,7 @@ function traffic(src: BriefSources, now: number): Block {
       ...(rate
         ? { main: { value: String(rate.events), unit: `events, last ${rate.minutes} min`, tone: (deaf.length ? 'waiting' : 'done') as 'waiting' | 'done' } }
         : { main: { value: '–', unit: '' } }),
+      ...(listening ? { met: { good: topics.length - deaf.length, of: topics.length } } : {}),
       say, state: !rate ? 'unmeasured' : exceptions.length ? 'watch' : 'clear', exceptions, side: [gapSay],
       ...(gaps.length ? { notMeasured: gaps } : {}),
     },

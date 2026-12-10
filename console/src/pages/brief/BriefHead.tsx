@@ -28,7 +28,7 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text, as, page, whose }: {
+export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, oldest, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text, as, page, whose }: {
   title: string
   /** The window said whole, on the short form's hover. */
   windowFull?: string | null
@@ -58,6 +58,8 @@ export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, 
   window?: string | null
   /** When the page read the system, and when the ledger was last written (plan pages). */
   read?: number | null
+  /** read is when the oldest number of the page was worked out, not when the page asked. */
+  oldest?: boolean
   written?: number | null
   tags?: HeadTag[]
   notes?: ReactNode
@@ -79,7 +81,7 @@ export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, 
   return (
     <header className="brief-head" data-testid="brief-head">
       <TopBar of={of} trail={trail} line={seat?.seat ?? null} tools={tools} as={as} pageHref={page} textHref={text}
-        clock={read != null || written != null ? <HeadClock written={written ?? null} read={read ?? null} every={every ?? null} onRefresh={onRefresh} /> : null} />
+        clock={read != null || written != null ? <HeadClock written={written ?? null} read={read ?? null} oldest={oldest ?? false} every={every ?? null} onRefresh={onRefresh} /> : null} />
       {whose}
       {mark ? <span className="brief-title-kind"><KindName kind={mark} /></span> : null}
       {jumps && jumps.length > 1 ? (
@@ -172,13 +174,13 @@ export function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; 
 
 /** The head's times as they move (Owner 12-07): how long ago the line wrote its ledger, how long ago this page read the
  *  system, and the seconds to its next read; a click on the read reads everything again now. Exact times on hover. */
-function HeadClock({ written, read, every, onRefresh }: { written: number | null; read: number | null; every: number | null; onRefresh?: () => void }) {
+function HeadClock({ written, read, oldest, every, onRefresh }: { written: number | null; read: number | null; oldest: boolean; every: number | null; onRefresh?: () => void }) {
   const now = useNow()
   return (
     <>
       {written != null ? <span className="brief-clock" data-ledger="" title={`Ledger: the line last wrote it ${agoText(written, now)} ago (${headTime(written, now)})`}><NotebookPen aria-hidden="true" />{agoText(written, now)}</span> : null}
       {read != null ? (
-        <button type="button" className="brief-clock brief-read" onClick={onRefresh} disabled={!onRefresh} title={`Read: this page read the system ${agoText(read, now)} ago (${headTime(read, now)})${every ? `; next read in ${leftText(read + every, now)}` : ''}. Click to read again now.`}>
+        <button type="button" className="brief-clock brief-read" onClick={onRefresh} disabled={!onRefresh} title={`${oldest ? `The oldest number here is ${agoText(read, now)} old` : `Read: this page read the system ${agoText(read, now)} ago`} (${headTime(read, now)})${every ? `; next read in ${leftText(read + every, now)}` : ''}. Click to read again now.`}>
           Read {agoText(read, now)}<RotateCw aria-hidden="true" />
         </button>
       ) : null}

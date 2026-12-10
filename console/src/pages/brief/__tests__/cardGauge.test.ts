@@ -28,8 +28,8 @@ describe('how well a card stands', () => {
   })
   it('the text face says the same', () => {
     const gauge = { good: 14, of: 16, what: 'classes match', was: { good: 13, of: 16, since: '12-07' } }
-    expect(gaugeMain(gauge)).toMatchObject({ value: '88%', tone: 'idle', grade: 'Fair' })
-    expect(cardText({ id: 'x', name: 'Class checks', scope: 's', href: '#', say: 'w', state: 'watch', exceptions: [], chart: null, size: 'm', main: gaugeMain(gauge), gauge } as unknown as CardSummary)).toContain('88% · 14 / 16 classes match (+1: 13 → 14 since 12-07)')
+    expect(gaugeMain(gauge)).toMatchObject({ value: '87%', tone: 'idle', grade: 'Fair' })
+    expect(cardText({ id: 'x', name: 'Class checks', scope: 's', href: '#', say: 'w', state: 'watch', exceptions: [], chart: null, size: 'm', main: gaugeMain(gauge), gauge } as unknown as CardSummary)).toContain('87% · 14 / 16 classes match (+1: 13 → 14 since 12-07)')
   })
 })
 

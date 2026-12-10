@@ -224,7 +224,7 @@ function wallsBlock(src: BriefSources, now: number): Block {
     ],
     card: {
       ...base,
-      main: { value: String(bad.length), unit: `of ${pairs.length} pairs broken`, tone: bad.length ? 'idle' : 'done' },
+      main: { value: String(bad.length), unit: `of ${pairs.length} pairs broken`, tone: bad.length ? 'idle' : 'done' }, met: { good: pairs.length - bad.length, of: pairs.length },
       say: bad.length ? 'An import no contract registers, or one up the tiers.' : 'Every use between domains is registered and goes down the tiers.',
       state: bad.length ? 'watch' : 'clear',
       exceptions: bad.slice(0, 3).map(r => ({ key: 'idle' as const, text: `${r.from} → ${r.to}`, aside: r.wrong_way ? 'up the tiers' : `${r.unregistered} unregistered`, href: href(id) })),
