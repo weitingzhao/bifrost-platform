@@ -413,3 +413,50 @@ func TestCacheWarmWaitsForALateDatabase(t *testing.T) {
 		t.Fatalf("warm did not compute once connected: %d computations", calls.Load())
 	}
 }
+
+// 2026-12-10 17:25 CT: 40 answers 502 in an hour of releases. Each page's request computed its own readout of the same
+// windows on an empty cache, all at once, and none ended within its budget. At most computeSlots run at once, and a
+// narrow request that waited takes the whole readout kept meanwhile instead of computing.
+func TestCacheComputesFewAtOnceAndWaitersTakeTheWhole(t *testing.T) {
+	now := time.Date(2026, 12, 10, 17, 0, 0, 0, Zone)
+	var calls, running, most atomic.Int32
+	gate := make(chan struct{})
+	c := newResultCache(func() time.Time { return now })
+	c.slots = make(chan struct{}, 1)
+	c.compute = func(_ context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
+		calls.Add(1)
+		if n := running.Add(1); n > most.Load() {
+			most.Store(n)
+		}
+		<-gate
+		running.Add(-1)
+		return []Reading{{Name: "a", Window: w}}, true, nil
+	}
+	win := ClosedWindow(now, 7)
+	ask := func(ctx context.Context, w Window, wg *sync.WaitGroup) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if got, err := c.readings(ctx, nil, nil, Lookups{}, w); err != nil || len(got) != 1 {
+				t.Errorf("got %v, %v", got, err)
+			}
+		}()
+	}
+	var wg sync.WaitGroup
+	ask(context.Background(), win, &wg)
+	for calls.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	ask(withWanted(context.Background(), map[string]bool{"owner_actions": true}), win, &wg)
+	ask(withWanted(context.Background(), map[string]bool{"wall_blocks": true}), win, &wg)
+	ask(context.Background(), ClosedWindow(win.From, 7), &wg)
+	time.Sleep(20 * time.Millisecond)
+	if calls.Load() != 1 {
+		t.Fatalf("%d computations began on one slot", calls.Load())
+	}
+	close(gate)
+	wg.Wait()
+	if calls.Load() != 2 || most.Load() != 1 {
+		t.Fatalf("computed %d times (want 2, the two windows), %d at once (want 1)", calls.Load(), most.Load())
+	}
+}

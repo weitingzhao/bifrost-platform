@@ -97,8 +97,8 @@ func seriesPromDay(ctx context.Context, prom Prom, w Window, list []Reading) []R
 func newSeriesCache(now func() time.Time) *resultCache {
 	c := newResultCache(now)
 	c.compute = seriesTracked
-	// A series is a readout a day: 14 cold days ran 9 s on PROD; the request allows 30.
-	c.budget = 30 * time.Second
+	// A series is a readout a day (14 cold days ran 9 s on PROD): one at a time.
+	c.slots = make(chan struct{}, 1)
 	return c
 }
 

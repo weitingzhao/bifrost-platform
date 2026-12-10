@@ -39,8 +39,14 @@ const (
 	cacheMax     = 64
 	// computeBudget bounds a shared computation; it does not end when the
 	// request that started it goes away, so the requests waiting on it still
-	// get an answer.
-	computeBudget = 15 * time.Second
+	// get an answer. It starts once the computation has a slot.
+	computeBudget = 30 * time.Second
+	// computeSlots is how many readouts one cache computes at once; the others
+	// wait. After a release every page asks of an empty cache: computed all at
+	// once, the readouts slowed each other past the budget, each was thrown
+	// away and begun again, and nothing was kept for a minute or more (40
+	// answers 502 in the hour to 2026-12-10 17:25 CT).
+	computeSlots = 2
 )
 
 type cacheEntry struct {
@@ -55,11 +61,12 @@ type resultCache struct {
 	flight  singleflight.Group
 	now     func() time.Time
 	budget  time.Duration
+	slots   chan struct{} // one token per computation running
 	compute func(context.Context, eventlog.DB, Prom, Lookups, Window) ([]Reading, bool, error)
 }
 
 func newResultCache(now func() time.Time) *resultCache {
-	return &resultCache{m: map[string]cacheEntry{}, now: now, budget: computeBudget, compute: computeTracked}
+	return &resultCache{m: map[string]cacheEntry{}, now: now, budget: computeBudget, slots: make(chan struct{}, computeSlots), compute: computeTracked}
 }
 
 // readings answers win's readings from the cache or computes them once.
@@ -140,12 +147,17 @@ func (c *resultCache) refresh(ctx context.Context, key string, d eventlog.DB, p 
 }
 
 func (c *resultCache) computeAndStore(ctx context.Context, key string, d eventlog.DB, p Prom, lk Lookups, win Window) (any, error) {
-	// A flight that ended between the caller's look and this one has
-	// already stored its readings: take them instead of computing again.
+	c.slots <- struct{}{}
+	defer func() { <-c.slots }()
+	// A computation that ended while this one waited has already stored the
+	// same readings, or the whole readout of the window that holds them: take
+	// those instead of computing again.
 	c.mu.Lock()
-	if e, ok := c.m[key]; ok && c.now().Before(e.until) {
-		c.mu.Unlock()
-		return e.list, nil
+	for _, k := range []string{key, baseKey(win)} {
+		if e, ok := c.m[k]; ok && c.now().Before(e.until) {
+			c.mu.Unlock()
+			return e.list, nil
+		}
 	}
 	c.mu.Unlock()
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.budget)
