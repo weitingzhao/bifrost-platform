@@ -5,6 +5,7 @@ import { briefPlan, readBriefSources } from '../briefText'
 import type { BriefSources } from '../briefCells'
 import { presetAsk } from '../headParts'
 import { MAP_LINE, OFF_MAP_REPOS, mapBlock, mapPoolPath, mapStatusPath, offMapRepo } from '../mapBlocks'
+import type { MapCard } from '../mapFace'
 
 /*
  * 2026-12-07, the map line for the Owner ("only one summary; where are the other widgets"): preset=map, the
@@ -97,6 +98,8 @@ describe('the map detail blocks', () => {
     const c = mapBlock('map-checks', spec('map-checks'), src(), NOW).card!
     expect([c.main.value, c.gauge?.was]).toEqual(['50%', null])
     expect(c.exceptions.map(e => `${e.text}: ${e.aside}`)).toEqual(['mcp-tool: 81 not registered', 'event: 67 not live', 'prometheus-rule: 2 problems'])
+    // 2026-12-09 (m_01M9EW4B): the widget leaves the count of the tools to the one that owes them.
+    expect((c as MapCard).mapFace!.rows.map(r => `${r.text}: ${r.aside}`)).toEqual(['mcp-tool: counted in Unclaimed', 'event: 67 not live', 'prometheus-rule: 2 problems'])
   })
 
   it('map-inventory: places with a gap, then with stale rows', () => {

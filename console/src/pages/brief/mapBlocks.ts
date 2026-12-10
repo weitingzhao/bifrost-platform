@@ -375,7 +375,8 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
       exceptions: diff.slice(0, 4).map(c => ({ key: 'waiting' as const, text: c.class, aside: what(c), title: [[...c.not_registered, ...c.not_live, ...probs(c)].join(', '), c.note ?? ''].filter(x => x).join(' · '), href })),
       zero: diff.length === 0,
       mapFace: {
-        rows: [...diff.map(c => ({ text: c.class, aside: what(c), bad: true, note: named([...c.not_registered, ...c.not_live, ...probs(c)]) })), ...cs.filter(c => !c.measured).map(c => ({ text: c.class, aside: 'not measured' }))],
+        // The MCP tools no domain names are counted once on the page, in map-unclaimed.
+        rows: [...diff.map(c => c.class === 'mcp-tool' && c.not_registered.length && !c.not_live.length && !probs(c).length ? { text: c.class, aside: 'counted in Unclaimed', bad: true } : ({ text: c.class, aside: what(c), bad: true, note: named([...c.not_registered, ...c.not_live, ...probs(c)]) })), ...cs.filter(c => !c.measured).map(c => ({ text: c.class, aside: 'not measured' }))],
         rest: { label: 'Match', names: cs.filter(c => c.measured && !differs(c)).map(c => c.class) },
       },
     }) }
