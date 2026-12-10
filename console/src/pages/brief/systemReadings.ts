@@ -51,7 +51,7 @@ export function readingsIn(e: Evaluation): Reading[] {
 /** Why a number has no value. */
 const whyNot = (r: Row) => r.note || (r.status === 'too_few' ? `${r.samples ?? 0} samples, and it takes ${r.min_samples}` : 'it is not measured')
 const said = (r: Row) => `${valueOf(r).toLocaleString('en-US', { maximumFractionDigits: 1 })}${unitOf(r) === '%' ? '%' : unitOf(r) ? ` ${unitOf(r)}` : ''}`
-const textOf = (r: Row) => labelsOf(r).map(([, v]) => v).filter(v => v && v.length <= 60).slice(0, 2).join(', ') || r.name.replace(/_/g, ' ')
+const textOf = (r: Row) => [...new Set(labelsOf(r).map(([, v]) => v))].filter(v => v && v.length <= 60).slice(0, 2).join(', ') || r.name.replace(/_/g, ' ')
 /** One reading's answer, from a readout that has it; it throws when there is none, saying why. */
 export function answerIn(id: string, e: Evaluation): Answer {
   const rows = (e.readings ?? []).filter(r => r.name === nameOf(id)), { whole, parts } = shapeOf(rows), at = e.window?.to ?? rows[0]?.window?.to ?? ''

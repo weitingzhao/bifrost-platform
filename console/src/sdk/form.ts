@@ -40,7 +40,7 @@ const MAKES: { [F in Answer['form']]: (f: WidgetForm, a: Extract<Answer, { form:
   number(f, a) {
     const { value, of } = a, at = of ? value / of * 100 : value, met = f.class === 'health' ? reached(f.goal, at) : undefined
     const goal = f.goal && f.class === 'health' ? `; the goal is ${goalWords(f.goal, of ? '%' : after(a.unit))}` : ''
-    const plain = `${said(value)}${of ? ` of ${said(of)}` : ''}${after(a.unit)}`, say = `${plain}${goal}.`
+    const plain = `${said(value)}${of ? ` of ${said(of)}` : ''}${after(a.unit)}`, say = goal ? `${plain}${goal}.` : `${f.answers.replace(/[.。]$/, '')}.`
     return {
       value: of ? pct(value, of) : said(value), unit: of ? `${said(value)} of ${said(of)}` : a.unit ?? '', say, ...(of ? {} : voted(met, plain, say)),
       ...(f.class === 'health' ? { met, ...(of && met !== undefined ? { share: { good: value, of } } : {}) } : f.class === 'build' || f.class === 'history' ? { count: of ? { n: value, of } : null } : f.class === 'debt' ? { count: { n: value } } : apart),
