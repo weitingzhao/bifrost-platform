@@ -404,6 +404,8 @@ export type MarketStatusResponse = {
   freshness_summary?: MarketStatusFreshnessItem[]
   /** The trading session the feeds should hold now. */
   session?: string | null
+  /** When that session closed (market-data 0.87.7): a run before it was the previous session's, whatever its UTC date. */
+  session_close?: string | null
   error?: string
 }
 

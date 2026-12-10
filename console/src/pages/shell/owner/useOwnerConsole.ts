@@ -103,7 +103,7 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   const research = researchData != null && !isResearchProxyError(researchData) ? researchData.data : undefined
   const researchError = researchQ.isError ? errorText(researchQ.error) : researchData != null && isResearchProxyError(researchData) ? researchData.error : null
   const tileRows = [
-    marketTile({ data: marketItems, error: marketError }, session),
+    marketTile({ data: marketItems, error: marketError }, session, marketItems != null && marketData != null && !isProxyError(marketData) ? marketData.session_close : null),
     pluginsTile(plugins.list?.map(p => ({ name: p.name, reach: p.reach, loading: p.loading })) ?? null, plugins.error),
     researchTile({ data: research, error: researchError }, now),
     backupTile({ data: current(backupQ), error: errorText(backupQ.error) }, now),

@@ -196,7 +196,7 @@ export function DataVitalsStrip({
   const statusArrival = arrivalOf([{ data: statusOk, failed: statusErr }])
   const today =
     statusArrival === 'arrived' && typeof session === 'string'
-      ? freshnessToday(statusOk?.freshness_summary ?? [], undefined, session)
+      ? freshnessToday(statusOk?.freshness_summary ?? [], undefined, statusOk?.session ?? session, statusOk?.session ? statusOk.session_close : null)
       : null
   const freshnessKind: VitalKind =
     today?.kind ??

@@ -99,18 +99,27 @@ export function computeVerdict(
   return { text: 'Missing', kind: 'missing' }
 }
 
+/**
+ * Whether a feed ran for the session. From market-data 0.87.7 the plugin gives the session's close and a run counts from
+ * there. Without it only the UTC date is known: a run after 18:00 Chicago carries the next day's, so last night's run
+ * passes for the next session's, except where the plugin itself calls the feed late (TD-590).
+ */
+export function ranForSession(item: { last_run_at?: string | null; late?: boolean | null }, bound: string, close?: string | null): boolean {
+  if (item.late === true || !item.last_run_at) return false
+  return close ? Date.parse(item.last_run_at) >= Date.parse(close) : item.last_run_at.trim().slice(0, 10) >= bound
+}
+
 export function freshnessToday(
   items: Array<{ last_run_at?: string | null; late?: boolean | null }>,
   now = new Date(),
   session?: string | null,
+  sessionClose?: string | null,
 ) {
   // Same correction as computeVerdict: "how many ran for the session we should
   // hold", not "how many ran since midnight UTC". At 01:52 UTC the second
   // question answers 6/20 on an estate where every feed had run.
   const bound = session || utcToday(now)
-  // A run after 19:00 Chicago carries the next day's UTC date, so by date alone last night's run passes for the next
-  // session's. The plugin measures from the session close: what it calls late did not run (TD-590).
-  const todayCount = items.filter(i => i.late !== true && (i.last_run_at?.trim().slice(0, 10) ?? '') >= bound).length
+  const todayCount = items.filter(i => ranForSession(i, bound, sessionClose)).length
   const total = items.length
   const ratio = total > 0 ? (todayCount / total) * 100 : 0
   // No rows is an empty answer, not a finding — the text already says '—'.

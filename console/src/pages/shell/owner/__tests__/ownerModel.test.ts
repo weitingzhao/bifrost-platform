@@ -218,11 +218,19 @@ describe('data tiles', () => {
     const late = marketTile({ data: [ran, { dimension: 'oi', last_run_at: '2026-10-15T21:00:00Z', due_at: '2026-10-16T22:00:00Z', late: true }], error: null }, '2026-10-16')
     expect(late).toMatchObject({ tone: 'fail', state: 'Late', figure: '1/2 for session' })
     expect(late.detail).toContain('late: oi')
-    const notDue = marketTile({ data: [ran, { dimension: 'oi', last_run_at: '2026-10-15T21:00:00Z', due_at: '2026-10-17T01:30:00Z', late: false }], error: null }, '2026-10-16', 'America/Chicago')
+    const notDue = marketTile({ data: [ran, { dimension: 'oi', last_run_at: '2026-10-15T21:00:00Z', due_at: '2026-10-17T01:30:00Z', late: false }], error: null }, '2026-10-16', undefined, 'America/Chicago')
     expect(notDue).toMatchObject({ tone: 'info', state: 'Not due yet' })
     expect(notDue.detail).toContain('due 20:30')
     const noContract = marketTile({ data: [ran, { dimension: 'x', last_run_at: '2026-10-15T21:00:00Z', due_at: null, late: null }], error: null }, '2026-10-16')
     expect(noContract).toMatchObject({ tone: 'warn', state: 'Partly in' })
+  })
+  // TD-590, 2026-12-09: the same evening run before its feed is due again; by the UTC date it passed for the new session's.
+  it('a run before the session closed does not count for it: not due yet until the deadline', () => {
+    const feed = [{ dimension: 'oi', last_run_at: '2026-12-09T05:31:00Z', due_at: '2026-12-09T23:00:00Z', late: false }]
+    expect(marketTile({ data: feed, error: null }, '2026-12-09', '2026-12-09T21:00:00+00:00', 'America/Chicago'))
+      .toMatchObject({ tone: 'info', state: 'Not due yet', figure: '0/1 for session' })
+    const ran = [{ ...feed[0], last_run_at: '2026-12-09T22:01:46Z' }]
+    expect(marketTile({ data: ran, error: null }, '2026-12-09', '2026-12-09T21:00:00+00:00')).toMatchObject({ state: 'OK' })
   })
   // TD-590, 2026-12-09: a run of 23:31 Chicago on 12-08 is 12-09 in UTC; the tile took it for the 12-09 session's and
   // would have read OK had that session's own run never come.
