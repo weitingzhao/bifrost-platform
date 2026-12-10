@@ -25,11 +25,11 @@ import { readOf, useBriefSources } from './useBriefSources'
 
 type Cards = { cards: CardSummary[]; why: string | null }
 
+const cardRead = (dom: string | null, ids: readonly string[], line: string | null) => ({ dom, ids: [...ids], address: `#brief?b=${ids.map(b => `${b}@s`).join(',')}${line ? `&line=${line}` : ''}` })
 /** Every widget's block, read with the others of its home domain for that domain's line. */
 const CARD_READS: readonly { dom: string | null; ids: string[]; address: string }[] = [null, ...DOMAINS.map(d => d.id)].flatMap(dom => {
   const ids = WIDGET_BLOCKS.filter(b => homeOf(b) === dom).map(b => b.id)
-  const line = dom ? domainLine(dom) : null
-  return ids.length ? [{ dom, ids, address: `#brief?b=${ids.map(b => `${b}@s`).join(',')}${line ? `&line=${line}` : ''}` }] : []
+  return ids.length ? [cardRead(dom, ids, dom ? domainLine(dom) : null)] : []
 })
 
 /** One set of cards. Draws nothing. */
@@ -60,7 +60,8 @@ const lineRead = (line: string): ReadDef<LedgerLine> => { const [params, ...olde
 const query = <T,>(key: unknown[], r: ReadDef<T>, staleTime: number) => ({ queryKey: key, queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal), staleTime, retry: false })
 const ms = (s: string | undefined) => { const t = Date.parse(s ?? ''); return Number.isNaN(t) ? null : t }
 
-export function useScopeData(dom: string | null): { data: ScopeData; readers: React.ReactNode; at: number | null; refresh: () => void } {
+/** more: the homes of widgets of other domains that stand on the page; spare: the blocks on it that no page counts. */
+export function useScopeData(dom: string | null, more: readonly (string | null)[] = [], spare: readonly string[] = []): { data: ScopeData; readers: React.ReactNode; at: number | null; refresh: () => void } {
   const [read, setRead] = useState<ReadonlyMap<string | null, Cards>>(new Map())
   const onRead = useCallback((of: string | null, d: Cards) => setRead(m => new Map(m).set(of, d)), [])
   const [lines, debt, map, verdicts, nodes] = useQueries({ queries: [
@@ -83,7 +84,8 @@ export function useScopeData(dom: string | null): { data: ScopeData; readers: Re
   const all = [lines, debt, map, verdicts, nodes, ...ledgers]
   const at = all.reduce<number | null>((t, q) => (q.dataUpdatedAt ? Math.max(t ?? 0, q.dataUpdatedAt) : t), null)
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
-  const dark = new Map(CARD_READS.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
+  const reads = [...CARD_READS.filter(r => r.dom == null || dom == null || r.dom === dom || more.includes(r.dom)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
+  const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
   const data: ScopeData = { now: Date.now(), cards, dark, people: map.data ? peopleOf(map.data) : new Map(), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
-  return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: CARD_READS.filter(r => r.dom == null || dom == null || r.dom === dom).map(r => <CardsReader key={r.dom ?? 'none'} dom={r.dom} address={r.address} onRead={onRead} />) }
+  return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

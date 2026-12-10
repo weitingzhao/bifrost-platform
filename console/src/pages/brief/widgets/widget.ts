@@ -9,14 +9,15 @@
 import type { ReactNode } from 'react'
 import type { CardSummary } from '../cards/cardTypes'
 import { shareText } from '../cards/cardTypes'
-import type { BandKind } from '../blockRegistry'
+import type { BandKind, WidgetFamily } from '../blockRegistry'
 import type { Evaluation, Read } from '../briefCells'
 import type { LedgerLines } from '../linesBlocks'
 import type { LineDebt } from '../lineDebt'
 import { DOMAINS, DOMAIN_BY_ID, type Person } from '../scopeDomains'
-import { span } from '../Cast'
 
 export const DAY = 86_400_000
+/** Seconds, at a glance: 8m, 3h, 2 d. */
+export const span = (s: number) => (s < 3600 ? `${Math.max(1, Math.floor(s / 60))}m` : s < 86_400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86_400)} d`)
 
 /** The telemetry rows the check-up of the nodes is drawn from. */
 export type NodeRow = { metric: string; node: string; value: number }
@@ -67,6 +68,11 @@ export type Stop = { text: string; say: string; seconds: number; who: string; no
 export type Widget = {
   id: string; kind: BandKind; domain: string | null; name: string
   value: string; unit: string; say: string; tone?: Tone
+  /** What its class adds up: so many, or so many of so many (the classes' rules, scopeClasses.ts). Left out, it is taken
+   *  from the drawing's rows; null: it is listed and not counted. */
+  count?: { n: number; of?: number } | null
+  /** Past its date (Build). */
+  late?: boolean
   /** Health only: at its goal, short of it, or not measured (null). */
   met?: boolean | null
   stops?: Stop[]
@@ -79,7 +85,8 @@ export type Widget = {
   rows?: { text: string; aside: string; title?: string | undefined }[]
   /** Its rows belong to several domains; a domain's page hands it that domain's. */
   split?: true
-  size?: 'full' | 'half'
+  /** How big it starts, until a person sizes it. */
+  size?: WidgetFamily
   draw: Draw
 }
 
@@ -94,9 +101,11 @@ export type WidgetModule = OneModule | SplitModule<any>
 export const widget = (m: OneModule): OneModule => m
 export const splitWidget = <R extends { domain: string | null }>(m: SplitModule<R>): SplitModule<R> => m
 
-const FULL: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'round', 'age']
-/** The whole width of the page's column, or half of it: by its shape or its own word, the same on every page. */
-export const sizeOf = (w: Widget): 'full' | 'half' => w.size ?? (FULL.includes(w.draw.as) ? 'full' : 'half')
+/** The shapes there are; a widget in none of them has no drawing. */
+export const SHAPES: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'share', 'round', 'age', 'verdicts', 'checks', 'word', 'own']
+const WIDE: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'round', 'age']
+/** The size it starts at: the whole row or half of it, by its shape or its own word, the same on every page. */
+export const sizeOf = (w: Widget): WidgetFamily => w.size ?? (WIDE.includes(w.draw.as) ? 'XL' : 'L')
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 export const nameOf = (id: string | null) => (id ? DOMAIN_BY_ID.get(id)?.name ?? id : '')

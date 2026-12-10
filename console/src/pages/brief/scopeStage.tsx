@@ -1,30 +1,132 @@
-import { useState } from 'react'
-import { CLASS_BY_ID } from './blockRegistry'
+import { type PointerEvent as Pressed, type ReactNode, useEffect, useRef, useState } from 'react'
+import type { Target } from './arrangement'
+import { useArrange } from './cards/arrange'
+import { SizePick } from './cards/Cards'
+import type { CardSizes } from './cards/useCardSizes'
 import { KindIcon } from './cards/KindMark'
+import { CLASS_BY_ID } from './blockRegistry'
 import type { Scope } from './scope'
+import type { Laid } from './scopeArrange'
 import type { PageView } from './scopeWidgets'
 import { WidgetView } from './widgets/WidgetView'
-import { nameOf } from './widgets/widget'
+import { type Widget, nameOf, sizeOf } from './widgets/widget'
 
 /*
- * The middle of a page: the widgets of its class in its scope, in the class's order, each placed as it is. The page
- * draws none of them and knows none by name.
+ * The middle of a page: its widgets where the page's arrangement puts them, each placed as it is. The page draws none of
+ * them and knows none by name.
  */
 
 /** How many stand before the rest is asked for. */
 const FIRST = 12
 
-export function ScopeStage({ scope, view }: { scope: Scope; view: PageView }) {
-  const [all, setAll] = useState(false)
-  if (!view.widgets.length) {
-    const name = CLASS_BY_ID[scope.kind].name
-    return <div className="lf-empty"><KindIcon kind={scope.kind} /><b>{view.reading ? 'Reading the system' : view.why ? 'Not read' : `${scope.dom ? nameOf(scope.dom) : 'No domain'} has no ${name} widget yet`}</b><p>{view.reading ? 'It takes a few seconds.' : view.why ?? 'The page looks the same once one is registered.'}</p></div>
+/** What a person can do to a page while editing it. */
+export type Editing = {
+  move: (id: string, t: Target) => void
+  remove: (id: string) => void
+  setGroup: (key: string, change: { title?: string; size?: 'L' | 'XL' }) => void
+  add: (id: string) => void
+  group: () => void
+  /** The widgets taken off, to put back. */
+  off: { id: string; name: string }[]
+  undo: (() => void) | null
+  reset: (() => void) | null
+  done: () => void
+}
+
+function EditStrip({ on }: { on: Editing }) {
+  return (
+    <div className="lf-edit" data-testid="lf-edit">
+      <p><b>Drag a widget to move it</b><span>{on.off.length ? <>Taken off: {on.off.map(w => <button key={w.id} type="button" className="lf-back" onClick={() => on.add(w.id)}>+ {w.name}</button>)}</> : 'Kept as you go.'}</span></p>
+      <button type="button" onClick={on.group}>New group</button>
+      <button type="button" disabled={!on.undo} onClick={() => on.undo?.()}>Undo</button>
+      <button type="button" disabled={!on.reset} onClick={() => on.reset?.()}>Reset</button>
+      <button type="button" className="lf-yes" onClick={on.done}>Done</button>
+    </div>
+  )
+}
+
+/** The widgets at their places: a row is twelve wide, and a widget takes its size's share of it. */
+function Grid({ laid, widgets, sizes, editing, most, spot }: { laid: Laid; widgets: ReadonlyMap<string, Widget>; sizes: CardSizes; editing: Editing | null; most: number; spot: string | null }) {
+  const grid = useRef<HTMLDivElement>(null)
+  const { drop, start } = useArrange(editing ? { movable: () => true, move: editing.move, remove: editing.remove, setGroup: editing.setGroup } : undefined, grid)
+  const { order, groups } = laid.a
+  const marks = (id: string) => ({
+    ...(editing ? { 'data-movable': '', onPointerDown: (e: Pressed<HTMLDivElement>) => start(e, id) } : {}),
+    ...(drop && 'to' in drop && drop.to === id ? { 'data-drop': drop.after ? 'after' : 'before', 'data-axis': drop.axis } : {}),
+  })
+  const cell = (id: string) => {
+    const w = widgets.get(id)
+    if (!w) return null
+    const size = sizes.chosen(id) ?? sizeOf(w)
+    return (
+      <div key={id} className="cards-cell lf-cell" data-id={id} data-family={size} {...(id === spot ? { 'data-spot': '' } : {})} {...marks(id)}>
+        <WidgetView w={w} size={size} />
+        <SizePick id={id} name={w.name} fallback={sizeOf(w)} sizes={sizes} />
+        {editing ? <button type="button" className="card-remove" aria-label={`Take ${w.name} off this page`} title="Take it off this page" onClick={() => editing.remove(id)}>×</button> : null}
+      </div>
+    )
   }
-  const ws = all ? view.widgets : view.widgets.slice(0, FIRST)
+  const group = (key: string) => {
+    const g = groups[key]!, own = g.blocks.filter(b => widgets.has(b))
+    if (!own.length && !editing) return null
+    return (
+      <div key={key} className="cards-cell lf-cell cards-group" data-group="" data-family={g.size} data-id={key} {...marks(key)} {...(drop && 'into' in drop && drop.into === key ? { 'data-into': '' } : {})}>
+        <section className="cards-group-box" aria-label={g.title || 'Group'}>
+          <header className="cards-group-h">
+            {editing
+              ? <input className="cards-group-title" defaultValue={g.title ?? ''} placeholder="Group" maxLength={60} aria-label="Name of this group" onBlur={e => { if (e.target.value.trim() !== (g.title ?? '')) editing.setGroup(key, { title: e.target.value.trim() }) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+              : <span className="cards-group-name">{g.title || 'Group'}</span>}
+            {editing ? (
+              <span className="cards-group-tools">
+                <span className="card-size" role="group" aria-label="Size of this group">{(['L', 'XL'] as const).map(z => <button key={z} type="button" aria-pressed={g.size === z} onClick={() => editing.setGroup(key, { size: z })}>{z}</button>)}</span>
+                <button type="button" className="cards-group-off" onClick={() => editing.remove(key)} title="Ungroup: its widgets stay where it stood">Ungroup</button>
+              </span>
+            ) : null}
+          </header>
+          <div className="lf-widgets cards-inner" data-within={g.size}>{own.map(cell)}{own.length ? null : <p className="cards-group-empty">Drag widgets here</p>}</div>
+        </section>
+      </div>
+    )
+  }
+  const there = order.filter(id => id in groups || widgets.has(id))
+  return <div ref={grid} className="lf-widgets" {...(editing ? { 'data-editing': '' } : {})}>{there.slice(0, editing ? undefined : most).map(id => (id in groups ? group(id) : cell(id)))}</div>
+}
+
+export function ScopeStage({ scope, view, laid, widgets, sizes, editing, spot = null, bar }: {
+  scope: Scope
+  view: PageView
+  laid: Laid
+  /** Every widget the page may show, by its block: its own, and the ones a person put on it. */
+  widgets: ReadonlyMap<string, Widget>
+  sizes: CardSizes
+  editing: Editing | null
+  /** A widget just found: it is brought into view and marked. */
+  spot?: { id: string; n: number } | null
+  /** What stands over the widgets: an agent's proposal. */
+  bar?: ReactNode
+}) {
+  const [all, setAll] = useState(false)
+  const there = spot != null && widgets.has(spot.id)
+  useEffect(() => {
+    if (!there || !spot) return
+    if (laid.a.order.indexOf(spot.id) >= FIRST) setAll(true)
+    const t = window.setTimeout(() => document.querySelector(`.lf-cell[data-id="${CSS.escape(spot.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each time one is found, when it is there
+  }, [spot?.n, there])
+  const one = scope.wid ? view.widgets[0] : undefined
+  if (one) return <div className="lf-widgets"><div className="cards-cell lf-cell" data-id={one.id} data-family={sizeOf(one)}><WidgetView w={one} size={sizeOf(one)} /></div></div>
+  const { order, groups } = laid.a, n = order.filter(id => groups[id]?.blocks.length || widgets.has(id)).length
+  const strip = <>{bar}{editing ? <EditStrip on={editing} /> : null}</>
+  if (!n && !Object.keys(groups).length) {
+    const name = CLASS_BY_ID[scope.kind].name, off = view.widgets.length > 0
+    return <>{strip}<div className="lf-empty"><KindIcon kind={scope.kind} /><b>{view.reading ? 'Reading the system' : view.why ? 'Not read' : off ? 'Every widget is taken off' : `${scope.dom ? nameOf(scope.dom) : 'No domain'} has no ${name} widget yet`}</b><p>{view.reading ? 'It takes a few seconds.' : view.why ?? (off ? 'Find puts one back.' : 'The page looks the same once one is registered.')}</p></div></>
+  }
   return (
     <>
-      <div className="lf-widgets">{ws.map(w => <WidgetView key={`${w.id}/${w.domain}`} w={w} />)}</div>
-      {view.widgets.length > FIRST ? <button type="button" className="lf-rest" onClick={() => setAll(x => !x)}>{all ? 'Show the first ones only' : `Show ${view.widgets.length - FIRST} more`}</button> : null}
+      {strip}
+      <Grid laid={laid} widgets={widgets} sizes={sizes} editing={editing} most={all ? n : FIRST} spot={there ? spot!.id : null} />
+      {n > FIRST && !editing ? <button type="button" className="lf-rest" onClick={() => setAll(x => !x)}>{all ? 'Show the first ones only' : `Show ${n - FIRST} more`}</button> : null}
       {view.refused.map(r => <p key={r.name} className="lf-refused">{r.name} is not shown: {r.why}.</p>)}
     </>
   )

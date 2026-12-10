@@ -26,7 +26,7 @@ const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is str
 
 /** The map an answer carries; a malformed page or block id is left out. */
 export function pagesOf(body: unknown): BriefPages {
-  const b = (body ?? {}) as { pages?: Record<string, { title?: unknown; blocks?: unknown; groups?: unknown }>; version?: number }
+  const b = (body ?? {}) as { pages?: Record<string, { title?: unknown; blocks?: unknown; groups?: unknown; off?: unknown; sort?: unknown }>; version?: number }
   const pages: PageMap = {}
   for (const [k, p] of Object.entries(b.pages ?? {})) {
     if (!KEY.test(k) || p == null) continue
@@ -36,7 +36,8 @@ export function pagesOf(body: unknown): BriefPages {
       if (!GROUP_KEY.test(g) || v == null || (v.size !== 'L' && v.size !== 'XL')) continue
       groups[g] = { ...(typeof v.title === 'string' && v.title ? { title: v.title } : {}), size: v.size, blocks: ids(v.blocks) }
     }
-    pages[k] = { ...(typeof p.title === 'string' && p.title ? { title: p.title } : {}), blocks, ...(Object.keys(groups).length ? { groups } : {}) }
+    const off = ids(p.off)
+    pages[k] = { ...(typeof p.title === 'string' && p.title ? { title: p.title } : {}), blocks, ...(Object.keys(groups).length ? { groups } : {}), ...(off.length ? { off } : {}), ...(typeof p.sort === 'string' && p.sort ? { sort: p.sort } : {}) }
   }
   return { pages, version: typeof b.version === 'number' ? b.version : 0 }
 }
@@ -51,7 +52,7 @@ export async function fetchBriefPages(viaEngine: boolean, signal?: AbortSignal):
 }
 
 /** Keep one page's whole list (title for a page of the user's own); reset takes the page back. Answers the map after it. */
-export async function putBriefPage(page: string, change: { title?: string; blocks: string[]; groups?: Record<string, BriefGroup> } | { reset: true }): Promise<BriefPages> {
+export async function putBriefPage(page: string, change: BriefPageDef | { reset: true }): Promise<BriefPages> {
   const r = await authedFetch('Summary', PAGES_PATH, { method: 'PUT', body: JSON.stringify({ page, ...change }) })
   return pagesOf(await r.json())
 }

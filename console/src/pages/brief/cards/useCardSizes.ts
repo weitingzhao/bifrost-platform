@@ -14,6 +14,13 @@ export type CardSizes = {
   note: string | null
 }
 
+// Changes a write did not keep stay for this tab, as the arrangements do (useBriefPages): a read-only Console still shows
+// them after a reload, and the note says they are not kept.
+const HERE = 'brief-sizes-here'
+type HereSizes = Record<string, Record<string, Family | 'default'>>
+const loadHere = (): HereSizes => { try { return JSON.parse(sessionStorage.getItem(HERE) ?? '{}') as HereSizes } catch { return {} } }
+const keepHere = (m: HereSizes) => { try { sessionStorage.setItem(HERE, JSON.stringify(m)) } catch { /* a full or closed storage keeps nothing */ } }
+
 /**
  * The user's sizes for one page: read through the engine, changed on the platform. A change draws at once (kept in this
  * page while the write goes); a failed write still draws in this page and the note says it was not kept. Where the engine does not serve the read yet, a change
@@ -28,7 +35,9 @@ export function useCardSizes(page: string): CardSizes {
     queryKey: key, queryFn: ({ signal }) => fetchBriefSizes(viaEngine, signal),
     enabled: !live.isLoading && viaEngine, retry: false, staleTime: 60_000,
   })
-  const [here, setHere] = useState<Record<string, Family | 'default'>>({})
+  const [all, setAll] = useState<HereSizes>(loadHere)
+  const here = all[page] ?? {}
+  const setHere = (f: (h: Record<string, Family | 'default'>) => Record<string, Family | 'default'>) => setAll(m => { const next = { ...m, [page]: f(m[page] ?? {}) }; keepHere(next); return next })
   const [failed, setFailed] = useState<string | null>(null)
   const put = useMutation({
     mutationFn: ({ block, size }: { block: string; size: Family | 'default' }) => putBriefSize(page, block, size),

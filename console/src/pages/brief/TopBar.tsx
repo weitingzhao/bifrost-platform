@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react'
-import { Ellipsis, House, Pencil, Plus, User } from 'lucide-react'
+import { ArrowDownWideNarrow, Ellipsis, House, Pencil, Search, User } from 'lucide-react'
 import type { SeatCard } from '@/api/seatCard'
 import { CLASS_IDS, type BandKind, UI_PRESETS } from './blockRegistry'
 import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveBlocks'
@@ -90,7 +90,7 @@ function Where({ trail, lead, line }: { trail: Trail; lead: BandKind | null; lin
   )
 }
 
-const off = (what: string) => `${what}: not on this page, its widgets come from the registry by themselves`
+const off = (what: string) => `${what}: this page is no arrangement of widgets`
 
 export function TopBar({ of, trail, lead = null, line = null, tools, clock, as = 'page', pageHref, textHref }: {
   of: BriefHeadOf
@@ -99,7 +99,7 @@ export function TopBar({ of, trail, lead = null, line = null, tools, clock, as =
   lead?: BandKind | null
   /** The line the page names, for the pages that are opened for one. */
   line?: string | null
-  /** The page's own Add, Edit and more; greyed in their place when it has none. */
+  /** The page's own search, Edit, Sort and more; greyed in their place when it has none. */
   tools?: ReactNode
   /** When the page read the system, and the way to read again. */
   clock?: ReactNode
@@ -121,7 +121,7 @@ export function TopBar({ of, trail, lead = null, line = null, tools, clock, as =
         <div className="tb-in">
           <div className="tb-left"><Where trail={trail} lead={lead && CLASS_IDS.includes(lead) ? lead : null} line={line} /><Who of={of} line={line} /></div>
           <div className="tb-right">
-            <div className="tb-tools" data-testid="tb-tools">{tools ?? <div className="sum-tools"><button type="button" className="sum-btn" disabled title={off('Add')}><Plus aria-hidden="true" /><u>Add</u></button><button type="button" className="sum-btn" disabled title={off('Edit')}><Pencil aria-hidden="true" /><u>Edit</u></button><button type="button" className="sum-btn sum-icon" disabled title={off('More')} aria-label="More"><Ellipsis aria-hidden="true" /></button></div>}</div>
+            <div className="tb-tools" data-testid="tb-tools">{tools ?? <div className="sum-tools"><button type="button" className="sum-btn" disabled title={off('Find')}><Search aria-hidden="true" /><u>Find a widget</u></button><button type="button" className="sum-btn" disabled title={off('Edit')}><Pencil aria-hidden="true" /><u>Edit</u></button><button type="button" className="sum-btn" disabled title={off('Sort')}><ArrowDownWideNarrow aria-hidden="true" /><u>Sort</u></button><button type="button" className="sum-btn sum-icon" disabled title={off('More')} aria-label="More"><Ellipsis aria-hidden="true" /></button></div>}</div>
             <div className="tb-clock" data-testid="tb-clock">{clock ?? <span className="tb-none" title="This page has not read the system yet">not read</span>}</div>
             <span className="tb-face" role="group" aria-label="View">{face('page', 'Page', pageHref, 'Already drawn for a person')}{face('text', 'Agent view', textHref, 'This page has no text for an agent yet')}</span>
             <a className="tb-console" href="#" title="Open the Ops Console" data-testid="tb-console">Ops Console <i aria-hidden="true">↗</i></a>

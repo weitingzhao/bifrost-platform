@@ -733,15 +733,14 @@ function useColumns(): Columns {
 /** A card's corner: the size the user picks for it, one click (Owner 12-08: a menu took two). S to XL side by side; the
  *  size it is drawn in is lit. Not picked yet, the default (the registry's family) is lit with a dotted ring; clicking
  *  the lit pick again goes back to the default. */
-function SizePick({ card, sizes }: { card: CardSummary; sizes: CardSizes }) {
-  const chosen = sizes.chosen(card.id)
-  const fallback = familyOf(card)
+export function SizePick({ id, name, fallback, sizes }: { id: string; name: string; fallback: Family | 'clear'; sizes: CardSizes }) {
+  const chosen = sizes.chosen(id)
   const drawn = chosen ?? (fallback === 'clear' ? null : fallback)
   return (
-    <div className="card-size" role="group" aria-label={`Size of ${card.name}`} title={sizes.note ?? 'Size of this widget, kept for you on this page; click the lit one again for the default'} {...(sizes.note ? { 'data-note': '' } : {})} data-testid={`card-size-${card.id}`}>
+    <div className="card-size" role="group" aria-label={`Size of ${name}`} title={sizes.note ?? 'Size of this widget, kept for you on this page; click the lit one again for the default'} {...(sizes.note ? { 'data-note': '' } : {})} data-testid={`card-size-${id}`}>
       {FAMILIES.map(f => (
         <button key={f} type="button" aria-pressed={drawn === f} {...(drawn === f && !chosen ? { 'data-auto': '' } : {})}
-          onClick={() => sizes.choose(card.id, chosen === f ? 'default' : f)} title={chosen === f ? `${f}, picked: click for the default (${fallback})` : drawn === f ? `${f}, the default` : f}>{f}</button>
+          onClick={() => sizes.choose(id, chosen === f ? 'default' : f)} title={chosen === f ? `${f}, picked: click for the default (${fallback})` : drawn === f ? `${f}, the default` : f}>{f}</button>
       ))}
     </div>
   )
@@ -798,7 +797,7 @@ export function CardGrid({ cards, tools, one, opening, keep, sizes, arrange, arr
     <div key={p.id} className="cards-cell" data-family={p.family} style={at(p)} {...(p.detail ? { 'data-detail-cell': '' } : { 'data-id': p.id })}
       {...(p.detail ? {} : movable(p.id))} {...dropOn(p.id)}>
       {p.detail ? opening?.detail(p.id.slice('detail:'.length)) : cardOf(byId.get(p.id)!, tools?.[p.id])}
-      {sizes && !p.detail && !one ? <SizePick card={byId.get(p.id)!} sizes={sizes} /> : null}
+      {sizes && !p.detail && !one ? <SizePick id={p.id} name={byId.get(p.id)!.name} fallback={familyOf(byId.get(p.id)!)} sizes={sizes} /> : null}
       {arrange && !p.detail && arrange.movable(p.id) ? <button type="button" className="card-remove" aria-label={`Take ${byId.get(p.id)!.name} off this summary`} title="Take it off this summary" onClick={() => arrange.remove(p.id)}>×</button> : null}
     </div>
   )

@@ -8,9 +8,7 @@ import { NoteView } from './BriefNoteView'
 import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { cardsUnderOpening, summaryGoal, tilesUnderOpening } from './summaryGoal'
 import { SummaryGoalView } from './SummaryGoalView'
-import { bandsOf } from './BandsView'
 import { KindFace } from './cards/KindFace'
-import { CastView } from './Cast'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
 import { ProposalBar } from './ProposalBar'
@@ -45,6 +43,7 @@ import { useBriefHead } from './useBriefHead'
 import { CI_LINE } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
 import { briefPlan, briefText, headLine, pageItems, windowShort } from './briefText'
+import './bands.css'
 import './brief.css'
 
 /*
@@ -467,8 +466,6 @@ export function BriefPage() {
   // The opening is the page's conclusion: its card would say the same judgement a second time (one with a table stays).
   const cardsValue = goal && planCardsValue && !picked ? { ...planCardsValue, cards: cardsUnderOpening(planCardsValue.cards) } : planCardsValue
   const strip = tiled && planCardsValue ? (goal ? tilesUnderOpening(planCardsValue.cards) : planCardsValue.cards) : null
-  // A preset of bands (Now, Health, Build, Debt) is drawn as them, unless the user keeps an arrangement or edits one.
-  const bands = planCardsValue && !editing && !proposed && !pages[layoutKey(spec) ?? ''] ? bandsOf(spec, planCardsValue.cards) : null
   const canOpen = opensInPlace(spec)
   const setOpen = (open: CardId[]) => { window.location.hash = briefHash({ ...spec, open }) }
   const opening: CardOpening | null = canOpen && built ? {
@@ -505,11 +502,10 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
-      {goal ? <SummaryGoalView s={goal} alone={bands != null || picked != null} tabs={bands ? null : strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
+      {goal ? <SummaryGoalView s={goal} alone={picked != null} tabs={strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
-      {bands ? <CastView bands={bands} unclassed={planCardsValue!.cards.filter(c => !KIND_OF.has(c.id))} spec={spec} built={built} whole={b => <BlockView block={b} days={spec.days} named={false} />} />
-        : cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
+      {cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], spec.order === 'urgency' ? 'grouped by state, the group that wants someone first · longest stopped first' : `by ${spec.order}, as the card`)} />

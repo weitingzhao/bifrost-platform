@@ -127,7 +127,7 @@ export function registerReadingsTools(reg: Reg): void {
     'put_summary_proposal',
     PROPOSE_SUMMARY_DESCRIPTION,
     {
-      page: z.string().min(1).max(64).describe('The summary: a preset id (sdk, plan, station, …) or my-<name> for a new one of the user\'s own'),
+      page: z.string().min(1).max(64).describe('The page: <class>-<domain> or <class>-all for one class of a domain or of every domain (health-ci, debt-all), a preset id (sdk, plan, …), or my-<name> for a new one of the user\'s own'),
       theme: z.string().min(1).max(200).describe('The subject the page is arranged for, in the user\'s words'),
       why: z.string().min(1).max(1000).describe('The reasoning, one or two sentences'),
       layout: z.array(place).min(1).max(60).describe('The page in reading order'),

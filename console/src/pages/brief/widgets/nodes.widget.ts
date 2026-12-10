@@ -20,6 +20,6 @@ function nodesOf(rows: readonly NodeRow[]): Node[] {
 /** The nodes' pressure, drawn node by node once the telemetry has answered. */
 export default widget({ block: 'compute-pressure', make: (d, card) => {
   if (!card) return undefined
-  const rows = read(d.nodes), w = cardWidget(card, KIND_OF.get('compute-pressure')!, 'compute')
+  const rows = read(d.nodes), w = cardWidget(card, KIND_OF.get('compute-pressure')!)
   return rows?.length ? { ...w, draw: { as: 'sheet', heads: NODE_HEADS, nodes: nodesOf(rows) } } : w
 } })

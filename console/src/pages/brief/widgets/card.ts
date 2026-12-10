@@ -10,7 +10,8 @@ function drawOf(c: CardSummary, kind: BandKind): Draw {
   if (c.gauge?.of && !c.reading && c.state !== 'unmeasured') return { as: 'share', good: c.gauge.good, of: c.gauge.of, was: c.gauge.was?.of ? c.gauge.was.good / c.gauge.was.of : null }
   return { as: 'word' }
 }
-export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null): Widget {
+/** The page gives it its home (widgetsOf); domain is for the words that name one. */
+export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null = null): Widget {
   const met = metOf(c), dark = met == null, g = c.gauge
   const m = g ? movedBy(g) : null
   const ex = c.exceptions[0]
@@ -28,6 +29,8 @@ export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null
     } : {}),
     ...(m && m.dir !== 'none' ? { trend: { value: m.dir === 'up' ? 'Better' : 'Worse', note: `${c.tab ?? c.name}, ${m.title}`, worse: m.dir === 'down' } } : {}),
     ...(ex ? { worst: { value: ex.text, note: ex.aside || (c.tab ?? c.name) } } : {}),
+    // A card says one value, and not what its class adds up (Health's is its goal, Now's what has stopped): listed, not counted.
+    ...(kind === 'health' || (kind === 'now' && stuck) ? {} : { count: null }),
     rows: c.exceptions.map(x => ({ text: x.text, aside: x.aside, title: x.title })),
     draw,
   }

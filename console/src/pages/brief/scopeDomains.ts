@@ -1,28 +1,20 @@
 import type { AliveMap, AliveMember } from './aliveBlocks'
+import { REGISTERED_DOMAINS, UI_BLOCKS } from './blockRegistry'
 
 /*
- * The domains, in the one order every page lists them. A domain is the seats that work on it, the map's
- * domains whose debts are its own, and its summary page. A seat no domain names is its inviter's; what still has none
- * is counted under All only.
+ * The domains, in the one order every page lists them: the registry's (ui-blocks.json domains), then any a block names as
+ * its home that is not listed there. A domain is the seats that work on it, the map's domains whose debts are its own,
+ * and its summary page. A seat no domain names is its inviter's; what still has none is counted under All only.
  */
 
 export type Domain = { id: string; name: string; seats: string[]; map?: string[]; preset?: string }
 
-export const DOMAINS: readonly Domain[] = [
-  { id: 'ci', name: 'CI/CD', seats: ['3-4-verify-release-ci', '8-5-ci-brief'], map: ['verification', 'delivery'], preset: 'ci' },
-  { id: 'compute', name: 'Compute', seats: ['6-compute', 'sdk-compute-ui'], map: ['compute'], preset: 'compute' },
-  { id: 'map', name: 'Map', seats: ['0-2-catalog', 'sdk-map-ui'], preset: 'map' },
-  { id: 'foundation', name: 'Foundation', seats: ['0-foundation-decouple', 'sdk-foundation-ui', '2-lineage'], map: ['foundation', 'assembly', 'lineage'], preset: 'foundation' },
-  { id: 'station', name: 'Station', seats: ['11-station', '11-station-desk', '11-station-tools', '8-6-station-brief'], map: ['station'], preset: 'station' },
-  { id: 'bus', name: 'Bus', seats: ['8-2-comm-desk', 'sdk-bus-ui'], map: ['coordination'], preset: 'bus' },
-  { id: 'cards', name: 'Cards', seats: ['5-approvals'], map: ['approvals'], preset: 'approvals' },
-  { id: 'law', name: 'Law', seats: ['1-plan', 'sdk-govern-ui'], map: ['plan'], preset: 'law' },
-  { id: 'audit', name: 'Audit', seats: ['12-audit', 'sdk-audit'], map: ['audit'], preset: 'verify' },
-  { id: 'metrics', name: 'Metrics', seats: ['8-3-metrics'] },
-  { id: 'ui', name: 'UI', seats: ['10-cockpit', 'ui-*'], map: ['ui'], preset: 'architecture' },
-  { id: 'sdk', name: 'SDK', seats: ['sdk-widget-shell', 'sdk-skill-hooks', '8-4-cadence', '13-mcp'], preset: 'sdk' },
-  { id: 'payload', name: 'Payload', seats: ['7-payload'], map: ['payload'] },
-]
+/** The listed domains, then the homes blocks name that are not listed, by the order the registry names them in. */
+export function domainsOf(listed: readonly Domain[], blocks: readonly { home?: string | null; class?: string }[]): Domain[] {
+  const more = [...new Set(blocks.flatMap(b => (b.class && b.home ? [b.home] : [])))].filter(h => !listed.some(d => d.id === h))
+  return [...listed, ...more.map(id => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' '), seats: [] }))]
+}
+export const DOMAINS: readonly Domain[] = domainsOf(REGISTERED_DOMAINS, UI_BLOCKS)
 export const DOMAIN_BY_ID: ReadonlyMap<string, Domain> = new Map(DOMAINS.map(d => [d.id, d]))
 
 const seatHit = (d: Domain, seat: string) => d.seats.some(s => (s.endsWith('*') ? seat.startsWith(s.slice(0, -1)) : s === seat))

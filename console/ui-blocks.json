@@ -281,6 +281,21 @@
       ]
     }
   ],
+  "domains": [
+    {"id": "ci", "name": "CI/CD", "seats": ["3-4-verify-release-ci", "8-5-ci-brief"], "map": ["verification", "delivery"], "preset": "ci"},
+    {"id": "compute", "name": "Compute", "seats": ["6-compute", "sdk-compute-ui"], "map": ["compute"], "preset": "compute"},
+    {"id": "map", "name": "Map", "seats": ["0-2-catalog", "sdk-map-ui"], "preset": "map"},
+    {"id": "foundation", "name": "Foundation", "seats": ["0-foundation-decouple", "sdk-foundation-ui", "2-lineage"], "map": ["foundation", "assembly", "lineage"], "preset": "foundation"},
+    {"id": "station", "name": "Station", "seats": ["11-station", "11-station-desk", "11-station-tools", "8-6-station-brief"], "map": ["station"], "preset": "station"},
+    {"id": "bus", "name": "Bus", "seats": ["8-2-comm-desk", "sdk-bus-ui"], "map": ["coordination"], "preset": "bus"},
+    {"id": "cards", "name": "Cards", "seats": ["5-approvals"], "map": ["approvals"], "preset": "approvals"},
+    {"id": "law", "name": "Law", "seats": ["1-plan", "sdk-govern-ui"], "map": ["plan"], "preset": "law"},
+    {"id": "audit", "name": "Audit", "seats": ["12-audit", "sdk-audit"], "map": ["audit"], "preset": "verify"},
+    {"id": "metrics", "name": "Metrics", "seats": ["8-3-metrics"]},
+    {"id": "ui", "name": "UI", "seats": ["10-cockpit", "ui-*"], "map": ["ui"], "preset": "architecture"},
+    {"id": "sdk", "name": "SDK", "seats": ["sdk-widget-shell", "sdk-skill-hooks", "8-4-cadence", "13-mcp"], "preset": "sdk"},
+    {"id": "payload", "name": "Payload", "seats": ["7-payload"], "map": ["payload"]}
+  ],
   "classes": [
     {"id": "now", "name": "Now", "asks": "What is happening?", "heard": ["(?:在|正在)(?:做|干|忙|弄)(?:什么|啥)", "在(?:做|干)吗", "(?:有没有|有)?在?(?:并行的?|一直)?(?:做|推|跑)吗", "有没有在", "谁在(?:做|干|修)", "排队", "卡(?:在哪|住|死|着)", "停(?:在哪|了|着)", "有没有等我", "等我(?:的|什么|批)", "在等(?:我|谁|什么)", "都在工作", "闲着", "有空", "又?死了"], "stand_in": ["line-alive"], "lobby": ["lines-now", "needs-owner"]},
     {"id": "health", "name": "Health", "asks": "Is it running well?", "heard": ["怎么样", "怎样了", "状态", "好不好", "正不正常", "正常吗", "健康", "稳不稳", "有(?:什么|啥)?(?:特别的?)?问题", "有没有(?:问题|异常)"], "stand_in": ["plan-scorecard"]},

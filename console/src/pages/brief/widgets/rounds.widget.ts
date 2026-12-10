@@ -22,7 +22,7 @@ export default splitWidget<Round>({
     const late = [...rounds].sort((a, b) => b.lateMs - a.lateMs)[0]!, full = rounds.filter(r => r.delivered >= r.total).length, undated = rounds.filter(r => d.rounds.has(r.line) && r.due == null && r.delivered < r.total).length
     const next = rounds.map(r => r.due).filter((x): x is number => x != null && x > d.now).sort((a, b) => a - b)[0]
     return {
-      kind: 'build', name: rounds.length === 1 ? rounds[0]!.name : 'Rounds under way', value: pct(done, all), unit: `${done} of ${all} delivered`, ...(late.lateMs ? { tone: 'bad' as const } : {}),
+      kind: 'build', name: rounds.length === 1 ? rounds[0]!.name : 'Rounds under way', value: pct(done, all), unit: `${done} of ${all} delivered`, ...(late.lateMs ? { late: true } : {}),
       say: late.lateMs ? `${late.label} is ${ago(late.lateMs / 1000)} past its date.` : full === rounds.length ? 'All delivered, it only needs closing.' : undated ? `${plural(undated, 'round')} ${undated === 1 ? 'has' : 'have'} no finish date.` : next ? `The next is due ${dayOf(next)}.` : `${all - done} left.`,
       draw: { as: 'round', now: d.now, rounds },
     }

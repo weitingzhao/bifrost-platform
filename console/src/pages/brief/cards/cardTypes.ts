@@ -124,8 +124,6 @@ export type KindFace =
   /** Debt: how long each has been owed. what: what a row is. */
   | { kind: 'ageing'; what: string; rows: { id: string; text: string; title?: string; seconds: number; age: string }[] }
 
-export type CastFact = { label: string; value: string; aside?: string; title?: string; href?: string; tone?: 'you' }
-
 export type CardSummary = {
   /** The registered block id (plan-items). */
   id: string
@@ -149,8 +147,6 @@ export type CardSummary = {
   flow?: FlowLane[]
   /** How the widget is drawn alone, in its kind's shape. */
   face?: KindFace
-  /** What helps judge the block's kind where it leads (Cast, Deciding): one question answered in a word or two. */
-  cast?: CastFact[]
   /** How well it stands (CardGauge); its card's main comes from gaugeMain. */
   gauge?: CardGauge
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */

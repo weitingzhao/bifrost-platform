@@ -509,9 +509,9 @@
 
 /* A summary being edited (BRIEF-SPEC 5h): each card it holds is dragged to move it. A layer over the card takes the
  * pointer, so a press starts a drag rather than opening the card; the size control stays above it and stays shown. */
-.cards[data-editing] .cards-cell[data-movable]::after { content: ''; position: absolute; inset: 0; z-index: 2; cursor: grab; border-radius: 18px; }
-.cards[data-editing] .cards-cell[data-movable] > .card { outline: 1px dashed color-mix(in srgb, var(--foreground) 30%, transparent); outline-offset: 2px; }
-.cards[data-editing] .card-size { opacity: 1; transform: none; pointer-events: auto; }
+:is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable]::after { content: ''; position: absolute; inset: 0; z-index: 2; cursor: grab; border-radius: 18px; }
+:is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable] > .card { outline: 1px dashed color-mix(in srgb, var(--foreground) 30%, transparent); outline-offset: 2px; }
+:is(.cards, .lf-widgets)[data-editing] .card-size { opacity: 1; transform: none; pointer-events: auto; }
 .cards-cell[data-dragging] { z-index: 20; cursor: grabbing; transition: none; }
 .cards-cell[data-dragging] > .card { box-shadow: var(--brief-lift-drag); opacity: .92; }
 .cards-cell[data-dragging] > .card-size { opacity: 0; }
@@ -523,7 +523,7 @@
 .cards-cell[data-drop][data-axis=y]::before { left: 8px; right: 8px; height: 3px; }
 .cards-cell[data-drop=before][data-axis=y]::before { top: calc(var(--gap) / -2 - 1px); }
 .cards-cell[data-drop=after][data-axis=y]::before { bottom: calc(var(--gap) / -2 - 1px); }
-@media (prefers-reduced-motion: no-preference) { .cards[data-editing] .cards-cell[data-movable] > .card { transition: transform .15s; } }
+@media (prefers-reduced-motion: no-preference) { :is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable] > .card { transition: transform .15s; } }
 /* Taking a card off (editing): a round × on its top left corner, as a phone's home screen does. */
 .card-remove { all: unset; position: absolute; z-index: 3; top: calc(var(--gap) / -2 - 2px); left: calc(var(--gap) / 2 - 6px); width: 20px; height: 20px; border-radius: 50%;
   display: grid; place-items: center; font-size: 14px; line-height: 1; cursor: pointer; color: var(--foreground);
@@ -569,9 +569,9 @@
 .cards-group-empty { grid-column: 1 / -1; margin: 0; display: grid; place-items: center; font-size: 12px; color: var(--muted-foreground);
   border: 1px dashed var(--table-rule); border-radius: 16px; margin-inline: calc(var(--gap) / 2); }
 /* Editing: a group is dragged by its frame, not through its cards; a card dragged over it lights it. */
-.cards[data-editing] .cards-group[data-movable]::after { content: none; }
-.cards[data-editing] .cards-group[data-movable] > .cards-group-box { cursor: grab; border-style: dashed; }
-.cards[data-editing] .cards-group > .card-size { display: none; }
+:is(.cards, .lf-widgets)[data-editing] .cards-group[data-movable]::after { content: none; }
+:is(.cards, .lf-widgets)[data-editing] .cards-group[data-movable] > .cards-group-box { cursor: grab; border-style: dashed; }
+:is(.cards, .lf-widgets)[data-editing] .cards-group > .card-size { display: none; }
 .cards-group[data-into] > .cards-group-box { border-color: var(--color-info); background: color-mix(in srgb, var(--color-info) 10%, transparent); }
 .cards-group[data-dragging] > .cards-group-box { box-shadow: var(--brief-lift-drag); }
 

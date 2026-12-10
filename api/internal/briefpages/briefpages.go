@@ -12,13 +12,19 @@
 // Contract, version 1:
 //
 //	GET /api/v1/agentrt/brief/pages  {pages: {<page>: {title, blocks, groups}}, version}; version 0 and {} before the first change
-//	PUT /api/v1/agentrt/brief/pages  {page, title, blocks, groups}: the page's whole list; reset true takes the page back
+//	PUT /api/v1/agentrt/brief/pages  {page, title, blocks, groups, off, sort}: the page's whole list; reset true takes the page back
 //
 // Groups (BRIEF-SPEC 5i, version 2 of the body; version 1 bodies have none):
 // a group is one place in blocks, named group-<n>, drawn L or XL, holding
 // widgets of its own in order. A widget is in one place only: the page's list
 // or one group.
-//	                                 (a preset to the registry's list, a user's own page away)
+//
+//	(a preset to the registry's list, a user's own page away)
+//
+// A page of one class over a scope (BRIEF-SPEC 5r, <class>-<domain> or
+// <class>-all) fills itself with the registered widgets, so it also keeps what
+// the user took off it, in off, and the order they chose in place of their
+// own, in sort; a widget in neither list is new and comes last.
 //
 // A page is a preset id (the user's list for that summary) or my-<name> (a
 // summary of the user's own). Nothing acts on a page: it is the user's
@@ -68,12 +74,19 @@ var (
 )
 
 // Page is one summary as the user set it: its title (a user's own page; a
-// preset keeps the registry's) and its widgets in order.
+// preset keeps the registry's) and its widgets in order. Off and Sort are for
+// a page that fills itself: what was taken off it, and a sort in place of the
+// user's own order ("" keeps theirs).
 type Page struct {
 	Title  string           `json:"title,omitempty"`
 	Blocks []string         `json:"blocks"`
 	Groups map[string]Group `json:"groups,omitempty"`
+	Off    []string         `json:"off,omitempty"`
+	Sort   string           `json:"sort,omitempty"`
 }
+
+// sorts are the orders a page may be kept in.
+var sorts = map[string]bool{"": true, "domain": true, "urgent": true, "goal": true}
 
 // Group is a place on a page that holds widgets of its own: its title, the
 // size it is drawn (L or XL) and its widgets in order.
@@ -85,7 +98,7 @@ type Group struct {
 
 // clone is a deep copy of p.
 func (p Page) clone() Page {
-	out := Page{Title: p.Title, Blocks: append([]string{}, p.Blocks...)}
+	out := Page{Title: p.Title, Blocks: append([]string{}, p.Blocks...), Off: append([]string(nil), p.Off...), Sort: p.Sort}
 	if len(p.Groups) > 0 {
 		out.Groups = map[string]Group{}
 		for k, g := range p.Groups {
@@ -182,6 +195,15 @@ func Check(page string, p Page, reset bool) error {
 			widgets++
 		}
 	}
+	for _, b := range p.Off {
+		if err := see(b); err != nil {
+			return err
+		}
+		widgets++
+	}
+	if !sorts[p.Sort] {
+		return fmt.Errorf("a page is sorted by domain, urgent or goal, not %q", p.Sort)
+	}
 	if widgets > MaxBlocks {
 		return fmt.Errorf("a summary holds at most %d widgets", MaxBlocks)
 	}
@@ -207,6 +229,15 @@ func mapOf(body map[string]any) Map {
 			if s, ok := b.(string); ok && blockPattern.MatchString(s) {
 				page.Blocks = append(page.Blocks, s)
 			}
+		}
+		off, _ := p["off"].([]any)
+		for _, b := range off {
+			if s, ok := b.(string); ok && blockPattern.MatchString(s) {
+				page.Off = append(page.Off, s)
+			}
+		}
+		if s, _ := p["sort"].(string); sorts[s] {
+			page.Sort = s
 		}
 		if gs, ok := p["groups"].(map[string]any); ok {
 			for gk, gv := range gs {

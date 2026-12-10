@@ -23,6 +23,10 @@ type UIBlock struct {
 	ID      string `json:"id"`
 	Product string `json:"product"`
 	Kind    string `json:"kind"`
+	// Class is the kind of question it answers (Classes); Home the domain it
+	// is counted in when that is not its line's, "" when it says none.
+	Class string  `json:"class,omitempty"`
+	Home  *string `json:"home,omitempty"`
 	// Families are the widget families it can be drawn in (S, M, L, XL; S
 	// always: the lobby and the summary strip read it). bifrost-ui
 	// docs/VISUAL-LANGUAGE.md, Widgets.
@@ -70,6 +74,24 @@ type UIPreset struct {
 	Blocks  []string `json:"blocks"`
 }
 
+// UIClass is a kind of question every block answers one of, and the words a
+// person asks it in.
+type UIClass struct {
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Asks  string   `json:"asks"`
+	Heard []string `json:"heard,omitempty"`
+}
+
+// UIDomain is a domain the pages list: the seats that work on it and the
+// preset that is its summary page.
+type UIDomain struct {
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	Seats  []string `json:"seats,omitempty"`
+	Preset string   `json:"preset,omitempty"`
+}
+
 // UIProduct is one whole page: its blocks in the order it draws them.
 type UIProduct struct {
 	ID        string   `json:"id"`
@@ -99,6 +121,8 @@ type UIBlocks struct {
 	At       time.Time           `json:"at"`
 	Error    string              `json:"error,omitempty"`
 	Layers   map[string]UILayers `json:"layers,omitempty"`
+	Classes  []UIClass           `json:"classes,omitempty"`
+	Domains  []UIDomain          `json:"domains,omitempty"`
 	Products []UIProduct         `json:"products"`
 	Presets  []UIPreset          `json:"presets,omitempty"`
 	Blocks   []UIBlock           `json:"blocks"`
@@ -122,6 +146,8 @@ func (s *Scanner) keepUIBlocks(repo string, t Tree) {
 	} else {
 		var doc struct {
 			Layers   map[string]UILayers `json:"layers"`
+			Classes  []UIClass           `json:"classes"`
+			Domains  []UIDomain          `json:"domains"`
 			Products []UIProduct         `json:"products"`
 			Presets  []UIPreset          `json:"presets"`
 			Blocks   []UIBlock           `json:"blocks"`
@@ -129,7 +155,8 @@ func (s *Scanner) keepUIBlocks(repo string, t Tree) {
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			k.Error = "does not parse: " + err.Error()
 		} else {
-			k.Layers, k.Products, k.Presets, k.Blocks = doc.Layers, doc.Products, doc.Presets, doc.Blocks
+			k.Layers, k.Classes, k.Domains = doc.Layers, doc.Classes, doc.Domains
+			k.Products, k.Presets, k.Blocks = doc.Products, doc.Presets, doc.Blocks
 		}
 	}
 	if out, err := json.Marshal(k); err == nil {

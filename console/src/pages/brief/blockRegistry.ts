@@ -97,6 +97,8 @@ export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
 /** The GET routes a line looked at and will not draw, each with why (the scan leaves them out of its gaps). */
 export const ROUTES_NO_BLOCK = REGISTRY.routes_no_block as { route: string; line: string; why: string; /** A Console page draws it whole, so a person sees it and an agent does not: it still counts as out of an agent's reach. */ page_only?: boolean }[]
 export const UI_PRESETS = ((REGISTRY as { presets?: RegisteredPreset[] }).presets ?? []) as RegisteredPreset[]
+/** The domains in the order the pages list them: an id, a name, the seats that work on it, the map's domains whose debts are its own, its page. */
+export const REGISTERED_DOMAINS = REGISTRY.domains as { id: string; name: string; seats: string[]; map?: string[]; preset?: string }[]
 export const CLASSES = REGISTRY.classes as BlockClass[]
 export const CLASS_BY_ID = Object.fromEntries(CLASSES.map(c => [c.id, c])) as Record<BandKind, BlockClass>
 /** Each block's class: the mark its card carries on every page, and the place it takes on one. */

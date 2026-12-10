@@ -19,13 +19,13 @@ export function scopeAddress({ kind, dom, wid }: Scope): string {
   return `#brief?${at}${wid ? `&w=${encodeURIComponent(wid)}` : ''}`
 }
 
-const KEYS = new Set(['lead', 'at', 'w', 'by', 'line', 'preset', 'as', 'days'])
+const KEYS = new Set(['lead', 'at', 'w', 'by', 'line', 'preset', 'as', 'days', 'proposal'])
 /** The scope an address opens, null when it opens something else: a page with its own blocks named, a Board, the text
  *  face, or every widget of a page at once (lead=all). */
 export function scopeOf(hash: string): Scope | null {
   if (!/^#brief(\?|$)/.test(hash)) return null
   const q = new URLSearchParams(hash.split('?')[1] ?? '')
-  if ([...q.keys()].some(k => !KEYS.has(k)) || q.get('as') === 'text' || q.get('lead') === 'all') return null
+  if ([...q.keys()].some(k => !KEYS.has(k)) || q.get('as') === 'text' || q.get('lead') === 'all' || (q.get('proposal') && !q.get('lead'))) return null
   const preset = q.get('preset')
   const dom = preset ? DOMAINS.find(d => d.preset === preset)?.id : DOMAINS.find(d => d.id === q.get('at'))?.id ?? null
   if (dom === undefined || (!preset && !parseBriefHash(hash).lobby)) return null
@@ -33,5 +33,7 @@ export function scopeOf(hash: string): Scope | null {
   // A page opened with no class opens on the one its domain is mostly asked about: Now on the lobby, Health on a page.
   return { kind: lead ?? (dom ? 'health' : 'now'), dom, wid: q.get('w') }
 }
+/** The proposed arrangement an address previews (proposal=<sha256 hex>). */
+export const proposalIn = (hash: string): string | null => { const p = new URLSearchParams(hash.split('?')[1] ?? '').get('proposal'); return p && /^[0-9a-f]{64}$/.test(p) ? p : null }
 /** One level out: a widget's domain, a domain's lobby; null on the lobby. */
 export const outOf = (s: Scope): Scope | null => (s.wid ? { ...s, wid: null } : s.dom ? { ...s, dom: null } : null)

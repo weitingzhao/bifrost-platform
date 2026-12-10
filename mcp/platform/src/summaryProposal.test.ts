@@ -7,6 +7,8 @@ import { PROPOSAL_FORMAT, proposalBody, proposeSummary } from './summaryProposal
 // proposal names only widgets a summary can hold, each in one place, and nothing is kept until the user keeps it.
 const registry = {
   presets: [{ id: 'sdk' }],
+  classes: [{ id: 'now' }, { id: 'health' }],
+  domains: [{ id: 'ci' }],
   blocks: [
     { id: 'sdk-alignment', product: 'brief', kind: 'block' },
     { id: 'widget-inventory', product: 'brief', kind: 'block' },
@@ -45,4 +47,14 @@ test('stores the body and answers the address the page opens it at', async () =>
   assert.equal(out.address, `#brief?preset=sdk&proposal=${hex}`)
   const failed = await proposeSummary({ page: 'sdk', theme: 't', why: 'w', layout: ['sdk-alignment'] }, async () => ({ error: 'not_scanned' }), async () => ({}))
   assert.match((failed as { error: string }).error, /registry was not read: not_scanned/)
+})
+
+test('a page of one class is named by its class and its domain, or all', async () => {
+  const body = (page: string) => proposalBody({ page, theme: 't', why: 'w', layout: ['sdk-alignment'] }, registry)
+  assert.ok(!('error' in body('health-ci')))
+  assert.match((body('health-mars') as { error: string }).error, /no domain is called mars: all, ci/)
+  assert.match((body('weather-ci') as { error: string }).error, /no preset/)
+  const at = async (page: string) => (await proposeSummary({ page, theme: 't', why: 'w', layout: ['sdk-alignment'] }, async () => registry, async () => ({ ok: true })) as { address: string }).address
+  assert.match(await at('health-ci'), /^#brief\?lead=health&at=ci&proposal=[0-9a-f]{64}$/)
+  assert.match(await at('now-all'), /^#brief\?lead=now&proposal=[0-9a-f]{64}$/)
 })

@@ -1,13 +1,12 @@
-import { type ReactNode, useMemo, useState } from 'react'
-import { UI_BLOCKS } from '../blockRegistry'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { UI_BLOCKS, type WidgetFamily } from '../blockRegistry'
 import { BlockView } from '../BriefPage'
 import { type BriefSources, buildBlocks } from '../briefModel'
 import { parseBriefHash } from '../briefSpec'
 import { briefPlan } from '../briefText'
-import { span } from '../Cast'
 import { scopeAddress } from '../scope'
 import { useBriefSources } from '../useBriefSources'
-import { type Draw, type Heard, type Vital, type Widget, nameOf, sizeOf } from './widget'
+import { type Draw, type Heard, type Vital, type Widget, nameOf, span } from './widget'
 import './widget.css'
 
 /*
@@ -24,6 +23,19 @@ const short = (t: number) => new Date(t).toLocaleDateString('en-US', { timeZone:
 /** Where a row leads: the page of the domain it belongs to. */
 const home = (w: Widget, domain: string | null): string | undefined => (domain ? scopeAddress({ kind: w.kind, dom: domain, wid: null }) : undefined)
 
+/** The room the drawing has, in pixels, so a chart is drawn at its true size and its words never shrink. */
+function useRoom() {
+  const box = useRef<HTMLDivElement>(null), [room, setRoom] = useState(900)
+  useEffect(() => {
+    const el = box.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const on = new ResizeObserver(([e]) => { const n = Math.round(e!.contentRect.width); if (n > 0) setRoom(Math.max(260, n)) })
+    on.observe(el)
+    return () => on.disconnect()
+  }, [])
+  return { box, room }
+}
+
 /* ---------- Now ---------- */
 const SHOWN = 5
 function Track({ w, d }: { w: Widget; d: Of<'track'> }) {
@@ -38,23 +50,23 @@ function Track({ w, d }: { w: Widget; d: Of<'track'> }) {
     </>
   )
 }
-function Pulse({ w, d }: { w: Widget; d: Of<'pulse'> }) {
+function Pulse({ w, d, room: W }: { w: Widget; d: Of<'pulse'>; room: number }) {
   const all = [...d.heard].sort((a, b) => b.minutes - a.minutes)
-  const W = 900, STEP = 26, x = (m: number) => W - 14 - (Math.log(Math.min(m, 1440) + 1) / Math.log(1441)) * (W - 130)
+  const STEP = 26, x = (m: number) => W - 14 - (Math.log(Math.min(m, 1440) + 1) / Math.log(1441)) * (W - (W > 600 ? 130 : 44))
   // Each name takes the first row it fits in; a row is added when none has room.
   const ends: number[] = []
   const dots = all.map((h: Heard) => {
-    const px = x(h.minutes), wide = h.name.length * 7.8 + 28
-    let k = ends.findIndex(e => px - wide > e)
+    const px = x(h.minutes), wide = h.name.length * 7.8 + 28, right = px - wide < 0
+    let k = ends.findIndex(e => px - (right ? 10 : wide) > e)
     if (k < 0) k = ends.push(-99) - 1
-    ends[k] = px + 10
-    return { h, px, y: 18 + k * STEP }
+    ends[k] = px + (right ? wide : 10)
+    return { h, px, y: 18 + k * STEP, right }
   })
   const base = 18 + Math.max(1, ends.length) * STEP
   return (
     <svg viewBox={`0 0 ${W} ${base + 22}`} width="100%" role="img" aria-label="How long since each session was heard">
-      {([[0, 'now'], [5, '5 m'], [30, '30 m'], [60, '1 h'], [360, '6 h'], [1440, '1 d']] as const).map(([m, t]) => <g key={t}><path className="wd-line" d={`M${x(m)} 4V${base}`} /><text x={x(m)} y={base + 17} textAnchor={m === 0 ? 'end' : 'middle'}>{t}</text></g>)}
-      {dots.map(({ h, px, y }) => <a key={h.id} href={home(w, h.domain)} className="wd-heard" data-state={h.state}><title>{`${h.name}: ${h.state === 'live' ? 'in a turn now' : `heard ${span(h.minutes * 60)} ago${h.state === 'stopped' ? ', letters unread' : ''}`}`}</title><circle cx={px} cy={y} r={h.state === 'live' ? 7 : 5.5} /><text x={px - 13} y={y + 4.5} textAnchor="end">{h.name}</text></a>)}
+      {([[0, 'now'], [5, '5 m'], [30, '30 m'], [60, '1 h'], [360, '6 h'], [1440, '1 d']] as const).filter(([m]) => W > 600 || m !== 30).map(([m, t]) => <g key={t}><path className="wd-line" d={`M${x(m)} 4V${base}`} /><text x={x(m)} y={base + 17} textAnchor={m === 0 ? 'end' : 'middle'}>{t}</text></g>)}
+      {dots.map(({ h, px, y, right }) => <a key={h.id} href={home(w, h.domain)} className="wd-heard" data-state={h.state}><title>{`${h.name}: ${h.state === 'live' ? 'in a turn now' : `heard ${span(h.minutes * 60)} ago${h.state === 'stopped' ? ', letters unread' : ''}`}`}</title><circle cx={px} cy={y} r={h.state === 'live' ? 7 : 5.5} /><text x={right ? px + 13 : px - 13} y={y + 4.5} textAnchor={right ? 'start' : 'end'}>{h.name}</text></a>)}
     </svg>
   )
 }
@@ -84,29 +96,30 @@ const Wants = ({ w }: { w: Widget }) => (w.rows?.length ? <ul className="wd-rows
 const Share = ({ w, d }: { w: Widget; d: Of<'share'> }) => <><div className="wd-bar"><i style={{ width: `${Math.min(1, d.good / d.of) * 100}%` }} />{d.was == null ? null : <u style={{ left: `${d.was * 100}%` }} title="where it was" />}</div><Wants w={w} /></>
 
 /* ---------- Build ---------- */
-function Schedule({ w, d }: { w: Widget; d: Of<'round'> }) {
+function Schedule({ w, d, room: W }: { w: Widget; d: Of<'round'>; room: number }) {
   const { now } = d, rs = [...d.rounds].sort((a, b) => b.lateMs - a.lateMs || (a.due ?? Infinity) - (b.due ?? Infinity))
-  const W = 900, x0 = 124, h = 46, H = rs.length * h + 34
+  // With little room a round's name and count stand over its bar, not at its ends.
+  const tight = W < 620, x0 = tight ? 2 : 124, h = tight ? 64 : 46, H = rs.length * h + 34
   const from = Math.max(now - 8 * DAY, Math.min(now - 3 * DAY, ...rs.flatMap(r => r.started ?? []))) - DAY * 0.2
   const to = Math.max(now + 3 * DAY, ...rs.flatMap(r => (r.due == null ? [] : [Math.min(r.due, now + 12 * DAY)])))
-  const x = (t: number) => x0 + ((Math.min(Math.max(t, from), to) - from) / (to - from)) * (W - x0 - 160)
+  const x = (t: number) => x0 + ((Math.min(Math.max(t, from), to) - from) / (to - from)) * (W - x0 - (tight ? 8 : 160))
   const days = Array.from({ length: Math.ceil((to - from) / DAY) + 1 }, (_, i) => new Date(now).setHours(12, 0, 0, 0) + (i - Math.ceil((now - from) / DAY)) * DAY).filter(t => t > from && t < to)
-  const every = days.length > 10 ? 2 : 1, today = days.findIndex(t => Math.abs(t - now) < DAY / 2 + 1)
+  const every = Math.max(1, Math.ceil(days.length / Math.max(2, (W - x0) / 75))), today = days.findIndex(t => Math.abs(t - now) < DAY / 2 + 1)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="The rounds under way">
       <defs><pattern id="wd-late" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" className="wd-late-a" /><rect width="3.5" height="8" className="wd-late-b" /></pattern></defs>
       {days.map((t, i) => <g key={t}><path className="wd-line" d={`M${x(t)} 24V${H}`} />{Math.abs(x(t) - x(now)) < 46 || (i - today) % every ? null : <text x={x(t)} y="14" textAnchor="middle">{short(t)}</text>}</g>)}
       {rs.map((r, i) => {
-        const y = 32 + i * h, bh = h - 20, start = r.started ?? from, end = Math.max(r.due ?? now, start + DAY / 4), full = r.delivered >= r.total, cw = Math.max(8, x(end) - x(start)) / r.total
+        const y = 32 + i * h + (tight ? 18 : 0), bh = 26, start = r.started ?? from, end = Math.max(r.due ?? now, start + DAY / 4), full = r.delivered >= r.total, cw = Math.max(8, x(end) - x(start)) / r.total
         const tail = r.lateMs ? `${span(r.lateMs / 1000)} late` : full ? 'close it' : r.due == null ? 'no date' : `to ${short(r.due)}`
         return (
           <a key={r.line} href={home(w, r.domain)} className="wd-round" data-state={full ? 'done' : r.lateMs ? 'late' : 'on'}>
             <title>{`${r.line}, ${r.name.toLowerCase()}: ${r.delivered} of ${r.total} delivered${r.started ? `, since ${short(r.started)}` : ''}${r.due ? `, due ${short(r.due)}` : ''}`}</title>
-            <rect className="wd-hit" x="0" y={y - 8} width={W} height={h} />
-            <text x="0" y={y + bh / 2 + 5} className="wd-lab">{r.label}</text>
+            <rect className="wd-hit" x="0" y={y - (tight ? 24 : 8)} width={W} height={h} />
+            <text x="0" y={tight ? y - 6 : y + bh / 2 + 5} className="wd-lab">{r.label}</text>
             {Array.from({ length: r.total }, (_, j) => <rect key={j} x={x(start) + j * cw + 0.6} y={y} width={Math.max(cw - 1.4, 1)} height={bh} rx="2" className={j < r.delivered ? 'wd-done' : 'wd-todo'} />)}
             {r.lateMs ? <rect x={x(r.due!) + 2} y={y} width={Math.max(4, x(now) - x(r.due!) - 3)} height={bh} rx="3" fill="url(#wd-late)" /> : null}
-            <text x={Math.max(x(end), x(now)) + 12} y={y + bh / 2 + 5} className="wd-count">{r.delivered} / {r.total}<tspan dx="8" className="wd-tail">{tail}</tspan></text>
+            <text {...(tight ? { x: W, y: y - 6, textAnchor: 'end' as const } : { x: Math.max(x(end), x(now)) + 12, y: y + bh / 2 + 5 })} className="wd-count">{r.delivered} / {r.total}<tspan dx="8" className="wd-tail">{tail}</tspan></text>
           </a>
         )
       })}
@@ -117,10 +130,10 @@ function Schedule({ w, d }: { w: Widget; d: Of<'round'> }) {
 const Left = ({ d }: { d: Of<'round'> }) => <>{d.rounds.filter(r => r.left.length).map(r => <section key={r.line}><h4>{r.label}, {r.name.toLowerCase()}: {r.left.length} left</h4><ul className="wd-left">{r.left.map(i => <li key={i.id}><i aria-hidden="true" /><span>{i.title}</span><small>{i.id.split('/').pop()}</small></li>)}</ul></section>)}</>
 
 /* ---------- Debt ---------- */
-function Age({ w, d }: { w: Widget; d: Of<'age'> }) {
+function Age({ w, d, room: W }: { w: Widget; d: Of<'age'>; room: number }) {
   const dated = d.debts.filter(r => r.days != null), urgent = d.debts.filter(r => r.urgent).length
   if (!dated.length) return <p className="wd-more">When each began is not known.</p>
-  const W = 900, H = 280, over = Math.max(45, ...dated.map(r => r.days!)) + 2, bw = (W - 30) / over, x = (a: number) => W - 18 - (a + 1) * bw
+  const H = 280, short = W < 620, over = Math.max(45, ...dated.map(r => r.days!)) + 2, bw = (W - 30) / over, x = (a: number) => W - 18 - (a + 1) * bw
   const tall = Math.max(...[...new Set(dated.map(q => q.days!))].map(n => dated.filter(q => q.days === n).length))
   const bh = Math.max(3, Math.min(20, (H - 30) / tall)), pile = new Map<number, number>()
   const old = dated.filter(q => q.days! > 30).length, edge = x(30), oldest = Math.max(...dated.map(q => q.days!))
@@ -131,7 +144,7 @@ function Age({ w, d }: { w: Widget; d: Of<'age'> }) {
         <rect className="wd-oldzone" x="0" y="0" width={edge} height={H} />
         {[...dated].sort((p, q) => Number(q.urgent) - Number(p.urgent)).map(r => { const k = (pile.get(r.days!) ?? 0) + 1; pile.set(r.days!, k); return <a key={r.id} href={home(w, r.domain)} tabIndex={-1}><rect className="wd-brick" data-urgent={r.urgent ? '' : undefined} x={x(r.days!) + 0.8} y={H - k * bh} width={bw - 1.6} height={bh - 1.4} rx="1.5"><title>{`${r.id}, ${r.days} days: ${r.title}`}</title></rect></a> })}
         <path className="wd-month" d={`M${edge} 0V${H}`} /><path className="wd-floor" d={`M0 ${H + 0.5}H${W}`} />
-        <text className="wd-oldt" x={edge - 10} y="18" textAnchor="end">{old} older than a month</text><text x={edge + 10} y="18">{dated.length - old} newer</text>
+        <text className="wd-oldt" x={edge - 10} y="18" textAnchor="end">{old} {short ? 'older' : 'older than a month'}</text><text x={edge + 10} y="18">{dated.length - old} newer</text>
         {ticks.map(a => <text key={a} x={a === 0 ? W - 4 : x(a) + bw / 2} y={H + 22} textAnchor={a === 0 ? 'end' : a === oldest && oldest > over - 8 ? 'start' : 'middle'}>{a === 0 ? 'today' : a === oldest ? `${a} days` : a}</text>)}
       </svg>
       <p className="wd-more">{urgent ? <><b>white</b> is the most urgent, {urgent} of them</> : 'none of them is most urgent'}{dated.length < d.debts.length ? `; ${d.debts.length - dated.length} more with no date` : ''}</p>
@@ -165,7 +178,7 @@ function Checks({ d: { prod: p } }: { d: Of<'checks'> }) {
 }
 
 /** The one drawing of each shape. */
-export const DRAWINGS: { [K in As]: (p: { w: Widget; d: Of<K> }) => ReactNode } = { track: Track, pulse: Pulse, sheet: Sheet, trend: Trend, share: Share, word: Wants, round: Schedule, age: Age, verdicts: Verdicts, checks: Checks, own: ({ d }) => d.view() }
+export const DRAWINGS: { [K in As]: (p: { w: Widget; d: Of<K>; room: number }) => ReactNode } = { track: Track, pulse: Pulse, sheet: Sheet, trend: Trend, share: Share, word: Wants, round: Schedule, age: Age, verdicts: Verdicts, checks: Checks, own: ({ d }) => d.view() }
 /** What a shape has more of, for one whose rows the widget holds already. */
 const MORE: { [K in As]?: (p: { w: Widget; d: Of<K> }) => ReactNode } = { round: Left, age: DebtList, verdicts: ({ w, d }) => <Judged w={w} rows={worstFirst(d).slice(6)} /> }
 const hasMore = (w: Widget) => (w.draw.as === 'round' ? w.draw.rounds.some(r => r.left.length) : w.draw.as === 'age' ? true : w.draw.as === 'verdicts' ? w.draw.verdicts.length > 6 : !w.split)
@@ -184,19 +197,21 @@ function Rows({ id }: { id: string }) {
 /** The widgets opened to every row: they stay so while a person walks from page to page. */
 const opened = new Set<string>()
 
-export function WidgetView({ w }: { w: Widget }) {
+/** size: how big it stands, S to XL: what shows follows from it, the drawing is the same one. */
+export function WidgetView({ w, size }: { w: Widget; size: WidgetFamily }) {
+  const { box, room } = useRoom()
   const key = `${w.id}/${w.domain}`, [open, setOpen] = useState(opened.has(key))
   const toggle = () => { if (open) opened.delete(key); else opened.add(key); setOpen(!open) }
-  const as = w.draw.as, D = DRAWINGS[as] as (p: { w: Widget; d: Draw }) => ReactNode, M = MORE[as] as ((p: { w: Widget; d: Draw }) => ReactNode) | undefined
+  const as = w.draw.as, D = DRAWINGS[as] as (p: { w: Widget; d: Draw; room: number }) => ReactNode, M = MORE[as] as ((p: { w: Widget; d: Draw }) => ReactNode) | undefined
   return (
-    <article className="wd" data-widget={w.id} data-shape={as} data-size={sizeOf(w)} {...(w.tone ? { 'data-tone': w.tone } : {})} {...(w.value === '–' ? { 'data-none': '' } : {})}>
+    <article className="wd" data-widget={w.id} data-shape={as} data-size={size} {...(w.tone ? { 'data-tone': w.tone } : {})} {...(w.value === '–' ? { 'data-none': '' } : {})}>
       <header>
         <h3><a href={scopeAddress({ kind: w.kind, dom: w.domain, wid: w.id })}>{w.name}</a></h3>
         {w.domain ? <a className="wd-dom" href={home(w, w.domain)}>{nameOf(w.domain)} ›</a> : null}
         <p className="wd-num"><strong>{w.value}</strong>{w.unit ? <small>{w.unit}</small> : null}</p>
       </header>
       <p className="wd-say" title={w.say}>{w.say.charAt(0).toUpperCase() + w.say.slice(1)}</p>
-      <div className="wd-draw"><D w={w} d={w.draw} /></div>
+      <div className="wd-draw" ref={box}><D w={w} d={w.draw} room={room} /></div>
       {hasMore(w) ? <button type="button" className="wd-open" aria-expanded={open} onClick={toggle}>{open ? 'Show less' : 'Show all'}</button> : null}
       {open ? <div className="wd-detail">{M ? <M w={w} d={w.draw} /> : <Rows id={w.id} />}</div> : null}
     </article>

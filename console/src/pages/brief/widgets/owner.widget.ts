@@ -5,6 +5,6 @@ import { ago, plural, widget } from './widget'
 export default widget({ block: 'needs-owner', make: (_d, card) => {
   if (!card) return undefined
   const runs = card.face?.kind === 'stations' ? card.face.runs : [], oldest = Math.max(0, ...runs.map(r => r.seconds ?? 0))
-  const w = cardWidget(card, 'now', null)
+  const w = cardWidget(card, 'now')
   return { ...w, name: 'Waiting on you', value: String(runs.length), unit: runs.length === 1 ? 'card' : 'cards', tone: undefined, stops: [], say: runs.length ? `${plural(runs.length, 'card')} for you to decide, the oldest ${ago(oldest)}.` : 'No card waits on you.', asks: { n: runs.length, oldest } }
 } })

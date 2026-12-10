@@ -1,0 +1,37 @@
+import { CLASS_BY_ID, type RegisteredBlock } from './blockRegistry'
+
+/*
+ * Finding a widget by its name or by the words one would ask in (BRIEF-SPEC 5r): the registry's ask and answers,
+ * Chinese or English, its class and its domain. Pure, so the same words find the same widgets wherever they are typed.
+ */
+
+/** The characters a Chinese question is put together with; they say nothing of what it asks about. */
+const COMMON = /[的了得吗呢啊吧是么怎样什多少几个我你他这那]/g
+/** What was typed, in the pieces a sentence is matched by: words of letters, and each pair of neighbouring characters of Chinese. */
+export function piecesOf(words: string): string[] {
+  const t = words.toLowerCase()
+  const pairs = (t.replace(COMMON, ' ').match(/[㐀-鿿]+/g) ?? []).flatMap(run => (run.length < 2 ? [run] : Array.from({ length: run.length - 1 }, (_, i) => run.slice(i, i + 2))))
+  return [...new Set([...(t.match(/[a-z0-9]{2,}/g) ?? []), ...pairs])]
+}
+
+/** How well a block answers what was typed, 0 when it does not: its name, then a question it is asked by, then anything
+ *  it says of itself, then most of the words. domain: its domain's name. */
+export function matchOf(b: Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answers' | 'class'>, words: string, domain = ''): number {
+  const t = words.trim().toLowerCase()
+  if (!t) return 1
+  const name = b.name.toLowerCase(), asks = b.ask.map(a => a.toLowerCase())
+  if (name.startsWith(t)) return 6
+  if (name.includes(t) || b.id.includes(t)) return 5
+  if (asks.some(a => a.includes(t) || (a.length > 3 && t.includes(a)))) return 4
+  const c = b.class ? CLASS_BY_ID[b.class] : undefined
+  const hay = [name, b.id, ...asks, b.answers, c?.name ?? '', domain].join(' ').toLowerCase()
+  if (hay.includes(t)) return 3
+  const pieces = piecesOf(t), hit = pieces.filter(p => hay.includes(p)).length
+  return pieces.length && hit / pieces.length >= 0.5 ? 1 + hit / pieces.length : 0
+}
+
+/** The blocks that answer the words, the best of them, class by class in the order given. */
+export function findIn<B extends Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answers' | 'class'>>(blocks: readonly B[], words: string, kinds: readonly string[], domainOf: (b: B) => string = () => '', most = 24): B[] {
+  const found = blocks.map((b, i) => ({ b, i, m: matchOf(b, words, domainOf(b)) })).filter(x => x.m > 0).sort((x, y) => y.m - x.m || x.i - y.i).slice(0, most)
+  return found.sort((x, y) => kinds.indexOf(x.b.class ?? '') - kinds.indexOf(y.b.class ?? '') || y.m - x.m || x.i - y.i).map(x => x.b)
+}

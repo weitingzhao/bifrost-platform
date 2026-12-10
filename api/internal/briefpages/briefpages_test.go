@@ -4,6 +4,7 @@ package briefpages
 // summaries of their own from the registered widgets; a preset's list is its default and reset takes a change back.
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -112,5 +113,39 @@ func TestCheckTakesGroupsThatArePlacedOnceAndHoldWidgetsOnce(t *testing.T) {
 		"groups": map[string]any{"group-1": map[string]any{"title": "Use", "size": "L", "blocks": []any{"services-hooks", "services-skills"}}}}}})
 	if !reflect.DeepEqual(got, m) {
 		t.Fatalf("a group did not come back as kept: %v != %v", got, m)
+	}
+}
+
+// A page that fills itself (BRIEF-SPEC 5r) keeps what was taken off it and the
+// sort chosen for it, so a widget it has never seen is told from one taken off.
+func TestAPageKeepsWhatWasTakenOffAndItsSort(t *testing.T) {
+	p := Page{Blocks: []string{"ci-issues"}, Off: []string{"stg-smoke"}, Sort: "urgent"}
+	if err := Check("health-ci", p, false); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Apply(Map{}, "health-ci", p, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(raw, &body); err != nil {
+		t.Fatal(err)
+	}
+	back := mapOf(map[string]any{"pages": body})["health-ci"]
+	if len(back.Off) != 1 || back.Off[0] != "stg-smoke" || back.Sort != "urgent" {
+		t.Fatalf("read back %+v", back)
+	}
+	for why, bad := range map[string]Page{
+		"on the page and off it": {Blocks: []string{"a"}, Off: []string{"a"}},
+		"a sort there is not":    {Blocks: []string{"a"}, Sort: "random"},
+		"off is no block id":     {Blocks: []string{"a"}, Off: []string{"NO"}},
+	} {
+		if Check("health-ci", bad, false) == nil {
+			t.Errorf("%s was taken", why)
+		}
 	}
 }

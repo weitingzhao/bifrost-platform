@@ -45,30 +45,29 @@ describe('every brief head names its seat and agent', () => {
     expect(headWhere(spec).line, address).not.toBeNull()
     render(<QueryClientProvider client={new QueryClient()}><Head spec={spec} /></QueryClientProvider>)
     const seat = await screen.findByTestId('brief-seat')
-    expect(within(seat).getByText(AGENT)).toBeTruthy()
     await waitFor(() => expect(within(seat).getByTestId('brief-agent').textContent).toContain('Opus 5.5'))
     expect(screen.getByTestId('account')).toBeTruthy()
   })
 
-  it('names the CI page a page, one section a widget, and the CI line for both', () => {
+  it('names the CI page a page, one section a widget, and the line that keeps them', () => {
     const whole = headWhere(parseBriefHash(addresses.at(-2)![1]))
     const one = headWhere(parseBriefHash(addresses.at(-1)![1]))
     expect(whole).toEqual({ kind: { level: 'page', name: 'CI/CD' }, line: CI_LINE })
     expect(one).toEqual({ kind: { level: 'widget', name: 'Where it fails' }, line: CI_LINE })
-    expect(headWhere(parseBriefHash('#brief?b=ci-runs')).line).toBeNull()
+    expect(headWhere(parseBriefHash('#brief?b=ci-runs')).line).toBe(LINE)
   })
 
-  // 2026-12-07, CI line m_01M98KXGZ2: the summary's icon and the lobby's both read as four boxes at 16 px.
-  it('draws each level with its own icon, the way back to the lobby with the lobby\'s', () => {
-    const icons = (['lobby', 'summary', 'widget', 'page'] as const).map(level => {
+  // 2026-12-09, STANDARD 1 (m_01M9ER1SX6): the bar stands at one place with the same tools on every page, whatever it shows.
+  it('draws the same bar for the lobby, a summary and a widget', () => {
+    const bars = (['lobby', 'summary', 'widget'] as const).map(level => {
       const { container, unmount } = render(<BriefHead title="t" of={{ kind: { level, name: level }, seat: null, card: undefined, agent: undefined, account: null }} />)
-      const svgs = [...container.querySelectorAll('svg')].map(x => x.getAttribute('class') ?? '')
+      const tools = [...container.querySelectorAll('.tb-right > *')].map(x => x.getAttribute('data-testid') ?? x.className)
+      const home = container.querySelector('.tb-home')?.textContent
       unmount()
-      return svgs
+      return `${home}: ${tools.join(' ')}`
     })
-    const chip = icons.map(xs => xs.at(-1))
-    expect(new Set(chip).size).toBe(4)
-    expect(icons[1]![0]).toBe(icons[0]!.at(-1))
+    expect(new Set(bars).size, bars.join(' / ')).toBe(1)
+    expect(bars[0]).toContain('Summaries')
   })
 })
 

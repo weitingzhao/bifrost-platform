@@ -58,13 +58,15 @@ func (h Handlers) Put(w http.ResponseWriter, r *http.Request) {
 		Title  string           `json:"title"`
 		Blocks []string         `json:"blocks"`
 		Groups map[string]Group `json:"groups"`
+		Off    []string         `json:"off"`
+		Sort   string           `json:"sort"`
 		Reset  bool             `json:"reset"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&b); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {page, title, blocks, groups} or {page, reset: true}"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {page, title, blocks, groups, off, sort} or {page, reset: true}"})
 		return
 	}
-	page := Page{Title: b.Title, Blocks: b.Blocks, Groups: b.Groups}
+	page := Page{Title: b.Title, Blocks: b.Blocks, Groups: b.Groups, Off: b.Off, Sort: b.Sort}
 	if err := Check(b.Page, page, b.Reset); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
