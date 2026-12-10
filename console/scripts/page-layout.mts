@@ -1,14 +1,24 @@
 /*
  * The summary pages drawn in a real browser, at every width a window is given: nothing in the bar, a tab or a card's
  * head lies on another thing, no name is cut, nothing runs out of the window, and Trust moves nothing.
- *   npx tsx scripts/page-layout.mts http://127.0.0.1:5180
+ *   npx tsx scripts/page-layout.mts http://127.0.0.1:5180      a Console that is running
+ *   npx tsx scripts/page-layout.mts ../../bifrost-engine       the built one with its saved readings, through this engine
+ * It exits 0 when nothing is wrong, 1 when something is, and 2 when it could not look (no browser, no page, too long).
  */
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { savedConsole } from './saved-console.mts'
 
-const base = process.argv[2] ?? 'http://127.0.0.1:5180', CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+let chrome: ChildProcess | undefined, saved: Awaited<ReturnType<typeof savedConsole>> | null = null
+const failed = (why: unknown): never => { console.error('not looked at:', why); chrome?.kill('SIGKILL'); saved?.end(); process.exit(2) }
+process.on('uncaughtException', failed); process.on('unhandledRejection', failed)
+setTimeout(() => failed('it took more than ten minutes'), 600_000).unref()
+
+const to = process.argv[2] ?? 'http://127.0.0.1:5180'
+if (!to.startsWith('http')) saved = await savedConsole(to, 9100 + Math.floor(Math.random() * 100) * 2)
+const base = saved?.base ?? to, CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const WIDTHS = [390, 601, 640, 700, 768, 820, 900, 933, 1000, 1050, 1100, 1150, 1200, 1280, 1440]
 const PAGES = ['brief?lead=now', 'brief?lead=health', 'brief?lead=build', 'brief?lead=debt', 'brief?lead=history', 'brief?lead=all', 'brief?preset=ci&lead=now', 'brief?preset=compute&lead=health', 'brief?preset=sdk&lead=all', 'brief?lead=health&w=market-data-freshness']
 
@@ -52,7 +62,7 @@ function wrong(): string[] {
 const boxes = () => [...document.querySelectorAll('main *, .tb *')].filter(e => !e.closest('.tr, .tr-pop') && !e.matches('.tb-right')).map(e => { const r = e.getBoundingClientRect(); return `${e.tagName}.${e.getAttribute('class') ?? ''} ${[r.left, r.top + scrollY, r.width, r.height].map(n => Math.round(n * 2) / 2).join(' ')}` })
 
 const port = 9400 + Math.floor(Math.random() * 400), home = mkdtempSync(join(tmpdir(), 'page-layout-'))
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${home}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })
+chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${home}`, '--no-first-run', ...(process.env.CHROME_FLAGS?.split(' ') ?? []), 'about:blank'], { stdio: 'ignore' })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let target: { webSocketDebuggerUrl: string } | undefined
 for (let i = 0; i < 60 && !target; i++) { await sleep(250); target = await fetch(`http://127.0.0.1:${port}/json`).then(r => r.json()).then((xs: { type: string; webSocketDebuggerUrl: string }[]) => xs.find(x => x.type === 'page')).catch(() => undefined) }
@@ -60,26 +70,27 @@ if (!target) throw new Error('Chrome did not start')
 const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise(r => { ws.onopen = r })
 let id = 0; const waiting = new Map<number, (v: { result?: { value?: unknown } }) => void>()
 ws.onmessage = e => { const m = JSON.parse(String(e.data)); waiting.get(m.id)?.(m.result ?? {}) }
-const send = (method: string, params = {}) => new Promise<{ result?: { value?: unknown } }>(r => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })) })
+const send = (method: string, params = {}) => new Promise<{ result?: { value?: unknown } }>((r, no) => { const late = setTimeout(() => no(new Error(`${method}: no answer in 30 s`)), 30_000); waiting.set(++id, v => { clearTimeout(late); r(v) }); ws.send(JSON.stringify({ id, method, params })) })
 // esbuild names the functions inside one with a helper the page does not have.
 const ask = async <T,>(f: () => T): Promise<T> => JSON.parse(String((await send('Runtime.evaluate', { expression: `JSON.stringify((()=>{const __name=f=>f;return (${f})()})())`, returnByValue: true })).result?.value)) as T
 const open = async (hash: string, ms: number) => { await send('Runtime.evaluate', { expression: `location.hash=${JSON.stringify(hash)}` }); await sleep(ms) }
 const size = (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 600 })
 
 const found: string[] = []
+if (saved) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const D = Date, off = D.now() - ${saved.takenAt}; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() - off) } static now() { return D.now() - off } } }` })
 await send('Page.navigate', { url: `${base}/#brief` }); await size(1440); await sleep(6000)
 for (const p of PAGES) await open(p, 1500)
-if (!await ask(() => document.querySelectorAll('.wd').length)) found.push(`no widget is drawn at ${base}`)
-for (const w of WIDTHS) { await size(w); for (const p of PAGES) { await open(p, 1500); for (const x of await ask(wrong)) found.push(`${w} #${p}  ${x}`) } }
+if (!await ask(() => document.querySelectorAll('.wd').length)) failed(`no widget is drawn at ${base}`)
+for (const w of WIDTHS) { await size(w); for (const p of PAGES) { await open(p, saved ? 400 : 1500); for (const x of await ask(wrong)) found.push(`${w} #${p}  ${x}`) } }
 for (const w of [390, 1440]) {
   await size(w)
   for (const p of PAGES) {
-    await open(p, 2500); const a = await ask(boxes)
+    await open(p, saved ? 900 : 2500); const a = await ask(boxes)
     await send('Runtime.evaluate', { expression: `document.head.insertAdjacentHTML('beforeend','<style id=no-trust>.tr{display:none!important}</style>')` }); await sleep(300)
     const b = await ask(boxes); await send('Runtime.evaluate', { expression: `document.getElementById('no-trust').remove()` })
     const i = a.findIndex((x, n) => x !== b[n]); if (i >= 0) found.push(`${w} #${p}  Trust moves ${a[i]} (to ${b[i]})`)
   }
 }
-ws.close(); chrome.kill('SIGTERM'); await sleep(500); rmSync(home, { recursive: true, force: true, maxRetries: 3 })
+ws.close(); chrome.kill('SIGTERM'); saved?.end(); await sleep(500); rmSync(home, { recursive: true, force: true, maxRetries: 3 })
 console.log(found.length ? found.join('\n') : `${PAGES.length} pages at ${WIDTHS.length} widths: nothing lies on another, is cut or moves`)
 process.exit(found.length ? 1 : 0)
