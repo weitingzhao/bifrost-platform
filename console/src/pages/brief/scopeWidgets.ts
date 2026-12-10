@@ -30,6 +30,9 @@ export const domainLine = (dom: string): string | null => {
 
 const MODULES: ReadonlyMap<string, WidgetModule> = new Map(Object.values(import.meta.glob<{ default: WidgetModule }>('./widgets/*.widget.ts', { eager: true })).map(m => [m.default.block, m.default]))
 
+/** The blocks whose cards a domain's widgets are drawn from. */
+export const cardIdsOf = (dom: string | null): string[] => [...new Set(WIDGET_BLOCKS.filter(b => homeOf(b) === dom).flatMap(b => [b.id, ...(MODULES.get(b.id)?.with ?? [])]))]
+
 /** A class's widgets: whole, as the lobby shows them, and by domain. reading: the homes of the blocks that have not answered; why: the first that
  *  could not be read. */
 export type Kept = { whole: Widget[]; parts: Widget[]; reading: (string | null)[]; why: string | null; refused: { name: string; why: string }[]; spare: Widget[] }

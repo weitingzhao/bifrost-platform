@@ -13,7 +13,7 @@ import type { CardSummary } from './cards/cardTypes'
 import { ledgerOf, ledgerPath, type LedgerLine } from './lineBlocks'
 import { type LineDebt, DEBT_ALL_PATH, lineDebtOf } from './lineDebt'
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from './linesBlocks'
-import { WIDGET_BLOCKS, domainLine, homeOf } from './scopeWidgets'
+import { cardIdsOf, domainLine } from './scopeWidgets'
 import { DOMAINS, domainOfSeat, peopleOf } from './scopeDomains'
 import type { NodeRow, ScopeData } from './widgets/widget'
 import { readOf, useBriefSources } from './useBriefSources'
@@ -28,7 +28,7 @@ type Cards = { cards: CardSummary[]; why: string | null }
 const cardRead = (dom: string | null, ids: readonly string[], line: string | null) => ({ dom, ids: [...ids], address: `#brief?b=${ids.map(b => `${b}@s`).join(',')}${line ? `&line=${line}` : ''}` })
 /** Every widget's block, read with the others of its home domain for that domain's line. */
 const CARD_READS: readonly { dom: string | null; ids: string[]; address: string }[] = [null, ...DOMAINS.map(d => d.id)].flatMap(dom => {
-  const ids = WIDGET_BLOCKS.filter(b => homeOf(b) === dom).map(b => b.id)
+  const ids = cardIdsOf(dom)
   return ids.length ? [cardRead(dom, ids, dom ? domainLine(dom) : null)] : []
 })
 
