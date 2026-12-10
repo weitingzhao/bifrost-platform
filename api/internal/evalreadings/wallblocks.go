@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
 	"sort"
 	"strings"
@@ -144,9 +145,10 @@ func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 }
 
 // trailersOf reads the trailers of each commit, at most cap(commitReadSlots) at a time in the process; a
-// commit whose message cannot be read names no session and no Work. unread
-// counts the commits whose message was not read before the budget ran out
-// (they name none in this readout).
+// commit that is not there names no session and no Work. unread counts the
+// commits whose message was not read before the budget ran out or whose read
+// failed: they name none here, so what is split by them is not yet the
+// window's value (partial).
 func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) (out map[[2]string]commitTrailers, unread int) {
 	none := commitTrailers{Session: seatUnknown}
 	out = make(map[[2]string]commitTrailers, len(commits))
@@ -165,7 +167,7 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 		return out, 0
 	}
 	var mu sync.Mutex
-	pending := map[[2]string]bool{}
+	pending, failed := map[[2]string]bool{}, map[[2]string]bool{}
 	for _, c := range todo {
 		pending[c] = true
 	}
@@ -199,9 +201,10 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 							return
 						}
 						if _, still := sessionReading.Load(key); !still {
-							// The other read ended without a message, as a failed read of our own would.
+							// The other read ended without an answer: it failed.
 							mu.Lock()
 							delete(pending, c)
+							failed[c] = true
 							mu.Unlock()
 							return
 						}
@@ -221,13 +224,17 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 				defer func() { <-slots }()
 				defer sessionReading.Delete(key)
 				msg, ok, err := read(bg, c[0], c[1])
-				if err != nil || !ok {
+				if err != nil {
 					mu.Lock()
 					delete(pending, c)
+					failed[c] = true
 					mu.Unlock()
 					return
 				}
-				t := parseTrailers(msg)
+				t := none
+				if ok {
+					t = parseTrailers(msg)
+				}
 				sessions.Store(key, t)
 				mu.Lock()
 				delete(pending, c)
@@ -249,6 +256,7 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 	mu.Lock()
 	defer mu.Unlock()
 	closed = true
+	maps.Copy(pending, failed)
 	for c := range pending {
 		if _, ok := sessions.Load(c[0] + "@" + c[1]); !ok {
 			unread++
@@ -417,7 +425,7 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 		out = append(out, finish(Reading{Name: "wall_blocks", Labels: labels, Value: count(counts[k]), Unit: "count",
 			Samples: counts[k], Window: w, Definition: d, Note: unreadNote}, false))
 	}
-	return out
+	return partial(out, unread)
 }
 
 // wallBlock is one time a wall stopped a commit (wallBlockReadings); wall
@@ -522,7 +530,7 @@ func unreadSessions(n int) string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("the sessions of %d commits were not read in time and are counted as unknown; they are being read for the next readout", n)
+	return fmt.Sprintf("the sessions of %d commits are still being read: no value until all are read, so a window reads the same whenever it is asked", n)
 }
 
 // lineWallKinds are the wall_blocks kinds that stop a line's change on its way
@@ -547,7 +555,14 @@ func (s ledgerSource) lineWallBlockReadings(walls []Reading, w Window) []Reading
 	walls4 := map[string]map[string]int{}
 	total, notes := 0, ""
 	for _, r := range walls {
-		if r.Name != "wall_blocks" || !lineWallKinds[r.Labels["kind"]] || r.Value == nil {
+		if r.Name != "wall_blocks" || !lineWallKinds[r.Labels["kind"]] {
+			continue
+		}
+		if r.Status == StatusTooFew {
+			// Some commits are still being read (wallBlockReadings): their seats are not known.
+			return []Reading{{Name: name, Unit: "count", Status: StatusTooFew, Provenance: "system", Window: w, Definition: d, Note: r.Note}}
+		}
+		if r.Value == nil {
 			continue
 		}
 		n := int(*r.Value)

@@ -51,7 +51,7 @@ func (s ledgerSource) fixReadings(ctx context.Context, runs []eventlog.Row, w Wi
 	if len(by) == 0 {
 		r := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: note + "; none names a fixed commit"}, false)
 		measuredZero(&r)
-		return []Reading{r}
+		return partial([]Reading{r}, unread)
 	}
 	note += "; fixed Change-Ids: " + strings.Join(sortedUnique(named), ", ")
 	out := make([]Reading, 0, len(by))
@@ -59,7 +59,7 @@ func (s ledgerSource) fixReadings(ctx context.Context, runs []eventlog.Row, w Wi
 		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": dom}, Value: count(by[dom]), Unit: "count",
 			Samples: by[dom], Window: w, Definition: d, Note: note}, false))
 	}
-	return out
+	return partial(out, unread)
 }
 
 // landedCommits are the (repo, commit) pairs the landing pipeline landed in

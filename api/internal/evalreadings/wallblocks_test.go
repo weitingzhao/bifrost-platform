@@ -3,6 +3,8 @@ package evalreadings
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -396,5 +398,57 @@ func TestLineWallBlocks(t *testing.T) {
 	}
 	if r := got["batch"]; *r.Value != 5 {
 		t.Fatalf("batch: %+v", r.Labels)
+	}
+}
+
+// Origin: 2026-12-09, 11-station read line_unknown_share of the closed day 12-08 on PROD as 0.093, 0.58 after a
+// release and 0.107: a commit not read yet, or whose read failed, counted as unknown. Neither gives a value now.
+func TestUnreadCommitsGiveNoValue(t *testing.T) {
+	ownSlots(t, 1)
+	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
+	day := ClosedWindow(time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC), 1)
+	var runs []eventlog.Row
+	for i := range 20 {
+		sha := fmt.Sprintf("c%d", i)
+		runs = append(runs, row("pipeline_seen", day.From.Add(time.Hour), map[string]any{"pipeline": landPipeline, "repo": "r", "revision": sha,
+			"uid": sha, "completed_at": ts(day.From.Add(time.Hour)), "outcome": "refused", "refusal": "x", "refusal_id": "ci-red"}))
+	}
+	fails := true
+	read := func(_ context.Context, _, sha string) (string, bool, error) {
+		if sha == "c1" {
+			return "", false, nil // not there: an answer
+		}
+		if fails && sha == "c2" {
+			return "", false, errHistoryFilling
+		}
+		return "x\n\nClaude-Session: local_a\n", true, nil
+	}
+	src := ledgerSource{read: read, domainOf: func(string) string { return "plan" }}
+	all := func() []Reading {
+		walls := wallBlockReadings(context.Background(), runs, nil, nil, read, day)
+		out := append(walls, src.lineWallBlockReadings(walls, day)...)
+		return lineUnknownShares(append(out, src.lineCIReadings(context.Background(), runs, day)...), day)
+	}
+	names := map[string]bool{}
+	for _, r := range all() {
+		if r.Labels["reading"] != "" && r.Labels["reading"] != "line_ci_success_ratio" {
+			continue
+		}
+		names[r.Name] = true
+		if r.Status != StatusTooFew || r.Value != nil || !strings.Contains(r.Note, "1 commits are still being read") {
+			t.Errorf("%s %v: %s %v %q", r.Name, r.Labels, r.Status, r.Value, r.Note)
+		}
+	}
+	if len(names) != 4 {
+		t.Fatalf("readings: %v", names)
+	}
+	fails = false
+	for _, r := range all() {
+		if r.Labels["reading"] == "line_ci_success_ratio" && (r.Value == nil || r.Status != StatusOK) {
+			t.Fatalf("all read: %+v", r)
+		}
+		if r.Name == "wall_blocks" && r.Value == nil {
+			t.Fatalf("all read: %+v", r)
+		}
 	}
 }

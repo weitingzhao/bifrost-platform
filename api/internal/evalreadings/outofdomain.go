@@ -419,7 +419,7 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 	return partial(out, unread)
 }
 
-// partial: while some commits' paths are unread, the counts that need them
+// partial: while some commits' paths or messages are unread, the readings that need them
 // are a part of the window, not its value; they read too_few until all are
 // read. The unknown commits need no paths and keep their value.
 func partial(rs []Reading, unread int) []Reading {

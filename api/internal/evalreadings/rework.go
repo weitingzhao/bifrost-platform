@@ -240,7 +240,7 @@ func (s ledgerSource) reworkReadings(ctx context.Context, runs, deploys []eventl
 		note += "; " + u
 	}
 	if filesUnread > 0 {
-		note += fmt.Sprintf("; the changed paths of %d commits were not read in time and count as touching nothing; they are being read for the next readout", filesUnread)
+		note += fmt.Sprintf("; the changed paths of %d commits are still being read: no value until all are read", filesUnread)
 	}
 	if truncated > 0 {
 		note += fmt.Sprintf("; %d path lists may be cut short", truncated)
@@ -256,7 +256,7 @@ func (s ledgerSource) reworkReadings(ctx context.Context, runs, deploys []eventl
 		r := finish(Reading{Name: name, Labels: map[string]string{"upper_bound": "0", "landed": fmt.Sprint(inWindow)}, Unit: "count", Window: w, Definition: d,
 			Note: note + "; no landed commit came within 24h of its key's first PROD"}, false)
 		measuredZero(&r)
-		return []Reading{r}
+		return partial([]Reading{r}, unread+filesUnread)
 	}
 	out := make([]Reading, 0, len(doms))
 	for _, dom := range sortedKeys(doms) {
@@ -265,5 +265,5 @@ func (s ledgerSource) reworkReadings(ctx context.Context, runs, deploys []eventl
 		measuredZero(&r)
 		out = append(out, r)
 	}
-	return out
+	return partial(out, unread+filesUnread)
 }

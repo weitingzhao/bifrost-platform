@@ -313,5 +313,5 @@ func (s ledgerSource) laneReadings(ctx context.Context, runs []eventlog.Row, w W
 	if ages == 0 {
 		out = append(out, finish(Reading{Name: "lane_last_commit_age_days", Unit: "days", Window: w, Definition: aDef, Note: joinNotes("no landed commit in the look-back names a Work id", unreadNote)}, false))
 	}
-	return out
+	return partial(out, unread)
 }

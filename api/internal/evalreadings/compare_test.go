@@ -116,3 +116,17 @@ func TestCompareNamesWhatStopped(t *testing.T) {
 		t.Error("the earlier window's own row changed")
 	}
 }
+
+// Origin: 2026-12-09, as TestUnreadCommitsGiveNoValue: wall_blocks rows with no value yet stand under seat unknown
+// while a refusal row has one; the seats the window before names have not stopped.
+func TestCompareStopsNoRowOfACountStillRead(t *testing.T) {
+	one := 1.0
+	r := func(seat, status string, v *float64) Reading {
+		return Reading{Name: "wall_blocks", Labels: map[string]string{"seat": seat}, Unit: "count", Status: status, Value: v}
+	}
+	for _, c := range Compare([]Reading{r("unknown", StatusTooFew, nil), r("actor", StatusOK, &one)}, []Reading{r("seat-a", StatusOK, &one), r("actor", StatusOK, &one)}) {
+		if c.Labels["seat"] == "seat-a" {
+			t.Fatalf("stopped: %+v", c)
+		}
+	}
+}

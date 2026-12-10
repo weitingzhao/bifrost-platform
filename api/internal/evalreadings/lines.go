@@ -162,6 +162,9 @@ func (s ledgerSource) lineCIReadings(ctx context.Context, runs []eventlog.Row, w
 		return []Reading{finish(Reading{Name: name, Unit: "ratio", Window: w, Definition: d, Note: "no landing run completed in the window"}, false)}
 	}
 	sess, unread := sessionsOf(ctx, s.read, commits)
+	if unread > 0 {
+		return partial([]Reading{finish(Reading{Name: name, Unit: "ratio", Samples: len(list), Window: w, Definition: d, Note: unreadSessions(unread)}, false)}, unread)
+	}
 	type tally struct{ runs, landed int }
 	by := map[string]*tally{}
 	for _, x := range list {
@@ -180,7 +183,7 @@ func (s ledgerSource) lineCIReadings(ctx context.Context, runs []eventlog.Row, w
 	for _, dom := range sortedKeys(by) {
 		t := by[dom]
 		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": dom},
-			Value: ratio(t.landed, t.runs), Unit: "ratio", Samples: t.runs, MinSamples: RatioMinSamples, Window: w, Definition: d, Note: joinNotes(fmt.Sprintf("landed %d of %d", t.landed, t.runs), unreadSessions(unread))}, false))
+			Value: ratio(t.landed, t.runs), Unit: "ratio", Samples: t.runs, MinSamples: RatioMinSamples, Window: w, Definition: d, Note: fmt.Sprintf("landed %d of %d", t.landed, t.runs)}, false))
 	}
 	return out
 }
@@ -316,8 +319,12 @@ func lineUnknownShares(list []Reading, w Window) []Reading {
 	names := []string{"line_ci_success_ratio", "line_owner_asks", "line_owner_wait_p50_seconds"}
 	type tally struct{ unknown, total int }
 	by := map[string]*tally{}
+	split := map[string]string{} // the note of a reading not split yet (its commits are still being read)
 	for _, r := range list {
 		if _, ok := r.Labels["domain"]; !ok {
+			if r.Status == StatusTooFew {
+				split[r.Name] = r.Note
+			}
 			continue
 		}
 		t := by[r.Name]
@@ -333,6 +340,10 @@ func lineUnknownShares(list []Reading, w Window) []Reading {
 	d := lineDef("the line_* readings of this readout", fmt.Sprintf("samples in domain unknown / all samples, by reading; above %.0f%% the reading's split by domain is unreliable", lineUnreliableShare*100))
 	for _, name := range names {
 		t := by[name]
+		if note, ok := split[name]; ok {
+			list = append(list, Reading{Name: "line_unknown_share", Labels: map[string]string{"reading": name}, Unit: "ratio", Status: StatusTooFew, Provenance: "system", Window: w, Definition: d, Note: note})
+			continue
+		}
 		if t == nil || t.total == 0 {
 			list = append(list, finish(Reading{Name: "line_unknown_share", Labels: map[string]string{"reading": name}, Unit: "ratio", Window: w, Definition: d, Note: "no samples"}, false))
 			continue

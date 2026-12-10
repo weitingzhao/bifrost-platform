@@ -104,7 +104,9 @@ func Compare(cur, prev []Reading) []Compared {
 func stopped(cur []Compared, prev []Reading, key func(Reading) string) []Compared {
 	have := map[string]bool{}
 	measured := map[string]Reading{}
+	partly := map[string]bool{} // a count still missing part of its records: its rows are not all there
 	for _, c := range cur {
+		partly[c.Name] = partly[c.Name] || c.Unit == "count" && c.Status == StatusTooFew
 		have[key(c.Reading)] = true
 		if c.Status == StatusOK {
 			measured[c.Name] = c.Reading
@@ -113,7 +115,7 @@ func stopped(cur []Compared, prev []Reading, key func(Reading) string) []Compare
 	var out []Compared
 	for _, p := range prev {
 		now, ok := measured[p.Name]
-		if !ok || p.Unit != "count" || p.Value == nil || *p.Value == 0 || len(p.Labels) == 0 ||
+		if !ok || partly[p.Name] || p.Unit != "count" || p.Value == nil || *p.Value == 0 || len(p.Labels) == 0 ||
 			have[key(p)] || now.Definition.Version != p.Definition.Version || breakdown(p.Labels) {
 			continue
 		}
