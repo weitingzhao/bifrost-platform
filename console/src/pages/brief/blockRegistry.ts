@@ -52,12 +52,14 @@ export type RegisteredBlock = {
   /** Its summary form (the card): what its one number, sentence, state and exceptions are, and the reads they come
    *  from; size is the card it asks for with nothing to watch. Absent: the block has no summary form yet. */
   summary?: BlockSummary
+  /** How many minutes old its reading may be and still be called read lately; left out, the frame's own (trust.ts). */
+  fresh_min?: number
 }
 
 export type WidgetFamily = 'S' | 'M' | 'L' | 'XL'
 export const WIDGET_FAMILIES: readonly WidgetFamily[] = ['S', 'M', 'L', 'XL']
 
-export type BlockSummary = { main: string; say: string; state: string; exceptions: string; reads: string[]; chart: string; size: 'hero' | 'list' | 'm' | 's'; /** What the block is to reach, in one sentence a person can judge (BRIEF-SPEC 5q); its card's gauge says how far it is. Absent: the block only shows, and its summary names it as having no goal. */ goal?: string; /** The block whose count this one's is already part of (another cut of the same places): the summary names it and does not count it twice. */ counted_in?: string; }
+export type BlockSummary = { main: string; say: string; state: string; exceptions: string; reads: string[]; chart: string; size: 'hero' | 'list' | 'm' | 's'; /** What the block is to reach, in one sentence a person can judge (BRIEF-SPEC 5q); its card's gauge says how far it is. Absent: the block only shows, and its summary names it as having no goal. */ goal?: string; /** Who agreed that it is what the block is for, and where: a seat and its letter. */ goal_by?: string; /** The block whose count this one's is already part of (another cut of the same places): the summary names it and does not count it twice. */ counted_in?: string; }
 
 /** Each block's goal in words, where it has one (BRIEF-SPEC 5q). */
 export const BLOCK_GOAL: ReadonlyMap<string, string> = new Map((REGISTRY.blocks as { id: string; summary?: { goal?: string } }[]).flatMap(b => (b.summary?.goal ? [[b.id, b.summary.goal] as const] : [])))

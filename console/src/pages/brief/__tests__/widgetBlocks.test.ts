@@ -31,8 +31,9 @@ describe('widget-inventory', () => {
 
   it('counts registered and outside on the card, and lists lines then folders', () => {
     const b = widgetBlock('widget-inventory', undefined, 0, BLOCKS, OUTSIDE)
-    expect(b.card?.main).toMatchObject({ value: '9', unit: 'widgets', aside: '3 registered · 6 outside' })
-    expect(b.card?.state).toBe('watch')
+    // Not every widget drawn is counted yet, so no share of them is said.
+    expect(b.card?.main).toMatchObject({ value: '–' })
+    expect([b.card?.state, b.card?.gauge]).toEqual(['unmeasured', undefined])
     expect(b.card?.exceptions.map(e => e.text)).toEqual(['components/cluster', 'pages/shell'])
     expect(b.rows.map(r => r[0].text)).toEqual(['Registered, by line', 'l1', 'l2', 'Outside the registry, by folder (OpsSection)', 'components/cluster', 'pages/shell',
       'Outside any registry: the Trade frontend (SectionPanel)', 'bifrost-trade-frontend'])
@@ -40,7 +41,7 @@ describe('widget-inventory', () => {
     expect(b.figures?.find(f => f.label === 'have every part')?.value).toBe('2/3')
     // Spec 1a: have or lack over every widget drawn, the 6 outside counting as lacking.
     expect(b.figures?.find(f => f.label === 'of every widget drawn')?.value).toBe('2/9')
-    expect(b.card?.say).toMatch(/^2 of 9 widgets drawn keep the standard/)
+    expect(b.card?.say).toMatch(/^the Trade frontend's widgets are not counted yet/)
     expect(b.figures?.find(f => f.label === 'asks from the Owner\'s words')?.value).toBe('1/2')
     expect(b.notes?.some(n => n.startsWith('standard: bifrost-ui docs/VISUAL-LANGUAGE.md'))).toBe(true)
   })

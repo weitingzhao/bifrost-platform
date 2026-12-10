@@ -2123,6 +2123,7 @@
       },
       "summary": {
         "goal": "No action that ran failed",
+        "goal_by": "11-station m_01M9F1VCEVG6XTD3S29C3E1SSH",
         "main": "action records in the window",
         "say": "done, failed, refused",
         "state": "watch when an action failed; 0 when none was recorded",
@@ -3238,6 +3239,7 @@
       ],
       "summary": {
         "goal": "Every use between domains keeps to its contract",
+        "goal_by": "0-foundation-decouple m_01M9F1V6V63DFSYC75R42795WR",
         "main": "pairs broken",
         "say": "whether every use is registered and goes down",
         "state": "watch with a broken pair",
@@ -4821,6 +4823,7 @@
       ],
       "summary": {
         "goal": "Every CI pipeline with a target meets it",
+        "goal_by": "8-5-ci-brief LANE-CIBRIEF-GOAL",
         "main": "CI pipelines with a target that meet it",
         "say": "the one added most",
         "state": "watch with any",
@@ -5054,6 +5057,7 @@
       ],
       "summary": {
         "goal": "Every topic somebody must act on is heard",
+        "goal_by": "8-2-comm-desk m_01M9F1W6AA94P0KD599PA6QX8E",
         "main": "bus events in the last hour",
         "say": "topics published in the last day that nobody heard",
         "state": "watch with an unheard topic, unmeasured without a rate, clear otherwise",
@@ -5092,6 +5096,7 @@
       ],
       "summary": {
         "goal": "Every approved request was carried out",
+        "goal_by": "5-approvals m_01M9F1V2CQMC5A4HGETA2S3W4P",
         "main": "requests made on the newest day the records hold, every requester together (GET /api/v1/readings/approvals, each request number once)",
         "say": "of them: approved, done, bought nothing, open",
         "state": "watch with a request of the newest day that bought nothing or is still open, unmeasured when the records are not read, clear otherwise",
@@ -5602,6 +5607,7 @@
       "own_card": true,
       "summary": {
         "goal": "Every memory has a home domain",
+        "goal_by": "8-2-comm-desk m_01M9F1W6AA94P0KD599PA6QX8E",
         "main": "active entries of the memory store, unit entries",
         "say": "active entries, in how many domains, and the route's writes and cross-domain writes",
         "state": "watch while an entry has no home, the latest week has notes written nowhere, or a machine has local files not in the store; clear otherwise; unmeasured when the source is not read or answers an error",
@@ -5639,6 +5645,7 @@
       "own_card": true,
       "summary": {
         "goal": "Every database has a backup younger than its limit",
+        "goal_by": "0-foundation-decouple m_01M9F1V6V63DFSYC75R42795WR",
         "main": "the newest completed CNPG backup's age (age_hours of GET /api/v1/cluster/postgres/backup-status); none when no backup completed",
         "say": "whether it ran within the limit (signal), the age, the limit and how many Backup CRs",
         "state": "clear when fresh and signal ok; watch when stale, degraded or no completed backup; unmeasured when the source is not read or the platform could not list the Backups (error)",
@@ -5833,6 +5840,7 @@
       "own_card": true,
       "summary": {
         "goal": "Every probe of the platform answers",
+        "goal_by": "0-foundation-decouple m_01M9F1V6V63DFSYC75R42795WR",
         "main": "how many of the platform's own probes answer ok, of all it lists (6/6)",
         "say": "all probes ok, or the platform's overall verdict and how many probes are not ok",
         "state": "clear when the platform's own overall is ok, watch otherwise; unmeasured when the source is not read or answers an error",
@@ -5869,6 +5877,7 @@
       "own_card": true,
       "summary": {
         "goal": "Every data lane is healthy or at work",
+        "goal_by": "0-foundation-decouple m_01M9F1V6V63DFSYC75R42795WR",
         "main": "how many data lanes have nothing wrong (healthy, due or draining), of all (2/3)",
         "say": "the platform's overall verdict and which lanes it names",
         "state": "clear when every lane is healthy, due or draining; watch when one is caution, missed or degraded; unmeasured when the overall verdict is unknown, or the source is not read or answers an error",
@@ -5905,6 +5914,7 @@
       "own_card": true,
       "summary": {
         "goal": "Every kind of market data is fresh",
+        "goal_by": "0-foundation-decouple m_01M9F1V6V63DFSYC75R42795WR",
         "main": "how many dimensions the platform's verdict calls ok, of all",
         "say": "the plugin's own summary: deployments, jobs, freshness",
         "state": "clear when the plugin is ok, its deployments are up and every dimension is ok; watch otherwise; unmeasured when the plugin is not reached or the source is not read",
@@ -5942,6 +5952,7 @@
       "own_card": true,
       "summary": {
         "goal": "Every network device is online",
+        "goal_by": "0-foundation-decouple m_01M9F1V6V63DFSYC75R42795WR",
         "main": "network devices online of all (devices_up/devices_total of GET /api/v1/network/sla)",
         "say": "the platform's own sentence when all is well; else how many devices are online and how many anomaly alerts, or that the probe fails",
         "state": "clear when the probe works, every device is online and no anomaly rule fires; else watch; unmeasured when either source is not read or answers an error",
@@ -5979,6 +5990,7 @@
       "own_card": true,
       "summary": {
         "goal": "The gateway's host slot is connected",
+        "goal_by": "0-foundation-decouple m_01M9F1V6V63DFSYC75R42795WR",
         "main": "slots holding a TWS session of all (the slots of GET /api/v1/plugins/ib-gateway/status)",
         "say": "that all is up, or the platform's own word for the gateway and how many slots are not connected",
         "state": "clear when the platform reads the gateway as ok and every slot is connected; else watch; unmeasured when the source is not read or answers an error",

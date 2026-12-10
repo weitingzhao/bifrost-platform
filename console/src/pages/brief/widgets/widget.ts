@@ -14,6 +14,7 @@ import type { Evaluation, Read } from '../briefCells'
 import type { LedgerLines } from '../linesBlocks'
 import type { LineDebt } from '../lineDebt'
 import { DOMAINS, DOMAIN_BY_ID, type Person } from '../scopeDomains'
+import type { Trust } from '../trust'
 
 export const DAY = 86_400_000
 /** Seconds, at a glance: 8m, 3h, 2 d. */
@@ -25,6 +26,9 @@ export type NodeRow = { metric: string; node: string; value: number }
 export type RoundDates = { started: number | null; due: number | null; daily?: readonly { day: string; items_done?: number }[] }
 export type ScopeData = {
   now: number
+  /** When the oldest reading behind each block is of; agrees: whether it matches its source, where that was checked. */
+  readAt?: ReadonlyMap<string, number>
+  agrees?: ReadonlyMap<string, boolean>
   /** Every block's card that has answered, by the block's id; dark: the blocks whose cards could not be worked out, why. */
   cards: ReadonlyMap<string, CardSummary>
   dark: ReadonlyMap<string, string>
@@ -100,6 +104,8 @@ export type Widget = {
   rows?: { text: string; aside: string; title?: string | undefined }[]
   /** Its rows belong to several domains; a domain's page hands it that domain's. */
   split?: true
+  /** How far it can be trusted: the frame's word, never its own. */
+  trust?: Trust
   /** How big it starts, until a person sizes it. */
   size?: WidgetFamily
   draw: Draw

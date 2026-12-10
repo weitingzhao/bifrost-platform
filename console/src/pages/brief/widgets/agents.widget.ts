@@ -8,8 +8,8 @@ export default splitWidget<Heard>({
     const runs = card.face?.kind === 'stations' ? card.face.runs : []
     const down = new Map(runs.filter(r => r.state === 'stopped').map(r => [bare(r.id), r.seconds ?? 0] as const)), live = new Set(runs.filter(r => r.state === 'moving').map(r => bare(r.id)))
     return [...d.people.values()].flatMap(p => {
-      if (!p.heard && !live.has(p.thread)) return []
-      const minutes = live.has(p.thread) ? 0 : Math.max(0, (d.now - Date.parse(p.heard!)) / 60_000)
+      if (!p.heard && !live.has(p.thread) && !down.has(p.thread)) return []
+      const minutes = live.has(p.thread) || !p.heard ? 0 : Math.max(0, (d.now - Date.parse(p.heard)) / 60_000)
       const off = down.has(p.thread)
       return minutes > 1440 && !off ? [] : [{ id: p.thread, name: p.name, domain: p.domain, minutes: off ? down.get(p.thread)! / 60 || minutes : minutes, state: off ? 'stopped' as const : live.has(p.thread) ? 'live' as const : 'quiet' as const }]
     })

@@ -75,11 +75,13 @@ function Where({ trail }: { trail: Trail }) {
 }
 
 const off = (what: string) => `${what}: this page is no arrangement of widgets`
-export function TopBar({ of, trail, line = null, tools, clock, as = 'page', pageHref, textHref }: {
+export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page', pageHref, textHref }: {
   of: BriefHeadOf
   trail: Trail
   /** The line the page names, for the pages that are opened for one. */
   line?: string | null
+  /** How far the page's numbers can be trusted. */
+  trust?: ReactNode
   /** The page's own search, Edit, Sort and more; greyed in their place when it has none. */
   tools?: ReactNode
   /** When the page read the system, and the way to read again. */
@@ -102,6 +104,7 @@ export function TopBar({ of, trail, line = null, tools, clock, as = 'page', page
         <div className="tb-in">
           <div className="tb-left"><Where trail={trail} /><Who of={of} line={line} /></div>
           <div className="tb-right">
+            {trust}
             <div className="tb-tools" data-testid="tb-tools">{tools ?? <div className="sum-tools"><button type="button" className="sum-btn" disabled title={off('Find')}><Search aria-hidden="true" /><u>Find a widget</u></button><button type="button" className="sum-btn" disabled title={off('Edit')}><Pencil aria-hidden="true" /><u>Edit</u></button><button type="button" className="sum-btn" disabled title={off('Sort')}><ArrowDownWideNarrow aria-hidden="true" /><u>Sort</u></button><button type="button" className="sum-btn sum-icon" disabled title={off('More')} aria-label="More"><Ellipsis aria-hidden="true" /></button></div>}</div>
             <div className="tb-clock" data-testid="tb-clock">{clock ?? <span className="tb-none" title="This page has not read the system yet">not read</span>}</div>
             <span className="tb-face" role="group" aria-label="View">{face('page', 'Page', pageHref, 'Already drawn for a person')}{face('text', 'Agent view', textHref, 'This page has no text for an agent yet')}</span>

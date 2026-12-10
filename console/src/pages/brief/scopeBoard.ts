@@ -2,6 +2,7 @@ import { CLASS_BY_ID, CLASS_IDS, UI_BLOCKS, type BandKind } from './blockRegistr
 import { type Scope, scopeAddress } from './scope'
 import { type Slot, type Total, countOf, lookAt, slot, slotsOf, totalOf, whose } from './scopeClasses'
 import { DOMAINS } from './scopeDomains'
+import { trustIn, trustText } from './trustPage'
 import { type PageView, type Widgets, numberOf, textOf } from './scopeWidgets'
 import { type ScopeData, type Widget, ago, inRed, nameOf, plural } from './widgets/widget'
 
@@ -40,7 +41,7 @@ function redSaid(ws: readonly Widget[], dom: string | null): string[] {
 }
 /** The frame's words with every class in it, whoever is chosen. */
 export function everyView(all: Widgets, dom: string | null, d: ScopeData, only?: readonly string[]): PageView {
-  const by = CLASS_IDS.map(kind => { const { ws, total } = numberOf(all, kind, dom, only); return { kind, ws, total, name: CLASS_BY_ID[kind].name, slots: slotsOf(kind, ws, dom, d) } })
+  const by = CLASS_IDS.map(kind => { const { ws, total, reading, dark } = numberOf(all, kind, dom, only); return { kind, ws, total, reading, dark, name: CLASS_BY_ID[kind].name, slots: slotsOf(kind, ws, dom, d) } })
   const what = `${dom ? nameOf(dom) : 'All domains'}, all ${NUMBER[CLASS_IDS.length] ?? CLASS_IDS.length} classes`
   const base = { why: null, big: '', what, refused: CLASS_IDS.flatMap(k => (dom == null ? all[k].refused : [])), widgets: [] }
   if (!by.some(x => x.total)) return { ...base, reading: CLASS_IDS.some(k => all[k].reading.length > 0), say: CLASS_IDS.some(k => all[k].reading.length) ? 'Reading the system.' : 'Nothing is counted here yet.', slots: by[0]!.slots.map(s => slot(s.head, null, '')) }
@@ -48,11 +49,13 @@ export function everyView(all: Widgets, dom: string | null, d: ScopeData, only?:
   const red = redSaid(by.flatMap(x => x.ws), dom), short = by.filter(x => x.total?.tone === 'warn')
   const ws = lookAt(by.flatMap(x => x.ws)), bad = by.flatMap(x => x.ws.filter(w => ws.includes(w)).map(w => ({ w, slot: x.slots[0]! })))
   const names = [...new Set(bad.map(x => x.w.name))]
+  const sum = (f: (x: (typeof by)[number]) => number) => by.reduce((n, x) => n + f(x), 0), reading = sum(x => x.reading), dark = sum(x => x.dark)
+  const left = [reading ? `${reading} still being read` : '', dark ? `${dark} not read` : ''].filter(Boolean).join(', '), none = left ? 'Nothing that was read is in the red' : 'Nothing is in the red'
   return {
-    ...base, reading: false,
-    say: red.length ? `${red.join(', ')}.` : short.length ? `Nothing is in the red; ${said(short)} ${short.length > 1 ? 'are' : 'is'} short of the goal.` : 'Nothing is in the red.',
+    ...base, reading: false, ...(reading ? { partial: true } : {}), what: left ? `${what}, ${left}` : what,
+    say: red.length ? `${red.join(', ')}.` : short.length ? `${none}; ${said(short)} ${short.length > 1 ? 'are' : 'is'} short of the goal.` : `${none}.`,
     slots: [
-      !bad.length ? slot('Needs a look', 'Nothing', 'nothing here is in the red or short of its goal') : names.length === 1 ? { ...bad[0]!.slot, head: 'Needs a look' } : slot('Needs a look', plural(names.length, 'widget'), names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : listed(names)),
+      !bad.length ? slot('Needs a look', 'Nothing', left ? `of what was read; ${left}` : 'nothing here is in the red or short of its goal') : names.length === 1 ? { ...bad[0]!.slot, head: 'Needs a look' } : slot('Needs a look', plural(names.length, 'widget'), names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : listed(names)),
       firstOf(by.map(x => x.slots[1]!)), firstOf(by.map(x => x.slots[2]!)),
     ],
   }
@@ -69,12 +72,12 @@ const BLOCK_TAB = new Map(UI_BLOCKS.map(b => [b.id, b.tab ?? b.name]))
 /** What an agent reads at a scope: the words the page shows, its widgets one a line. */
 export function scopeText(all: Widgets, s: Scope, view: PageView, at: number | null = null, now = Date.now()): string {
   const head = [s.dom ? nameOf(s.dom) : 'All domains', s.every ? 'all classes' : CLASS_BY_ID[s.kind].name].join(', ')
-  const line = (w: Widget) => `- ${w.name}${w.domain && !s.dom ? ` (${nameOf(w.domain)})` : ''}: ${[w.value, w.unit].filter(Boolean).join(' ')}${countOf(w) || w.dark ? '' : ', not counted'}. ${(w.dark ? w.say : w.whole ?? w.say).replace(/([^.!?])$/, '$1.')}`
+  const line = (w: Widget) => `- ${w.name}${w.domain && !s.dom ? ` (${nameOf(w.domain)})` : ''}: ${[w.value, w.unit].filter(Boolean).join(' ')}${countOf(w) || w.dark ? '' : ', not counted'}. ${(w.dark ? w.say : w.whole ?? w.say).replace(/([^.!?])$/, '$1.')}${w.trust ? ` ${w.trust.wrong ? 'Trust: wrong' : `Trust ${w.trust.score}%`}.` : ''}`
   const cls = (k: BandKind) => { const { ws, total: t } = numberOf(all, k, s.dom, s.only); return [`${CLASS_BY_ID[k].name}: ${t ? `${textOf(t)} ${t.what}` : ws.length ? 'not counted' : 'nothing yet'}`, ...ws.map(line)] }
-  const gone = unreadIn(all, s)
+  const gone = unreadIn(all, s), trust = trustIn(all, s)
   const rows = () => boardOf(all).map(r => `${r.name}: ${r.cells.map(c => `${CLASS_BY_ID[c.kind].name} ${textOf(c.total)}${c.red ? ' (in the red)' : ''}`).join(' | ')}`)
   return [
-    `${head} (${scopeAddress(s)})${at == null ? '' : `, the oldest read ${ago(Math.max(60, (now - at) / 1000))} old`}${gone.length ? `, ${gone.length} not read: ${gone.join(', ')}` : at == null ? '' : ', all read'}`, '', view.big ? `${view.big}${view.unit ?? ''}${view.wide ? ` (${view.wide})` : ''} ${view.what}. ${view.say}` : view.say,
+    `${head} (${scopeAddress(s)})${at == null ? '' : `, the oldest read ${ago(Math.max(60, (now - at) / 1000))} old`}${gone.length ? `, ${gone.length} not read: ${gone.join(', ')}` : at == null ? '' : ', all read'}${trust ? `, trust ${trustText(trust)} (${trust.n} widgets, ${trust.whole} at 100%, ${trust.wrong} wrong)` : ''}`, '', view.big ? `${view.big}${view.unit ?? ''}${view.wide ? ` (${view.wide})` : ''} ${view.what}. ${view.say}` : view.say,
     ...view.slots.map(x => `${x.head}: ${x.value}${x.note ? `, ${x.note}` : ''}`), '',
     ...(!s.every ? view.widgets.map(line) : s.dom ? classesShown(all, s).flatMap(k => [...cls(k), '']) : rows()),
   ].join('\n').trimEnd()

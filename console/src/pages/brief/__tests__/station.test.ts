@@ -74,7 +74,8 @@ describe('the station page', () => {
 
   it('the doorbell counts sessions with mail and no sign of life; a seated one is the exception, named by the roster', () => {
     const bell = cardsOf('#brief?b=station-doorbell@s&line=11-station').cards!.cards[0]!
-    expect(bell.main.value).toBe('2')
+    // One sits nowhere: said beside, so that this is the number Who is here gives.
+    expect([bell.main.value, bell.say]).toEqual(['1', expect.stringMatching(/; 1 more in no seat$/)])
     expect(bell.exceptions.map(e => e.text)).toEqual(['CI: 2 unread'])
     expect(bell.chart?.kind).toBe('dots')
   })
@@ -92,7 +93,7 @@ describe('the station page', () => {
   it('the conclusion puts tasks, letters, silent sessions and the law text side by side, with no bar', () => {
     const c = cardsOf('#brief?b=station-conclusion@s&line=11-station').cards!.cards[0]!
     expect(c.chart).toBeNull()
-    expect(c.legend?.map(p => [p.label, p.shown ?? p.value])).toEqual([['tasks', 2], ['letters', 3], ['asks unanswered', 1], ['silent sessions', 2], ['law text', 'not measured']])
+    expect(c.legend?.map(p => [p.label, p.shown ?? p.value])).toEqual([['tasks', 2], ['letters', 3], ['asks unanswered', 1], ['silent sessions', 1], ['law text', 'not measured']])
     // The conclusion format v1 (owner_said 2f575735): the Interface line first, from the map's capabilities; this
     // fixture reads none, so it says so (interfaceLine's own test covers the counted form).
     expect(c.side).toEqual(['Interface: not read'])

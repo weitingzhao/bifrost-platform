@@ -10,8 +10,10 @@ export function ownTime(body: unknown): number | null {
   const ts = FIELDS.flatMap(f => { const v = (body as Record<string, unknown>)[f], t = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isNaN(t) ? [] : [t] })
   return ts.length ? Math.min(...ts) : null
 }
-const ages = new Map<string, number>()
+const ages = new Map<string, { own: number | null; came: number }>()
 /** Kept as an answer comes in, by the read's path; the newest answer of a path is the one that counts. */
-export const noteAge = (path: string, body: unknown): void => { const t = ownTime(body); if (t == null) ages.delete(path); else ages.set(path, t) }
+export const noteAge = (path: string, body: unknown, came = Date.now()): void => { ages.set(path, { own: ownTime(body), came }) }
 /** The time the last answer of a path is of, no later than when it came in. */
-export const ageOf = (path: string, cameIn: number): number => Math.min(cameIn, ages.get(path) ?? cameIn)
+export const ageOf = (path: string, cameIn: number): number => Math.min(cameIn, ages.get(path)?.own ?? cameIn)
+/** The same for a path alone; null when nothing has come of it. */
+export const timeOf = (path: string): number | null => { const a = ages.get(path); return a ? Math.min(a.came, a.own ?? a.came) : null }

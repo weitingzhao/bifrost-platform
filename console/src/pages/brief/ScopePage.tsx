@@ -14,12 +14,14 @@ import { boardOf, classesShown, everyView, redIn, scopeText } from './scopeBoard
 import type { Laid } from './scopeArrange'
 import { useScopeData } from './scopeData'
 import { ScopeStage } from './scopeStage'
-import { type PageView, type Widgets, domainLine, numberOf, pageOf, textOf, widerThan, widgetsOf } from './scopeWidgets'
+import { type Counted, type PageView, type Widgets, domainLine, numberOf, pageOf, textOf, widerThan, widgetsOf } from './scopeWidgets'
 import { PageTools } from './SummaryEditor'
 import { type UserPages, useBriefPages } from './useBriefPages'
 import type { ScopeData } from './widgets/widget'
 import { WhoseRow } from './WhoseRow'
 import { PickRow } from './PickRow'
+import { TrustTop } from './TrustMark'
+import { trustIn } from './trustPage'
 import { guestHomes, inOrder, keptOrder, sparesOn, useKeptPage, useScopeArrange } from './useScopeArrange'
 import { useBriefHead } from './useBriefHead'
 import './widgetModules'
@@ -33,6 +35,7 @@ import './scope.css'
  */
 
 const orderOf = (l: Laid) => orderedIds(l.a)
+const sumSaid = (n: Counted) => `${n.total || !n.reading ? textOf(n.total) : ''}${n.reading ? '…' : ''}`
 /** A page with the widgets picked alone on it. */
 const narrowed = (l: Laid, ids: readonly string[] | null): Laid => (ids ? { ...l, a: { ...l.a, order: [...ids], groups: {} } } : l)
 
@@ -62,7 +65,7 @@ export function ScopeFrame({ scope, all, view: v, user, text, children }: { scop
           const mine = every || c.id === kind ? only : undefined, { total: t, reading, red: inRed } = numberOf(all, c.id, dom, mine), { tab } = widerThan(all, c.id, dom, mine)
           return (
             <a key={c.id} className="lf-tab" href={href({ kind: c.id, dom })} data-testid={`lf-tab-${c.id}`} {...(c.id === kind && !every ? { 'aria-current': 'page' as const } : {})}>
-              <KindIcon kind={c.id} /><b>{c.name}{inRed ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</b><i {...(reading ? { 'data-partial': '', title: 'Still being read' } : {})}>{textOf(t)}{tab ? <small>{tab}</small> : null}</i><small>{c.asks}</small>
+              <KindIcon kind={c.id} /><b>{c.name}{inRed ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</b><i {...(reading ? { 'data-partial': '', title: `${reading} still being read` } : {})}>{t || !reading ? textOf(t) : ''}{reading ? '…' : ''}{tab ? <small>{tab}</small> : null}</i><small>{c.asks}</small>
             </a>
           )
         })}
@@ -129,6 +132,7 @@ export function ScopePage({ scope }: { scope: Scope }) {
   const on = pagesOf(scope)
   const { data, readers, at, refresh } = useScopeData(dom, [...new Set(on.flatMap(s => guestHomes(user, s)))], on.flatMap(s => sparesOn(user, s)))
   const all = useMemo(() => widgetsOf(data), [data])
+  const trust = useMemo(() => trustIn(all, scope), [all, scope])
   const hash = window.location.hash, hex = only || every ? null : proposalIn(hash), text = asText(hash)
   const page = useScopeArrange(scope, all, user, hex)
   const view = every ? everyView(all, dom, data, only) : pageOf(all, scope, data, orderOf(page.laid))
@@ -151,7 +155,7 @@ export function ScopePage({ scope }: { scope: Scope }) {
   const stage = () => {
     if (text) return <pre className="brief-text" data-testid="brief-text">{view.reading ? 'reading the system…' : scopeText(all, scope, view, at)}</pre>
     if (every && dom == null) return <DomainBoard rows={boardOf(all)} reading={view.reading} />
-    const picks = shown.length > 1 && !page.editing ? <PickRow key={`${kind}/${dom}/${every}`} scope={scope} widgets={shown} picked={picked ?? []} sum={every ? '' : textOf(numberOf(all, kind, dom).total)} /> : null
+    const picks = shown.length > 1 && !page.editing ? <PickRow key={`${kind}/${dom}/${every}`} scope={scope} widgets={shown} picked={picked ?? []} sum={every ? '' : sumSaid(numberOf(all, kind, dom))} /> : null
     if (every) return <>{picks}{classesShown(all, scope).map(k => <ClassSection key={`${k}/${dom}`} kind={k} dom={dom!} only={picked ? only : undefined} all={all} data={data} user={user} />)}</>
     if (only && !picked && view.reading) return <p className="lf-wait">Reading the system.</p>
     return <>{picks}<ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} lone={!!one} widgets={page.widgets} sizes={page.sizes} editing={page.editing} spot={page.spot}
@@ -159,7 +163,7 @@ export function ScopePage({ scope }: { scope: Scope }) {
   }
   return (
     <main className="brief brief-scope" data-testid="brief-scope" data-wide="">
-      <BriefHead title="Lobby" of={of} tools={<PageTools on={page.tools} />} read={at} oldest onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
+      <BriefHead title="Lobby" of={of} trust={trust ? <TrustTop trust={trust} /> : null} tools={<PageTools on={page.tools} />} read={at} oldest onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
       {readers}
       {page.undo ? <UndoToast key={page.undo.n} open message={page.undo.said} onAction={page.undo.run} onClose={page.undo.forget} /> : null}
       <ScopeFrame scope={scope} all={all} view={view} user={user} text={text}>{stage()}</ScopeFrame>

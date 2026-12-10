@@ -1,6 +1,8 @@
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
 import type { Evaluation } from './briefCells'
-import { type ReadDef, LEDGER_LINES_ENGINE_ASKS, LEDGER_LINE_ENGINE_ASKS, evaluationRead } from './briefReadList'
+import { type ReadDef, LEDGER_LINES_ENGINE_ASKS, LEDGER_LINE_ENGINE_ASKS, briefReadList, evaluationRead } from './briefReadList'
+import { parseBriefHash } from './briefSpec'
+import { briefPlan } from './briefText'
 import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
 import { ledgerOf, ledgerPath, type LedgerLine } from './lineBlocks'
 import { type LineDebt, DEBT_ALL_PATH, lineDebtOf } from './lineDebt'
@@ -23,6 +25,19 @@ export const cardReads = (): CardRead[] => (reads ??= [null, ...DOMAINS.map(d =>
   const ids = cardIdsOf(dom)
   return ids.length ? [cardRead(dom, ids, null)] : []
 }))
+
+const SPEC = (address: string) => { const spec = parseBriefHash(address); return briefReadList(spec, briefPlan(spec)).filter(r => r.page.on ?? r.on) }
+const lists = new Map<string, ReturnType<typeof SPEC>>()
+const listOf = (address: string) => { const had = lists.get(address); if (had) return had; const l = SPEC(address); lists.set(address, l); return l }
+/** When the oldest reading behind each block's card is of, the cards of an address read together; a block none of whose
+ *  reads has come in is not in it. */
+export function readTimes({ address, ids }: Pick<CardRead, 'address' | 'ids'>, timeOf: (path: string) => number | null): [string, number][] {
+  const all = new Map(listOf(address).map(r => [r.key as string, r.path]))
+  return ids.flatMap(id => {
+    const ts = listOf(`#brief?b=${id}@s`).flatMap(r => { const p = all.get(r.key as string), t = p == null ? null : timeOf(p); return t == null ? [] : [t] })
+    return ts.length ? [[id, Math.min(...ts)] as [string, number]] : []
+  })
+}
 
 export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', path: LINES_PATH, engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
 /** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */

@@ -137,10 +137,11 @@ export function widgetBlock(_id: WidgetBlockId, line: string | null | undefined,
   ].sort((a, b) => b.n - a.n).slice(0, 3).map(({ n: _n, ...e }) => e)
   const card: CardSummary = {
     id: 'widget-inventory', name: 'Widgets', scope: 'whole Console · as built', at: new Date(now).toISOString(), every: 'when built',
-    main: { value: String(blocks.length + outsideN), unit: 'widgets', aside: `${blocks.length} registered · ${outsideN} outside` },
-    say: `${keeps} of ${blocks.length + outsideN} widgets drawn keep the standard (${keeps} of ${blocks.length} registered have every part); ${consoleOutside} Console sections in ${outsideFiles} files${trade == null ? '' : ` and ${trade} Trade panels`} no standard reaches`,
-    gauge: { good: keeps, of: blocks.length + outsideN, what: 'widgets are registered with every part', was: null },
-    state: outsideN || keeps < blocks.length ? 'watch' : 'clear',
+    main: trade == null ? { value: '–', unit: '' } : { value: String(blocks.length + outsideN), unit: 'widgets', aside: `${blocks.length} registered · ${outsideN} outside` },
+    say: trade == null ? `the Trade frontend's widgets are not counted yet; ${keeps} of ${blocks.length} registered and ${consoleOutside} Console sections are` : `${keeps} of ${blocks.length + outsideN} widgets drawn keep the standard (${keeps} of ${blocks.length} registered have every part); ${consoleOutside} Console sections in ${outsideFiles} files${trade == null ? '' : ` and ${trade} Trade panels`} no standard reaches`,
+    // Every widget drawn is the whole; without the Trade panels it is not, so no share of it is said.
+    ...(trade == null ? {} : { gauge: { good: keeps, of: blocks.length + outsideN, what: 'widgets are registered with every part', was: null } }),
+    state: trade == null ? 'unmeasured' : outsideN || keeps < blocks.length ? 'watch' : 'clear',
     exceptions, chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
     href: HREF, source: 'system', size: 'hero', family: 'L', ...(trade == null ? { notMeasured: NOT_SERVED } : {}),
   }

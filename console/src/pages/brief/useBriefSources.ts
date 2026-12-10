@@ -52,7 +52,7 @@ export function useBriefSources(spec: BriefSpec, plan: BriefPlan): BriefReads {
       return {
       queryKey: r.page.key,
       queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal, (body: unknown) => { const out = parse(body); keep(r.page.key, body); return out }),
-      initialData: () => { const k = takeKept(r.page.key, body => { noteAge(r.path, body); return parse(body) }); keptAt = k?.at ?? 0; return k?.data },
+      initialData: () => { let raw: unknown; const k = takeKept(r.page.key, body => { raw = body; return parse(body) }); if (k) noteAge(r.path, raw, k.at); keptAt = k?.at ?? 0; return k?.data },
       initialDataUpdatedAt: () => keptAt || undefined,
       enabled: r.page.on ?? r.on,
       staleTime: r.page.staleTime,

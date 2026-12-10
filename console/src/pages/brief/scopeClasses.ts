@@ -24,7 +24,8 @@ export type ClassRule = {
   /** What the number counts, and whether it is good. Only what has stopped is red; a share short of all of it is amber. */
   reads: (t: { n: number; of: number }, ws: readonly Widget[]) => { what: string; tone?: Tone }
   /** The sentence for a page with widgets on it. */
-  says: (ws: readonly Widget[], dom: string | null, d: ScopeData, dark?: number) => string
+  /** left: what of it is not read yet, in words; with some left, nothing is said of all of it. */
+  says: (ws: readonly Widget[], dom: string | null, d: ScopeData, left?: string) => string
   /** The one number, where it is not how many of how many: between 0 and 1; null: none of them can say. */
   share?: (ws: readonly Widget[]) => number | null
   /** Needs a look, Better or worse, Who moves it. */
@@ -91,9 +92,9 @@ const now: ClassRule = {
   asks: 'what is stopped',
   counts: w => (w.stops ? { n: w.stops.length } : null),
   reads: ({ n }) => ({ what: 'stopped', tone: n ? 'bad' : 'ok' }),
-  says: (ws, dom, _d, dark = 0) => {
+  says: (ws, dom, _d, left) => {
     const s = ws.flatMap(w => w.stops ?? []).sort((a, b) => b.seconds - a.seconds)
-    if (!s.length && dark) return `Nothing that was read${dom ? ` in ${nameOf(dom)}` : ''} is stopped; ${plural(dark, 'widget')} ${dark === 1 ? 'was' : 'were'} not read.`
+    if (!s.length && left) return `Nothing that was read${dom ? ` in ${nameOf(dom)}` : ''} is stopped; ${left}.`
     return s.length ? `${s.slice(0, 2).map(x => x.say).join(', and ')}.` : `Nothing${dom ? ` in ${nameOf(dom)}` : ''} is stopped.`
   },
   slots: (ws, dom, d) => {
@@ -114,10 +115,10 @@ const health: ClassRule = {
   counts: w => (w.met == null ? null : { n: w.met ? 1 : 0, of: 1 }),
   reads: ({ n, of }, ws) => { const own = ws.filter(w => w.met != null), none = ws.filter(w => w.met === undefined && !w.dark).length; return { what: `${n} of ${of} at their goal${none ? `, ${none} ${none === 1 ? 'has' : 'have'} none` : ''}`, tone: graded(own.reduce((a, w) => a + voteOf(w), 0), own.length) } },
   share: ws => { const own = ws.filter(w => w.met != null); return own.length ? own.reduce((a, w) => a + voteOf(w), 0) / own.length : null },
-  says: (ws, dom) => {
+  says: (ws, dom, _d, left) => {
     const w = furthest(ws)[0]
     if (w?.fault) return `${whose(w, dom)} is ${w.fault}.`
-    return w?.met === false ? (w.wrong ? `${whose(w, dom)} is the furthest off: ${w.wrong}` : w.share ? `${whose(w, dom)} is the furthest off, at ${w.share.good} of ${w.share.of}.` : `${whose(w, dom)} is off its goal; how far is not measured.`) : ws.some(x => x.met) ? (ws.some(x => x.met === null) ? 'Everything measured is at its goal.' : 'Everything is at its goal.') : ws.some(x => x.met === null) ? 'Nothing here was read.' : 'Nothing here has a goal yet.'
+    return w?.met === false ? (w.wrong ? `${whose(w, dom)} is the furthest off: ${w.wrong}` : w.share ? `${whose(w, dom)} is the furthest off, at ${w.share.good} of ${w.share.of}.` : `${whose(w, dom)} is off its goal; how far is not measured.`) : ws.some(x => x.met) ? (left ? `Everything that was read is at its goal; ${left}.` : ws.some(x => x.met === null) ? 'Everything measured is at its goal.' : 'Everything is at its goal.') : ws.some(x => x.met === null) ? 'Nothing here was read.' : 'Nothing here has a goal yet.'
   },
   slots: (ws, dom, d) => {
     const agent = agentOf(dom, d)

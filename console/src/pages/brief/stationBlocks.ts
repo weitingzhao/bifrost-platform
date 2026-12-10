@@ -136,16 +136,17 @@ function asksText(d: Desk): string {
   return `asked ${x.asked} in 7 d · answered ${x.answered} · unanswered ${x.unanswered}${x.unanswered && x.open_oldest_seconds != null ? ` (oldest ${secs(x.open_oldest_seconds)})` : ''} · reply median ${secs(x.reply_median_seconds) ?? 'none answered'}`
 }
 
-type Bell = { rows: (UnheardThread & { seat: SeatEntry | null })[]; quiet: number; busy: number; reason: string | null }
+type Bell = { rows: (UnheardThread & { seat: SeatEntry | null })[]; quiet: number; /** Silent too, and in no seat, so nobody's line: said beside, as Who is here counts the seated. */ off: number; busy: number; reason: string | null }
 
 function bellOf(c: StationCtx): Bell {
   const idle = c.src.allIdle
-  if (!idle?.ok) return { rows: [], quiet: 0, busy: 0, reason: idle ? `mail not read: ${idle.reason}` : 'mail not read' }
-  if (!Array.isArray(idle.data.unheard)) return { rows: [], quiet: 0, busy: 0, reason: 'not measured: the team read serves no unheard threads' }
+  if (!idle?.ok) return { rows: [], quiet: 0, off: 0, busy: 0, reason: idle ? `mail not read: ${idle.reason}` : 'mail not read' }
+  if (!Array.isArray(idle.data.unheard)) return { rows: [], quiet: 0, off: 0, busy: 0, reason: 'not measured: the team read serves no unheard threads' }
   const seated = seatedThreads(c.src.seats)
   const ended = endedThreads(c.src.seats)
   const rows = idle.data.unheard.filter(u => !ended.has(bare(u.thread))).map(u => ({ ...u, seat: seated.get(bare(u.thread)) ?? null })).sort((a, b) => b.waiting_minutes - a.waiting_minutes)
-  return { rows, quiet: rows.filter(r => !r.busy).length, busy: rows.filter(r => r.busy).length, reason: null }
+  const silent = rows.filter(r => !r.busy), quiet = c.src.seats?.ok ? silent.filter(r => r.seat).length : silent.length
+  return { rows, quiet, off: silent.length - quiet, busy: rows.filter(r => r.busy).length, reason: null }
 }
 
 const threadName = (r: { thread: string; seat: SeatEntry | null }) => r.seat ? (r.seat.title ?? r.seat.seat) : unnamed(r.thread)
@@ -388,11 +389,11 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     if (b.reason) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: b.reason, state: 'unmeasured' })
     const seatedQuiet = b.rows.filter(r => r.seat && !r.busy)
     const oldest = b.rows.find(r => !r.busy)
-    const chart: CardChart = { kind: 'dots', parts: b.rows.map(r => ({ key: r.busy ? 'doing' : 'grey-2', ring: Boolean(r.seat), title: `${threadName(r)}: ${r.unread} unread, oldest ${waitText(r.waiting_minutes)}${r.busy ? ' · busy' : ' · no sign of life'}` })), left: `${b.quiet} quiet`, right: `${b.busy} busy` }
+    const chart: CardChart = { kind: 'dots', parts: b.rows.map(r => ({ key: r.busy ? 'doing' : 'grey-2', ring: Boolean(r.seat), title: `${threadName(r)}: ${r.unread} unread, oldest ${waitText(r.waiting_minutes)}${r.busy ? ' · busy' : ' · no sign of life'}` })), left: `${b.quiet + b.off} quiet`, right: `${b.busy} busy` }
     return base(id, c, {
       size: 'm',
       main: { value: String(b.quiet), unit: 'silent with mail' },
-      say: b.quiet ? `${b.quiet} sessions have mail and no sign of life; oldest ${waitText(oldest!.waiting_minutes)}` : b.busy ? `${b.busy} busy sessions have mail waiting; none is silent` : 'every letter is read within 30 min',
+      say: b.quiet ? `${b.quiet} session${b.quiet === 1 ? ' has' : 's have'} mail and no sign of life; oldest ${waitText((seatedQuiet[0] ?? oldest)!.waiting_minutes)}${b.off ? `; ${b.off} more in no seat` : ''}` : b.off ? `every seat reads its mail; ${b.off} in no seat ${b.off === 1 ? 'does' : 'do'} not` : b.busy ? `${b.busy} busy sessions have mail waiting; none is silent` : 'every letter is read within 30 min',
       exceptions: seatedQuiet.slice(0, 2).map(r => ({ key: 'idle' as const, text: `${threadName(r)}: ${r.unread} unread`, aside: waitText(r.waiting_minutes), href: c.href(id) })),
       chart,
       zero: b.rows.length === 0,
@@ -520,7 +521,7 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     })
   }
   if (b.id === 'services-reach') {
-    const ck = b.rows.filter(r => r[1]?.text.startsWith('shared checkout'))
+    const ck = b.rows.filter(r => r[1]?.text.startsWith('shared checkout ·'))
     const behind = ck.filter(r => r[2]?.tone === 'down')
     if (!ck.length) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: 'no shared checkout reported its commits', state: 'unmeasured', scope: 'shared checkouts' })
     return base(id, c, {

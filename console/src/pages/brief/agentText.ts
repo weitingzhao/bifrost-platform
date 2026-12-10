@@ -5,11 +5,11 @@ import { buildBlocks } from './briefModel'
 import { parseBriefHash } from './briefSpec'
 import { type PlatformGet, readBriefSources, readFromPlatform } from './briefText'
 import type { CardSummary } from './cards/cardTypes'
-import { scopeOf } from './scope'
+import { type Scope, scopeOf } from './scope'
 import { everyView, scopeText } from './scopeBoard'
 import { domainOfSeat, peopleOf } from './scopeDomains'
-import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, itemTitles, lineRead, linesGoing, nodeRowsOf, roundDates } from './scopeReads'
-import { WIDGET_BLOCKS, blocksOf, pageOf, plugIn, widgetsOf } from './scopeWidgets'
+import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
+import { WIDGET_BLOCKS, blocksOf, type Widgets, pageOf, plugIn, widgetsOf } from './scopeWidgets'
 import type { RoundDates, ScopeData, WidgetModule } from './widgets/widget'
 
 /*
@@ -23,7 +23,7 @@ export { briefJsonFromPlatform, briefTextFromPlatform } from './briefText'
 
 let plugged: Promise<void> | undefined
 /** The widgets' modules, from the addresses of their files (widgets/*.widget.ts). */
-const plug = (files: readonly string[]) => (plugged ??= Promise.all(files.map(async f => ((await import(/* @vite-ignore */ f)) as { default: WidgetModule }).default)).then(plugIn))
+export const plug = (files: readonly string[]) => (plugged ??= Promise.all(files.map(async f => ((await import(/* @vite-ignore */ f)) as { default: WidgetModule }).default)).then(plugIn))
 
 const dataOf = <T,>(r: Read<T>): T | undefined => (r.ok ? r.data : undefined)
 
@@ -32,10 +32,17 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
   const scope = scopeOf(address)
   if (!scope) return null
   await plug(files)
+  const { all, data, at } = await readScope(scope, get, now)
+  return scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now)
+}
+
+/** A page's widgets, read from the platform by its paths; at: when the oldest of its answers is of. */
+export async function readScope(scope: Scope, get: PlatformGet, now: number): Promise<{ all: Widgets; data: ScopeData; at: number }> {
   const asked = new Map<string, Promise<unknown>>()
   // As the page: the oldest of the answers' own times, where an answer says none, now.
   let at = now
-  const once: PlatformGet = path => { const was = asked.get(path); if (was) return was; const r = get(path).then(b => { at = Math.min(at, ownTime(b) ?? now); return b }); asked.set(path, r); return r }
+  const times = new Map<string, number>()
+  const once: PlatformGet = path => { const was = asked.get(path); if (was) return was; const r = get(path).then(b => { const t = Math.min(now, ownTime(b) ?? now); times.set(path, t); at = Math.min(at, t); return b }); asked.set(path, r); return r }
   // One class: its own widgets, of every domain, as its number is set beside the whole's. All of them: the domain's.
   const wanted = new Set(WIDGET_BLOCKS.filter(b => scope.every || b.class === scope.kind).flatMap(b => blocksOf(b.id)))
   const reads = cardReads().filter(r => !scope.every || scope.dom == null || r.dom == null || r.dom === scope.dom).flatMap(r => { const ids = r.ids.filter(id => wanted.has(id)); return ids.length ? [cardRead(r.dom, ids, null)] : [] })
@@ -62,8 +69,7 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
     for (const [i, t] of itemTitles(d)) titles.set(i, t)
   }))
   const m = dataOf(map)
-  const data: ScopeData = { now, cards, dark, people: m ? peopleOf(m) : new Map(), rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
+  const data: ScopeData = { now, readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
   const blocks = WIDGET_BLOCKS.filter(b => wanted.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
-  const all = widgetsOf(data, blocks)
-  return scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now)
+  return { all: widgetsOf(data, blocks), data, at }
 }

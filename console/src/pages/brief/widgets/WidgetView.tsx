@@ -8,6 +8,7 @@ import { scopeAddress } from '../scope'
 import { useBriefSources } from '../useBriefSources'
 import { blocksOf } from '../scopeWidgets'
 import { type Bar, type Draw, type Heard, type Vital, type Widget, nameOf, pct, span } from './widget'
+import { TrustMark } from '../TrustMark'
 import './widget.css'
 import './mapFace.css'
 
@@ -226,6 +227,7 @@ export function WidgetView({ w, size }: { w: Widget; size: WidgetFamily }) {
       <p className="wd-say" title={w.say}>{w.say.charAt(0).toUpperCase() + w.say.slice(1)}</p>
       <div className="wd-draw" ref={box}><D w={w} d={w.draw} room={room} /></div>
       {hasMore(w) ? <button type="button" className="wd-open" aria-expanded={open} onClick={toggle}>{open ? 'Show less' : 'Show all'}</button> : null}
+      {w.trust ? <TrustMark trust={w.trust} name={w.name} /> : null}
       {open ? <div className="wd-detail">{M ? <M w={w} d={w.draw} /> : blocksOf(w.id).map((b, i) => <div key={b}>{i ? <h4>{UI_BLOCKS.find(x => x.id === b)?.name}</h4> : null}<Rows id={b} /></div>)}</div> : null}
     </article>
   )

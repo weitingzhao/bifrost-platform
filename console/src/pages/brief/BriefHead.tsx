@@ -28,10 +28,12 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, oldest, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text, as, page, whose }: {
+export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, window, windowFull, trust, tools, read, oldest, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text, as, page, whose }: {
   title: string
   /** The window said whole, on the short form's hover. */
   windowFull?: string | null
+  /** How far the page's numbers can be trusted, in the bar. */
+  trust?: ReactNode
   /** The summary's own tools (SummaryTools: add, edit, more), between the title and the clock (BRIEF-SPEC 5h). */
   tools?: ReactNode
   /** The address as=text: the same view as an agent reads it, one click from the page (viewHref). */
@@ -80,7 +82,7 @@ export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, 
   const trail: Trail = kind?.level === 'lobby' ? {} : { leaf: kind?.name ?? title, home: kind?.up?.href ?? null }
   return (
     <header className="brief-head" data-testid="brief-head">
-      <TopBar of={of} trail={trail} line={seat?.seat ?? null} tools={tools} as={as} pageHref={page} textHref={text}
+      <TopBar of={of} trail={trail} line={seat?.seat ?? null} trust={trust} tools={tools} as={as} pageHref={page} textHref={text}
         clock={read != null || written != null ? <HeadClock written={written ?? null} read={read ?? null} oldest={oldest ?? false} every={every ?? null} onRefresh={onRefresh} /> : null} />
       {whose}
       {mark ? <span className="brief-title-kind"><KindName kind={mark} /></span> : null}
