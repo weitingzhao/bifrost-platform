@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CLASS_IDS } from '../blockRegistry'
-import type { Scope } from '../scope'
+import type { Scope } from '../../../sdk/scope'
 import { saveReading, watched } from '../spoil'
-import { type Kept, type Widgets, numberOf } from '../scopeWidgets'
-import { ruled } from '../scopeClasses'
-import { trustOf, trusted } from '../trust'
-import { trustIn, trustText } from '../trustPage'
-import { everyView } from '../scopeBoard'
+import { type Kept, type Widgets, numberOf } from '../../../sdk/scopeWidgets'
+import { ruled } from '../../../sdk/scopeClasses'
+import { trustOf, trusted } from '../../../sdk/trust'
+import { trustIn, trustText } from '../../../sdk/trustPage'
+import { everyView } from '../../../sdk/scopeBoard'
 import type { ScopeData, Widget } from '../widgets/widget'
 
 const w = (id: string, over: Partial<Widget> = {}): Widget => ({ id, kind: 'health', domain: 'ci', name: id, value: '1', unit: '', say: 'x', met: true, share: { good: 2, of: 2 }, draw: { as: 'word' }, ...over })
-const B = { id: 'a', summary: { goal: 'g', goal_by: 'ci m_1' } } as Parameters<typeof trustOf>[1]
+const B = { id: 'a', goal: 'g', goal_by: 'ci m_1' } as Parameters<typeof trustOf>[1]
 const all = (ws: Widget[], reading: Kept['reading'] = []): Widgets => Object.fromEntries(CLASS_IDS.map(k => { const own = ws.filter(x => x.kind === k); return [k, { whole: own, parts: own, reading: k === 'now' ? reading : [], dark: [], why: null, refused: [], spare: [] }] })) as unknown as Widgets
 const NOW = 100 * 60_000, D = { now: NOW } as ScopeData
 
@@ -23,11 +23,11 @@ describe('trust', () => {
     expect(trustOf(w('a'), B, { now: NOW, readAt: new Map([['a', NOW - 31 * 60_000]]), agrees: new Map([['a', { yes: true, at: NOW, say: '' }]]) }, { a: true }).score).toBe(75)
     expect(trustOf(w('a', { dark: true }), B, { now: NOW, readAt: new Map([['a', NOW]]) }, { a: true }).answers[0]).toMatchObject({ yes: false, say: 'Not read' })
     // A goal nobody is said to have agreed to is not one.
-    expect(trustOf(w('a'), { ...B, summary: { goal: 'g' } } as never, { now: NOW }, {}).answers[3]!.yes).toBeNull()
+    expect(trustOf(w('a'), { ...B, goal_by: undefined } as never, { now: NOW }, {}).answers[3]!.yes).toBeNull()
   })
   it('one that cannot go bad, or that its source gives otherwise, is wrong: none at all, shown, and out of its class', () => {
     for (const t of [trustOf(w('a'), B, { now: NOW, readAt: new Map([['a', NOW]]) }, { a: false }), trustOf(w('a'), B, { now: NOW, agrees: new Map([['a', { yes: false, at: NOW, say: '1 here, 2 at its source' }]]) }, { a: true })]) expect([t.wrong, t.score]).toEqual([true, 0])
-    const bad = trusted(ruled(w('a'), { summary: { goal: 'g' } } as never), trustOf(w('a'), B, { now: NOW }, { a: false }))
+    const bad = trusted(ruled(w('a'), { goal: 'g' } as never), trustOf(w('a'), B, { now: NOW }, { a: false }))
     const n = numberOf(all([bad, w('b', { met: false, share: { good: 1, of: 2 } })]), 'health', null)
     expect([n.ws.length, n.total?.text]).toEqual([2, '50'])
   })
@@ -43,7 +43,7 @@ describe('trust', () => {
     expect(trustText(trustIn(ws, { kind: 'health', dom: null })!)).toBe('Wrong')
   })
   it('is out of the layout\'s flow: nothing moves for it', () => {
-    const css = readFileSync(new URL('../trust.css', import.meta.url), 'utf8')
+    const css = readFileSync(new URL('../../../sdk/trust.css', import.meta.url), 'utf8')
     expect(css).toMatch(/\.tr-card \{ position: absolute; z-index: 1; top: 2px; right: 13px; \}/)
     expect(css).toMatch(/\.tr-pop \{ position: fixed;/)
   })

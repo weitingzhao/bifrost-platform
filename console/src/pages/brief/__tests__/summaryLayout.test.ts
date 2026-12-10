@@ -47,7 +47,7 @@ describe('the user\'s own summaries', () => {
 // window short.
 describe('moving cards and the short window', () => {
   it('puts a dragged card before or after the one it was dropped on, and leaves a list it is not in alone', async () => {
-    const { moveIn } = await import('../cards/arrange')
+    const { moveIn } = await import('../../../sdk/drag')
     expect(moveIn(['a', 'b', 'c', 'd'], 'd', 'b', false)).toEqual(['a', 'd', 'b', 'c'])
     expect(moveIn(['a', 'b', 'c', 'd'], 'a', 'c', true)).toEqual(['b', 'c', 'a', 'd'])
     expect(moveIn(['a', 'b'], 'x', 'a', false)).toEqual(['a', 'b'])

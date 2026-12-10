@@ -1,4 +1,4 @@
-import { plugIn } from '../src/pages/brief/scopeWidgets'
+import { plugIn } from '../src/pages/brief/plugged'
 import type { WidgetModule } from '../src/pages/brief/widgets/widget'
 import { CHECKS_PATH, type CheckReport } from '../src/pages/brief/check/checks'
 import { checkSources } from '../src/pages/brief/check/sourceCheck'

@@ -5,6 +5,7 @@
  * own reads; the page only lays the cards out (card standard, plan-page-story step 3).
  */
 
+import { movedText, shareText } from '../../../sdk/words'
 import { BLOCK_GOAL } from '../blockRegistry'
 
 /** The six state words, the only colours a card uses (card standard 4). */
@@ -86,20 +87,7 @@ export function gradeOf(g: Pick<CardGauge, 'good' | 'of'>): { word: 'Healthy' | 
   const s = g.of ? g.good / g.of : 1
   return s >= 1 ? { word: 'Healthy', key: 'done' } : s >= 0.8 ? { word: 'Fair', key: 'idle' } : { word: 'Poor', key: 'you' }
 }
-/** The share in words; never 100% while something is still short. */
-export function shareText(g: Pick<CardGauge, 'good' | 'of'>): string {
-  const p = g.of ? (g.good / g.of) * 100 : 100
-  return `${Math.min(100, Math.floor(p + 1e-9))}%`
-}
-/** Where it came from: up or down from what it was. */
-export function movedText(g: CardGauge): { text: string; dir: 'up' | 'down' | 'none' } | null {
-  if (g.was === undefined) return null
-  if (!g.was) return { text: 'no earlier value kept yet', dir: 'none' }
-  const up = g.good / (g.of || 1) >= g.was.good / (g.was.of || 1)
-  // Two shares that round alike say nothing: the counts then.
-  const from = g.was.of !== g.of && shareText(g.was) === shareText(g) ? `${g.was.good} of ${g.was.of} → ${g.good} of ${g.of}` : g.was.of === g.of ? `${g.was.good} → ${g.good}` : `${shareText(g.was)} → ${shareText(g)}`
-  return { text: `${from} since ${g.was.since}`, dir: up ? 'up' : 'down' }
-}
+export { movedText, shareText }
 /** Now over the goal. */
 export const fracText = (g: Pick<CardGauge, 'good' | 'of'>) => `${g.good} / ${g.of}`
 /** How much nearer the goal than before (+) or further (-), in places; null when nothing was kept. */

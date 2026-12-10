@@ -6,11 +6,13 @@ import { parseBriefHash } from './briefSpec'
 import { CHECKS_READ, type CheckReport, agreementsOf, earlierOf } from './check/checks'
 import { type PlatformGet, readBriefSources, readFromPlatform } from './briefText'
 import type { CardSummary } from './cards/cardTypes'
-import { type Scope, scopeOf } from './scope'
-import { everyView, scopeText } from './scopeBoard'
+import { PLUGS } from '../../sdk/host'
+import { type Scope, scopeOf } from '../../sdk/scope'
+import { everyView, scopeText } from '../../sdk/scopeBoard'
+import { type Widgets, pageOf, widgetsOf } from '../../sdk/scopeWidgets'
+import { WIDGET_BLOCKS, blocksOf, plugIn } from './plugged'
 import { domainOfSeat, peopleOf } from './scopeDomains'
 import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
-import { WIDGET_BLOCKS, blocksOf, type Widgets, pageOf, plugIn, widgetsOf } from './scopeWidgets'
 import type { RoundDates, ScopeData, WidgetModule } from './widgets/widget'
 
 /*
@@ -73,6 +75,6 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
   }))
   const m = dataOf(map)
   const data: ScopeData = { now, ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now) } : {}), readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
-  const blocks = WIDGET_BLOCKS.filter(b => wanted.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
-  return { all: widgetsOf(data, blocks), data, at }
+  const plugs = PLUGS.filter(b => wanted.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
+  return { all: widgetsOf(data, plugs), data, at }
 }

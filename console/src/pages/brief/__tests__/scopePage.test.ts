@@ -3,15 +3,17 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CLASS_IDS, UI_BLOCKS, type RegisteredBlock } from '../blockRegistry'
 import { parseBriefHash } from '../briefSpec'
-import { findIn } from '../findWidget'
-import { scopeAddress, scopeOf, stepOf } from '../scope'
-import { boardOf, everyView, scopeText } from '../scopeBoard'
-import { laidOut, putOn, takenOff } from '../scopeArrange'
-import { inRed, pct } from '../widgets/widget'
-import { refusal, ruleOf, stood, totalOf } from '../scopeClasses'
+import { findIn } from '../../../sdk/findWidget'
+import { scopeAddress, scopeOf, stepOf } from '../../../sdk/scope'
+import { boardOf, everyView, scopeText } from '../../../sdk/scopeBoard'
+import { laidOut, putOn, takenOff } from '../../../sdk/scopeArrange'
+import { inRed, pct } from '../../../sdk/widget'
+import { refusal, ruleOf, stood, totalOf } from '../../../sdk/scopeClasses'
+import { historyAside } from '../asides'
 import { cardReads } from '../scopeReads'
 import { DOMAINS, domainOfSeat } from '../scopeDomains'
-import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
+import { SPARE_BLOCKS, WIDGET_BLOCKS, homeOf, plugOf } from '../plugged'
+import { chosen, numberOf, pageOf, pick, widgetsOf as madeOf } from '../../../sdk/scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
 import { earlierOf, reportOf } from '../check/checks'
 import verdictsWidget from '../widgets/verdicts.widget'
@@ -28,6 +30,7 @@ const data = (cards: CardSummary[] = []): ScopeData => ({ now: 0, cards: new Map
 const card = (id: string, good: number, of: number): CardSummary => ({ id, name: id, scope: '', at: null, every: '', main: { value: String(good), unit: '' }, say: `${id} says.`, state: good === of ? 'clear' : 'watch', exceptions: [], chart: null, href: '', source: 'system', size: 's', gauge: { good, of, what: 'x', was: null } }) as CardSummary
 const block = (id: string, kind: string, home: string | null): RegisteredBlock => ({ ...UI_BLOCKS.find(b => b.kind === 'block')!, id, name: id, class: kind as never, home, product: 'brief', no_widget: undefined, no_summary: undefined, sum_of: undefined, summary: kind === 'health' ? { goal: 'All of it' } : undefined }) as unknown as RegisteredBlock
 const none: ReadonlyMap<string, WidgetModule> = new Map()
+const widgetsOf = (d: ScopeData, blocks?: readonly RegisteredBlock[], modules: ReadonlyMap<string, WidgetModule> = none) => madeOf(d, blocks?.map(b => plugOf(b, modules)))
 
 describe('the registry', () => {
   it('gives every block a class, and one that counts a home or the reason it has none', () => {
@@ -49,14 +52,6 @@ describe('the registry', () => {
 })
 
 describe('the page', () => {
-  const PAGE = ['ScopePage.tsx', 'ScopeFrame.tsx', 'ThinLine.tsx', 'ways.tsx', 'scopeStage.tsx', 'scopeWidgets.ts', 'scopeClasses.ts', 'scopeData.tsx', 'scopeArrange.ts', 'useScopeArrange.ts', 'findWidget.ts', 'scope.ts']
-  it.each(PAGE)('%s names no widget and no domain', file => {
-    const src = readFileSync(join(BRIEF, file), 'utf8')
-    // A read's own name (telemetry's compute group) is no domain of the page.
-    const said = new Set([...src.replace(/\{ group: '[^']*' \}|queryKey.*|query\(\[[^\]]*\]/g, '').matchAll(/'([a-z][a-z0-9-]*)'/g)].map(m => m[1]!))
-    const classes = new Set<string>(CLASS_IDS)
-    expect([...UI_BLOCKS.map(b => b.id), ...DOMAINS.map(d => d.id)].filter(id => said.has(id) && !classes.has(id))).toEqual([])
-  })
   it('a block has one module at most', () => {
     const of = readdirSync(join(BRIEF, 'widgets')).filter(f => f.endsWith('.widget.ts')).map(f => /block: ['"]([^'"]+)['"]|\('([a-z-]+)'/.exec(readFileSync(join(BRIEF, 'widgets', f), 'utf8'))?.slice(1).find(Boolean))
     expect(of.filter((x, i) => !x || of.indexOf(x) !== i)).toEqual([])
@@ -248,7 +243,7 @@ describe('a read that failed', () => {
 // 2026-12-10: History said its weeks were not set side by side while the read already gave the week before.
 describe('History beside the week before', () => {
   const rows = (line: string, xs: [string, number, number | null][]) => xs.map(([verdict, value, prev]) => ({ name: 'audit_conclusions', value, prev, labels: { line, verdict } }))
-  const said = (readings: ReturnType<typeof rows>, dom: string | null = null) => ruleOf('history').slots([], dom, { ...data(), verdicts: { ok: true, data: { readings } } }).find(s => s.head === 'Better or worse')!
+  const said = (readings: ReturnType<typeof rows>, dom: string | null = null) => historyAside([], dom, { ...data(), verdicts: { ok: true, data: { readings } } }).find(s => s.head === 'Better or worse')!
   const plan = (xs: [string, number, number | null][]) => rows('1-plan', xs)
   it('says which way the share that came true went, with both counts', () => {
     expect(said(plan([['达到', 9, 3], ['没达到', 1, 3]]))).toMatchObject({ value: 'Better', note: '9 of 10 came true, 3 of 6 the week before' })

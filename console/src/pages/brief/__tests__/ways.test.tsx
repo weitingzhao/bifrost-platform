@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { standing } from '../PickRow'
-import { ScopeFrame } from '../ScopeFrame'
-import { ThinLine } from '../ThinLine'
+import { standing } from '../../../sdk/PickRow'
+import { ScopeFrame } from '../../../sdk/ScopeFrame'
+import { ThinLine } from '../../../sdk/ThinLine'
 import { TopBar } from '../TopBar'
-import { WAY_KEY, WaySwitch, useWay } from '../ways'
-import { pageOf, widgetsOf } from '../scopeWidgets'
-import { type ScopeData, redFirst, type Widget } from '../widgets/widget'
+import { WaySwitch, useWay, wayKey } from '../../../sdk/ways'
+import { pageOf, widgetsOf } from '../../../sdk/scopeWidgets'
+import { redFirst } from '../../../sdk/widget'
+import type { ScopeData, Widget } from '../widgets/widget'
 
 /*
  * m_01M9FBHBT6 (2026-12-10): the lobby seen three ways, one kept by the person, and the thin line's menus.
@@ -16,7 +17,7 @@ function Page({ alone }: { alone: boolean }) {
   return <><p data-testid="way">{way}</p><WaySwitch way={way} choose={choose} /></>
 }
 const way = () => screen.getByTestId('way').textContent
-beforeEach(() => { localStorage.removeItem(WAY_KEY); vi.stubGlobal('scrollTo', () => undefined) })
+beforeEach(() => { localStorage.removeItem(wayKey()); vi.stubGlobal('scrollTo', () => undefined) })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('the way the page is seen', () => {
@@ -24,7 +25,7 @@ describe('the way the page is seen', () => {
     const { unmount } = render(<Page alone={false} />)
     expect(way()).toBe('summary')
     fireEvent.click(screen.getByRole('button', { name: 'Balanced' }))
-    expect([way(), localStorage.getItem(WAY_KEY)]).toEqual(['balanced', 'balanced'])
+    expect([way(), localStorage.getItem(wayKey())]).toEqual(['balanced', 'balanced'])
     unmount(); render(<Page alone={false} />)
     expect(way()).toBe('balanced')
   })
@@ -32,18 +33,18 @@ describe('the way the page is seen', () => {
     const { rerender } = render(<Page alone={false} />)
     rerender(<Page alone />); expect(way()).toBe('widgets')
     rerender(<Page alone={false} />); expect(way()).toBe('summary')
-    expect(localStorage.getItem(WAY_KEY)).toBeNull()
+    expect(localStorage.getItem(wayKey())).toBeNull()
   })
   it('an address with a widget alone opens in Widgets', () => {
     render(<Page alone />); expect(way()).toBe('widgets')
   })
   it('a widget opened from Balanced stays in Balanced', () => {
-    localStorage.setItem(WAY_KEY, 'balanced')
+    localStorage.setItem(wayKey(), 'balanced')
     const { rerender } = render(<Page alone={false} />); rerender(<Page alone />)
     expect(way()).toBe('balanced')
   })
   it('what is kept and unknown is Summary', () => {
-    localStorage.setItem(WAY_KEY, 'loud'); render(<Page alone={false} />)
+    localStorage.setItem(wayKey(), 'loud'); render(<Page alone={false} />)
     expect(way()).toBe('summary')
   })
 })

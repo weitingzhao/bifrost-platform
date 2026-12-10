@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pagesOf } from '@/api/briefPages'
-import { addGroup, arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from '../arrangement'
+import { addGroup, arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from '../../../sdk/arrangement'
 import { applyLayout, parseBriefHash } from '../briefSpec'
 import { layout } from '../cards/cardLayout'
 

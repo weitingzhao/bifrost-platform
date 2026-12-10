@@ -3,16 +3,10 @@ import { useState } from 'react'
 import { ENGINE_SIZES_PATH, ENGINE_SIZES_READ, type BriefSizes, fetchBriefSizes, putBriefSize, sizesOnEngine } from '@/api/briefSizes'
 import { engineQueryKey } from '@/api/engine'
 import { useEngineLive } from '@/api/engineLive'
+import type { CardSizes } from '../../../sdk/page'
 import type { Family } from './cardTypes'
 
-/** What a card grid needs to draw the user's sizes and change them (BRIEF-SPEC 5d). */
-export type CardSizes = {
-  /** The user's band for a block on this page; undefined: the registry's family. */
-  chosen: (block: string) => Family | undefined
-  choose: (block: string, size: Family | 'default') => void
-  /** Why the sizes are not kept or not read, when so: the control says it. */
-  note: string | null
-}
+export type { CardSizes }
 
 // Changes a write did not keep stay for this tab, as the arrangements do (useBriefPages): a read-only Console still shows
 // them after a reload, and the note says they are not kept.

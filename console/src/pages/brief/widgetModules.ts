@@ -1,4 +1,4 @@
-import { plugIn } from './scopeWidgets'
+import { plugIn } from './plugged'
 import './widgets/mapFace'
 import type { WidgetModule } from './widgets/widget'
 

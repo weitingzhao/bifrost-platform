@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CardSummary } from '../cards/cardTypes'
-import { SPARE_BLOCKS, WIDGET_BLOCKS, homeOf } from '../scopeWidgets'
+import { SPARE_BLOCKS, WIDGET_BLOCKS, homeOf } from '../plugged'
 import branches from '../widgets/ci-branches.widget'
 import issues from '../widgets/ci-issues.widget'
 import now from '../widgets/ci-now.widget'

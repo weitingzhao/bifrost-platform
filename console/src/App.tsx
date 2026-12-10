@@ -4,7 +4,7 @@ import { useLoadPlatformIdentity } from '@/api/platformIdentity'
 import { useEffect, useState } from 'react'
 import { ConsolePage } from '@/pages/ConsolePage'
 import { BriefPage } from '@/pages/brief/BriefPage'
-import { ScopePage, useScope } from '@/pages/brief/ScopePage'
+import { ScopePage, useScope } from '@/pages/brief/lobby'
 import { keepOpener } from '@/pages/brief/opener'
 import { isBriefHash } from '@/pages/brief/briefSpec'
 

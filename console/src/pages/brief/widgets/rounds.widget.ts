@@ -14,12 +14,12 @@ export default splitWidget<Round>({
       // Two lines of one domain, each with a round: the second says whose it is.
       const second = domain == null || open.findIndex(x => x.domain === domain) !== i
       const own = l.id.replace(/^[\d-]+/, '').replace(/^sdk-|-(brief|ui)$/g, '').replace(/-/g, ' ').replace(/^(\w{1,3}$|\w)/, x => x.toUpperCase())
-      return { line: l.id, name: `Round ${/R(\d+)$/.exec(r.id ?? '')?.[1] ?? ''}`.trim(), label: second ? own : nameOf(domain), domain, delivered, total: r.items_total!, started: at?.started ?? null, due, lateMs: due != null && delivered < r.items_total! && due < d.now ? d.now - due : 0, left: (r.left_ids ?? []).map(id => ({ id, title: d.titles.get(id) ?? id })) }
+      return { line: l.id, name: `Round ${/R(\d+)$/.exec(r.id ?? '')?.[1] ?? ''}`.trim(), label: second ? own : nameOf(domain), domain, delivered, total: r.items_total!, started: at?.started ?? null, due, dated: at != null, lateMs: due != null && delivered < r.items_total! && due < d.now ? d.now - due : 0, left: (r.left_ids ?? []).map(id => ({ id, title: d.titles.get(id) ?? id })) }
     })
   },
   of: (rounds, d) => {
     const done = rounds.reduce((n, r) => n + r.delivered, 0), all = rounds.reduce((n, r) => n + r.total, 0)
-    const late = [...rounds].sort((a, b) => b.lateMs - a.lateMs)[0]!, full = rounds.filter(r => r.delivered >= r.total).length, undated = rounds.filter(r => d.rounds.has(r.line) && r.due == null && r.delivered < r.total).length
+    const late = [...rounds].sort((a, b) => b.lateMs - a.lateMs)[0]!, full = rounds.filter(r => r.delivered >= r.total).length, undated = rounds.filter(r => r.dated && r.due == null && r.delivered < r.total).length
     const next = rounds.map(r => r.due).filter((x): x is number => x != null && x > d.now).sort((a, b) => a - b)[0]
     return {
       kind: 'build', name: rounds.length === 1 ? rounds[0]!.name : 'Rounds under way', value: pct(done, all), unit: `${done} of ${all} delivered`, ...(late.lateMs ? { late: true } : {}),

@@ -3,7 +3,8 @@ import type { BriefSources } from '../briefCells'
 import { parseBriefHash } from '../briefSpec'
 import { MAP_LINE, mapBlock, mapStatusPath } from '../mapBlocks'
 import type { MapCard } from '../mapFace'
-import { WIDGET_BLOCKS, homeOf, widgetsOf } from '../scopeWidgets'
+import { WIDGET_BLOCKS, homeOf, plugOf } from '../plugged'
+import { widgetsOf } from '../../../sdk/scopeWidgets'
 import type { ScopeData } from '../widgets/widget'
 import '../widgetModules'
 
@@ -18,7 +19,7 @@ const status = (more: object = {}) => ({ ok: true, data: { version: 1, at: '2026
 const std = (id: string, value: number, target: number, steps: { from: number; to: number; at?: string }[] | null, more: object = {}) => ({ id, title: `title ${id}`, value, target, measured: true, steps: steps?.map(s => ({ at: '2026-12-09T20:00:00Z', ...s })) ?? null, ...more })
 const src = (mapStatus: object, standard: object[] = []): BriefSources => ({ evaluation: { ok: true, data: { readings: [] } }, mapStatus, capabilities: { ok: true, data: { lines: [], standard } } }) as unknown as BriefSources
 const card = (id: Parameters<typeof mapBlock>[0], s: BriefSources) => mapBlock(id, spec, s, NOW).card as MapCard
-const drawn = (cards: MapCard[]) => widgetsOf({ now: NOW, cards: new Map(cards.map(c => [c.id, c])), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() } as ScopeData, WIDGET_BLOCKS.filter(b => cards.some(c => c.id === b.id)))
+const drawn = (cards: MapCard[]) => widgetsOf({ now: NOW, cards: new Map(cards.map(c => [c.id, c])), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() } as ScopeData, WIDGET_BLOCKS.filter(b => cards.some(c => c.id === b.id)).map(b => plugOf(b)))
 
 describe('the scan (Now)', () => {
   it('every place read: nothing stopped, the slowest first', () => {

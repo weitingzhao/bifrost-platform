@@ -705,48 +705,6 @@ a.brief-kind-up:hover { text-decoration: underline; }
   .brief td[data-wrap-n=normal], .brief td[data-wrap-n=normal] .brief-cell-sub { white-space: normal; text-overflow: clip; overflow: visible; }
 }
 
-/* The summary's tools in the head (BRIEF-SPEC 5f, 5h): a search field that adds a widget, Edit, and ⋯. They take the
- * head's middle, as a dashboard's search does; on a narrow screen they take a row of their own. */
-.sum-tools { flex: 1 1 260px; max-width: 460px; min-width: 0; display: flex; align-items: center; gap: 6px; margin-inline: auto; font-size: 12px; }
-.sum-find { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; height: 28px; padding: 0 10px; gap: 6px;
-  border-radius: 999px; border: 1px solid var(--table-rule); background: color-mix(in srgb, var(--foreground) 4%, var(--card)); color: var(--muted-foreground); }
-.sum-find:focus-within { border-color: color-mix(in srgb, var(--foreground) 35%, transparent); }
-.sum-find > svg { width: 14px; height: 14px; flex: none; }
-.sum-find input { all: unset; flex: 1; min-width: 0; color: var(--foreground); font-size: 12px; }
-.sum-find input::placeholder { color: var(--muted-foreground); }
-.sum-find input::-webkit-search-cancel-button { display: none; }
-.sum-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; cursor: pointer;
-  border: 1px solid var(--table-rule); color: var(--foreground); white-space: nowrap; }
-.sum-btn > svg { width: 13px; height: 13px; }
-.sum-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
-.sum-btn[aria-pressed=true] { background: var(--color-info); border-color: transparent; color: var(--background); font-weight: 600; }
-.sum-btn:disabled { opacity: .4; cursor: default; }
-.sum-btn:focus-visible { outline: 2px solid var(--ring, var(--primary)); }
-.sum-icon { width: 28px; padding: 0; justify-content: center; }
-.sum-more { position: relative; }
-.sum-dot { position: absolute; top: 1px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--state-waiting); pointer-events: none; }
-.sum-pop { position: absolute; z-index: 30; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; border-radius: 12px; border: 1px solid var(--table-rule);
-  background: var(--card-fill-solid, var(--card)); box-shadow: var(--brief-lift-drag); }
-.sum-found { left: 0; right: 0; min-width: 300px; max-height: 360px; overflow: auto; }
-.sum-kind { display: flex; align-items: center; gap: 7px; padding: 8px 8px 3px; font-size: 12px; color: var(--muted-foreground); } .sum-kind .kind-icon { width: 14px; height: 14px; }
-.sum-found button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; width: 100%; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
-.sum-found button > em, .sum-found button > i { font-style: normal; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sum-found button > i { grid-column: 3; } .sum-found button > b { white-space: nowrap; } .sum-found button > span { grid-column: 1 / -1; }
-.sum-found button:hover, .sum-found [data-sel] > button { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
-.sum-found b { font-weight: 600; color: var(--foreground); }
-.sum-found span { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sum-none { padding: 6px 8px; color: var(--muted-foreground); }
-.sum-narrow { display: none; } .sum-sort { width: 220px; gap: 2px; } .sum-item[role=menuitemradio]::before { content: '○'; margin-right: 8px; color: var(--muted-foreground); } .sum-item[aria-checked=true]::before { content: '●'; color: var(--foreground); }
-.sum-menu { right: 0; width: 280px; grid-template-columns: minmax(0, 1fr); white-space: normal; display: grid; gap: 8px; }
-.sum-own { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 2px 4px; }
-.sum-own > span { width: 100%; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
-.sum-own a[aria-current] { font-weight: 600; text-decoration: none; }
-.sum-new { display: flex; gap: 6px; }
-.sum-new input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; border: 1px solid var(--table-rule); background: var(--card); color: var(--foreground); font: inherit; }
-.sum-item { all: unset; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; cursor: pointer; color: var(--foreground); }
-.sum-item:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
-.sum-note { margin: 0; padding: 0 4px; font-size: 11px; color: var(--muted-foreground); }
-@media (max-width: 767px) { .sum-tools { order: 5; flex-basis: 100%; max-width: none; } }
-
 /* A summary's opening (BRIEF-SPEC 5q): the number first, then the goal in words; a row per widget in the same order. */
 .summary-goal { container: summary-goal / inline-size; display: grid; gap: 12px; padding: 18px 20px; margin: 0 0 12px; background: var(--card); border: 1px solid var(--card-border, transparent); border-radius: var(--card-radius, 18px); font-variant-numeric: tabular-nums; }
 .summary-goal-top { margin: 0; display: flex; align-items: center; gap: 24px; }
@@ -789,3 +747,9 @@ a.brief-kind-up:hover { text-decoration: underline; }
   .summary-goal-goal { grid-column: 1 / -1; grid-row: 2; font-size: 12px; }
   .summary-goal-moved { display: none; }
 }
+
+/* What a page shows of the engine (sdk/), in this house. */
+.brief-title-kind { margin-right: 10px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.brief-title-kind .kind-name { vertical-align: middle; }
+.brief.brief-scope { padding-top: 0; } .brief-scope > .brief-head { margin-bottom: 0; }
+.wd .wd-detail :is(th, td *, li > small, .brief-source, .brief-source *, .brief-figure dt, .brief-figure .brief-figure-aside, .brief-filter-head, .brief-filter-run > a, .brief-method > summary, .brief-trend-values, .brief-note-caveat) { font-size: 13px; }

@@ -1,0 +1,79 @@
+import { type Plug, start } from '../../sdk/host'
+import type { Data } from '../../sdk/widget'
+import { type BandKind, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
+import { buildAside, historyAside } from './asides'
+import { isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
+import { DOMAINS, DOMAIN_BY_ID, domainOfSeat, onMap } from './scopeDomains'
+import { cardWidget } from './widgets/card'
+import type { ScopeData, WidgetModule } from './widgets/widget'
+import CHECKS from './widget-checks.json'
+
+/*
+ * What this Console plugs into the engine (sdk/): its domains, its blocks that are widgets, and how its addresses are
+ * read. Loading this file starts the engine; the page hands it the rest (lobby.tsx), get_brief needs no more.
+ */
+
+/** A block's home domain: the one it is counted in; null: none, so it counts in the lobby alone. */
+export const homeOf = (b: RegisteredBlock): string | null => (b.home !== undefined ? b.home : domainOfSeat(b.line))
+/** Every block that is a widget: of a class, not a scene nor a part of another block's page, and no reason given not to. */
+export const WIDGET_BLOCKS: readonly RegisteredBlock[] = UI_BLOCKS.filter(b => b.class && b.kind === 'block' && b.product === 'brief' && !b.no_widget && (b.home === null || !b.no_summary))
+const COUNTED: ReadonlySet<string> = new Set(WIDGET_BLOCKS.map(b => b.id))
+/** The other blocks a person may still find and put on a page: shown there, and counted nowhere. One that reads a line's
+ *  plan (line) needs a page that has a line. */
+export const SPARE_BLOCKS: readonly (RegisteredBlock & { class: BandKind; plan: boolean })[] = UI_BLOCKS.flatMap(b => (b.class && b.kind === 'block' && !COUNTED.has(b.id) && isSummaryWidget(b.id) ? [{ ...b, class: b.class, plan: isPlanCard(b.id) }] : []))
+/** The line a domain's blocks are read for. */
+export const domainLine = (dom: string): string | null => {
+  const d = DOMAIN_BY_ID.get(dom)!, p = UI_PRESETS.find(x => x.id === d.preset)
+  return (p && pageLine(p)) ?? d.seats.find(s => !s.endsWith('*')) ?? null
+}
+/** The pages that are no domain's (a Board, what is owed), for a domain. */
+const boardsOf = (dom: string): { name: string; href: string }[] => {
+  const line = domainLine(dom)
+  return line ? UI_PRESETS.filter(p => !DOMAINS.some(d => d.preset === p.id)).map(p => ({ name: p.name, href: presetAddress(p, line) })) : []
+}
+/** What a domain's page's address begins with, when the registry has a page for it. */
+const pageOf = (preset: string | undefined): string | undefined => {
+  const p = preset ? UI_PRESETS.find(x => x.id === preset) : undefined, line = p && /[?&]line=([^&<]+)(?:&|$)/.exec(p.url)?.[1]
+  return p && `preset=${p.id}${line ? `&line=${line}` : ''}`
+}
+
+const MODULES = new Map<string, WidgetModule>()
+/** The widgets' own modules, put in by whoever can find their files: the page (widgetModules.ts) and get_brief (agentText.ts). */
+export const plugIn = (modules: readonly WidgetModule[]): void => { for (const m of modules) MODULES.set(m.block, m) }
+
+/** The blocks a widget is drawn from, its own first. */
+export const blocksOf = (id: string): string[] => [id, ...(MODULES.get(id)?.with ?? [])]
+/** The blocks whose cards a domain's widgets are drawn from. */
+export const cardIdsOf = (dom: string | null): string[] => [...new Set(WIDGET_BLOCKS.filter(b => homeOf(b) === dom).flatMap(b => blocksOf(b.id)))]
+
+const formOf = (b: RegisteredBlock) => ({ id: b.id, name: b.name, tab: b.tab, class: b.class!, home: homeOf(b), ask: b.ask, answers: b.answers, goal: b.summary?.goal, goal_by: b.summary?.goal_by, fresh_min: b.fresh_min, sum_of: b.sum_of })
+/** A block as the engine takes a widget: by its module where it has one, else by its card. */
+export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetModule> = MODULES): Plug => ({
+  ...formOf(b),
+  get split() { const m = modules.get(b.id); return !!m && 'of' in m },
+  parts: () => [b.id, ...(modules.get(b.id)?.with ?? [])].map(id => ({ id, name: UI_BLOCKS.find(x => x.id === id)?.name ?? id })),
+  make(of: Data) {
+    const d = of as ScopeData, m = modules.get(b.id), card = d.cards.get(b.id)
+    const made = !m ? (card ? cardWidget(card, b.class!, homeOf(b)) : undefined) : 'make' in m ? m.make(d, card) : m.rows(d, card)
+    if (made === undefined) return d.dark.get(b.id)
+    return Array.isArray(made) && m && 'of' in m ? { rows: made as { domain: string | null }[], of: (rows, domain) => m.of(rows, d, domain) } : made as Exclude<typeof made, unknown[]>
+  },
+})
+const spareOf = (b: (typeof SPARE_BLOCKS)[number]): Plug => ({ ...plugOf(b, new Map()), spare: true, of_domain: b.plan })
+
+const KEYS = new Set(['lead', 'at', 'w', 'by', 'line', 'preset', 'as', 'days', 'proposal'])
+/** The domain an address opens the lobby at; undefined: it opens a page with its own blocks named, or a Board. */
+function opens(hash: string, q: URLSearchParams): string | null | undefined {
+  const preset = q.get('preset') === 'lobby' ? null : q.get('preset')
+  // A proposal for a page with its own blocks; without a page there is nothing to preview, and the lobby opens.
+  if ([...q.keys()].some(k => !KEYS.has(k)) || (preset && q.get('proposal') && !q.get('lead'))) return undefined
+  const dom = preset ? DOMAINS.find(d => d.preset === preset)?.id : DOMAINS.find(d => d.id === q.get('at'))?.id ?? null
+  return !preset && !parseBriefHash(hash).lobby ? undefined : dom
+}
+
+start({
+  root: '#brief', id: 'bifrost.lobby', zone: 'America/Chicago',
+  domains: DOMAINS.map(d => ({ id: d.id, name: d.name, page: pageOf(d.preset), about: onMap(d.id), boards: boardsOf(d.id) })),
+  plugs: [...WIDGET_BLOCKS.map(b => plugOf(b)), ...SPARE_BLOCKS.map(spareOf)],
+  opens, goesBad: CHECKS.can_go_bad, aside: { build: buildAside, history: historyAside },
+})

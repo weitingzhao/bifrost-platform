@@ -5,7 +5,7 @@
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { readScope, plug } from '../src/pages/brief/agentText'
-import { scopeOf } from '../src/pages/brief/scope'
+import { scopeOf } from '../src/sdk/scope'
 import { keepFuller, saveReading, watched } from '../src/pages/brief/spoil'
 
 const failed: string[] = []

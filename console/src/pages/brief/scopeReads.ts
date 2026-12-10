@@ -7,7 +7,7 @@ import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
 import { ledgerOf, ledgerPath, type LedgerLine } from './lineBlocks'
 import { type LineDebt, DEBT_ALL_PATH, lineDebtOf } from './lineDebt'
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from './linesBlocks'
-import { cardIdsOf } from './scopeWidgets'
+import { cardIdsOf } from './plugged'
 import { DOMAINS } from './scopeDomains'
 import type { NodeRow, RoundDates } from './widgets/widget'
 

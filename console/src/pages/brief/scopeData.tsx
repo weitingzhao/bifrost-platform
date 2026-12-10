@@ -11,7 +11,8 @@ import { briefPlan } from './briefText'
 import type { ReadDef } from './briefReadList'
 import type { CardSummary } from './cards/cardTypes'
 import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
-import { domainLine } from './scopeWidgets'
+import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
+import { domainLine } from './plugged'
 import { domainOfSeat, peopleOf } from './scopeDomains'
 import type { NodeRow, RoundDates, ScopeData } from './widgets/widget'
 import { readOf, useBriefSources } from './useBriefSources'
@@ -74,6 +75,8 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
   const reads = [...cardReads().filter(r => wide || first(r)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
-  const data: ScopeData = { now: Date.now(), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map(reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : []))), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: readOf(map), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  // The map answers whoever is signed in.
+  const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)
+  const data: ScopeData = { now: Date.now(), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map(reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : []))), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
   return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

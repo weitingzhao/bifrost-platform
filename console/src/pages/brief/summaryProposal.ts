@@ -6,14 +6,15 @@
  * another summary, is said, not drawn.
  */
 
-import { type BriefGroup, type BriefPageDef, isGroupKey } from '../../api/briefPageShape'
+import { type BriefGroup, isGroupKey } from '../../sdk/pageShape'
+import { type Proposal, isDrawable } from '../../sdk/proposal'
 import { isSummaryWidget } from './briefSpec'
 import { isObj } from './briefKit'
 
 export const PROPOSAL_FORMAT = 'bifrost.summary-proposal/1'
 export const proposalPath = (hex: string) => `/api/v1/agentrt/artifacts/sha256:${hex}`
 
-export type SummaryProposal = { page: string; theme: string; why: string; def: BriefPageDef; reasons: Record<string, string>; dropped: string[] }
+export type SummaryProposal = Proposal & { page: string }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
@@ -46,5 +47,4 @@ export function proposalOf(text: string, key: string | null): SummaryProposal | 
   }
 }
 
-/** A proposal that can be drawn (not a reason it cannot). */
-export const isDrawable = (p: SummaryProposal | { why: string } | null): p is SummaryProposal => p != null && 'def' in p
+export { isDrawable }

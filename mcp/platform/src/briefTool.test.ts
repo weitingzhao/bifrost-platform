@@ -165,7 +165,7 @@ test('get_brief says when the checkout brief modules are not what the platform r
     throw new Error(args.join(' '))
   }
   const prodHealth = { namespace: 'bifrost-platform-prod' }
-  assert.match(await briefCodeDrift(prodHealth, get, git('console/src/pages/brief/briefText.ts')) ?? '', /PROD runs aaaaaaaaa, whose console\/src\/pages\/brief differs/)
+  assert.match(await briefCodeDrift(prodHealth, get, git('console/src/pages/brief/briefText.ts')) ?? '', /PROD runs aaaaaaaaa, whose console\/src\/pages\/brief or console\/src\/sdk differs/)
   assert.match(await briefCodeDrift(prodHealth, get, git('', false)) ?? '', /does not have/)
   assert.equal(await briefCodeDrift(prodHealth, get, git('')), undefined)
   assert.equal(await briefCodeDrift({ namespace: 'bifrost-platform-stg' }, get, git('x')), undefined)

@@ -1,6 +1,6 @@
 /**
  * get_brief: the Console's #brief blocks as compact text, for an agent to judge from (UI pilot, 2026-12-04). It runs
- * the Console's own pure brief modules (console/src/pages/brief: briefSpec, briefModel, briefCells, servicesBlocks,
+ * the Console's own pure brief modules (console/src/pages/brief, and the engine they run on, console/src/sdk: briefSpec, briefModel, briefCells, servicesBlocks,
  * briefText), so the page a person opens and the text an agent reads decide the same reads and draw the same blocks.
  *
  * The modules are imported when the tool is called, never at the top: every session's MCP server starts from the
@@ -132,7 +132,7 @@ export async function briefText(
 /** Runs git in the checkout this server's brief modules are loaded from (the bifrost-platform repository). */
 export type Git = (args: string[]) => string
 
-const BRIEF_PATH = 'console/src/pages/brief'
+const BRIEF_PATHS = ['console/src/pages/brief', 'console/src/sdk']
 const COMMIT = /^[0-9a-f]{40}$/
 
 /**
@@ -167,11 +167,11 @@ export async function briefCodeDrift(health: unknown, get: (path: string) => Pro
     return `code: ${env.toUpperCase()} runs bifrost-platform ${runs.slice(0, 9)}, which this checkout (${here.slice(0, 9)}) does not have; this text was built by the checkout's brief modules and may count differently from the page`
   }
   try {
-    if (git(['diff', '--name-only', runs, here, '--', BRIEF_PATH]) === '') return undefined
+    if (git(['diff', '--name-only', runs, here, '--', ...BRIEF_PATHS]) === '') return undefined
   } catch {
     return undefined
   }
-  return `code: this text was built by the brief modules at ${here.slice(0, 9)} (this checkout); ${env.toUpperCase()} runs ${runs.slice(0, 9)}, whose ${BRIEF_PATH} differs: the page may count differently`
+  return `code: this text was built by the brief modules at ${here.slice(0, 9)} (this checkout); ${env.toUpperCase()} runs ${runs.slice(0, 9)}, whose ${BRIEF_PATHS.join(' or ')} differs: the page may count differently`
 }
 
 function checkoutGit(): Git {

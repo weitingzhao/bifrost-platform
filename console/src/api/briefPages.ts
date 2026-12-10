@@ -10,7 +10,7 @@ import { engineServes, type EngineLive } from '@/api/engineLive'
  * (agents?read=brief-pages, the viewer's own sign-in passed on); written to the platform.
  */
 
-import { type BriefGroup, type BriefPageDef, GROUP_KEY, isGroupKey } from './briefPageShape'
+import { type BriefGroup, type BriefPageDef, GROUP_KEY, isGroupKey } from '../sdk/pageShape'
 export { type BriefGroup, type BriefPageDef, GROUP_KEY, isGroupKey }
 export type PageMap = Record<string, BriefPageDef>
 export type BriefPages = { pages: PageMap; version: number }

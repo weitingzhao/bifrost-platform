@@ -1,18 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ENGINE_PAGES_PATH, ENGINE_PAGES_READ, type BriefPageDef, type BriefPages, type PageMap, fetchBriefPages, pagesOnEngine, putBriefPage } from '@/api/briefPages'
+import { ENGINE_PAGES_PATH, ENGINE_PAGES_READ, OWN_PREFIX, type BriefPages, type PageMap, fetchBriefPages, ownKey, pagesOnEngine, putBriefPage } from '@/api/briefPages'
 import { engineQueryKey } from '@/api/engine'
 import { useEngineLive } from '@/api/engineLive'
+import type { UserPages } from '../../sdk/page'
 
-/** What a page needs to draw the user's summaries and change them (BRIEF-SPEC 5f). */
-export type UserPages = {
-  /** The user's kept pages, with this tab's changes not kept on top. */
-  pages: PageMap
-  /** Keep one page's list (and a title for a page of the user's own); reset: true takes it back. */
-  save: (page: string, change: BriefPageDef | { reset: true }) => void
-  /** Why the pages are not kept or not read, when so. */
-  note: string | null
-}
+export type { UserPages }
 
 // Changes a write did not keep stay for this tab (sessionStorage), so a summary made on a read-only Console still opens
 // on its own address in the same tab; the note says they are not kept.
@@ -53,12 +46,15 @@ export function useBriefPages(): UserPages {
     if (v.blocks[0] === '__reset__') delete pages[k]
     else pages[k] = v
   }
+  const save: UserPages['save'] = (page, change) => {
+    set(page, 'reset' in change ? null : { ...(change.title ? { title: change.title } : {}), blocks: change.blocks, ...(change.groups && Object.keys(change.groups).length ? { groups: change.groups } : {}), ...(change.off?.length ? { off: change.off } : {}), ...(change.sort ? { sort: change.sort } : {}) })
+    put.mutate({ page, change })
+  }
+  const address = (k: string) => `#brief?page=${k}`
   return {
-    pages,
-    save: (page, change) => {
-      set(page, 'reset' in change ? null : { ...(change.title ? { title: change.title } : {}), blocks: change.blocks, ...(change.groups && Object.keys(change.groups).length ? { groups: change.groups } : {}), ...(change.off?.length ? { off: change.off } : {}), ...(change.sort ? { sort: change.sort } : {}) })
-      put.mutate({ page, change })
-    },
+    pages, save,
+    own: Object.entries(pages).filter(([k]) => k.startsWith(OWN_PREFIX)).map(([key, p]) => ({ key, title: p.title || key, href: address(key) })),
+    create: title => { const k = ownKey(title, Object.keys(pages)); save(k, { title, blocks: [] }); return address(k) },
     note: failed ?? (live.isLoading || (!viaEngine && !Object.keys(here).length) ? null : !viaEngine ? 'summaries are kept, but this engine does not read them back yet: they hold in this tab only'
       : q.isError ? `summaries not read: ${(q.error as Error).message}` : null),
   }

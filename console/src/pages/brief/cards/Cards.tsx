@@ -1,17 +1,19 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BLOCK_GOAL, KIND_OF } from '../blockRegistry'
-import { KindName, KindTexture } from './KindMark'
+import { KindName, KindTexture } from '../../../sdk/KindMark'
 import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, fracText, GRADE_RULE, gradeOf, isGraded, movedBy, notJudged, shareText, sideText, sizeOf } from './cardTypes'
 import { type Columns, type LayoutItem, type Place, columnsAt, familyOf, layout } from './cardLayout'
-import type { Arrangement } from '../arrangement'
+import type { Arrangement } from '../../../sdk/arrangement'
 import { StillReading } from './StillReading'
 import { UI_BLOCKS } from '../blockRegistry'
 import { agoText, everyMs, leftText, useNow } from '../ticker'
 import './cards.css'
+import './kindFace.css'
 import { MergeGraph } from './MergeGraph'
-import type { CardSizes } from './useCardSizes'
-import { type CardArrange, useArrange } from './arrange'
+import type { CardSizes } from '../../../sdk/page'
+import { SizePick } from '../../../sdk/SizePick'
+import { type CardArrange, useArrange } from '../../../sdk/drag'
 import { CT_DAY } from '../briefKit'
 
 /** A line beside the number; one that names where it goes is a link (a conclusion's Interface line). */
@@ -729,24 +731,6 @@ function useColumns(): Columns {
   }, [])
   return n
 }
-
-/** A card's corner: the size the user picks for it, one click (Owner 12-08: a menu took two). S to XL side by side; the
- *  size it is drawn in is lit. Not picked yet, the default (the registry's family) is lit with a dotted ring; clicking
- *  the lit pick again goes back to the default. */
-export function SizePick({ id, name, fallback, sizes }: { id: string; name: string; fallback: Family | 'clear'; sizes: CardSizes }) {
-  const chosen = sizes.chosen(id)
-  const drawn = chosen ?? (fallback === 'clear' ? null : fallback)
-  return (
-    <div className="card-size" role="group" aria-label={`Size of ${name}`} title={sizes.note ?? 'Size of this widget, kept for you on this page; click the lit one again for the default'} {...(sizes.note ? { 'data-note': '' } : {})} data-testid={`card-size-${id}`}>
-      {FAMILIES.map(f => (
-        <button key={f} type="button" aria-pressed={drawn === f} {...(drawn === f && !chosen ? { 'data-auto': '' } : {})}
-          onClick={() => sizes.choose(id, chosen === f ? 'default' : f)} title={chosen === f ? `${f}, picked: click for the default (${fallback})` : drawn === f ? `${f}, the default` : f}>{f}</button>
-      ))}
-    </div>
-  )
-}
-
-const FAMILIES: readonly Family[] = ['S', 'M', 'L', 'XL']
 
 /** The cards in their order, each in its family's cells (cardLayout.layout); the zeros fold into one All-clear row
  *  under the grid. tools: controls a card owns, by card id (a hero draws them under its head). one: one card picked

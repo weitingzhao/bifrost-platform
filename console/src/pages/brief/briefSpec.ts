@@ -7,7 +7,7 @@
 
 import { SERVICE_BLOCKS } from './servicesBlocks'
 import type { BriefPageDef } from '@/api/briefPages'
-import { type Arrangement, arrangementOf, widgetsOf } from './arrangement'
+import { type Arrangement, arrangementOf, widgetsOf } from '../../sdk/arrangement'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
