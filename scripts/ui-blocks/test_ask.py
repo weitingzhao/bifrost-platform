@@ -70,6 +70,10 @@ class Five(unittest.TestCase):
     def test_the_words_name_another_domain(self):
         self.assertEqual(ask.ask(REG, 'Compute 怎么样', '3-4-verify-release-ci')[1:], ('compute', 'health'))
 
+    # m_01M9FPZD8G: it opened the domain at no class. The count of releases is on Health (main to PROD), not on History.
+    def test_how_often_it_was_released_is_on_health(self):
+        self.assertEqual(ask.ask(REG, 'CI 这周发了几次')[1:], ('ci', 'health'))
+
     def test_every_domain_is_heard_by_its_own_name(self):
         for d in REG['domains']:
             self.assertEqual((ask.domain_in(REG, d['name'] + ' 怎么样') or {}).get('id'), d['id'])
