@@ -38,6 +38,8 @@ export type Plug = {
   goal?: string | undefined; goal_by?: string | undefined
   /** How many minutes old its reading may be and still be called read lately. */
   fresh_min?: number | undefined
+  /** The reading it shows, by name; formed: it is a form and nothing else. tools: the system's own that act on what it shows. */
+  reading?: string | undefined; formed?: true; tools?: readonly string[] | undefined
   /** The widgets it adds up: it stands beside them and is not counted. */
   sum_of?: readonly string[] | undefined
   /** It may be found and put on a page, and is counted nowhere. of_domain: on a domain's page alone. */

@@ -4,7 +4,7 @@ import { pct } from '../../widget'
 
 const GOAL = 95
 export default {
-  id: 'on-time', name: 'Left on time', class: 'health', home: 'ferries', goal: `${GOAL}% of the ferries leave on time`, goal_by: 'the harbour master',
+  id: 'on-time', reading: 'departures', name: 'Left on time', class: 'health', home: 'ferries', goal: `${GOAL}% of the ferries leave on time`, goal_by: 'the harbour master',
   ask: ['Do the ferries leave on time', 'How many ferries were late this week'], answers: 'How many of this week’s ferries left on time, beside the goal',
   make: d => {
     const { left, onTime } = d as Harbour

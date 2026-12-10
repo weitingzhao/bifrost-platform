@@ -30,5 +30,5 @@ export function wordsOf(id: string, d: Data): string | null {
   const p = PLUG_BY_ID.get(id)
   if (!p || p.spare) return null
   const s = alone(p), all = widgetsOf(d, [p], [])
-  return scopeText(all, s, pageOf(all, s, d), null, d.now)
+  return scopeText(all, s, pageOf(all, s, d), null, d.now) + (p.tools?.length ? `\n\nTo act on it: ${p.tools.join(', ')}.` : '')
 }

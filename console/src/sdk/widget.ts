@@ -8,6 +8,7 @@
 import type { ReactNode } from 'react'
 import type { BandKind } from './classes'
 import { DOMAINS, DOMAIN_BY_ID, HOST } from './host'
+import type { Read } from './reading'
 import type { Trust } from './trust'
 import { movedText, shareText } from './words'
 
@@ -32,6 +33,8 @@ export type Data = {
   agrees?: ReadonlyMap<string, Agreement>
   /** The share each widget showed on an earlier day, for one that says none of its own. */
   earlier?: ReadonlyMap<string, Earlier>
+  /** What the forms plugged in show, by the reading's name. */
+  readings?: ReadonlyMap<string, Read>
   /** The widgets a person put on this page that no page counts. */
   spare?: readonly string[]
   people?: ReadonlyMap<string, Person>

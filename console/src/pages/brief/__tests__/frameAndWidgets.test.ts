@@ -25,7 +25,7 @@ const BRIEF = join(__dirname, '..'), SDK = join(BRIEF, '../../sdk')
 const src = (f: string) => readFileSync(f.startsWith('sdk/') ? join(SDK, f.slice(4)) : join(BRIEF, f), 'utf8')
 const ENGINE = readdirSync(SDK).filter(f => /\.(tsx?|css)$/.test(f)).map(f => `sdk/${f}`)
 /** A widget and its drawing, and the form one is plugged in by: the rest of the engine is the frame. */
-const OF_WIDGET = ['sdk/widget.ts', 'sdk/WidgetView.tsx', 'sdk/widget.css']
+const OF_WIDGET = ['sdk/form.ts', 'sdk/widget.ts', 'sdk/WidgetView.tsx', 'sdk/widget.css']
 const frame = [...ENGINE.filter(f => !OF_WIDGET.includes(f)), 'TopBar.tsx', 'topBar.css', 'agentText.ts', 'scopeData.tsx', 'scopeReads.ts', 'asides.ts', 'lobby.tsx', 'plugged.ts']
 const CODE = frame.filter(f => /\.tsx?$/.test(f)).sort(), STYLES = frame.filter(f => f.endsWith('.css')).sort()
 const bare = (t: string) => t.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '$1')

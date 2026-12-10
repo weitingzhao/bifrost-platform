@@ -12,7 +12,18 @@ export type Told = { id: string; name: string; class: string; domain: string | n
   heard?: readonly (readonly string[])[] }
 /** The system an install stands in: system.mjs, its default export. read: one widget in words, for an install that
  *  brings the tools; a system with tools of its own leaves it out. */
-export type System = { id: string; name: string; list: () => Promise<readonly Told[]>; read?: (id: string) => Promise<string | null> }
+export type System = {
+  id: string; name: string; list: () => Promise<readonly Told[]>; read?: (id: string) => Promise<string | null>
+  /** Beside the widgets, what it can be asked, a line each (ask: those a question is of), and one of them read. */
+  readings?: (ask?: string) => Promise<string[]>; reading?: (id: string) => Promise<string | null>
+  /** An agent's calls, each answered in words (calls.ts). */
+  connect?: () => Promise<string>
+  try?: (a: Ask) => Promise<string>
+  do?: (a: { try: string; words: string; by: string }) => Promise<string>
+  undo?: (a: { change: number; words?: string; by: string }) => Promise<string>
+}
+/** A change asked for: put in, change or take out; the widget's form, or the id of one to take out. */
+export type Ask = { change: string; widget?: string | ({ id?: string; reading?: unknown } & Record<string, unknown>) }
 
 /** A question as it is compared: its Latin words, and its Chinese two characters at a time. */
 export function pieces(text: string): Set<string> {

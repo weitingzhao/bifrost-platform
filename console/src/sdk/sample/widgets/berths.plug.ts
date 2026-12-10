@@ -2,7 +2,7 @@ import type { Plug } from '../../host'
 import type { Harbour } from '../numbers'
 
 export default {
-  id: 'berths', name: 'Berths', class: 'now', home: 'docks',
+  id: 'berths', reading: 'boats', name: 'Berths', class: 'now', home: 'docks',
   ask: ['Which boats are stuck at the berth', 'What is loading now'], answers: 'Which boats are at a berth now, and which of them have stopped loading',
   make: d => {
     const { berths } = d as Harbour, stuck = berths.filter(b => b.state === 'stopped')

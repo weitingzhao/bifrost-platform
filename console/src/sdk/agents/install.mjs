@@ -38,7 +38,9 @@ allowed-tools: Bash(node *)
 
 Find the question in the list, read that widget by the call its line names, and answer with its number and its page. If no
 widget answers it, say so before looking elsewhere.
-
+${system.connect ? `
+To put in, change or take out a widget, call connect and do as it says.
+` : ''}
 !\`${run('catalog')}\`
 `)
 console.log(out)

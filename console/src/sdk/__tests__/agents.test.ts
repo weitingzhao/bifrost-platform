@@ -3,9 +3,9 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { type Change, type Place, systemOf } from '../agents/calls'
 import { type Told, hintOf, isAsked, pointedBy, wrongWith } from '../agents/carry'
-import { start } from '../host'
-import harbour, { SAMPLE } from '../sample/system'
+import { harbour } from '../sample/system'
 import { toldAll } from '../told'
 
 /*
@@ -13,6 +13,9 @@ import { toldAll } from '../told'
  */
 const SDK = join(__dirname, '..')
 const told = (id: string, ...ask: string[]): Told => ({ id, name: id, class: 'Now', domain: null, ask, answers: 'What it is', open: '#x', read: `read_widget id=${id}` })
+
+/** Changes kept nowhere. */
+const kept = (): Place['keep'] & { kept: Change[] } => { const kept: Change[] = []; return { kept, all: () => Promise.resolve([...kept]), add: c => { kept.push(c); return Promise.resolve() } } }
 
 describe('what a widget carries', () => {
   it('cannot be made from a form that lacks a question, an answer or a name, and says which', () => {
@@ -36,13 +39,58 @@ describe('what a widget carries', () => {
     expect(['天气怎么样', '做完了没有', '好的', '先把它改了'].map(isAsked)).toEqual([true, true, false, false])
   })
   it('comes and goes with the widget', async () => {
-    const ids = async () => (await harbour.list()).map(w => w.id)
-    const was = await ids()
-    start({ ...SAMPLE, plugs: SAMPLE.plugs.filter(p => p.id !== 'on-time') })
-    expect([was.includes('on-time'), (await ids()).includes('on-time'), await harbour.read('on-time')]).toEqual([true, false, null])
-    start(SAMPLE)
-    expect([await ids(), await harbour.read('on-time')]).toEqual([was, expect.stringContaining('78 of 84')])
+    const p = harbour(kept()), all = systemOf(p), less = systemOf({ ...p, host: { ...p.host, plugs: p.host.plugs.filter(x => x.id !== 'on-time') } })
+    const ids = async (s: typeof all) => (await s.list()).map(w => w.id)
+    expect([(await ids(all)).includes('on-time'), (await ids(less)).includes('on-time'), await less.read!('on-time')]).toEqual([true, false, null])
+    expect(await all.read!('on-time')).toContain('78 of 84')
     expect(toldAll().flatMap(wrongWith)).toEqual([])
+  })
+})
+
+/* m_01M9GN494P (2026-12-10): adding, changing and taking out is an agent's, by a call. */
+describe('a change by a call', () => {
+  const FORM = { id: 'waits', name: 'Waiting for a ferry', class: 'health', domain: 'ferries', ask: ['How long do people wait for a ferry'], answers: 'How long people waited for a ferry, by day', reading: 'queue', goal: { at_most: 15, by: 'the harbour master' } }
+  const passed = (said: string) => /make_change try=(t\d+)/.exec(said)?.[1] ?? ''
+  const make = async (s: ReturnType<typeof systemOf>, change: string, widget: string | object) => s.do!({ try: passed(await s.try!({ change, widget: widget as never })), words: 'as asked', by: 'a test' })
+
+  it('is tried, made, changed, undone and taken out, and the system is then as it was', async () => {
+    const keep = kept(), s = systemOf(harbour(keep, () => 0)), was = [await s.list(), await s.read!('on-time')]
+    expect(await s.try!({ change: 'put in', widget: FORM })).toMatch(/^Passed[^]*the goal is at most 15 min/)
+    expect([await s.list(), keep.kept.length]).toEqual([was[0], 0])
+    expect(await make(s, 'put in', FORM)).toMatch(/^Change 1 is made.*undo_change change=1/)
+    expect([(await s.list()).some(w => w.id === 'waits'), await s.read!('waits'), keep.kept[0]]).toEqual([true, expect.stringContaining('0 of 1 at their goal'), expect.objectContaining({ by: 'a test', words: 'as asked', did: 'put in' })])
+    await make(s, 'change', { id: 'waits', goal: { at_most: 20 }, tools: ['call_a_boat'] })
+    expect(await s.read!('waits')).toMatch(/1 of 1 at their goal[^]*To act on it: call_a_boat\.$/)
+    expect(await s.undo!({ change: 1, by: 'x' })).toMatch(/^Not undone: waits was changed since, by change 2/)
+    expect(await s.undo!({ change: 2, by: 'x' })).toContain('waits is as it was')
+    expect(await s.read!('waits')).toContain('0 of 1 at their goal')
+    // The second is undone, so the first may be: nothing made after it stands.
+    expect([await s.undo!({ change: 1, by: 'x' }), await s.read!('waits'), await s.undo!({ change: 4, by: 'x' })]).toEqual([expect.stringContaining('waits is gone'), null, expect.stringContaining('waits is as it was')])
+    await make(s, 'take out', 'waits')
+    expect([await s.list(), await s.read!('on-time'), await s.read!('waits')]).toEqual([...was, null])
+  })
+  it('with a fault is refused, and the answer says what to do', async () => {
+    const s = systemOf(harbour(kept())), no = (widget: object | string, change = 'put in') => s.try!({ change, widget: widget as never })
+    expect(await no({ ...FORM, ask: [] })).toContain('ask: [] will not do; give a list with at least one question')
+    expect(await no({ ...FORM, reading: 'tide' })).toContain('tide did not answer: the tide gauge is broken')
+    expect(await no({ ...FORM, reading: 'moon' })).toContain('has no reading called moon; it has boats, departures')
+    expect(await no({ ...FORM, id: 'berths' })).toContain('berths (Berths) is there already; give another id')
+    expect(await no({ ...FORM, ask: ['Do the ferries leave on time'] })).toContain('on-time (Left on time) answers that question already')
+    expect(await no({ ...FORM, class: 'debt' })).toContain('Debt is shown from rows, number')
+    expect(await no('berths', 'take out')).toContain('no call changes it')
+    expect(await no('gone', 'take out')).toContain('no widget is called gone')
+    expect(await no({ ...FORM, reading: 'lamps', ask: ['Which lamps are out'], goal: undefined })).toMatch(/^Passed/)
+    expect([await s.do!({ try: 't9', words: 'x', by: 'x' }), (await s.list()).length]).toEqual([expect.stringContaining('there is no try t9'), (await systemOf(harbour(kept())).list()).length])
+  })
+  it('is not made when the same widget was changed since it was tried', async () => {
+    const s = systemOf(harbour(kept())), one = passed(await s.try!({ change: 'put in', widget: FORM })), two = passed(await s.try!({ change: 'put in', widget: FORM }))
+    await s.do!({ try: one, words: 'x', by: 'x' })
+    expect(await s.do!({ try: two, words: 'x', by: 'x' })).toMatch(/^Not done: waits was changed since/)
+  })
+  it('a reading no widget shows is found and read, and gone from the list when it is taken out', async () => {
+    const p = harbour(kept()), s = systemOf(p), less = systemOf({ ...p, readings: p.readings.filter(r => r.id !== 'fuel') })
+    expect([await s.readings!('how full is the fuel tank'), await s.reading!('fuel')]).toEqual([[expect.stringMatching(/`fuel`.*No widget shows it/)], expect.stringContaining('"value":62')])
+    expect([await less.readings!('how full is the fuel tank'), await less.reading!('fuel'), await s.reading!('tide')]).toEqual([[], null, 'tide: How high the water is, in metres: not read, the tide gauge is broken.'.replace(': How high the water is, in metres', '')])
   })
 })
 
@@ -66,7 +114,7 @@ describe('the install', () => {
     const call = (id: number, method: string, params: object) => JSON.stringify({ jsonrpc: '2.0', id, method, params })
     const said = run('server.mjs', [call(1, 'initialize', { protocolVersion: '2025-06-18' }), '{"jsonrpc":"2.0","method":"notifications/initialized"}', call(2, 'tools/list', {}), call(3, 'tools/call', { name: 'read_widget', arguments: { id: 'on-time' } }), call(4, 'tools/call', { name: 'read_widget', arguments: { id: 'gone' } }), call(5, 'nothing', {})].join('\n') + '\n').trim().split('\n').map(l => JSON.parse(l)).sort((a, b) => a.id - b.id)
     expect(said.map(x => x.id)).toEqual([1, 2, 3, 4, 5])
-    expect(said[1].result.tools.map((t: { name: string }) => t.name)).toEqual(['find_widgets', 'read_widget'])
+    expect(said[1].result.tools.map((t: { name: string }) => t.name)).toEqual(['connect', 'find_widgets', 'read_widget', 'read_reading', 'try_change', 'make_change', 'undo_change'])
     expect([said[2].result.content[0].text, said[3].result.content[0].text, said[4].error.code]).toEqual([expect.stringContaining('78 of 84'), expect.stringContaining('no widget called gone'), -32601])
   })
   it('names no widget in what is written down: the list is read each time', () => {
