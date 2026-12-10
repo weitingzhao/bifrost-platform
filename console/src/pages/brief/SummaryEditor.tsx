@@ -110,7 +110,7 @@ export function PageTools({ on }: { on: ToolsOn }) {
   const ways = (close: () => void) => on.sort?.ways.map(w => <button key={w.id} type="button" className="sum-item" role="menuitemradio" aria-checked={w.id === on.sort!.by} onClick={() => { on.sort!.choose(w.id); close() }}>{w.name}</button>)
   return (
     <div className="sum-tools" data-testid="summary-tools">
-      <div className="sum-find" ref={findRef} {...(finding ? { 'data-open': '' } : {})} onClick={() => field.current?.focus()}>
+      <div className="sum-find" ref={findRef} {...(finding ? { 'data-open': '' } : {})} onClick={e => { if (!(e.target as Element).closest('.sum-found')) field.current?.focus() }}>
         <Search aria-hidden="true" />
         <input ref={field} type="search" placeholder={on.prompt} value={find} role="combobox" aria-expanded={finding} aria-controls="sum-found" aria-label="Find a widget, by its name or a question"
           title="Find a widget, by its name or a question (press /)"

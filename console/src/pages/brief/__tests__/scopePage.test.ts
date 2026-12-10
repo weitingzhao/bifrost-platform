@@ -1,0 +1,113 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { CLASS_IDS, UI_BLOCKS, type RegisteredBlock } from '../blockRegistry'
+import { findIn } from '../findWidget'
+import { laidOut, putOn, takenOff } from '../scopeArrange'
+import { totalOf } from '../scopeClasses'
+import { DOMAINS } from '../scopeDomains'
+import { SPARE_BLOCKS, WIDGET_BLOCKS, homeOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
+import type { CardSummary } from '../cards/cardTypes'
+import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
+
+/*
+ * m_01M9ER1SX6 (2026-12-09): one page for every scope, a widget a plugin, a number the same wherever it is counted.
+ */
+const BRIEF = join(__dirname, '..')
+const data = (cards: CardSummary[] = []): ScopeData => ({ now: 0, cards: new Map(cards.map(c => [c.id, c])), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() })
+const card = (id: string, good: number, of: number): CardSummary => ({ id, name: id, scope: '', at: null, every: '', main: { value: String(good), unit: '' }, say: `${id} says.`, state: good === of ? 'clear' : 'watch', exceptions: [], chart: null, href: '', source: 'system', size: 's', gauge: { good, of, what: 'x', was: null } }) as CardSummary
+const block = (id: string, kind: string, home: string | null): RegisteredBlock => ({ ...UI_BLOCKS.find(b => b.kind === 'block')!, id, name: id, class: kind as never, home, product: 'brief', no_widget: undefined, no_summary: undefined }) as RegisteredBlock
+const none: ReadonlyMap<string, WidgetModule> = new Map()
+
+describe('the registry', () => {
+  it('gives every block a class, and one that counts a home or the reason it has none', () => {
+    const blocks = UI_BLOCKS.filter(b => b.kind === 'block' && b.product === 'brief')
+    // The drawing of the whole system opens as a page of its own.
+    expect(blocks.filter(b => !b.class && !b.no_widget).map(b => b.id)).toEqual(['map-whole'])
+    expect(blocks.filter(b => b.class && !CLASS_IDS.includes(b.class)).map(b => b.id)).toEqual([])
+    expect(WIDGET_BLOCKS.filter(b => homeOf(b) != null && !DOMAINS.some(d => d.id === homeOf(b))).map(b => b.id)).toEqual([])
+  })
+  it('a block off the pages is found and never counted', () => {
+    const on = new Set(WIDGET_BLOCKS.map(b => b.id))
+    expect(SPARE_BLOCKS.filter(b => on.has(b.id)).map(b => b.id)).toEqual([])
+    const b = SPARE_BLOCKS.find(x => !x.plan)!
+    const all = widgetsOf(data([card(b.id, 1, 2)]))
+    expect(all[b.class].spare.map(w => w.id)).toContain(b.id)
+    expect(all[b.class].whole.map(w => w.id)).not.toContain(b.id)
+    expect(findIn(SPARE_BLOCKS, b.name, CLASS_IDS).map(x => x.id)).toContain(b.id)
+  })
+})
+
+describe('the page', () => {
+  const PAGE = ['ScopePage.tsx', 'scopeStage.tsx', 'scopeWidgets.ts', 'scopeClasses.ts', 'scopeData.tsx', 'scopeArrange.ts', 'useScopeArrange.ts', 'findWidget.ts', 'scope.ts']
+  it.each(PAGE)('%s names no widget and no domain', file => {
+    const src = readFileSync(join(BRIEF, file), 'utf8')
+    // A read's own name (telemetry's compute group) is no domain of the page.
+    const said = new Set([...src.replace(/\{ group: '[^']*' \}|queryKey.*|query\(\[[^\]]*\]/g, '').matchAll(/'([a-z][a-z0-9-]*)'/g)].map(m => m[1]!))
+    const classes = new Set<string>(CLASS_IDS)
+    expect([...UI_BLOCKS.map(b => b.id), ...DOMAINS.map(d => d.id)].filter(id => said.has(id) && !classes.has(id))).toEqual([])
+  })
+  it('a block has one module at most', () => {
+    const of = readdirSync(join(BRIEF, 'widgets')).filter(f => f.endsWith('.widget.ts')).map(f => /block: ['\"]([^'\"]+)['\"]|\('([a-z-]+)'/.exec(readFileSync(join(BRIEF, 'widgets', f), 'utf8'))?.slice(1).find(Boolean))
+    expect(of.filter((x, i) => !x || of.indexOf(x) !== i)).toEqual([])
+    expect(of.filter(x => !UI_BLOCKS.some(b => b.id === x))).toEqual([])
+  })
+})
+
+describe('a widget plugged in', () => {
+  const blocks = DOMAINS.slice(0, 3).flatMap((d, i) => [block(`a${i}`, 'health', d.id), block(`b${i}`, 'health', d.id)])
+  const cards = blocks.map((b, i) => card(b.id, i % 2 ? 4 : 3, 4))
+  const all = widgetsOf(data(cards), blocks, none)
+  const count = (ws: readonly Widget[]) => totalOf('health', ws)?.count ?? { n: 0, of: 0 }
+
+  it('counts once on its domain and once in the lobby: the domains add up to it', () => {
+    const top = count(pick(all, { kind: 'health', dom: null, wid: null }))
+    const own = DOMAINS.map(d => count(pick(all, { kind: 'health', dom: d.id, wid: null })))
+    expect(top).toEqual({ n: 3, of: 6 })
+    expect(own.reduce((a, c) => ({ n: a.n + c.n, of: a.of + (c.of ?? 0) }), { n: 0, of: 0 })).toEqual(top)
+  })
+  it('is the same widget on its own page, its summary and the lobby', () => {
+    const at = DOMAINS[0]!.id
+    const views = [{ dom: null, wid: null }, { dom: at, wid: null }, { dom: at, wid: 'a0' }].map(s => pageOf(all, { kind: 'health', ...s }, data(cards)).widgets.find(w => w.id === 'a0'))
+    expect(views[1]).toEqual(views[0])
+    expect(views[2]).toEqual(views[0])
+  })
+  it.each(CLASS_IDS)('%s: one with no drawing is refused, and why is said', kind => {
+    const m: WidgetModule = { block: 'bad', make: () => ({ id: 'bad', kind, domain: null, name: 'Bad', value: '1', unit: '', say: 'x', met: true, stops: [], count: { n: 1, of: 1 }, draw: { as: 'own' } as never }) }
+    const got = widgetsOf(data(), [block('bad', kind, DOMAINS[0]!.id)], new Map([['bad', m]]))[kind]
+    expect(got.whole).toEqual([])
+    expect(got.refused).toEqual([{ name: 'Bad', why: 'it has no drawing' }])
+  })
+  it('one that does not say what its class adds up is refused', () => {
+    const m: WidgetModule = { block: 'bad', make: () => ({ id: 'bad', kind: 'now', domain: null, name: 'Bad', value: '1', unit: '', say: 'x', draw: { as: 'word' } }) }
+    expect(widgetsOf(data(), [block('bad', 'now', DOMAINS[0]!.id)], new Map([['bad', m]])).now.refused[0]!.why).toBe('it does not say what is stopped')
+  })
+  it('a missed goal and one not measured are both not at their goal', () => {
+    const lab = [block('x', 'health', DOMAINS[0]!.id), block('y', 'health', DOMAINS[0]!.id)]
+    const got = widgetsOf(data([card('x', 4, 4), { ...card('y', 4, 4), state: 'unmeasured' } as CardSummary]), lab, none)
+    expect(count(got.health.whole)).toEqual({ n: 1, of: 2 })
+  })
+})
+
+describe('the reader’s order', () => {
+  const none = () => null
+  it('a widget that comes later stands last; one taken off stays off until it is put back', () => {
+    const kept = putOn(laidOut(undefined, ['a', 'b'], none), undefined, 'a')
+    const off = takenOff(laidOut(kept, ['a', 'b'], none), kept, 'a')
+    const l = laidOut(off, ['a', 'b', 'c'], none)
+    expect(l.a.order).toEqual(['b', 'c'])
+    expect(l.off).toEqual(['a'])
+    const back = putOn(l, off, 'a')
+    expect(laidOut(back, ['a', 'b', 'c'], none).a.order).toEqual(['b', 'c', 'a'])
+  })
+})
+
+describe('finding a widget', () => {
+  it('by its name, or by a question it is asked in', () => {
+    for (const b of WIDGET_BLOCKS) {
+      expect(findIn(WIDGET_BLOCKS, b.name, CLASS_IDS).map(x => x.id), b.name).toContain(b.id)
+      for (const q of b.ask.filter(x => x.length > 3)) expect(findIn(WIDGET_BLOCKS, q, CLASS_IDS).map(x => x.id), q).toContain(b.id)
+    }
+    expect(findIn(WIDGET_BLOCKS, 'zzqq', CLASS_IDS)).toEqual([])
+  })
+})

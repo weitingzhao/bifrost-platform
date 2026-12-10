@@ -58,7 +58,7 @@ export function widgetsOf(d: ScopeData, blocks: readonly RegisteredBlock[] = WID
   for (const b of SPARE_BLOCKS) {
     const card = d.cards.get(b.id), why = d.dark.get(b.id)
     if (card) out[b.class].spare.push({ ...cardWidget(card, b.class, homeOf(b)), count: null })
-    else if (d.spare.includes(b.id) && why) out[b.class].spare.push({ ...waiting(b), unit: 'not read', say: why })
+    else if (why && d.spare?.includes(b.id)) out[b.class].spare.push({ ...waiting(b), unit: 'not read', say: why })
   }
   return out
 }
