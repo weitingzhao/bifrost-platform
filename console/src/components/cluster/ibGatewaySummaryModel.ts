@@ -40,7 +40,7 @@ export function ibGatewayExtraTags(status: IbGatewayStatusResponse | undefined):
     const t = reachTag(r === 'ok' || r === 'degraded' || r === 'fail' ? r : 'unknown')
     tags.push({ label: `redis-ib ${t.tagLabel}`, variant: t.tagVariant })
   }
-  const ing = reachTag(ingestorConnected(status) ? 'ok' : 'fail')
+  const ing = reachTag(status == null ? 'unknown' : ingestorConnected(status) ? 'ok' : 'fail')
   tags.push({ label: `ingestor ${ing.tagLabel}`, variant: ing.tagVariant })
   return tags
 }

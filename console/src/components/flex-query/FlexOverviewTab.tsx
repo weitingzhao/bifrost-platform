@@ -221,7 +221,7 @@ export function FlexOverviewTab({ onOpenIngest }: FlexOverviewTabProps) {
       <OpsVerdictStrip
         compact
         ariaLabel="IB Flex Query plugin verdict"
-        title="IB FLEX QUERY"
+        title="IB Flex Query"
         lamp={verdict.lamp}
         tagLabel={verdict.tagLabel}
         tagVariant={verdict.tagVariant}

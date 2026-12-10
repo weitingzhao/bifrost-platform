@@ -101,7 +101,7 @@ export function ClusterTopPodsTable({
                   className={cn(selected && 'cluster-top-pods-table__row--selected')}
                   data-selected={selected ? 'true' : undefined}
                 >
-                  <DenseTableCell className="font-mono-tabular whitespace-nowrap" title={pod.namespace}>
+                  <DenseTableCell className="font-mono-tabular break-words sm:whitespace-nowrap" title={pod.namespace}>
                     {pod.namespace}
                   </DenseTableCell>
                   <DenseTableCell

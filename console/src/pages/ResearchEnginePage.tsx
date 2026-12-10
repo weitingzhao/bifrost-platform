@@ -55,7 +55,6 @@ import {
   openFlexManage,
   openMassiveReadiness,
 } from '@/lib/research/massiveNav'
-import { HusbandryStrip } from '@/components/delivery/HusbandryStrip'
 import { HitMark } from '@/components/research/HitMark'
 import { ResearchHealthLayersStrip } from '@/components/research/ResearchHealthLayersStrip'
 import {
@@ -321,7 +320,6 @@ export function ResearchEnginePage({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
-      <HusbandryStrip />
       <OpsVerdictStrip
         lamp={verdict.lamp as OpsVerdictLamp}
         title="Research Engine"
@@ -362,7 +360,7 @@ export function ResearchEnginePage({
         onSelectLayer={() => setTab('health')}
       />
 
-      <PageToolbar align="between">
+      <PageToolbar align="between" className="overflow-x-auto [&_button]:shrink-0 [&_button]:whitespace-nowrap">
         <SegmentControl
           size="sm"
           value={tab}
@@ -380,7 +378,7 @@ export function ResearchEnginePage({
 
       {tab === 'accuracy' && (
         <>
-          <OpsSection title="Forecast accuracy" collapsible defaultCollapsed={false}>
+          <OpsSection title="Forecast accuracy" bodyPadding="compact" collapsible defaultCollapsed={false}>
             <p className="mb-3 text-dense-meta text-muted-foreground">
               Path Hit / Close Miss from{' '}
               <code className="font-mono">GET /research/backtest/settlement</code> via platform
@@ -482,7 +480,7 @@ export function ResearchEnginePage({
 
       {tab === 'cost' && (
         <>
-          <OpsSection title="Token usage / AI cost" collapsible defaultCollapsed={false}>
+          <OpsSection title="Token usage / AI cost" bodyPadding="compact" collapsible defaultCollapsed={false}>
             <p className="mb-3 text-dense-meta text-muted-foreground">
               Derived from forecast session metadata when present. Where a session carries no token
               counts or cost, the KPI says so.
@@ -528,7 +526,7 @@ export function ResearchEnginePage({
             )}
           </OpsSection>
 
-          <OpsSection title="Provider mix" collapsible defaultCollapsed={false}>
+          <OpsSection title="Provider mix" bodyPadding="compact" collapsible defaultCollapsed={false}>
             {sessionRows.length === 0 ? (
               <p className="text-dense-meta text-muted-foreground">
                 No forecast sessions to attribute. Heuristic provider counts as zero cost until an
@@ -556,6 +554,7 @@ export function ResearchEnginePage({
           {liveAnalysis.findings.length > 0 ? (
             <OpsSection
               title="Diagnose"
+            bodyPadding="compact"
               collapsible
               defaultCollapsed={!liveAnalysis.needsAttention}
             >
@@ -582,6 +581,7 @@ export function ResearchEnginePage({
           ) : null}
           <OpsSection
             title="Feedstock (upstream)"
+            bodyPadding="compact"
             collapsible
             defaultCollapsed={false}
             actions={
@@ -646,6 +646,7 @@ export function ResearchEnginePage({
 
           <OpsSection
             title="Batch compute (Dagster)"
+            bodyPadding="compact"
             collapsible
             defaultCollapsed={false}
             actions={
@@ -717,7 +718,7 @@ export function ResearchEnginePage({
             </p>
           </OpsSection>
 
-          <OpsSection title="Product asof (signal-health)" collapsible defaultCollapsed={false}>
+          <OpsSection title="Product asof (signal-health)" bodyPadding="compact" collapsible defaultCollapsed={false}>
             <div className="mb-2 grid gap-2 text-dense-body sm:grid-cols-2 lg:grid-cols-4">
               <Metric
                 label="Overall"

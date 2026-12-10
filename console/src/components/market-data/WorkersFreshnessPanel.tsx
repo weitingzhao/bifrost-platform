@@ -190,7 +190,7 @@ export function WorkersFreshnessPanel({
             onClick={onOpenCoverage ? () => onOpenCoverage('readiness') : undefined}
             title="Open Coverage → Readiness"
           >
-            <span className="w-16 shrink-0 text-[var(--text-dense-micro)] uppercase tracking-wide text-[var(--muted-foreground)]">
+            <span className="w-16 shrink-0 text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
               Snapshot
             </span>
             <Meter

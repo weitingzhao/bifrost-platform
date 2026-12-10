@@ -7,6 +7,7 @@ import { InfrastructurePage } from '@/pages/shell/infrastructure/InfrastructureP
 import { scrollAfterShell } from '../useHashSection'
 
 vi.mock('@/api/core', () => ({ fetchContext: async () => ({}) }))
+vi.mock('@/components/delivery/HusbandryStrip', () => ({ HusbandryStrip: () => <p>Data husbandry</p> }))
 vi.mock('@/pages/PluginGalleryPage', () => ({ PluginGalleryPage: () => <p>Plugin list</p> }))
 vi.mock('@/pages/MarketDataManagePage', () => ({ MarketDataManagePage: () => <><p>Market coverage, blueprint and ingest</p><input aria-label="Market filter" /></> }))
 vi.mock('@/pages/FlexQueryManagePage', () => ({ FlexQueryManagePage: () => <p>Flex management</p> }))

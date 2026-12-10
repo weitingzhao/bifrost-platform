@@ -81,14 +81,9 @@ export function IbGatewayCutoverStatusPanel({
       title="Trade cutover"
       description={caption}
       headerExtra={
-        <span className="inline-flex items-center gap-1.5">
-          <DenseTag variant={reachWord(cutover?.reachability ?? 'unknown').tagVariant}>
-            {reachWord(cutover?.reachability ?? 'unknown').tagLabel}
-          </DenseTag>
-          <span className="text-[var(--text-dense-meta)] text-muted-foreground">
-            {cutover?.legacy_socket_retired === true ? 'Legacy socket retired' : 'Legacy socket still active'}
-          </span>
-        </span>
+        <DenseTag variant={reachWord(cutover?.reachability ?? 'unknown').tagVariant}>
+          {reachWord(cutover?.reachability ?? 'unknown').tagLabel}
+        </DenseTag>
       }
       bodyPadding="compact"
       overflow="visible"
@@ -97,7 +92,7 @@ export function IbGatewayCutoverStatusPanel({
     >
       {envs.length === 0 ? (
         <p className="m-0 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-          Cutover probe unavailable — ensure platform-api includes cutover in ib-gateway status.
+          Unknown until the IB Gateway status answers.
         </p>
       ) : (
         <div className="flex flex-col gap-1.5">

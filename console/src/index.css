@@ -775,7 +775,7 @@ html {
 }
 
 .cluster-top-pods-table__col-ns {
-  width: 9rem;
+  width: 34%;
 }
 
 .cluster-top-pods-table__col-pod {

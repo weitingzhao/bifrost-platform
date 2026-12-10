@@ -43,7 +43,7 @@ export function ServiceVersions() {
   return <div className="flex min-w-0 flex-col gap-3">
       <OpsSection
         title="Versions"
-        description="One row per line the release rules name. A cell shows the live image or operator-plane version where the platform reads one, otherwise the newest deploying release record; without either the version is unknown."
+        description="One row per line the release rules name. A cell shows the running image or operator-plane version where the platform reads one, otherwise the newest deploying release record; without either the version is unknown."
         bodyPadding="none"
         overflow="visible"
         bodyClassName="ops-section-body--table"

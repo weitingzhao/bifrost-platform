@@ -87,7 +87,7 @@ export function Meter({
   return (
     <div
       className={cn(
-        'relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-sm bg-[var(--muted)]',
+        'relative h-1.5 max-h-1.5 min-h-1.5 min-w-0 flex-1 overflow-hidden rounded-sm bg-[var(--muted)]',
         className,
       )}
       title={label}
@@ -150,7 +150,7 @@ export function ScoreRing({
   )`
   return (
     <div
-      className="relative h-11 w-11 shrink-0 rounded-full"
+      className="relative h-14 w-14 shrink-0 self-center rounded-full"
       style={{ background }}
       role="img"
       aria-label={`${ready} of ${total} ${caption}`}
@@ -158,7 +158,7 @@ export function ScoreRing({
       <div className="absolute inset-[3px] flex flex-col items-center justify-center rounded-full bg-[var(--card)]">
         <FlashValue
           value={ready}
-          className="font-mono text-[var(--text-dense-caption)] font-semibold leading-none tabular-nums"
+          className="whitespace-nowrap font-mono text-[var(--text-dense-caption)] font-semibold leading-none tabular-nums"
         >
           {ready}/{total}
         </FlashValue>
@@ -202,8 +202,8 @@ export function DashCard({
       )}
       onClick={onClick}
     >
-      <div className="flex items-center justify-between gap-1.5">
-        <span className="truncate text-[var(--text-dense-caption)] font-medium">{title}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-1.5">
+        <span className="break-words text-[var(--text-dense-caption)] font-medium">{title}</span>
         {tag != null ? <DenseTag variant={tagVariant ?? 'neutral'}>{tag}</DenseTag> : null}
       </div>
       <div className="flex items-baseline justify-between gap-1.5">

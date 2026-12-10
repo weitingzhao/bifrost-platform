@@ -34,7 +34,7 @@ function levelVariant(level: DemandLevel): 'success' | 'warning' | 'danger' | 'n
 
 function FeedRow({ meters }: { meters: FeedMeter[] }) {
   return (
-    <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-1 xl:grid-cols-4">
+    <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2 xl:grid-cols-4">
       {meters.map(m => (
         <div key={m.label} className="flex min-w-0 items-center gap-1.5">
           <span className="w-[4.25rem] shrink-0 truncate text-[var(--text-dense-micro)] uppercase tracking-wide text-[var(--muted-foreground)]">
@@ -68,7 +68,7 @@ function FeedRow({ meters }: { meters: FeedMeter[] }) {
           )}
           <FlashValue
             value={m.count}
-            className="w-[4.5rem] shrink-0 text-right font-mono text-[var(--text-dense-micro)] tabular-nums text-[var(--muted-foreground)]"
+            className="w-[5.5rem] shrink-0 whitespace-nowrap text-right font-mono text-[var(--text-dense-micro)] tabular-nums text-[var(--muted-foreground)]"
           >
             {fmtCount(m.count)}
             {m.target != null && m.target !== m.count ? `/${fmtCount(m.target)}` : ''}
@@ -104,7 +104,7 @@ function ProductCard({
             className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${toneByLevel(row.level)}`}
             aria-hidden
           />
-          <span className="truncate text-[var(--text-dense-caption)] font-medium">{row.title}</span>
+          <span className="min-w-0 break-words text-[var(--text-dense-caption)] font-medium">{row.title}</span>
         </div>
         <DenseTag variant={levelVariant(row.level)}>{row.waiting ? '…' : row.level}</DenseTag>
       </div>

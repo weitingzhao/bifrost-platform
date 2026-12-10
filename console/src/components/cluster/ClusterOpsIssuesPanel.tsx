@@ -245,12 +245,12 @@ export function ClusterOpsIssuesPanel({
           <DenseTableHeader>
             <DenseTableHeadRow>
               <DenseTableHead className="w-[5%]">#</DenseTableHead>
-              <DenseTableHead className="w-[8%]">Sev</DenseTableHead>
-              <DenseTableHead className="w-[10%]">Track</DenseTableHead>
-              <DenseTableHead className="w-[10%]">Scope</DenseTableHead>
-              <DenseTableHead className="w-[24%]">Issue</DenseTableHead>
-              <DenseTableHead className="w-[8%]">Retro</DenseTableHead>
-              <DenseTableHead>Suggested action</DenseTableHead>
+              <DenseTableHead className="w-[17%] lg:w-[9%]">Sev</DenseTableHead>
+              <DenseTableHead className="w-[17%] max-sm:hidden lg:w-[10%]">Track</DenseTableHead>
+              <DenseTableHead className="w-[10%] max-lg:hidden">Scope</DenseTableHead>
+              <DenseTableHead className="w-[60%] sm:w-[24%]">Issue</DenseTableHead>
+              <DenseTableHead className="w-[8%] max-lg:hidden">Retro</DenseTableHead>
+              <DenseTableHead className="max-sm:hidden">Suggested action</DenseTableHead>
               <DenseTableHead className="w-[10%]" />
             </DenseTableHeadRow>
           </DenseTableHeader>
@@ -261,18 +261,18 @@ export function ClusterOpsIssuesPanel({
                 <DenseTableCell>
                   <DenseTag variant={row.severity === 'fail' ? 'danger' : 'warning'}>{row.severity}</DenseTag>
                 </DenseTableCell>
-                <DenseTableCell>
+                <DenseTableCell className="max-sm:hidden">
                   <DenseTag variant={trackVariant(row.track)}>{row.track}</DenseTag>
                 </DenseTableCell>
-                <DenseTableCell>
+                <DenseTableCell className="max-lg:hidden">
                   <DenseTag variant="category">{row.category}</DenseTag>
                 </DenseTableCell>
                 <DenseTableCell className="font-medium">{row.title}</DenseTableCell>
-                <DenseTableCell className="font-mono tabular-nums text-muted-foreground">
+                <DenseTableCell className="font-mono tabular-nums text-muted-foreground max-lg:hidden">
                   {row.retrospectiveOccurrences != null ? `${row.retrospectiveOccurrences}×` : '—'}
                 </DenseTableCell>
                 <DenseTableCell
-                  className="cluster-issues-cell-clip text-muted-foreground"
+                  className="cluster-issues-cell-clip text-muted-foreground max-sm:hidden"
                   title={row.suggestedAction}
                 >
                   {row.suggestedAction}

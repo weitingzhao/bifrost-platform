@@ -56,11 +56,11 @@ export function IbGatewayManagePage({
   }, [liveProbe])
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-2">
+    <div className="flex w-full min-w-0 flex-col gap-3">
       <OpsVerdictStrip
         compact
         ariaLabel="IB Gateway plugin verdict"
-        title="IB GATEWAY"
+        title="IB Gateway"
         lamp={verdict.lamp}
         tagLabel={verdict.tagLabel}
         tagVariant={verdict.tagVariant}

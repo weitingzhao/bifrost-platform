@@ -13,7 +13,6 @@ import { sortFreshness } from '@/components/market-data/marketDataProbeUtils'
 import { FlashValue } from '@/components/market-data/overviewDash'
 import { fmtCount, parseReadyRatio } from '@/components/market-data/overviewDashModel'
 import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
-import { HusbandryStrip } from '@/components/delivery/HusbandryStrip'
 import type { MarketDataLiveProbeState } from '@/hooks/useMarketDataLiveProbe'
 
 function poolOf(workers: MarketDataWorkerInfo[], pool: string): MarketDataWorkerInfo | undefined {
@@ -62,12 +61,11 @@ export function MarketDataOverviewTab({
     quality?.summary ?? (quality?.ok === true ? 'PASS' : quality != null ? 'FAIL' : null)
 
   return (
-    <div className="flex flex-col gap-2">
-      <HusbandryStrip />
+    <div className="flex flex-col gap-3">
       <OpsVerdictStrip
         compact
         ariaLabel="Market Data plugin verdict"
-        title="MARKET DATA PLUGIN"
+        title="Market data plugin"
         lamp={marketVerdict.lamp}
         tagLabel={marketVerdict.tagLabel}
         tagVariant={marketVerdict.tagVariant}

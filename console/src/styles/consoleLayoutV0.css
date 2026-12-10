@@ -173,3 +173,28 @@
 [data-layout='v0'] [data-sr-band] > h2 { color: var(--foreground); }
 [data-layout='v0'] [data-sr-band] > span[aria-hidden] { background: var(--table-rule); }
 [data-layout='v0'] [data-sr-band] [data-sr-band-meta] { color: var(--muted-foreground); }
+
+/* Pages whose sections hold small tiles (data-tiles="flat": Data, IB): a tile inside a section is a flat fill with no
+   edge of its own, so cards never nest; a section's chips sit on its title line. */
+[data-layout='v0'][data-tiles='flat'] .ops-section [class*='bg-[var(--card-fill)]'] {
+  border-color: transparent;
+  border-radius: var(--control-radius);
+  background: var(--muted);
+}
+[data-layout='v0'][data-tiles='flat'] .ops-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+[data-layout='v0'][data-tiles='flat'] .ops-section-header > :first-child { flex: 1 1 auto; min-width: 0; }
+[data-layout='v0'][data-tiles='flat'] .ops-section-header > .ops-section-description { order: 1; flex: 1 0 100%; max-width: none; margin: 0; }
+[data-layout='v0'][data-tiles='flat'] [data-slot='dense-tag'] { flex: none; white-space: nowrap; }
+.ops-workspace [data-layout='v0'][data-tiles='flat'] .ops-section--flat > .ops-section-header { border: 0; padding-inline: 0; }
+[data-layout='v0'][data-tiles='flat'] .uppercase { text-transform: none; letter-spacing: 0; }
+/* A cell wraps rather than cuts its text; a table wider than the phone scrolls inside its own frame. */
+[data-layout='v0'][data-tiles='flat'] td.max-w-0 { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 639px) {
+  [data-layout='v0'][data-tiles='flat'] [data-slot='dense-table-frame'] { overflow-x: auto; }
+  [data-layout='v0'][data-tiles='flat'] [data-slot='dense-table-frame'] > table { min-width: 560px; }
+}

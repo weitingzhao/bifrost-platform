@@ -18,9 +18,9 @@ function LaneChip({ lane }: { lane: HusbandryLaneView }) {
     >
       {/* The engine's seven words (the engine's statusOfWord); the lane's own verdict is in the hover. */}
       <DenseTag variant={TAG_VARIANT[statusOfWord(lane.verdict)]} title={lane.verdict}>{statusOfWord(lane.verdict)}</DenseTag>
-      <span className="text-dense-caption font-medium text-foreground">{lane.label}</span>
+      <span className="text-[12px] font-medium text-foreground">{lane.label}</span>
       {lane.source != null && lane.source !== '' ? (
-        <span className="text-dense-micro text-muted-foreground">src={lane.source}</span>
+        <span className="text-[12px] text-muted-foreground">src={lane.source}</span>
       ) : null}
     </li>
   )
@@ -51,16 +51,16 @@ export function HusbandryStrip({ className }: { className?: string }) {
   return (
     <div
       className={[
-        'flex flex-col gap-1.5 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-2.5 py-2',
+        'flex flex-col gap-1.5 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] p-3',
         className ?? '',
       ].join(' ')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 text-dense-meta font-semibold uppercase tracking-wide text-muted-foreground">
+        <p className="m-0 text-[13px] font-semibold text-foreground">
           Data husbandry
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="m-0 text-dense-caption text-muted-foreground">
+          <p className="m-0 basis-full text-[12px] text-muted-foreground sm:basis-auto">
             {q.isLoading
               ? 'Loading…'
               : snap != null
@@ -69,7 +69,7 @@ export function HusbandryStrip({ className }: { className?: string }) {
                   ? (q.error as Error).message
                   : '—'}
           </p>
-          <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-dense-caption" asChild>
+          <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" asChild>
             <a
               href={massiveReadinessHref()}
               title="Open Massive Coverage → Readiness"
@@ -78,7 +78,7 @@ export function HusbandryStrip({ className }: { className?: string }) {
               Open Massive
             </a>
           </Button>
-          <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-dense-caption" asChild>
+          <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" asChild>
             <a
               href={dagster}
               target="_blank"
@@ -100,7 +100,7 @@ export function HusbandryStrip({ className }: { className?: string }) {
       ) : null}
       {schedulesLine != null ? (
         <p
-          className="m-0 text-dense-caption text-muted-foreground"
+          className="m-0 text-[12px] text-muted-foreground"
           title="ops_dagster husbandry schedules"
         >
           Batch: {schedulesLine}
@@ -108,7 +108,7 @@ export function HusbandryStrip({ className }: { className?: string }) {
         </p>
       ) : null}
       {snap?.note != null ? (
-        <p className="m-0 text-dense-micro text-muted-foreground/80">{snap.note}</p>
+        <p className="m-0 text-[12px] text-muted-foreground">{snap.note}</p>
       ) : null}
     </div>
   )
