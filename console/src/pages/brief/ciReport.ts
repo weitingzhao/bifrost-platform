@@ -86,7 +86,8 @@ function passing(ev: Evaluation, spec: Pick<BriefSpec, 'days'>): { gauge: CardGa
   const bar = (r: Reading) => (r.target != null ? `target ${pct(r.target)}` : r.prev != null ? `${pct(r.prev)} ${before(spec.days)}` : `${before(spec.days)} not measured`)
   return {
     gauge: { good: all.filter(x => x.met).length, of: all.length, what: 'CI pipelines pass their target, or where they have none, no less than before', was: null },
-    under: all.filter(x => !x.met).map(({ r }) => ({ name: shortPipeline(r.labels!.pipeline), text: r.value == null ? 'too few runs' : pct(r.value), target: bar(r) })),
+    // One short of a standard's target comes before one that only slipped.
+    under: all.filter(x => !x.met).sort((a, b) => Number(b.r.target != null) - Number(a.r.target != null)).map(({ r }) => ({ name: shortPipeline(r.labels!.pipeline), text: r.value == null ? 'too few runs' : pct(r.value), target: bar(r) })),
   }
 }
 
@@ -310,9 +311,8 @@ function issues(spec: BriefSpec, g: CiGlance | null, why: string | null, note: B
   return blockOf('ci-issues', c, src, top.map(w => [{ text: `${w.where} · ${w.name}` }, { text: `+${w.added}` }]))
 }
 
-/** Places behind main that are stuck, longest first. Trade's releases wait on the Owner (CORE-1: its PROD release is
- *  his, and STG waits with it while Trade releases are held), so a Trade place is said apart, never stuck (CI line
- *  m_01M97E4F: trade-stg 11–13 days behind read as stuck). */
+/** Places behind main that are stuck, longest first. Trade's PROD release is the Owner's (CORE-1), so Trade PROD is said
+ *  apart, never stuck; Trade STG is an agent's to release, so it counts like any other (CI line m_01M9ET1NZF). */
 /** Whether a deliverable ships the repository, so the repository being behind main there is something stuck: its own
  *  repositories by name (research-prod → bifrost-research, market-data-prod → bifrost-platform-plugin-market-data,
  *  trade-* → bifrost-trade-*). A release also records the commits it was built with (the infra checkout, the pinned
@@ -339,7 +339,7 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
     if (r.environment === '' || r.reason || !r.commits) continue
     for (const [repo, commit] of Object.entries(r.commits)) {
       if (!shipsRepo(r.deliverable, repo)) continue
-      const owner = r.deliverable.startsWith('trade-')
+      const owner = r.deliverable.startsWith('trade-') && r.environment === 'prod'
       const u = reach.data.unreleased[repo]
       if (!u?.ok || u.data.reason) continue
       const b = behindOf(commit, u.data)
@@ -370,9 +370,16 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   const any = places.length > 0
   const c = card('ci-stuck', spec, now, {
     main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck', tone: worstOf(groups.filter(x => x.id !== 'owner')), ...(stuckOnes[0] && stuckOnes[0].wait >= 0 ? { aside: `longest ${waitText(stuckOnes[0].wait)}` } : {}) },
-    say: `${stuckOnes.length ? `${stuckOnes.length} behind main, the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : 'every place but Trade\'s runs main'}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
+    say: `${stuckOnes.length ? `${stuckOnes.length} behind main, the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : 'every place but Trade PROD runs main'}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
     state: stuckOnes.length ? 'watch' : 'clear', href: '#brief?b=services-reach',
-    face: { kind: 'stations', at: new Date(now).toISOString(), stations: CI_STATIONS, runs: stuckOnes.filter(over).map(p => ({ id: `${p.deliverable}-${p.repo}`, text: p.repo.replace(/^bifrost-/, ''), title: `${p.behind} behind main on ${p.deliverable}`, station: p.env === 'prod' ? 3 : 2, seconds: p.wait, state: 'stopped' as const })) },
+    face: { kind: 'stations', at: new Date(now).toISOString(), stations: CI_STATIONS, runs: [
+      // One release clears a deliverable's every repository, so they stand as one; the list names each.
+      ...[...new Set(stuckOnes.filter(over).map(p => p.deliverable))].map(d => {
+        const own = stuckOnes.filter(p => p.deliverable === d), stem = d.replace(/-(dev|stg|prod)$/, '')
+        return { id: `stuck-${d}`, text: stem === 'trade' ? 'Trade' : stem, title: own.map(p => `${p.repo} ${p.behind} behind main on ${d}`).join('; '), station: own[0].env === 'prod' ? 3 : 2, seconds: own[0].wait, state: 'stopped' as const }
+      }),
+      ...(owner.length ? [{ id: 'trade-prod', text: 'Trade, waits on you', title: owner.map(p => `${p.repo} ${p.behind} behind main`).join('; '), station: 3, seconds: Math.max(0, ...owner.map(p => p.wait)), state: 'waiting' as const }] : []),
+    ] },
     flow: [{ label: 'Stuck over a day', bad: true, rows: stuckOnes.filter(over).map(p => ({ id: `${p.deliverable}-${p.repo}`, text: `${p.repo.replace(/^bifrost-/, '')} → ${p.env.toUpperCase()}`, aside: waitText(p.wait), title: `${p.behind} behind main on ${p.deliverable}` })) }],
     ...(any ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Repository', 'Place', 'Behind'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
   })

@@ -196,24 +196,34 @@ describe('CI report (preset=ci)', () => {
     expect(c.legend?.map(p => `${p.key} ${p.label} ${p.value}`)).toEqual(['doing Worse 3', 'todo New 1', 'done Fixed 2'])
   })
 
-  // Round 2 point 2, round 3 and task m_01M97MF04N: a Trade place (trade-stg behind with it) waits on the Owner's
-  // release, its own group (waiting), never stuck; the stuck ones by segment, doing under a day, idle past it. Groups
-  // in the board's state order (rule 2, CI line m_01M97Q8Y15): waiting before doing; the number's colour is the stuck
-  // groups' only, since it counts them.
-  it('groups the stuck places by segment and Trade apart as waiting on the Owner', () => {
+  // Task m_01M97MF04N and CI line m_01M9ET1NZF: Trade PROD waits on the Owner's release, its own group (waiting), never
+  // stuck; Trade STG is an agent's to release and counts. The stuck ones by segment, doing under a day, idle past it.
+  // Groups in the board's state order (rule 2, m_01M97Q8Y15); the number's colour is the stuck groups' only.
+  it('groups the stuck places by segment and Trade PROD apart as waiting on the Owner', () => {
     const trade = src().reach as Extract<BriefSources['reach'], { ok: true }>
     const withStg = { ...trade.data, released: { running: [...trade.data.released.running, { deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-api': 'a0' } }] } }
     const c = cards(src({ reach: { ok: true, data: withStg } }))['ci-stuck']
-    expect(c.main).toMatchObject({ value: '1', aside: 'longest 2h' })
+    expect(c.main).toMatchObject({ value: '2', aside: 'longest 2h 30m' })
     expect(c.flow![0]!.rows).toEqual([])
-    expect(c.say).toBe('1 behind main, the longest 2h · 2 wait on the Owner\'s Trade release, not stuck')
+    expect(c.face).toMatchObject({ runs: [{ text: 'Trade, waits on you', state: 'waiting' }] })
+    expect(c.say).toBe('2 behind main, the longest 2h 30m · 1 wait on the Owner\'s Trade release, not stuck')
     expect(rowsOf(c)).toEqual([
-      '[waiting Waiting on the Owner\'s Trade release · 2]',
+      '[waiting Waiting on the Owner\'s Trade release · 1]',
       'trade-api | trade-prod | 2 behind · 2h 30m',
+      '[doing main → STG · 2]',
       'trade-api | trade-stg | 2 behind · 2h 30m',
-      '[doing main → STG · 1]',
       'platform | platform-stg | 1 behind · 2h',
     ])
+  })
+
+  // One release clears every repository of a deliverable, so past a day they stand as one thing stopped.
+  it('draws the stuck repositories of one deliverable as one', () => {
+    const reach = src().reach as Extract<BriefSources['reach'], { ok: true }>
+    const running = ['bifrost-trade-api', 'bifrost-trade-core'].map(repo => ({ deliverable: 'trade-stg', environment: 'stg', commits: { [repo]: 'a0' } }))
+    const day = JSON.parse(JSON.stringify(reach.data.unreleased['bifrost-trade-api']).replace(/"waiting_seconds":\d+/g, '"waiting_seconds":90000')) as (typeof reach.data.unreleased)[string]
+    const c = cards(src({ reach: { ok: true, data: { released: { ...reach.data.released, running }, unreleased: { 'bifrost-trade-api': day, 'bifrost-trade-core': day } } } }))['ci-stuck']
+    expect(c.main.value).toBe('2')
+    expect((c.face as { runs: unknown[] }).runs).toMatchObject([{ text: 'Trade', state: 'stopped', seconds: 90000 }])
   })
 
   it('tones the Owner\'s card you when something waits on him, done when nothing does', () => {

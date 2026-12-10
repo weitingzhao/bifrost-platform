@@ -2410,6 +2410,7 @@
     },
     {
       "id": "release-history",
+      "no_widget": "a release that ran is not a change that worked",
       "class": "history",
       "product": "brief",
       "kind": "block",
@@ -2445,6 +2446,7 @@
     },
     {
       "id": "full-ci-daily",
+      "no_widget": "its runs are in CI pipelines",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -2480,6 +2482,7 @@
     },
     {
       "id": "stg-smoke",
+      "no_widget": "whether STG answers is not how CI runs",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -2597,6 +2600,7 @@
     },
     {
       "id": "ci-merges",
+      "no_widget": "what merged is not stopped, and open branches are Old branches",
       "class": "now",
       "product": "brief",
       "kind": "block",
@@ -4707,6 +4711,7 @@
     },
     {
       "id": "ci-stuck",
+      "no_widget": "On the way to PROD (ci-now) draws it",
       "class": "now",
       "product": "brief",
       "kind": "block",
@@ -4742,6 +4747,7 @@
     },
     {
       "id": "ci-needs-owner",
+      "no_widget": "Waiting on you draws every line's",
       "class": "now",
       "product": "brief",
       "kind": "block",
