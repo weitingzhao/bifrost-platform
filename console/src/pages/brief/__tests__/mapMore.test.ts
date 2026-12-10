@@ -48,7 +48,7 @@ describe('kept up (Health)', () => {
     expect(drawn([c]).health.whole[0]).toMatchObject({ value: '–', unit: 'not measured', met: null, say: 'not measured: the map keeps no day of it yet.' })
   })
   it('days over twenty minutes are short; a day with no commit is no day', () => {
-    const c = card('map-kept-up', src(status({ progress: [{ date: '2026-12-11', kept_up: { seconds: 600, seen: 9 } }, { date: '2026-12-12', kept_up: { seconds: 0, seen: 0 } }, { date: '2026-12-13', kept_up: { seconds: 1800, seen: 4 } }] })))
+    const c = card('map-kept-up', src(status({ progress: [{ date: '2026-12-10', kept_up: { seconds: 1937, seen: 24 } }, { date: '2026-12-11', kept_up: { seconds: 600, seen: 9 } }, { date: '2026-12-12', kept_up: { seconds: 0, seen: 0 } }, { date: '2026-12-13', kept_up: { seconds: 1800, seen: 4 } }] })))
     expect([c.gauge!.good, c.gauge!.of, c.say]).toEqual([1, 2, 'The slowest commit on Dec 13 took 30 min to reach the map.'])
     expect(drawn([c]).health.whole[0]).toMatchObject({ value: '50%', met: false, draw: { as: 'trend' } })
   })

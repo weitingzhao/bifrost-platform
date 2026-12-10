@@ -135,7 +135,7 @@ export function PageTools({ on }: { on: ToolsOn }) {
           <div className="sum-pop sum-menu" role="menu">
             {/* A narrow bar holds this button alone: the others are in here. */}
             <div className="sum-narrow">
-              <button type="button" className="sum-item" disabled={on.still != null} onClick={() => { on.setEditing(!on.editing); setMenu(false) }}>{on.editing ? 'Done editing' : 'Edit'}</button>
+              <button type="button" className="sum-item" disabled={on.still != null} onClick={() => { on.setEditing(!on.editing); setMenu(false) }}>{on.editing ? 'Stop editing' : 'Edit'}</button>
               {on.editing && on.group ? <button type="button" className="sum-item" onClick={() => { on.group!(); setMenu(false) }}>New group</button> : null}
               {on.sort && !on.still ? <><span>Sort</span>{ways(() => setMenu(false))}</> : null}
             </div>
