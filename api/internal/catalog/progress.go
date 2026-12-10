@@ -138,11 +138,13 @@ const keptShort = "short-workloads"
 
 // settleFor is how long a workload has been seen short of replicas before an
 // alive light counts it: a restart seen by one scan round is over by the
-// next, a fault is still there.
+// next, a fault is still there. A release restarts the clock: the workers
+// scan as they start, so two releases minutes apart are each seen at the
+// moment their own replica is not ready yet.
 const settleFor = Every / 2
 
 // settling returns health with the workloads first seen short less than
-// settleFor ago marked Settling, and keeps when each short one was first seen.
+// settleFor ago, and those mid-release, marked Settling, and keeps when each short one was first seen.
 func (s *Scanner) settling(health map[string]Health) map[string]Health {
 	since := map[string]time.Time{}
 	if raw, err := s.kept().Read(keptShort); err == nil && raw != nil {
@@ -152,7 +154,7 @@ func (s *Scanner) settling(health map[string]Health) map[string]Health {
 	for key, h := range health {
 		if h.Judged && h.Ready < h.Desired {
 			at, ok := since[key]
-			if !ok {
+			if !ok || h.Rolling {
 				at = now
 			}
 			next[key] = at

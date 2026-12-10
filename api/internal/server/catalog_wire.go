@@ -29,6 +29,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -284,6 +285,13 @@ func (s *Server) catalogClusterTree(ctx context.Context) (catalog.Tree, error) {
 	for _, o := range deps.Items {
 		add(o.Namespace, o.Name, "deployment")
 		judge(o.Namespace, o.Name, replicasOf(o.Spec.Replicas), int(o.Status.ReadyReplicas))
+		for _, c := range o.Status.Conditions {
+			if c.Type == appsv1.DeploymentProgressing {
+				h := health[o.Namespace+"/"+o.Name]
+				h.Rolling = o.Status.ObservedGeneration < o.Generation || (c.Status == corev1.ConditionTrue && c.Reason != "NewReplicaSetAvailable")
+				health[o.Namespace+"/"+o.Name] = h
+			}
+		}
 	}
 	sts, err := kube.AppsV1().StatefulSets("").List(ctx, opts)
 	if err != nil {

@@ -47,8 +47,12 @@ type Health struct {
 	// Away are replicas left out of Desired: a DaemonSet's on an on-demand
 	// node that is switched off.
 	Away int `json:"away,omitempty"`
-	// Settling is a workload short of replicas for less than settleFor: a
-	// light says it and does not count it yet.
+	// Rolling is a Deployment whose release is under way: short of replicas
+	// because it is being replaced. Kubernetes ends it at the Deployment's
+	// progress deadline, so a release that hangs stops being one.
+	Rolling bool `json:"rolling,omitempty"`
+	// Settling is a workload short of replicas for less than settleFor, or
+	// Rolling: a light says it and does not count it yet.
 	Settling bool `json:"settling,omitempty"`
 }
 

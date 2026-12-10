@@ -40,6 +40,29 @@ func TestARestartSeenByOneRoundTurnsNoLight(t *testing.T) {
 	}
 }
 
+// m_01M9H4PXBZ, 2026-12-10 23:25Z: two releases seven minutes apart, each
+// scanned by the workers as they started, turned six domains bad.
+func TestReleasesMinutesApartTurnNoLight(t *testing.T) {
+	now := time.Date(2026, 12, 10, 23, 18, 18, 0, time.UTC)
+	s := statusScanner(t, now)
+	s.Now = func() time.Time { return now }
+	rolling := true
+	in := StatusInputs{Health: func() map[string]Health {
+		return map[string]Health{"ns-tenant/api": {Desired: 1, Judged: true, Rolling: rolling}}
+	}}
+	alive := func() Light { return byID(s.ComputeStatus(context.Background(), in))["tenant"].Alive }
+	alive()
+	now = now.Add(7 * time.Minute)
+	if l := alive(); l.Value != Good || !strings.Contains(l.Why, "ns-tenant/api 0/1") {
+		t.Errorf("the second release: %+v", l)
+	}
+	// The release hung past its deadline: no longer under way, it counts.
+	rolling, now = false, now.Add(Every)
+	if l := alive(); l.Value != Bad {
+		t.Errorf("not under way and still short: %+v", l)
+	}
+}
+
 func TestProgressKeepsADaysScores(t *testing.T) {
 	now := time.Date(2026, 12, 9, 19, 0, 0, 0, time.UTC)
 	s := statusScanner(t, now)
