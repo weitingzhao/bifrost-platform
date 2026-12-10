@@ -402,6 +402,12 @@ describe('pm-view: the wait graph', () => {
     expect(c.table!.rows[0].group!.text).toBe('Wait cycle or unowned · 2')
     expect(c.say).toContain('wait cycles 1 · unowned waits 1')
   })
+  // PROD 12-09, 10-cockpit/I48: done, no commit naming it, so not delivered; the ledger gives a done item no flow.
+  it('a done item with no flow is not "not measured"', () => {
+    const l = base(served())
+    l.done!.recent!.push(item('I48', { status: 'ok', rounds: [stay(R2, 'done')] }))
+    expect(byId(cards(l), 'plan-push-today').owed ?? []).toEqual([])
+  })
   it('says an item whose flow the ledger has not read is not measured, and does not fold', () => {
     const ledger = base([])
     ledger.items = ledger.items!.filter(e => e.id.endsWith('/I21'))

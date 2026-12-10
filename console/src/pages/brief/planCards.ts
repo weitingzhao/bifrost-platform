@@ -547,8 +547,8 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     'plan-push-today': () => {
       const push = pushList(rows, r => ctx.full('plan-items', r.key, r.id), v.waits ?? null)
       const by = (c: PushRow['case']) => push.filter(p => p.case === c).length
-      // An item whose flow the ledger did not serve is not measured, never nothing to push.
-      const served = rows.filter(undelivered).every(r => r.item!.ledgerFlow)
+      // An open item whose flow the ledger did not serve is not measured, never nothing to push; a done one has none.
+      const served = rows.filter(r => r.key !== 'done' && undelivered(r)).every(r => r.item!.ledgerFlow)
       const cases = ['cycle', 'unowned', 'stuck', 'due', 'idle', 'past'] as const
       // The round closes on delivery alone (ready_to_close, I37): how many of its items are delivered and how many left.
       const rl = v.now?.closing.ledger
