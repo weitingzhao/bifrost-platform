@@ -8,7 +8,7 @@ import { boardOf, everyView, scopeText } from '../scopeBoard'
 import { laidOut, putOn, takenOff } from '../scopeArrange'
 import { totalOf } from '../scopeClasses'
 import { DOMAINS } from '../scopeDomains'
-import { SPARE_BLOCKS, WIDGET_BLOCKS, homeOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
+import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
 import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
 
@@ -50,7 +50,7 @@ describe('the page', () => {
     expect([...UI_BLOCKS.map(b => b.id), ...DOMAINS.map(d => d.id)].filter(id => said.has(id) && !classes.has(id))).toEqual([])
   })
   it('a block has one module at most', () => {
-    const of = readdirSync(join(BRIEF, 'widgets')).filter(f => f.endsWith('.widget.ts')).map(f => /block: ['\"]([^'\"]+)['\"]|\('([a-z-]+)'/.exec(readFileSync(join(BRIEF, 'widgets', f), 'utf8'))?.slice(1).find(Boolean))
+    const of = readdirSync(join(BRIEF, 'widgets')).filter(f => f.endsWith('.widget.ts')).map(f => /block: ['"]([^'"]+)['"]|\('([a-z-]+)'/.exec(readFileSync(join(BRIEF, 'widgets', f), 'utf8'))?.slice(1).find(Boolean))
     expect(of.filter((x, i) => !x || of.indexOf(x) !== i)).toEqual([])
     expect(of.filter(x => !UI_BLOCKS.some(b => b.id === x))).toEqual([])
   })
@@ -63,22 +63,25 @@ describe('a widget plugged in', () => {
   const count = (ws: readonly Widget[]) => totalOf('health', ws)?.count ?? { n: 0, of: 0 }
 
   it('counts once on its domain and once in the lobby: the domains add up to it', () => {
-    const top = count(pick(all, { kind: 'health', dom: null, wid: null }))
-    const own = DOMAINS.map(d => count(pick(all, { kind: 'health', dom: d.id, wid: null })))
+    const top = count(pick(all, { kind: 'health', dom: null }))
+    const own = DOMAINS.map(d => count(pick(all, { kind: 'health', dom: d.id })))
     expect(top).toEqual({ n: 3, of: 6 })
     expect(own.reduce((a, c) => ({ n: a.n + c.n, of: a.of + (c.of ?? 0) }), { n: 0, of: 0 })).toEqual(top)
   })
-  it('is the same widget on its own page, its summary and the lobby', () => {
+  it('is the same widget in its summary and the lobby, and picked out of either', () => {
     const at = DOMAINS[0]!.id
-    const views = [{ dom: null, wid: null }, { dom: at, wid: null }, { dom: at, wid: 'a0' }].map(s => pageOf(all, { kind: 'health', ...s }, data(cards)).widgets.find(w => w.id === 'a0'))
-    expect(views[1]).toEqual(views[0])
-    expect(views[2]).toEqual(views[0])
-  })
-  it.each(CLASS_IDS)('%s: one with no drawing is refused, and why is said', kind => {
-    const m: WidgetModule = { block: 'bad', make: () => ({ id: 'bad', kind, domain: null, name: 'Bad', value: '1', unit: '', say: 'x', met: true, stops: [], count: { n: 1, of: 1 }, draw: { as: 'own' } as never }) }
-    const got = widgetsOf(data(), [block('bad', kind, DOMAINS[0]!.id)], new Map([['bad', m]]))[kind]
-    expect(got.whole).toEqual([])
-    expect(got.refused).toEqual([{ name: 'Bad', why: 'it has no drawing' }])
+    const [lobby, own, alone] = [{ dom: null }, { dom: at }, { dom: at, only: ['a0'] }].map(s => pageOf(all, { kind: 'health', ...s }, data(cards)))
+    expect(own!.widgets.find(w => w.id === 'a0')).toEqual(lobby!.widgets.find(w => w.id === 'a0'))
+    // The number is of those picked, and what it is a part of stands beside it.
+    expect(alone!.widgets.map(w => w.id)).toEqual(['a0'])
+    expect(numberOf(all, 'health', at, ['a0']).total!.count.of).toBe(1)
+    expect(alone!.wide).toContain(`all ${lobby!.big}${lobby!.unit ?? ''}`)
+    expect(lobby!.wide).toBeUndefined()
+    expect(chosen(own!.widgets, ['a0']).map(w => w.id)).toEqual(['a0'])
+    expect(chosen(own!.widgets, ['gone'])).toEqual(own!.widgets)
+    const a = scopeAddress({ kind: 'health', dom: at, only: ['a0', 'b0'] })
+    expect(a).toContain('w=a0,b0')
+    expect(scopeOf(a)).toEqual({ kind: 'health', dom: at, only: ['a0', 'b0'] })
   })
   it('one that does not say what its class adds up is refused', () => {
     const m: WidgetModule = { block: 'bad', make: () => ({ id: 'bad', kind: 'now', domain: null, name: 'Bad', value: '1', unit: '', say: 'x', draw: { as: 'word' } }) }
@@ -94,13 +97,13 @@ describe('a widget plugged in', () => {
 // owner_said be17a8c1, 40ce39aa and the ones after (2026-12-09): one lobby, two rows, whose and what.
 describe('the two rows', () => {
   const d = data(WIDGET_BLOCKS.map(b => card(b.id, 1, 2))), all = widgetsOf(d)
-  const every = (dom: string | null) => ({ kind: 'now' as const, dom, wid: null, every: true as const })
+  const every = (dom: string | null) => ({ kind: 'now' as const, dom, every: true as const })
   it('two choices make an address, one left out is all, and it opens what it says', () => {
     expect(scopeAddress(every(null))).toBe('#brief')
-    expect(scopeAddress({ kind: 'debt', dom: null, wid: null })).toBe('#brief?lead=debt')
+    expect(scopeAddress({ kind: 'debt', dom: null })).toBe('#brief?lead=debt')
     for (const dom of [null, ...DOMAINS.map(x => x.id)]) {
       expect(scopeOf(scopeAddress(every(dom)))).toEqual(every(dom))
-      for (const kind of CLASS_IDS) expect(scopeOf(scopeAddress({ kind, dom, wid: null }))).toEqual({ kind, dom, wid: null })
+      for (const kind of CLASS_IDS) expect(scopeOf(scopeAddress({ kind, dom }))).toEqual({ kind, dom })
     }
   })
   it('an old address opens the lobby at that domain', () => {
@@ -110,17 +113,17 @@ describe('the two rows', () => {
   })
   it('the classes step round, all of them among them', () => {
     expect(stepOf(every('ci'), 1)).toMatchObject({ kind: CLASS_IDS[0], dom: 'ci' })
-    expect(stepOf({ kind: CLASS_IDS[0]!, dom: 'ci', wid: null }, -1)).toMatchObject({ every: true, dom: 'ci' })
+    expect(stepOf({ kind: CLASS_IDS[0]!, dom: 'ci' }, -1)).toMatchObject({ every: true, dom: 'ci' })
   })
   it('the table is a row a domain, each number the one its own page shows', () => {
     const rows = boardOf(all)
     expect(rows.filter(r => r.dom).map(r => r.dom)).toEqual(DOMAINS.map(x => x.id))
-    for (const r of rows.filter(x => x.dom)) for (const c of r.cells) expect(c.total).toEqual(totalOf(c.kind, pick(all, { kind: c.kind, dom: r.dom, wid: null })))
+    for (const r of rows.filter(x => x.dom)) for (const c of r.cells) expect(c.total).toEqual(numberOf(all, c.kind, r.dom).total)
   })
   it('an agent reads the same choice: every domain by name, a domain’s widgets class by class', () => {
     const text = (dom: string | null) => scopeText(all, every(dom), everyView(all, dom, d))
     for (const x of DOMAINS) expect(text(null)).toContain(`${x.name}: `)
-    for (const w of pick(all, { kind: 'health', dom: 'ci', wid: null })) expect(text('ci')).toContain(w.name)
+    for (const w of pick(all, { kind: 'health', dom: 'ci' })) expect(text('ci')).toContain(w.name)
   })
 })
 

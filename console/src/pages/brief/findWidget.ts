@@ -30,14 +30,17 @@ export function matchOf(b: Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answer
   const hay = [name, b.id, ...asks, b.answers, c?.name ?? '', domain].join(' ').toLowerCase()
   if (says(hay, t)) return 3
   const pieces = piecesOf(t), hit = pieces.filter(p => says(hay, p)).length
-  return pieces.length && hit / pieces.length >= 0.5 ? 1 + hit / pieces.length : 0
+  return pieces.length && hit / pieces.length >= 0.5 ? 1 + hit / pieces.length + (pieces.some(p => says(name, p)) ? 0.5 : 0) : 0
 }
 
-/** The blocks that answer the words, the best of them, class by class in the order given. */
-export function findIn<B extends Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answers' | 'class'>>(blocks: readonly B[], words: string, kinds: readonly string[], domainOf: (b: B) => string = () => '', most = 24): B[] {
-  const all = blocks.map((b, i) => ({ b, i, m: matchOf(b, words, domainOf(b)) })).filter(x => x.m > 0).sort((x, y) => y.m - x.m || x.i - y.i)
+/** The blocks that answer the words, the best of them, class by class: the class with the best one first. near: of two
+ *  alike, the lower comes first (what is on the page, before what could be added). */
+export function findIn<B extends Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answers' | 'class'>>(blocks: readonly B[], words: string, kinds: readonly string[], domainOf: (b: B) => string = () => '', most = 24, near: (b: B) => number = () => 0): B[] {
+  const all = blocks.map((b, i) => ({ b, i, m: matchOf(b, words, domainOf(b)) })).filter(x => x.m > 0).sort((x, y) => y.m - x.m || near(x.b) - near(y.b) || x.i - y.i)
   // Beside the ones that say all of it, the ones that only share a word or two are in the way.
-  const top = all[0]?.m ?? 0, least = top >= 3 ? 2 : top - 0.25
+  const top = all[0]?.m ?? 0, least = top >= 3 ? 2 : top - (top > 2 ? 0.5 : 0.25)
   const found = all.filter(x => x.m >= least).slice(0, most)
-  return found.sort((x, y) => kinds.indexOf(x.b.class ?? '') - kinds.indexOf(y.b.class ?? '') || y.m - x.m || x.i - y.i).map(x => x.b)
+  const place = new Map(found.map(x => x.b.class ?? '').reverse().map((k, i, a) => [k, a.length - i]))
+  const order = (k: string) => (words.trim() ? place.get(k)! : kinds.indexOf(k))
+  return found.map((x, i) => ({ ...x, at: i })).sort((x, y) => order(x.b.class ?? '') - order(y.b.class ?? '') || x.at - y.at).map(x => x.b)
 }

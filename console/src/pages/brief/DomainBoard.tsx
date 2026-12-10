@@ -13,14 +13,14 @@ function Value({ c }: { c: BoardCell }) {
 export function DomainBoard({ rows, reading }: { rows: readonly BoardRow[]; reading: boolean }) {
   return (
     <table className="lf-board" data-testid="lf-board" {...(reading ? { 'data-reading': '' } : {})}>
-      <thead><tr><th scope="col"><span className="sr-only">Domain</span></th>{CLASSES.map(k => <th key={k.id} scope="col"><a href={scopeAddress({ kind: k.id, dom: null, wid: null })} title={`${k.name} in every domain`}><KindIcon kind={k.id} /><span>{k.name}</span></a></th>)}</tr></thead>
+      <thead><tr><th scope="col"><span className="sr-only">Domain</span></th>{CLASSES.map(k => <th key={k.id} scope="col"><a href={scopeAddress({ kind: k.id, dom: null })} title={`${k.name} in every domain`}><KindIcon kind={k.id} /><span>{k.name}</span></a></th>)}</tr></thead>
       <tbody>
         {rows.map(r => (
           <tr key={r.name} data-row={r.dom ?? 'none'} {...(r.dom ? {} : { 'data-none': '' })}>
-            <th scope="row">{r.dom ? <a href={scopeAddress({ kind: 'now', dom: r.dom, wid: null, every: true })}>{r.name}<em aria-hidden="true">›</em></a> : <span title="What belongs to no domain: counted in the lobby, on no domain's page">{r.name}</span>}</th>
+            <th scope="row">{r.dom ? <a href={scopeAddress({ kind: 'now', dom: r.dom, every: true })}>{r.name}<em aria-hidden="true">›</em></a> : <span title="What belongs to no domain: counted in the lobby, on no domain's page">{r.name}</span>}</th>
             {r.cells.map(c => {
               const says = `${r.name}, ${CLASS_BY_ID[c.kind].name}: ${c.total ? `${textOf(c.total)}, ${c.total.what}` : c.reading ? 'reading' : 'nothing yet'}`
-              return <td key={c.kind}>{r.dom ? <a href={scopeAddress({ kind: c.kind, dom: r.dom, wid: null })} title={says} aria-label={says}><Value c={c} /></a> : <span title={says}><Value c={c} /></span>}</td>
+              return <td key={c.kind}>{r.dom ? <a href={scopeAddress({ kind: c.kind, dom: r.dom })} title={says} aria-label={says}><Value c={c} /></a> : <span title={says}><Value c={c} /></span>}</td>
             })}
           </tr>
         ))}

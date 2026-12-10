@@ -481,6 +481,7 @@ export function BriefPage() {
         <BriefHead
           title={spec.pageTitle ?? head?.title ?? 'Brief'}
           of={headOf}
+          whose={spec.preset || spec.page ? <div className="lf lf-lone"><WhoseRow scope={null} page={spec.page ?? null} user={user} /></div> : null}
           mark={planCardsValue == null && [...spec.full, ...spec.blocks].length === 1 ? KIND_OF.get([...spec.full, ...spec.blocks][0]!) : undefined}
           text={viewHref(spec, 'text')}
           // A widget alone keeps its scope, ask and source under its own head (FullHead): not twice.
@@ -503,7 +504,6 @@ export function BriefPage() {
           serves={headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined)}
         />
       )}
-      {spec.preset || spec.page ? <div className="lf lf-lone"><WhoseRow scope={null} page={spec.page ?? null} user={user} /></div> : null}
       {goal ? <SummaryGoalView s={goal} alone={picked != null} tabs={strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />

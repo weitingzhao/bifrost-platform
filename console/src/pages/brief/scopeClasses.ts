@@ -8,7 +8,7 @@
 import type { BandKind } from './blockRegistry'
 import { CLASS_BY_ID } from './blockRegistry'
 import { domainOfSeat } from './scopeDomains'
-import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Widget, SHAPES, ago, byDomain, dayOf, nameOf, pct, plural, read } from './widgets/widget'
+import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Widget, SHAPES, ago, byDomain, dayOf, nameOf, plural, read } from './widgets/widget'
 
 /** So many, or so many of so many. */
 export type Count = { n: number; of?: number }
@@ -24,7 +24,9 @@ export type ClassRule = {
   /** What the number counts, and whether it is good; wrong puts the red dot on the class's tab. */
   reads: (t: { n: number; of: number }, ws: readonly Widget[]) => { what: string; wrong: boolean; tone?: Tone }
   /** The sentence for a page with widgets on it. */
-  says: (ws: readonly Widget[], dom: string | null, d: ScopeData) => string
+  says: (ws: readonly Widget[], dom: string | null, d: ScopeData, dark?: number) => string
+  /** The one number, where it is not how many of how many: between 0 and 1; null: none of them can say. */
+  share?: (ws: readonly Widget[]) => number | null
   /** Needs a look, Better or worse, Who moves it. */
   slots: (ws: readonly Widget[], dom: string | null, d: ScopeData) => Slot[]
 }
@@ -55,8 +57,14 @@ const agentOf = (dom: string | null, d: ScopeData) => {
   return (note?: string): Slot => (mine ? slot('Who moves it', mine.name, note ?? `heard ${ago(Math.max(60, (d.now - Date.parse(mine.heard!)) / 1000))} ago`) : slot('Who moves it', dom ? null : 'Nobody has to', dom ? 'no agent sits in this domain' : note ?? ''))
 }
 
+/** A Health widget's vote: the share of its goal it meets, one whole only when it is at it; not measured is none of it. */
+export const voteOf = (w: Widget): number => (w.met == null ? 0 : w.met ? 1 : w.share?.of ? Math.min(0.99, w.share.good / w.share.of) : 0)
+/** A share in words, rounded down, so 100 is all of it. */
+const floored = (v: number) => String(Math.floor(v * 100 + 1e-9))
+/** A Health widget as it stands: its vote leads, and what else its card says goes beside it. */
+export const asVote = (w: Widget): Widget => (w.met == null ? w : { ...w, value: `${floored(voteOf(w))}%`, unit: w.value.endsWith('%') ? w.unit : [w.value, w.unit].filter(Boolean).join(' ') })
 /** How far a widget is from its goal: a missed goal by its share, then a met one, then what was not read. */
-const shareAt = (w: Widget) => (w.met == null ? 3 : w.met ? 2 : w.draw.as === 'share' ? w.draw.good / w.draw.of : w.value.endsWith('%') ? Math.min(1, Number.parseFloat(w.value) / 100) : 0.5)
+const shareAt = (w: Widget) => (w.met == null ? 3 : w.met ? 2 : voteOf(w))
 export const furthest = (ws: readonly Widget[]) => [...ws].sort((a, b) => shareAt(a) - shareAt(b))
 
 const graded = (n: number, of: number): Tone => (of && n >= of ? 'ok' : of && n / of >= 0.8 ? 'warn' : 'bad')
@@ -65,8 +73,9 @@ const now: ClassRule = {
   asks: 'what is stopped',
   counts: w => (w.stops ? { n: w.stops.length } : null),
   reads: ({ n }) => ({ what: 'stopped', wrong: n > 0, tone: n ? 'bad' : 'ok' }),
-  says: (ws, dom) => {
+  says: (ws, dom, _d, dark = 0) => {
     const s = ws.flatMap(w => w.stops ?? []).sort((a, b) => b.seconds - a.seconds)
+    if (!s.length && dark) return `Nothing that was read${dom ? ` in ${nameOf(dom)}` : ''} is stopped; ${plural(dark, 'widget')} ${dark === 1 ? 'was' : 'were'} not read.`
     return s.length ? `${s.slice(0, 2).map(x => x.say).join(', and ')}.` : `Nothing${dom ? ` in ${nameOf(dom)}` : ''} is stopped.`
   },
   slots: (ws, dom, d) => {
@@ -74,7 +83,7 @@ const now: ClassRule = {
     const s = ws.flatMap(w => w.stops ?? []).sort((a, b) => b.seconds - a.seconds)[0]
     const t = ws.find(w => w.trend)?.trend, asks = ws.find(w => w.asks?.n)?.asks
     return [
-      look(ws, w => { const x = [...(w.stops ?? [])].sort((a, b) => b.seconds - a.seconds)[0]; return x ? [`${x.text}, ${ago(x.seconds)}`, x.note] : worstRow(w) }, 'everything here is moving or at rest'),
+      look(ws, w => { const x = [...(w.stops ?? [])].sort((a, b) => b.seconds - a.seconds)[0]; return x ? [`${x.text}, ${ago(x.seconds)}`, x.note] : worstRow(w) }, ws.some(w => w.dark) ? `not read: ${ws.filter(w => w.dark).map(w => w.name).join(', ')}` : 'everything here is moving or at rest'),
       t ? slot('Better or worse', t.value, t.note) : slot('Better or worse', null, 'no earlier count of stops is kept'),
       asks ? slot('Who moves it', 'You', `${plural(asks.n, 'card')} ${asks.n === 1 ? 'waits' : 'wait'} on you, the oldest ${ago(asks.oldest)}`) : s ? slot('Who moves it', s.who || 'Nobody named', dom == null ? 'no card waits on you' : s.note) : agent('nothing is stopped'),
     ]
@@ -85,7 +94,8 @@ const health: ClassRule = {
   asks: 'whether it is at its goal',
   // Not measured is not met: it is one of the widgets that are to be at their goal.
   counts: w => (w.met === undefined ? null : { n: w.met ? 1 : 0, of: 1 }),
-  reads: ({ n, of }, ws) => { const dark = ws.filter(w => w.met === null).length; return { what: `${n} of ${of} at their goal${dark ? `, ${dark} not measured` : ''}`, wrong: n < of, tone: graded(n, of) } },
+  reads: ({ n, of }, ws) => { const dark = ws.filter(w => w.met === null).length; return { what: `${n} of ${of} at their goal${dark ? `, ${dark} not measured` : ''}`, wrong: n < of, tone: graded(ws.reduce((a, w) => a + voteOf(w), 0), ws.length) } },
+  share: ws => (ws.some(w => w.met != null) ? ws.reduce((a, w) => a + voteOf(w), 0) / ws.filter(w => w.met !== undefined).length : null),
   says: (ws, dom) => {
     // Every domain: the ones with nothing at its goal, as their ways in show them; one domain: its widget furthest off.
     if (dom == null) {
@@ -211,7 +221,9 @@ export function totalOf(kind: BandKind, ws: readonly Widget[]): Total | null {
   const cs = ws.flatMap(w => countOf(w) ?? [])
   if (!cs.length) return null
   const n = cs.reduce((a, c) => a + c.n, 0), part = cs.some(c => c.of != null), of = cs.reduce((a, c) => a + (c.of ?? 0), 0)
-  const share = part && of ? { text: pct(n, of).slice(0, -1), unit: '%' } : { text: String(n) }
+  const own = ruleOf(kind).share, at = own ? own(ws) : part && of ? n / of : null
+  if (own && at == null) return null
+  const share = at != null ? { text: floored(at), unit: '%' } : { text: String(n) }
   return { count: part ? { n, of } : { n }, ...share, ...ruleOf(kind).reads({ n, of }, ws) }
 }
 /** The three words beside a class's page, whatever stands on it. */

@@ -21,7 +21,7 @@ export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null
   return {
     id: c.id, kind, domain, name: c.tab ?? c.name,
     value: dark ? '–' : g?.of ? pct(g.good, g.of) : c.main.value, unit: dark ? 'not read' : g?.of ? `${g.good} of ${g.of}` : c.main.unit, say: dark ? (!c.say || /HTTP \d{3}|\(engine\)/.test(c.say) ? 'Its reading did not answer.' : c.say) : firstSay(c.say),
-    ...(kind === 'health' ? { met, ...(met === false ? { tone: g?.of && g.good / g.of >= 0.8 ? 'warn' as const : 'bad' as const } : {}) } : {}),
+    ...(kind === 'health' ? { met, ...(g?.of && !dark ? { share: { good: g.good, of: g.of } } : {}), ...(met === false ? { tone: g?.of && g.good / g.of >= 0.8 ? 'warn' as const : 'bad' as const } : {}) } : {}),
     ...(stuck && kind === 'now' && !dark ? {
       value: String(stuck.length || (draw.as === 'track' ? draw.runs.length : 0)), unit: stuck.length ? 'stopped' : 'under way', ...(stuck.length ? { tone: 'bad' as const } : {}),
       ...(stuck[0] ? { say: `${stuck[0].text} has been stuck at ${at(stuck[0])} for ${ago(stuck[0].seconds ?? 0)}.` } : {}),
@@ -30,7 +30,7 @@ export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null
     ...(m && m.dir !== 'none' ? { trend: { value: m.dir === 'up' ? 'Better' : 'Worse', note: `${c.tab ?? c.name}, ${m.title}`, worse: m.dir === 'down' } } : {}),
     ...(ex ? { worst: { value: ex.text, note: ex.aside || (c.tab ?? c.name) } } : {}),
     // A card says one value, and not what its class adds up (Health's is its goal, Now's what has stopped): listed, not counted.
-    ...(kind === 'health' || (kind === 'now' && stuck) ? {} : { count: null }),
+    ...(kind === 'health' || (kind === 'now' && stuck && !dark) ? {} : { count: null }), ...(dark ? { dark: true as const } : {}),
     rows: c.exceptions.map(x => ({ text: x.text, aside: x.aside, title: x.title })),
     draw,
   }

@@ -548,6 +548,11 @@
  * last rows off the card (Owner 12-08 evening). Narrower, the unit still drops under the number. */
 @container card (min-width: 420px) and (max-width: 700px) {
   .card[data-size=hero] > .card-hero-top > .card-big > small:not(.card-big-aside) { display: inline; margin-top: 0; }
+  /* With a table: its controls share a row, the title the rest of it, and the number keeps one line. */
+  .card[data-size=hero][data-table] .card-tools { margin-bottom: 4px; }
+  .card[data-size=hero][data-table] .plan-cards-scope > .plan-cards-pills-l { order: 9; flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card[data-size=hero][data-table] > .card-hero-top { grid-template-columns: max-content minmax(0, 1fr); } .card[data-size=hero][data-table] > .card-hero-top > .card-big { font-size: 34px; white-space: nowrap; }
+  .card[data-size=hero][data-table] > .card-hero-top > .card-big .card-pct { font-size: 22px; }
 }
 
 /* A group (BRIEF-SPEC 5i): one place, L or XL, holding cards in the page's own cells and rows. Its name sits on its own

@@ -10,17 +10,17 @@ import { KindIcon } from './cards/KindMark'
 import { ProposalBar } from './ProposalBar'
 import { type Scope, asText, proposalIn, scopeAddress, scopeOf, stepOf, textAddress } from './scope'
 import { DomainBoard } from './DomainBoard'
-import { boardOf, everyView, redIn, scopeText } from './scopeBoard'
+import { boardOf, classesShown, everyView, redIn, scopeText } from './scopeBoard'
 import type { Laid } from './scopeArrange'
 import { useScopeData } from './scopeData'
 import { ScopeStage } from './scopeStage'
-import { totalOf } from './scopeClasses'
-import { type PageView, type Widgets, domainLine, pageOf, pick, textOf, widgetsOf } from './scopeWidgets'
+import { type PageView, type Widgets, domainLine, numberOf, pageOf, textOf, widerThan, widgetsOf } from './scopeWidgets'
 import { PageTools } from './SummaryEditor'
 import { type UserPages, useBriefPages } from './useBriefPages'
 import type { ScopeData } from './widgets/widget'
 import { WhoseRow } from './WhoseRow'
-import { guestHomes, sparesOn, useKeptPage, useScopeArrange } from './useScopeArrange'
+import { PickRow } from './PickRow'
+import { guestHomes, inOrder, keptOrder, sparesOn, useKeptPage, useScopeArrange } from './useScopeArrange'
 import { useBriefHead } from './useBriefHead'
 import './brief.css'
 import './scope.css'
@@ -32,6 +32,8 @@ import './scope.css'
  */
 
 const orderOf = (l: Laid) => orderedIds(l.a)
+/** A page with the widgets picked alone on it. */
+const narrowed = (l: Laid, ids: readonly string[] | null): Laid => (ids ? { ...l, a: { ...l.a, order: [...ids], groups: {} } } : l)
 
 /** The class's mark, very faint, behind the verdict's right end. */
 function Texture({ kind }: { kind: BandKind }) {
@@ -46,7 +48,7 @@ function Texture({ kind }: { kind: BandKind }) {
 
 /** The frame, and in the middle of it what stands there. */
 export function ScopeFrame({ scope, all, view: v, user, text, children }: { scope: Scope; all: Widgets; view: PageView; user: UserPages; text: boolean; children: ReactNode }) {
-  const { kind, dom, every } = scope
+  const { kind, dom, every, only } = scope
   const at = every ? 0 : CLASSES.findIndex(c => c.id === kind) + 1
   const href = (s: Scope) => (text ? textAddress(s) : scopeAddress(s))
   const red = useMemo(() => redIn(boardOf(all)), [all])
@@ -54,12 +56,12 @@ export function ScopeFrame({ scope, all, view: v, user, text, children }: { scop
     <section className="lf" style={{ '--tabs': CLASSES.length } as CSSProperties}>
       <WhoseRow scope={scope} red={red} user={user} text={text} />
       <nav className="lf-tabs" aria-label="Classes">
-        <a className="lf-tab lf-tab-all" href={href({ kind, dom, wid: null, every: true })} data-testid="lf-tab-all" {...(every ? { 'aria-current': 'page' as const } : {})}><LayoutGrid className="kind-icon" aria-hidden="true" /><b>All</b><small>At once</small></a>
+        <a className="lf-tab lf-tab-all" href={href({ kind, dom, every: true })} data-testid="lf-tab-all" {...(every ? { 'aria-current': 'page' as const } : {})}><LayoutGrid className="kind-icon" aria-hidden="true" /><b>All</b><small>At once</small></a>
         {CLASSES.map(c => {
-          const t = totalOf(c.id, pick(all, { kind: c.id, dom, wid: null }))
+          const mine = every || c.id === kind ? only : undefined, { total: t, reading } = numberOf(all, c.id, dom, mine), { tab } = widerThan(all, c.id, dom, mine)
           return (
-            <a key={c.id} className="lf-tab" href={href({ kind: c.id, dom, wid: null })} data-testid={`lf-tab-${c.id}`} {...(c.id === kind && !every ? { 'aria-current': 'page' as const } : {})}>
-              <KindIcon kind={c.id} /><b>{c.name}{t?.wrong ? <span className="lf-dot" title="Something here is wrong" /> : null}</b><i>{textOf(t)}</i><small>{c.asks}</small>
+            <a key={c.id} className="lf-tab" href={href({ kind: c.id, dom })} data-testid={`lf-tab-${c.id}`} {...(c.id === kind && !every ? { 'aria-current': 'page' as const } : {})}>
+              <KindIcon kind={c.id} /><b>{c.name}{t?.wrong ? <span className="lf-dot" title="Something here is wrong" /> : null}</b><i {...(reading ? { 'data-partial': '', title: 'Still being read' } : {})}>{textOf(t)}{tab ? <small>{tab}</small> : null}</i><small>{c.asks}</small>
             </a>
           )
         })}
@@ -68,16 +70,11 @@ export function ScopeFrame({ scope, all, view: v, user, text, children }: { scop
       <div className="lf-card" data-first={at === 0 ? '' : undefined} data-last={at === CLASSES.length ? '' : undefined}>
         <div className="lf-verdict" data-testid="lf-verdict" {...(v.tone ? { 'data-tone': v.tone } : {})} {...(v.big ? {} : { 'data-none': '' })}>
           {every ? null : <Texture kind={kind} />}
-          {v.big ? <div className="lf-big">{v.big}{v.unit ? <sup>{v.unit}</sup> : null}</div> : null}
+          {v.big ? <div className="lf-big" {...(v.partial ? { 'data-partial': '', title: 'Still being read' } : {})}>{v.big}{v.unit ? <sup>{v.unit}</sup> : null}{v.wide ? <small>{v.wide}</small> : null}</div> : null}
           <div className="lf-say"><em>{v.what}</em><p title={v.say}>{v.say}</p></div>
         </div>
         <div className="lf-body">
           <div className="lf-stage" data-testid="lf-stage">
-            {v.doors.length ? (
-              <nav className="lf-doms" data-testid="lf-doms" aria-label="The other widgets here">
-                {v.doors.map(d => <a key={d.id} className="lf-dom" href={scopeAddress(d.to)} data-door={d.id} {...(d.on ? { 'aria-current': 'true' as const } : {})}>{d.name}{d.value ? <b {...(d.tone ? { 'data-tone': d.tone } : {})}>{d.value}</b> : null}</a>)}
-              </nav>
-            ) : null}
             {children}
           </div>
           <aside className="lf-rail" data-testid="lf-rail">{v.slots.map(s => <div key={s.head}><h4>{s.head}</h4><strong title={s.value} {...(s.unmeasured ? { 'data-none': '' } : {})}>{s.value}</strong><p>{s.note}</p></div>)}</aside>
@@ -89,13 +86,14 @@ export function ScopeFrame({ scope, all, view: v, user, text, children }: { scop
 }
 
 /** One class of a domain under all its classes: its number and its widgets, in the order kept for its own page. */
-function ClassSection({ kind, dom, all, data, user }: { kind: BandKind; dom: string; all: Widgets; data: ScopeData; user: UserPages }) {
-  const scope: Scope = { kind, dom, wid: null }
-  const page = useKeptPage(scope, all, user), view = pageOf(all, scope, data, orderOf(page.laid)), own = pick(all, scope), t = totalOf(kind, own)
+function ClassSection({ kind, dom, only, all, data, user }: { kind: BandKind; dom: string; only: readonly string[] | undefined; all: Widgets; data: ScopeData; user: UserPages }) {
+  const scope: Scope = { kind, dom, ...(only ? { only } : {}) }
+  const page = useKeptPage(scope, all, user), view = pageOf(all, scope, data, orderOf(page.laid)), { ws: own, total: t } = numberOf(all, kind, dom, only)
+  const ids = only ? inOrder(page.laid).filter(id => only.includes(id)) : []
   return (
     <section className="lf-sect" data-class={kind}>
-      <h2><a href={scopeAddress(scope)}><KindIcon kind={kind} />{CLASS_BY_ID[kind].name}</a>{t ? <b {...(t.tone ? { 'data-tone': t.tone } : {})}>{textOf(t)}</b> : null}<span>{t ? t.what : view.reading ? 'reading' : own.length ? '' : 'no widget yet'}</span></h2>
-      {own.length || page.widgets.size ? <ScopeStage scope={scope} view={view} laid={page.laid} widgets={page.widgets} sizes={page.sizes} editing={null} /> : null}
+      <h2><a href={scopeAddress({ kind, dom })}><KindIcon kind={kind} />{CLASS_BY_ID[kind].name}</a>{t ? <b {...(t.tone ? { 'data-tone': t.tone } : {})}>{textOf(t)}</b> : null}<span>{t ? t.what : view.reading ? 'reading' : own.length ? '' : 'no widget yet'}</span></h2>
+      {own.length || page.widgets.size ? <ScopeStage scope={scope} view={view} laid={narrowed(page.laid, ids.length ? ids : null)} widgets={page.widgets} sizes={page.sizes} editing={null} /> : null}
     </section>
   )
 }
@@ -113,7 +111,7 @@ function useKeys(scope: Scope, text: boolean, done: (() => void) | null) {
     const on = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [role=menu], details[open]')) return
       if (done) { if (e.key === 'Escape') done(); return }
-      const to = e.key === 'ArrowRight' ? stepOf(scope, 1) : e.key === 'ArrowLeft' ? stepOf(scope, -1) : e.key === 'Escape' && scope.wid ? { ...scope, wid: null } : null
+      const to = e.key === 'ArrowRight' ? stepOf(scope, 1) : e.key === 'ArrowLeft' ? stepOf(scope, -1) : e.key === 'Escape' && scope.only ? { ...scope, only: [] } : null
       if (to) window.location.hash = text ? textAddress(to) : scopeAddress(to)
     }
     window.addEventListener('keydown', on)
@@ -122,34 +120,38 @@ function useKeys(scope: Scope, text: boolean, done: (() => void) | null) {
 }
 
 /** The class pages a scope draws: its own, or each of them. */
-const pagesOf = (s: Scope): Scope[] => (s.every ? CLASS_IDS.map(kind => ({ kind, dom: s.dom, wid: null })) : [s])
+const pagesOf = (s: Scope): Scope[] => (s.every ? CLASS_IDS.map(kind => ({ kind, dom: s.dom })) : [s])
 
 export function ScopePage({ scope }: { scope: Scope }) {
-  const { kind, dom, wid, every } = scope
+  const { kind, dom, only, every } = scope
   const user = useBriefPages()
   const on = pagesOf(scope)
   const { data, readers, at, refresh } = useScopeData(dom, [...new Set(on.flatMap(s => guestHomes(user, s)))], on.flatMap(s => sparesOn(user, s)))
   const all = useMemo(() => widgetsOf(data), [data])
-  const hash = window.location.hash, hex = wid || every ? null : proposalIn(hash), text = asText(hash)
+  const hash = window.location.hash, hex = only || every ? null : proposalIn(hash), text = asText(hash)
   const page = useScopeArrange(scope, all, user, hex)
-  const view = every ? everyView(all, dom, data) : pageOf(all, scope, data, orderOf(page.laid))
-  const one = wid ? view.widgets.find(w => w.id === wid) : undefined
+  const view = every ? everyView(all, dom, data, only) : pageOf(all, scope, data, orderOf(page.laid))
+  const shown = every ? (dom == null ? [] : pagesOf({ kind, dom, every }).flatMap(s => keptOrder(s, all, user))) : inOrder(page.laid).flatMap(id => page.widgets.get(id) ?? [])
+  const picked = only && shown.some(w => only.includes(w.id)) ? shown.filter(w => only.includes(w.id)) : null
+  const one = picked?.length === 1 ? picked[0] : undefined
   useKeys(scope, text, page.editing?.done ?? null)
   // A widget just found says where the page stands instead.
   const found = page.spot != null
   // eslint-disable-next-line react-hooks/exhaustive-deps -- on entering a page, not when a found widget has been shown
-  useEffect(() => { if (!found) window.scrollTo?.(0, 0) }, [dom, wid])
+  useEffect(() => { if (!found) window.scrollTo?.(0, 0) }, [dom])
   // One read per opening says the page was viewed, on which address (brief-use). A failure costs the page nothing.
   const seen = briefViewHeader(parseBriefHash(hash))
   useEffect(() => { serverFetch('/health', { cache: 'no-store', headers: { 'X-Bifrost-View': seen } }, { observe: false }).catch(() => undefined) }, [seen])
-  const of = useBriefHead({ kind: one ? { level: 'widget', name: one.name, up: { name: 'Lobby', href: scopeAddress({ ...scope, wid: null }) } } : { level: 'lobby', name: 'Lobby' }, line: dom ? domainLine(dom) : null })
+  const of = useBriefHead({ kind: one ? { level: 'widget', name: one.name, up: { name: 'Lobby', href: scopeAddress({ ...scope, only: [] }) } } : { level: 'lobby', name: 'Lobby' }, line: dom ? domainLine(dom) : null })
   const leave = () => { window.location.hash = scopeAddress(scope) }
   const stage = () => {
     if (text) return <pre className="brief-text" data-testid="brief-text">{view.reading ? 'reading the system…' : scopeText(all, scope, view)}</pre>
     if (every && dom == null) return <DomainBoard rows={boardOf(all)} reading={view.reading} />
-    if (every) return CLASS_IDS.map(k => <ClassSection key={`${k}/${dom}`} kind={k} dom={dom!} all={all} data={data} user={user} />)
-    return <ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={page.laid} widgets={page.widgets} sizes={page.sizes} editing={page.editing} spot={page.spot}
-      bar={page.proposal ? <ProposalBar proposal={page.proposal.read} name={page.proposal.name} onKeep={() => { page.proposal!.keep(); leave() }} onDismiss={leave} /> : null} />
+    const picks = shown.length > 1 && !page.editing ? <PickRow scope={scope} widgets={shown} picked={picked ?? []} sum={every ? '' : textOf(numberOf(all, kind, dom).total)} /> : null
+    if (every) return <>{picks}{classesShown(all, scope).map(k => <ClassSection key={`${k}/${dom}`} kind={k} dom={dom!} only={picked ? only : undefined} all={all} data={data} user={user} />)}</>
+    if (only && !picked && view.reading) return <p className="lf-wait">Reading the system.</p>
+    return <>{picks}<ScopeStage key={`${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} widgets={page.widgets} sizes={page.sizes} editing={page.editing} spot={page.spot}
+      bar={page.proposal ? <ProposalBar proposal={page.proposal.read} name={page.proposal.name} onKeep={() => { page.proposal!.keep(); leave() }} onDismiss={leave} /> : null} /></>
   }
   return (
     <main className="brief brief-scope" data-testid="brief-scope" data-wide="">

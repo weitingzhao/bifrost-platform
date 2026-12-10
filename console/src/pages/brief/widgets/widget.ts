@@ -76,10 +76,14 @@ export type Widget = {
   /** What its class adds up: so many, or so many of so many (the classes' rules, scopeClasses.ts). Left out, it is taken
    *  from the drawing's rows; null: it is listed and not counted. */
   count?: { n: number; of?: number } | null
+  /** Its reading did not answer: it is listed, and what it would count is not known. */
+  dark?: true
   /** Past its date (Build). */
   late?: boolean
-  /** Health only: at its goal, short of it, or not measured (null). */
+  /** Health only: at its goal, short of it, or not measured (null); share: how much of the goal it meets, where that is
+   *  a share of something. */
   met?: boolean | null
+  share?: { good: number; of: number }
   stops?: Stop[]
   /** What it was before, in words. */
   trend?: { value: string; note: string; worse: boolean }

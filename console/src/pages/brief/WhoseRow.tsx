@@ -51,7 +51,7 @@ export function WhoseRow({ scope, page, red, user, text }: {
     const r = row.current, x = r?.querySelector<HTMLElement>('[aria-current]')
     if (r && x && (x.offsetLeft < r.scrollLeft || x.offsetLeft + x.offsetWidth > r.scrollLeft + r.clientWidth)) r.scrollLeft = x.offsetLeft - (r.clientWidth - x.offsetWidth) / 2
   }, [at])
-  const href = (dom: string | null) => { const to: Scope = scope ? { ...scope, dom, wid: null } : { kind: 'now', dom, wid: null, every: true }; return text ? textAddress(to) : scopeAddress(to) }
+  const href = (dom: string | null) => { const to: Scope = scope ? { ...scope, dom } : { kind: 'now', dom, every: true }; return text ? textAddress(to) : scopeAddress(to) }
   const own = Object.entries(user.pages).filter(([k]) => k.startsWith(OWN_PREFIX))
   const choice = (id: string | null, name: string) => (
     <a key={id ?? 'all'} className="lf-whose-a" data-whose={id ?? 'all'} href={href(id)} {...(!page && scope && scope.dom === id ? { 'aria-current': 'page' as const } : {})}>{name}{id && red?.has(id) ? <span className="lf-dot" title="Something here is in the red" /> : null}</a>

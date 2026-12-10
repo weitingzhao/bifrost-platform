@@ -22,7 +22,7 @@ type Of<K extends As> = Extract<Draw, { as: K }>
 const DAY = 86_400_000
 const short = (t: number) => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 /** Where a row leads: the page of the domain it belongs to. */
-const home = (w: Widget, domain: string | null): string | undefined => (domain ? scopeAddress({ kind: w.kind, dom: domain, wid: null }) : undefined)
+const home = (w: Widget, domain: string | null): string | undefined => (domain ? scopeAddress({ kind: w.kind, dom: domain }) : undefined)
 
 /** The room the drawing has, in pixels, so a chart is drawn at its true size and its words never shrink. */
 function useRoom() {
@@ -218,7 +218,7 @@ export function WidgetView({ w, size }: { w: Widget; size: WidgetFamily }) {
   return (
     <article className="wd" data-widget={w.id} data-shape={as} data-size={size} {...(w.tone ? { 'data-tone': w.tone } : {})} {...(w.value === '–' ? { 'data-none': '' } : {})}>
       <header>
-        <h3><a href={scopeAddress({ kind: w.kind, dom: w.domain, wid: w.id })}>{w.name}</a></h3>
+        <h3><a href={scopeAddress({ kind: w.kind, dom: w.domain, only: [w.id] })}>{w.name}</a></h3>
         {w.domain ? <a className="wd-dom" href={home(w, w.domain)}>{nameOf(w.domain)} ›</a> : null}
         <p className="wd-num"><strong>{w.value}</strong>{w.unit ? <small>{w.unit}</small> : null}</p>
       </header>

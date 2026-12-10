@@ -59,7 +59,7 @@ export function useBriefPages(): UserPages {
       set(page, 'reset' in change ? null : { ...(change.title ? { title: change.title } : {}), blocks: change.blocks, ...(change.groups && Object.keys(change.groups).length ? { groups: change.groups } : {}), ...(change.off?.length ? { off: change.off } : {}), ...(change.sort ? { sort: change.sort } : {}) })
       put.mutate({ page, change })
     },
-    note: failed ?? (live.isLoading ? null : !viaEngine ? 'summaries are kept, but this engine does not read them back yet: they hold in this tab only'
+    note: failed ?? (live.isLoading || (!viaEngine && !Object.keys(here).length) ? null : !viaEngine ? 'summaries are kept, but this engine does not read them back yet: they hold in this tab only'
       : q.isError ? `summaries not read: ${(q.error as Error).message}` : null),
   }
 }

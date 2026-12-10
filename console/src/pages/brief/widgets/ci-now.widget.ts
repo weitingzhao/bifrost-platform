@@ -22,7 +22,7 @@ export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: 
   const missing = unread.length ? `${unread.length} not read: ${unread.map(u => u.split(': ')[0]).join(', ')}` : ''
   return {
     ...w, name: 'On the way to PROD', ...(missing
-      ? { say: n ? `${w.say} ${missing}.` : `Nothing that was read is stopped; ${missing}.`, rows: [...(w.rows ?? []), ...unread.map(text => ({ text, aside: 'not read' }))], ...(n ? {} : { tone: 'warn' as const, stops: undefined, count: null }),
+      ? { say: n ? `${w.say} ${missing}.` : `Nothing that was read is stopped; ${missing}.`, rows: [...(w.rows ?? []), ...unread.map(text => ({ text, aside: 'not read' }))], dark: true as const, ...(n ? {} : { tone: 'warn' as const, stops: undefined, count: null }),
           ...(w.draw.as === 'track' ? { draw: { ...w.draw, none: `Not everything was read: ${missing}.` } } : {}) }
       : { stops: w.stops ?? [] }),
     ...(n ? {} : { value: String(moving), unit: 'under way' }),

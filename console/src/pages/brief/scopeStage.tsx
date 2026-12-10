@@ -114,8 +114,6 @@ export function ScopeStage({ scope, view, laid, widgets, sizes, editing, spot = 
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each time one is found, when it is there
   }, [spot?.n, there])
-  const one = scope.wid ? view.widgets[0] : undefined
-  if (one) return <div className="lf-widgets"><div className="cards-cell lf-cell" data-id={one.id} data-family={sizeOf(one)}><WidgetView w={one} size={sizeOf(one)} /></div></div>
   const { order, groups } = laid.a, n = order.filter(id => groups[id]?.blocks.length || widgets.has(id)).length
   const strip = <>{bar}{editing ? <EditStrip on={editing} /> : null}</>
   if (!n && !Object.keys(groups).length) {

@@ -28,7 +28,7 @@ export function headTime(ms: number, now = Date.now()): string {
   return `${(day(ms) === day(now) ? AT : DAY_AT).format(new Date(ms))} CT`
 }
 
-export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text, as, page }: {
+export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, window, windowFull, tools, read, written, tags, notes, asks, every, onRefresh, picked, onPick, serves, text, as, page, whose }: {
   title: string
   /** The window said whole, on the short form's hover. */
   windowFull?: string | null
@@ -39,6 +39,8 @@ export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, 
   /** The face drawn now, and the address of the page's own face. */
   as?: 'page' | 'text'
   page?: string | null
+  /** The lobby's first row, over everything the page has of its own. */
+  whose?: ReactNode
   /** Who and where, from useBriefHead and nowhere else (CI line m_01M98KGSTB): the level chip (lobby › summary › page › widget);
    *  a line's seat as the roster names it, its id, domain and whether it is awake; the seat's duty card (GET
    *  /catalog/seat), a badge that opens it; the agent sitting it as its harness reported it (GET /agent/threads); the
@@ -78,6 +80,7 @@ export function BriefHead({ title, mark, of, summary, stripBelow, scope, jumps, 
     <header className="brief-head" data-testid="brief-head">
       <TopBar of={of} trail={trail} line={seat?.seat ?? null} tools={tools} as={as} pageHref={page} textHref={text}
         clock={read != null || written != null ? <HeadClock written={written ?? null} read={read ?? null} every={every ?? null} onRefresh={onRefresh} /> : null} />
+      {whose}
       {mark ? <span className="brief-title-kind"><KindName kind={mark} /></span> : null}
       {jumps && jumps.length > 1 ? (
         <nav className="brief-contents" aria-label="Blocks on this page" data-testid="brief-contents">
