@@ -13,6 +13,7 @@ import { cardReads } from '../scopeReads'
 import { DOMAINS, domainOfSeat } from '../scopeDomains'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
+import { earlierOf, reportOf } from '../check/checks'
 import verdictsWidget from '../widgets/verdicts.widget'
 import agentsWidget from '../widgets/agents.widget'
 import { cardWidget } from '../widgets/card'
@@ -302,6 +303,12 @@ describe('Health beside what it was', () => {
     expect(said(at(14, 16, 13, 16), at(13, 16, 14, 16), at(12, 16, 14, 16), at(1, 2))).toMatchObject({ value: 'Worse', note: '2 worse, 1 better; Coverage, 14 → 13 since 12-09' })
     expect(said(at(14, 16, 13, 16), at(13, 16, 14, 16)).value).toBe('Mixed')
     expect(said(at(1, 2))).toMatchObject({ unmeasured: true })
+  })
+  it('takes the last day before today the hourly check kept, where the card keeps none', () => {
+    const now = Date.parse('2026-12-11T18:00:00Z')
+    const earlier = earlierOf(reportOf({ checked_at: '', widgets: [], days: [{ date: '2026-12-09', shares: { coverage: [10, 16] } }, { date: '2026-12-10', shares: { coverage: [13, 16] } }, { date: '2026-12-11', shares: { coverage: [15, 16] } }] }), now)
+    expect(ruleOf('health').slots([at(14, 16)], null, { ...data(), earlier })[1]).toMatchObject({ value: 'Better', note: 'Coverage, 13 → 14 since 12-10' })
+    expect(earlierOf(reportOf({ widgets: [] }), now).size).toBe(0)
   })
   it('is not measured when fewer than half keep one', () => {
     expect(said(at(14, 16, 13, 16), at(1, 2), at(1, 2))).toMatchObject({ unmeasured: true, note: 'only 1 of 3 keeps an earlier value; Coverage, 13 → 14 since 12-09' })

@@ -66,3 +66,52 @@ func TestAReportIsKeptAndReadBack(t *testing.T) {
 		t.Errorf("no data directory: %d, want 503", w.Code)
 	}
 }
+
+// Before this, 25 of Health's 26 widgets kept no earlier value and the page
+// could not say whether it got better (sdk-widget-shell/I47).
+func TestTheShareOfEachDayIsKept(t *testing.T) {
+	dir, now := t.TempDir(), time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
+	h := Handlers{Dir: dir, Now: func() time.Time { return now }}
+	put := func(at time.Time, widgets string) {
+		t.Helper()
+		now = at
+		w := httptest.NewRecorder()
+		h.Put(w, httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"checked_at":"`+at.Format(time.RFC3339)+`","widgets":[`+widgets+`],"days":[{"date":"2020-01-01","shares":{"x":[1,1]}}]}`)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	days := func() []Day {
+		w := httptest.NewRecorder()
+		h.Get(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		var r Report
+		if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r.Days
+	}
+	row := func(id, share string) string { return `{"id":"` + id + `","agrees":true,"say":""` + share + `}` }
+	// 23:00 and 23:30 of one Chicago day, then 00:30 of the next: one UTC day.
+	at := time.Date(2026, 12, 11, 5, 0, 0, 0, time.UTC)
+	put(at, row("a", `,"good":1,"of":4`)+","+row("b", `,"good":2,"of":4`))
+	put(at.Add(30*time.Minute), row("a", `,"good":3,"of":4`)+","+row("b", ""))
+	put(at.Add(90*time.Minute), row("a", `,"good":4,"of":4`))
+	d := days()
+	if len(d) != 2 || d[0].Date != "2026-12-10" || d[1].Date != "2026-12-11" {
+		t.Fatalf("days: %+v", d)
+	}
+	if d[0].Shares["a"] != [2]float64{3, 4} || d[0].Shares["b"] != [2]float64{2, 4} || d[1].Shares["a"] != [2]float64{4, 4} {
+		t.Errorf("a day keeps the last share each widget showed: %+v", d)
+	}
+	for i := 1; i <= 20; i++ {
+		put(at.Add(time.Duration(i)*24*time.Hour), row("a", `,"good":1,"of":4`))
+	}
+	if d := days(); len(d) != KeptDays || d[len(d)-1].Date != "2026-12-30" {
+		t.Errorf("%d days kept, the last %s; want %d to 2026-12-30", len(d), d[len(d)-1].Date, KeptDays)
+	}
+	w := httptest.NewRecorder()
+	h.Put(w, httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"checked_at":"`+now.Add(time.Minute).Format(time.RFC3339)+`","widgets":[`+row("a", `,"good":1`)+`]}`)))
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("good with no of: %d, want 400", w.Code)
+	}
+}

@@ -3,7 +3,7 @@ import type { Read } from './briefCells'
 import { briefCards } from './briefCards'
 import { buildBlocks } from './briefModel'
 import { parseBriefHash } from './briefSpec'
-import { CHECKS_READ, type CheckReport, agreementsOf } from './check/checks'
+import { CHECKS_READ, type CheckReport, agreementsOf, earlierOf } from './check/checks'
 import { type PlatformGet, readBriefSources, readFromPlatform } from './briefText'
 import type { CardSummary } from './cards/cardTypes'
 import { type Scope, scopeOf } from './scope'
@@ -72,7 +72,7 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
     for (const [i, t] of itemTitles(d)) titles.set(i, t)
   }))
   const m = dataOf(map)
-  const data: ScopeData = { now, ...(checks ? { agrees: agreementsOf(checks, now) } : {}), readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
+  const data: ScopeData = { now, ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now) } : {}), readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
   const blocks = WIDGET_BLOCKS.filter(b => wanted.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
   return { all: widgetsOf(data, blocks), data, at }
 }

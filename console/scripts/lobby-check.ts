@@ -32,7 +32,7 @@ const get = async (path: string) => {
 const rows = await checkSources(get, Date.now, () => new Promise(r => setTimeout(r, 90_000)))
 for (const r of rows) if (r.agrees !== true) say(`${r.agrees === false ? 'WRONG' : 'not checked'} ${r.id} - ${r.say}`)
 const n = (x: boolean | null) => rows.filter(r => r.agrees === x).length
-say(`${rows.length} widgets: ${n(true)} agree, ${n(false)} wrong, ${n(null)} not checked`)
+say(`${rows.length} widgets: ${n(true)} agree, ${n(false)} wrong, ${n(null)} not checked; ${rows.filter(r => r.of).length} with a share of a goal`)
 // Nothing read at all is the platform's fault, not the widgets': the answers kept stand until they are too old.
 if (n(true) === 0) { say('no widget could be checked; nothing posted'); env.exit(1) }
 const report: CheckReport = { checked_at: new Date().toISOString(), widgets: rows }

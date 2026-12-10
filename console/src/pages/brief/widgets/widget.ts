@@ -8,10 +8,10 @@
 
 import type { ReactNode } from 'react'
 import type { CardSummary } from '../cards/cardTypes'
-import { shareText } from '../cards/cardTypes'
+import { movedText, shareText } from '../cards/cardTypes'
 import type { BandKind, WidgetFamily } from '../blockRegistry'
 import type { Evaluation, Read } from '../briefCells'
-import type { Agreement } from '../check/checks'
+import type { Agreement, Earlier } from '../check/checks'
 import type { LedgerLines } from '../linesBlocks'
 import type { LineDebt } from '../lineDebt'
 import { DOMAINS, DOMAIN_BY_ID, type Person } from '../scopeDomains'
@@ -30,6 +30,8 @@ export type ScopeData = {
   /** When the oldest reading behind each block is of; agrees: whether it shows what its source gives, where the hourly check could tell. */
   readAt?: ReadonlyMap<string, number>
   agrees?: ReadonlyMap<string, Agreement>
+  /** The share each widget showed on an earlier day, for one whose card keeps none. */
+  earlier?: ReadonlyMap<string, Earlier>
   /** Every block's card that has answered, by the block's id; dark: the blocks whose cards could not be worked out, why. */
   cards: ReadonlyMap<string, CardSummary>
   dark: ReadonlyMap<string, string>
@@ -155,6 +157,11 @@ export const dayOf = (t: number | string) => new Date(t).toLocaleDateString('en-
 export const bare = (id: string) => id.replace(/^(?:mail-)?(?:thread:)?/, '')
 export const firstSay = (s: string) => `${s.split(/[;·]/)[0]!.trim()}.`.replace(/\.\.$/, '.')
 export const pct = (good: number, of: number) => shareText({ good, of })
+/** Better or worse as it is shown: by the count of the same whole, by the percent when the whole itself changed. */
+export function trendOf(name: string, now: { good: number; of: number }, was: Earlier): Trend {
+  const n = now.of === was.of ? now.good - was.good : parseInt(pct(now.good, now.of)) - parseInt(pct(was.good, was.of)), way = n > 0 ? 'better' : n < 0 ? 'worse' : 'same'
+  return { way, value: way === 'same' ? 'The same' : way === 'better' ? 'Better' : 'Worse', note: `${name}, ${movedText({ ...now, what: '', was })!.text}` }
+}
 /** Rows by the domain they belong to, in the domains' order; what belongs to none last. */
 export const byDomain = <T extends { domain: string | null }>(rows: readonly T[]): [string | null, T[]][] =>
   [...DOMAINS.map(d => d.id), null].flatMap(id => { const own = rows.filter(r => r.domain === id); return own.length ? [[id, own] as [string | null, T[]]] : [] })

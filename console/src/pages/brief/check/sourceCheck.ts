@@ -43,11 +43,11 @@ export async function checkOnce(get: PlatformGet, now: number, ways: Readonly<Re
   const once: PlatformGet = p => { const was = asked.get(p); if (was) return was; const r = get(p); asked.set(p, r); return r }
   const { all } = await readScope(scopeOf('#brief?lead=all')!, once, now)
   return Promise.all(widgetsIn(all).filter(w => !only || only.has(w.id)).map(async (w): Promise<CheckRow> => {
-    const way = ways[w.id]
+    const way = ways[w.id], id = { id: w.id, ...(w.share && w.share.of > 0 && w.share.good >= 0 ? { good: w.share.good, of: w.share.of } : {}) }
     if (w.value === '–') return { id: w.id, agrees: null, say: 'not read' }
-    if (!way) return { id: w.id, agrees: null, say: 'no second way to its number yet' }
-    try { const c = compare(spoil(w), way, await Promise.all(way.reads.map(once)), now); return { id: w.id, agrees: c.agrees, say: clip(c.say) } }
-    catch (e) { return { id: w.id, agrees: null, say: clip(`its source could not be read: ${e instanceof Error ? e.message : String(e)}`) } }
+    if (!way) return { ...id, agrees: null, say: 'no second way to its number yet' }
+    try { const c = compare(spoil(w), way, await Promise.all(way.reads.map(once)), now); return { ...id, agrees: c.agrees, say: clip(c.say) } }
+    catch (e) { return { ...id, agrees: null, say: clip(`its source could not be read: ${e instanceof Error ? e.message : String(e)}`) } }
   }))
 }
 export const widgetsIn = (all: Widgets): Widget[] => CLASS_IDS.flatMap(k => all[k].whole)

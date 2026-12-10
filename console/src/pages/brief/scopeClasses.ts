@@ -8,7 +8,7 @@
 import type { BandKind } from './blockRegistry'
 import { CLASS_BY_ID, type RegisteredBlock } from './blockRegistry'
 import { domainOfSeat } from './scopeDomains'
-import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Trend, type Widget, SHAPES, ago, byDomain, inRed, dayOf, nameOf, neverChecked, plural, read } from './widgets/widget'
+import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Trend, type Widget, SHAPES, ago, byDomain, inRed, dayOf, nameOf, neverChecked, plural, read, trendOf } from './widgets/widget'
 
 /** So many, or so many of so many. */
 export type Count = { n: number; of?: number }
@@ -111,8 +111,8 @@ const now: ClassRule = {
 
 /** Every widget that keeps an earlier value, those worse beside those better; fewer than half of those with a goal
  *  do not speak for the rest. */
-function moved(ws: readonly Widget[]): Slot {
-  const ts = ws.flatMap(w => (w.trend ? [w.trend] : [])), n = (way: Trend['way']) => ts.filter(t => t.way === way)
+function moved(ws: readonly Widget[], d: ScopeData): Slot {
+  const ts = ws.flatMap(w => { const was = d.earlier?.get(w.id); return w.trend ? [w.trend] : w.share?.of && was ? [trendOf(w.name, w.share, was)] : [] }), n = (way: Trend['way']) => ts.filter(t => t.way === way)
   if (!ts.length) return slot('Better or worse', null, 'no earlier value is kept')
   const of = Math.max(ws.filter(w => w.met != null).length, ts.length)
   if (ts.length * 2 < of) return slot('Better or worse', null, `only ${ts.length} of ${of} ${ts.length === 1 ? 'keeps' : 'keep'} an earlier value; ${(n('worse')[0] ?? n('better')[0] ?? n('same')[0])!.note}`)
@@ -139,7 +139,7 @@ const health: ClassRule = {
     const w = furthest(ws)[0]!
     return [
       look(ws, worstRow, 'everything measured is at its goal'),
-      moved(ws),
+      moved(ws, d),
       w.met !== false && !w.fault ? agent('nothing is off its goal') : dom ? agent() : slot('Who moves it', nameOf(w.domain), 'no record says whether it is being fixed'),
     ]
   },
