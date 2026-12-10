@@ -155,9 +155,10 @@ function reported(c: Ctx, pick: (h: HookSet) => string[] | null | undefined): Ma
   if (!Array.isArray(sets)) return sets
   const with_ = sets.filter(h => pick(h) != null)
   if (with_.length === 0) return notMeasured('no host has reported them yet')
-  const m = new Map<string, number>()
-  for (const h of with_) for (const n of new Set(pick(h) ?? [])) m.set(n, (m.get(n) ?? 0) + 1)
-  return m
+  // A machine has a row for each harness on it; it is one host.
+  const on = new Map<string, Set<string>>()
+  for (const h of with_) for (const n of pick(h) ?? []) on.set(n, (on.get(n) ?? new Set()).add(h.host))
+  return new Map([...on].map(([n, hosts]) => [n, hosts.size]))
 }
 
 /** guard_blocks' by_rule label ("approval 6, owner 13") as counts. */
@@ -354,7 +355,7 @@ function tools(c: Ctx): Block {
       by, gist(desc.get(n)),
     ].filter(Boolean).join(' · ')
     return [
-      { text: n, ...(sub ? { sub } : {}), ...(desc.get(n) ? { title: desc.get(n), hoverOnly: true } : {}) },
+      { text: n, ...(gone.includes(n) ? { tone: 'muted' as const } : {}), ...(sub ? { sub } : {}), ...(desc.get(n) ? { title: desc.get(n), hoverOnly: true } : {}) },
       num(k), beforeOf(before, n),
       k === 0 ? muted('–') : valueText(fail.get(n)),
     ] as Cell[]

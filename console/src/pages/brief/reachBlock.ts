@@ -161,7 +161,7 @@ export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOve
     rows: rows.map(r => r.cells),
     ...(lead ? { lead } : {}),
     notes: [
-      'Rows: what is behind first, the longest wait first; then what is not measured, with the record that is missing.',
+      'Rows: what is behind first, the longest wait first; then what is not measured, with the record that is missing; then the checkouts that run main.',
       'Behind: commits on main the place does not run. Waiting: since the oldest of them entered main (its landing, else its commit date).',
     ],
   }
@@ -205,7 +205,7 @@ function checkoutRows(ss: SessionManifest[] | null, lists: Record<string, Read<U
         })
         continue
       }
-      if (b.behind === 0) { reached++; continue }
+      if (b.behind === 0) { reached++; out.push({ cells: [{ text: repo }, where, muted('0', 'it runs main'), muted('–')], wait: null, order: 5 }); continue }
       const o = b.oldest
       const wait = o?.entered_main_at ? o.waiting_seconds : null
       out.push({

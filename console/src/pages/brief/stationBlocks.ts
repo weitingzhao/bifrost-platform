@@ -596,10 +596,12 @@ function kindCard(b: Block & { id: KindCardId }, spec: BriefSpec, c: StationCtx)
     if (named.some(r => unread(r[1]))) return one({ main: { value: '–', unit: '' }, say: b.notes?.[0] ?? 'calls not measured', state: 'unmeasured' })
     const idle = b.rows.find(r => r.length === 1)
     const idleN = idle ? Number(idle[0]!.text.split(' ')[0]) || 0 : 0
+    // A name called that the catalog does not hold (muted) is not one of its tools.
+    const ours = named.filter(r => r[0]!.tone !== 'muted').length
     return one({
       main: { value: String(sumCol(named, 1)), unit: 'MCP calls' },
-      gauge: { good: named.length, of: named.length + idleN, what: 'MCP tools were called', was: null },
-      say: `${named.length} tools called, ${idleN} not; most: ${named.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
+      gauge: { good: ours, of: ours + idleN, what: 'MCP tools were called', was: null },
+      say: `${ours} tools called, ${idleN} not; most: ${named.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
       exceptions: idle ? [{ key: 'idle', text: `${idleN} tools not called`, aside: '', title: idle[0]!.sub ?? '', href }] : [],
     })
   }
@@ -657,10 +659,10 @@ function kindCard(b: Block & { id: KindCardId }, spec: BriefSpec, c: StationCtx)
     })
   }
   // services-lines
-  const unknown = b.rows.find(r => r[0]?.text === 'unknown')
+  const unknown = b.rows.find(r => r[0]?.text === 'unknown'), lines = b.rows.filter(r => r !== unknown)
   return one({
     main: { value: String(sumCol(b.rows, 1)), unit: 'MCP calls' },
-    say: `${b.rows.length} lines; most: ${b.rows.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
+    say: `${lines.length} line${lines.length === 1 ? '' : 's'}; most: ${lines.slice(0, 3).map(r => `${r[0]!.text} ${r[1]!.text}`).join(' · ')}`,
     exceptions: unknown ? [{ key: 'idle', text: `no seat: ${unknown[1]!.text} calls`, aside: 'sessions that sit no seat', href }] : [],
   })
 }
