@@ -7,13 +7,14 @@ import (
 	"math"
 	"sort"
 	"time"
+	_ "time/tzdata" // the Owner's zone, whatever the image carries
 )
 
 // Daily readings, for the plan's criteria R6:6.9 that need a value per day:
 // each read route's calls over 24 hours, how long a new main commit waits to
 // be on the map, the pool's oldest entry (LAW-10), the walls' counts and the
 // class checks' counts.
-// Each round keeps today's point, one per UTC day, the last DailyDays of
+// Each round keeps today's point, one per Chicago day, the last DailyDays of
 // them; the status carries them. They measure; they refuse nothing.
 
 // DailyDays is how many days of points are kept.
@@ -42,7 +43,8 @@ type Sighting struct {
 	LagSeconds int64     `json:"lag_seconds"`
 }
 
-// DailyPoint is one UTC day as the last round of that day read it.
+// DailyPoint is one Chicago day as the last round of that day read it; the
+// days before 2026-12-10 are UTC days.
 type DailyPoint struct {
 	Date string    `json:"date"`
 	At   time.Time `json:"at"`
@@ -193,13 +195,23 @@ func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string,
 	}
 }
 
+var ownersZone = func() *time.Location {
+	if loc, err := time.LoadLocation("America/Chicago"); err == nil {
+		return loc
+	}
+	return time.UTC
+}()
+
+// dayOf is the date t falls on where the Owner is.
+func dayOf(t time.Time) string { return t.In(ownersZone).Format("2006-01-02") }
+
 // keepDaily writes today's point and returns the kept days, oldest first.
 func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading, c *ClaimsReading, landing *LandingReading, checks []ClassCheck, score *ProgressPoint) []DailyPoint {
 	var days []DailyPoint
 	if raw, err := s.kept().Read(keptDaily); err == nil && raw != nil {
 		_ = json.Unmarshal(raw, &days)
 	}
-	date := now.UTC().Format("2006-01-02")
+	date := dayOf(now)
 	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second), LagRule: 2, Checks: dailyChecks(checks), Score: score}
 	if score != nil {
 		score.Date = date
@@ -254,7 +266,7 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 		_ = json.Unmarshal(raw, &seen)
 	}
 	for _, x := range seen {
-		if x.Seen.UTC().Format("2006-01-02") == date {
+		if dayOf(x.Seen) == date {
 			p.Seen++
 			if x.LagSeconds > p.MaxLagSeconds {
 				p.MaxLagSeconds = x.LagSeconds
@@ -266,7 +278,7 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 	}
 	kept := days[:0:0]
 	for _, d := range days {
-		if d.Date != date {
+		if d.Date < date { // a later one is a UTC day's, from before the change
 			kept = append(kept, d)
 		}
 	}

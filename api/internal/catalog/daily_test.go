@@ -102,3 +102,17 @@ func TestAWaitLeavesOutTheTimeBeforeLanding(t *testing.T) {
 		}
 	}
 }
+
+// m_01M9EXSPT1: after 18:00 in Chicago the page showed tomorrow's date. A
+// point a UTC date gave to tomorrow is dropped.
+func TestADayIsChicagos(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	_ = s.kept().Write(keptDaily, []byte(`[{"date":"2026-12-09"},{"date":"2026-12-10"}]`))
+	evening := time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
+	if p := s.keepDaily(context.Background(), StatusInputs{}, evening, nil, nil, nil, nil, nil); len(p) != 1 || p[0].Date != "2026-12-09" || !p[0].At.Equal(evening) {
+		t.Errorf("%+v", p)
+	}
+	if p := s.keepDaily(context.Background(), StatusInputs{}, evening.Add(4*time.Hour), nil, nil, nil, nil, nil); len(p) != 2 || p[1].Date != "2026-12-10" {
+		t.Errorf("past midnight: %+v", p)
+	}
+}
