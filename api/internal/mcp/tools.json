@@ -1415,7 +1415,7 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 155,
+  "judged_tools": 153,
   "unjudged": {
    "noun_route": [
     "get_brief",
