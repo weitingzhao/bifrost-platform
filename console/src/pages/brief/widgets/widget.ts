@@ -59,6 +59,8 @@ export type Verdict = { id: string; text: string; domain: string | null; verdict
 /** What reached PROD by how it was checked; unread: items the ledger has not read whole yet (the minutes after a
  *  release), in none of the others. */
 export type OnProd = { met: number; partly: number; booked: number; unchecked: number; unread: number }
+/** Where a widget stands beside an earlier day. */
+export type Trend = { way: 'better' | 'worse' | 'same'; value: string; note: string }
 /** The shapes a widget hands its rows over in; any class may use any of them, and each has one
  *  drawing (WidgetView.DRAWINGS), used wherever the widget stands.
  *  track: things at stations; pulse: who was heard when; sheet: rows by columns; trend: a series and its normal range;
@@ -101,7 +103,7 @@ export type Widget = {
   /** Short of its goal: what is wrong, in a sentence its line wrote for that (Health); without one the page says how far it is. */
   wrong?: string
   /** What it was before, in words. */
-  trend?: { value: string; note: string; worse: boolean }
+  trend?: Trend
   /** Cards that wait on the Owner: how many, the oldest's seconds. */
   asks?: { n: number; oldest: number }
   worst?: { value: string; note: string }

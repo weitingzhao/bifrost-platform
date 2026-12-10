@@ -8,7 +8,7 @@
 import type { BandKind } from './blockRegistry'
 import { CLASS_BY_ID, type RegisteredBlock } from './blockRegistry'
 import { domainOfSeat } from './scopeDomains'
-import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Widget, SHAPES, ago, byDomain, inRed, dayOf, nameOf, neverChecked, plural, read } from './widgets/widget'
+import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Trend, type Widget, SHAPES, ago, byDomain, inRed, dayOf, nameOf, neverChecked, plural, read } from './widgets/widget'
 
 /** So many, or so many of so many. */
 export type Count = { n: number; of?: number }
@@ -109,6 +109,20 @@ const now: ClassRule = {
   },
 }
 
+/** Every widget that keeps an earlier value, those worse beside those better; fewer than half of those with a goal
+ *  do not speak for the rest. */
+function moved(ws: readonly Widget[]): Slot {
+  const ts = ws.flatMap(w => (w.trend ? [w.trend] : [])), n = (way: Trend['way']) => ts.filter(t => t.way === way)
+  if (!ts.length) return slot('Better or worse', null, 'no earlier value is kept')
+  const of = Math.max(ws.filter(w => w.met != null).length, ts.length)
+  if (ts.length * 2 < of) return slot('Better or worse', null, `only ${ts.length} of ${of} ${ts.length === 1 ? 'keeps' : 'keep'} an earlier value; ${(n('worse')[0] ?? n('better')[0] ?? n('same')[0])!.note}`)
+  const [worse, better, same] = [n('worse'), n('better'), n('same')]
+  const value = worse.length > better.length ? 'Worse' : better.length > worse.length ? 'Better' : worse.length ? 'Mixed' : 'The same'
+  const first = (value === 'Better' ? better : worse.length ? worse : same)[0]!
+  const counts = [worse.length ? `${worse.length} worse` : '', better.length ? `${better.length} better` : '', same.length ? `${same.length} the same` : ''].filter(Boolean).join(', ')
+  return slot('Better or worse', value, ts.length > 1 ? `${counts}; ${first.note}` : first.note)
+}
+
 const health: ClassRule = {
   asks: 'whether it is at its goal',
   // One with no goal, or not read, is out of the sum; the page says how many.
@@ -122,10 +136,10 @@ const health: ClassRule = {
   },
   slots: (ws, dom, d) => {
     const agent = agentOf(dom, d)
-    const w = furthest(ws)[0]!, moved = (ws.find(x => x.trend?.worse) ?? ws.find(x => x.trend))?.trend
+    const w = furthest(ws)[0]!
     return [
       look(ws, worstRow, 'everything measured is at its goal'),
-      moved ? slot('Better or worse', moved.value, moved.note) : slot('Better or worse', null, 'no earlier value is kept'),
+      moved(ws),
       w.met !== false && !w.fault ? agent('nothing is off its goal') : dom ? agent() : slot('Who moves it', nameOf(w.domain), 'no record says whether it is being fixed'),
     ]
   },

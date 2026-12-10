@@ -15,6 +15,7 @@ import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, wi
 import type { CardSummary } from '../cards/cardTypes'
 import verdictsWidget from '../widgets/verdicts.widget'
 import agentsWidget from '../widgets/agents.widget'
+import { cardWidget } from '../widgets/card'
 import onprodWidget from '../widgets/onprod.widget'
 import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
 
@@ -282,5 +283,27 @@ describe('what reached PROD, while the ledger is not read whole', () => {
   })
   it('says the number alone once everything is read', () => {
     expect(say(442, 0)).toEqual(Array(2).fill('442 things reached PROD and nobody ever checked them.'))
+  })
+})
+
+// Local, 2026-12-10: Health read "Worse" for one card that went from 97.07% to 97.07% of a larger whole.
+describe('Health beside what it was', () => {
+  const at = (good: number, of: number, wasGood?: number, wasOf?: number) => cardWidget({ id: 'coverage', name: 'Coverage', say: 'x', main: { value: '', unit: '' }, state: 'watch', exceptions: [], chart: null,
+    gauge: { good, of, what: 'places', was: wasGood == null ? null : { good: wasGood, of: wasOf!, since: '12-09' } } } as unknown as CardSummary, 'health')
+  const said = (...ws: Widget[]) => ruleOf('health').slots(ws, null, data()).find(s => s.head === 'Better or worse')!
+  it('a share that shows the same percent of another whole is the same', () => {
+    expect(said(at(11476, 11823, 11459, 11805))).toMatchObject({ value: 'The same', note: 'Coverage, 11459 of 11805 → 11476 of 11823 since 12-09' })
+    expect(said(at(90, 100, 95, 99)).value).toBe('Worse')
+  })
+  it('of the same whole, one more is better and none more is the same', () => {
+    expect([said(at(14, 16, 13, 16)).value, said(at(13, 16, 14, 16)).value, said(at(14, 16, 14, 16)).value]).toEqual(['Better', 'Worse', 'The same'])
+  })
+  it('counts every widget that keeps an earlier value', () => {
+    expect(said(at(14, 16, 13, 16), at(13, 16, 14, 16), at(12, 16, 14, 16), at(1, 2))).toMatchObject({ value: 'Worse', note: '2 worse, 1 better; Coverage, 14 → 13 since 12-09' })
+    expect(said(at(14, 16, 13, 16), at(13, 16, 14, 16)).value).toBe('Mixed')
+    expect(said(at(1, 2))).toMatchObject({ unmeasured: true })
+  })
+  it('is not measured when fewer than half keep one', () => {
+    expect(said(at(14, 16, 13, 16), at(1, 2), at(1, 2))).toMatchObject({ unmeasured: true, note: 'only 1 of 3 keeps an earlier value; Coverage, 13 → 14 since 12-09' })
   })
 })

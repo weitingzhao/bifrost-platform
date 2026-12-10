@@ -26,6 +26,6 @@ export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: 
           ...(w.draw.as === 'track' ? { draw: { ...w.draw, none: `Not everything was read: ${missing}.` } } : {}) }
       : { stops: w.stops ?? [] }),
     ...(n ? {} : { value: String(moving), unit: 'under way' }),
-    ...(before && last ? { trend: { value: last.value === before.value ? 'Release as fast' : `Release is ${worse ? 'slower' : 'faster'}`, note: `main to PROD ${ago(last.value!)} on ${last.label}, ${ago(before.value!)} on ${before.label}`, worse } } : {}),
+    ...(before && last ? { trend: { value: last.value === before.value ? 'Release as fast' : `Release is ${worse ? 'slower' : 'faster'}`, note: `main to PROD ${ago(last.value!)} on ${last.label}, ${ago(before.value!)} on ${before.label}`, way: last.value === before.value ? 'same' as const : worse ? 'worse' as const : 'better' as const } } : {}),
   }
 } })
