@@ -109,16 +109,15 @@ describe('brief blocks', () => {
       `Platform actions: ${MISSING.perAction}`,
     ])
   })
-  // STG review 2026-12-04 (Design, 55f84e455): Used had no window before; the two-window reading less this one
-  // gives it exactly, including rows only the window before had (compare drops those).
-  it('services: the window before is the two-window count less this one', () => {
-    const two: Evaluation = { readings: [
-      { name: 'mcp_tool_calls', labels: { tool: 'send_message' }, value: 30, unit: 'count' },
-      { name: 'mcp_tool_calls', labels: { tool: 'get_ledger' }, value: 2, unit: 'count' },
-      { name: 'mcp_tool_calls', labels: { tool: 'drain_node' }, value: 5, unit: 'count' },
-      { name: 'agent_actions', labels: { law: 'x', outcome: 'done' }, value: 400, unit: 'count' },
+  // STG review 2026-12-04 (Design, 55f84e455): Used had no window before. The readout gives it beside each row, and a row
+  // of 0 for what only that window had (platform 128170848); the page subtracts nothing.
+  it('services: the window before is the readout\'s own', () => {
+    const prev: Record<string, number | null> = { send_message: 12, get_ledger: 0, x: 88 }
+    const both: Evaluation = { readings: [
+      ...ev.readings.map(r => { const p = prev[r.labels?.tool ?? r.labels?.law ?? '']; return p == null ? r : { ...r, prev: p, prev_status: 'ok' } }),
+      { name: 'mcp_tool_calls', labels: { tool: 'drain_node' }, value: 0, unit: 'count', prev: 5, prev_status: 'ok' },
     ] }
-    const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { evaluation: { ok: true, data: ev }, servicesTwoWindows: { ok: true, data: two } })
+    const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { evaluation: { ok: true, data: both } })
     expect(svc.rows.map(r => r[4].text)).toEqual(['17', '–', '5', '88'])
   })
   // STG review 2026-12-04 (Design, 55f84e455): pipeline=<any text> showed in the header. Only a name the readings
@@ -154,24 +153,19 @@ describe('services blocks', () => {
     { name: 'cordon_node', description: 'Cordon a node.' },
   ], implemented_count: 4 } }
   const now: Evaluation = { readings: [
-    { name: 'mcp_tool_calls', labels: { tool: 'send_message', harness: 'claude', status: '2xx' }, value: 15, unit: 'count' },
+    { name: 'mcp_tool_calls', labels: { tool: 'send_message', harness: 'claude', status: '2xx' }, value: 15, unit: 'count', prev: 7, prev_status: 'ok' },
     { name: 'mcp_tool_calls', labels: { tool: 'send_message', harness: 'codex', status: '2xx' }, value: 3, unit: 'count' },
     { name: 'mcp_tool_calls', labels: { tool: 'get_ledger', harness: 'codex', status: '2xx' }, value: 2, unit: 'count' },
+    { name: 'mcp_tool_calls', labels: { tool: 'drain_node', harness: 'claude', status: '2xx' }, value: 0, unit: 'count', prev: 5, prev_status: 'ok' },
     { name: 'mcp_tool_failure_ratio', labels: { tool: 'send_message' }, value: 0.05, unit: 'ratio', samples: 18 },
     { name: 'mcp_tool_failure_ratio', labels: { tool: 'get_ledger' }, value: null, unit: 'ratio', status: 'too_few', samples: 2 },
-    { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'done' }, value: 300, unit: 'count' },
+    { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'done' }, value: 300, unit: 'count', prev: 184, prev_status: 'ok' },
     { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'failed' }, value: 12, unit: 'count' },
     { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'refused' }, value: 4, unit: 'count' },
     { name: 'guard_blocks', labels: { by_rule: 'approval 6, owner 13, shared-worktree 1' }, value: 20, unit: 'count', prev: 2, prev_status: 'ok', prev_labels: { by_rule: 'approval 2' } },
     { name: 'skill_calls', labels: { skill: 'progress-blocks', vendor: 'claude' }, value: 2, unit: 'count' },
   ] }
-  const two: Evaluation = { readings: [
-    { name: 'mcp_tool_calls', labels: { tool: 'send_message', harness: 'claude', status: '2xx' }, value: 25, unit: 'count' },
-    { name: 'mcp_tool_calls', labels: { tool: 'get_ledger', harness: 'codex', status: '2xx' }, value: 2, unit: 'count' },
-    { name: 'mcp_tool_calls', labels: { tool: 'drain_node', harness: 'claude', status: '2xx' }, value: 5, unit: 'count' },
-    { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'done' }, value: 500, unit: 'count' },
-  ] }
-  const src = { evaluation: { ok: true as const, data: now }, servicesTwoWindows: { ok: true as const, data: two }, mcpTools: tools, prodRecords: true }
+  const src = { evaluation: { ok: true as const, data: now }, mcpTools: tools, prodRecords: true }
 
   it('lists every tool, most used first and the unused last, with the window before and who called', () => {
     const [b] = buildBlocks(parseBriefHash('#brief?b=services-tools'), src)
@@ -410,7 +404,7 @@ describe('brief text from the platform', () => {
   })
   it('reads the sources the blocks need and says why a read failed', async () => {
     const { briefPlan, briefTextFromPlatform } = await import('../briefText')
-    expect(briefPlan(parseBriefHash('#brief?b=ci-runs'))).toMatchObject({ names: ['ci_success_ratio'], tools: false, actions: false, hooks: false, overview: false, twoDays: null })
+    expect(briefPlan(parseBriefHash('#brief?b=ci-runs'))).toMatchObject({ names: ['ci_success_ratio'], tools: false, actions: false, hooks: false, overview: false })
     const asked: string[] = []
     const text = await briefTextFromPlatform(parseBriefHash('#brief?b=ci-runs,services-tools'), p => {
       asked.push(p.split('?')[0])
@@ -426,19 +420,17 @@ describe('brief text from the platform', () => {
   })
 })
 
-// 2026-12-04, STG: the services' window before (days × 2) reached past what Prometheus keeps; the readout answered
-// one unmeasured row and every tool's Before read 0. It must read "–" with the reason, never 0.
+// 2026-12-04, STG: the services' window before reached past what Prometheus keeps and every tool's Before read 0. It must read "–" with the reason, never 0.
 describe('window before not measured', () => {
   it('says – and why instead of 0', () => {
-    const now: Evaluation = { readings: [{ name: 'mcp_tool_calls', labels: { tool: 'get_laws', harness: 'claude', status: 'ok' }, value: 12, status: 'ok' }] }
-    const two: Evaluation = { readings: [{ name: 'mcp_tool_calls', value: null, status: 'unmeasured', note: 'Prometheus keeps 10 days' }] }
+    const now: Evaluation = { readings: [{ name: 'mcp_tool_calls', labels: { tool: 'get_laws', harness: 'claude', status: 'ok' }, value: 12, status: 'ok', prev: null, prev_status: 'absent' }] }
     const [tools, users] = buildBlocks(parseBriefHash('#brief?b=services-tools,services-users'), {
-      evaluation: { ok: true, data: now }, servicesTwoWindows: { ok: true, data: two },
+      evaluation: { ok: true, data: now },
       mcpTools: { ok: true, data: { tools: [{ name: 'get_laws', description: 'Laws.' }], implemented_count: 1 } },
     })
     expect(tools.rows[0][2].text).toBe('–')
     expect(users.rows[0][4].text).toBe('–')
-    expect(tools.notes).toContain('Before: not measured — Prometheus keeps 10 days')
+    expect(tools.notes).toContain('Before: not measured: no record of the window before')
   })
 })
 
@@ -447,10 +439,10 @@ describe('window before not measured', () => {
 describe('services blocks mark what changed most', () => {
   it('names the three biggest moves against the window before, and nothing when it is not measured', () => {
     const now = new Map([['a', 50], ['b', 3], ['c', 10], ['d', 7]])
-    const both = new Map([['a', 60], ['b', 13], ['c', 30], ['d', 14], ['e', 4]])
-    expect(changedLead(now, both)).toBe('Changed most: a +40, c −10, b −7')
+    const before = new Map([['a', 10], ['b', 10], ['c', 20], ['d', 7], ['e', 4]])
+    expect(changedLead(now, before)).toBe('Changed most: a +40, c −10, b −7')
     expect(changedLead(now, null)).toBeUndefined()
-    expect(changedLead(new Map([['a', 5]]), new Map([['a', 10]]))).toBeUndefined()
+    expect(changedLead(new Map([['a', 5]]), new Map([['a', 5]]))).toBeUndefined()
   })
 })
 
@@ -520,7 +512,7 @@ describe('what stands out in CI', () => {
       ['Success', 'not measured', 'not measured', '–', '–'],
       ['Run time', 'not measured', 'not measured', '–', '–'],
       ['Main → PROD', 'not measured', 'not measured', '–', '–'],
-      ['Failed runs', '15', '8 on the same steps', '+7', '–'],
+      ['Failed runs', '15', '8 the window before', '+7', '–'],
       ['platform · test-console', '12', '8', '+4', '–'],
       ['infra · check', '3', '0', '+3', '–'],
     ])

@@ -39,10 +39,6 @@ export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
   'services-gaps': ['capability_misses'],
 }
 
-/** The counts whose window before is the two-window read less this one. ci_failures: the CI report's Fixed steps,
- *  which the compare read cannot show (ciGlance fixedSteps). */
-export const TWO_WINDOW_READINGS = ['mcp_tool_calls', 'agent_actions', 'skill_calls', 'ci_failures']
-
 /** Records this platform does not keep unless it is PROD. */
 const PROD_ONLY = new Set(['agent_actions', 'agent_actions_by_action', 'guard_blocks'])
 
@@ -62,39 +58,26 @@ export const MISSING = {
   askedStation: 'letters to the station (roster:11-station) are not counted by any reading',
 } as const
 
-type Ctx = { ev: Evaluation | null; two: Evaluation | null; src: BriefSources; spec: BriefSpec }
+type Ctx = { ev: Evaluation | null; src: BriefSources; spec: BriefSpec }
 
 const failed = (r: { ok: boolean; reason?: string } | undefined) => (r == null ? 'not read' : r.ok ? undefined : r.reason)
 const notHere = (c: Ctx, name: string) => c.src.prodRecords === false && PROD_ONLY.has(name)
 
-/** The window-before rows of a reading, mapped; null when that read has no measured row (past the readout's reach,
- *  e.g. older than Prometheus keeps), so the cell says "–" and the block says why, never 0. */
-function mapTwo<T>(c: Ctx, name: string, f: (rs: Reading[]) => T): T | null {
-  const rs = c.two ? rowsOf(c.two, name) : []
-  return rs.some(r => r.value != null) ? f(rs) : null
-}
-
-/** Why the window before is not measured for a block's readings, once per block. */
-function twoNote(c: Ctx, id: ServiceBlockId): string | undefined {
-  if (!c.two) return undefined
-  for (const name of SERVICE_READINGS[id].filter(n => TWO_WINDOW_READINGS.includes(n))) {
-    if (notHere(c, name)) continue
-    const rs = rowsOf(c.two, name)
-    if (rs.length > 0 && !rs.some(r => r.value != null)) return `Before: not measured — ${rs[0].note ?? 'no record of the window before'}`
+/** Why a block's window before is not measured: the readout had rows for this window and none for that one. */
+function beforeNote(c: Ctx, id: ServiceBlockId): string | undefined {
+  for (const name of SERVICE_READINGS[id]) {
+    const rs = c.ev && !notHere(c, name) ? rowsOf(c.ev, name).filter(r => r.value != null) : []
+    if (rs.length && rs.every(r => r.prev_status === 'absent')) return `Before: ${NOT_MEASURED_TEXT}: no record of the window before`
   }
   return undefined
 }
 
 /** The rows that changed most against the window before, biggest first (at most three): the block marks better and
  *  worse itself, so a reader needs no row-by-row read. Nothing when the window before is not measured. */
-export function changedLead(now: ReadonlyMap<string, number>, both: ReadonlyMap<string, number> | null): string | undefined {
-  if (both == null) return undefined
-  const keys = new Set([...now.keys(), ...both.keys()])
-  const moves = [...keys]
-    .map(k => {
-      const n = now.get(k) ?? 0
-      return [k, n - Math.max(0, (both.get(k) ?? 0) - n)] as const
-    })
+export function changedLead(now: ReadonlyMap<string, number>, before: ReadonlyMap<string, number> | null): string | undefined {
+  if (before == null) return undefined
+  const moves = [...new Set([...now.keys(), ...before.keys()])]
+    .map(k => [k, (now.get(k) ?? 0) - (before.get(k) ?? 0)] as const)
     .filter(([, d]) => Math.round(d) !== 0)
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || a[0].localeCompare(b[0]))
     .slice(0, 3)
@@ -129,10 +112,15 @@ function sumBy(rs: Reading[], label: string): Map<string, number> {
   return m
 }
 
-/** The window before for one key: the two windows' count less this window's; '–' when the two windows are not read. */
-function beforeOf(now: number, both: Map<string, number> | null, key: string): Cell {
-  if (both == null) return muted('–', 'the window before is not read')
-  return { text: String(Math.max(0, Math.round((both.get(key) ?? 0) - now))) }
+/** Per label value: the window before of a reading's rows, as the readout set it beside each (compare=1; a row only
+ *  that window had comes with value 0). Null when no row has one: the readout could not reach that window. */
+function beforeBy(rs: Reading[], label: string): Map<string, number> | null {
+  return rs.some(r => r.prev_status === 'ok') ? sumBy(rs.map(r => ({ ...r, value: r.prev ?? null })), label) : null
+}
+
+/** The window before for one key; '–' when it is not measured. */
+function beforeOf(before: ReadonlyMap<string, number> | null, key: string): Cell {
+  return before == null ? muted('–', 'the window before is not measured') : num(before.get(key) ?? 0)
 }
 
 /** Bytes as people read them. */
@@ -271,18 +259,13 @@ export function arrivalOf(main: Record<string, HarnessManifest | undefined>, fir
 
 function overview(c: Ctx): Block {
   const cols = ['Service', 'Listed', 'In use', 'Uses', 'Before']
-  const twoSum = (name: string): number | null => (c.two ? sumOf(rowsOf(c.two, name)) : null)
   const usesAndBefore = (name: string, what: string): [Cell, Cell] => {
     const rs = rows(c, name)
     if (!Array.isArray(rs)) return [rs, muted('–')]
     const now = sumOf(rs)
     if (now == null) return [notMeasured(rs[0]?.note), muted('–')]
-    if (!TWO_WINDOW_READINGS.includes(name)) {
-      const before = rs.every(r => r.prev_status === 'ok') ? sumOf(rs.map(r => ({ ...r, value: r.prev ?? null }))) : null
-      return [{ text: String(Math.round(now)), title: what }, before == null ? muted('–') : { text: String(Math.round(before)) }]
-    }
-    const both = twoSum(name)
-    return [{ text: String(Math.round(now)), title: what }, both == null ? muted('–') : { text: String(Math.max(0, Math.round(both - now))) }]
+    const before = rs.some(r => r.prev_status === 'ok') ? sumOf(rs.map(r => ({ ...r, value: r.prev ?? null }))) : null
+    return [{ text: String(Math.round(now)), title: what }, before == null ? muted('–') : { text: String(Math.round(before)) }]
   }
   const listed = (r: { ok: boolean } & ({ ok: true; data: unknown[] } | { ok: false; reason: string }) | undefined): Cell =>
     r?.ok ? { text: String(r.data.length) } : notMeasured(failed(r))
@@ -314,18 +297,18 @@ function overview(c: Ctx): Block {
   const reached = reachedLine(c)
   return {
     id: 'services', title: 'Services for agents', columns: cols, cols: [{ width: '25%' }], rows: out, ...(reached ? { lead: reached } : {}),
-    source: 'Uses: MCP calls, skill runs, boundary refusals, action records · before: two windows less this one · each kind has its own block',
+    source: 'Uses: MCP calls, skill runs, boundary refusals, action records · each kind has its own block',
   }
 }
 
 function tools(c: Ctx): Block {
   // A failure ratio not measured folds onto two lines rather than widen the table past a phone.
-  const base = { id: 'services-tools' as const, title: 'MCP tools, most used first', columns: ['Tool', 'Calls', 'Before', 'Failed'], cols: [{ width: '50%', wrap: 'word' as const }, undefined, undefined, { wrap: 'normal' as const }], source: 'MCP tool catalog · mcp_tool_calls (by tool and harness) and mcp_tool_failure_ratio · before: two windows less this one · under each name: last call, median time, bytes read, who called it, what it is for' }
+  const base = { id: 'services-tools' as const, title: 'MCP tools, most used first', columns: ['Tool', 'Calls', 'Before', 'Failed'], cols: [{ width: '50%', wrap: 'word' as const }, undefined, undefined, { wrap: 'normal' as const }], source: 'MCP tool catalog · mcp_tool_calls (by tool and harness) and mcp_tool_failure_ratio · under each name: last call, median time, bytes read, who called it, what it is for' }
   const rs = rows(c, 'mcp_tool_calls')
   const catalog = c.src.mcpTools?.ok ? c.src.mcpTools.data.tools : null
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: `calls not read: ${rs.title ?? rs.text}` }
   const calls = sumBy(rs, 'tool')
-  const both = mapTwo(c, 'mcp_tool_calls', rs => sumBy(rs, 'tool'))
+  const before = beforeBy(rs, 'tool')
   const fail = new Map((c.ev ? rowsOf(c.ev, 'mcp_tool_failure_ratio') : []).map(r => [r.labels?.tool ?? '?', r]))
   const byHarness = new Map<string, Map<string, number>>()
   for (const r of rs) {
@@ -372,15 +355,15 @@ function tools(c: Ctx): Block {
     ].filter(Boolean).join(' · ')
     return [
       { text: n, ...(sub ? { sub } : {}), ...(desc.get(n) ? { title: desc.get(n), hoverOnly: true } : {}) },
-      num(k), beforeOf(k, both, n),
+      num(k), beforeOf(before, n),
       k === 0 ? muted('–') : valueText(fail.get(n)),
     ] as Cell[]
   })
   // The tools nobody called fold into one row across the table that still names every one of them (a phone gave
   // the names only the first column: narrow and very long, design review 2026-12-04).
   if (idle.length) {
-    const before = both ? idle.reduce((t, n) => t + Math.max(0, both.get(n) ?? 0), 0) : null
-    const was = before ? ` · ${Math.round(before)} call${Math.round(before) === 1 ? '' : 's'} in the window before` : ''
+    const k = Math.round(idle.reduce((t, n) => t + (before?.get(n) ?? 0), 0))
+    const was = k ? ` · ${k} call${k === 1 ? '' : 's'} in the window before` : ''
     out.push([{ text: `${idle.length} not called${was}`, sub: idle.join(', '), span: 4 }])
   }
   const notes = [
@@ -395,7 +378,7 @@ function tools(c: Ctx): Block {
   notes.push(servers ? `MCP servers .mcp.json names at main (${servers.length}): ${servers.map(x => `${x.name}${x.transport ? ` (${x.transport})` : ''}`).join(', ')}.` : `MCP servers: not read (${failed(c.src.instruments) ?? 'not read'}).`)
   if (!catalog) notes.unshift(`Catalog not read (${failed(c.src.mcpTools) ?? 'not read'}): only called tools are listed.`)
   if (c.spec.domain) notes.unshift('Tools carry no domain in the catalog; every tool is listed.')
-  const lead = changedLead(calls, both)
+  const lead = changedLead(calls, before)
   return { ...base, rows: out, notes, ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no tool in the catalog and none called' }) }
 }
 
@@ -405,12 +388,12 @@ const SKILL_RUNS_SINCE = BOOK_USES.find(u => u.reading === 'skill_calls')?.probe
 const NOT_MEASURED_TEXT = 'not measured'
 
 function skillsBlock(c: Ctx): Block {
-  const base = { id: 'services-skills' as const, title: 'Skills', columns: ['Skill', 'Runs', 'Before', 'Hosts'], source: 'skills the hosts report · skill_calls by skill · before: two windows less this one' }
+  const base = { id: 'services-skills' as const, title: 'Skills', columns: ['Skill', 'Runs', 'Before', 'Hosts'], source: 'skills the hosts report · skill_calls by skill' }
   const rep = reported(c, h => h.skills)
   const rs = rows(c, 'skill_calls')
   const runs = Array.isArray(rs) ? sumBy(rs, 'skill') : null
   const measured = Array.isArray(rs) && rs.some(r => r.value != null)
-  const both = mapTwo(c, 'skill_calls', rs => sumBy(rs, 'skill'))
+  const before = Array.isArray(rs) ? beforeBy(rs, 'skill') : null
   // What main declares about each Skill: what it is for and the laws its SKILL.md cites (the Owner page's old
   // Laws, skills & tools section, folded in here 12-08, task m_01M9BKGBJRKWDPQB0FYKP5DK47).
   const main = c.src.instruments?.ok ? new Map(c.src.instruments.data.skills.map(x => [x.name, x])) : null
@@ -423,11 +406,11 @@ function skillsBlock(c: Ctx): Block {
     return [
       { text: n, ...(sub ? { sub } : {}), ...(m?.description ? { title: `${m.description}${m.path ? ` (${m.path})` : ''}`, hoverOnly: true } : {}) },
       !Array.isArray(rs) ? rs : measured ? num(k) : notMeasured(rs[0]?.note),
-      measured ? beforeOf(k, both, n) : muted('–'),
+      measured ? beforeOf(before, n) : muted('–'),
       rep instanceof Map ? (rep.has(n) ? { text: String(rep.get(n)) } : muted('0', 'no host reports it now')) : rep,
     ] as Cell[]
   })
-  const lead = runs && measured ? changedLead(new Map([...runs].filter(([k]) => k !== '?')), both) : undefined
+  const lead = runs && measured ? changedLead(new Map([...runs].filter(([k]) => k !== '?')), before) : undefined
   return {
     ...base, rows: out, ...(lead ? { lead } : {}),
     notes: [`Runs are counted from the hosts' heartbeats${SKILL_RUNS_SINCE ? ` since ${SKILL_RUNS_SINCE}` : ''}.`, main ? 'Under each name: what its SKILL.md at main says it is for, and the laws it cites (GET /api/v1/governance/instruments).' : `What each Skill is for and the laws it cites: not read (${failed(c.src.instruments) ?? 'not read'}).`],
@@ -516,39 +499,38 @@ function canBlock(c: Ctx): Block {
 }
 
 function outcomesBlock(c: Ctx): Block {
-  const base = { id: 'services-outcomes' as const, title: 'Action outcomes', columns: ['Law', 'Done', 'Failed', 'Refused', 'Before'], source: 'agent_actions by law and outcome · before: two windows less this one' }
+  const base = { id: 'services-outcomes' as const, title: 'Action outcomes', columns: ['Law', 'Done', 'Failed', 'Refused', 'Before'], source: 'agent_actions by law and outcome' }
   const rs = rows(c, 'agent_actions')
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: rs.text === 'not read here' ? `not read here: ${rs.title}` : `records not read: ${rs.title ?? rs.text}` }
   const measured = rs.filter(r => r.value != null && r.labels?.law)
   if (measured.length === 0) return { ...base, rows: [], empty: rs.some(r => r.value === 0) ? 'no action record in the window' : `${NOT_MEASURED_TEXT}: ${rs[0]?.note ?? 'no value'}` }
   const laws = [...new Set(measured.map(r => r.labels!.law))].sort()
-  const both = mapTwo(c, 'agent_actions', rs => sumBy(rs, 'law'))
+  const before = beforeBy(rs, 'law')
   const of = (law: string, outcome: string) => measured.filter(r => r.labels!.law === law && r.labels!.outcome === outcome).reduce((s, r) => s + (r.value ?? 0), 0)
   const out = laws.map(l => {
-    const total = measured.filter(r => r.labels!.law === l).reduce((s, r) => s + (r.value ?? 0), 0)
     const f = of(l, 'failed')
-    return [{ text: l.replace(/^action catalog: /, ''), title: l }, num(of(l, 'done')), f > 0 ? { text: String(f), tone: 'down' as const } : num(0), num(of(l, 'refused')), beforeOf(total, both, l)]
+    return [{ text: l.replace(/^action catalog: /, ''), title: l }, num(of(l, 'done')), f > 0 ? { text: String(f), tone: 'down' as const } : num(0), num(of(l, 'refused')), beforeOf(before, l)]
   })
   return { ...base, rows: out }
 }
 
 function usersBlock(c: Ctx): Block {
-  const base = { id: 'services-users' as const, title: 'Who calls the MCP tools', columns: ['Harness', 'Tools', 'Calls', 'Share', 'Before'], source: 'mcp_tool_calls by harness · share: of all MCP tool calls in the window · before: two windows less this one' }
+  const base = { id: 'services-users' as const, title: 'Who calls the MCP tools', columns: ['Harness', 'Tools', 'Calls', 'Share', 'Before'], source: 'mcp_tool_calls by harness · share: of all MCP tool calls in the window' }
   const rs = rows(c, 'mcp_tool_calls')
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: `calls not read: ${rs.title ?? rs.text}` }
   if (rs.length > 0 && !rs.some(r => r.value != null)) return { ...base, rows: [], empty: `calls not measured: ${rs.find(r => r.note)?.note ?? 'no record of the window'}` }
   const calls = sumBy(rs, 'harness')
-  const both = mapTwo(c, 'mcp_tool_calls', rs => sumBy(rs, 'harness'))
+  const before = beforeBy(rs, 'harness')
   const tools = new Map<string, Set<string>>()
   for (const r of rs) if (r.value && r.labels?.tool) tools.set(r.labels.harness ?? '?', (tools.get(r.labels.harness ?? '?') ?? new Set()).add(r.labels.tool))
-  const names = new Set([...calls.keys(), ...(both?.keys() ?? [])])
+  const names = new Set([...calls.keys(), ...(before?.keys() ?? [])])
   const total = [...calls.values()].reduce((a, b) => a + b, 0)
   const shareOf = (h: string) => (total > 0 ? pct((calls.get(h) ?? 0) / total) : '–')
   const order = [...names].sort((a, b) => (calls.get(b) ?? 0) - (calls.get(a) ?? 0))
-  const out = order.map(h => [{ text: h }, num(tools.get(h)?.size ?? 0), num(calls.get(h) ?? 0), { text: shareOf(h) }, beforeOf(calls.get(h) ?? 0, both, h)])
+  const out = order.map(h => [{ text: h }, num(tools.get(h)?.size ?? 0), num(calls.get(h) ?? 0), { text: shareOf(h) }, beforeOf(before, h)])
   // The split between harnesses leads, so an imbalance shows without reading the rows; then what moved.
   const split = total > 0 ? `Share of calls: ${order.filter(h => (calls.get(h) ?? 0) > 0).map(h => `${h} ${shareOf(h)}`).join(', ')}` : undefined
-  const lead = [split, changedLead(calls, both)].filter(Boolean).join(' · ') || undefined
+  const lead = [split, changedLead(calls, before)].filter(Boolean).join(' · ') || undefined
   return { ...base, rows: out, notes: ['Share counts MCP tool calls, not tokens or time.', 'By line: the services-lines block.'], ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
 }
 
@@ -678,7 +660,7 @@ function missesCell(c: Ctx): Cell {
  *  total null with the reading's own note when the window is not covered (never 0). no_seat counts sessions the roster
  *  seats nowhere, so it is an upper bound on misses from unseated sessions (capmisses.go). */
 export function missesSummary(spec: BriefSpec, src: BriefSources): { total: number | null; byLine: [string, number][]; byHarness: [string, number][]; note?: string } | null {
-  const c: Ctx = { ev: src.evaluation.ok ? src.evaluation.data : null, two: null, src, spec }
+  const c: Ctx = { ev: src.evaluation.ok ? src.evaluation.data : null, src, spec }
   const rs = served(c, 'capability_misses')
   if (!rs) return null
   const measured = rs.filter(r => r.value != null)
@@ -698,7 +680,7 @@ export function currentSummary(spec: BriefSpec, src: BriefSources): {
   lacking: { session: string; seat: string | null; lacks: string[] }[]
   mcp: { current: number; behind: number; unknown: number } | null
 } {
-  const c: Ctx = { ev: null, two: null, src, spec }
+  const c: Ctx = { ev: null, src, spec }
   const l = listsOf(c)
   const seatOf = seatIndex(c)
   const a = l ? arrivalOf(l.main, l.first, l.all) : null
@@ -718,9 +700,9 @@ export function currentSummary(spec: BriefSpec, src: BriefSources): {
 }
 
 export function serviceBlock(id: ServiceBlockId, spec: BriefSpec, src: BriefSources): Block {
-  const c: Ctx = { ev: src.evaluation.ok ? src.evaluation.data : null, two: src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null, src, spec }
+  const c: Ctx = { ev: src.evaluation.ok ? src.evaluation.data : null, src, spec }
   const b = blockOf(id, c)
-  const why = b.columns.includes('Before') ? twoNote(c, id) : undefined
+  const why = b.columns.includes('Before') ? beforeNote(c, id) : undefined
   return why ? { ...b, notes: [...(b.notes ?? []), why] } : b
 }
 

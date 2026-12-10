@@ -1,6 +1,5 @@
 import { type Block, type BriefSources, type Evaluation, NOT_MEASURED, NOT_READ_HERE, plainReason } from './briefCells'
 import type { BriefSpec } from './briefSpec'
-import { TWO_WINDOW_READINGS } from './servicesBlocks'
 import { drawn } from './briefViews'
 import { conclusionLine } from './conclusionFormat'
 import { serviceCard } from './stationBlocks'
@@ -21,11 +20,6 @@ export function readingNames(blocks: readonly BlockId[]): string[] {
   const out: string[] = []
   for (const b of blocks) for (const n of READINGS_FOR[b]) if (!out.includes(n)) out.push(n)
   return out
-}
-
-/** The counts a recipe needs over two windows, for the window before. */
-export function twoWindowNames(blocks: readonly BlockId[]): string[] {
-  return readingNames(blocks).filter(n => TWO_WINDOW_READINGS.includes(n))
 }
 
 export { shortPipeline, stepName } from './ciGlance'

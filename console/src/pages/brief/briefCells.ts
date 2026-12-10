@@ -90,9 +90,6 @@ export type BriefSources = {
   evaluation: Read<Evaluation>
   /** The places law_scan_ui_block_standard found, each a block and a clause it misses (sdk-alignment, BRIEF-SPEC 5k). */
   alignmentPlaces?: Read<import('./scanPlaces').ScanPlacesOne>
-  /** The services' readings over this window and the one before together (days × 2, no compare): the window
-   *  before is that less this window, exact for these counts. Absent when the span is past the readout's 31 days. */
-  servicesTwoWindows?: Read<Evaluation>
   mcpTools?: Read<{ tools: McpToolEntry[]; implemented_count: number }>
   actions?: Read<ActionEntry[]>
   hooks?: Read<HookSets>

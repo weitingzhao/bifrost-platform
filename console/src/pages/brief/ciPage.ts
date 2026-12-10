@@ -149,7 +149,7 @@ function failureGroups(ev: Evaluation, spec: BriefSpec): { name: string; steps: 
   const groups = new Map<string, Map<string, CiStep>>()
   for (const r of rowsOf(ev, 'ci_failures')) {
     const p = shortPipeline(r.labels?.pipeline)
-    if ((spec.pipeline && p !== spec.pipeline) || r.value == null) continue
+    if ((spec.pipeline && p !== spec.pipeline) || !r.value) continue
     const label = r.labels?.failed_task ?? '?'
     const slash = label.startsWith('reason:') ? -1 : label.indexOf('/')
     const task = slash > 0 ? label.slice(0, slash) : label

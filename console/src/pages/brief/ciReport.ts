@@ -70,9 +70,7 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
   const evWhy = src.evaluation.ok ? null : plainReason(src.evaluation.reason).text
   const glance = ev ? ciGlance(ev, spec, src.ciTargets) : null
   if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now, interfaceLine(src.capabilities, CONCLUSION_SEAT))
-  // Fixed needs the two-window read; unread or failed, the group is left out rather than shown empty.
-  const two = src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null
-  if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev && two ? fixedSteps(ev, two, spec) : null, ev ? passing(ev) : null, ev ? vitals(ev, CI_SERIES_SOURCE.of(src)) : undefined)
+  if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev ? fixedSteps(ev, spec) : null, ev ? passing(ev) : null, ev ? vitals(ev, CI_SERIES_SOURCE.of(src)) : undefined)
   if (id === 'ci-stuck') return stuck(spec, src, now)
   return needsOwner(spec, src, now)
 }

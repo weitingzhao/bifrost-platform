@@ -49,7 +49,6 @@ describe('the page asks the engine for what briefReadList marks', () => {
     const reads = await pageReads(CI_PAGE)
     expect(reads.filter(r => !r.startsWith('bus evaluation'))).toEqual([`agents ledger-line line=${CI_LINE} days=7 done=all`, 'delivery released'])
     expect(reads.filter(r => r.startsWith('bus evaluation'))).toEqual([
-      'bus evaluation days=14 name=ci_failures',
       `bus evaluation days=7 name=${briefPlan(parseBriefHash(CI_PAGE)).names.join(',')} compare=1`,
     ])
   })

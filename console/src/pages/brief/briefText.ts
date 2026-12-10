@@ -1,9 +1,9 @@
 import { summaryGoal, summaryGoalText } from './summaryGoal'
 import { readLineTasks, tasksOf, tasksPath } from './handedOut'
-import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
+import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames } from './briefModel'
 import { MAP_BLOCKS, offMapRepo } from './mapBlocks'
 import { COMPUTE_BLOCKS } from './computeBlocks'
-import { type BlockId, type BriefSpec, MAX_DAYS, applyLayout, briefHash } from './briefSpec'
+import { type BlockId, type BriefSpec, applyLayout, briefHash } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { blocksBesideCards, briefCards, builtPlan } from './briefCards'
 import { type HeadServes, headParts, headServes, servesReadings, servesText } from './headParts'
@@ -34,12 +34,9 @@ import { SDK_RULE_LIST } from './sdkRulesBlock'
 
 const needs = (blocks: readonly BlockId[], ...ids: BlockId[]) => ids.some(id => blocks.includes(id))
 
-/** Which sources a recipe's blocks read; the readout's span is 31 days, so the window before needs days × 2 ≤ 31. */
+/** Which sources a recipe's blocks read. */
 export type BriefPlan = {
   names: string[]
-  twoNames: string[]
-  /** days × 2, or null when it is past the readout's span (no window before for the services then). */
-  twoDays: number | null
   tools: boolean
   actions: boolean
   hooks: boolean
@@ -126,16 +123,12 @@ export type BriefPlan = {
 
 export function briefPlan(spec: BriefSpec): BriefPlan {
   const b = spec.blocks
-  const twoNames = twoWindowNames(b)
-  const twoDays = spec.days * 2
   const owed = needs(b, 'owed-conclusion', 'owed-list')
   // The audit page: the acceptance over every line, one line's page for its dates and conclusions, the audit's desk.
   const audit = needs(b, 'audit-conclusion', 'audit-overdue', 'audit-verdicts', 'audit-unasked')
   return {
     // The CI page's Merge flow reads the landing and deploy readings besides the blocks' own (I39).
     names: [...readingNames(b), ...(isCiPage(spec) ? CI_FLOW_READINGS : [])],
-    twoNames,
-    twoDays: twoNames.length > 0 && twoDays <= MAX_DAYS ? twoDays : null,
     tools: needs(b, 'services', 'services-tools') || GRID.some(l => usesTools(l) && needs(b, l.id)) || needs(b, 'sdk-conclusion'),
     actions: needs(b, 'services', 'services-actions', 'services-can'),
     hooks: needs(b, 'services', 'services-skills', 'services-hooks'),

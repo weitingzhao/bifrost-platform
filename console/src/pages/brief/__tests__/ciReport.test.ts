@@ -163,7 +163,7 @@ describe('CI report (preset=ci)', () => {
       '[todo New: did not fail before · 1]',
       'platform · step not recorded |  | +1',
     ])
-    expect(c.legend?.map(p => `${p.key} ${p.label} ${p.value}`)).toEqual(['doing Worse 3', 'todo New 1'])
+    expect(c.legend?.map(p => `${p.key} ${p.label} ${p.value}`)).toEqual(['doing Worse 3', 'todo New 1', 'done Fixed 0'])
     // A note on none of the steps: no Why column, one line under the table (m_01M97MRVKZ).
     const quiet = cards(src({ ciNote: { id: 'n0', text: 'Rotated the runners.', by: 'thread:x', at: '2026-12-05T20:00:00Z' } }))['ci-issues']
     expect(quiet.table?.columns).toEqual(['Step', 'Added'])
@@ -178,15 +178,13 @@ describe('CI report (preset=ci)', () => {
   })
 
   // CI line m_01M97QKVJ4: a step that failed the window before and not once now is Fixed (done), last and folded. The
-  // compare read has no row for it, so it is the two-window read (days × 2) less this one; unread, no Fixed group.
-  it('adds the steps fixed since the window before as a folded done group, from the two-window read', () => {
-    const W2 = { ...W, from: '2026-11-22T06:00:00Z', days: 14 }
-    const two: Evaluation = { window: W2, readings: [
-      ...ev.readings.filter(x => x.name === 'ci_failures').map(x => ({ ...x, value: (x.value ?? 0) + (x.prev ?? 0), window: W2 })),
-      { ...r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-docs' }, 6, null, 'count'), window: W2 },
-      { ...r('ci_failures', { pipeline: 'bifrost-ci-infra', failed_task: 'lint' }, 2, null, 'count'), window: W2 },
+  // compare read gives it a row of 0 with that window's count (platform 128170848).
+  it('adds the steps fixed since the window before as a folded done group', () => {
+    const stopped: Evaluation = { ...ev, readings: [...ev.readings,
+      r('ci_failures', { pipeline: 'bifrost-ci-platform', failed_task: 'test-docs' }, 0, 6, 'count'),
+      r('ci_failures', { pipeline: 'bifrost-ci-infra', failed_task: 'lint' }, 0, 2, 'count'),
     ] }
-    const c = cards(src({ servicesTwoWindows: { ok: true, data: two } }))['ci-issues']
+    const c = cards(src({ evaluation: { ok: true, data: stopped } }))['ci-issues']
     const fixed = c.table!.rows.filter(x => x.group?.text.startsWith('Fixed') || x.id.startsWith('fixed-'))
     expect(fixed.map(x => (x.group ? `[${x.group.mark} ${x.group.text}${x.group.fold ? ' folded' : ''}]` : `${x.cells.map(y => y.text).join(' | ')}${x.under ? ' (under)' : ''}`))).toEqual([
       '[done Fixed: failed before, not now · 2 folded]',

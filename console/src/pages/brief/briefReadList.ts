@@ -194,11 +194,6 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       page: { key: ['brief', 'evaluation', spec.days, plan.names.join(',')], staleTime: 60_000 },
     }),
     entry({
-      key: 'servicesTwoWindows', on: plan.twoDays != null,
-      ...evaluationRead(plan.twoDays ?? 0, plan.twoNames, false),
-      page: { key: ['brief', 'evaluation-two', plan.twoDays, plan.twoNames.join(',')], staleTime: 60_000 },
-    }),
-    entry({
       key: 'series', on: plan.series.length > 0,
       ...seriesRead(spec.days, plan.series),
       page: { key: ['brief', 'series', spec.days, plan.series.join(',')], staleTime: 60_000, retry: false },

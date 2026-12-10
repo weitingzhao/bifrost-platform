@@ -132,7 +132,7 @@ function failureSteps(ev: Evaluation, spec: BriefSpec): { steps: WorseStep[]; gr
     const label = r.labels?.failed_task ?? '?'
     const slash = label.startsWith('reason:') ? -1 : label.indexOf('/')
     const task = slash > 0 ? label.slice(0, slash) : label
-    // absent: the step had no failed run the window before (0); a row only before has no row now and is not here.
+    // absent: the step had no failed run the window before (0); a step that failed only then has a row of 0 now.
     const was = r.prev_status === 'absent' ? 0 : r.prev ?? null
     const key = `${p}/${task}`
     const s = steps.get(key) ?? { key, where: p, name: stepName(task), now: 0, before: 0, added: 0, tests: [] }
@@ -157,13 +157,11 @@ export type FixedStep = { key: string; where: string; name: string; before: numb
 
 /**
  * The steps that failed the window before and not at all in this one (CI line m_01M97QKVJ4: the Fixed group). The
- * compare read has no row for them (a row only before has no row now), so they are the same reading over both windows
- * (`two`, days × 2) less this one: a step in `two` with no row now failed only before, all its count before.
+ * compare read gives each a row of value 0 with that window's count in prev.
  */
-export function fixedSteps(ev: Evaluation, two: Evaluation, spec: BriefSpec): FixedStep[] {
-  const now = new Set(failureSteps(ev, spec).steps.map(s => s.key))
-  return failureSteps(two, spec).steps.filter(s => !now.has(s.key) && s.now > 0)
-    .map(s => ({ key: s.key, where: s.where, name: s.name, before: s.now }))
+export function fixedSteps(ev: Evaluation, spec: BriefSpec): FixedStep[] {
+  return failureSteps(ev, spec).steps.filter(s => s.now === 0 && (s.before ?? 0) > 0)
+    .map(s => ({ key: s.key, where: s.where, name: s.name, before: s.before! }))
     .sort((a, b) => b.before - a.before || a.key.localeCompare(b.key))
 }
 
@@ -205,9 +203,9 @@ export function ciGlance(ev: Evaluation, spec: BriefSpec, targetsRead: Read<CiTa
   const totalBefore = groups.reduce((s, g) => s + g.before, 0)
   const failed: GlanceMeasure = {
     key: 'failed', label: 'Failed runs', where: scoped ?? 'every pipeline', value: total, unit: 'count', text: count(total),
-    before: groups.length ? `${count(totalBefore)} on the same steps` : `none ${before(days)}`,
+    before: groups.length ? `${count(totalBefore)} the window before` : `none ${before(days)}`,
     ...(groups.length && totalBefore !== total ? { change: { text: changeOf('count', total - totalBefore), worse: total > totalBefore } } : {}),
-    info: 'Failed runs by the step that failed, every step added up; a run that failed at two steps counts at each. The window before counts the same steps: a step that failed only then has no row now.',
+    info: 'Failed runs by the step that failed, every step added up; a run that failed at two steps counts at each. The window before counts the steps that failed then.',
   }
   if (groups.length > 1) failed.also = `${groups[0].name} ${count(groups[0].total)}, was ${count(groups[0].before)} · the others ${count(total - groups[0].total)}`
   else if (groups.length === 1) failed.also = `${groups[0].name}, was ${count(groups[0].before)}`
