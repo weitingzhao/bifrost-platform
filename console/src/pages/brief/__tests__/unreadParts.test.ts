@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import saved from './saved/widget-readings.json'
-import { readScope } from '../agentText'
+import { readScope, scopeTextFromPlatform } from '../agentText'
 import '../widgetModules'
 import { CLASS_IDS, type Widget, scopeOf } from 'bifrost-sdk/agents'
 
@@ -27,5 +27,11 @@ describe('a widget some of whose reads did not answer', async () => {
   it('none found, with not all of it read, is not known', async () => {
     const w = (await world((p, b) => (p === '/api/v1/approvals?status=pending' ? null : b))).get('needs-owner')!
     expect([w.value, w.say]).toEqual(['–', 'Not read: requests.'])
+  })
+  // m_01M9H28GH2: and the words over the widgets, with the cards not read and with nothing read.
+  it.each(['#brief', '#brief?lead=now'])('the page at %s says no more than was read', async address => {
+    const at = (cut: (path: string) => boolean) => scopeTextFromPlatform(address, (async (p: string) => { if (reads[p] == null || cut(p)) throw new Error('HTTP 503'); return structuredClone(reads[p]) }) as never, [], NOW)
+    expect(await at(p => p.startsWith('/api/v1/approvals'))).not.toMatch(/nothing waits on you|all read/)
+    expect(await at(() => true)).not.toMatch(/Nobody has to|is stopped|in the red|all read|waits on you|(?:Now|Health|Build|Debt|History) \d/)
   })
 })

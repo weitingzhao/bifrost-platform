@@ -19,7 +19,7 @@ export function buildAside(ws: readonly Widget[], dom: string | null, of: Data):
   const none = (read(d.lines)?.lines ?? []).filter(l => !l.current_round).length
   return [
     ...(prev && last ? [slot('Better or worse', last.items_done === prev.items_done ? 'As fast' : last.items_done > prev.items_done ? 'Faster' : 'Slower', `${last.items_done} done on ${day(last.day)}, ${prev.items_done} the day before`)] : []),
-    ...(dom == null && !rs.some(r => r.delivered >= r.total) ? [slot('Who moves it', plural(none, 'line'), 'have no round, so nothing there has a date')] : []),
+    ...(dom == null && d.lines?.ok && !rs.some(r => r.delivered >= r.total) ? [slot('Who moves it', plural(none, 'line'), 'have no round, so nothing there has a date')] : []),
   ]
 }
 
@@ -41,5 +41,5 @@ export function historyAside(_ws: readonly Widget[], dom: string | null, of: Dat
   const d = of as ScopeData
   const lines = (read(d.lines)?.lines ?? []).filter(l => dom == null || domainOfSeat(l.id) === dom).map(l => l.acceptance as { verify_overdue?: number; next_verify_due?: string | null } | undefined)
   const over = lines.reduce((n, a) => n + (a?.verify_overdue ?? 0), 0), next = lines.map(a => a?.next_verify_due).filter((x): x is string => !!x).sort()[0]
-  return [weekOnWeek(dom, d), slot('Who moves it', 'Audit', over ? `${plural(over, 'check')} overdue${next ? `, the next due ${dayOf(next)}` : ''}` : next ? `next check due ${dayOf(next)}` : 'no check is booked')]
+  return [weekOnWeek(dom, d), !d.lines?.ok ? slot('Who moves it', null, 'the ledger was not read') : slot('Who moves it', 'Audit', over ? `${plural(over, 'check')} overdue${next ? `, the next due ${dayOf(next)}` : ''}` : next ? `next check due ${dayOf(next)}` : 'no check is booked')]
 }
