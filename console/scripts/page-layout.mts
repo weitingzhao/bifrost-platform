@@ -34,7 +34,9 @@ function wrong(): string[] {
     let box = boxOf(e)
     if (!e.matches('svg, input, .lf-dot, .kind-dot, .tr')) {
       const range = document.createRange(), all = words(e).map(n => { range.selectNodeContents(n); return boxOf(range) })
-      box = { l: Math.min(...all.map(x => x.l)), t: Math.min(...all.map(x => x.t)), r: Math.max(...all.map(x => x.r)), b: Math.max(...all.map(x => x.b)) }
+      // A font's own box can be taller than the line it is set in (another font in CI than on the Mac): its line counts.
+      const line = range.getClientRects()[0], over = Math.max(0, ((line?.height ?? 0) - parseFloat(getComputedStyle(e).lineHeight)) / 2 || 0)
+      box = { l: Math.min(...all.map(x => x.l)), t: Math.min(...all.map(x => x.t)) + over, r: Math.max(...all.map(x => x.r)), b: Math.max(...all.map(x => x.b)) - over }
     }
     for (let p: Element | null = e; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (s.overflowX !== 'visible') box = meet(box, boxOf(p)); if (s.position === 'fixed') break }
     return box
@@ -80,9 +82,11 @@ const open = async (hash: string, ms: number) => { await send('Runtime.evaluate'
 const size = (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 600 })
 
 const found: string[] = []
+await send('Page.enable')  // Without it the script below is taken and never run.
 if (saved) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const D = Date, off = D.now() - ${saved.takenAt}; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() - off) } static now() { return D.now() - off } } }` })
 await send('Page.navigate', { url: `${base}/#brief` }); await size(1440); await sleep(6000)
 for (const p of PAGES) await open(p, 1500)
+if (saved && Math.abs(await ask(() => Date.now()) - saved.takenAt) > 300_000) failed('the page does not read the time the readings were saved')
 if (!await ask(() => document.querySelectorAll('.wd').length)) failed(`no widget is drawn at ${base}`)
 for (const way of WAYS) {
   await open(PAGES[0]!, 600); await send('Runtime.evaluate', { expression: `document.querySelector('.lf-way [data-way=${way}]').click()` })
