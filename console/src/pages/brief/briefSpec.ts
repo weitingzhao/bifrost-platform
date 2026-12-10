@@ -93,7 +93,7 @@ export type BriefSpec = {
   rules: boolean
   /** whole=1: the text face of a page of cards holds every card's block in full too (briefText wholePart). */
   whole?: boolean
-  /** The lobby's address: #brief with nothing but line= and as= (the page draws the lobby; the text face says it). */
+  /** The address of the lobby (ScopePage): #brief with no page or block named. */
   lobby: boolean
   days: number
   /** The face: the page for people, or 'text', the same blocks as compact text for an agent to judge from. */

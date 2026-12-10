@@ -1,6 +1,5 @@
 import type { HeadKind } from './BriefHead'
-import { PRESET_GROUPS, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
-import { GROUP_WORDS } from './lobby'
+import { PRESET_GROUPS, type PresetGroup, UI_BLOCKS, UI_PRESETS } from './blockRegistry'
 import { briefHash, type BriefSpec } from './briefSpec'
 import { CI_LINE } from './ciGlance'
 import { CI_SECTION_TITLES, isCiPage } from './ciPage'
@@ -42,7 +41,15 @@ export function kindOf(spec: BriefSpec, widget: string | null = null): HeadKind 
   return ids.length === 1 ? named(ids[0]!) : null
 }
 
-/** Every summary in the lobby's groups and order, each with its address for this page's line, the page's own marked:
+/** Each group's heading, and what is said when it has no summary. */
+const GROUP_WORDS: Record<PresetGroup, { title: string; empty: string }> = {
+  whole: { title: 'Whole project', empty: 'no whole-project summary yet' },
+  domain: { title: 'Business domains', empty: 'no business summary yet' },
+  interface: { title: 'Interface lines', empty: 'no interface summary yet' },
+  cross: { title: 'Cross-cutting', empty: 'no cross-cutting summary yet' },
+}
+
+/** Every summary by its group, each with its address for this page's line, the page's own marked:
  *  the head's way across to another summary without going back to the lobby (Owner 12-08: the SDK page's head led
  *  nowhere). */
 export function summariesFor(spec: BriefSpec, here: string): NonNullable<HeadKind['others']> {
@@ -51,7 +58,7 @@ export function summariesFor(spec: BriefSpec, here: string): NonNullable<HeadKin
     const u = line ? url.replace('<line>', encodeURIComponent(line)) : url
     return u.includes('<') ? `#brief?preset=${id}` : u
   }
-  // An empty group is kept, its emptiness said, as the lobby keeps it (no business domain has a summary yet).
+  // An empty group is kept, its emptiness said (no business domain has a summary yet).
   return PRESET_GROUPS.map(g => ({ title: GROUP_WORDS[g].title, empty: GROUP_WORDS[g].empty, items: UI_PRESETS.filter(p => p.group === g).map(p => ({ name: p.name, href: addr(p.url, p.id), on: p.id === here })) }))
 }
 

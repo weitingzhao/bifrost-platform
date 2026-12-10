@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownWideNarrow, Check, Ellipsis, Group, Pencil, Search } from 'lucide-react'
-import { OWN_PREFIX, ownKey } from '@/api/briefPages'
 import { type BandKind, CLASS_BY_ID, CLASS_IDS, UI_BLOCKS } from './blockRegistry'
 import { type BriefSpec, isPlanCard, isSummaryWidget, layoutKey, presetArrangement } from './briefSpec'
 import { KindIcon } from './cards/KindMark'
@@ -171,43 +170,5 @@ export function SummaryTools({ spec, user, editing, setEditing }: { spec: BriefS
       reset: kept ? { word: spec.page ? 'Delete this summary' : 'Back to the default list', run: () => { user.save(key, { reset: true }); if (spec.page) window.location.hash = '#brief' } } : null,
       user,
     }} />
-  )
-}
-
-/** The lobby's own group (BRIEF-SPEC 5f): the user's summaries as tiles, and a tile that makes a new one. */
-export function OwnSummaries({ user }: { user: UserPages }) {
-  const [title, setTitle] = useState('')
-  const own = Object.entries(user.pages).filter(([k]) => k.startsWith(OWN_PREFIX))
-  const create = () => {
-    const t = title.trim()
-    if (!t) return
-    const k = ownKey(t, Object.keys(user.pages))
-    user.save(k, { title: t, blocks: [] })
-    window.location.hash = `#brief?page=${k}`
-  }
-  return (
-    <section className="lobby-group" data-group="yours" aria-labelledby="lobby-yours" data-testid="lobby-yours">
-      <h2 className="lobby-group-h" id="lobby-yours" title="Summaries you made from the registered widgets; only you see them">
-        Yours<span className="lobby-count">{own.length}</span>
-        {user.note ? <span className="lobby-own-note" title={user.note}>kept in this tab only</span> : null}
-      </h2>
-      <div className="lobby-tiles">
-        {own.map(([k, p]) => (
-          <a key={k} className="lobby-tile" href={`#brief?page=${k}`} data-testid={`lobby-own-${k}`}>
-            <span className="lobby-tile-h"><b>{p.title || k}</b></span>
-            <span className="lobby-own-n">{p.blocks.length} widget{p.blocks.length === 1 ? '' : 's'}</span>
-            <span className="lobby-own-list">{p.blocks.slice(0, 4).map(widgetName).join(' · ')}{p.blocks.length > 4 ? ' …' : ''}</span>
-          </a>
-        ))}
-        <div className="lobby-tile lobby-new">
-          <span className="lobby-tile-h"><b>New summary</b></span>
-          <span className="lobby-own-list">Pick any widgets for it, in any order, at any size.</span>
-          <span className="lobby-new-row">
-            <input type="text" placeholder="Its name" value={title} maxLength={60} onChange={e => setTitle(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') create() }} aria-label="Name of a new summary" />
-            <button type="button" className="sum-btn" disabled={!title.trim()} onClick={create}>Create</button>
-          </span>
-        </div>
-      </div>
-    </section>
   )
 }

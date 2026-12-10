@@ -18,7 +18,7 @@ describe('the Summary row\'s tabs', () => {
   })
   // 2026-12-09, the Owner: the goal and the tabs are one group, the total and what it is made of.
   it('sits in one frame with the page\'s goal, whose rows fold; a picked tab leaves the total and the tabs', () => {
-    const goal = openingOf('All of it', 'widget', [{ row: { id: 'a', name: 'A', goal: 'g', href: '#', state: 'at', pct: '100%', frac: '1 / 1', what: '', gap: '0', moved: null }, share: 1 }])
+    const goal = openingOf('All of it', [{ row: { id: 'a', name: 'A', goal: 'g', href: '#', state: 'at', pct: '100%', frac: '1 / 1', what: '', gap: '0', moved: null }, share: 1 }])
     const tabs = <SummaryStrip cards={[card('a')]} picked={null} />
     const all = render(<SummaryGoalView s={goal} tabs={tabs} />).container
     expect(all.querySelector('.summary-goal > .brief-summary-wrap .brief-tile')).not.toBeNull()

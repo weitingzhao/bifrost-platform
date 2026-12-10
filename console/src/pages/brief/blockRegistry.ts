@@ -64,7 +64,7 @@ export type BlockSummary = { main: string; say: string; state: string; exception
 /** Each block's goal in words, where it has one (BRIEF-SPEC 5q). */
 export const BLOCK_GOAL: ReadonlyMap<string, string> = new Map((REGISTRY.blocks as { id: string; summary?: { goal?: string } }[]).flatMap(b => (b.summary?.goal ? [[b.id, b.summary.goal] as const] : [])))
 
-/** The lobby's groups, in the order it draws them (Brief spec S6, 3a). */
+/** The groups of the summaries, in the order they are listed (Brief spec S6; headWhere.summariesFor). */
 export const PRESET_GROUPS = ['whole', 'domain', 'interface', 'cross'] as const
 export type PresetGroup = (typeof PRESET_GROUPS)[number]
 
@@ -72,7 +72,7 @@ export type RegisteredProduct = { id: string; name: string; answers: string; ask
 
 /** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
  *  agent may put its own run together the same way with b=<block>@s,…. */
-export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** What its theme is to reach, one sentence (BRIEF-SPEC 5q): the page opens with it and with how far its blocks are. */ goal?: string; /** Its group in the lobby (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S'; /** Its layout is its line's own (the Board): drawn by class only when the address names a lead. */ own_layout?: boolean }
+export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** What its theme is to reach, one sentence (BRIEF-SPEC 5q): the page opens with it and with how far its blocks are. */ goal?: string; /** Its group (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S'; /** Its layout is its line's own (the Board): drawn by class only when the address names a lead. */ own_layout?: boolean }
 /** A block's class, the kind of question it answers. Now: what is going on; Health: how well it runs; Build: what is
  *  being built; Debt: what should only fall; History: whether what was done did what was said. */
 export const CLASS_IDS = ['now', 'health', 'build', 'debt', 'history'] as const
@@ -125,6 +125,9 @@ export function pageLine(p: Pick<RegisteredPreset, 'about_line' | 'url'>): strin
   const at = new URLSearchParams(p.url.split('?')[1] ?? '').get('line')
   return p.about_line ?? (at && !at.startsWith('<') ? at : null)
 }
+
+/** A preset's address: a page any line has opens at the line given, else at the preset's own. */
+export const presetAddress = (p: Pick<RegisteredPreset, 'url' | 'line'>, line: string | null): string => p.url.replace('<line>', encodeURIComponent(line ?? p.line))
 
 /** The registered ids a module draws. Returns them as given; it exists so the scanner can find them. */
 export function defineBlocks<T extends string>(...ids: T[]): readonly T[] {

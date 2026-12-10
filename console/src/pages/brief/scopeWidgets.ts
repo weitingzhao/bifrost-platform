@@ -5,9 +5,8 @@
  * of the lobby's; what no domain owns counts in the lobby alone. A read that is missing is said, never counted as none.
  */
 
-import { CLASS_BY_ID, CLASS_IDS, UI_BLOCKS, UI_PRESETS, pageLine, type BandKind, type RegisteredBlock } from './blockRegistry'
+import { CLASS_BY_ID, CLASS_IDS, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type BandKind, type RegisteredBlock } from './blockRegistry'
 import { isPlanCard, isSummaryWidget } from './briefSpec'
-import { presetAddress } from './lobby'
 import type { Scope } from './scope'
 import { DOMAINS, DOMAIN_BY_ID, domainOfSeat } from './scopeDomains'
 import { cardWidget } from './widgets/card'

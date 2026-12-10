@@ -20,10 +20,7 @@ export type GoalRow = {
   wasAt?: boolean
 }
 export type SummaryGoal = {
-  /** What each row is: a widget of the summary, or in the lobby a summary. */
-  noun: 'widget' | 'summary'
-  /** null: nobody has set one yet (the lobby's). */
-  goal: string | null; at: number; of: number
+  goal: string; at: number; of: number
   /** No row could be read: no verdict, not a count of none at goal. */
   unread: boolean
   /** The share of the rows at their goal, and at over of. */
@@ -39,8 +36,6 @@ export type SummaryGoal = {
   /** Blocks that cut the same places another way, in another block's count already. */
   counted: string[]
   reading: string[]
-  /** Summaries with no goal yet (the lobby's). */
-  without?: number
   /** How many are short; the two furthest off in words. */
   gap: string; gapNote: string
   /** How many more are at their goal than before; null when nothing was kept. */
@@ -70,14 +65,14 @@ export function summaryGoal(presetId: string | null | undefined, cards: readonly
   const withGoal = counted.filter(c => goals.has(c.id))
   const ready = withGoal.filter(c => !c.reading)
   return {
-    ...openingOf(preset.goal, 'widget', ready.map(c => ({ row: rowOf(c, goals.get(c.id)!), share: c.gauge ? share(c.gauge) : 0 })), withGoal.filter(c => c.reading).map(c => c.name)),
+    ...openingOf(preset.goal, ready.map(c => ({ row: rowOf(c, goals.get(c.id)!), share: c.gauge ? share(c.gauge) : 0 })), withGoal.filter(c => c.reading).map(c => c.name)),
     noGoal: counted.filter(c => !goals.has(c.id) && !countedIn.has(c.id)).map(c => c.name),
     counted: counted.filter(c => !goals.has(c.id) && countedIn.has(c.id)).map(c => c.name),
   }
 }
 
 /** The four from rows, each with how far it is (share, only to order the ones short). */
-export function openingOf(goal: string | null, noun: SummaryGoal['noun'], of: readonly { row: GoalRow; share: number }[], reading: string[] = []): SummaryGoal {
+export function openingOf(goal: string, of: readonly { row: GoalRow; share: number }[], reading: string[] = []): SummaryGoal {
   const rows = of.map(x => x.row)
   const shareOf = new Map(of.map(x => [x.row.id, x.share]))
   const short = rows.filter(r => r.state === 'short').sort((a, b) => shareOf.get(a.id)! - shareOf.get(b.id)!)
@@ -92,7 +87,7 @@ export function openingOf(goal: string | null, noun: SummaryGoal['noun'], of: re
   const dir = (d: 'up' | 'down') => kept.filter(r => r.moved?.dir === d).length
   const nearer = kept.filter(r => r.state === 'at').length - kept.filter(r => r.wasAt).length
   return {
-    noun, goal, at: met.length, of: rows.length + reading.length, unread, ...(none == null ? { tone: open.some(r => r.tone === 'you') ? 'you' as const : open.length ? 'idle' as const : 'done' as const } : {}),
+    goal, at: met.length, of: rows.length + reading.length, unread, ...(none == null ? { tone: open.some(r => r.tone === 'you') ? 'you' as const : open.length ? 'idle' as const : 'done' as const } : {}),
     open, met, noGoal: [], counted: [], reading,
     pct: none ?? shareText(total), frac: none ? '' : fracText(total),
     gap: none ? '–' : String(open.length),
@@ -103,17 +98,15 @@ export function openingOf(goal: string | null, noun: SummaryGoal['noun'], of: re
 
 /** The same opening as an agent reads it (as=text, get_brief). */
 export function summaryGoalText(s: SummaryGoal): string {
-  const many = s.noun === 'summary' ? 'summaries' : 'widgets'
   const moved = (m: SummaryGoal['moved']) => (m ? `${m.text} (${m.title})` : '–')
   const now = (r: GoalRow) => (r.state === 'unmeasured' ? 'not measured' : `${r.pct} ${r.frac}`)
   const line = (r: GoalRow) => `- ${now(r)} | ${r.name} | ${r.goal} | ${r.gap} | ${moved(r.moved)}`
   return [
-    '## Goal', `now: ${s.frac ? `${s.pct} · ${s.frac} ${many} at 100%` : s.pct}`, `goal: ${s.goal ?? 'No goal yet'}`,
+    '## Goal', `now: ${s.frac ? `${s.pct} · ${s.frac} widgets at 100%` : s.pct}`, `goal: ${s.goal}`,
     `gap: ${s.gap}${s.gapNote ? ` (${s.gapNote})` : ''}`, `progress: ${moved(s.moved)}`,
-    ...(s.open.length + s.met.length ? [`now | ${s.noun} | goal | gap | progress`, ...[...s.open, ...s.met].map(line)] : []),
+    ...(s.open.length + s.met.length ? ['now | widget | goal | gap | progress', ...[...s.open, ...s.met].map(line)] : []),
     ...(s.counted.length ? [`counted above already: ${s.counted.join(', ')}`] : []),
     ...(s.noGoal.length ? [`no goal set: ${s.noGoal.join(', ')}`] : []),
-    ...(s.without ? [`${s.without} more with no goal yet`] : []),
     ...(s.reading.length ? [`still reading: ${s.reading.join(', ')}`] : []),
   ].join('\n')
 }

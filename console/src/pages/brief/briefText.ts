@@ -19,7 +19,6 @@ import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './b
 import { CONCLUSION_FORMAT, conclusionLines } from './conclusionFormat'
 import { type BriefJson, briefJson } from './briefJson'
 import { CT_DAY, CT_TIME, isObj } from './briefKit'
-import { lobbyTextFromPlatform } from './lobbyRead'
 import { whereText } from './headWhere'
 import { OWED_SCANS } from './owedBlocks'
 import { GRID, gridPlaces, usesSkills, usesTools } from './sdkGrid'
@@ -383,8 +382,6 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 
 /** get_brief's whole answer: the recipe's blocks as the text face, read now from the platform. */
 export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
-  // The lobby (#brief and nothing else) says its groups and tiles, as the page draws them (Brief spec 3a, W5).
-  if (spec.lobby) return lobbyTextFromPlatform(spec.line, get)
   // A name that does not exist is said, with the names there are. It was the default blocks whole, a screen of numbers
   // nobody asked for (2026-12-09: four sessions out of four paid for it, asking for preset=audit).
   if (spec.noSuch) return `No summary or block of that name. Summaries (preset=): ${UI_PRESETS.map(p => p.id).join(', ')}. Blocks (b=): find one with find_capability, or read the registry at get_ui_blocks.`

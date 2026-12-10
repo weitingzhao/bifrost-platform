@@ -190,9 +190,9 @@ function HeadClock({ written, read, oldest, every, onRefresh }: { written: numbe
   )
 }
 
-/** The levels a brief page sits at, from the outside in: the lobby of every summary, a summary page of widgets (Board,
+/** The levels a brief page sits at, from the outside in: the lobby, a summary page of widgets (Board,
  *  Station…), one widget alone, or a page of blocks that is none of these. */
-export type HeadKind = { level: 'lobby' | 'summary' | 'widget' | 'page'; name: string; /** A widget's summary, the way back to it. */ up?: { name: string; href: string }; /** A summary's way across: every summary, by the lobby's groups. */ others?: { title: string; empty: string; items: { name: string; href: string; on: boolean }[] }[] }
+export type HeadKind = { level: 'lobby' | 'summary' | 'widget' | 'page'; name: string; /** A widget's summary, the way back to it. */ up?: { name: string; href: string }; /** A summary's way across: every summary, by group. */ others?: { title: string; empty: string; items: { name: string; href: string; on: boolean }[] }[] }
 /** Each served name with its use; a name not measured shows – with why on hover. */
 function served(us: ServedUse[]): ReactNode {
   if (!us.length) return '–'

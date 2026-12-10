@@ -7,21 +7,19 @@ function Moved({ m }: { m: GoalRow['moved'] }) {
   return <span {...(m && m.dir !== 'none' ? { 'data-dir': m.dir } : { 'data-none': '' })} title={m?.title ?? 'no earlier value kept yet'}>{m?.text ?? '–'}</span>
 }
 
-/** A summary's opening, or the lobby's (BRIEF-SPEC 5q): the number first (the share, then now over the goal), the goal
- *  in words after it, then the gap and what moved; a row per widget (or summary) in the same order, furthest first.
+/** A summary's opening (BRIEF-SPEC 5q): the number first (the share, then now over the goal), the goal
+ *  in words after it, then the gap and what moved; a row per widget in the same order, furthest first.
  *  tabs: the page's widget tabs, in the same frame, as the total is theirs; the rows then fold, each tab already saying
  *  its widget's share. alone: one tab is picked, so only the total and the tabs. */
 export function SummaryGoalView({ s, tabs = null, alone = false }: { s: SummaryGoal; tabs?: ReactNode; alone?: boolean }) {
-  const many = s.noun === 'summary' ? 'summaries' : 'widgets'
   const rows = [...s.open, ...s.met]
   const tail = [
     s.counted.length ? { label: 'Counted above already', text: s.counted.join(' · ') } : null,
     s.noGoal.length ? { label: 'No goal set', text: s.noGoal.join(' · ') } : null,
-    s.without ? { label: 'No goal yet', text: `${s.without} more` } : null,
   ].filter(x => x != null)
   const table = rows.length ? (
     <table className="summary-goal-rows">
-      <thead><tr><th scope="col">Now</th><th scope="col">{s.noun === 'summary' ? 'Summary' : 'Widget'}</th><th scope="col">Goal</th><th scope="col">Gap</th><th scope="col">Progress</th></tr></thead>
+      <thead><tr><th scope="col">Now</th><th scope="col">Widget</th><th scope="col">Goal</th><th scope="col">Gap</th><th scope="col">Progress</th></tr></thead>
       <tbody>
         {rows.map(r => (
           <tr key={r.id} data-row={r.id}>
@@ -39,11 +37,11 @@ export function SummaryGoalView({ s, tabs = null, alone = false }: { s: SummaryG
   return (
     <section className="summary-goal" aria-label="Now, goal, gap and progress" data-testid="summary-goal">
       <dl className="summary-goal-top">
-        <div className="summary-goal-n" title={!s.frac ? undefined : `${s.at} of ${s.of} ${many} at 100% (${GRADE_RULE})`}>
+        <div className="summary-goal-n" title={!s.frac ? undefined : `${s.at} of ${s.of} widgets at 100% (${GRADE_RULE})`}>
           <dt className="sr-only">Now</dt>
           <dd {...(!s.frac ? { 'data-none': '' } : tone(s.tone))}>{s.pct}</dd>{s.frac ? <dd className="summary-goal-frac">{s.frac}</dd> : null}
         </div>
-        <div className="summary-goal-words"><dt>Goal</dt><dd {...(s.goal ? {} : { 'data-none': '' })}>{s.goal ?? 'No goal yet'}</dd></div>
+        <div className="summary-goal-words"><dt>Goal</dt><dd>{s.goal}</dd></div>
         <div className="summary-goal-side"><dt>Gap</dt><dd>{s.gap}</dd></div>
         <div className="summary-goal-side"><dt>Progress</dt><dd><Moved m={s.moved} /></dd></div>
       </dl>

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CLASS_IDS, UI_BLOCKS, type RegisteredBlock } from '../blockRegistry'
+import { parseBriefHash } from '../briefSpec'
 import { findIn } from '../findWidget'
 import { scopeAddress, scopeOf, stepOf } from '../scope'
 import { boardOf, everyView, scopeText } from '../scopeBoard'
@@ -117,6 +118,13 @@ describe('the two rows', () => {
     expect(scopeOf('#brief?preset=lobby')).toEqual({ kind: 'now', dom: null, every: true })
     expect(scopeOf('#brief?preset=lobby&lead=now')).toEqual({ kind: 'now', dom: null })
     expect(scopeOf('#brief?preset=plan&line=10-cockpit')).toBeNull()
+    // Every address with no page or block named opens it: a proposal for no page is no page of its own.
+    for (const q of ['', '?line=10-cockpit&as=text', '?at=nowhere', '?proposal=x', '?line=10-cockpit&proposal=x', '?preset=lobby&proposal=x']) {
+      expect(parseBriefHash(`#brief${q}`).lobby, q).toBe(true)
+      expect(scopeOf(`#brief${q}`), q).toEqual({ kind: 'now', dom: null, every: true })
+    }
+    // A proposal for a page with its own blocks opens that page.
+    expect(scopeOf('#brief?preset=ci&proposal=x')).toBeNull()
   })
   it('the classes step round, all of them among them', () => {
     expect(stepOf(every('ci'), 1)).toMatchObject({ kind: CLASS_IDS[0], dom: 'ci' })

@@ -252,7 +252,7 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
     const columns = ['Path', 'Kind', 'Files', 'First seen', 'Review']
     const source = `off-map entries (GET ${mapPoolPath(repo)})`
     const filters = OFF_MAP_REPOS.map(x => ({ label: x, href: `#brief?b=${id}&line=${MAP_LINE}&repo=${x}`, on: x === repo }))
-    // Alone (the Lobby's tile) the conclusion reads the platform's pool and not this card's own: the same answer.
+    // Alone the conclusion reads the platform's pool and not this card's own: the same answer.
     const p = src.mapOffPool ?? (repo === MAP_REPO ? src.mapPool : undefined)
     const pool = p?.ok && p.data.measured ? p.data : null
     if (!pool) {

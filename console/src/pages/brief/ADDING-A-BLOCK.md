@@ -257,7 +257,7 @@ conclusion 一上来就要在 `CONCLUSION_FORMAT` 里。
 4. **在块里写断点**：宽度断点只在框架里一处（6/4/2 列）。
 5. **手抄登记**：`reads` 用 `WRITE_READS=1` 生成，`registryReads.test.ts` 对账；`url` 的对账（每块都能 `b=<id>` 单独打开）
    归 ui-console（合约第 7 条）。
-6. **不声明 S**：大厅和 summary 顶部的瓦片都读 S，没有 S 的块进不了这两处。
+6. **不声明 S**：summary 顶部的小卡读 S，没有 S 的块进不了那里。
 
 ## 找谁
 
