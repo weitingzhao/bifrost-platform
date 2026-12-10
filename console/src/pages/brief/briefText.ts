@@ -15,7 +15,7 @@ import { UI_PRESETS } from './blockRegistry'
 import { CI_LINE } from './ciGlance'
 import { ciLineageDays } from './ciRhythm'
 import { CI_FLOW_READINGS, isCiPage } from './ciPage'
-import { type BriefNote, NOTE_CAVEAT, latestLineNote, latestLineNotes, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
+import { type BriefNote, type ListGet, NOTE_CAVEAT, NOTE_MEDIA, type TextGet, latestLineNote, latestLineNotes, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
 import { type ReadDef, WORKFORCE_READ, briefReadList, evaluationRead } from './briefReadList'
 import { CONCLUSION_FORMAT, conclusionLines } from './conclusionFormat'
 import { type BriefJson, briefJson } from './briefJson'
@@ -384,13 +384,13 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 }
 
 /** get_brief's whole answer: the recipe's blocks as the text face, read now from the platform. */
-export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
+export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now()): Promise<string> {
   // A name that does not exist is said, with the names there are. It was the default blocks whole, a screen of numbers
   // nobody asked for (2026-12-09: four sessions out of four paid for it, asking for preset=audit).
   if (spec.noSuch) return `No summary or block of that name. Summaries (preset=): ${UI_PRESETS.map(p => p.id).join(', ')}. Blocks (b=): find one with find_capability, or read the registry at get_ui_blocks.`
   // The preset's own groups, as the page opens them (applyLayout); a user's kept arrangement is the user's, not read here.
   const drawn = spec.page ? spec : applyLayout(spec, {})
-  const r = await briefFromPlatform(drawn, get, now, getText)
+  const r = await briefFromPlatform(drawn, get, now)
   return briefText(drawn, r.blocks, r.head, false, r.notes, r.serves)
 }
 
@@ -410,23 +410,24 @@ export function withGroups(cards: readonly CardSummary[], spec: Pick<BriefSpec, 
 }
 
 /** get_brief format=json: the same blocks and cards as data (briefJson.ts). */
-export async function briefJsonFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<BriefJson> {
-  const r = await briefFromPlatform(spec, get, now, getText)
+export async function briefJsonFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now()): Promise<BriefJson> {
+  const r = await briefFromPlatform(spec, get, now)
   return briefJson(spec, r.blocks, r.head)
 }
 
 /** The recipe's blocks read now from the platform, with the head, the notes and what serves the page: both faces' input. */
-async function briefFromPlatform(spec: BriefSpec, get: PlatformGet, now: number, getText?: PlatformGetText): Promise<{ blocks: Block[]; head: string; notes: (BriefNote | null)[]; serves: HeadServes | null }> {
+async function briefFromPlatform(spec: BriefSpec, get: PlatformGet, now: number): Promise<{ blocks: Block[]; head: string; notes: (BriefNote | null)[]; serves: HeadServes | null }> {
   const lineNoteFor = spec.blocks.includes('line-plan') ? spec.line : null
   const ciNoteFor = briefPlan(spec).ciNote
   const noteLines = conclusionLines([...spec.blocks, ...(spec.cards ?? [])])
-  const list = (p: string) => get(p, { group: 'agents', name: 'artifacts', params: Object.fromEntries(new URLSearchParams(p.split('?')[1])) })
+  const list: ListGet = params => ofEngine(get, { group: 'agents', name: 'artifacts', params })
+  const text: TextGet = async artifact => ({ media_type: NOTE_MEDIA, text: JSON.stringify(await ofEngine(get, { group: 'agents', name: 'artifact', params: { artifact } })) })
   const [{ sources: read, evaluation }, notes, lineNote, ciNote, conclusionNotes] = await Promise.all([
     readBriefSources(spec, get),
-    getText ? readNotes(spec.notes.map(n => n.id), list, getText, now) : Promise.resolve(spec.notes.map(n => ({ id: n.id, missing: 'notes are not read here' }))),
-    lineNoteFor && getText ? latestLineNote(lineNoteFor, list, getText, now) : Promise.resolve(lineNoteFor ? { missing: 'notes are not read here' } : undefined),
-    ciNoteFor && getText ? latestLineNote(CI_LINE, list, getText, now) : Promise.resolve(ciNoteFor ? { missing: 'notes are not read here' } : undefined),
-    noteLines.length && getText ? latestLineNotes(noteLines, list, getText, now) : Promise.resolve(undefined),
+    readNotes(spec.notes.map(n => n.id), list, text, now),
+    lineNoteFor ? latestLineNote(lineNoteFor, list, text, now) : undefined,
+    ciNoteFor ? latestLineNote(CI_LINE, list, text, now) : undefined,
+    noteLines.length ? latestLineNotes(noteLines, list, text, now) : undefined,
   ])
   const sources = { ...read, ...(ciNote ? { ciNote } : {}), ...(conclusionNotes ? { conclusionNotes } : {}) }
   // The address's own note for the plan's line takes the plan's note place, as on the page (slottedNote).
@@ -443,6 +444,3 @@ async function briefFromPlatform(spec: BriefSpec, get: PlatformGet, now: number,
     serves: headServes(spec, sources.guardHints, servesUse),
   }
 }
-
-/** A platform GET of a body that is not JSON: its media type and text. */
-export type PlatformGetText = (path: string) => Promise<{ media_type: string; text: string }>

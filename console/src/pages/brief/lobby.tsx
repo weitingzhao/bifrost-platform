@@ -14,7 +14,7 @@ import { briefPlan } from './briefText'
 import { useCardSizes } from './cards/useCardSizes'
 import { domainLine } from './plugged'
 import { useScopeData } from './scopeData'
-import { proposalOf, proposalPath } from './summaryProposal'
+import { proposalOf, proposalId } from './summaryProposal'
 import { useBriefHead } from './useBriefHead'
 import { useBriefPages } from './useBriefPages'
 import { useBriefSources } from './useBriefSources'
@@ -47,7 +47,7 @@ function Rows({ id }: { id: string }) {
 }
 
 function useProposal(hex: string | null, page: string) {
-  const read = useQuery({ queryKey: ['brief', 'proposal', hex], queryFn: ({ signal }) => fetchArtifactText(proposalPath(hex!), signal).then(r => r.text), enabled: hex != null, staleTime: Infinity, retry: false })
+  const read = useQuery({ queryKey: ['brief', 'proposal', hex], queryFn: ({ signal }) => fetchArtifactText(proposalId(hex!), signal).then(r => r.text), enabled: hex != null, staleTime: Infinity, retry: false })
   return useMemo(() => (hex == null ? null : read.data != null ? proposalOf(read.data, page) : read.error ? { why: `not read: ${read.error.message}` } : null), [hex, page, read.data, read.error])
 }
 

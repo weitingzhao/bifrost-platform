@@ -12,7 +12,8 @@ import { isSummaryWidget } from './briefSpec'
 import { isObj } from './briefKit'
 
 export const PROPOSAL_FORMAT = 'bifrost.summary-proposal/1'
-export const proposalPath = (hex: string) => `/api/v1/agentrt/artifacts/sha256:${hex}`
+/** The artifact a proposal is kept as. */
+export const proposalId = (hex: string) => `sha256:${hex}`
 
 export type SummaryProposal = Proposal & { page: string }
 

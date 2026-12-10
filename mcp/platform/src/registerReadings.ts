@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { engineGet, jsonResult, platformGet, platformGetText, platformGetViewed, platformPost } from './platformClient.js'
+import { engineGet, jsonResult, platformGet, platformGetViewed, platformPost } from './platformClient.js'
 import { isRFC3339, putArtifact } from './runtimeTools.js'
 import { repoUsersPath, GET_REPO_USERS_DESCRIPTION } from './catalogTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath } from './busTools.js'
@@ -135,7 +135,7 @@ export function registerReadingsTools(reg: Reg): void {
       whole: z.boolean().optional().describe('With preset: every widget\'s rows in full under the cards, up to 40,000 characters, the ones to watch first; what did not fit is named'),
       format: z.enum(['text', 'json']).optional().describe('text (default), or json: the same cards and blocks as fields (head, cards[], blocks[] with columns, rows, figures, notes, source; page)'),
     },
-    async ({ preset, lead, at, w, b, pipeline, domain, days, view, line, scope, round, part, words, rules, whole, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), ...(lead ? { lead } : {}), ...(at ? { at } : {}), ...(w ? { w } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(rules ? { rules } : {}), ...(whole ? { whole } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetText, platformGetViewed, undefined, engineGet) }] }),
+    async ({ preset, lead, at, w, b, pipeline, domain, days, view, line, scope, round, part, words, rules, whole, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), ...(lead ? { lead } : {}), ...(at ? { at } : {}), ...(w ? { w } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(rules ? { rules } : {}), ...(whole ? { whole } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetViewed, undefined, engineGet) }] }),
     { level: 'read', role: 'viewer', phase: 'Agent', no_route: 'reads the routes its blocks register (console/ui-blocks.json reads) through the UI engine, several a call' },
   )
 

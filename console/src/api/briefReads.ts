@@ -53,16 +53,14 @@ export function fetchAliveMap(signal?: AbortSignal): Promise<AliveMap> {
   return pageRead(WORKFORCE_READ, signal)
 }
 
-/** The agent runtime's artifact list (metadata only) at a path the notes reader builds, through the engine. */
-export async function fetchArtifactList(path: string, signal?: AbortSignal): Promise<unknown> {
-  const params = Object.fromEntries(new URLSearchParams(path.split('?')[1] ?? ''))
+/** The agent runtime's artifact list (metadata only). */
+export async function fetchArtifactList(params: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
   return readThroughEngine<unknown>('agents', 'artifacts', params, signal)
 }
 
 /** One artifact's body as text, with its media type (a brief note is a JSON body, checked by briefNotes.noteText).
  *  The engine forwards a JSON answer parsed, so it is written back to text here. */
-export async function fetchArtifactText(path: string, signal?: AbortSignal): Promise<{ media_type: string; text: string }> {
-  const artifact = decodeURIComponent(path.split('/').pop() ?? '')
+export async function fetchArtifactText(artifact: string, signal?: AbortSignal): Promise<{ media_type: string; text: string }> {
   const body = await readThroughEngine<unknown>('agents', 'artifact', { artifact }, signal)
   return { media_type: 'application/json', text: JSON.stringify(body) }
 }

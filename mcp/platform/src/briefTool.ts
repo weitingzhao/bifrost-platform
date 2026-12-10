@@ -41,13 +41,12 @@ export function briefAddress(args: BriefArgs): string {
 
 type Spec = { blocks: string[] }
 type SpecModule = { parseBriefHash(hash: string): Spec }
-type GetText = (path: string) => Promise<{ media_type: string; text: string }>
 /** One of the engine's reads by name (console/src/pages/brief/engineReads.ts). */
 type EngineRead = { group: string; name: string; params: Record<string, string> }
 type Get = (path: string, read?: EngineRead) => Promise<unknown>
 type TextModule = {
-  briefTextFromPlatform(spec: Spec, get: Get, now?: number, getText?: GetText): Promise<string>
-  briefJsonFromPlatform(spec: Spec, get: Get, now?: number, getText?: GetText): Promise<unknown>
+  briefTextFromPlatform(spec: Spec, get: Get, now?: number): Promise<string>
+  briefJsonFromPlatform(spec: Spec, get: Get, now?: number): Promise<unknown>
   scopeTextFromPlatform(address: string, get: Get, files: string[], now?: number): Promise<string | null>
   widgetSystem(get: Get, post: (path: string, body: unknown) => Promise<unknown>): WidgetSystem
   lineOf(w: WidgetTold): string
@@ -133,7 +132,6 @@ export async function briefText(
   args: BriefArgs,
   platform: (path: string) => Promise<unknown>,
   now?: number,
-  texts?: GetText,
   getViewed?: (path: string, view: string) => Promise<unknown>,
   git: Git = checkoutGit(),
   engine?: (base: string, path: string, headers?: Record<string, string>) => Promise<unknown>,
@@ -150,7 +148,6 @@ export async function briefText(
   const base = engine ? consoleUrl(await health) : null
   const read = (r: EngineRead) => engineAnswer(r, (path, headers) => engine!(base!, path, headers))
   const get: Get = (path, r) => (base && r ? read(r) : platform(path))
-  const getText: GetText | undefined = texts && base ? async path => ({ media_type: NOTE_MEDIA, text: JSON.stringify(await read({ group: 'agents', name: 'artifact', params: { artifact: decodeURIComponent(path.split('/').pop() ?? '') } })) }) : texts
   // A summary page has one face for an agent, its words: they come as one field.
   if (json && (args.lead || args.at || args.w)) {
     const [text, h] = await Promise.all([scopeTextFromPlatform(address, get, widgetFiles(), now), health])
@@ -158,11 +155,11 @@ export async function briefText(
     return JSON.stringify({ text, ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
   }
   if (json) {
-    const [data, h] = await Promise.all([briefJsonFromPlatform(spec, get, now, getText), health])
+    const [data, h] = await Promise.all([briefJsonFromPlatform(spec, get, now), health])
     const drift = await briefCodeDrift(h, platform, git)
     return JSON.stringify({ ...(data as object), ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
   }
-  const said = async () => (args.whole ? null : await scopeTextFromPlatform(address, get, widgetFiles(), now)) ?? briefTextFromPlatform(spec, get, now, getText)
+  const said = async () => (args.whole ? null : await scopeTextFromPlatform(address, get, widgetFiles(), now)) ?? briefTextFromPlatform(spec, get, now)
   const [text, h] = await Promise.all([said(), health])
   const drift = await briefCodeDrift(h, platform, git)
   return `${text}${drift ? `\n\n${drift}` : ''}\n\npage: ${briefPageUrl(address, h)}`

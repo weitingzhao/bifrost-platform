@@ -5,10 +5,11 @@
  * thing, is smaller than 13 px or scrolls sideways but a table. And every widget in two themes far apart: no colour stays.
  *   npx tsx scripts/page-layout.mts http://127.0.0.1:5180      a Console that is running
  *   npx tsx scripts/page-layout.mts ../../bifrost-engine       the built one with its saved readings, through this engine
+ * Given an engine, the Console's copy of its reads must be the engine's own too.
  * It exits 0 when nothing is wrong, 1 when something is, and 2 when it could not look (no browser, no page, too long).
  */
 import { type ChildProcess, spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { savedConsole } from './saved-console.mts'
@@ -115,6 +116,13 @@ const open = async (hash: string, ms: number) => { await send('Runtime.evaluate'
 const size = (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 600 })
 
 const found: string[] = []
+// The names the engine reads by, which the Console keeps a copy of. Said at once: the pages may take longer than there is.
+if (!to.startsWith('http')) {
+  const reads = (file: string | URL) => (JSON.parse(readFileSync(file, 'utf8')) as { reads: Record<string, string> }).reads
+  const theirs = reads(join(to, 'src/connections/bifrost/read-paths.json')), ours = reads(new URL('../src/pages/brief/engineReads.json', import.meta.url))
+  const off = [...new Set([...Object.keys(theirs), ...Object.keys(ours)])].filter(k => theirs[k] !== ours[k])
+  if (off.length) { found.push(`engineReads.json is not the engine's own src/connections/bifrost/read-paths.json: copy it (${off.join(', ')})`); console.log(found.at(-1)) }
+}
 await send('Page.enable')  // Without it the script below is taken and never run.
 if (saved) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const D = Date, off = D.now() - ${saved.takenAt}; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() - off) } static now() { return D.now() - off } } }` })
 await send('Page.navigate', { url: `${base}/#brief` }); await size(1440); await sleep(6000)

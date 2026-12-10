@@ -55,10 +55,9 @@ export function withSeat<T extends BriefNote | { missing: string }>(n: T, seats:
   return seat ? { ...n, seat } : n
 }
 
-type ListGet = (path: string) => Promise<unknown>
-type TextGet = (path: string) => Promise<{ media_type: string; text: string }>
-
-const BASE = '/api/v1/agentrt/artifacts'
+/** The engine's agents artifacts (params) and agents artifact (an id), which the caller asks for. */
+export type ListGet = (params: Record<string, string>) => Promise<unknown>
+export type TextGet = (artifact: string) => Promise<{ media_type: string; text: string }>
 
 function storedNote(m: NoteMeta, words: NoteWords): BriefNote {
   return { id: m.artifact_id.replace(/^sha256:/, '').slice(0, 12), ...words, text: words.text.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '' }
@@ -95,7 +94,7 @@ export async function latestLineNotes(lines: readonly string[], list: ListGet, t
   for (let page = 0; page < NOTE_PAGES; page++) {
     let body: unknown
     try {
-      body = await list(`${BASE}?${new URLSearchParams({ kind: 'brief', since, limit: '100', ...(before ? { before } : {}) })}`)
+      body = await list({ kind: 'brief', since, limit: '100', ...(before ? { before } : {}) })
     } catch (e) {
       return rest(`notes not read: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -106,7 +105,7 @@ export async function latestLineNotes(lines: readonly string[], list: ListGet, t
       if (reads === cap) return rest(`latest line note not found: cap of ${cap} body reads reached`)
       reads++
       try {
-        const t = await text(`${BASE}/${m.artifact_id}`)
+        const t = await text(m.artifact_id)
         const words = noteText(t.text)
         if (words?.line && want.has(words.line) && !out.has(words.line)) {
           out.set(words.line, storedNote(m, words))
@@ -133,7 +132,7 @@ export async function readNotes(ids: readonly string[], list: ListGet, text: Tex
   for (let page = 0; page < NOTE_PAGES && found.size < ids.length; page++) {
     let body: unknown
     try {
-      body = await list(`${BASE}?${new URLSearchParams({ kind: 'brief', since, limit: '100', ...(before ? { before } : {}) })}`)
+      body = await list({ kind: 'brief', since, limit: '100', ...(before ? { before } : {}) })
     } catch (e) {
       listFailed = e instanceof Error ? e.message : String(e)
       break
@@ -156,7 +155,7 @@ export async function readNotes(ids: readonly string[], list: ListGet, text: Tex
     if (m.media_type?.startsWith(LEGACY_NOTE_MEDIA)) return { id, missing: LEGACY_NOTE }
     if (m.media_type && !m.media_type.startsWith(NOTE_MEDIA)) return { id, missing: 'this id is not a brief note' }
     try {
-      const t = await text(`${BASE}/${m.artifact_id}`)
+      const t = await text(m.artifact_id)
       const words = noteText(t.text)
       if (words === null) return { id, missing: 'this id is not a brief note' }
       return storedNote(m, words)

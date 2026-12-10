@@ -244,9 +244,9 @@ export const WAYS: Readonly<Record<string, Way>> = {
   // The oldest day kept is left out: the map may have begun to count within it. Two scan rounds of ten minutes are in time.
   'map-kept-up': share([MAP], 'days in time', ([m]) => { const days = keptDays(m); return [count(days, d => d.kept_up.seconds <= 1200), days.length] },
     ['the newest day, minutes', /took (\d+) min/, ([m]) => Math.round(keptDays(m).at(-1).kept_up.seconds / 60)]),
-  'map-unclaimed': way([MAP, CAPS, TOOLS],
+  'map-unclaimed': way([MAP, CAPS],
     ['in none', first('in no domain'), ([m, c]) => uniq(m.agent_services.unassigned.mcp_tool_names).size + c.standard.find((s: Body) => s.id === 'S20').value],
-    ['tools and routes', (_, { share: s }) => s?.of ?? null, ([, c, t]) => t.tools.length + c.standard.find((s: Body) => s.id === 'S20').of],
+    ['tools and routes', (_, { share: s }) => s?.of ?? null, ([m, c]) => { const t = m.checks.find((x: Body) => x.class === 'mcp-tool'); return t.registered - t.not_live.length + t.not_registered.length + c.standard.find((s: Body) => s.id === 'S20').of }],
     ['MCP tools in none', /(\d+) MCP tools? and/, ([m]) => uniq(m.agent_services.unassigned.mcp_tool_names).size],
     ['routes in none', /and (\d+) routes?/, ([, c]) => c.standard.find((s: Body) => s.id === 'S20').value]),
   // A standard short of its aim when it first moved this week; every one counts what is wrong.

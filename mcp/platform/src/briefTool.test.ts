@@ -54,7 +54,7 @@ test('get_brief passes part and an anchored note through to the Console text', a
   } : fakeGet(p))
   assert.match(text, /In scope row/)
   assert.doesNotMatch(text, /Not selected row|— Done|— Not started/)
-  assert.match(text, /Agent's note abc123def456 · not shown: notes are not read here/)
+  assert.match(text, /Agent's note abc123def456 · not shown: notes not read: /)
   assert.equal(text.split('\n').at(-1), `page: ${briefAddress(args)}`)
 })
 
@@ -142,7 +142,7 @@ test('put_brief_note stores a line that the Console can read, and refuses invali
 test('get_brief names its read once, with its blocks', async () => {
   const viewed: [string, string][] = []
   const plain: string[] = []
-  await briefText({ b: 'ci-runs,services-tools' }, async p => { plain.push(p); return fakeGet(p) }, Date.parse('2026-12-04T19:00:00Z'), undefined, async (p, v) => { viewed.push([p, v]); return fakeGet(p) })
+  await briefText({ b: 'ci-runs,services-tools' }, async p => { plain.push(p); return fakeGet(p) }, Date.parse('2026-12-04T19:00:00Z'), async (p, v) => { viewed.push([p, v]); return fakeGet(p) })
   assert.deepEqual(viewed, [['/health', 'page=brief; format=text; blocks=ci-runs,services-tools']])
   assert.ok(plain.length > 0, 'the other reads go without the header')
   assert.equal(briefView(['line-plan', 'line-plan', 'Bad']), 'page=brief; format=text; blocks=line-plan')
@@ -190,7 +190,7 @@ test('get_brief reads through the engine, and an engine that is down reads as no
   const health = { namespace: 'bifrost-platform-prod', console_host: 'ops.example' }
   const plain: string[] = [], asked: string[] = []
   const get = async (p: string) => { plain.push(p); return p === '/health' ? health : Promise.reject(new Error(`HTTP 404 ${p}`)) }
-  const run = (engine: (base: string, path: string) => Promise<unknown>) => briefText({ b: 'line-alive' }, get, undefined, undefined, undefined, () => { throw new Error('no git') }, engine)
+  const run = (engine: (base: string, path: string) => Promise<unknown>) => briefText({ b: 'line-alive' }, get, undefined, undefined, () => { throw new Error('no git') }, engine)
   const down = await run(async (base, p) => { asked.push(base + p); throw new Error('engine: HTTP 502') })
   assert.deepEqual(asked, ['https://ops.example/engine/v1/catalog?read=workforce'])
   assert.match(down, /not read[^\n]*engine: HTTP 502/)

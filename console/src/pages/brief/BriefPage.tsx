@@ -12,7 +12,7 @@ import { KindFace } from './cards/KindFace'
 import { AuditScope, PlanCardsView, PlanScope } from './PlanCardsView'
 import { SummaryTools, saveArrangement, summaryArrangement, widgetName } from './SummaryEditor'
 import { ProposalBar } from '../../sdk/ProposalBar'
-import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './summaryProposal'
+import { type SummaryProposal, isDrawable, proposalOf, proposalId } from './summaryProposal'
 import { arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from '../../sdk/arrangement'
 import { WhoseRow } from '../../sdk/WhoseRow'
 import { useBriefPages } from './useBriefPages'
@@ -267,7 +267,7 @@ export function BriefPage() {
   const user = useBriefPages()
   const asked = useSpec()
   // An agent's proposed arrangement (BRIEF-SPEC 5l): drawn in place of the user's own until they keep or dismiss it.
-  const proposalRead = useQuery({ queryKey: ['brief', 'proposal', asked.proposal], queryFn: ({ signal }) => fetchArtifactText(proposalPath(asked.proposal!), signal).then(r => r.text),
+  const proposalRead = useQuery({ queryKey: ['brief', 'proposal', asked.proposal], queryFn: ({ signal }) => fetchArtifactText(proposalId(asked.proposal!), signal).then(r => r.text),
     enabled: Boolean(asked.proposal), staleTime: Infinity, retry: false })
   const proposal: SummaryProposal | { why: string } | null = asked.proposal ? (proposalRead.data != null ? proposalOf(proposalRead.data, layoutKey(asked)) : proposalRead.error ? { why: `not read: ${proposalRead.error.message}` } : null) : null
   const proposed = isDrawable(proposal) ? proposal : null

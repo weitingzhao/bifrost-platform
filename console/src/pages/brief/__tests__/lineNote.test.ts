@@ -10,13 +10,11 @@ describe('a line’s latest brief note', () => {
 
   it('finds the note with its recorded author, time, line and window', async () => {
     const m = meta(1)
-    const list = vi.fn(async (_path: string) => ({ artifacts: [m] }))
+    const list = vi.fn(async (_params: Record<string, string>) => ({ artifacts: [m] }))
     const text = vi.fn(async () => response('x'.repeat(NOTE_MAX + 1), line))
     expect(await latestLineNote(line, list, text, now)).toEqual({ id: m.artifact_id.slice(7, 19), text: 'x'.repeat(NOTE_MAX), line, days: 7, by: m.created_by_actor_id, at: m.created_at })
-    const url = new URL(list.mock.calls[0][0]!, 'https://platform.test')
-    expect(url.pathname).toBe('/api/v1/agentrt/artifacts')
-    expect(Object.fromEntries(url.searchParams)).toEqual({ kind: 'brief', limit: '100', since: new Date(now - NOTE_DAYS * 86_400_000).toISOString() })
-    expect(text).toHaveBeenCalledWith(`/api/v1/agentrt/artifacts/${m.artifact_id}`)
+    expect(list.mock.calls[0][0]).toEqual({ kind: 'brief', limit: '100', since: new Date(now - NOTE_DAYS * 86_400_000).toISOString() })
+    expect(text).toHaveBeenCalledWith(m.artifact_id)
     const [byId] = await readNotes([m.artifact_id.slice(7, 19)], list, text, now)
     expect(byId).toHaveProperty('line', line)
   })
@@ -43,7 +41,7 @@ describe('a line’s latest brief note', () => {
   })
 
   it('skips another line, untagged notes and non-note bodies, and follows the list cursor', async () => {
-    const list = vi.fn(async (path: string) => path.includes('before=') ? { artifacts: [meta(4)] } : { artifacts: [meta(1), meta(2), meta(3)], next: 'cursor+time' })
+    const list = vi.fn(async (params: Record<string, string>) => params.before ? { artifacts: [meta(4)] } : { artifacts: [meta(1), meta(2), meta(3)], next: 'cursor+time' })
     const text = vi.fn(async (path: string) => {
       if (path.endsWith(meta(1).artifact_id)) return response('another line', '3-4-verify-release-ci')
       if (path.endsWith(meta(2).artifact_id)) return response('untagged')
@@ -51,8 +49,8 @@ describe('a line’s latest brief note', () => {
       return response('mine', line)
     })
     expect(await latestLineNote(line, list, text, now)).toHaveProperty('text', 'mine')
-    expect(text.mock.calls.map(([path]) => path)).toEqual([1, 2, 3, 4].map(id => `/api/v1/agentrt/artifacts/${meta(id).artifact_id}`))
-    expect(new URL(list.mock.calls[1][0], 'https://platform.test').searchParams.get('before')).toBe('cursor+time')
+    expect(text.mock.calls.map(([path]) => path)).toEqual([1, 2, 3, 4].map(id => meta(id).artifact_id))
+    expect(list.mock.calls[1][0].before).toBe('cursor+time')
   })
 
   it('says none written when there is no note in the window', async () => {
@@ -65,7 +63,7 @@ describe('a line’s latest brief note', () => {
   })
 
   it('reports the cap after 20 reads across pages without reading a 21st body', async () => {
-    const list = vi.fn(async (path: string) => path.includes('before=') ? { artifacts: Array.from({ length: 11 }, (_, i) => meta(i + 11)) } : { artifacts: Array.from({ length: 10 }, (_, i) => meta(i + 1)), next: 'older' })
+    const list = vi.fn(async (params: Record<string, string>) => params.before ? { artifacts: Array.from({ length: 11 }, (_, i) => meta(i + 11)) } : { artifacts: Array.from({ length: 10 }, (_, i) => meta(i + 1)), next: 'older' })
     const text = vi.fn(async () => response('someone else', 'another-line'))
     expect(await latestLineNote(line, list, text, now)).toEqual({ missing: 'latest line note not found: cap of 20 body reads reached' })
     expect(text).toHaveBeenCalledTimes(20)
@@ -83,8 +81,8 @@ describe('a line’s latest brief note', () => {
   it('reports a list failure as not read, including a later page', async () => {
     const text = vi.fn(async () => response('other'))
     for (const later of [false, true]) {
-      const list = async (path: string) => {
-        if (later && !path.includes('before=')) return { artifacts: [meta(1)], next: 'older' }
+      const list = async (params: Record<string, string>) => {
+        if (later && !params.before) return { artifacts: [meta(1)], next: 'older' }
         throw new Error('HTTP 503')
       }
       expect(await latestLineNote(line, list, text, now)).toEqual({ missing: 'notes not read: HTTP 503' })
