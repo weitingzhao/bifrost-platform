@@ -39,4 +39,4 @@ html:has(.tb) { scrollbar-gutter: stable; }
 @media (max-width: 600px) { .tb:has(.tb-account [aria-label="Sign in"]) .tb-account { display: flex; min-width: 0; } .tb:has(.tb-account [aria-label="Sign in"]) .tr-top, .tb:has(.tb-account [aria-label="Sign in"]) .tb-under-account { display: none; } }
 @media (max-width: 420px) { .tb-account { min-width: 0; } .tb-account .badge-ui { display: none; } }
 /* On a phone the house alone leads home from a widget, and its name has the room Trust leaves, whether Trust is read yet or not. */
-@media (max-width: 600px) { .tb:has(h1:not(.sr-only)) .tb-home { gap: 0; font-size: 0; } .tb:has(h1:not(.sr-only)) .tb-left { max-width: calc(100vw - 286px); } .tb:has(h1:not(.sr-only)) .tb-where { min-width: 0; } }
+@media (max-width: 600px) { .tb:has(h1:not(.sr-only)) .tb-home { gap: 0; font-size: 0; } .tb:has(h1:not(.sr-only)) .tb-left { max-width: calc(100vw - 306px); } .tb:has(h1:not(.sr-only)) .tb-where { min-width: 0; } }
