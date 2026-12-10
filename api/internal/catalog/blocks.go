@@ -83,11 +83,12 @@ type UIClass struct {
 	Heard []string `json:"heard,omitempty"`
 }
 
-// UIDomain is a domain the pages list: the seats that work on it and the
-// preset that is its summary page.
+// UIDomain is a domain the pages list: the words that name it, the seats that
+// work on it and the preset that is its summary page.
 type UIDomain struct {
 	ID     string   `json:"id"`
 	Name   string   `json:"name"`
+	Heard  []string `json:"heard,omitempty"`
 	Seats  []string `json:"seats,omitempty"`
 	Preset string   `json:"preset,omitempty"`
 }
@@ -125,7 +126,9 @@ type UIBlocks struct {
 	Domains  []UIDomain          `json:"domains,omitempty"`
 	Products []UIProduct         `json:"products"`
 	Presets  []UIPreset          `json:"presets,omitempty"`
-	Blocks   []UIBlock           `json:"blocks"`
+	// Whole are the seats whose page is the lobby whole, not one domain's.
+	Whole  []string  `json:"whole,omitempty"`
+	Blocks []UIBlock `json:"blocks"`
 }
 
 // keepUIBlocks keeps the registry when repo holds the index's class ui-block.
@@ -191,6 +194,34 @@ func (rt UIBlocksRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	writeJSON(w, http.StatusOK, k.narrow(q.Get("id"), q.Get("product"), q.Get("ask")))
+}
+
+// PageOf is the address of a seat's own page: the lobby at the domain its
+// seat works on, else the inviter's; the whole lobby for a seat registered so;
+// the seat's Board when no domain names it, found then being false.
+func (k UIBlocks) PageOf(seat string, inviters ...string) (page string, found bool) {
+	for _, one := range append([]string{seat}, inviters...) {
+		for _, w := range k.Whole {
+			if w == one {
+				return "#brief", true
+			}
+		}
+		for _, d := range k.Domains {
+			for _, s := range d.Seats {
+				stem, wild := strings.CutSuffix(s, "*")
+				if one == "" || (s != one && (!wild || !strings.HasPrefix(one, stem))) {
+					continue
+				}
+				for _, p := range k.Presets {
+					if p.ID == d.Preset && d.Preset != "" {
+						return strings.TrimSuffix(strings.Split(p.URL, "<")[0], "&line="), true
+					}
+				}
+				return "#brief?at=" + d.ID, true
+			}
+		}
+	}
+	return "#brief?preset=plan&line=" + seat, false
 }
 
 func (k UIBlocks) narrow(id, product, ask string) UIBlocks {

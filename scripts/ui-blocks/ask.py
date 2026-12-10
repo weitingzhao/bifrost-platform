@@ -2,11 +2,13 @@
 """A question and the seat it is asked of, as the lobby's address: whose (a domain) and what (a class).
 
 What comes from the words: classes[].heard and domains[].heard in console/ui-blocks.json. Whose is the domain the words
-name, else the seat's own (domains[].seats), a temporary seat's its inviter's; a seat no domain holds opens all of them.
-Nothing here names a domain, a class or a seat.
+name, else the seat's own (domains[].seats), a temporary seat's its inviter's; a seat whose page is the whole lobby
+(whole[]), or none given, opens all of them, and one no domain holds opens its Board. The platform says a seat's page the
+same way on its card (api/internal/catalog blocks.go PageOf). Nothing here names a domain, a class or a seat.
 
     ask.py --seat 3-4-verify-release-ci 'Compute 怎么样'     ->  #brief?preset=compute&line=6-compute&lead=health
     ask.py --orphans                                        ->  seats of the roster (stdin, one a line) with no domain
+    ask.py --unclassed                                      ->  blocks of no class, and why
 """
 import argparse
 import json
@@ -75,7 +77,14 @@ def ask(reg, text, seat='', invited_by=''):
     """(address, domain, class) the words open, class None when no class hears them."""
     cls = (classes_in(reg, text) or [None])[0]
     dom = domain_in(reg, text) or domain_of(reg, seat) or domain_of(reg, invited_by)
+    if not dom and seat and not {seat, invited_by} & set(reg.get('whole', ())):
+        return '#brief?preset=plan&line=' + seat, None, cls
     return address(reg, dom, cls), dom['id'] if dom else None, cls
+
+
+def unclassed(reg):
+    """Each block no class holds, and why; one that says no reason is owed one."""
+    return [f"{b['id']}: {b.get('no_widget') or b.get('no_summary') or 'no reason said'}" for b in reg['blocks'] if not b.get('class')]
 
 
 def main():
@@ -83,11 +92,14 @@ def main():
     p.add_argument('--seat', default='')
     p.add_argument('--invited-by', default='')
     p.add_argument('--orphans', action='store_true')
+    p.add_argument('--unclassed', action='store_true')
     p.add_argument('text', nargs='?', default='')
     a = p.parse_args()
     reg = registry()
     if a.orphans:
-        print('\n'.join(s for s in (x.strip() for x in sys.stdin) if s and not domain_of(reg, s)))
+        print('\n'.join(s for s in (x.strip() for x in sys.stdin) if s and s not in reg.get('whole', ()) and not domain_of(reg, s)))
+    elif a.unclassed:
+        print('\n'.join(unclassed(reg)))
     else:
         print(ask(reg, a.text, a.seat, a.invited_by)[0])
 

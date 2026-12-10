@@ -45,8 +45,12 @@ type SeatCard struct {
 	NotMine map[string]NotMine `json:"not_mine"`
 	// Card is the seat's identity card beside the roster (cards/<seat>.yaml)
 	// as written, when there is one.
-	Card any    `json:"card,omitempty"`
-	Note string `json:"note,omitempty"`
+	Card any `json:"card,omitempty"`
+	// Page is the seat's own page on Ops (the lobby at its domain, else its
+	// Board); NoPage says no domain of the lobby names the seat yet.
+	Page   string `json:"page,omitempty"`
+	NoPage bool   `json:"no_page,omitempty"`
+	Note   string `json:"note,omitempty"`
 }
 
 // NotMine is another domain as a seat's card shows it.
@@ -118,6 +122,10 @@ func (s *Scanner) SeatCardOf(id, thread string) (SeatCard, bool) {
 		Roster: ReadFrom{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, At: doc.At}}
 	if card, ok := doc.Cards[seat.Seat+".yaml"]; ok {
 		c.Card = card
+	}
+	if k, ok := s.UIBlocks(); ok && len(k.Domains) > 0 {
+		page, found := k.PageOf(seat.Seat, seat.WorksFor, seat.InvitedBy)
+		c.Page, c.NoPage = page, !found
 	}
 	mine := map[string]bool{}
 	var ids []string

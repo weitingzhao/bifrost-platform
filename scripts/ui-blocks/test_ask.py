@@ -20,6 +20,9 @@ SAID = {  # owner_said id: the classes it asks for, in the order it asks
     'd8405f92': 'build', '7cfacc84': 'build', '5f08e18b': 'build', '31cfac34': 'build', 'f7553721': 'build',
     'f005e9ce': 'build', 'a9c1f2fc': 'build', '36a4d2de': 'health', '53dcf4cc': 'now health', '19367bfb': 'now',
     '8ef62fad': 'build', '43908df6': '', 'c0cd4f23': '', '90c2f72a': '',
+    # Not asked of a page: how to do a thing, what the reader would do, a request.
+    '11a4270a': '', '6af715ff': '', '7b2176c1': '', 'ceb09bc6': '', '7096061d': '', 'c3e74484': '', 'e16ec8b5': '',
+    'bfa92251': '', '9b1d6b08': '', 'e586520c': '', '9275e218': '',
 }
 
 
@@ -54,6 +57,11 @@ class Five(unittest.TestCase):
     def test_a_temporary_seat_is_its_inviters_and_one_with_no_domain_opens_all(self):
         self.assertEqual(ask.ask(REG, '做到哪了', 'temp-x', '6-compute')[1], 'compute')
         self.assertEqual(ask.ask(REG, '状态怎么样', 'company-coordinator'), ('#brief?lead=health', None, 'health'))
+        self.assertEqual(ask.ask(REG, '状态怎么样', 'no-such-seat')[0], '#brief?preset=plan&line=no-such-seat')
+
+    def test_a_block_of_no_class_says_why(self):
+        self.assertTrue(ask.unclassed(REG))
+        self.assertEqual([x for x in ask.unclassed(REG) if x.endswith('no reason said')], [])
 
     def test_no_class_heard_is_all_of_them(self):
         self.assertEqual(ask.ask(REG, '看看 Map', ''), ('#brief?preset=map&line=0-2-catalog', 'map', None))
