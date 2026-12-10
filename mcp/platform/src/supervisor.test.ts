@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LIST_CHANGED, Notices, Relay, buildServer, serverArgs, serverBundle, startCommit, wantedCommit, type Git } from './supervisor.js'
+import { LIST_CHANGED, MCP_CODE, Notices, Relay, buildServer, serverArgs, serverBundle, startCommit, wantedCommit, type Git } from './supervisor.js'
 
 const A = 'a'.repeat(40)
 const B = 'b'.repeat(40)
@@ -24,6 +24,17 @@ test('the supervisor moves to main only when main changed the MCP code', () => {
   assert.equal(wantedCommit(git(''), A), A)
   assert.equal(wantedCommit(git(''), undefined), B)
   assert.equal(wantedCommit(git(''), B), B)
+})
+
+// Origin: 2026-12-09 (m_01M9F7CXKW), a fix of what get_brief draws landed under
+// console/ and no session ran it: the supervisor looked at mcp/platform alone.
+test('a change of the Console code get_brief loads moves the supervisor too', () => {
+  let asked: string[] = []
+  const git: Git = (args) => (args[0] === 'rev-parse' ? B : ((asked = args), ''))
+  wantedCommit(git, A)
+  assert.deepEqual(asked.slice(asked.indexOf('--') + 1), MCP_CODE)
+  const tool = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'briefTool.ts'), 'utf8')
+  assert.match(tool, /console\/src\/pages\/brief/, 'where get_brief loads its modules from')
 })
 
 // The relay replays the client's initialize to a new server, swallows that
