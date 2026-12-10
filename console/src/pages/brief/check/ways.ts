@@ -1,4 +1,5 @@
 import { UI_BLOCKS } from '../blockRegistry'
+import { ctDate } from '../ctDate'
 import OUTSIDE from '../widgetsOutsideRegistry.json'
 import { type Pair, type Way, num, word } from './way'
 
@@ -273,9 +274,11 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'law-issues': way([`${A}owner-issues?brief=1`],
     ['with no destination', first('open with no'), ([i]) => count(i.issues, (x: Body) => x.stage === 'open' && !x.to)],
     ['open', /(\d+) open[.;·]/, ([i]) => count(i.issues, (x: Body) => x.stage === 'open')]),
+  'services-gaps': { ...way([readings('capability_misses')], ['searches that found nothing', /^([\d,]+) search/, ([m]) => total(m, 'capability_misses')]), none: ([m]) => m.readings.filter((r: Body) => r.name === 'capability_misses').every((r: Body) => r.value == null) },
+  'north-star': { ...way([`${A}ledger/north-star`], ['rungs reached', first('of'), ([n]) => count(n.rungs, (r: Body) => r.state.status === 'ok')]), none: ([n]) => n.rungs.every((r: Body) => r.state.status === 'unknown') },
   // The map's own last point of a day that has ended, where the widget has the readout's.
   'law-cost': share(['/api/v1/catalog/status?parts=daily'], 'clauses landed', ([m], now) => {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(now), l = m.daily.filter((d: Body) => d.date < today && d.landing).at(-1).landing
+    const today = ctDate(now), l = m.daily.filter((d: Body) => d.date < today && d.landing).at(-1).landing
     return [l.landed, l.total_clauses - l.exempt]
   }),
   // Each reply about progress left a hint of one kind or the other.

@@ -13,6 +13,9 @@ export type Way = {
   /** The bodies of those reads, in order; what the widget says ("13 firing. 0 critical, 9 warning …"); the clock. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a body is read here by what it holds, with no type of the page's
   pairs: (bodies: readonly any[], line: string, now: number) => Pair[]
+  /** For a widget that may have no number yet: whether its source has none either. Throws when the source was not read. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as pairs
+  none?: (bodies: readonly any[]) => boolean
 }
 
 /** The number in a line where the pattern's first group is: "34,492 refused" → 34492. */

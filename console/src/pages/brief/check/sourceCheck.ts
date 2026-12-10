@@ -44,7 +44,11 @@ export async function checkOnce(get: PlatformGet, now: number, ways: Readonly<Re
   const { all } = await readScope(scopeOf('#brief?lead=all')!, once, now)
   return Promise.all(widgetsIn(all).filter(w => !only || only.has(w.id)).map(async (w): Promise<CheckRow> => {
     const way = ways[w.id], id = { id: w.id, ...(w.share && w.share.of > 0 && w.share.good >= 0 ? { good: w.share.good, of: w.share.of } : {}) }
-    if (w.value === '–') return { id: w.id, agrees: null, say: 'not read' }
+    if (w.value === '–' || w.value === 'not measured') {
+      if (!way?.none) return { id: w.id, agrees: null, say: 'not read' }
+      try { const none = way.none(await Promise.all(way.reads.map(once))); return { id: w.id, agrees: none, say: none ? 'no number yet, here nor at its source' : 'no number here, and its source has one' } }
+      catch (e) { return { id: w.id, agrees: null, say: clip(`its source could not be read: ${e instanceof Error ? e.message : String(e)}`) } }
+    }
     if (!way) return { ...id, agrees: null, say: 'no second way to its number yet' }
     try { const c = compare(spoil(w), way, await Promise.all(way.reads.map(once)), now); return { ...id, agrees: c.agrees, say: clip(c.say) } }
     catch (e) { return { ...id, agrees: null, say: clip(`its source could not be read: ${e instanceof Error ? e.message : String(e)}`) } }

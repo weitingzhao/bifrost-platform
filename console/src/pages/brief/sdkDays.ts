@@ -5,6 +5,7 @@
  * before counts_from (sdk-checks.json) were counted another way and are not compared. The map's checks keep no days.
  */
 
+import { ctDate } from './ctDate'
 import BOOK from '../../../sdk-checks.json'
 import { blockSource } from './blockSource'
 import type { BriefSources, Evaluation, Reading } from './briefCells'
@@ -29,7 +30,6 @@ export const SDK_DAYS_SOURCE = blockSource<Reading[]>({
   page: { staleTime: 300_000, retry: false },
 })
 
-const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })
 const SAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const COUNTS_FROM: string = BOOK.counts_from
 
@@ -40,7 +40,7 @@ export function wasOf(src: BriefSources, reads: readonly CheckRead[], from = COU
   if (!days.ok || !summed.length || summed.some(r => r.check.from === 'map')) return null
   const byDay = new Map<string, Reading[]>()
   for (const r of days.data) if (r.window?.from && r.value != null) byDay.set(r.window.from, [...(byDay.get(r.window.from) ?? []), r])
-  const kept = [...byDay].filter(([d]) => DAY.format(new Date(d)) >= from).sort((a, b) => a[0].localeCompare(b[0]))
+  const kept = [...byDay].filter(([d]) => ctDate(d) >= from).sort((a, b) => a[0].localeCompare(b[0]))
   // The last day is the number the card already shows.
   for (const [day, rows] of kept.slice(0, -1)) {
     const then = summed.map(r => readCheck(r.check, rows.filter(x => x.name === r.check.reading)))

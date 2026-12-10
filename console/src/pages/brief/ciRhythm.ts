@@ -1,4 +1,5 @@
 import { defineBlocks } from './blockRegistry'
+import { ctDate } from './ctDate'
 import { type Block, type Cell, type Evaluation, type Read, type Reading, muted, plainReason, rowsOf } from './briefCells'
 import { blockSource } from './blockSource'
 import type { BriefSpec } from './briefSpec'
@@ -51,7 +52,6 @@ export function ciLineageOf(body: unknown): LineageResponse {
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 const ms = (at: string | undefined) => (at ? Date.parse(at) : NaN)
-const CT_KEY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' })
 
 /** A span as people say it: 45m, 3h 10m, 2d 4h. */
 export function spanText(d: number): string {
@@ -74,7 +74,7 @@ export const lineageNow = (data: LineageResponse, now: number) => (Number.isFini
 
 /** The start of the CT day holding t: the end of a window of whole days, as the page head counts them. */
 export function ctDayStart(t: number): number {
-  const key = CT_KEY.format(new Date(t))
+  const key = ctDate(t)
   const hour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' })
   return [5, 6].map(h => Date.parse(`${key}T0${h}:00:00Z`)).find(x => Number(hour.format(new Date(x))) === 0) ?? t
 }
@@ -194,11 +194,11 @@ export function ciRhythmModel(data: LineageResponse, days: number, now: number, 
     before: beforeMeasured ? countsOf(graphs, prev, { stg: all('stg')?.prev ?? null, prod: all('prod')?.prev ?? null }) : null,
   }
   const readOn = (name: string, day: string) => (w === BY_DAY_OF && releases.byDay?.ok
-    ? rowsOf(releases.byDay.data, name).find(r => r.window && CT_KEY.format(new Date(ms(r.window.from))) === day) : undefined)
+    ? rowsOf(releases.byDay.data, name).find(r => r.window && ctDate(ms(r.window.from)) === day) : undefined)
   const byDay: RhythmDay[] = []
   for (let t = cur.from; t < to + 6 * HOUR; t += 6 * HOUR) {
     const at = Math.min(t, to - 1)
-    const day = CT_KEY.format(new Date(at))
+    const day = ctDate(at)
     if (byDay.some(d => d.day === day)) continue
     byDay.push({ day, label: CT_DAY.format(new Date(at)), stg: readOn(DEPLOYS.stg, day)?.value ?? null, prod: readOn(DEPLOYS.prod, day)?.value ?? null })
   }

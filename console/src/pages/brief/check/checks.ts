@@ -1,3 +1,4 @@
+import { ctDate } from '../ctDate'
 import type { ReadDef } from '../briefReadList'
 
 /*
@@ -30,10 +31,9 @@ export function agreementsOf(r: CheckReport | undefined, now: number): ReadonlyM
   return new Map(r.widgets.flatMap(w => (typeof w.agrees === 'boolean' ? [[w.id, { yes: w.agrees, at, say: w.say ?? '' }] as const] : [])))
 }
 
-const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })
 /** The share each widget showed on the last day before today that has a report. */
 export function earlierOf(r: CheckReport | undefined, now: number): ReadonlyMap<string, Earlier> {
-  const today = DAY.format(now), day = [...(r?.days ?? [])].filter(d => d.date < today).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const today = ctDate(now), day = [...(r?.days ?? [])].filter(d => d.date < today).sort((a, b) => b.date.localeCompare(a.date))[0]
   return new Map(Object.entries(day?.shares ?? {}).map(([id, [good, of]]) => [id, { good, of, since: day!.date.slice(5) }]))
 }
 export type Earlier = { good: number; of: number; since: string }

@@ -1,3 +1,4 @@
+import { ctDate } from '../ctDate'
 import { describe, expect, it, vi } from 'vitest'
 import '../widgetModules'
 import { UI_BLOCKS } from '../blockRegistry'
@@ -33,7 +34,7 @@ describe('one widget against its source', () => {
 
 describe('the saved readings', async () => {
   const rows = await checkOnce(get, NOW)
-  const yes = rows.filter(r => r.agrees === true)
+  const yes = rows.filter(r => r.agrees === true && !/^no number yet/.test(r.say))
   it('are checked, each widget once', () => {
     expect(new Set(rows.map(r => r.id)).size).toBe(rows.length)
     expect(yes.length).toBeGreaterThan(10)
@@ -56,6 +57,12 @@ describe('the saved readings', async () => {
 // PROD 2026-12-10 10:40: three widgets that stand on the Lobby had no second way to their number.
 describe('a widget on the page', () => {
   it('has a second way to its number', async () => expect((await checkOnce(get, NOW)).filter(r => /no second way/.test(r.say)).map(r => r.id)).toEqual([]))
+  it('with no number yet agrees while its source has none, and not once it has', () => {
+    const { none } = WAYS['services-gaps']!, body = (value: number | null) => [{ readings: [{ name: 'capability_misses', value, labels: {} }] }]
+    expect([none!(body(null)), none!(body(4))]).toEqual([true, false])
+    expect(() => none!([{}])).toThrow()
+  })
+  it('the day is the same in a Node that knows English alone', () => { expect(ctDate('2026-12-10T05:30:00Z')).toBe('2026-12-09') })
   it('the clauses landed are those of the last day that has ended', () => {
     const at = Date.parse('2026-12-10T16:40:00Z'), point = (date: string, landed: number) => ({ date, landing: { total_clauses: 139, exempt: 12, landed } })
     const body = { daily: [point('2026-12-08', 106), point('2026-12-09', 107), point('2026-12-10', 110)] }
