@@ -4603,7 +4603,7 @@
       "answers": "Items on PROD that nobody asked the audit to check and no reading measures",
       "ask": [
         "没人请验的",
-        "没核的"
+        "还没核的"
       ],
       "ask_source": "audit-page-spec v1 (12-audit, 12-06); task m_01M96BGKTA (10-cockpit/I35)",
       "url": "#brief?preset=verify&line=<line>",

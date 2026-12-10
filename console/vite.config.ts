@@ -1,7 +1,7 @@
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { createServer, defineConfig, type Plugin } from 'vite'
 import { prodRead } from './devProdRead'
 
 const uiRoot = path.resolve(__dirname, '../../bifrost-ui')
@@ -12,8 +12,18 @@ const apiTarget = (process.env.PLATFORM_API_TARGET || 'http://127.0.0.1:8780').t
 // PROD read mode (devProdRead.ts): /api, /engine and /health go to PROD, reads only.
 const prod = prodRead(process.env, undefined, { units: path.resolve(__dirname, '../bifrost.units.yaml'), ui: uiRoot })
 
+/** /widgets.json: the widgets plugged in as an agent is told of them (src/pages/brief/told.ts). */
+const widgetsList = (): Plugin => ({
+  name: 'widgets-list',
+  configureServer: server => { server.middlewares.use('/widgets.json', (_, res) => void server.ssrLoadModule('/src/pages/brief/told.ts').then(m => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(m.default)) })) },
+  async generateBundle() {
+    const server = await createServer({ configFile: false, root: __dirname, logLevel: 'error', server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true }, resolve: { alias: [{ find: '@', replacement: path.resolve(__dirname, './src') }] } })
+    try { this.emitFile({ type: 'asset', fileName: 'widgets.json', source: JSON.stringify((await server.ssrLoadModule('/src/pages/brief/told.ts')).default) }) } finally { await server.close() }
+  },
+})
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), ...(prod ? [prod.plugin] : [])],
+  plugins: [react(), tailwindcss(), widgetsList(), ...(prod ? [prod.plugin] : [])],
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(__dirname, './src') },

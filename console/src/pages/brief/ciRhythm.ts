@@ -17,7 +17,7 @@ import { CT_DAY } from './briefKit'
 
 export const CI_REPORT_BLOCKS = defineBlocks('ci-rhythm', 'ci-merges', 'ci-branches')
 export type CiReportBlockId = (typeof CI_REPORT_BLOCKS)[number]
-export const CI_REPORT_READINGS: Record<CiReportBlockId, string[]> = { 'ci-rhythm': ['stg_deploys', 'prod_deploys'], 'ci-merges': [], 'ci-branches': [] }
+export const CI_REPORT_READINGS: Record<CiReportBlockId, string[]> = { 'ci-rhythm': ['stg_deploys', 'prod_deploys', 'main_to_prod_p50_seconds'], 'ci-merges': [], 'ci-branches': [] }
 
 /** The engine's lineage read takes days up to 30 (days INT(30)). */
 export const LINEAGE_MAX_DAYS = 30

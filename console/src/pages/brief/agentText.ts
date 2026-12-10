@@ -6,7 +6,7 @@ import { parseBriefHash } from './briefSpec'
 import { CHECKS_READ, type CheckReport, agreementsOf, earlierOf } from './check/checks'
 import { type PlatformGet, readBriefSources, readFromPlatform } from './briefText'
 import type { CardSummary } from './cards/cardTypes'
-import { PLUGS } from '../../sdk/host'
+import { PLUGS, PLUG_BY_ID } from '../../sdk/host'
 import { type Scope, scopeOf } from '../../sdk/scope'
 import { everyView, scopeText } from '../../sdk/scopeBoard'
 import { type Widgets, pageOf, widgetsOf } from '../../sdk/scopeWidgets'
@@ -34,6 +34,7 @@ const dataOf = <T,>(r: Read<T>): T | undefined => (r.ok ? r.data : undefined)
 export async function scopeTextFromPlatform(address: string, get: PlatformGet, files: readonly string[], now = Date.now()): Promise<string | null> {
   const scope = scopeOf(address)
   if (!scope) return null
+  if (scope.only && !scope.only.some(id => PLUG_BY_ID.has(id))) return `No widget is called ${scope.only.join(' or ')}.`
   await plug(files)
   // Not one of the page's numbers, so its hour does not make the page an hour old.
   const { all, data, at } = await readScope(scope, get, now, dataOf(await readFromPlatform(CHECKS_READ, get)))
@@ -49,7 +50,10 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
   const times = new Map<string, number>()
   const once: PlatformGet = path => { const was = asked.get(path); if (was) return was; const r = get(path).then(b => { const t = Math.min(now, ownTime(b) ?? now); times.set(path, t); at = Math.min(at, t); return b }); asked.set(path, r); return r }
   // One class: its own widgets, of every domain, as its number is set beside the whole's. All of them: the domain's.
-  const wanted = new Set(WIDGET_BLOCKS.filter(b => scope.every || b.class === scope.kind).flatMap(b => blocksOf(b.id)))
+  // Widgets named: they alone, so that one is read as fast as it answers.
+  const named = scope.only ? WIDGET_BLOCKS.filter(b => scope.only!.includes(b.id)) : []
+  const held = named.length ? named : WIDGET_BLOCKS.filter(b => scope.every || b.class === scope.kind)
+  const wanted = new Set(held.flatMap(b => blocksOf(b.id)))
   const reads = cardReads().filter(r => !scope.every || scope.dom == null || r.dom == null || r.dom === scope.dom).flatMap(r => { const ids = r.ids.filter(id => wanted.has(id)); return ids.length ? [cardRead(r.dom, ids, null)] : [] })
   const cards = new Map<string, CardSummary>(), dark = new Map<string, string>()
   const readCards = async (r: (typeof reads)[number]) => {
@@ -61,7 +65,7 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
     } catch (e) { why = e instanceof Error ? e.message : String(e) }
     for (const id of r.ids) if (!cards.has(id)) dark.set(id, why)
   }
-  const has = (...kinds: string[]) => scope.every || kinds.includes(scope.kind)
+  const has = (...kinds: string[]) => held.some(b => kinds.includes(b.class!))
   const [lines, debt, map, verdicts, nodes] = await Promise.all([
     readFromPlatform(LINES_READ, once), readFromPlatform(DEBT_READ, once), readFromPlatform(MAP_READ, once), readFromPlatform(VERDICTS_READ, once), readFromPlatform(NODES_READ, once),
     ...reads.map(readCards),
@@ -75,6 +79,6 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
   }))
   const m = dataOf(map)
   const data: ScopeData = { now, ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now) } : {}), readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
-  const plugs = PLUGS.filter(b => wanted.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
+  const own = new Set(held.map(b => b.id)), plugs = PLUGS.filter(b => own.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
   return { all: widgetsOf(data, plugs), data, at }
 }

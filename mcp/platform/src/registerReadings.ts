@@ -95,7 +95,7 @@ export function registerReadingsTools(reg: Reg): void {
       preset: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('A domain\'s page: ci, compute, map, station, bus, foundation, law, approvals, sdk; or plan (with line), owed, verify; lobby for every domain'),
       lead: z.enum(['now', 'health', 'build', 'debt', 'history', 'all']).optional().describe('The class a summary page opens at: now (what is stopped or waits), health (at their goals), build (delivered of planned), debt (owed), history (came true); all for the five; default all'),
       at: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('With no preset: a domain of the lobby (ci, compute, map, metrics...)'),
-      w: z.string().regex(/^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,39}$/).optional().describe('Widgets picked on a summary page, comma-separated: its numbers are then of these, the whole after them'),
+      w: z.string().regex(/^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,39}$/).optional().describe('Widgets by id, comma-separated. Alone (w=ci-issues): what that widget says now, in one call. With lead or at: that page, of these widgets alone'),
       b: z.string().regex(/^(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})(?:,(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})){0,19}$/).optional().describe('Blocks, comma-separated; with neither b nor preset, the lobby of every summary page'),
       pipeline: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One CI pipeline by short name'),
       domain: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One domain id'),

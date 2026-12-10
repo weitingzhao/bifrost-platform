@@ -87,7 +87,6 @@ def render(reg, commit, at):
         for bid in p.get('blocks', []):
             b = blocks.get(bid)
             if b is None:
-                out += [f'#### `{bid}`', '成品列了它，登记里没有这块', '']
                 continue
             seen.add(bid)
             out += entry(b) + ['']

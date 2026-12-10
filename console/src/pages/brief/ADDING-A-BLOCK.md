@@ -265,3 +265,10 @@ conclusion 一上来就要在 `CONCLUSION_FORMAT` 里。
 - 登记、文本版、生成骨架的命令、检查报错看不懂：SDK · Architecture（roster:sdk-widget-shell）。
 - 读数从哪来、引擎读法：UI 引擎线。
 - 规范本身（尺寸、颜色、场景）要改：ui-design。
+
+## What an agent gets of it
+
+Nothing to write. From the form (`ask`, `answers`, its class and domain) the engine makes the skill's catalog line, the
+questions the hook points by, and the call that reads it, `get_brief w=<id>` (src/sdk/agents, src/sdk/told.ts;
+`/widgets.json` beside the page is the list). A form they cannot be made from fails `pull.test.ts`, which also takes every
+widget out and puts it in again. As an install for another system: `node src/sdk/agents/install.mjs <system.ts> <folder>`.

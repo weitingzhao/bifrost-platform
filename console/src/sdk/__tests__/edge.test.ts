@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest'
  * icons; what it stands on is handed to it at its start (host.ts, page.ts).
  */
 const SDK = join(__dirname, '..')
-const FILES = readdirSync(SDK, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx?|css)$/.test(f) && !f.startsWith('__tests__'))
-const LENT = /^(react|react-dom|lucide-react)(\/|$)/
+const FILES = readdirSync(SDK, { recursive: true, encoding: 'utf8' }).filter(f => /\.(tsx?|mjs|css)$/.test(f) && !f.startsWith('__tests__'))
+const LENT = /^(node:.*|vite|(react|react-dom|lucide-react)(\/.*)?)$/
 /** Every file or package a file takes in: import, export from, import(), require, vite's glob, @import, url(). */
 const takesIn = (code: string): string[] => [...code.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:\bfrom|\bimport|\brequire|@import|import\.meta\.glob(?:<[^>]*>)?)\s*\(?\s*\[?\s*(['"`])([^'"`]+)\1|\burl\(\s*['"]?([^'")]+)/g)].map(m => (m[2] ?? m[3])!)
 

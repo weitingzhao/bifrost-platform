@@ -1,0 +1,6 @@
+import { toldAll } from '../../sdk/told'
+import './plugged'
+
+/* What an agent is told of this Console's widgets: /widgets.json beside the page (vite.config.ts), which the sessions'
+ * skill and hook read (agents.mjs). An address begins at its #: whose Console it is, the reader says. */
+export default toldAll(id => `get_brief w=${id}`)
