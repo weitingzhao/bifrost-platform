@@ -34,9 +34,9 @@ describe('widget breadcrumb and block scope', () => {
   it('gives a preset page\'s card links from=', () => {
     // map: a preset with no plan cards, so it builds without a line's ledger.
     const s = parseBriefHash('#brief?preset=map')
-    const card = { id: 'map-off-map', title: 'Off the map', href: '#brief?b=map-off-map' } as unknown as CardSummary
-    const out = briefCards(s, [{ id: 'map-off-map', card } as never], Date.now())
-    expect(out?.cards.find(c => c.id === 'map-off-map')?.href).toBe('#brief?b=map-off-map&from=map')
+    const card = { id: 'map-checks', title: 'Class checks', href: '#brief?b=map-checks' } as unknown as CardSummary
+    const out = briefCards(s, [{ id: 'map-checks', card } as never], Date.now())
+    expect(out?.cards.find(c => c.id === 'map-checks')?.href).toBe('#brief?b=map-checks&from=map')
   })
 })
 

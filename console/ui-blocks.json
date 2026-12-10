@@ -3896,7 +3896,7 @@
       "families": ["S", "M", "XL"],
       "name": "Division",
       "own_card": true,
-      "answers": "Is each domain cut as designed and how far is it: six tests per domain (it says what it is, one line holds each part, its size, its links, its tables, its files), whether sessions keep to their own domain, what moved before and now, the standards over all domains, and what was handed out",
+      "answers": "Is each domain cut as designed and how far is it: six tests per domain (it says what it is, one line holds each part, its size, its links, its tables, its files), whether sessions keep to their own domain, the standards over all domains, and what was handed out",
       "ask": [
         "domain 的治理划分是不是有问题",
         "domain 有没有按照计划划分出来",
@@ -3919,7 +3919,7 @@
       "summary": {
         "goal": "Every domain is split as designed",
         "main": "the tests the domains pass, of all, and the grade",
-        "say": "how many domains fail each of the six tests, which changed size, and how many of the letters on it came back",
+        "say": "how many domains fail each of the six tests and how many of the letters on it came back",
         "state": "watch with a domain failing a test or a standard short of its aim",
         "exceptions": "the three domains furthest from the plan, each with its gaps",
         "reads": [
@@ -3935,6 +3935,7 @@
     {
       "id": "map-off-map",
       "class": "debt",
+      "no_widget": "its entries are in map-inventory, so it would count them twice",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -4005,6 +4006,7 @@
     {
       "id": "map-agent-services",
       "class": "health",
+      "no_widget": "the tools no domain owns are in map-unclaimed, so it would count them twice",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -4099,6 +4101,114 @@
         "reads": [
           "/api/v1/catalog/status"
         ],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "map-scan",
+      "class": "now",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "The scan",
+      "tab": "The scan",
+      "own_card": true,
+      "answers": "Every place the map reads: which could not be read in the last scan, when it was, and how long each took",
+      "ask": ["地图多久前扫的", "扫描停了没有", "哪个仓库扫不到"],
+      "ask_source": "owner_said 2cb00c78 (12-09), the map's page in five classes",
+      "url": "#brief?b=map-scan&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": ["/api/v1/catalog/status"],
+      "summary": {
+        "goal": "Every place is read every 10 minutes",
+        "main": "places read in the last scan, of all",
+        "say": "when it was, how long it took, or what could not be read",
+        "state": "watch with a place not read or no scan in 30 minutes",
+        "exceptions": "the places not read",
+        "reads": ["/api/v1/catalog/status"],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "map-kept-up",
+      "class": "health",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Kept up",
+      "tab": "Kept up",
+      "own_card": true,
+      "answers": "How soon a commit that landed on main is on the map: the slowest of each day",
+      "ask": ["提交多久上图", "地图跟不跟得上"],
+      "ask_source": "owner_said 2cb00c78 (12-09), the map's page in five classes",
+      "url": "#brief?b=map-kept-up&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": ["/api/v1/catalog/status"],
+      "summary": {
+        "goal": "A commit is on the map within 20 minutes",
+        "main": "days kept up, of the days measured",
+        "say": "the newest day's slowest commit",
+        "state": "unmeasured until the map keeps a day of it; watch with a day over",
+        "exceptions": "the newest days over 20 minutes",
+        "reads": ["/api/v1/catalog/status"],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "map-unclaimed",
+      "class": "debt",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "Tools and routes with no domain",
+      "tab": "Unclaimed",
+      "own_card": true,
+      "answers": "The MCP tools and routes no domain's contract names, each still to be written into one",
+      "ask": ["哪些工具没有领域", "哪些路由没人认领"],
+      "ask_source": "owner_said 2cb00c78 (12-09), the map's page in five classes",
+      "url": "#brief?b=map-unclaimed&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": ["/api/v1/catalog/capabilities", "/api/v1/catalog/status"],
+      "summary": {
+        "goal": "Every MCP tool and route is named by a domain",
+        "main": "MCP tools and routes in a domain, of all",
+        "say": "how many of each are in none",
+        "state": "watch with any in none",
+        "exceptions": "the kinds and the domains with the most",
+        "reads": ["/api/v1/catalog/capabilities", "/api/v1/catalog/status"],
+        "chart": "none",
+        "size": "m"
+      }
+    },
+    {
+      "id": "map-fixes",
+      "class": "history",
+      "product": "brief",
+      "kind": "block",
+      "families": ["S", "M", "L"],
+      "name": "What the fixes did",
+      "tab": "Fixes",
+      "own_card": true,
+      "answers": "Each number of the map that was short of its aim and moved this week: what it was, what it is, whether it got there; and the domains that changed size",
+      "ask": ["改了以后有没有变好", "派出去的修改有没有用"],
+      "ask_source": "owner_said 2cb00c78 (12-09), the map's page in five classes",
+      "url": "#brief?b=map-fixes&line=0-2-catalog",
+      "owner": "foundation",
+      "line": "0-2-catalog",
+      "reads": ["/api/v1/agentrt/tasks", "/api/v1/catalog/capabilities", "/api/v1/catalog/status"],
+      "summary": {
+        "goal": "A fix moves its number to the aim",
+        "main": "fixes that reached their aim, of those that moved",
+        "say": "each that did not get there, from what to what",
+        "state": "watch with one short of its aim",
+        "exceptions": "the ones short",
+        "reads": ["/api/v1/agentrt/tasks", "/api/v1/catalog/capabilities", "/api/v1/catalog/status"],
         "chart": "none",
         "size": "m"
       }
@@ -6093,14 +6203,7 @@
         "hooks": []
       },
       "blocks": [
-        "map-conclusion",
-        "map-division",
-        "map-off-map",
-        "map-domains",
-        "map-agent-services",
-        "map-checks",
-        "map-inventory"
-      ]
+        "map-conclusion", "map-scan", "map-domains", "map-division", "map-checks", "map-inventory", "map-kept-up", "map-unclaimed", "map-fixes"]
     },
     {
       "id": "architecture",

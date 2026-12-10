@@ -7,7 +7,8 @@
  */
 import { type Block, type BriefSources, type Cell, type Read, muted } from './briefCells'
 import { type Capabilities, type CapPart, type CapShape, type CapShapeDomain, type CapStandard, type CapTest, shapeCell } from './capabilityBlocks'
-import { type CardGauge, type CardSummary, gaugeMain } from './cards/cardTypes'
+import { type CardGauge, gaugeMain } from './cards/cardTypes'
+import type { FaceRow, MapCard, MapFace } from './mapFace'
 import { type ProgressDay, wasOf } from './mapProgress'
 import { CT_DAY } from './briefKit'
 import { UI_BLOCKS } from './blockRegistry'
@@ -39,8 +40,8 @@ const day = (iso: string) => CT_DAY.format(new Date(iso))
 const isRead = (x: CapStandard): x is Measured => x.measured && x.value != null
 /** Where it stood when the days shown began: what its first change in them moved from, so a small later change does
  *  not hide the big one before it. Undefined: it has not moved in them. */
-const movedFrom = <T extends { at: string }>(steps: T[] | null | undefined, now: number): T | undefined =>
-  steps?.find(s => now - Date.parse(s.at) <= MOVED_DAYS * 86_400_000)
+export const movedFrom = <T extends { at: string }>(steps: T[] | null | undefined, now: number, days = MOVED_DAYS): T | undefined =>
+  steps?.find(s => now - Date.parse(s.at) <= days * 86_400_000)
 /** The standard's number against what it was counted over: "25 of 46"; what they are goes beneath. A percentage stands
  *  alone. */
 const nowText = (x: Measured) => (x.target === 0 && x.of != null ? `${x.value} of ${x.of}` : String(x.value))
@@ -61,16 +62,13 @@ function handedCell(x: CapStandard, tasks: Read<TaskList> | undefined): Cell {
 const pkgs = (n: number, percent?: number) => `${n} pkg${n === 1 ? '' : 's'}${percent != null ? ` (${percent}%)` : ''}`
 const percent = (share?: number) => (share == null ? undefined : Math.round(share * 100))
 
-export type Division = { standards: CapStandard[]; short: Measured[]; met: Measured[]; unmeasured: CapStandard[]; moved: CapStandard[]; domains: CapShapeDomain[]; resized: CapShapeDomain[]; /** Whether the map keeps earlier values at all. */ keeps: boolean }
-export function divisionOf(standards: CapStandard[], shape: Read<CapShape> | undefined, now: number): Division {
+export type Division = { standards: CapStandard[]; short: Measured[]; met: Measured[]; unmeasured: CapStandard[]; domains: CapShapeDomain[] }
+export function divisionOf(standards: CapStandard[], shape: Read<CapShape> | undefined): Division {
   const read = standards.filter(isRead)
   const domains = shape?.ok && shape.data.measured ? [...shape.data.domains].sort((a, b) => b.packages - a.packages) : []
   return {
     standards, domains,
     short: read.filter(x => x.value > x.target), met: read.filter(x => x.value <= x.target), unmeasured: standards.filter(x => !isRead(x)),
-    moved: standards.filter(x => movedFrom(x.steps, now)),
-    resized: domains.filter(x => movedFrom(x.steps, now)),
-    keeps: standards.some(x => x.steps !== undefined) || domains.some(x => x.steps !== undefined),
   }
 }
 
@@ -192,6 +190,26 @@ function testedRow(x: TestedDomain, now: number, tasks: Read<TaskList> | undefin
   ]
 }
 
+/** What changed in the last days: each standard that moved and each domain whose size did, what it was and is. */
+export function changedRows(src: BriefSources, now: number, days: number): Cell[][] {
+  const shape = src.capShape, standards = src.capabilities?.ok ? src.capabilities.data.standard ?? [] : []
+  return [
+    ...standards.filter(x => movedFrom(x.steps, now, days)).map(x => standardRow(x, now, src.divisionTasks)),
+    ...(shape?.ok && shape.data.measured ? shape.data.domains.filter(x => movedFrom(x.steps, now, days)).map(x => domainRow(x, shape, now)) : []),
+  ]
+}
+/** The six tests in words, for the widget's rows. */
+const TEST_SAYS: Record<string, string> = { about: 'Says what it is', line: 'Held by one line', size: 'The right size', links: 'Linked by contract', tables: 'On its own tables', files: 'On its own files' }
+/** A row a test, a mark a domain, the test most fail first. */
+function divisionFace(tested: TestedDomain[]): MapFace {
+  const rows = DOMAIN_TESTS.map((x): FaceRow & { fails: number } => {
+    const marks = tested.flatMap(t => { const q = t.tests.find(y => y.key === x.key); return q ? [{ name: t.id, met: q.met }] : [] })
+    const fails = marks.filter(m => m.met === false), good = marks.filter(m => m.met).length
+    return { text: TEST_SAYS[x.key] ?? x.key, aside: `${good} of ${marks.length}`, marks: [...fails, ...marks.filter(m => m.met == null), ...marks.filter(m => m.met)], title: x.rule, fails: fails.length, ...(fails.length ? { bad: true, note: fails.map(m => m.name).join(', ') } : {}) }
+  })
+  return { rows: rows.sort((a, b) => b.fails - a.fails).map(({ fails: _, ...r }) => r) }
+}
+
 export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string; scope: string }, src: BriefSources, now: number, unread: (b: Block, reason: string) => Block): Block {
   const { href, scope, ...head } = base
   const b0: Block = {
@@ -205,7 +223,7 @@ export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string
   const standards = c.data.standard
   if (!standards?.length) return unread({ ...b0, empty: 'the map serves no standards yet' }, 'the map serves no standards yet')
   const shape = src.capShape
-  const d = divisionOf(standards, shape, now)
+  const d = divisionOf(standards, shape)
   const inside = src.capParts
   const parts = inside?.ok ? inside.data : []
   const tested = testedDomains(c.data, shape)
@@ -223,10 +241,7 @@ export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string
       ]),
     ]
     : [[{ text: 'sessions that changed another domain\'s files' }, muted('not read', kept ? kept.reason : undefined), muted('–'), muted('–'), muted('–'), muted('–')]]
-  const movedSize = d.moved.length + d.resized.length
   const rows: Cell[][] = [
-    [{ text: 'What moved', head: true, sub: movedSize ? `last ${MOVED_DAYS} days` : d.keeps ? `nothing in the last ${MOVED_DAYS} days` : 'not known: the map keeps only today\'s value so far (0-2-catalog is adding the earlier ones)' }],
-    ...d.moved.map(x => standardRow(x, now, src.divisionTasks)), ...(shape?.ok ? d.resized.map(x => domainRow(x, shape, now)) : []),
     [{ text: 'Each domain against the design', head: true, sub: [`${good.length} of ${tested.length} as designed`, shapeWhy].filter(x => x).join(' · ') }],
     ...tested.flatMap(x => [testedRow(x, now, src.divisionTasks), ...parts.filter(p => p.domain === x.id).map(partRow)]),
     [{ text: 'Whether the borders are kept', head: true, sub: 'who worked outside their own domain' }],
@@ -249,15 +264,14 @@ export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string
   const say = [
     `${good.length} of ${tested.length} domains as designed`,
     ...DOMAIN_TESTS.flatMap(x => { const n = tested.filter(q => q.tests.some(y => y.key === x.key && y.met === false)).length; return n ? [`${n} ${x.word}`] : [] }),
-    ...(d.resized.length ? [`${d.resized.map(x => `${x.id} ${movedFrom(x.steps, now)!.from.packages} → ${x.packages}`).join(', ')} pkgs`] : []),
   ].join(' · ') || 'every domain as designed'
-  const card: CardSummary = {
+  const card: MapCard = {
     id: head.id, name: head.title, scope, at: new Date(now).toISOString(), every: '60 s', href, source: 'system', size: 'm', fit: true,
     main: gaugeMain(gauge), gauge,
     say, ...(kept?.ok ? { side: [`${kept.data.sessions_crossing} of ${kept.data.sessions} sessions changed another domain's files in 7 days${kept.data.commits_unread ? ', still counting' : ''}`] } : {}), chart: bar.length ? { kind: 'segments', parts: bar } : null,
     state: good.length < tested.length || d.short.length ? 'watch' : 'clear',
     exceptions: tested.filter(x => x.gaps.length).slice(0, 3).map(x => ({ key: 'waiting' as const, text: `${x.id}: ${x.met} of ${x.of}`, aside: x.gaps.join(' · '), href })),
-    ...(d.domains.length ? {} : { notMeasured: ['each domain\'s size'] }),
+    ...(d.domains.length ? {} : { notMeasured: ['each domain\'s size'] }), mapFace: divisionFace(tested),
   }
   return { ...b0, rows, notes: ['A domain outside the platform\'s Go packages (pages, other repositories) shows as 0 packages: its size is not counted here.', ...(inside?.ok ? [] : [`The applications inside payload: not read${inside && !inside.ok ? ` (${inside.reason})` : ''}.`])], card }
 }

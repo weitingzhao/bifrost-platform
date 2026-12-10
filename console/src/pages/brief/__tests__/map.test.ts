@@ -100,14 +100,14 @@ describe('map-conclusion', () => {
     expect(card.main).toMatchObject({ tone: 'you' })
     expect(card.state).toBe('watch')
     // What to mend, furthest first, as each widget's own card says it; one not read is no thing to mend.
-    expect(card.exceptions.map(e => e.text)).toEqual(['MCP tools and skills by domain', 'Class checks', 'Off the map'])
+    expect(card.exceptions.map(e => e.text)).toEqual(['Class checks'])
     // The Interface line carries its link to the line's own capabilities (CardSide, 12-08).
     expect(card.side).toEqual([{ text: 'Interface: not read', href: '#brief?b=line-capabilities&line=0-2-catalog' }])
   })
   // 12-09, the Owner: the summary opens with goal, now, gap and progress; the conclusion says that same judgement.
   it('the conclusion and the opening are one judgement, and one nobody read never counts as good', () => {
     const b = mapBlock('map-conclusion', spec, src(), 0)
-    const g = summaryGoal('map', (['map-off-map', 'map-domains', 'map-checks', 'map-division', 'map-inventory', 'map-agent-services'] as const).map(id => mapBlock(id, spec, src(), 0).card!))!
+    const g = summaryGoal('map', (['map-scan', 'map-domains', 'map-checks', 'map-division', 'map-inventory', 'map-kept-up', 'map-unclaimed', 'map-fixes'] as const).map(id => mapBlock(id, spec, src(), 0).card!))!
     expect(b.rows[0]!.map(c => c.text)).toEqual(['Widgets at their goal', `${g.pct} · ${g.frac}`, g.gapNote])
     const failed = { ok: false, reason: 'HTTP 503' } as const
     expect(mapBlock('map-conclusion', spec, src({ mapStatus: failed, mapPool: failed, mapIndex: failed }), 0).card).toMatchObject({ main: { value: 'unknown' }, state: 'unmeasured' })
@@ -141,8 +141,8 @@ describe('map-conclusion', () => {
     const unmeasured = mapBlock('map-conclusion', spec, src({ mapPool: { ok: true, data: { ...POOL, measured: false, entries: [] } } }), 0)
     expect(unmeasured.rows.find(r => r[0]!.text.startsWith('On the map in'))![1]!.text).toBe('unknown')
     const noLights = mapBlock('map-conclusion', spec, src({ mapStatus: { ok: false, reason: 'HTTP 500' } }), 0).card!
-    // The pool was read and has one to review; the five not read are wanted, and not met.
-    expect(noLights.main.value).toBe('0%')
-    expect(noLights.exceptions.map(e => e.text)).toEqual(['Off the map'])
+    // Every widget on the page is read from the status: with none of them read there is no judgement, and no 0%.
+    expect(noLights.main.value).toBe('unknown')
+    expect(noLights.exceptions).toEqual([])
   })
 })

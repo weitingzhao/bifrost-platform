@@ -40,9 +40,9 @@ const spec = (b: string, extra = '') => parseBriefHash(`#brief?b=${b}&line=${MAP
 
 describe('preset=map', () => {
   // The whole counts every line's own standards, not the map's (12-09): it is on preset=architecture, not here.
-  it('opens the conclusion, the division and five detail blocks, and reads each source once', async () => {
+  it('opens the conclusion and the widgets of its five classes, and reads each source once', async () => {
     const map = UI_PRESETS.find(p => p.id === 'map')!
-    expect(map.blocks).toEqual(['map-conclusion', 'map-division', 'map-off-map', 'map-domains', 'map-agent-services', 'map-checks', 'map-inventory'])
+    expect(map.blocks).toEqual(['map-conclusion', 'map-scan', 'map-domains', 'map-division', 'map-checks', 'map-inventory', 'map-kept-up', 'map-unclaimed', 'map-fixes'])
     expect([map.owner, map.line]).toEqual(['foundation', '0-2-catalog'])
     const asked: string[] = []
     await readBriefSources(parseBriefHash(map.url), p => { asked.push(p); return Promise.reject(new Error('HTTP 503')) })
@@ -54,7 +54,7 @@ describe('preset=map', () => {
   // folded into All clear), not the whole group's.
   it('asks as a group: the first new question of each block, in order', () => {
     const map = UI_PRESETS.find(p => p.id === 'map')!
-    expect(presetAsk(map)).toEqual(['地图怎么样', 'domain 的治理划分是不是有问题', '图外有什么', '哪个领域不健康', '哪个领域的工具多', '哪类对不上', '哪个仓库没上图'])
+    expect(presetAsk(map)).toEqual(['地图怎么样', '地图多久前扫的', '哪个领域不健康', 'domain 的治理划分是不是有问题', '哪类对不上', '哪个仓库没上图', '提交多久上图', '哪些工具没有领域', '改了以后有没有变好'])
     expect(presetAsk({ blocks: ['map-off-map'], ask: ['x'] })).toEqual(['x'])
   })
 

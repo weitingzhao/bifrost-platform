@@ -7,19 +7,23 @@
  */
 
 import type { CatalogIndexResponse, ClassCheck, DomainStatusResponse, DomainStatusRow, PoolResponse } from '@/domains/foundation/catalog/api/domainStatus'
-import { defineBlocks, UI_BLOCKS, BLOCK_NAME } from './blockRegistry'
+import { defineBlocks, UI_BLOCKS, UI_PRESETS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type ReadMiss, READ_MISS_TEXT, failKind, missCell, muted, notMeasured } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import { type CardGauge, type CardSide, type CardSummary, type ChartPart, gaugeMain, type Mark } from './cards/cardTypes'
 import { type WholeCounts, WHOLE_COLS, WHOLE_COLUMNS, interfaceLine, wholeCounts, wholeTable } from './capabilityBlocks'
 import { blockModule } from './blockModule'
 import { divisionBlock } from './mapDivision'
+import type { MapCard } from './mapFace'
+import { fixesBlock, keptUpBlock, scanBlock, unclaimedBlock } from './mapMore'
 import { type ProgressDay, type ProgressKey, wasOf } from './mapProgress'
 import { type SummaryGoal, summaryGoal } from './summaryGoal'
 
 /** The map's page (preset=map, the map line for the Owner, 12-07): its conclusion and five detail blocks. */
-export const MAP_BLOCKS = defineBlocks('map-conclusion', 'map-whole', 'map-division', 'map-off-map', 'map-domains', 'map-agent-services', 'map-checks', 'map-inventory')
+export const MAP_BLOCKS = defineBlocks('map-conclusion', 'map-whole', 'map-division', 'map-off-map', 'map-domains', 'map-agent-services', 'map-checks', 'map-inventory', 'map-scan', 'map-kept-up', 'map-unclaimed', 'map-fixes')
 export type MapBlockId = (typeof MAP_BLOCKS)[number]
+/** The widgets on the map's page: its preset's, without its conclusion. */
+const ON_PAGE = MAP_BLOCKS.filter(b => b !== 'map-conclusion' && UI_PRESETS.find(p => p.id === 'map')?.blocks?.includes(b))
 /** Not evaluation readings: every map block reads the catalog's own routes. */
 export const MAP_READINGS: Record<MapBlockId, string[]> = Object.fromEntries(MAP_BLOCKS.map(b => [b, []])) as unknown as Record<MapBlockId, string[]>
 
@@ -36,7 +40,7 @@ export const offMapRepo = (spec: Pick<BriefSpec, 'repo'>) => (spec.repo && OFF_M
 
 /** The status parts the map's blocks read, in one read: the lights, the classes compared with the running system, the
  *  MCP tools and skills by domain, and each place's coverage. */
-export const MAP_STATUS_PARTS = 'domains,checks,agent_services,inventory,progress'
+export const MAP_STATUS_PARTS = 'domains,checks,agent_services,inventory,progress,round'
 export const mapStatusPath = () => `/api/v1/catalog/status?parts=${MAP_STATUS_PARTS}`
 export const mapPoolPath = (repo = MAP_REPO) => `/api/v1/catalog/unperceived?${new URLSearchParams({ repo })}`
 export const mapIndexPath = () => '/api/v1/catalog/index'
@@ -169,7 +173,7 @@ export function mapBlock(id: MapBlockId, spec: BriefSpec, src: BriefSources, now
   // The whole third, after what is on and off the map (owner_said 2026-12-08: the summary's main part).
   rows.splice(2, 0, wholeRow(src))
   // First of all the page's own judgement, the one its opening draws (summaryGoal), so a page has one and never two.
-  const cards = MAP_BLOCKS.flatMap(b => { const c = b === 'map-conclusion' || b === 'map-whole' ? undefined : mapBlock(b, spec, src, now).card; return c ? [c] : [] })
+  const cards = ON_PAGE.flatMap(b => { const c = mapBlock(b, spec, src, now).card; return c ? [c] : [] })
   const all = summaryGoal('map', cards)
   // Not one of them read: the page has no judgement yet, not 0%.
   const goal = all && (all.met.length || all.open.some(r => r.state === 'short')) ? all : null
@@ -234,9 +238,14 @@ function unread(id: MapBlockId, b: Block, now: number, unit: string, kind: ReadM
 
 function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec, src: BriefSources, now: number): Block {
   const href = `#brief?b=${id}&line=${MAP_LINE}`
-  const card = (rest: Pick<CardSummary, 'main' | 'say' | 'exceptions'> & Partial<CardSummary>): CardSummary =>
-    ({ id, name: BLOCK_NAME.get(id) ?? id, scope: MAP_DOMAIN, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system', size: 'm', fit: true, state: rest.exceptions.length ? 'watch' : 'clear', ...rest })
+  const card = (rest: Pick<CardSummary, 'say' | 'exceptions'> & Partial<MapCard>): MapCard =>
+    ({ main: { value: '', unit: '' }, id, name: BLOCK_NAME.get(id) ?? id, scope: MAP_DOMAIN, at: new Date(now).toISOString(), every: '60 s', chart: null, href, source: 'system', size: 'm', fit: true, state: rest.exceptions.length ? 'watch' : 'clear', ...rest })
   const statusSource = `GET ${mapStatusPath()}`
+  const more = { head: { id, title: BLOCK_NAME.get(id) ?? id }, href, card, unread: (b: Block, unit: string, reason: string) => unread(id, b, now, unit, kindOf(src.mapStatus, reason), reason, href) }
+  if (id === 'map-scan') return scanBlock(more, src, now)
+  if (id === 'map-kept-up') return keptUpBlock(more, src)
+  if (id === 'map-fixes') return fixesBlock(more, src, now)
+  if (id === 'map-unclaimed') { const a = servicesOf(src); return unclaimedBlock(more, src, a?.totals.mcp_measured && src.mapStatus?.ok ? mcpOf(src.mapStatus.data.checks, a) : null) }
 
   if (id === 'map-off-map') {
     const repo = offMapRepo(spec)
@@ -300,6 +309,10 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
       exceptions: faults.slice(0, 3).map(d => { const k = LIGHTS.find(([x]) => amiss(d[x])); return { key: (d.overall === 'bad' ? 'idle' : 'waiting') as Mark, text: `${d.id}: ${d.overall}`, aside: k ? k[1] : '', ...(k ? { title: `${k[1]} — ${d[k[0]].why}` } : {}), href } }),
       ...(unknownOnes.length ? { notMeasured: unknownOnes.map(d => `${d.id}'s lights`) } : {}),
       zero: notGood.length === 0,
+      mapFace: {
+        rows: notGood.map(d => { const ks = LIGHTS.filter(([k]) => amiss(d[k])); return { text: d.id, aside: d.overall, bad: d.overall !== 'unknown', marks: LIGHTS.map(([k, label]) => ({ name: label, met: d[k].value === 'unknown' ? null : !amiss(d[k]) })), note: ks.map(([k, label]) => `${label}: ${d[k].why}`).join('; ') } }),
+        rest: { label: 'All good', names: ds.filter(d => d.overall === 'good').map(d => d.id) },
+      },
     }) }
   }
 
@@ -354,12 +367,17 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
         : [{ text: c.class }, missCell('not-measured', c.note ?? `${c.class} not measured`), muted('–'), muted('–'), muted('–'), muted('–'), muted('–')]),
       ...(cs.length ? {} : { empty: 'not measured: the status compares no class' }),
     }
+    const named = (xs: string[]) => `${xs.slice(0, 2).map(x => x.replace(/ \(.*$/, '')).join(', ')}${xs.length > 2 ? ` and ${xs.length - 2} more` : ''}`
     const what = (c: ClassCheck) => [c.not_registered.length ? `${c.not_registered.length} not registered` : '', c.not_live.length ? `${c.not_live.length} not live` : '', probs(c).length ? plural(probs(c).length, 'problem') : ''].filter(x => x).join(' · ')
     return { ...b, card: card({
       ...gauged(kept(src, 'classes_match', { good: cs.filter(c => c.measured).length - diff.length, of: cs.length, what: 'classes match' })),
-      say: diff.length ? 'Running off the map, on the map but not live, or a problem.' : 'Every class matches the running system.',
+      say: diff.length ? `${plural(diff.length, 'class does', 'classes do')} not match what runs.` : 'Every class matches the running system.',
       exceptions: diff.slice(0, 4).map(c => ({ key: 'waiting' as const, text: c.class, aside: what(c), title: [[...c.not_registered, ...c.not_live, ...probs(c)].join(', '), c.note ?? ''].filter(x => x).join(' · '), href })),
       zero: diff.length === 0,
+      mapFace: {
+        rows: [...diff.map(c => ({ text: c.class, aside: what(c), bad: true, note: named([...c.not_registered, ...c.not_live, ...probs(c)]) })), ...cs.filter(c => !c.measured).map(c => ({ text: c.class, aside: 'not measured' }))],
+        rest: { label: 'Match', names: cs.filter(c => c.measured && !differs(c)).map(c => c.class) },
+      },
     }) }
   }
 
@@ -375,6 +393,7 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
   const read = inv.filter(x => x.measured)
   const sum = (f: (x: (typeof inv)[number]) => number | undefined) => read.reduce((n, x) => n + (f(x) ?? 0), 0)
   const off = read.filter(x => (x.off_map ?? 0) > 0).sort((a, z) => (z.off_map ?? 0) - (a.off_map ?? 0))
+  const whole = read.filter(x => !x.gap && !x.off_map && !x.stale_rows)
   const b: Block = {
     id, title: BLOCK_NAME.get(id) ?? id, columns, source,
     lead: `${sum(x => x.on_map)} of ${sum(x => x.total)} on the map · ${inv.length} places · ${gaps.length} with a gap · ${stale.length} with stale rows`,
@@ -386,10 +405,14 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
     // How much is on the map, as the name says. That the sums add up is a check on the scan, not coverage: it read 100%
     // with all of Finance off the map (a Codex reader, 2026-12-09).
     ...gauged(kept(src, 'inventory', { good: sum(x => x.on_map), of: sum(x => x.total), what: 'files, tables and workloads on the map' })),
-    say: gaps.length ? `${gaps.map(x => x.repo).join(', ')}: the scan misses or double-counts files.` : `${inv.length} places, every one adds up.`,
+    say: gaps.length ? `${gaps.map(x => x.repo).join(', ')}: the scan misses or double-counts files.` : `${whole.length} of ${inv.length} places are whole.`,
     exceptions: [...gaps.map(x => ({ key: 'idle' as const, text: x.repo, aside: `gap ${x.gap}`, href })), ...stale.map(x => ({ key: 'waiting' as const, text: x.repo, aside: plural(x.stale_rows ?? 0, 'stale row'), href })), ...off.map(x => ({ key: 'waiting' as const, text: x.repo, aside: `${x.off_map} off the map${x.whole ? ', kept as one entry' : ''}`, href }))].slice(0, 3),
     ...(read.length < inv.length ? { notMeasured: inv.filter(x => !x.measured).map(x => x.repo) } : {}),
     zero: gaps.length === 0 && stale.length === 0,
+    mapFace: {
+      rows: inv.filter(x => !whole.includes(x)).sort((a, z) => (z.off_map ?? 0) - (a.off_map ?? 0)).map(x => x.measured ? { text: x.repo, share: x.total ? x.on_map / x.total : 1, aside: x.gap ? `gap ${x.gap}` : x.off_map ? `${x.off_map} off` : plural(x.stale_rows ?? 0, 'stale row'), bad: Boolean(x.gap || x.off_map), title: `${x.on_map} of ${x.total} on the map` } : { text: x.repo, aside: 'not measured' }),
+      rest: { label: 'Whole', names: whole.map(x => x.repo) },
+    },
   }) }
 }
 

@@ -4,6 +4,7 @@ import { parseBriefHash } from '../briefSpec'
 import { briefPlan } from '../briefText'
 import { MAP_LINE, mapBlock } from '../mapBlocks'
 import { overlapOf } from '../mapDivision'
+import type { MapCard } from '../mapFace'
 
 /*
  * 2026-12-09, the Owner: the map's summary should show whether the cut into domains is sound and, after a change lands,
@@ -28,9 +29,8 @@ describe('map-division', () => {
     expect([p.capabilities, p.capShape, p.capRefs, p.mapStatus]).toEqual([true, true, false, true])
   })
 
-  it('a map that keeps no earlier value says so, and counts the standards met of all', () => {
+  it('counts the tests met of all, and the domains that fail them', () => {
     const b = mapBlock('map-division', spec, src([std('S1', 0), std('S9', 1, 0, { of: 14, of_what: 'domains', why: 'status.shape verdict big: foundation' }), std('S12', null)], [dom('plan', 3), dom('foundation', 39, { verdict: 'big' })], [judged('plan', { about: 'says nothing of what it is', links: null }, ['line']), judged('foundation', { about: 'says nothing of what it is', size: 'judged big', links: null }, ['line'])]), NOW)
-    expect(b.rows[0]![0]).toMatchObject({ text: 'What moved', sub: expect.stringContaining('only today') })
     // 2026-12-09, the Owner: a card says at one look how well it stands (share, word, what it was).
     expect(b.card!.main).toMatchObject({ value: '50%', tone: 'you' })
     expect(b.card!.gauge).toEqual({ good: 5, of: 10, what: 'tests passed', was: null })
@@ -40,14 +40,21 @@ describe('map-division', () => {
     expect(texts(b)).toContainEqual(['title S12', 'not measured', '–', '0', '–', '–'])
   })
 
-  it('a change shows first, before and now, for a standard and a domain; an old one does not', () => {
-    const b = mapBlock('map-division', spec, src([
+  // owner_said 2cb00c78 (12-09): what moved is History's, and stands in What the fixes did and nowhere else.
+  it('a row a test, a mark a domain, the test most fail first', () => {
+    const face = (mapBlock('map-division', spec, src([std('S1', 0)], [], [judged('plan', { tables: 'uses other domains\' tables' }), judged('bus', { tables: 'x', links: null }, ['line'])]), NOW).card as MapCard).mapFace!
+    expect(face.rows.map(r => `${r.text}: ${r.aside}`)).toEqual(['On its own tables: 0 of 2', 'Says what it is: 2 of 2', 'Held by one line: 1 of 1', 'The right size: 2 of 2', 'Linked by contract: 1 of 2', 'On its own files: 2 of 2'])
+    expect(face.rows[0]).toMatchObject({ bad: true, note: 'bus, plan' })
+    expect(face.rows[4]!.marks).toEqual([{ name: 'bus', met: null }, { name: 'plan', met: true }])
+  })
+
+  it('what changed size stands in What the fixes did, before and now; an old change does not', () => {
+    const b = mapBlock('map-fixes', spec, src([
       std('S14', 27, 33, { steps: [{ at: '2026-11-01T00:00:00Z', from: 41, to: 39 }, { at: '2026-12-09T20:00:00Z', from: 39, to: 27 }] }),
       std('S1', 0, 0, { steps: [{ at: '2026-10-01T00:00:00Z', from: 2, to: 0 }] }),
     ], [dom('foundation', 27, { steps: [{ at: '2026-12-09T20:00:00Z', from: { packages: 39, package_share: 39, verdict: 'big' }, to: { packages: 28, package_share: 28, verdict: 'ok' } }, { at: '2026-12-10T06:00:00Z', from: { packages: 28, package_share: 28, verdict: 'ok' }, to: { packages: 27, package_share: 27, verdict: 'ok' } }] }), dom('plan', 3, { steps: null })]), NOW)
-    expect(texts(b).slice(0, 4).map(r => r.slice(0, 3))).toEqual([['What moved'], ['title S14', '27', '39'], ['foundation', '27 pkgs (27%)', '39 pkgs (39%)'], ['Each domain against the design']])
-    expect(b.rows[1]![2]).toMatchObject({ tone: 'up', sub: 'until Dec 9' })
-    expect(b.card!.say).toBe('2 of 2 domains as designed · foundation 39 → 27 pkgs')
+    expect(texts(b).map(r => r.slice(0, 3))).toEqual([['title S14', '27', '39'], ['foundation', '27 pkgs (27%)', '39 pkgs (39%)']])
+    expect(b.rows[0]![2]).toMatchObject({ tone: 'up', sub: 'until Dec 9' })
   })
 
   // 2026-12-09, the Owner: draw the domains' borders well first, and have every line keep to them.
