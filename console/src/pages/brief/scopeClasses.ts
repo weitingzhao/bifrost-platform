@@ -187,7 +187,9 @@ const debt: ClassRule = {
 const ENOUGH = 5
 /** The audit's verdicts of this week beside those of the week before. */
 function weekOnWeek(dom: string | null, d: ScopeData): Slot {
-  const rows = (read(d.verdicts)?.readings ?? []).filter(r => r.name === 'audit_conclusions' && (dom == null || domainOfSeat(r.labels?.line ?? '') === dom))
+  const all = (read(d.verdicts)?.readings ?? []).filter(r => r.name === 'audit_conclusions')
+  if (!d.verdicts?.ok || all.some(r => r.value == null)) return slot('Better or worse', null, 'the verdicts were not read')
+  const rows = all.filter(r => (dom == null || domainOfSeat(r.labels?.line ?? '') === dom))
   const week = (of: 'value' | 'prev') => { const n = (...said: string[]) => rows.filter(r => said.includes((of === 'prev' ? r.prev_labels ?? r.labels : r.labels)?.verdict ?? '')).reduce((a, r) => a + (r[of] ?? 0), 0); return { met: n('达到'), of: n('达到', '部分', '没达到') } }
   const now = week('value'), was = week('prev'), few = (n: number) => (n ? `only ${n}` : 'nothing was')
   if (was.of < ENOUGH || now.of < ENOUGH) return slot('Better or worse', null, was.of < ENOUGH ? `${few(was.of)} judged the week before` : `${few(now.of)} judged this week`)

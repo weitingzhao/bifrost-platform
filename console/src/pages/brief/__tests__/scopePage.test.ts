@@ -13,6 +13,7 @@ import { cardReads } from '../scopeReads'
 import { DOMAINS, domainOfSeat } from '../scopeDomains'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
+import verdictsWidget from '../widgets/verdicts.widget'
 import agentsWidget from '../widgets/agents.widget'
 import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
 
@@ -257,5 +258,11 @@ describe('History beside the week before', () => {
     expect(said(plan([['达到', 2, 9]]))).toMatchObject({ unmeasured: true, note: 'only 2 judged this week' })
   })
   it('says so when the week before had none', () => expect(said(plan([['达到', 9, null]]))).toMatchObject({ unmeasured: true, note: 'nothing was judged the week before' }))
+  it('says the verdicts were not read when they were not, never that none was judged', () => {
+    const none = [{ name: 'audit_conclusions', value: null, note: 'not read yet' }] as never
+    expect(said(none)).toMatchObject({ unmeasured: true, note: 'the verdicts were not read' })
+    expect(said([])).toMatchObject({ unmeasured: true, note: 'nothing was judged the week before' })
+    expect(verdictsWidget.rows({ ...data(), verdicts: { ok: true, data: { readings: none } } } as never)).toBe('not read yet')
+  })
   it("leaves another domain's out of a domain's page", () => expect(said([...plan([['达到', 5, 5]]), ...rows('3-4-verify-release-ci', [['没达到', 5, 5]])], domainOfSeat('1-plan'))).toMatchObject({ note: '5 of 5 came true, 5 of 5 the week before' }))
 })

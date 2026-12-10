@@ -9,7 +9,9 @@ const subject = (id: string, titles: ReadonlyMap<string, string>) => { const law
 export default splitWidget<Verdict>({ block: 'audit-verdicts', rows: d => {
   const not = unread(d.verdicts)
   if (not !== null) return not
-  const rows = (read(d.verdicts)?.readings ?? []).filter(r => r.name === 'audit_conclusions')
+  const rows = (read(d.verdicts)?.readings ?? []).filter(r => r.name === 'audit_conclusions'), none = rows.find(r => r.value == null)
+  // A reading with no value was not worked out; nothing judged is no row at all.
+  if (none) return none.note ?? 'the verdicts were not worked out'
   return rows.flatMap(r => {
     const said = (r.note ?? '').split(',').map(x => x.trim()).filter(Boolean)
     return Array.from<unknown, Verdict>({ length: Math.round(r.value ?? 0) }, (_, i) => { const id = said[i] ?? `${r.labels?.line ?? ''} ${i + 1}`; return { id, text: subject(id, d.titles), domain: domainOfSeat(r.labels?.line ?? ''), verdict: VERDICT[r.labels?.verdict ?? ''] ?? 'unread' } })
