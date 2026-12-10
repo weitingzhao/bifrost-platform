@@ -8,7 +8,7 @@
 import type { BandKind } from './blockRegistry'
 import { CLASS_BY_ID, type RegisteredBlock } from './blockRegistry'
 import { domainOfSeat } from './scopeDomains'
-import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Widget, SHAPES, ago, byDomain, inRed, dayOf, nameOf, plural, read } from './widgets/widget'
+import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Widget, SHAPES, ago, byDomain, inRed, dayOf, nameOf, neverChecked, plural, read } from './widgets/widget'
 
 /** So many, or so many of so many. */
 export type Count = { n: number; of?: number }
@@ -39,7 +39,7 @@ const debtsOf = (ws: readonly Widget[]) => ws.flatMap(w => (w.draw.as === 'age' 
 /** The domain that owes the most of them. */
 const mostOf = (xs: readonly Debt[]) => byDomain(xs).filter(([dom]) => dom).map(([domain, own]) => ({ domain, own })).sort((a, b) => b.own.length - a.own.length)[0]
 const roundsOf = (ws: readonly Widget[]) => ws.flatMap(w => (w.draw.as === 'round' ? w.draw.rounds : []))
-const prodOf = (ws: readonly Widget[]): OnProd => sumOf(ws, 'checks').reduce((a, w) => { const p = (w.draw as { prod: OnProd }).prod; return { met: a.met + p.met, partly: a.partly + p.partly, booked: a.booked + p.booked, unchecked: a.unchecked + p.unchecked } }, { met: 0, partly: 0, booked: 0, unchecked: 0 })
+const prodOf = (ws: readonly Widget[]): OnProd => sumOf(ws, 'checks').reduce((a, w) => { const p = (w.draw as { prod: OnProd }).prod; return { met: a.met + p.met, partly: a.partly + p.partly, booked: a.booked + p.booked, unchecked: a.unchecked + p.unchecked, unread: a.unread + p.unread } }, { met: 0, partly: 0, booked: 0, unchecked: 0, unread: 0 })
 
 
 /** The widgets to look at: those in the red, else those short of their goal. */
@@ -203,7 +203,8 @@ const history: ClassRule = {
   reads: ({ n, of }) => ({ what: `${n} of ${of} judged this week came true`, tone: graded(n, of) }),
   says: ws => {
     const p = prodOf(ws), judged = sumOf(ws, 'verdicts').length
-    return p.unchecked ? `${judged ? 'The bigger hole: ' : ''}${plural(p.unchecked, 'thing')} reached PROD and nobody ever checked ${p.unchecked === 1 ? 'it' : 'them'}.` : ws.find(w => w.tone)?.say ?? ws[0]!.say},
+    const said = neverChecked(p)
+    return p.unchecked ? (judged ? `The bigger hole: ${said.replace(/^At least/, 'at least')}` : said) : ws.find(w => w.tone)?.say ?? ws[0]!.say},
   slots: (ws, dom, d) => {
     const p = prodOf(ws), on = p.met + p.partly + p.booked + p.unchecked, miss = ws.flatMap(w => (w.draw.as === 'verdicts' ? w.draw.verdicts : [])).find(v => v.verdict === 'missed')
     const lines = (read(d.lines)?.lines ?? []).filter(l => dom == null || domainOfSeat(l.id) === dom).map(l => l.acceptance as { verify_overdue?: number; next_verify_due?: string | null } | undefined)

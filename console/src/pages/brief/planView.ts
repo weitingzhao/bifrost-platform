@@ -327,6 +327,8 @@ export type Rollup = {
   items_unknown?: number
   /** Items whose state was not read on this page yet (the lineage not built after a release): neither done nor open, and no percent_done while any is (items-v3). */
   items_unread?: number
+  /** Items read delivered while their commits were not all read: their status is not this read's. */
+  items_counts_unread?: number
   /** Unknown items that name what measures them: not started, counted as 0 done (items-v2). */
   items_not_started?: number
   /** What percent_done is counted of: done, open and not started. */

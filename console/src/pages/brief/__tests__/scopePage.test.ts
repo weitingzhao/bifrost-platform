@@ -15,6 +15,7 @@ import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, wi
 import type { CardSummary } from '../cards/cardTypes'
 import verdictsWidget from '../widgets/verdicts.widget'
 import agentsWidget from '../widgets/agents.widget'
+import onprodWidget from '../widgets/onprod.widget'
 import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
 
 /*
@@ -265,4 +266,21 @@ describe('History beside the week before', () => {
     expect(verdictsWidget.rows({ ...data(), verdicts: { ok: true, data: { readings: none } } } as never)).toBe('not read yet')
   })
   it("leaves another domain's out of a domain's page", () => expect(said([...plan([['达到', 5, 5]]), ...rows('3-4-verify-release-ci', [['没达到', 5, 5]])], domainOfSeat('1-plan'))).toMatchObject({ note: '5 of 5 came true, 5 of 5 the week before' }))
+})
+
+// PROD 2026-12-10, in the minutes after a release: the ledger had not read every item, and "never checked" went 300, 352, 379, 442.
+describe('what reached PROD, while the ledger is not read whole', () => {
+  const say = (unchecked: number, left: number) => {
+    const d = { ...data(), lines: { ok: true, data: { lines: [{ id: '11-station', acceptance: { shipped_unrequested: unchecked }, rollup: { items_unread: 0, items_counts_unread: left } }] } } } as never
+    const own = onprodWidget.rows(d) as never[]
+    const w = onprodWidget.of(own, d, null as never) as Widget
+    return [w.say, ruleOf('history').says([w])]
+  }
+  it('says the number is the least it can be, and how many are not read', () => {
+    expect(say(300, 142)).toEqual(Array(2).fill('At least 300 things reached PROD and nobody ever checked them; 142 more things not read yet.'))
+    expect(say(0, 5)[0]).toBe('5 things not read yet.')
+  })
+  it('says the number alone once everything is read', () => {
+    expect(say(442, 0)).toEqual(Array(2).fill('442 things reached PROD and nobody ever checked them.'))
+  })
 })

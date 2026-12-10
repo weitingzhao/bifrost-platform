@@ -56,7 +56,9 @@ export type Round = { line: string; name: string; domain: string | null; deliver
 export type Bar = { name: string; good: number | null; of: number; was?: number | null; note?: string; href?: string }
 export type Debt = { id: string; domain: string | null; days: number | null; urgent: boolean; title: string; state: string }
 export type Verdict = { id: string; text: string; domain: string | null; verdict: 'met' | 'partly' | 'missed' | 'unread' }
-export type OnProd = { met: number; partly: number; booked: number; unchecked: number }
+/** What reached PROD by how it was checked; unread: items the ledger has not read whole yet (the minutes after a
+ *  release), in none of the others. */
+export type OnProd = { met: number; partly: number; booked: number; unchecked: number; unread: number }
 /** The shapes a widget hands its rows over in; any class may use any of them, and each has one
  *  drawing (WidgetView.DRAWINGS), used wherever the widget stands.
  *  track: things at stations; pulse: who was heard when; sheet: rows by columns; trend: a series and its normal range;
@@ -141,6 +143,10 @@ const WIDE: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'bars',
 export const sizeOf = (w: Widget): WidgetFamily => w.size ?? (WIDE.includes(w.draw.as) ? 'XL' : 'L')
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** How much reached PROD and nobody checked, in a sentence; with items unread the number is the least it can be. */
+export const neverChecked = (p: OnProd) => p.unchecked
+  ? `${p.unread ? 'At least ' : ''}${plural(p.unchecked, 'thing')} reached PROD and nobody ever checked ${p.unchecked === 1 ? 'it' : 'them'}${p.unread ? `; ${plural(p.unread, 'more thing')} not read yet` : ''}.`
+  : p.unread ? `${plural(p.unread, 'thing')} not read yet.` : 'Everything has been checked or is booked.'
 export const nameOf = (id: string | null) => (id ? DOMAIN_BY_ID.get(id)?.name ?? id : '')
 export const ago = (s: number) => { const t = span(s); return t.endsWith(' d') ? plural(parseInt(t), 'day') : t.endsWith('h') ? plural(parseInt(t), 'hour') : `${parseInt(t)} min` }
 export const dayOf = (t: number | string) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' })
