@@ -289,6 +289,7 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 				s.keepServicesManifest(repo, t, now)
 				s.keepRules(repo, t)
 				s.keepRepoRegistry(repo, t)
+				s.keepRepoHead(ctx, repo, t.Commit)
 				s.keepSelf(repo, t)
 				s.keepWalls(repo, t, now)
 				s.keepHomesList(repo, t)

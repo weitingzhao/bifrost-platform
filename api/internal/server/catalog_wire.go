@@ -574,6 +574,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 	viewer.Method(http.MethodGet, "/catalog/workforce", workforceRoute)
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})
+	viewer.Method(http.MethodGet, "/catalog/repositories", catalog.RepositoriesRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/domain", catalog.DomainRoute{Scanner: s.catalogScanner()})
 	// The overlap read is lent the agent commits (lineage), a commit's changed
 	// paths (delivery's Gitea read, the one line_out_of_domain reads) and a

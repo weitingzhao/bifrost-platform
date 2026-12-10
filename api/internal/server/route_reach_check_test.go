@@ -60,8 +60,8 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/hosts/{host}/desired": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-12-03 (ledger 8-2-comm-desk/I26, the live session stream): the
 	// session hook posts with a reporter token; only the Owner reads.
-	"POST /api/v1/agentrt/said-stream":         {"reporter", "operator", "admin", "trade-satellite"},
-	"GET /api/v1/agentrt/said-stream":          {"admin"},
+	"POST /api/v1/agentrt/said-stream": {"reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/agentrt/said-stream":  {"admin"},
 	// 2026-12-05 (ledger 10-cockpit/I16): the lines' technical debt, cut from
 	// TECH_DEBT.md by line; every reader reads, as the other ledger reads.
 	"GET /api/v1/agentrt/ledger/debt": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
@@ -233,8 +233,9 @@ var intendedRouteAdditions = map[string][]string{
 	// the dependency files each round reads (read-only).
 	"GET /api/v1/catalog/repo-users": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	"GET /api/v1/catalog/universe":   {"viewer", "reporter", "operator", "admin", "trade-satellite"},
-	// 2026-12-01 (map line, the CI line's ask): the repository registry's
-	// rows as the last round kept them (read-only).
+	// 2026-12-10 (map line, for the Lobby): the repositories we keep, each
+	// with its state, as the rounds kept them (read-only).
+	"GET /api/v1/catalog/repositories": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-14: the approval records counted, for the Ops page (read-only).
 	"GET /api/v1/readings/approvals": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-30 (LAW-6 八, s16, #797): what the system waits on, read by
