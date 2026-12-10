@@ -90,6 +90,7 @@ var EvalKeptMessages = evalreadings.KeptMessages
 
 var EvalHandler = evalreadings.Handler
 var EvalLatest = evalreadings.Latest
+var EvalNewCache = evalreadings.NewCache
 var EvalMemoPathOwner = evalreadings.MemoPathOwner
 
 // EvalLawScanPlacesHandler serves GET /readings/law-scan/places.

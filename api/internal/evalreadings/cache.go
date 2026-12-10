@@ -41,8 +41,8 @@ const (
 	// request that started it goes away, so the requests waiting on it still
 	// get an answer. It starts once the computation has a slot.
 	computeBudget = 30 * time.Second
-	// computeSlots is how many readouts one cache computes at once; the others
-	// wait. After a release every page asks of an empty cache: computed all at
+	// computeSlots is how many readouts one process computes at once (Cache);
+	// the others wait. After a release every page asks of an empty cache: computed all at
 	// once, the readouts slowed each other past the budget, each was thrown
 	// away and begun again, and nothing was kept for a minute or more (40
 	// answers 502 in the hour to 2026-12-10 17:25 CT).
@@ -62,11 +62,61 @@ type resultCache struct {
 	now     func() time.Time
 	budget  time.Duration
 	slots   chan struct{} // one token per computation running
+	rows    *sharedMemo
+	running map[string]bool // keys being computed or waiting for a slot
 	compute func(context.Context, eventlog.DB, Prom, Lookups, Window) ([]Reading, bool, error)
 }
 
 func newResultCache(now func() time.Time) *resultCache {
-	return &resultCache{m: map[string]cacheEntry{}, now: now, budget: computeBudget, slots: make(chan struct{}, computeSlots), compute: computeTracked}
+	return &resultCache{m: map[string]cacheEntry{}, now: now, budget: computeBudget, slots: make(chan struct{}, computeSlots),
+		rows: &sharedMemo{}, running: map[string]bool{}, compute: computeTracked}
+}
+
+// Cache is the kept readouts of one process: every reader that is given the
+// same one (Lookups.Cache) shares its readouts, its computeSlots and the
+// ledger rows read. The readout, the two last-day lookups and the series each
+// had their own, and after a release computed the same windows side by side
+// on a pool of four connections.
+type Cache struct{ c *resultCache }
+
+// NewCache is a process's Cache.
+func NewCache() *Cache { return &Cache{c: newResultCache(time.Now)} }
+
+// cacheFor is the Cache lk carries, or a new one on the clock now.
+func cacheFor(lk Lookups, now func() time.Time) *resultCache {
+	if lk.Cache != nil {
+		return lk.Cache.c
+	}
+	return newResultCache(now)
+}
+
+// sharedMemoFor is how long computations share one memo of ledger rows: the
+// minutes after a start, when every window is computed.
+const sharedMemoFor = 2 * time.Minute
+
+// sharedMemo is the memo of ledger rows the computations of one process share.
+type sharedMemo struct {
+	mu sync.Mutex
+	m  *ledgerMemo
+}
+
+// get is the memo in use, or a new one whose reads span the 14 days to win's
+// end: the last week and the one before, which the pages ask together.
+func (s *sharedMemo) get(win Window) *ledgerMemo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.m == nil {
+		m := newLedgerMemo(Window{From: minTime(win.From, win.To.AddDate(0, 0, -14)), To: win.To})
+		s.m = m
+		time.AfterFunc(sharedMemoFor, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.m == m {
+				s.m = nil
+			}
+		})
+	}
+	return s.m
 }
 
 // readings answers win's readings from the cache or computes them once.
@@ -81,6 +131,9 @@ func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lo
 		// The whole readout of the window holds every reading a narrower request asks for.
 		if whole, wok := c.m[base]; wok && key != base && (now.Before(whole.until) || whole.complete) {
 			e, ok, key = whole, true, base
+		} else if !ok && c.running[base] {
+			// So does the one being computed: wait for that one.
+			key = base
 		}
 	}
 	c.mu.Unlock()
@@ -100,7 +153,12 @@ func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lo
 		c.refresh(rctx, key, d, p, lk, win)
 		return slices.Clone(e.list), nil
 	}
-	ch := c.flight.DoChan(key, func() (any, error) { return c.computeAndStore(ctx, key, d, p, lk, win) })
+	rctx := ctx
+	if key == base {
+		// A narrow request waiting for the whole readout must not make it narrow.
+		rctx = context.Background()
+	}
+	ch := c.flight.DoChan(key, func() (any, error) { return c.computeAndStore(rctx, key, d, p, lk, win) })
 	select {
 	case res := <-ch:
 		if res.Err != nil {
@@ -147,6 +205,14 @@ func (c *resultCache) refresh(ctx context.Context, key string, d eventlog.DB, p 
 }
 
 func (c *resultCache) computeAndStore(ctx context.Context, key string, d eventlog.DB, p Prom, lk Lookups, win Window) (any, error) {
+	c.mu.Lock()
+	c.running[key] = true
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		delete(c.running, key)
+		c.mu.Unlock()
+	}()
 	c.slots <- struct{}{}
 	defer func() { <-c.slots }()
 	// A computation that ended while this one waited has already stored the
@@ -162,7 +228,7 @@ func (c *resultCache) computeAndStore(ctx context.Context, key string, d eventlo
 	c.mu.Unlock()
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.budget)
 	defer cancel()
-	list, complete, err := c.compute(cctx, d, p, lk, win)
+	list, complete, err := c.compute(withLedgerMemo(cctx, c.rows.get(win)), d, p, lk, win)
 	if err != nil {
 		return nil, err
 	}
@@ -200,8 +266,10 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 				time.Sleep(keep)
 			}
 			d := db()
-			if d == nil || notYet(d) {
-				continue
+			// Connected seconds after the start; the first requests come as soon.
+			for wait := warmPoll; d == nil || notYet(d); d = db() {
+				time.Sleep(wait)
+				wait = min(2*wait, time.Second)
 			}
 			if !pooled(d) {
 				return
@@ -213,7 +281,8 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 			// Fast retries are for a window with no readout yet; a partial
 			// one is served and refreshed on its own, and recomputed here
 			// only on the slow pace (incident 2026-12-05 09:00 CT).
-			all := true
+			var failed atomic.Bool
+			var wg sync.WaitGroup
 			for _, w := range wins() {
 				if c.whole(w) {
 					continue
@@ -222,11 +291,16 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 					continue
 				}
 				c.dropPartial(w)
-				if _, err := c.readings(context.Background(), d, p, lk, w); err != nil || !c.has(w) {
-					all = false
-				}
+				wg.Add(1)
+				safego.Go("evalreadings.warm.window", func() {
+					defer wg.Done()
+					if _, err := c.readings(context.Background(), d, p, lk, w); err != nil || !c.has(w) {
+						failed.Store(true)
+					}
+				})
 			}
-			if all && i < tries {
+			wg.Wait()
+			if !failed.Load() && i < tries {
 				i = tries - 1
 			}
 		}
@@ -236,6 +310,9 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 // warmEvery and warmTries pace warm until every window has a readout, then
 // warmKeepEvery (variables so a test need not wait).
 var warmEvery, warmTries, warmKeepEvery = 30 * time.Second, 20, 10 * time.Minute
+
+// warmPoll is the first wait of warm for the ledger to connect.
+const warmPoll = 100 * time.Millisecond
 
 // whole reports whether the whole readout of w is kept and complete.
 func (c *resultCache) whole(w Window) bool {

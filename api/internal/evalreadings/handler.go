@@ -31,7 +31,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 	if now == nil {
 		now = time.Now
 	}
-	cache := newResultCache(now)
+	cache := cacheFor(lk, now)
 	targets := keptTargets(lk.Targets, now)
 	// What the pages ask first: the last day, and brief's default of the
 	// last 7 days beside the 7 before (compare=1); cold, each is 5 to 9 s.
@@ -44,6 +44,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 	// warm would retry it on STG's two connections. A page's narrower series
 	// is computed in its first request and kept from then on.
 	series := newSeriesCache(now)
+	series.slots, series.rows = cache.slots, cache.rows
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		days := 7

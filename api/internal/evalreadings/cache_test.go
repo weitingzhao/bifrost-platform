@@ -416,15 +416,24 @@ func TestCacheWarmWaitsForALateDatabase(t *testing.T) {
 
 // 2026-12-10 17:25 CT: 40 answers 502 in an hour of releases. Each page's request computed its own readout of the same
 // windows on an empty cache, all at once, and none ended within its budget. At most computeSlots run at once, and a
-// narrow request that waited takes the whole readout kept meanwhile instead of computing.
-func TestCacheComputesFewAtOnceAndWaitersTakeTheWhole(t *testing.T) {
+// narrow request waits for the whole readout being computed (17:47 CT: limited per cache, 24 answers were still 502).
+func TestCacheComputesFewAtOnceAndNarrowWaitsForTheWhole(t *testing.T) {
 	now := time.Date(2026, 12, 10, 17, 0, 0, 0, Zone)
-	var calls, running, most atomic.Int32
+	var calls, narrowed, running, most atomic.Int32
 	gate := make(chan struct{})
-	c := newResultCache(func() time.Time { return now })
+	shared := &Cache{c: newResultCache(func() time.Time { return now })}
+	c := cacheFor(Lookups{Cache: shared}, nil)
+	if c != cacheFor(Lookups{Cache: shared}, time.Now) || cacheFor(Lookups{}, time.Now) == cacheFor(Lookups{}, time.Now) {
+		t.Fatal("readers given one Cache share it; the others have their own")
+	}
 	c.slots = make(chan struct{}, 1)
-	c.compute = func(_ context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
+	var memos sync.Map
+	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
 		calls.Add(1)
+		memos.Store(memoOf(ctx, w), true)
+		if skippedSteps(ctx) != "" {
+			narrowed.Add(1)
+		}
 		if n := running.Add(1); n > most.Load() {
 			most.Store(n)
 		}
@@ -433,7 +442,8 @@ func TestCacheComputesFewAtOnceAndWaitersTakeTheWhole(t *testing.T) {
 		return []Reading{{Name: "a", Window: w}}, true, nil
 	}
 	win := ClosedWindow(now, 7)
-	ask := func(ctx context.Context, w Window, wg *sync.WaitGroup) {
+	var wg sync.WaitGroup
+	ask := func(ctx context.Context, w Window) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -442,21 +452,43 @@ func TestCacheComputesFewAtOnceAndWaitersTakeTheWhole(t *testing.T) {
 			}
 		}()
 	}
-	var wg sync.WaitGroup
-	ask(context.Background(), win, &wg)
+	ask(context.Background(), win)
 	for calls.Load() == 0 {
 		time.Sleep(time.Millisecond)
 	}
-	ask(withWanted(context.Background(), map[string]bool{"owner_actions": true}), win, &wg)
-	ask(withWanted(context.Background(), map[string]bool{"wall_blocks": true}), win, &wg)
-	ask(context.Background(), ClosedWindow(win.From, 7), &wg)
+	ask(withWanted(context.Background(), map[string]bool{"owner_actions": true}), win)
+	ask(withWanted(context.Background(), map[string]bool{"wall_blocks": true}), win)
+	ask(context.Background(), ClosedWindow(win.From, 7))
 	time.Sleep(20 * time.Millisecond)
 	if calls.Load() != 1 {
 		t.Fatalf("%d computations began on one slot", calls.Load())
 	}
 	close(gate)
 	wg.Wait()
-	if calls.Load() != 2 || most.Load() != 1 {
-		t.Fatalf("computed %d times (want 2, the two windows), %d at once (want 1)", calls.Load(), most.Load())
+	kept := 0
+	memos.Range(func(any, any) bool { kept++; return true })
+	if calls.Load() != 2 || most.Load() != 1 || narrowed.Load() != 0 || kept != 1 {
+		t.Fatalf("computed %d times (want 2, the two windows), %d at once (want 1), %d narrow (want 0), %d memos (want 1)",
+			calls.Load(), most.Load(), narrowed.Load(), kept)
+	}
+}
+
+// 2026-12-10 17:45 CT: the ledger connected 2 seconds after the start and the warm looked again 30 seconds later, so
+// every page's first request computed on its own.
+func TestWarmStartsAsSoonAsTheLedgerConnects(t *testing.T) {
+	now := time.Date(2026, 12, 10, 17, 0, 0, 0, Zone)
+	var calls, asked atomic.Int32
+	c := stubCache(&now, true, &calls, nil)
+	c.warm(func() eventlog.DB {
+		if asked.Add(1) < 3 {
+			return nil
+		}
+		return poolDB{}
+	}, nil, Lookups{}, func() []Window { return []Window{ClosedWindow(now, 1), ClosedWindow(now, 7)} })
+	for i := 0; i < 200 && calls.Load() < 2; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("warmed %d windows within 2 seconds, want 2", calls.Load())
 	}
 }

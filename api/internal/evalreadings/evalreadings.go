@@ -208,6 +208,8 @@ func def(source, rule string) Definition {
 // session's domain; MapStatus the map's kept status document (GET
 // /catalog/status), for the law landing readings.
 type Lookups struct {
+	// Cache, when set, keeps the readouts of every reader given it.
+	Cache     *Cache
 	Tasks     FailedTasks
 	Read      CommitMessage
 	DomainOf  DomainOf

@@ -26,7 +26,7 @@ func Series(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, win Wind
 		days = append(days, ClosedWindow(d.AddDate(0, 0, 1), 1))
 	}
 	// One memo for every day: each event type is read once for the series.
-	ctx = withLedgerMemo(ctx, newLedgerMemo(win))
+	ctx = withLedgerMemo(ctx, memoOf(ctx, win))
 	out := make([][]Reading, len(days))
 	errs := make([]error, len(days))
 	slots := make(chan struct{}, seriesWorkers)
@@ -97,8 +97,6 @@ func seriesPromDay(ctx context.Context, prom Prom, w Window, list []Reading) []R
 func newSeriesCache(now func() time.Time) *resultCache {
 	c := newResultCache(now)
 	c.compute = seriesTracked
-	// A series is a readout a day (14 cold days ran 9 s on PROD): one at a time.
-	c.slots = make(chan struct{}, 1)
 	return c
 }
 
