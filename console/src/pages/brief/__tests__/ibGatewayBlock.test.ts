@@ -19,9 +19,10 @@ const ANSWER = {
 const block = (body: unknown | null) => ibGatewayBlock('ib-gateway', spec, { evaluation: { ok: true, data: { readings: [] } }, [key]: body == null ? { ok: false, reason: 'IB gateway: HTTP 502' } : { ok: true, data: ibGatewayOf(body) } } as unknown as BriefSources, now)
 
 describe('ib-gateway', () => {
-  it('a slot without a session: watch, named, and not red while the other holds one', () => {
+  it('only the host slot is to hold a session; the others are set aside, named and not a fault', () => {
     const b = block(ANSWER)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '1/2', unit: 'slots connected', tone: 'idle' }, say: 'the platform reads the gateway as degraded; 1 of 2 slots not connected' })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '1/2', unit: 'slots connected', tone: 'idle' }, say: 'the host slot holds its session; secondary is set aside', met: { good: 1, of: 1 } })
+    expect(b.card?.fault).toBeUndefined()
     expect(b.card?.exceptions).toMatchObject([{ key: 'idle', text: 'slot secondary', aside: 'reconnecting' }])
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([['Gateway', 'ok', '1/1 · live'], ['Its Redis', 'ok', '–'], ['Slot host', 'connected', '–'], ['Slot secondary', 'reconnecting', '–']])
   })

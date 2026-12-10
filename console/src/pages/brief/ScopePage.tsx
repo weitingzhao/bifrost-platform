@@ -22,6 +22,7 @@ import { WhoseRow } from './WhoseRow'
 import { PickRow } from './PickRow'
 import { guestHomes, inOrder, keptOrder, sparesOn, useKeptPage, useScopeArrange } from './useScopeArrange'
 import { useBriefHead } from './useBriefHead'
+import './widgetModules'
 import './brief.css'
 import './scope.css'
 

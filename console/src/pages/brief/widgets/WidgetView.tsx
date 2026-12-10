@@ -9,6 +9,7 @@ import { useBriefSources } from '../useBriefSources'
 import { blocksOf } from '../scopeWidgets'
 import { type Bar, type Draw, type Heard, type Vital, type Widget, nameOf, pct, span } from './widget'
 import './widget.css'
+import './mapFace.css'
 
 /*
  * A widget, drawn. This is the only place one is: its own page, its summary and the lobby all place this, so it is

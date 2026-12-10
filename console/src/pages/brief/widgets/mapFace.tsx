@@ -3,7 +3,6 @@ import { KIND_OF } from '../blockRegistry'
 import type { FaceRow, MapCard, MapFace } from '../mapFace'
 import { cardWidget } from './card'
 import { type OneModule, type Widget, widget } from './widget'
-import './mapFace.css'
 
 /** A map block's card as a widget: the card's own number and words, drawn as its rows (mapFace). */
 export const mapWidget = (block: string, of?: (w: Widget, card: MapCard) => Widget): OneModule => widget({ block, make: (_d, c) => {

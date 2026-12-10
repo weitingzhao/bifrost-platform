@@ -643,7 +643,7 @@ function kindCard(b: Block & { id: KindCardId }, spec: BriefSpec, c: StationCtx)
       ...(refused ? [{ key: 'idle' as const, label: 'refused', value: refused, title: `${refused} refused` }] : []),
     ]
     return one({
-      main: { value: String(done + failed + refused), unit: 'action records' }, met: { good: done, of: done + failed + refused },
+      main: { value: String(done + failed + refused), unit: 'action records' }, met: { good: done, of: done + failed },
       say: `${done} done · ${failed} failed · ${refused} refused`,
       chart: { kind: 'segments', parts },
       exceptions: b.rows.filter(r => (countOf(r[2]) ?? 0) > 0).slice(0, 3).map(r => ({ key: 'you' as const, text: `${r[0]!.text}: ${r[2]!.text} failed`, aside: '', href })),

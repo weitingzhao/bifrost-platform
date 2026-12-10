@@ -222,7 +222,7 @@ function traffic(src: BriefSources, now: number): Block {
   const { rate, listening, unmeasured } = o.data
   const topics = [...(listening?.topics ?? [])].filter(t => t.published > 0)
     .sort((a, b) => Number(isDeaf(b)) - Number(isDeaf(a)) || b.published - a.published || a.type.localeCompare(b.type))
-  const deaf = topics.filter(isDeaf)
+  const deaf = topics.filter(isDeaf), must = topics.filter(t => !t.display_only)
   const heard = share(listening?.heard_share)
   const gaps = [
     ...(rate ? [] : ['events of the last hour: the bus did not serve a rate']),
@@ -252,7 +252,7 @@ function traffic(src: BriefSources, now: number): Block {
       ...(rate
         ? { main: { value: String(rate.events), unit: `events, last ${rate.minutes} min`, tone: (deaf.length ? 'waiting' : 'done') as 'waiting' | 'done' } }
         : { main: { value: '–', unit: '' } }),
-      ...(listening ? { met: { good: topics.length - deaf.length, of: topics.length } } : {}),
+      ...(listening ? { met: { good: must.length - deaf.length, of: must.length } } : {}),
       say, state: !rate ? 'unmeasured' : exceptions.length ? 'watch' : 'clear', exceptions, side: [gapSay],
       ...(gaps.length ? { notMeasured: gaps } : {}),
     },

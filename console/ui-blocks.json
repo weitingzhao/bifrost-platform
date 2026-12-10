@@ -2122,7 +2122,7 @@
         "days": 7
       },
       "summary": {
-        "goal": "Every action asked for is done",
+        "goal": "No action that ran failed",
         "main": "action records in the window",
         "say": "done, failed, refused",
         "state": "watch when an action failed; 0 when none was recorded",
@@ -5053,7 +5053,7 @@
         "/api/v1/bus/observe"
       ],
       "summary": {
-        "goal": "Every topic published is heard by somebody",
+        "goal": "Every topic somebody must act on is heard",
         "main": "bus events in the last hour",
         "say": "topics published in the last day that nobody heard",
         "state": "watch with an unheard topic, unmeasured without a rate, clear otherwise",
@@ -5091,7 +5091,7 @@
         "/api/v1/readings/approvals"
       ],
       "summary": {
-        "goal": "Every request approved came to something",
+        "goal": "Every approved request was carried out",
         "main": "requests made on the newest day the records hold, every requester together (GET /api/v1/readings/approvals, each request number once)",
         "say": "of them: approved, done, bought nothing, open",
         "state": "watch with a request of the newest day that bought nothing or is still open, unmeasured when the records are not read, clear otherwise",
@@ -5978,7 +5978,7 @@
       ],
       "own_card": true,
       "summary": {
-        "goal": "Every slot of the gateway is connected",
+        "goal": "The gateway's host slot is connected",
         "main": "slots holding a TWS session of all (the slots of GET /api/v1/plugins/ib-gateway/status)",
         "say": "that all is up, or the platform's own word for the gateway and how many slots are not connected",
         "state": "clear when the platform reads the gateway as ok and every slot is connected; else watch; unmeasured when the source is not read or answers an error",

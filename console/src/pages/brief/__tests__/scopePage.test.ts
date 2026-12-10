@@ -8,7 +8,7 @@ import { boardOf, everyView, scopeText } from '../scopeBoard'
 import { laidOut, putOn, takenOff } from '../scopeArrange'
 import { inRed, pct } from '../widgets/widget'
 import { refusal, stood, totalOf } from '../scopeClasses'
-import { CARD_READS } from '../scopeData'
+import { cardReads } from '../scopeReads'
 import { DOMAINS } from '../scopeDomains'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
@@ -135,8 +135,8 @@ describe('the numbers agree', () => {
   const health = WIDGET_BLOCKS.filter(b => b.class === 'health')
   const alone = (b: RegisteredBlock, c: CardSummary) => widgetsOf(data([c]), [b], none).health.whole[0]!
   it('a widget reads everyone’s: no card is asked for by a line', () => {
-    expect(CARD_READS.filter(r => /[?&]line=/.test(r.address)).map(r => r.address)).toEqual([])
-    expect(new Set(CARD_READS.flatMap(r => r.ids)).size).toBeGreaterThan(40)
+    expect(cardReads().filter(r => /[?&]line=/.test(r.address)).map(r => r.address)).toEqual([])
+    expect(new Set(cardReads().flatMap(r => r.ids)).size).toBeGreaterThan(40)
   })
   it.each(health.map(b => [b.id, b] as const))('%s: no row to complain of is not a goal met', (id, b) => {
     const { gauge: _, ...clear } = card(id, 1, 1), w = alone(b, clear as CardSummary)

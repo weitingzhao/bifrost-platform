@@ -77,11 +77,13 @@ function card(id: IbGatewayId, src: BriefSources, now: number): CardSummary {
     ...g.slots.filter(s => !s.connected).map((s): CardException => ({ key: 'idle', text: `slot ${s.slot}`, aside: s.status ?? 'not connected', href: HREF })),
   ].slice(0, 3)
   const clear = up(g.reachability) && exceptions.length === 0
+  // The other slots are set aside: the gateway is at its goal with the host's alone (0-foundation-decouple, m_01M9F1V6V6).
+  const host = g.slots.find(s => s.slot === 'host'), broken = exceptions.some(e => e.key === 'you') || host?.connected === false || on === 0
   const red = exceptions.some(e => e.key === 'you') || on === 0
   return {
-    ...base, main: { value: `${on}/${g.slots.length}`, unit: 'slots connected', tone: clear ? 'done' : red ? 'you' : 'idle' }, met: { good: on, of: g.slots.length },
-    say: clear ? 'the gateway is up and every slot holds a session' : `the platform reads the gateway as ${g.reachability}; ${g.slots.length - on} of ${g.slots.length} slots not connected`,
-    state: clear ? 'clear' : 'watch', ...(up(g.reachability) ? {} : { fault: g.reachability }), exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
+    ...base, main: { value: `${on}/${g.slots.length}`, unit: 'slots connected', tone: clear ? 'done' : red ? 'you' : 'idle' }, ...(host ? { met: { good: host.connected ? 1 : 0, of: 1 } } : {}),
+    say: clear ? 'the gateway is up and every slot holds a session' : !broken && host ? `the host slot holds its session; ${g.slots.filter(s => !s.connected).map(s => s.slot).join(', ')} is set aside` : `the platform reads the gateway as ${g.reachability}; ${g.slots.length - on} of ${g.slots.length} slots not connected`,
+    state: clear ? 'clear' : 'watch', ...(broken && !up(g.reachability) ? { fault: g.reachability } : {}), exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
   }
 }
 

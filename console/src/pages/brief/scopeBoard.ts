@@ -63,7 +63,7 @@ const NUMBER: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'fi
 export const classesShown = (all: Widgets, { dom, only }: Scope): readonly BandKind[] => { const own = only ? CLASS_IDS.filter(k => numberOf(all, k, dom).ws.some(w => only.includes(w.id))) : []; return own.length ? own : CLASS_IDS }
 /** The widgets of a scope that could not be read, by name. */
 export const unreadIn = (all: Widgets, s: Scope): string[] => (s.every ? CLASS_IDS : [s.kind]).flatMap(k => [
-  ...all[k].dark.filter(x => s.dom == null || x.split || x.home === s.dom).map(x => BLOCK_TAB.get(x.id) ?? x.id), ...numberOf(all, k, s.dom, s.only).ws.filter(w => w.dark).map(w => w.name),
+  ...all[k].dark.filter(x => s.dom == null || x.split || x.home === s.dom).map(x => BLOCK_TAB.get(x.id) ?? x.id), ...numberOf(all, k, s.dom, s.only).ws.filter(w => w.dark).map(w => (w.value === '–' ? w.name : `${w.name} in part`)),
 ])
 const BLOCK_TAB = new Map(UI_BLOCKS.map(b => [b.id, b.tab ?? b.name]))
 /** What an agent reads at a scope: the words the page shows, its widgets one a line. */

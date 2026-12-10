@@ -1,0 +1,44 @@
+import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
+import type { Evaluation } from './briefCells'
+import { type ReadDef, LEDGER_LINES_ENGINE_ASKS, LEDGER_LINE_ENGINE_ASKS, evaluationRead } from './briefReadList'
+import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
+import { ledgerOf, ledgerPath, type LedgerLine } from './lineBlocks'
+import { type LineDebt, DEBT_ALL_PATH, lineDebtOf } from './lineDebt'
+import { type LedgerLines, LINES_PATH, ledgerLinesOf } from './linesBlocks'
+import { cardIdsOf } from './scopeWidgets'
+import { DOMAINS } from './scopeDomains'
+import type { NodeRow, RoundDates } from './widgets/widget'
+
+/*
+ * What a page reads, for the page and for the words an agent reads alike: the cards of each domain's widgets, the way
+ * their own blocks are read, and the few platform reads the classes count over every domain.
+ */
+
+export type CardRead = { dom: string | null; ids: string[]; address: string }
+export const cardRead = (dom: string | null, ids: readonly string[], line: string | null): CardRead => ({ dom, ids: [...ids], address: `#brief?b=${ids.map(b => `${b}@s`).join(',')}${line ? `&line=${line}` : ''}` })
+let reads: CardRead[] | undefined
+/** Every widget's block, read with the others of its home domain. No line is named: a widget says what there is of
+ *  everybody's, and one that says whose has it in its name. */
+export const cardReads = (): CardRead[] => (reads ??= [null, ...DOMAINS.map(d => d.id)].flatMap(dom => {
+  const ids = cardIdsOf(dom)
+  return ids.length ? [cardRead(dom, ids, null)] : []
+}))
+
+export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', path: LINES_PATH, engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
+/** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */
+export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', path: `${DEBT_ALL_PATH}?entries=true`, parse: lineDebtOf }
+export const MAP_READ: ReadDef<ReturnType<typeof aliveMapOf>> = { label: 'workforce', path: WORKFORCE_PATH, engine: { group: 'catalog', name: 'workforce', params: {} }, parse: aliveMapOf }
+export const VERDICTS_READ: ReadDef<Evaluation> = evaluationRead(7, ['audit_conclusions'], false)
+export const NODES_READ: ReadDef<ReturnType<typeof computeReadingsOf>> = { label: 'compute readings', path: computeReadingsPath(), engine: { group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } }, parse: computeReadingsOf }
+export const lineRead = (line: string): ReadDef<LedgerLine> => { const [params, ...older] = LEDGER_LINE_ENGINE_ASKS(line); return { label: 'ledger', path: ledgerPath(line), engine: { group: 'agents', name: 'ledger-line', params: params!, older }, parse: ledgerOf } }
+
+/** The nodes' readings, a row a node and reading. */
+export const nodeRowsOf = (d: ReturnType<typeof computeReadingsOf>): NodeRow[] => d.metrics.flatMap(m => (m.points ?? []).flatMap(p => { const node = p.labels?.nodename; return node && p.value != null ? [{ metric: m.id, node, value: p.value }] : [] }))
+/** The lines with items in a round going on: their rounds' dates and items' names are in their own ledgers. */
+export const linesGoing = (d: LedgerLines | undefined): string[] => (d?.lines ?? []).filter(l => l.current_round?.items_total).map(l => l.id)
+
+const ms = (s: string | undefined) => { const t = Date.parse(s ?? ''); return Number.isNaN(t) ? null : t }
+/** When a line's current round began and is to end. */
+export const roundDates = (d: LedgerLine): RoundDates => { const r = (d.rounds ?? []).find(x => x.state === 'current'); return { started: ms(r?.started), due: ms(r?.expected_close), ...(d.daily ? { daily: d.daily } : {}) } }
+/** A line's items by id, named. */
+export const itemTitles = (d: LedgerLine): [string, string][] => [...(d.items ?? []), ...(d.done?.recent ?? [])].flatMap(e => (e.title ? [[e.id, e.title] as [string, string]] : []))

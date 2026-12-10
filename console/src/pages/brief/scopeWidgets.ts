@@ -34,7 +34,9 @@ export const boardsOf = (dom: string | null): { name: string; href: string }[] =
   return line ? UI_PRESETS.filter(p => !DOMAINS.some(d => d.preset === p.id)).map(p => ({ name: p.name, href: presetAddress(p, line) })) : []
 }
 
-const MODULES: ReadonlyMap<string, WidgetModule> = new Map(Object.values(import.meta.glob<{ default: WidgetModule }>('./widgets/*.widget.ts', { eager: true })).map(m => [m.default.block, m.default]))
+const MODULES = new Map<string, WidgetModule>()
+/** The widgets' own modules, put in by whoever can find their files: the page (widgetModules.ts) and get_brief (agentText.ts). */
+export const plugIn = (modules: readonly WidgetModule[]): void => { for (const m of modules) MODULES.set(m.block, m) }
 
 /** The blocks a widget is drawn from, its own first. */
 export const blocksOf = (id: string): string[] => [id, ...(MODULES.get(id)?.with ?? [])]

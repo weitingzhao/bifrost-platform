@@ -354,7 +354,7 @@ async function readOne<T>(what: string, run: () => Promise<unknown>, check: (bod
 }
 
 /** One read of the list from the platform directly: its path, or its requests' paths (reach). */
-function readFromPlatform<C, D>(r: ReadDef<C, D>, get: PlatformGet): Promise<Read<D>> {
+export function readFromPlatform<C, D>(r: ReadDef<C, D>, get: PlatformGet): Promise<Read<D>> {
   const run = () => (r.unavailable ? Promise.reject(new Error(r.unavailable)) : r.run ? r.run((_read, _params, path) => get(path)) : get(r.path))
   return readOne(r.label, run, b => (r.derive ? r.derive(r.parse(b)) : (r.parse(b) as unknown as D)))
 }

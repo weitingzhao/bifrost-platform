@@ -93,6 +93,9 @@ export function registerReadingsTools(reg: Reg): void {
     GET_BRIEF_DESCRIPTION,
     {
       preset: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('A run of blocks as cards: ci (the CI report), plan (with line), owed, verify, station'),
+      lead: z.enum(['now', 'health', 'build', 'debt', 'history', 'all']).optional().describe('The class a summary page opens at: now (what is stopped or waits), health (at their goals), build (delivered of planned), debt (owed), history (came true); all for the five; default all'),
+      at: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('With no preset: a domain of the lobby (ci, compute, map, metrics...)'),
+      w: z.string().regex(/^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,39}$/).optional().describe('Widgets picked on a summary page, comma-separated: its numbers are then of these, the whole after them'),
       b: z.string().regex(/^(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})(?:,(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})){0,19}$/).optional().describe('Blocks, comma-separated; with neither b nor preset, the lobby of every summary page'),
       pipeline: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One CI pipeline by short name'),
       domain: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One domain id'),
@@ -107,7 +110,7 @@ export function registerReadingsTools(reg: Reg): void {
       whole: z.boolean().optional().describe('With preset: every widget\'s rows in full under the cards, up to 40,000 characters, the ones to watch first; what did not fit is named'),
       format: z.enum(['text', 'json']).optional().describe('text (default), or json: the same cards and blocks as fields (head, cards[], blocks[] with columns, rows, figures, notes, source; page)'),
     },
-    async ({ preset, b, pipeline, domain, days, view, line, scope, round, part, words, rules, whole, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(rules ? { rules } : {}), ...(whole ? { whole } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetText, platformGetViewed) }] }),
+    async ({ preset, lead, at, w, b, pipeline, domain, days, view, line, scope, round, part, words, rules, whole, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), ...(lead ? { lead } : {}), ...(at ? { at } : {}), ...(w ? { w } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(rules ? { rules } : {}), ...(whole ? { whole } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetText, platformGetViewed) }] }),
     { level: 'read', role: 'viewer', phase: 'Agent', no_route: 'reads the routes its blocks register (console/ui-blocks.json reads), several a call' },
   )
 

@@ -172,3 +172,13 @@ test('get_brief says when the checkout brief modules are not what the platform r
   assert.equal(await briefCodeDrift({ namespace: 'other' }, get, git('x')), undefined)
   assert.equal(await briefCodeDrift(prodHealth, async () => { throw new Error('503') }, git('x')), undefined)
 })
+
+test('get_brief opens a summary page at a class, a domain and the widgets picked, as the Console says it', async () => {
+  assert.equal(briefAddress({ lead: 'health' }), '#brief?lead=health')
+  assert.equal(briefAddress({ at: 'compute', lead: 'debt', w: 'a,b' }).replace('%2C', ','), '#brief?at=compute&lead=debt&w=a,b')
+  const dead = async () => { throw new Error('503') }
+  const text = await briefText({ lead: 'now' }, dead)
+  assert.match(text.split('\n')[0]!, /^All domains, Now \(#brief\?lead=now\), the oldest read .* not read: /)
+  assert.match((await briefText({}, dead)).split('\n')[0]!, /^All domains, all classes \(#brief\)/)
+  assert.match(JSON.parse(await briefText({ lead: 'now', format: 'json' }, dead)).text, /^All domains, Now/)
+})

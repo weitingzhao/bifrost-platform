@@ -5,6 +5,7 @@ import { MAP_LINE, mapBlock, mapStatusPath } from '../mapBlocks'
 import type { MapCard } from '../mapFace'
 import { WIDGET_BLOCKS, homeOf, widgetsOf } from '../scopeWidgets'
 import type { ScopeData } from '../widgets/widget'
+import '../widgetModules'
 
 /*
  * owner_said 2cb00c78 (2026-12-09): a page of five classes, each widget with a real number against its goal, none said
