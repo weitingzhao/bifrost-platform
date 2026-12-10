@@ -114,6 +114,7 @@ func (h *Handler) Start(ctx context.Context) {
 	loopCtx, cancel := context.WithCancel(ctx)
 	h.stop = cancel
 	h.mu.Unlock()
+	h.catchUp()
 	safego.Go("patrol.loop", func() { h.loop(loopCtx) })
 }
 
@@ -139,6 +140,37 @@ func (h *Handler) Stop() {
 	h.mu.Unlock()
 	if cancel != nil {
 		cancel()
+	}
+}
+
+// catchUpDelay lets a fresh rollout settle (the skills call platform-api, which
+// the same release restarts) before a missed slot is made up.
+const catchUpDelay = 2 * time.Minute
+
+// catchUp brings forward skills whose slot passed without a successful run
+// while no loop was up, or was cut short by the restart. Without it a rollout
+// at the slot costs a whole period: two releases at minute 5 silenced the
+// hourly fleet-drift-scan for over two hours (2026-12-09).
+func (h *Handler) catchUp() {
+	now := h.now().UTC()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, s := range h.skills {
+		last := h.store.LastSuccess(s.ID)
+		if last == nil {
+			continue
+		}
+		started, err := time.Parse(time.RFC3339, last.StartedAt)
+		if err != nil {
+			continue
+		}
+		missed, err := NextAfter(s.Schedule, started)
+		if err != nil || missed.After(now) {
+			continue
+		}
+		if at := now.Add(catchUpDelay); at.Before(h.nextDue[s.ID]) {
+			h.nextDue[s.ID] = at
+		}
 	}
 }
 

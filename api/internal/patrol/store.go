@@ -149,6 +149,21 @@ func (s *Store) ListRuns(limit int) ([]PatrolRun, int) {
 	return out, total
 }
 
+// LastSuccess returns the skill's newest successful run still in the buffer.
+func (s *Store) LastSuccess(skillID string) *PatrolRun {
+	rec, err := s.read()
+	if err != nil {
+		return nil
+	}
+	for i := range rec.Runs {
+		if rec.Runs[i].SkillID == skillID && rec.Runs[i].Result == ResultSuccess {
+			cp := rec.Runs[i]
+			return &cp
+		}
+	}
+	return nil
+}
+
 func (s *Store) LastRun(skillID string) *PatrolRun {
 	rec, err := s.read()
 	if err != nil {
