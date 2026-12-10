@@ -73,12 +73,13 @@ describe('foundation blocks', () => {
   it('shows the newest acceptance with its ruler and the items not passing; never measured is not 0', () => {
     const items = ['pass', 'pass', 'fail', 'pass', 'pass', 'pass', 'unmeasured', 'pass', 'pass', 'pass']
     const read = (reading: unknown) => ({ ok: true as const, data: foundationAcceptanceOf({ type: 'foundation.acceptance.measured', reading }) })
-    const cellOf = (a: unknown) => foundationBlock('foundation-conclusion', src({ foundationStatus: status(), foundationAcceptance: a })).rows.find(r => r[0]!.text === 'Decoupling acceptance')![1]!
+    const cellOf = (a: unknown) => foundationBlock('foundation-conclusion', src({ foundationStatus: status(), foundationAcceptance: a }), Date.parse('2026-12-08T00:00:00Z')).rows.find(r => r[0]!.text === 'Decoupling acceptance')![1]!
     expect(cellOf(read({ ruler: 3, score: '8/10', items, read_at: '2026-12-05T10:00:00Z' }))).toMatchObject({ text: '8/10 (ruler 3) · not passing: #3 fail, #7 unmeasured', sub: 'measured 2026-12-05', tone: 'down' })
     expect(cellOf(read({ ruler: 3, score: '10/10', items: items.map(() => 'pass').join(','), recorded_at: '2026-12-06T01:00:00Z' }))).toMatchObject({ text: '10/10 (ruler 3) · all items pass', sub: 'measured 2026-12-06' })
+    expect(cellOf(read({ ruler: 3, score: '8/10', items, read_at: '2026-11-21T10:00:00Z' }))).toMatchObject({ text: 'out of date: measured 16 days ago · last 8/10 (ruler 3)', sub: 'measured 2026-11-21', tone: 'muted' })
     expect(cellOf(read(null))).toMatchObject({ text: 'not measured', tone: 'muted' })
     expect(cellOf({ ok: false, reason: 'HTTP 401' }).text).toBe('signed out · sign in to read')
-    const b = foundationBlock('foundation-conclusion', src({ foundationStatus: status(), foundationAcceptance: read({ ruler: 3, score: '8/10', items, read_at: '2026-12-05T10:00:00Z' }) }))
+    const b = foundationBlock('foundation-conclusion', src({ foundationStatus: status(), foundationAcceptance: read({ ruler: 3, score: '8/10', items, read_at: '2026-12-05T10:00:00Z' }) }), Date.parse('2026-12-08T00:00:00Z'))
     expect(b.card!.side![1]).toBe('Acceptance: 8/10 (ruler 3) · not passing: #3 fail, #7 unmeasured · measured 2026-12-05.')
     expect(() => foundationAcceptanceOf({})).toThrow()
   })

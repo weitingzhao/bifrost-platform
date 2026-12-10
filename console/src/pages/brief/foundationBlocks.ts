@@ -63,18 +63,25 @@ const itemsOf = (x: AcceptanceReading['items']): string[] => (Array.isArray(x) ?
 
 /**
  * The score shows with its ruler: the ruler is Foundation's acceptance script, and scores of two versions do not
- * compare (acceptance.go). Unread or never measured is not measured, never 0.
+ * compare (acceptance.go). Unread or never measured is not measured, never 0. A measurement older than
+ * ACCEPTANCE_FRESH_DAYS is out of date: the last score stays as a record, muted and without its items, and is not
+ * the state now.
  */
-function acceptanceCell(r: Read<FoundationAcceptance> | undefined): Cell {
+export const ACCEPTANCE_FRESH_DAYS = 7
+function acceptanceCell(r: Read<FoundationAcceptance> | undefined, now: number): Cell {
   if (!r || !r.ok) return missCell(r ? failKind(r.reason) : 'read-failed', r ? `decoupling acceptance: ${r.reason}` : 'decoupling acceptance not read')
   const a = r.data.reading
   if (!a || !a.score) return notMeasured('no acceptance measured yet')
   const items = itemsOf(a.items)
   const fail = items.map((x, i) => [x, i + 1] as const).filter(([x]) => x !== 'pass')
-  const when = (a.read_at ?? a.recorded_at ?? '').slice(0, 10)
+  const at = a.read_at || a.recorded_at || ''
+  const when = at.slice(0, 10)
+  const score = `${a.score}${a.ruler != null ? ` (ruler ${a.ruler})` : ''}`
+  const days = Math.floor((now - Date.parse(at)) / 86_400_000)
+  if (days >= ACCEPTANCE_FRESH_DAYS) return { ...muted(`out of date: measured ${plural(days, 'day')} ago · last ${score}`), sub: `measured ${when}` }
   return {
     // The items go in the text: the text face drops a long sub line.
-    text: [`${a.score}${a.ruler != null ? ` (ruler ${a.ruler})` : ''}`, fail.length ? `not passing: ${fail.map(([x, i]) => `#${i} ${x}`).join(', ')}` : items.length ? 'all items pass' : ''].filter(x => x).join(' · '),
+    text: [score, fail.length ? `not passing: ${fail.map(([x, i]) => `#${i} ${x}`).join(', ')}` : items.length ? 'all items pass' : ''].filter(x => x).join(' · '),
     ...(when ? { sub: `measured ${when}` } : {}),
     ...(fail.length ? { tone: 'down' as const } : {}),
   }
@@ -144,7 +151,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
   const notGood = v.rows.flatMap(d => LIGHTS.filter(k => d[k].value !== 'good').map(k => ({ domain: d.id, k, light: d[k] })))
   const bad = v.pairs?.filter(broken) ?? []
   const lightsRead = v.rows.length > 0
-  const acceptance = acceptanceCell(src.foundationAcceptance)
+  const acceptance = acceptanceCell(src.foundationAcceptance, now)
 
   const rows: Cell[][] = [
     ...(lightsRead
