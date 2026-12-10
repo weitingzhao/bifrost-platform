@@ -415,6 +415,20 @@ STANDARD = ('S', 'card', 'line', 'ask', 'tab', 'own-card', 'big')
 TAB_MAX = 14
 
 
+def equal_keys(path):
+    """The keys a JSON object of the file writes twice: JSON keeps the last and drops the others without a word, and two
+    branches adding the same list merge without a conflict (12-10, readings_no_block)."""
+    twice = []
+
+    def pairs(ps):
+        keys = [k for k, _ in ps]
+        twice.extend(sorted({k for k in keys if keys.count(k) > 1}))
+        return dict(ps)
+
+    json.loads(read(path), object_pairs_hook=pairs)
+    return twice
+
+
 def block_standard(registry, path):
     """(path, line, "<line>/<block>: <clause>") per brief block and clause it misses, and the number checked."""
     text = read(path)
@@ -920,6 +934,7 @@ def main():
         'inverted': [r for _, _, r in inverted],
         'layer_unset': len(unset),
         'layer_order': len(order),
+        'equal_keys': equal_keys(registry_path),
         'block_lacks': len(lacking),
         'block_asks_guessed': len(guessed),
         'block_standard': len(standard),
@@ -1007,6 +1022,7 @@ def main():
     print(f"s2 unregistered block ids: {out['s2_unregistered']} (declared {out['declared']}, registered {out['registered']})")
     for i in out['unregistered_ids']:
         print(f'  not in the registry: {i}')
+    print(f"keys the registry writes twice: {', '.join(out['equal_keys']) or 'none'}")
     print(f"s2 block entries in skills without a generated header: {out['s2_ungenerated'] if out['s2_ungenerated'] is not None else out['s2_ungenerated_note']}")
     d = out['s1_direct']
     print(f"s1 lines writing /api/v1 outside api/: console {d['console']}, bifrost-ui {d['bifrost-ui'] if d['bifrost-ui'] is not None else 'not measured'}")
