@@ -1,5 +1,5 @@
 import type { CardSummary } from './cards/cardTypes'
-import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted } from './briefCells'
+import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, seatEntryByThread } from './briefCells'
 import { agoText } from './lineBlocks'
 import { defineBlocks } from './blockRegistry'
 import { blockModule, noReadings } from './blockModule'
@@ -109,7 +109,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
     cols: [{ width: '44%', narrow: '40%', role: 'text', wrap: 'any' }, { width: '22%', role: 'text', wrap: 'any' }, { wrap: 'nowrap', narrowWrap: 'normal', clip: 'all' }, { wrap: 'nowrap', narrowWrap: 'normal', clip: 'all' }] as Block['cols'],
     source: `requests awaiting a decision (GET ${REQUESTS_PATH}: pending, not expired, drills left out) and open questions (GET ${QUESTIONS_PATH}); who asked from the requester's thread against the roster (GET /api/v1/catalog/seats)`,
   }
-  const seatOf = seats?.ok ? new Map(seats.data.filter(e => e.thread).map(e => [session(e.thread), e])) : null
+  const seatOf = seats?.ok ? seatEntryByThread(seats.data) : null
   type Asker = { requester?: string; requester_thread?: string }
   const lineOf = (a: Asker) => seatOf?.get(askerSession(a))
   const mine = (a: Asker) => !line || lineOf(a)?.seat === line

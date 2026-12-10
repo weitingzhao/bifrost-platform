@@ -10,7 +10,7 @@
  */
 
 import { defineBlocks, UI_PRESETS, BLOCK_NAME } from './blockRegistry'
-import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf } from './briefCells'
+import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf, seatEntryByThread } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardChart, CardException, CardSummary, CardTableCell, ChartPart, Mark } from './cards/cardTypes'
 import type { HandedTask, StationAsks, TaskList } from './handedOut'
@@ -91,9 +91,7 @@ function stationThread(seats: Read<SeatEntry[]> | undefined): string | null {
 
 /** Each seated thread (now or before) to its seat entry: the roster's word, the page matches nothing itself. */
 function seatedThreads(seats: Read<SeatEntry[]> | undefined): Map<string, SeatEntry> {
-  const out = new Map<string, SeatEntry>()
-  if (seats?.ok) for (const s of seats.data) if (s.thread && !s.ended) out.set(bare(s.thread), s)
-  return out
+  return seatEntryByThread(seats?.ok ? seats.data.filter(s => !s.ended) : [])
 }
 
 /** Threads of seats the roster ended: their sessions stopped, so their unread mail is not a doorbell that failed

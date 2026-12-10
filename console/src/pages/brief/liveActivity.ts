@@ -88,7 +88,8 @@ export function commitsByWork(lineage: Lineage): Map<string, LineageCommit[]> {
 export type People = Map<string, { name: string; awake: string | null; last: string | null }>
 export function peopleOf(map: AliveMap | undefined, sessions?: readonly SessionManifest[]): People {
   const out: People = new Map()
-  for (const m of map?.domains.flatMap(d => d.members ?? []) ?? []) {
+  // The seat a thread sits itself goes before one whose mail it only answers (liaison).
+  for (const m of (map?.domains.flatMap(d => d.members ?? []) ?? []).sort((a, b) => Number(!!a.via) - Number(!!b.via))) {
     const t = m.thread ? bare(m.thread) : m.kind === 'side' ? bare(m.seat) : ''
     if (!t || out.has(t)) continue
     const a = m.awake ?? {}

@@ -191,7 +191,18 @@ export type BriefSources = {
 }
 
 /** past_threads: the threads the seat sat before thread, from the roster's history (GET /catalog/seats). */
-export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string; past_threads?: string[]; /** Set when the roster ended the seat (its session stopped). */ ended?: string | null }
+export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string; past_threads?: string[]; /** Set when the roster ended the seat (its session stopped). */ ended?: string | null; /** "liaison" when nobody sits the seat and the thread only answers its mail. */ via?: string }
+
+/** Each thread the roster has seated, to the seat it sits: a thread that answers for other seats (liaison) is on their
+ *  rows too, and the one it sits itself goes before them, as one it sits now goes before one it has left. */
+export function seatEntryByThread(seats: readonly SeatEntry[]): Map<string, SeatEntry> {
+  const out = new Map<string, SeatEntry>(), rank = (s: SeatEntry) => (s.ended ? 0 : s.via ? 1 : 2)
+  for (const s of seats) {
+    const t = s.thread?.replace(/^thread:/, ''), had = t ? out.get(t) : undefined
+    if (t && (!had || rank(s) >= rank(had))) out.set(t, s)
+  }
+  return out
+}
 
 /** Each thread the roster has seated, now or before, to its seat id: an old thread's words are signed by the seat
  *  that sits elsewhere now. Keys are bare session ids (local_…), as a note's writer or a thread: address names it. */
@@ -199,7 +210,7 @@ export function seatByThread(seats: readonly SeatEntry[]): Map<string, string> {
   const bare = (t: string) => t.replace(/^thread:/, '')
   const out = new Map<string, string>()
   for (const s of seats) for (const t of s.past_threads ?? []) if (!out.has(bare(t))) out.set(bare(t), s.seat)
-  for (const s of seats) if (s.thread) out.set(bare(s.thread), s.seat)
+  for (const [t, s] of seatEntryByThread(seats)) out.set(t, s.seat)
   return out
 }
 

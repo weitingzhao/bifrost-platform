@@ -1,7 +1,7 @@
 import { UI_BLOCKS } from '../blockRegistry'
 import { ctDate } from '../ctDate'
 import OUTSIDE from '../widgetsOutsideRegistry.json'
-import { type Pair, type Way, num, word } from './way'
+import { type Pair, type Shown, type Way, num, word } from './way'
 
 /*
  * Every widget's second way, by the widget's id. Each works the number out again from a platform read: another read
@@ -13,7 +13,7 @@ import { type Pair, type Way, num, word } from './way'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the reads' bodies, as served
 type Body = any
 type Source = (bodies: readonly Body[], now: number, line: string) => unknown
-type Said = RegExp | ((line: string) => number | string | null)
+type Said = RegExp | ((line: string, shown: Shown) => number | string | null)
 type Ask = readonly [what: string, said: Said, source: Source]
 
 /** A body that was not what was expected throws somewhere in here, and says nothing. */
@@ -25,9 +25,9 @@ const answer = (f: () => unknown): Pair['source'] => {
 }
 const way = (reads: readonly string[], ...asks: Ask[]): Way => ({
   reads,
-  pairs: (bodies, line, now) => asks.map(([what, said, source]) => ({
+  pairs: (bodies, line, now, shown = {}) => asks.map(([what, said, source]) => ({
     what,
-    said: line.startsWith('–') ? null : said instanceof RegExp ? num(line, said) : said(line),
+    said: line.startsWith('–') ? null : said instanceof RegExp ? num(line, said) : said(line, shown),
     source: answer(() => source(bodies, now, line)),
   })),
 })
@@ -50,6 +50,15 @@ const rows = (body: Body, name: string): Body[] => {
 const total = (body: Body, name: string) => sum(rows(body, name), r => r.value)
 const bare = (thread: string | null | undefined) => (thread ?? '').replace(/^thread:/, '')
 const members = (workforce: Body): Body[] => workforce.domains.flatMap((d: Body) => d.members ?? [])
+/** The seat a thread sits itself: one that answers another's mail (liaison) is on that seat's row too. */
+const seatOf = (s: Body, thread: string): string => {
+  const own = s.seats.filter((x: Body) => bare(x.thread) === thread)
+  return (own.find((x: Body) => !x.via && !x.ended) ?? own[0])?.seat ?? thread
+}
+/** The session that asked, out of what a request says of it. */
+const asker = (r: Body): string => [r.requester_thread, r.requester].map(t => /local_[0-9a-f-]+/.exec(t ?? '')?.[0]).find(Boolean) ?? ''
+/** What waits on the Owner: no drill, and nothing past its date. */
+const pending = (a: Body, q: Body, now: number): Body[] => [...a.approvals.filter((r: Body) => !r.drill && !(Date.parse(r.expires_at) <= now)), ...q.questions]
 const tally = (tasks: Body, ...states: string[]) => count(tasks.tasks, (t: Body) => states.includes(t.state))
 const DAY = 86_400_000
 
@@ -73,6 +82,8 @@ const promql = (q: string) => `/api/v1/telemetry/promql?q=${encodeURIComponent(q
 const unreleased = (repo: string) => `/api/v1/delivery/unreleased?repo=${repo}`
 const REPOS = ['bifrost-platform', 'bifrost-platform-plugin-market-data', 'bifrost-research', 'bifrost-trade-api', 'bifrost-trade-core', 'bifrost-trade-frontend', 'bifrost-trade-infra', 'bifrost-trade-worker', 'bifrost-ui']
 
+/** A branch whose oldest commit not on main was over a week old when the lineage was read. */
+const old = (g: Body, b: Body): boolean => (b.status ?? 'open') === 'open' && b.commits.some((c: Body) => !c.landed_by && !c.landed_sha && Date.parse(g.generated_at) - Date.parse(c.at) > 7 * DAY)
 /** A compute reading's points; one that failed is not an empty one. */
 const points = (b: Body, id: string): Body[] => {
   const m = b.metrics.find((x: Body) => x.id === id)
@@ -116,21 +127,27 @@ export const WAYS: Readonly<Record<string, Way>> = {
       return uniq(members(w).filter(m => m.thread && !/^local_/.test(m.seat) && (m.sessions?.some((s: Body) => live.has(s.thread))
         || [m.awake?.last_beat, m.awake?.last_read, m.sessions?.[0]?.last_beat].some(x => x && now - Date.parse(x) <= DAY))).map(m => bare(m.thread))).size
     }]),
-  'needs-owner': way(['/api/v1/approvals?status=pending', '/api/v1/questions?status=open'], ['cards and questions', first('cards?'), ([a, q]) => a.approvals.length + q.questions.length]),
-  'station-desk': way([tasksOf('station-desk'), `${A}letters/asks?to=roster%3A${keeper('station-desk')}`],
+  'needs-owner': way(['/api/v1/approvals?status=pending', '/api/v1/questions?status=open', SEATS],
+    ['cards and questions', first('cards?'), ([a, q], now) => pending(a, q, now).length],
+    // The three oldest, by who asked.
+    ['who asked', (_, { rows }) => (rows?.length ? rows.map(r => r.aside.split(' · ')[0]).join(', ') : null), ([a, q, s], now) =>
+      pending(a, q, now).sort((x, y) => x.created_at.localeCompare(y.created_at)).slice(0, 3).map(r => seatOf(s, asker(r))).join(', ')]),
+  'station-desk': way([tasksOf('station-desk'), `${A}letters/asks?to=roster%3A${keeper('station-desk')}`, IDLE],
+    ['open in all', first('open:'), ([t, a]) => tally(t, 'queued', 'claimed', 'read') + a.asks.asked - a.asks.answered],
     ['tasks open', /(\d+) tasks?/, ([t]) => tally(t, 'queued', 'claimed', 'read')],
-    ['asks unanswered', /(\d+) asks?/, ([, a]) => a.asks.asked - a.asks.answered]),
+    ['asks unanswered', /(\d+) asks?/, ([, a]) => a.asks.asked - a.asks.answered],
+    ['letters unread', /(\d+) letters unread/, ([t, , i]) => i.unheard.find((u: Body) => bare(u.thread) === bare(t.for))?.unread ?? 0]),
   'station-doorbell': way([IDLE, SEATS], ['seated sessions silent with mail', first('silent with mail'), ([i, s]) => {
     const seated = uniq(s.seats.filter((x: Body) => x.thread && !x.ended).map((x: Body) => bare(x.thread)))
     return count(i.unheard, (u: Body) => !u.busy && seated.has(bare(u.thread)))
   }]),
   'map-scan': share([MAP], 'places read', ([m]) => { const all = Object.keys(m.round.repos), bad: string[] = m.round.failed ?? []; return [count(all, x => !bad.includes(x)), uniq([...all, ...bad]).size] }),
   'audit-desk': way([tasksOf('audit-desk')], ['tasks open', first('open'), ([t]) => tally(t, 'queued', 'claimed', 'read')]),
-  // The time alone.
+  // The time and the day.
   'owner-said': way([`${A}owner-said?limit=50&latest=true`], ['when', l => word(l, /^(\d+:\d+)/), ([s]) => {
     const at = s.messages.map((m: Body) => m.said_at).sort((x: string, y: string) => Date.parse(x) - Date.parse(y)).at(-1)
     return CT(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-  }]),
+  }], ['the day', l => word(l, /, (\w{3} \d+) CT/), ([s]) => CT(s.messages.map((m: Body) => m.said_at).sort((x: string, y: string) => Date.parse(x) - Date.parse(y)).at(-1), { month: 'short', day: 'numeric' })]),
   'mail-backlog': way([`${A}mailboxes`],
     ['letters unread', first('unread'), ([m]) => sum(m.boxes, (b: Body) => b.unread) + m.off_roster.unread],
     ['mailboxes', /in (\d+) mailbox/, ([m]) => count(m.boxes, (b: Body) => b.unread > 0) + m.off_roster.mailboxes]),
@@ -197,7 +214,9 @@ export const WAYS: Readonly<Record<string, Way>> = {
     ['with no target', /(\d+) more ha/, ([w]) => count(rows(w, 'ci_success_ratio'), r => r.labels.pipeline !== 'all' && r.target == null)]),
   // By its oldest commit that has not landed, over a week old when the lineage was read.
   'ci-branches': way(['/api/v1/lineage?days=15&graph=true'], ['branches open over a week', first('branch(?:es)? left open'), ([g]) => count(g.graph.flatMap((r: Body) => r.branches), (b: Body) =>
-    (b.status ?? 'open') === 'open' && b.commits.some((c: Body) => !c.landed_by && !c.landed_sha && Date.parse(g.generated_at) - Date.parse(c.at) > 7 * DAY))]),
+    old(g, b))],
+    ['repositories with none', (_, { share: s }) => s?.good ?? null, ([g]) => count(g.graph, (r: Body) => !r.branches.some((b: Body) => old(g, b)))],
+    ['repositories', (_, { share: s }) => s?.of ?? null, ([g]) => g.graph.length]),
 
   // ---- the Console's parts ----
   // Every scan that sends how many it looked at, and the map's three on the code.
@@ -225,7 +244,9 @@ export const WAYS: Readonly<Record<string, Way>> = {
   // The oldest day kept is left out: the map may have begun to count within it. Two scan rounds of ten minutes are in time.
   'map-kept-up': share([MAP], 'days in time', ([m]) => { const days = keptDays(m); return [count(days, d => d.kept_up.seconds <= 1200), days.length] },
     ['the newest day, minutes', /took (\d+) min/, ([m]) => Math.round(keptDays(m).at(-1).kept_up.seconds / 60)]),
-  'map-unclaimed': way([MAP, CAPS],
+  'map-unclaimed': way([MAP, CAPS, TOOLS],
+    ['in none', first('in no domain'), ([m, c]) => uniq(m.agent_services.unassigned.mcp_tool_names).size + c.standard.find((s: Body) => s.id === 'S20').value],
+    ['tools and routes', (_, { share: s }) => s?.of ?? null, ([, c, t]) => t.tools.length + c.standard.find((s: Body) => s.id === 'S20').of],
     ['MCP tools in none', /(\d+) MCP tools? and/, ([m]) => uniq(m.agent_services.unassigned.mcp_tool_names).size],
     ['routes in none', /and (\d+) routes?/, ([, c]) => c.standard.find((s: Body) => s.id === 'S20').value]),
   // A standard short of its aim when it first moved this week; every one counts what is wrong.
@@ -251,7 +272,7 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'approvals-readings': share(['/api/v1/readings/approvals'], 'requests done', ([r]) => {
     const done = asked(r, 'executed'), approved = asked(r, 'approved'), lost = uniq([...asked(r, 'failed'), ...asked(r, 'unknown'), ...[...asked(r, 'expired')].filter(x => approved.has(x))])
     return [done.size, done.size + lost.size]
-  }, ['approved', /(\d+) approved/, ([r]) => asked(r, 'approved').size], ['done', /(\d+) done/, ([r]) => asked(r, 'executed').size]),
+  }, ['requests', first('requests?'), ([r]) => asked(r, 'requests').size], ['approved', /(\d+) approved/, ([r]) => asked(r, 'approved').size], ['done', /(\d+) done/, ([r]) => asked(r, 'executed').size]),
   'approvals-wall-cards': way(['/api/v1/readings/wall-blocks'],
     ['cards', first('cards?'), ([w]) => sum(w.walls, (x: Body) => sum(Object.values<number>(x.by_seat), n => n))],
     ['walls', /from (\d+) walls?/, ([w]) => w.walls.length]),

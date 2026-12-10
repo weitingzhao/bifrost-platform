@@ -34,7 +34,8 @@ export type Person = { thread: string; name: string; domain: string | null; hear
 export function peopleOf(map: AliveMap): Map<string, Person> {
   const members = map.domains.flatMap(d => d.members ?? [])
   const bySeat = new Map<string, AliveMember>(), byThread = new Map<string, AliveMember>()
-  for (const m of members) { bySeat.set(m.seat, m); if (m.thread) byThread.set(bare(m.thread), m) }
+  // A thread that only answers another seat's mail (liaison) is the seat it sits itself.
+  for (const m of members) { bySeat.set(m.seat, m); if (m.thread && !(m.via && byThread.has(bare(m.thread)))) byThread.set(bare(m.thread), m) }
   const domain = (m: AliveMember, left = 4): string | null => {
     const own = domainOfSeat(m.seat)
     if (own || !left || !m.invited_by) return own

@@ -18,6 +18,8 @@ export const LINE_ALIVE_BLOCKS = defineBlocks('line-alive')
 
 export type AliveMember = {
   seat: string
+  /** "liaison" when nobody sits the seat and the thread only answers its mail. */
+  via?: string
   title?: string
   /** The title the seat's thread last reported in its heartbeats: the desktop sidebar's title, as the Owner named it. */
   thread_title?: string

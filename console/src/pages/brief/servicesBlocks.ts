@@ -1,6 +1,6 @@
 import {
   type Block, type BriefSources, type Cell, type Evaluation, type HarnessManifest, type HookSet, type Reading, type SeatEntry, type SessionManifest,
-  NOT_READ_HERE_WHY, muted, pct, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText,
+  NOT_READ_HERE_WHY, muted, pct, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText, seatEntryByThread,
 } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import { reachBlock } from './reachBlock'
@@ -577,7 +577,7 @@ function currentBlock(c: Ctx): Block {
 function seatIndex(c: Ctx): Map<string, SeatEntry> | null {
   const s = c.src.seats
   if (!s?.ok) return null
-  return new Map(s.data.filter(e => e.thread).map(e => [e.thread!.replace(/^thread:/, ''), e]))
+  return seatEntryByThread(s.data)
 }
 
 function lineNote(c: Ctx, sessions: string[], seatOf: Map<string, SeatEntry> | null): string {

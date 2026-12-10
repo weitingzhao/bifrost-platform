@@ -7,12 +7,15 @@
 /** A number the widget says beside the source's. said null: the line does not say it; source null: the source does not. */
 export type Pair = { what: string; said: number | string | null; source: number | string | null }
 
+/** The share a widget is counted by and the rows it lists, in its own words. */
+export type Shown = { share?: { good: number; of: number }; rows?: readonly { text: string; aside: string }[] }
+
 export type Way = {
   /** The platform's reads it is worked out from, as paths; another read than the widget's own where there is one. */
   reads: readonly string[]
-  /** The bodies of those reads, in order; what the widget says ("13 firing. 0 critical, 9 warning …"); the clock. */
+  /** The bodies of those reads, in order; what the widget says ("13 firing. 0 critical, 9 warning …"); the clock; what it shows beside its words. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a body is read here by what it holds, with no type of the page's
-  pairs: (bodies: readonly any[], line: string, now: number) => Pair[]
+  pairs: (bodies: readonly any[], line: string, now: number, shown?: Shown) => Pair[]
   /** For a widget that may have no number yet: whether its source has none either. Throws when the source was not read. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as pairs
   none?: (bodies: readonly any[]) => boolean
