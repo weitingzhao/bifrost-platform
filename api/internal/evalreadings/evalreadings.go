@@ -126,6 +126,9 @@ type Reading struct {
 	Definition Definition        `json:"definition"`
 	Provenance string            `json:"provenance"`
 	Note       string            `json:"note,omitempty"`
+	// OwnerDomain is the domain whose thing the reading measures
+	// (readingOwners), set on what the route answers.
+	OwnerDomain string `json:"owner_domain,omitempty"`
 
 	// Goal is the target a ledger standard sets this row; nil when none does.
 	*Goal

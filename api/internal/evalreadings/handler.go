@@ -23,6 +23,7 @@ import (
 // window's last day instead of yesterday. name keeps only the readings of
 // those names (comma-separated). series=day answers one reading per day of the
 // window for the named readings (Series).
+// Each reading says whose domain it is (owner_domain).
 // compare=1 sets each reading beside the window just before it (Compare). db
 // and prom are read per request; nil leaves their readings unmeasured. lk
 // is what the readings look up elsewhere (Lookups).
@@ -71,6 +72,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 			}
 		}
 		keep := func(list []Reading) []Reading {
+			list = withOwners(list)
 			if len(names) == 0 {
 				return list
 			}
@@ -177,7 +179,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 				"window":             win,
 				"previous_window":    prevWin,
 				"definition_version": DefinitionVersion,
-				"readings":           Compare(list, withGoals(prevList, goals)),
+				"readings":           Compare(list, withGoals(withOwners(prevList), goals)),
 				"note":               "LAW-8: numbers come only from the system. prev and delta are the same reading over the window before; absent there means the reading had no row then.",
 			})
 			return
