@@ -42,13 +42,15 @@ function useRoom() {
 /* ---------- Now ---------- */
 const SHOWN = 5
 function Track({ w, d }: { w: Widget; d: Of<'track'> }) {
-  const n = Math.max(1, d.stations.length), RANK = { stopped: 0, moving: 1, waiting: 2 }, right = (s: number) => s / n >= 0.6
+  const n = Math.max(1, d.stations.length), RANK = { stopped: 0, moving: 1, waiting: 2 }
+  // A chip starts at its station and stops at the edge; at the last one, which is a station wide, it ends there instead.
+  const place = (s: number) => (s >= n - 1 && s > 0 ? { right: 0 } : { left: `${(s / n) * 100}%`, maxWidth: `${(1 - s / n) * 100}%` })
   const runs = [...d.runs].sort((a, b) => RANK[a.state] - RANK[b.state] || (b.seconds ?? 0) - (a.seconds ?? 0))
   if (!runs.length) return null
   return (
     <>
       <div className="wd-stops" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>{d.stations.map(s => <span key={s}>{s}</span>)}</div>
-      {runs.slice(0, SHOWN).map((r, i) => <a key={`${r.id}${i}`} className="wd-run" href={home(w, w.domain)} title={r.title ?? r.text}><span className="wd-chip" data-state={r.state} style={right(r.station) ? { right: `${(1 - (r.station + 1) / n) * 100}%` } : { left: `${(r.station / n) * 100}%` }}><b>{r.text}</b>{r.seconds == null ? null : <u>{span(r.seconds)}</u>}</span></a>)}
+      {runs.slice(0, SHOWN).map((r, i) => <a key={`${r.id}${i}`} className="wd-run" href={home(w, w.domain)} title={r.title ?? r.text}><span className="wd-chip" data-state={r.state} style={place(r.station)}><b>{r.text}</b>{r.seconds == null ? null : <u>{span(r.seconds)}</u>}</span></a>)}
       {runs.length > SHOWN ? <p className="wd-more">{runs.length - SHOWN} more behind these</p> : null}
     </>
   )
