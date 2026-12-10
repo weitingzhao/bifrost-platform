@@ -30,6 +30,8 @@ export type LedgerLinesRow = {
   headline?: { id?: string; title?: string; status?: string; status_reason?: string; until?: string } | null
   /** Where the line's items stand on being accepted, with their ids (the audit page). */
   acceptance?: Acceptance
+  /** The round it is working on, and what of it is delivered; null: none is open. */
+  current_round?: { id: string; title?: string; items_delivered?: number; items_total?: number; left_ids?: string[] } | null
 }
 
 /** The parts of the all-lines read this block reads. */

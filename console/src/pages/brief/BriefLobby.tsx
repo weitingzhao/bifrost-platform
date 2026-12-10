@@ -3,7 +3,7 @@ import { OwnSummaries } from './SummaryEditor'
 import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
 import { useBriefHead } from './useBriefHead'
-import { type RegisteredPreset, UI_PRESETS } from './blockRegistry'
+import { CLASS_IDS, type RegisteredPreset, UI_PRESETS } from './blockRegistry'
 import { parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
 import { useBriefSources } from './useBriefSources'
@@ -12,8 +12,10 @@ import { type Bucket, GATHERS_SAY, askLobby, lobbyText, type LobbyTile, type Til
 import { tileCardOf } from './lobbyRead'
 import { type GoalRead, goalOf, goalPresets, goalTile, lobbyGoal } from './lobbyGoal'
 import { SummaryGoalView } from './SummaryGoalView'
-import { LOBBY_KINDS, LobbyNow, LobbyStrip } from './LobbyCast'
-import { KIND_NAME, type LobbyKind } from './cards/KindMark'
+import { LOBBY_DOMAINS } from './lobbyDomains'
+import { LobbyFrame, lobbyAddress } from './LobbyFrame'
+import { useLobbyData } from './lobbyData'
+import type { LobbyKind } from './cards/KindMark'
 import './brief.css'
 
 /*
@@ -26,8 +28,11 @@ import './brief.css'
 
 /** The line the lobby was opened from (#brief?line=…) and its face (as=text: what get_brief gives), kept as the hash
  *  changes. */
-function useLobbyAddress(): { line: string | null; text: boolean; kind: LobbyKind | 'all' } {
-  const read = () => { const q = new URLSearchParams(location.hash.split('?')[1] ?? ''); return { line: q.get('line'), text: q.get('as') === 'text', kind: (q.get('lead') === 'all' ? 'all' : LOBBY_KINDS.find(k => k === q.get('lead')) ?? 'now') as LobbyKind | 'all' } }
+function useLobbyAddress(): { line: string | null; text: boolean; kind: LobbyKind | 'all'; dom: string | null } {
+  const read = () => {
+    const q = new URLSearchParams(location.hash.split('?')[1] ?? '')
+    return { line: q.get('line'), text: q.get('as') === 'text', kind: (q.get('lead') === 'all' ? 'all' : CLASS_IDS.find(k => k === q.get('lead')) ?? 'now') as LobbyKind | 'all', dom: LOBBY_DOMAINS.find(d => d.id === q.get('at'))?.id ?? null }
+  }
   const [at, setAt] = useState(read)
   useEffect(() => { const on = () => setAt(read()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
   return at
@@ -138,10 +143,25 @@ function AskBox({ line }: { line: string | null }) {
   )
 }
 
+/** The lobby: one class at a time over every domain, or every page (lead=all). */
 export function BriefLobby() {
+  const { text, kind, dom } = useLobbyAddress()
+  return text || kind === 'all' ? <EveryPage /> : <ClassLobby kind={kind} dom={dom} />
+}
+
+function ClassLobby({ kind, dom }: { kind: LobbyKind; dom: string | null }) {
+  const { data, readers } = useLobbyData()
+  return (
+    <main className="brief brief-lobby" data-testid="brief-lobby" data-wide="">
+      {readers}
+      <LobbyFrame kind={kind} dom={dom} data={data} />
+    </main>
+  )
+}
+
+function EveryPage() {
   // Opened from a line's page, the lobby carries that line's seat and the agent sitting it, the same head as there.
-  const { line, text, kind } = useLobbyAddress()
-  const [stopped, setStopped] = useState(0)
+  const { line, text } = useLobbyAddress()
   const head = useBriefHead({ kind: { level: 'lobby', name: 'Summaries' }, line })
   // The user's own summaries (BRIEF-SPEC 5f): a group of their own at the top, with the way to make one.
   const user = useBriefPages()
@@ -170,14 +190,6 @@ export function BriefLobby() {
         <pre className="brief-text" data-testid="brief-text">{reading ? 'reading the system…' : lobbyText(all, opening)}</pre>
       </main>
     )
-  if (kind !== 'all')
-    return (
-      <main className="brief brief-lobby" data-testid="brief-lobby" data-wide="">
-        <BriefHead title="Every domain, one kind at a time" of={head} text={lobbyHref(line, true)} scope={<a className="lobby-console" href="#" title="Open the Ops Console">Ops Console ›</a>} />
-        <LobbyStrip kind={kind} stopped={stopped} />
-        {kind === 'now' ? <LobbyNow onStopped={setStopped} /> : <p className="lobby-none">{KIND_NAME[kind]} is not drawn yet: Now comes first.</p>}
-      </main>
-    )
   return (
     <main className="brief brief-lobby" data-testid="brief-lobby" data-wide="">
       {/* The same head as every brief page, at the top level (Owner 12-07): the level chip, the account on the right. */}
@@ -191,7 +203,7 @@ export function BriefLobby() {
         picked={bucket ? picked : null}
         onPick={setPicked}
       />
-      <LobbyStrip kind="all" stopped={stopped} />
+      <p className="lobby-none"><a href={lobbyAddress('now', null)}>Every domain, one kind at a time ›</a></p>
       <AskBox line={line} />
       {goalReaders}
       {opening && !bucket ? <SummaryGoalView s={opening} /> : null}
