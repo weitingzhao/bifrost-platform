@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { pageRead } from '@/api/briefReads'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
@@ -32,8 +32,9 @@ const CARD_READS: readonly { dom: string | null; ids: string[]; address: string 
   return ids.length ? [cardRead(dom, ids, dom ? domainLine(dom) : null)] : []
 })
 
-/** One set of cards. Draws nothing. */
-function CardsReader({ dom, address, onRead }: { dom: string | null; address: string; onRead: (dom: string | null, d: Cards) => void }) {
+/** One set of cards. Draws nothing. Works them out again only when one of its own reads answers: some blocks take most
+ *  of a second, and a card that says its age differs every time, so working them out as the page draws never ends. */
+const CardsReader = memo(function CardsReader({ dom, address, onRead }: { dom: string | null; address: string; onRead: (dom: string | null, d: Cards) => void }) {
   const spec = useMemo(() => parseBriefHash(address), [address])
   const plan = useMemo(() => briefPlan(spec), [spec])
   const reads = useBriefSources(spec, plan)
@@ -47,7 +48,7 @@ function CardsReader({ dom, address, onRead }: { dom: string | null; address: st
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says the cards; the array is new every render
   useEffect(() => { if (d) onRead(dom, d) }, [dom, key, onRead])
   return null
-}
+})
 
 const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', path: LINES_PATH, engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
 /** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */
@@ -86,6 +87,6 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
   const reads = [...CARD_READS.filter(r => r.dom == null || dom == null || r.dom === dom || more.includes(r.dom)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
-  const data: ScopeData = { now: Date.now(), cards, dark, people: map.data ? peopleOf(map.data) : new Map(), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  const data: ScopeData = { now: Date.now(), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
   return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

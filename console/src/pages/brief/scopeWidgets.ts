@@ -53,9 +53,16 @@ export function widgetsOf(d: ScopeData, blocks: readonly RegisteredBlock[] = WID
       for (const [domain, own] of byDomain(made as { domain: string | null }[])) put({ ...m.of(own, d, domain), id: b.id, domain, split: true }, k.parts)
     }
   }
-  for (const b of SPARE_BLOCKS) { const card = d.cards.get(b.id); if (card) out[b.class].spare.push({ ...cardWidget(card, b.class, homeOf(b)), count: null }) }
+  for (const b of SPARE_BLOCKS) {
+    const card = d.cards.get(b.id), why = d.dark.get(b.id)
+    if (card) out[b.class].spare.push({ ...cardWidget(card, b.class, homeOf(b)), count: null })
+    else if (d.spare.includes(b.id) && why) out[b.class].spare.push({ ...waiting(b), unit: 'not read', say: why })
+  }
   return out
 }
+
+/** A widget a person put on a page, until its block is read. */
+export const waiting = (b: RegisteredBlock): Widget => ({ id: b.id, kind: b.class!, domain: homeOf(b), name: b.tab ?? b.name, value: '–', unit: '', say: 'Reading it now.', count: null, draw: { as: 'word' } })
 
 const PLACE = new Map(DOMAINS.map((d, i) => [d.id, i]))
 const place = (w: Widget) => (w.split ? -1 : w.domain == null ? DOMAINS.length : PLACE.get(w.domain) ?? DOMAINS.length)

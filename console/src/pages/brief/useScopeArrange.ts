@@ -11,7 +11,7 @@ import { type Laid, grouped, groupSet, laidOut, moved, pageKey, proposedDef, put
 import { type Sort, SORTS, sortBy } from './scopeClasses'
 import { DOMAIN_BY_ID } from './scopeDomains'
 import type { Editing } from './scopeStage'
-import { SPARE_BLOCKS, WIDGET_BLOCKS, type Widgets, guest, homeOf, pick } from './scopeWidgets'
+import { SPARE_BLOCKS, WIDGET_BLOCKS, type Widgets, guest, homeOf, pick, waiting } from './scopeWidgets'
 import type { ToolsOn } from './SummaryEditor'
 import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './summaryProposal'
 import type { UserPages } from './useBriefPages'
@@ -24,6 +24,7 @@ import type { Widget } from './widgets/widget'
 
 const NAMES = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const FINDABLE: readonly RegisteredBlock[] = [...WIDGET_BLOCKS, ...SPARE_BLOCKS]
+const byName = new Map(FINDABLE.map(b => [b.id, b]))
 const isWidget = new Set(FINDABLE.map(b => b.id))
 const isSpare = new Map(SPARE_BLOCKS.map(b => [b.id, b]))
 const domainName = (b: RegisteredBlock) => DOMAIN_BY_ID.get(homeOf(b) ?? '')?.name ?? ''
@@ -72,9 +73,9 @@ export function useScopeArrange(scope: Scope, all: Widgets, user: UserPages, hex
   const was = user.pages[key], shown = isDrawable(asked) ? proposedDef(asked.def, ids) : was
   const byId = useMemo(() => {
     const m = new Map(own.map(w => [w.id, w]))
-    for (const id of [...(shown?.blocks ?? []), ...Object.values(shown?.groups ?? {}).flatMap(g => g.blocks)]) { const w = m.has(id) ? undefined : guest(all, id, scope.dom); if (w) m.set(id, w) }
+    for (const id of [...(shown?.blocks ?? []), ...Object.values(shown?.groups ?? {}).flatMap(g => g.blocks)]) { if (m.has(id)) continue; const b = byName.get(id), w = guest(all, id, scope.dom) ?? (b?.class === scope.kind && (isSpare.has(id) || homeOf(b) !== scope.dom) ? waiting(b) : undefined); if (w) m.set(id, w) }
     return m
-  }, [all, own, shown, scope.dom])
+  }, [all, own, shown, scope.dom, scope.kind])
   const laid = laidOut(shown, ids, (sort: Sort, id) => { const w = byId.get(id); return w ? sortBy(sort)(w) : null })
 
   // A change that is not a sort is made to the person's own order, which a sort lies over.

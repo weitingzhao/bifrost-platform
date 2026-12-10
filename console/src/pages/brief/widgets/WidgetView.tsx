@@ -119,7 +119,7 @@ function Schedule({ w, d, room: W }: { w: Widget; d: Of<'round'>; room: number }
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="The rounds under way">
       <defs><pattern id="wd-late" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" className="wd-late-a" /><rect width="3.5" height="8" className="wd-late-b" /></pattern></defs>
-      {days.map((t, i) => <g key={t}><path className="wd-line" d={`M${x(t)} 24V${H}`} />{Math.abs(x(t) - x(now)) < 46 || (i - today) % every ? null : <text x={x(t)} y="14" textAnchor="middle">{short(t)}</text>}</g>)}
+      {days.map((t, i) => <g key={t}><path className="wd-line" d={`M${x(t)} 24V${H}`} />{Math.abs(x(t) - x(now)) < 54 || (i - today) % every ? null : <text x={x(t)} y="14" textAnchor="middle">{short(t)}</text>}</g>)}
       {rs.map((r, i) => {
         const y = 32 + i * h + (tight ? 18 : 0), bh = 26, start = r.started ?? from, end = Math.max(r.due ?? now, start + DAY / 4), full = r.delivered >= r.total, cw = Math.max(8, x(end) - x(start)) / r.total
         const tail = r.lateMs ? `${span(r.lateMs / 1000)} late` : full ? 'close it' : r.due == null ? 'no date' : `to ${short(r.due)}`

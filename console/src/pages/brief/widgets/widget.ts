@@ -28,6 +28,8 @@ export type ScopeData = {
   /** Every block's card that has answered, by the block's id; dark: the blocks whose cards could not be worked out, why. */
   cards: ReadonlyMap<string, CardSummary>
   dark: ReadonlyMap<string, string>
+  /** The blocks a person put on this page that no page counts. */
+  spare: readonly string[]
   people: ReadonlyMap<string, Person>
   lines?: Read<LedgerLines>
   rounds: ReadonlyMap<string, RoundDates>

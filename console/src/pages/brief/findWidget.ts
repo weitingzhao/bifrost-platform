@@ -32,6 +32,9 @@ export function matchOf(b: Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answer
 
 /** The blocks that answer the words, the best of them, class by class in the order given. */
 export function findIn<B extends Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answers' | 'class'>>(blocks: readonly B[], words: string, kinds: readonly string[], domainOf: (b: B) => string = () => '', most = 24): B[] {
-  const found = blocks.map((b, i) => ({ b, i, m: matchOf(b, words, domainOf(b)) })).filter(x => x.m > 0).sort((x, y) => y.m - x.m || x.i - y.i).slice(0, most)
+  const all = blocks.map((b, i) => ({ b, i, m: matchOf(b, words, domainOf(b)) })).filter(x => x.m > 0).sort((x, y) => y.m - x.m || x.i - y.i)
+  // Beside the ones that say all of it, the ones that only share a word or two are in the way.
+  const top = all[0]?.m ?? 0, least = top >= 3 ? 2 : top - 0.25
+  const found = all.filter(x => x.m >= least).slice(0, most)
   return found.sort((x, y) => kinds.indexOf(x.b.class ?? '') - kinds.indexOf(y.b.class ?? '') || y.m - x.m || x.i - y.i).map(x => x.b)
 }
