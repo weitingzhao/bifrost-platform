@@ -39,6 +39,9 @@ class Whole(unittest.TestCase):
         self.assertEqual((rec['count'], rec['of'], len(rec['records'])), (1, 2, 1))
 
     def test_a_registry_rule_counts_places_of_a_number(self):
+        # A ref longer than the platform takes is cut, not sent whole (12-10: ui_page_logic refused, 400).
+        rec, = scan.records({'ui_page_logic': ('page-logic-v1', [(os.path.join(self.root, 'b.ts'), 1, '数' * 60)], [self.root])}, 'now')
+        self.assertEqual(rec['records'][0]['ref'], '数' * 39 + '…')
         rec, = scan.records({'ui_layer_unset': ('layer-unset', [(os.path.join(self.root, 'b.ts'), 1, 'x')], [self.root], 7)}, 'now')
         self.assertEqual((rec['count'], rec['of']), (1, 7))
 

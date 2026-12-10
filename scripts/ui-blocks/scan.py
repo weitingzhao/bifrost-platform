@@ -794,6 +794,16 @@ def skill_files(skills):
     return sum(1 for _, _, files in os.walk(skills) for f in files if f.endswith('.md'))
 
 
+MAX_REF = 120
+
+
+def cut(ref):
+    """A ref as long as the platform takes one (checkup maxScanRef, bytes): a longer one had its whole scan refused, 400
+    (12-10 laws-checkup, ui_page_logic)."""
+    raw = ref.encode()
+    return ref if len(raw) <= MAX_REF else raw[:MAX_REF - 3].decode(errors='ignore') + '…'
+
+
 def records(places_by_scan, now):
     """Law-scan records, one per (scan, repository) whose root is a git checkout. A scan given a fourth part, the
     number of things it looked at, sends it as of (Brief spec 5a: a layer reads wired of all): a number, or a function
@@ -808,7 +818,7 @@ def records(places_by_scan, now):
             if top is None:
                 continue
             repo = repo_name(top)
-            items = [{'file': os.path.relpath(os.path.realpath(p), os.path.realpath(top)), 'line': n, 'clause': 'ZONE-2', 'kind': kind, 'ref': ref}
+            items = [{'file': os.path.relpath(os.path.realpath(p), os.path.realpath(top)), 'line': n, 'clause': 'ZONE-2', 'kind': kind, 'ref': cut(ref)}
                      for p, n, ref in places if os.path.realpath(p).startswith(os.path.realpath(top) + os.sep)]
             if by_file:
                 # One record per file, its first place: the platform takes exactly count records (or the first
