@@ -219,12 +219,14 @@ func Queries() []telemetry.QuerySpec {
 		// two nodes with the same model differ by two orders of magnitude in
 		// write tail, so the readings are the model and the measured latency.
 		{
+			// node_nvme_info names the controller (nvme0), the latency rows its
+			// namespace (nvme0n1): one name, so a disk is one row.
 			ID:     "compute_disks_now",
 			Title:  "Disks in each cluster node",
 			Unit:   "list",
 			Target: "a register, no target",
 			Note:   "NVMe model and firmware as each node reports them (node exporter). The model alone does not say how fast a disk is: read the write latency rows below.",
-			Build:  fixed(`max by (nodename, device, model, firmware_revision) (node_nvme_info{pod!=""} * on (instance) group_left (nodename) node_uname_info)`),
+			Build:  fixed(`max by (nodename, device, model, firmware_revision) (label_replace(node_nvme_info{pod!=""}, "device", "${1}n1", "device", "(nvme[0-9]+)") * on (instance) group_left (nodename) node_uname_info)`),
 		},
 		{
 			ID:     "compute_disk_write_ms_p50",
