@@ -38,6 +38,8 @@ export type Data = {
   /** The widgets a person put on this page that no page counts. */
   spare?: readonly string[]
   people?: ReadonlyMap<string, Person>
+  /** Which widgets a call has put in is not read yet. */
+  plugging?: boolean
   /** Nobody is signed in. */
   signedOut?: boolean
 }
@@ -89,6 +91,10 @@ export type Widget = {
    *  from what its class counts of it: stops, met, rounds, debts, verdicts; null: it is listed and not counted. How it is
    *  drawn counts for nothing. */
   count?: { n: number; of?: number } | null
+  /** When its number was so, where that is well before it was read; the engine says it. */
+  upTo?: number
+  /** It is older than it may be: shown, and not counted. */
+  old?: true
   /** Its reading did not answer: it is listed, and what it would count is not known. */
   dark?: true
   /** Past its date (Build). */
@@ -151,6 +157,13 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 export const nameOf = (id: string | null) => (id ? DOMAIN_BY_ID.get(id)?.name ?? id : '')
 export const ago = (s: number) => { const t = span(s); return t.endsWith(' d') ? plural(parseInt(t), 'day') : t.endsWith('h') ? plural(parseInt(t), 'hour') : `${parseInt(t)} min` }
 export const dayOf = (t: number | string) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: HOST.zone })
+/** A time before now, as it is said: last midnight, 14:05, yesterday 14:05, Dec 3, Jan 1, 2020. */
+export function upTo(t: number, now: number): string {
+  const day = (x: number) => new Date(x).toLocaleDateString('en-CA', { timeZone: HOST.zone }), hour = new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: HOST.zone })
+  if (day(t) === day(now)) return hour === '00:00' ? 'last midnight' : hour
+  if (day(t) === day(now - DAY)) return `yesterday ${hour}`
+  return now - t < 300 * DAY ? dayOf(t) : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: HOST.zone })
+}
 export const pct = (good: number, of: number) => shareText({ good, of })
 /** Better or worse as it is shown: by the count of the same whole, by the percent when the whole itself changed. */
 export function trendOf(name: string, now: { good: number; of: number }, was: Earlier): Trend {

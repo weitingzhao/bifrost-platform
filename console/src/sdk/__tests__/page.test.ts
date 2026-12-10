@@ -46,7 +46,7 @@ describe('a widget plugged in', () => {
   })
   it('one that does not say what its class adds up is refused', () => {
     const bad: Plug = { ...share('bad', 'docks', null), class: 'now', make: () => ({ id: 'bad', kind: 'now', domain: null, name: 'Bad', value: '1', unit: '', say: 'x', draw: { as: 'word' } }) }
-    expect(of(bad).now.refused).toEqual([{ name: 'Bad', why: 'it does not say what is stopped' }])
+    expect(of(bad).now.refused).toEqual([{ id: 'bad', name: 'Bad', why: 'it does not say what is stopped' }])
   })
   it('one not read is out of the sum, and said', () => {
     const got = of(share('x', 'docks', 4), share('y', 'docks', undefined))

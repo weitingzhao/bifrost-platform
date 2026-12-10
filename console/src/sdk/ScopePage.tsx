@@ -4,6 +4,7 @@ import { type BandKind, CLASS_BY_ID, CLASS_IDS } from './classes'
 import { PAGE, type UserPages } from './page'
 import { PageTools } from './PageTools'
 import { KindIcon } from './KindMark'
+import { PluginsPage } from './PluginsPage'
 import { ProposalBar } from './ProposalBar'
 import { type Scope, asText, proposalIn, scopeAddress, scopeOf, stepOf, textAddress } from './scope'
 import { DomainBoard } from './DomainBoard'
@@ -68,7 +69,9 @@ function useKeys(scope: Scope, text: boolean, done: (() => void) | null) {
 /** The class pages a scope draws: its own, or each of them. */
 const pagesOf = (s: Scope): Scope[] => (s.every && !s.own ? CLASS_IDS.map(kind => ({ kind, dom: s.dom })) : [s])
 
-export function ScopePage({ scope }: { scope: Scope }) {
+export const ScopePage = ({ scope }: { scope: Scope }) => (scope.plugs ? <PluginsPage scope={scope} /> : <Lobby scope={scope} />)
+
+function Lobby({ scope }: { scope: Scope }) {
   const { kind, dom, only, own } = scope, every = scope.every && !own
   useWearTheme()
   const user = PAGE.usePages()
@@ -85,7 +88,8 @@ export function ScopePage({ scope }: { scope: Scope }) {
   const picked = only && shown.some(w => only.includes(w.id)) ? shown.filter(w => only.includes(w.id)) : null
   const one = picked?.length === 1 ? picked[0] : undefined
   // Widgets picked that the page does not have: an address from elsewhere. It is all of the page, and its address says so.
-  const stale = !!only && !picked && !view.reading && !view.partial
+  const waits = data.plugging || CLASS_IDS.some(k => all[k].reading.some(x => only?.includes(x.id)))
+  const stale = !!only && !picked && !waits && !view.reading && !view.partial
   useEffect(() => { if (stale && !text) window.location.replace(scopeAddress({ ...scope, only: [] })) }, [stale, text, scope])
   useKeys(scope, text, page.editing?.done ?? null)
   // A widget just found says where the page stands instead.
@@ -103,7 +107,7 @@ export function ScopePage({ scope }: { scope: Scope }) {
     const picks = shown.length > 1 && !page.editing && (way === 'balanced' || (way === 'summary' && picked)) ? <PickRow key={`${kind}/${dom}/${every}`} scope={scope} widgets={shown} picked={picked ?? []} lines={way === 'balanced' ? 1 : 2} sum={scope.every ? '' : sumSaid(numberOf(all, kind, dom))} /> : way === 'balanced' ? <div className="lf-pickrow" /> : null
     if (every && dom == null) return <>{picks}<DomainBoard rows={boardOf(all)} reading={view.reading} /></>
     if (every) return <>{picks}{classesShown(all, scope).map(k => <ClassSection key={`${k}/${dom}`} way={way} kind={k} dom={dom!} only={picked ? only : undefined} all={all} data={data} user={user} />)}</>
-    if (only && !picked && view.reading) return <>{picks}<p className="lf-wait">Reading the system.</p></>
+    if (only && !picked && (waits || view.reading)) return <>{picks}<p className="lf-wait">Reading the system.</p></>
     return <>{picks}<ScopeStage key={own ?? `${kind}/${dom}`} scope={scope} view={view} laid={narrowed(page.laid, picked?.map(w => w.id) ?? null)} lone={!!one} widgets={page.widgets} sizes={page.sizes} editing={page.editing} way={way} spot={page.spot}
       bar={page.proposal ? <ProposalBar proposal={page.proposal.read} name={page.proposal.name} onKeep={() => { page.proposal!.keep(); leave() }} onDismiss={leave} /> : null} /></>
   }

@@ -1,14 +1,13 @@
-import type { Plug } from '../../agents/index'
-import type { Harbour } from '../numbers'
+import { type Plug, shown } from '../../agents/index'
 
 export default {
-  id: 'repairs', name: 'Repairs', class: 'debt', home: 'docks',
+  id: 'repairs', reading: 'repairs', name: 'Repairs', class: 'debt', home: 'docks',
   ask: ['What repairs are waiting', 'Which repair has waited the longest'], answers: 'Which repairs wait, and how many days each has',
-  make: d => {
-    const { repairs } = d as Harbour, oldest = [...repairs].sort((a, b) => (b.days ?? 0) - (a.days ?? 0))[0]
+  make: shown('repairs', 'rows', a => {
+    const debts = a.rows.map(r => ({ id: r.id ?? r.text, domain: 'docks', days: r.days ?? null, urgent: !!r.bad, title: r.text })), oldest = [...debts].sort((x, y) => (y.days ?? 0) - (x.days ?? 0))[0]
     return {
-      id: 'repairs', kind: 'debt', domain: 'docks', name: 'Repairs', value: String(repairs.length), unit: 'waiting',
-      say: oldest ? `${oldest.title} has waited ${oldest.days} days.` : 'None waits.', debts: repairs, draw: { as: 'age', debts: repairs },
+      value: String(debts.length), unit: 'waiting', say: oldest ? `${oldest.title} has waited ${oldest.days} days.` : 'None waits.',
+      debts, draw: { as: 'age', debts },
     }
-  },
+  }),
 } satisfies Plug

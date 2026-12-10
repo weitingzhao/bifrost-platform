@@ -125,6 +125,8 @@ export type CardSummary = {
   scope: string
   /** When it was worked out (ISO), and how often the page works it out again ("60 s", "when written"). */
   at: string | null
+  /** When its number was so, where all it reads is of whole days that have ended. */
+  upTo?: number
   every: string
   /** pct: a share drawn beside the unit, as loud as the number (Delivered's "on PROD · 67%"). */
   main: { value: string; unit: string; pct?: string; /** The number's colour, one of the state colours: green all well, yellow something stalled or waiting, red something wants someone. Grey or none: plain. */ tone?: Mark; /** The number is a verdict, and this is its word (Poor, Fair, Healthy): its colour says how good, not what state some work is in, so nothing reads it as Waiting on you or Nobody moving. */ grade?: string; /** A short line beside the number (a past round's count left undelivered). */ aside?: string }

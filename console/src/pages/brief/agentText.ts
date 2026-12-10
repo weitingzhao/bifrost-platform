@@ -1,5 +1,5 @@
 import { ownTime } from '../../api/readAges'
-import { everyView, pageOf, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from '../../sdk/agents/index'
+import { everyView, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from '../../sdk/agents/index'
 import { addressOfRead } from './engineReads'
 import type { Read } from './briefCells'
 import { briefCards } from './briefCards'
@@ -10,7 +10,7 @@ import { type PlatformGet, readBriefSources, readFromPlatform } from './briefTex
 import type { CardSummary } from './cards/cardTypes'
 import { WIDGET_BLOCKS, blocksOf, plugIn } from './plugged'
 import { domainOfSeat, peopleOf } from './scopeDomains'
-import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
+import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
 import { readoutOf } from './systemReadings'
 import { CHANGES_READ, shownBy, standWith } from './widgetChanges'
 import type { RoundDates, ScopeData, WidgetModule } from './widgets/widget'
@@ -36,12 +36,13 @@ const dataOf = <T,>(r: Read<T>): T | undefined => (r.ok ? r.data : undefined)
 export async function scopeTextFromPlatform(address: string, get: PlatformGet, files: readonly string[], now = Date.now()): Promise<string | null> {
   if (!scopeOf(address)) return null
   // With the widgets put in by a call; a platform that keeps none has none.
-  const forms = standWith(dataOf(await readFromPlatform(CHANGES_READ, get)) ?? [])
+  const changes = dataOf(await readFromPlatform(CHANGES_READ, get)) ?? [], forms = standWith(changes)
   const scope = scopeOf(address)!
   if (scope.only && !scope.only.some(id => PLUG_BY_ID.has(id))) return `No widget is called ${scope.only.join(' or ')}.`
   await plug(files)
   // Not one of the page's numbers, so its hour does not make the page an hour old.
   const { all, data, at } = await readScope(scope, get, now, dataOf(await readFromPlatform(CHECKS_READ, get)), forms)
+  if (scope.plugs) return pluginsText(all, data, changes, scope)
   const act = (scope.only ?? []).flatMap(id => { const tools = PLUG_BY_ID.get(id)?.tools; return tools?.length ? [`To act on it: ${tools.join(', ')}.`] : [] })
   return [scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now), ...act].join('\n\n')
 }
@@ -67,7 +68,7 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
     let why = 'it draws no card'
     try {
       const { sources } = await readBriefSources(spec, once)
-      for (const c of briefCards(spec, buildBlocks(spec, sources), now)?.cards ?? []) cards.set(c.id, c)
+      for (const c of briefCards(spec, buildBlocks(spec, sources), now)?.cards ?? []) cards.set(c.id, datedCard(c, sources.evaluation.ok ? sources.evaluation.data.window?.to : undefined))
     } catch (e) { why = e instanceof Error ? e.message : String(e) }
     for (const id of r.ids) if (!cards.has(id)) dark.set(id, why)
   }

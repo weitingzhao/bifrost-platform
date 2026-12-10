@@ -45,7 +45,7 @@ export const blocksOf = (id: string): string[] => [id, ...(MODULES.get(id)?.with
 /** The blocks whose cards a domain's widgets are drawn from. */
 export const cardIdsOf = (dom: string | null): string[] => [...new Set(WIDGET_BLOCKS.filter(b => homeOf(b) === dom).flatMap(b => blocksOf(b.id)))]
 
-const formOf = (b: RegisteredBlock) => ({ id: b.id, was: b.was, name: b.name, tab: b.tab, class: b.class!, home: homeOf(b), ask: b.ask, answers: b.answers, goal: b.summary?.goal, goal_by: b.summary?.goal_by, fresh_min: b.fresh_min, sum_of: b.sum_of })
+const formOf = (b: RegisteredBlock) => ({ id: b.id, was: b.was, name: b.name, tab: b.tab, class: b.class!, home: homeOf(b), ask: b.ask, answers: b.answers, goal: b.summary?.goal, goal_by: b.summary?.goal_by, keeper: b.line, reads: b.reads, fresh_min: b.fresh_min, sum_of: b.sum_of })
 /** A block as the engine takes a widget: by its module where it has one, else by its card. */
 export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetModule> = MODULES): Plug => ({
   ...formOf(b),

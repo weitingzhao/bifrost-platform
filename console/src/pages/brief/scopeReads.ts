@@ -1,6 +1,8 @@
 import { addressOfRead } from './engineReads'
 import { aliveMapOf } from './aliveBlocks'
+import { UI_BLOCKS } from './blockRegistry'
 import type { Evaluation } from './briefCells'
+import type { CardSummary } from './cards/cardTypes'
 import { type ReadDef, LEDGER_LINES_ENGINE_ASKS, LEDGER_LINE_ENGINE_ASKS, briefReadList, evaluationRead } from './briefReadList'
 import { parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
@@ -43,6 +45,13 @@ export function readTimes({ address, ids }: Pick<CardRead, 'address' | 'ids'>, t
 export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
 /** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */
 export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', engine: { group: 'agents', name: 'ledger-debt', params: { entries: 'true' } }, parse: lineDebtOf }
+/** Reads that are of whole days that have ended, and of nothing since. */
+const OF_DAYS = /^\/api\/v1\/(?:readings\/evaluation(?:\?|$)|lineage$)/
+/** A block's card, saying up to when its number is where all it reads is of such days; to: the end of the last of them. */
+export function datedCard(c: CardSummary, to: string | undefined): CardSummary {
+  const reads = UI_BLOCKS.find(b => b.id === c.id)?.reads ?? []
+  return to && reads.length && reads.every(r => OF_DAYS.test(r)) ? { ...c, upTo: Date.parse(to) } : c
+}
 export const MAP_READ: ReadDef<ReturnType<typeof aliveMapOf>> = { label: 'workforce', engine: { group: 'catalog', name: 'workforce', params: {} }, parse: aliveMapOf }
 export const VERDICTS_READ: ReadDef<Evaluation> = evaluationRead(7, ['audit_conclusions'], true)
 export const NODES_READ: ReadDef<ReturnType<typeof computeReadingsOf>> = { label: 'compute readings', engine: { group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } }, parse: computeReadingsOf }

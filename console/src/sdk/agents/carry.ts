@@ -9,7 +9,10 @@
 export type Told = { id: string; name: string; class: string; domain: string | null; ask: readonly string[]; answers: string; open: string; read: string
   /** Not a widget but a page of them: the words it is heard in, a group for its class and one for its domain. A question
    *  that has one of every group, and no widget's own words, is that page's. */
-  heard?: readonly (readonly string[])[] }
+  heard?: readonly (readonly string[])[]
+  /** One that a call put in: the reading it shows, in the system's words, and who put it in. Its name and what it
+   *  answers are that one's words, and are told as such. */
+  shown?: { name: string; means: string; by: string } }
 /** The system an install stands in: system.mjs, its default export. read: one widget in words, for an install that
  *  brings the tools; a system with tools of its own leaves it out. */
 export type System = {
@@ -142,9 +145,16 @@ export function pointedBy(prompt: string, list: readonly Told[]): Told[] {
 /** Whether a prompt asks something of the kind widgets answer: with nothing pointed to, it is one nothing answers. */
 export const isAsked = (prompt: string): boolean => long(prompt) <= 60 && [...said(question(prompt) ?? '').ways].some(x => x !== 'which')
 
+/** What a widget is, in the system's words first; what whoever put it in says of it after, as theirs. */
+const isOf = (w: Told, place: string): string => { const bare = (t: string) => t.replace(/[.。]$/, ''); return w.shown ? `\`${w.id}\` ${w.shown.name}${place}: ${bare(w.shown.means)}. ${w.shown.by} says: "${w.name}: ${bare(w.answers)}"` : `\`${w.id}\` ${w.name}${place}: ${bare(w.answers)}.` }
 /** One widget in a line. */
-export const lineOf = (w: Told): string => (w.heard ? `${[w.domain, w.class].filter(Boolean).join(', ')}, a page of widgets: ${w.answers} Numbers: ${w.read}. Page: ${w.open}` : `\`${w.id}\` ${w.name} (${[w.domain, w.class].filter(Boolean).join(', ')}): ${w.answers.replace(/[.。]$/, '')}. Asked as: ${w.ask.join(' / ')}. Numbers: ${w.read}. Page: ${w.open}`).replace(/\s+/g, ' ')
+export const lineOf = (w: Told): string => (w.heard ? `${[w.domain, w.class].filter(Boolean).join(', ')}, a page of widgets: ${w.answers} Numbers: ${w.read}. Page: ${w.open}` : `${isOf(w, ` (${[w.domain, w.class].filter(Boolean).join(', ')})`)} Asked as: ${w.ask.join(' / ')}. Numbers: ${w.read}. Page: ${w.open}`).replace(/\s+/g, ' ')
 /** What the hook adds to a prompt; null: no widget answers it. */
 export const hintOf = (found: readonly Told[]): string | null => (found.length ? `A widget answers this. Read it before looking anywhere else:\n${found.map(w => `- ${lineOf(w)}`).join('\n')}` : null)
 /** The skill's catalog. */
-export const catalogOf = (all: readonly Told[], list = all.filter(w => !w.heard)): string => [...new Set(list.map(w => w.domain))].map(d => `## ${d ?? 'No domain'}\n\n${list.filter(w => w.domain === d).map(w => `- ${lineOf(w)}`).join('\n')}`).join('\n\n')
+export const catalogOf = (all: readonly Told[], list = all.filter(w => !w.heard), line = lineOf): string => [...new Set(list.map(w => w.domain))].map(d => `## ${d ?? 'No domain'}\n\n${list.filter(w => w.domain === d).map(w => `- ${line(w)}`).join('\n')}`).join('\n\n')
+/** What answers a question. Words that find nothing do not say that nothing answers it: every widget then, short, for whoever asked to choose from. read: how one is read. */
+export function answersTo(ask: string, all: readonly Told[], read: string): string {
+  const found = pointedBy(ask, all)
+  return found.length ? found.map(lineOf).join('\n') : `None found by those words. These are all the widgets: if one of them answers it, read it by its id (${read}).\n\n${catalogOf(all, undefined, w => isOf(w, ''))}`
+}

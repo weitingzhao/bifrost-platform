@@ -2,6 +2,7 @@
  * few pieces of the house it stands in. */
 
 import type { ComponentType, ReactNode } from 'react'
+import type { Change } from './changes'
 import type { BriefPageDef } from './pageShape'
 import type { Proposal } from './proposal'
 import type { Data, WidgetFamily } from './widget'
@@ -40,6 +41,9 @@ export type PageHost = {
   useSizes: (page: string) => CardSizes
   /** An agent's proposal for a page; null: none is asked for, or it is being read. */
   useProposal: (hex: string | null, page: string) => Proposal | { why: string } | null
+  /** What calls did to the widgets, and keeping one thing more: a person's word that it is right, or a change put back;
+   *  it answers why it was not kept. Left out: nothing is put in by a call here. */
+  usePlugs?: () => { changes: readonly Change[]; put: (c: Change) => Promise<string | null> }
   Head: ComponentType<HeadProps>
   /** Every row behind a widget. */
   Rows?: ComponentType<{ id: string }>

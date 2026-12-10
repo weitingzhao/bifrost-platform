@@ -38,14 +38,17 @@ function meansOf(name: string, r: Row): string {
   return `${wordsFor(name) ? '' : `${name.replace(/_/g, ' ')}, `}${DAYS} days${rule ? `: ${clip(rule, 160)}` : ''}`
 }
 
+/** How old a readout may be: it is of whole days that have ended, the last of them yesterday, which a change of the
+ *  clocks makes an hour longer; and an hour to be read in. */
+const WITHIN = 26 * 3600
 /** Every reading a readout has. */
 export function readingsIn(e: Evaluation): Reading[] {
   const by = new Map<string, Row[]>()
   for (const r of e.readings ?? []) by.set(r.name, [...(by.get(r.name) ?? []), r])
   return [...by].flatMap(([name, rows]): Reading[] => {
     const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), domain = domainOf(one.owner_domain)
-    const list = { means: whole ? `${means} (each)` : means, form: isTime(one) ? 'events' as const : 'rows' as const, domain }
-    return [...(whole ? [{ id: name, ...said, means, form: 'number' as const, domain }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list }] : [])]
+    const list = { means: whole ? `${means} (each)` : means, form: isTime(one) ? 'events' as const : 'rows' as const, domain, within: WITHIN }
+    return [...(whole ? [{ id: name, ...said, means, form: 'number' as const, domain, within: WITHIN }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list }] : [])]
   })
 }
 

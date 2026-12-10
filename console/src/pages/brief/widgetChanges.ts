@@ -1,4 +1,4 @@
-import { type Change, formsAfter, hostWith, type Read, type Reading, start, type WidgetForm } from '../../sdk/agents/index'
+import { type Change, formsAfter, hostWith, type Read, type Reading, start, taken, type WidgetForm } from '../../sdk/agents/index'
 import type { Evaluation, Read as Answered } from './briefCells'
 import type { ReadDef } from './briefReadList'
 import { HOST_OF } from './plugged'
@@ -27,5 +27,5 @@ export const shownBy = (forms: readonly WidgetForm[], e: Answered<Evaluation> | 
 function readIn(id: string, e: Answered<Evaluation>, all: readonly Reading[]): Read {
   const of = all.find(r => r.id === id)
   if (!e.ok) return { ok: false, why: e.reason }
-  try { return { ok: true, answer: answerIn(id, e.data), ...(of ? { of } : {}) } } catch (x) { return { ok: false, why: x instanceof Error ? x.message : String(x) } }
+  try { const x = answerIn(id, e.data); return of ? taken(of, x) : { ok: true, answer: x } } catch (x) { return { ok: false, why: x instanceof Error ? x.message : String(x) } }
 }

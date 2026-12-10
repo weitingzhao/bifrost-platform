@@ -118,6 +118,7 @@ export function registerReadingsTools(reg: Reg): void {
     GET_BRIEF_DESCRIPTION,
     {
       preset: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('A domain\'s page: ci, compute, map, station, bus, foundation, law, approvals, sdk; or plan (with line), owed, verify; lobby for every domain'),
+      settings: z.enum(['plugins']).optional().describe('plugins: what is plugged into the Lobby, every widget at its domain and class, which are not counted and why, and what calls changed; with w, one widget\'s passport'),
       lead: z.enum(['now', 'health', 'build', 'debt', 'history', 'all']).optional().describe('The class a summary page opens at: now (what is stopped or waits), health (at their goals), build (delivered of planned), debt (owed), history (came true); all for the five; default all'),
       at: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('With no preset: a domain of the lobby (ci, compute, map, metrics...)'),
       w: z.string().regex(/^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,39}$/).optional().describe('Widgets by id, comma-separated. Alone (w=ci-issues): what that widget says now, in one call. With lead or at: that page, of these widgets alone'),
@@ -135,7 +136,7 @@ export function registerReadingsTools(reg: Reg): void {
       whole: z.boolean().optional().describe('With preset: every widget\'s rows in full under the cards, up to 40,000 characters, the ones to watch first; what did not fit is named'),
       format: z.enum(['text', 'json']).optional().describe('text (default), or json: the same cards and blocks as fields (head, cards[], blocks[] with columns, rows, figures, notes, source; page)'),
     },
-    async ({ preset, lead, at, w, b, pipeline, domain, days, view, line, scope, round, part, words, rules, whole, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), ...(lead ? { lead } : {}), ...(at ? { at } : {}), ...(w ? { w } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(rules ? { rules } : {}), ...(whole ? { whole } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetViewed, undefined, engineGet) }] }),
+    async ({ preset, settings, lead, at, w, b, pipeline, domain, days, view, line, scope, round, part, words, rules, whole, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), ...(settings ? { settings } : {}), ...(lead ? { lead } : {}), ...(at ? { at } : {}), ...(w ? { w } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(rules ? { rules } : {}), ...(whole ? { whole } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetViewed, undefined, engineGet) }] }),
     { level: 'read', role: 'viewer', phase: 'Agent', no_route: 'reads the routes its blocks register (console/ui-blocks.json reads) through the UI engine, several a call' },
   )
 

@@ -20,7 +20,7 @@ export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null
   const stuck = draw.as === 'track' ? draw.runs.filter(r => r.state === 'stopped').sort((a, b) => (b.seconds ?? 0) - (a.seconds ?? 0)) : null
   const at = (r: Run) => (draw.as === 'track' ? draw.stations[r.station] ?? '' : '')
   return {
-    id: c.id, kind, domain, name: c.tab ?? c.name,
+    id: c.id, kind, domain, name: c.tab ?? c.name, ...(c.upTo !== undefined && !dark ? { upTo: c.upTo } : {}),
     value: dark ? '–' : g?.of ? pct(g.good, g.of) : c.main.value, unit: dark ? 'not read' : g?.of ? `${g.good} of ${g.of}` : c.main.unit, say: dark ? (!c.say || /HTTP \d{3}|\(engine\)/.test(c.say) ? 'Its reading did not answer.' : c.say) : firstSay(c.say), ...(c.say && !dark ? { whole: c.say } : {}),
     ...(kind === 'health' ? { met, ...(s && !dark ? { share: { good: s.good, of: s.of } } : {}), ...(c.fault ? { fault: c.fault } : {}), ...(met === false ? { tone: 'warn' as const } : {}) } : g?.of && !dark ? { share: { good: g.good, of: g.of } } : {}),
     ...(stuck && kind === 'now' && !dark ? {

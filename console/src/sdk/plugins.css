@@ -1,0 +1,51 @@
+/* The Plugins page: what is plugged in, to be looked at (PluginsPage.tsx). */
+.pl-tabs { display: flex; align-items: center; gap: 4px; height: 52px; }
+.lf .pl-tabs a { display: flex; align-items: center; height: 36px; padding: 0 13px; border-radius: calc(10px * var(--th-corner)); font-size: 15px; color: var(--th-sub); }
+.lf .pl-tabs a:hover { background: var(--th-fill); color: var(--th-text); }
+.lf .pl-tabs a[aria-current] { background: var(--th-text); color: var(--th-ground); font-weight: 600; }
+
+.pl-head { display: flex; align-items: center; gap: 26px; min-height: 112px; margin: 8px 0 20px; padding: 18px 28px; border: 1px solid var(--th-line); border-radius: calc(20px * var(--th-corner)); box-sizing: border-box; background: var(--th-panel); }
+.pl-head strong { font-size: 72px; line-height: 1; font-weight: 680; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.pl-head em { display: block; font-style: normal; font-size: 14px; color: var(--th-sub); }
+.pl-head p { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 560; }
+.pl-keys { display: grid; flex: none; gap: 5px; margin-left: auto; font-size: 13px; color: var(--th-sub); white-space: nowrap; }
+.pl-keys span { display: flex; align-items: center; gap: 8px; }
+
+/* On and counted, on and not counted, still being read, a free place. */
+:is(.pl-keys span, .pl-chip) > i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--th-good); }
+:is(.pl-keys span, .pl-chip)[data-state=shown] > i { border-radius: calc(2px * var(--th-corner)); background: var(--th-warn); }
+:is(.pl-keys span, .pl-chip)[data-state=reading] > i { background: var(--th-mark); }
+.pl-keys span[data-state=free] > i { border: 1px dashed var(--th-dim); border-radius: calc(3px * var(--th-corner)); background: none; }
+
+.pl-scroll { position: relative; overflow-x: auto; border: 1px solid var(--th-line); border-radius: calc(20px * var(--th-corner)); background: var(--th-panel); }
+.pl-board { width: 100%; min-width: 880px; border-collapse: collapse; table-layout: fixed; }
+.pl-board th:first-child { width: 124px; }
+.pl-board :is(th, td) { padding: 9px; border-top: 1px solid var(--th-line); border-left: 1px solid var(--th-line); text-align: left; vertical-align: top; }
+.pl-board thead th { border-top: 0; } .pl-board :is(th, td):first-child { border-left: 0; }
+.pl-board th { padding: 13px 12px; font-size: 15px; font-weight: 600; } .pl-board th b { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; } .pl-board th .kind-icon { width: 17px; height: 17px; color: var(--th-sub); }
+.pl-board th small { display: block; overflow: hidden; font-size: 13px; font-weight: 400; color: var(--th-dim); text-overflow: ellipsis; white-space: nowrap; }
+.pl-cell { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; min-height: 38px; }
+.lf .pl-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; height: 30px; padding: 0 10px; border: 1px solid transparent; border-radius: calc(9px * var(--th-corner)); box-sizing: border-box; background: color-mix(in srgb, var(--th-text) 10%, transparent); font: inherit; font-size: 13px; color: var(--th-text); white-space: nowrap; cursor: pointer; }
+.pl-chip > span:not(.sr-only) { overflow: hidden; text-overflow: ellipsis; } .lf .pl-chip:hover { border-color: var(--th-sub); } .lf .pl-chip[aria-current] { background: var(--th-text); color: var(--th-ground); } .lf .pl-more { border-color: var(--th-line); background: none; color: var(--th-sub); }
+.pl-sock { width: 30px; height: 30px; border: 1px dashed color-mix(in srgb, var(--th-text) 22%, transparent); border-radius: calc(9px * var(--th-corner)); box-sizing: border-box; }
+.pl-foot { margin: 12px 0 0; font-size: 13px; color: var(--th-dim); }
+
+.pl-news { margin: 0 0 20px; } .pl-news h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; } .pl-news ul { display: grid; gap: 1px; margin: 0; padding: 0; border: 1px solid var(--th-line); border-radius: calc(14px * var(--th-corner)); background: var(--th-panel); list-style: none; overflow: hidden; }
+.lf .pl-news a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 11px 16px; } .lf .pl-news a:hover { background: var(--th-fill); } .pl-news b { font-weight: 600; } .pl-news span { font-size: 14px; color: var(--th-sub); }
+
+.pl-list { width: 100%; border: 1px solid var(--th-line); border-radius: calc(20px * var(--th-corner)); border-spacing: 0; background: var(--th-panel); overflow: hidden; }
+.pl-list :is(th, td) { padding: 13px 20px; border-top: 1px solid var(--th-line); text-align: left; vertical-align: middle; } .pl-list thead th { border-top: 0; font-size: 13px; font-weight: 400; color: var(--th-dim); } .pl-list tbody th { width: 190px; font-size: 15px; font-weight: 600; } .pl-list td { font-size: 14px; color: var(--th-sub); } .pl-list td small { display: block; font-size: 13px; color: var(--th-dim); } .pl-list th em { margin-left: 10px; font-size: 13px; font-style: normal; font-weight: 400; color: var(--th-good); }
+.pl-swatch { display: inline-flex; gap: 4px; margin-right: 12px; vertical-align: middle; } .pl-swatch i { width: 20px; height: 20px; border: 1px solid var(--th-line); border-radius: 50%; } .pl-list .pl-swatch + small { display: inline; }
+
+/* A widget's passport, at the side; over all of a phone. */
+.pl-side { position: fixed; z-index: 30; top: 108px; right: max(16px, calc((100vw - 1440px) / 2 + 10px)); width: 392px; max-height: calc(100vh - 124px); padding: 20px; border: 1px solid var(--th-line); border-radius: calc(20px * var(--th-corner)); box-sizing: border-box; background: var(--th-raised); box-shadow: 0 24px 80px var(--th-shadow); font-size: 14px; line-height: 1.45; overflow: auto; overscroll-behavior: contain; }
+.pl-side h2 { margin: 0; padding-right: 40px; font-size: 19px; font-weight: 640; } .pl-side > p { margin: 3px 0 0; color: var(--th-sub); } .pl-side h3 { margin: 0 0 8px; font-size: 13px; font-weight: 400; color: var(--th-dim); } .pl-side section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--th-line); }
+.lf .pl-x { position: absolute; top: 14px; right: 14px; display: grid; place-content: center; width: 36px; height: 36px; border-radius: calc(9px * var(--th-corner)); font-size: 20px; line-height: 1; color: var(--th-sub); } .lf .pl-x:hover { background: var(--th-fill); }
+.pl-side dl { display: grid; gap: 9px; margin: 0; } .pl-side .pl-facts { margin-top: 16px; } .pl-side dl > div, .pl-was { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; } .pl-side dl > div { display: grid; } .pl-side dt { color: var(--th-dim); } .pl-side dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pl-side summary { cursor: pointer; } .pl-side details ul { margin: 6px 0 0; padding: 0; font-size: 13px; color: var(--th-sub); list-style: none; } .pl-side details li { padding: 2px 0; }
+.pl-checks { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; } .pl-checks li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; } .pl-checks i { font-style: normal; color: var(--th-dim); } .pl-checks [data-yes=true] i { color: var(--th-good); } .pl-checks [data-yes=false] i { color: var(--th-warn); } .pl-checks small { display: block; font-size: 13px; color: var(--th-dim); }
+.pl-last p { margin: 0; } .pl-last blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--th-line); color: var(--th-sub); white-space: pre-wrap; overflow-wrap: anywhere; } .pl-side .pl-was { margin-top: 8px; } .pl-was s { display: block; color: var(--th-dim); }
+.pl-say { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; } .pl-say button { height: 36px; padding: 0 16px; border: 1px solid var(--th-line); border-radius: calc(10px * var(--th-corner)); background: none; font: inherit; color: var(--th-text); cursor: pointer; } .pl-say button:hover:not(:disabled) { border-color: var(--th-sub); } .pl-say button:disabled { color: var(--th-dim); cursor: default; } .pl-say button:first-child:not(:only-child) { border-color: var(--th-text); background: var(--th-text); color: var(--th-ground); font-weight: 600; } .pl-right { color: var(--th-good); } .pl-side .pl-no { margin-top: 10px; color: var(--th-bad); }
+
+@media (max-width: 1100px) { .pl-keys { display: none; } .pl-board th:first-child { position: sticky; z-index: 1; left: 0; width: 100px; background: var(--th-panel); } }
+@media (max-width: 600px) { .pl-side { inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; } .pl-head { gap: 16px; padding: 16px; } .pl-head strong { font-size: 48px; } .pl-head p { font-size: 17px; } .pl-list :is(th, td) { padding: 12px 14px; } .pl-list tbody th { width: 96px; } .lf .pl-chip { height: 36px; } .pl-sock { height: 36px; } }

@@ -9,23 +9,23 @@ import { DOMAINS, type Plug, PLUGS, SPARES } from './host'
 import type { Scope } from './scope'
 import { type Slot, type Total, ruled, stood as shown, countOf, refusal, ruleOf, slot, slotsOf, totalOf } from './scopeClasses'
 import { trustOf, trusted } from './trust'
-import { type Data, type Tone, type Widget, byDomain, inRed, inWords, nameOf } from './widget'
+import { type Data, type Tone, type Widget, byDomain, inRed, inWords, nameOf, upTo } from './widget'
 
 /** A widget that is not there: of a domain, or of any that its rows belong to. */
-type Missing = { id: string; home: string | null; split: boolean }
+type Missing = { id: string; home: string | null; split: boolean; /** Why it was not read. */ why?: string }
 /** A class's widgets: whole, as the lobby shows them, and by domain. reading: those that have not answered; dark:
  *  those that could not be read, why: the first one's reason. */
-export type Kept = { whole: Widget[]; parts: Widget[]; reading: Missing[]; dark: Missing[]; why: string | null; refused: { name: string; why: string }[]; spare: Widget[] }
+export type Kept = { whole: Widget[]; parts: Widget[]; reading: Missing[]; dark: Missing[]; why: string | null; refused: { id: string; name: string; why: string }[]; spare: Widget[] }
 export type Widgets = Record<BandKind, Kept>
 export function widgetsOf(d: Data, plugs: readonly Plug[] = PLUGS, spares: readonly Plug[] = SPARES): Widgets {
-  const stood = (w: Widget, p: Plug) => { const s = ruled(w, p); return shown(trusted(s, trustOf(s, p, d))) }
+  const stood = (w: Widget, p: Plug) => { const s = ruled(dated(w, d.now), p); return shown(trusted(s, trustOf(s, p, d))) }
   const out = Object.fromEntries(CLASS_IDS.map(k => [k, { whole: [], parts: [], reading: [], dark: [], why: null, refused: [], spare: [] } as Kept])) as Widgets
   for (const p of plugs) {
     const k = out[p.class], { id, home } = p
-    const put = (w: Widget, ...to: Widget[][]) => { const no = refusal(w); if (!no) for (const list of to) list.push(w); else if (to.includes(k.whole)) k.refused.push({ name: w.name || id, why: no }) }
+    const put = (w: Widget, ...to: Widget[][]) => { const no = refusal(w); if (!no) for (const list of to) list.push(w); else if (to.includes(k.whole)) k.refused.push({ id, name: w.name || id, why: no }) }
     const made = p.make(d), missing = { id, home, split: !!p.split }
     if (made === undefined) k.reading.push(missing)
-    else if (typeof made === 'string') { k.why ??= made; k.dark.push(missing) }
+    else if (typeof made === 'string') { k.why ??= made; k.dark.push({ ...missing, why: made }) }
     else if (!('rows' in made && 'of' in made)) put(stood({ ...made as Widget, id, domain: home }, p), k.whole, k.parts)
     else if (made.rows.length) {
       put(stood({ ...made.of(made.rows as never[], null), id, domain: null, split: true }, p), k.whole)
@@ -38,6 +38,15 @@ export function widgetsOf(d: Data, plugs: readonly Plug[] = PLUGS, spares: reado
     else if (made && !('of' in made)) to.push({ ...stood(made, p), count: null })
   }
   return out
+}
+
+/** How long after its number was so a widget says up to when it is. */
+const OLD = 10 * 60_000
+/** A widget whose number is of before it was read, saying up to when. */
+function dated(w: Widget, now: number): Widget {
+  if (w.upTo === undefined || now - w.upTo <= OLD) return w
+  const to = `To ${upTo(w.upTo, now)}: `
+  return { ...w, say: `${to}${w.say}`, ...(w.whole ? { whole: `${to}${w.whole}` } : {}) }
 }
 
 /** A widget a person put on a page, until it is read. */

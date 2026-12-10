@@ -25,6 +25,6 @@ export function amount(n: number, unit = ''): { value: string; unit: string } {
     return { value, unit: value === '1' ? one : many }
   }
   if (unit === 'bytes') { const i = Math.min(4, Math.max(0, Math.floor(Math.log10(Math.max(1, Math.abs(n))) / 3))); return { value: said(n / 1000 ** i), unit: ['bytes', 'KB', 'MB', 'GB', 'TB'][i]! } }
-  return { value: said(n), unit }
+  return unit === '%' ? { value: `${said(n)}%`, unit: '' } : { value: said(n), unit }
 }
-export const inAmount = (n: number, unit = ''): string => { const a = amount(n, unit); return `${a.value}${!a.unit ? '' : a.unit === '%' ? '%' : ` ${a.unit}`}` }
+export const inAmount = (n: number, unit = ''): string => { const a = amount(n, unit); return `${a.value}${a.unit ? ` ${a.unit}` : ''}` }

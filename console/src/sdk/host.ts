@@ -40,6 +40,8 @@ export type Plug = {
   fresh_min?: number | undefined
   /** The reading it shows, by name; formed: it is a form and nothing else. tools: the system's own that act on what it shows. */
   reading?: string | undefined; formed?: true; tools?: readonly string[] | undefined
+  /** Who keeps it, and the places it reads, by name. */
+  keeper?: string | undefined; reads?: readonly string[] | undefined
   /** The widgets it adds up: it stands beside them and is not counted. */
   sum_of?: readonly string[] | undefined
   /** It may be found and put on a page, and is counted nowhere. of_domain: on a domain's page alone. */

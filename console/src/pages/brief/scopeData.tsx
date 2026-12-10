@@ -11,7 +11,7 @@ import { CHECKS_READ, agreementsOf, earlierOf } from './check/checks'
 import { briefPlan } from './briefText'
 import type { ReadDef } from './briefReadList'
 import type { CardSummary } from './cards/cardTypes'
-import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
+import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
 import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { domainLine } from './plugged'
 import { readoutOf } from './systemReadings'
@@ -36,7 +36,7 @@ const CardsReader = memo(function CardsReader({ dom, address, onRead }: { dom: s
   const ev = reads.sources.evaluation
   let d: Cards | null = null
   if (!reads.waiting && !reads.pending.size && ev !== undefined) {
-    try { d = { cards: briefCards(spec, buildBlocks(spec, { ...reads.sources, evaluation: ev, prodRecords: null } as BriefSources))?.cards ?? [], why: null, oldest: reads.oldest } }
+    try { d = { cards: briefCards(spec, buildBlocks(spec, { ...reads.sources, evaluation: ev, prodRecords: null } as BriefSources))?.cards.map(c => datedCard(c, ev.ok ? ev.data.window?.to : undefined)) ?? [], why: null, oldest: reads.oldest } }
     catch (e) { d = { cards: [], why: e instanceof Error ? e.message : String(e), oldest: reads.oldest } }
   }
   const key = d ? JSON.stringify(d) : ''
@@ -85,6 +85,6 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   // The map answers whoever is signed in.
   const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)
   const formsAt = shown?.dataUpdatedAt ? ageOf(addressOfRead(readout), shown.dataUpdatedAt) : null
-  const data: ScopeData = { now: Date.now(), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
   return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

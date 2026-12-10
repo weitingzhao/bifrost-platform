@@ -48,12 +48,19 @@ func TestAChangeIsKeptInOrderWithWhoMadeIt(t *testing.T) {
 	if len(got) != 2 || got[0].By != "thread:local_a" || !got[0].At.Equal(now) || got[0].Words != "as asked" || got[1].Of != 1 || !none(got[1].After) {
 		t.Fatalf("read back: %+v", got)
 	}
+	// Asked 2026-12-10 (task m_01M9GN49EC): a person says a change is right,
+	// and that is kept as one more, about a change before it.
+	if c := post(`{"n":3,"did":"right","id":"waits","words":"","before":{"id":"waits"},"after":null,"of":2}`); c != http.StatusOK {
+		t.Errorf("a change is right: %d", c)
+	}
 	for why, body := range map[string]string{
-		"no words":        `{"n":3,"did":"put in","id":"a","after":{"id":"a"}}`,
-		"another's form":  `{"n":3,"did":"put in","id":"a","words":"x","after":{"id":"b"}}`,
-		"no such change":  `{"n":3,"did":"paint","id":"a","words":"x","after":{"id":"a"}}`,
-		"nothing at all":  `{"n":3,"did":"put in","id":"a","words":"x"}`,
-		"a field unknown": `{"n":3,"did":"put in","id":"a","words":"x","after":{"id":"a"},"grant":"all"}`,
+		"right, of none":        `{"n":4,"did":"right","id":"waits","of":0}`,
+		"right, of a later one": `{"n":4,"did":"right","id":"waits","of":4}`,
+		"no words":              `{"n":4,"did":"put in","id":"a","after":{"id":"a"}}`,
+		"another's form":        `{"n":4,"did":"put in","id":"a","words":"x","after":{"id":"b"}}`,
+		"no such change":        `{"n":4,"did":"paint","id":"a","words":"x","after":{"id":"a"}}`,
+		"nothing at all":        `{"n":4,"did":"put in","id":"a","words":"x"}`,
+		"a field unknown":       `{"n":4,"did":"put in","id":"a","words":"x","after":{"id":"a"},"grant":"all"}`,
 	} {
 		if c := post(body); c != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", why, c)

@@ -1,6 +1,6 @@
 import { keepInFiles } from '../agents/keepFile.mjs'
 import { type Host, type Place, type Plug, start, systemOf } from '../agents/index'
-import { READINGS, asked, numbers } from './numbers'
+import { READINGS, asked } from './numbers'
 
 /*
  * A system that is not there: a harbour, with domains, widgets and numbers made up. The engine runs on it with nothing
@@ -16,6 +16,6 @@ start(SAMPLE)
 /** now: the clock. */
 export const harbour = (keep: Place['keep'], now: () => number = Date.now): Place => ({
   id: 'harbour', name: 'the harbour', about: 'It is made up, numbers and all: a place to try things, where nothing can be broken.', runs: 'on this machine alone',
-  host: SAMPLE, readings: READINGS, ask: async id => asked(id, now()), data: async () => numbers(now()), keep,
+  host: SAMPLE, readings: READINGS, ask: async id => asked(id, now()), data: async () => ({ now: now() }), keep,
 })
 export default systemOf(harbour(keepInFiles('harbour')))

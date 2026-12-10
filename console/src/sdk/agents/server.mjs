@@ -5,7 +5,7 @@
  * JSON-RPC a line on standard input, as the protocol's stdio transport has it.
  */
 import { createInterface } from 'node:readline'
-import { lineOf, pointedBy } from './carry.ts'
+import { answersTo, lineOf } from './carry.ts'
 
 const { default: system } = await import(process.env.WIDGETS_SYSTEM ?? './system.mjs')
 const text = { type: 'string' }, reads = { readOnlyHint: true }, says = description => ({ type: 'string', description })
@@ -24,8 +24,8 @@ const TOOLS = [
 const CALLS = {
   find_widgets: async ({ ask }) => {
     if (system.find) return system.find(ask)
-    const all = await system.list(), found = ask ? pointedBy(ask, all) : all.filter(w => !w.heard)
-    return found.map(lineOf).join('\n') || `No widget of ${system.name} answers that.`
+    const all = await system.list()
+    return ask ? answersTo(ask, all, 'read_widget id=<id>') : all.filter(w => !w.heard).map(lineOf).join('\n')
   },
   read_widget: async ({ id }) => (await system.read?.(id)) ?? `${system.name} has no widget called ${id}.`,
   read_reading: async ({ id }) => (await system.reading(id)) ?? `${system.name} has no reading called ${id}.`,

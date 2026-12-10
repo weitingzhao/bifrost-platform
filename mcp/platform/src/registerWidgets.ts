@@ -22,7 +22,7 @@ export function registerWidgetTools(reg: Reg): void {
   )
   reg(
     'find_widgets',
-    'The Console\'s widgets that answer a question, and the readings of the platform that do, whether or not a widget shows them; each with the call that reads it. Left without a question: every widget.',
+    'The Console\'s widgets that answer a question, and the readings of the platform that do, whether or not a widget shows them; each with the call that reads it. Where no words match, or left without a question: every widget, to choose from.',
     { ask: z.string().min(1).max(200).optional().describe('The question, in the words it was asked in') },
     ({ ask }: { ask?: string }) => told(s => s.find(ask)),
     { level: 'read', method: 'GET', route: '/api/v1/agentrt/brief/widgets', role: 'viewer', phase: 'Agent' },

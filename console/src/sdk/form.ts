@@ -1,6 +1,6 @@
 import { type BandKind, CLASSES, CLASS_IDS } from './classes'
 import type { Plug } from './host'
-import { type Answer, calledIn } from './reading'
+import { type Answer, type Read, calledIn, lateIn } from './reading'
 import { type Data, type Run, type Widget, ago, dayOf, pct, plural } from './widget'
 import { amount, inAmount } from './words'
 
@@ -108,9 +108,22 @@ const MAKES: { [F in Answer['form']]: (f: Shown, a: Extract<Answer, { form: F }>
   },
 }
 
+/** What a widget shows as it was read: up to when; and what is too old to count as it was, claiming nothing of now. */
+function aged(made: Made, r: Extract<Read, { ok: true }>, now: number): Made {
+  const upTo = Date.parse(r.answer.at), late = lateIn(r, now)
+  if (!late) return { upTo, ...made }
+  const { met: _met, share: _share, goal: _goal, tone: _tone, stops: _stops, rounds: _rounds, debts: _debts, verdicts: _verdicts, checked: _checked, wrong: _wrong, worst: _worst, ...own } = made
+  return { upTo, ...own, old: true, count: null, say: `Late, ${late}. ${made.say}` }
+}
+/** A widget of the system's own drawn from one of its readings: of the form it answers in, what the widget shows. One
+ *  that did not answer is not read, and why. */
+export const shown = <F extends Answer['form']>(reading: string, form: F, make: (a: Extract<Answer, { form: F }>) => Made) => function (this: Pick<Plug, 'id' | 'class' | 'home' | 'name'>, d: Data): Widget | string | undefined {
+  const r = d.readings?.get(reading)
+  return !r ? undefined : !r.ok ? r.why : r.answer.form !== form ? `it answers as ${r.answer.form}, and is shown as ${form}` : { id: this.id, kind: this.class, domain: this.home, name: this.name, ...aged(make(r.answer as Extract<Answer, { form: F }>), r, d.now) }
+}
 /** A form as a widget plugged in. */
 export const formed = (f: WidgetForm): Plug => ({
-  id: f.id, name: f.name, class: f.class, home: f.domain, ask: f.ask, answers: f.answers, reading: f.reading, formed: true, ...(f.tools?.length ? { tools: f.tools } : {}),
+  id: f.id, name: f.name, class: f.class, home: f.domain, ask: f.ask, answers: f.answers, reading: f.reading, formed: true, ...(f.by ? { keeper: f.by } : {}), ...(f.tools?.length ? { tools: f.tools } : {}),
   make(d: Data) {
     const r = d.readings?.get(f.reading)
     if (!r) return undefined
@@ -118,7 +131,7 @@ export const formed = (f: WidgetForm): Plug => ({
     const of = r.of ?? { id: f.reading, means: '' }, name = calledIn(of), made = (MAKES[r.answer.form] as (f: Shown, a: Answer, now: number) => Made)({ ...f, name, means: of.means || name }, r.answer, d.now)
     // By another name than its reading's, the page says whose words that name is.
     const said = name.toLowerCase() === f.name.trim().toLowerCase() ? '' : ` It reads ${name}${f.by ? `; ${d.people?.get(f.by)?.name ?? f.by} put it in` : ''}.`
-    return { id: f.id, kind: f.class, domain: f.domain, name: f.name, ...made, say: `${made.say}${said}` }
+    return { id: f.id, kind: f.class, domain: f.domain, name: f.name, ...aged({ ...made, say: `${made.say}${said}` }, r, d.now) }
   },
 })
 

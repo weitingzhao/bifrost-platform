@@ -1,13 +1,14 @@
+import { type Change, asKept, formsAfter, lastOf, puttingBack } from '../changes'
 import { CLASS_BY_ID } from '../classes'
 import { FIELDS, type WidgetForm, aimed, fits, formed, formsOf, unfilled, unmissable } from '../form'
 import { DOMAINS, type Host, PLUGS, PLUG_BY_ID, start } from '../host'
-import { type Answer, type Read, type Reading, calledIn, readOf } from '../reading'
+import { type Answer, type Read, type Reading, calledIn, lateIn, readOf } from '../reading'
 import { countOf, refusal, ruled } from '../scopeClasses'
 import { widgetsOf } from '../scopeWidgets'
 import { toldAll, wordsOf } from '../told'
 import { trustIn } from '../trustPage'
 import { type Data, type Widget, nameOf, plural } from '../widget'
-import { type Ask, type System, type Told, lineOf, pieces, pointedBy } from './carry.ts'
+import { type Ask, type System, type Told, answersTo, lineOf, pieces, pointedBy } from './carry.ts'
 
 /*
  * What an agent does with the widgets of a system, each by one call: connect says what this is; try makes a change in a
@@ -16,8 +17,6 @@ import { type Ask, type System, type Told, lineOf, pieces, pointedBy } from './c
  * what can be plugged in by them now is a widget that is a form (form.ts).
  */
 
-/** A change as it is kept: by whom, for whose words, what was there before and what is there since. */
-export type Change = { n: number; at: string; by: string; words: string; did: 'put in' | 'change' | 'take out' | 'put back'; id: string; before: WidgetForm | null; after: WidgetForm | null; checks: string[]; /** The change it puts back. */ of?: number }
 /** Where a system keeps them, in order. add: one more; it throws when another took its number first. */
 export type Keep = { all: () => Promise<readonly Change[]>; add: (c: Change) => Promise<void> }
 /** A system, as its agents may change it. */
@@ -31,6 +30,8 @@ export type Place = {
   readings: readonly Reading[] | (() => Promise<readonly Reading[]>); ask: (id: string) => Promise<unknown>
   /** What the widgets of its own code read. */
   data: () => Promise<Data>
+  /** Who there is to have put one in, by what they are kept as. */
+  people?: () => Promise<Data['people']>
   keep: Keep
   /** How a reading comes to have a goal here, in a sentence. Whose a domain's widgets in the code are, and how to ask them. */
   goals?: string; keeper?: (domain: string | null) => string | null
@@ -44,14 +45,6 @@ const callsOf = (p: Place): Calls => ({ ...CALLS, ...p.calls })
 const FEW = 24
 const few = (xs: readonly string[], rest: string): string => (xs.length > FEW ? `${xs.slice(0, FEW).join(', ')} and ${xs.length - FEW} more (${rest})` : xs.join(', '))
 
-/** The forms there are after the changes. */
-export function formsAfter(changes: readonly Change[]): WidgetForm[] {
-  const at = new Map<string, WidgetForm>()
-  for (const c of changes) { if (c.after) at.set(c.id, { ...c.after, by: c.by }); else at.delete(c.id) }
-  return [...at.values()]
-}
-/** A form as it is kept: who put it in is the change's. */
-const asKept = (f: WidgetForm | undefined): WidgetForm | null => { if (!f) return null; const { by: _, ...own } = f; return own }
 /** The engine standing on a system with these forms on it. Nothing is awaited while it stands on a try's. */
 export const standOn = (p: Pick<Place, 'host'>, forms: readonly WidgetForm[]): void => start(hostWith(p.host, forms))
 /** A system with these forms on it. A widget that has since come into its own code is the code's. */
@@ -100,7 +93,7 @@ function looked(p: Place, readings: readonly Reading[], a: Ask, forms: readonly 
   const never = after.class === 'health' ? unmissable(got.answer) : null
   if (never) checks.push(no('Its goal can be missed', `${never}; show it under another class, or have that goal put right`))
   const p1 = PLUG_BY_ID.get(id)!, made = p1.make(data), as = made && typeof made === 'object' ? ruled(made as Widget, p1) : null, bad = as ? refusal(as) : 'it made nothing'
-  if (as && !never) { const aim = after.class === 'health' ? aimed(got.answer) : null; checks.push(aim ? yes('It is counted', `its goal is ${aim.is}, set by ${aim.by}`) : countOf(as) ? yes('It is counted') : yes('It is shown, and not counted', after.class === 'health' ? `${r.id} has no goal${p.goals ? `. ${p.goals}` : ''}` : `${r.id} does not say what ${CLASS_BY_ID[after.class].name} counts`)) }
+  if (as && !never) { const aim = after.class === 'health' ? aimed(got.answer) : null; const late = lateIn(got, data.now); checks.push(late ? yes('It is shown, and not counted', late) : aim ? yes('It is counted', `its goal is ${aim.is}, set by ${aim.by}`) : countOf(as) ? yes('It is counted') : yes('It is shown, and not counted', after.class === 'health' ? `${r.id} has no goal${p.goals ? `. ${p.goals}` : ''}` : `${r.id} does not say what ${CLASS_BY_ID[after.class].name} counts`)) }
   const all = widgetsOf(data, [p1], []), trust = trustIn(all, { kind: after.class, dom: after.domain, only: [id] }), wrong = trust?.faults[0] ?? (trust?.wrong ? 'the engine finds it wrong' : null)
   checks.push(wrong ? no('It does not contradict itself', wrong) : yes('It does not contradict itself'))
   checks.push(bad ? no('The engine can show it', bad) : yes('The engine can show it'))
@@ -134,10 +127,9 @@ function readingsFor(ask: string, readings: readonly Reading[]): Reading[] {
 export function systemOf(p: Place): System {
   const T = callsOf(p), tries = new Map<string, { ask: Ask; last: number }>()
   const asked = async () => (typeof p.readings === 'function' ? p.readings() : p.readings)
-  const lastOf = (all: readonly Change[], id: string) => all.filter(c => c.id === id).at(-1)?.n ?? 0
   /** What is read for the widgets there are, and for one more. */
   const read = async (forms: readonly WidgetForm[], readings: readonly Reading[], more: string[] = []): Promise<Data> => {
-    const want = readings.filter(r => more.includes(r.id) || forms.some(f => f.reading === r.id))
+    const want = readings.filter(r => more.includes(r.id) || [...forms, ...p.host.plugs].some(x => x.reading === r.id))
     const [own, ...got] = await Promise.all([p.data(), ...want.map(r => readOf(r, p.ask))]) as [Data, ...Read[]]
     return { ...own, readings: new Map(want.map((r, i) => [r.id, got[i]!])) }
   }
@@ -149,19 +141,24 @@ export function systemOf(p: Place): System {
     standOn(p, forms)
     return { ...seen, all }
   }
+  /** The widgets as an agent is told of them, those a call put in by what they show. */
+  const telling = async (forms: readonly WidgetForm[], readings: readonly Reading[]): Promise<Told[]> => {
+    const people = forms.length ? await p.people?.().catch(() => undefined) : undefined
+    standOn(p, forms)
+    return toldAll(T.widget).map(w => { const f = forms.find(x => x.id === w.id), r = readings.find(x => x.id === f?.reading); return f ? { ...w, shown: { name: r ? calledIn(r) : f.reading, means: r?.means ?? f.reading, by: people?.get(f.by ?? '')?.name ?? (f.by || 'somebody') } } : w })
+  }
   const list = (cs: Check[]) => cs.map(c => (c.no ? `- no: ${c.is}. Found: ${ended(c.no)}` : `- yes: ${c.is}${c.note ? `: ${ended(c.note)}` : '.'}`)).join('\n')
   const readingLine = (r: Reading) => { const by = PLUGS.filter(x => x.reading === r.id).map(x => x.id); return `- \`${r.id}\`${r.name ? ` ${r.name}` : ''} (${r.form}${r.domain ? `, ${nameOf(r.domain)}` : ''}): ${r.means}. Read: ${T.reading(r.id)}. ${by.length ? `Shown by ${by.join(', ')}.` : 'No widget shows it.'}` }
   const put = async (c: Change) => { try { await p.keep.add(c) } catch (e) { return `Not done: ${e instanceof Error ? e.message : e}. Try it again.` } return null }
   return {
     id: p.id, name: p.name,
-    list: async () => { standOn(p, formsAfter(await p.keep.all())); return toldAll(T.widget) },
+    list: async () => { const forms = formsAfter(await p.keep.all()); return telling(forms, forms.length ? await asked() : []) },
     find: async ask => {
       const [all, readings] = await Promise.all([p.keep.all(), asked()])
-      standOn(p, formsAfter(all))
-      const told = toldAll(T.widget), widgets = told.filter(w => !w.heard)
-      if (!ask?.trim()) return widgets.map(lineOf).join('\n')
-      const sure = pointedBy(ask, told), found = sure.length ? sure : nearest(ask, widgets, 0.5).slice(0, 3), more = readingsFor(ask, readings)
-      return [...(found.length ? found.map(lineOf) : ['No widget answers that.']), ...(more.length ? ['What it can be asked:', ...more.map(readingLine)] : found.length ? [] : ['No reading has those words either; say it another way.'])].join('\n')
+      const told = await telling(formsAfter(all), readings)
+      if (!ask?.trim()) return told.filter(w => !w.heard).map(lineOf).join('\n')
+      const more = readingsFor(ask, readings)
+      return [answersTo(ask, told, T.widget('<id>')), ...(more.length ? ['', 'What else it can be asked:', ...more.map(readingLine)] : [])].join('\n')
     },
     readings: async ask => { const [all, readings] = await Promise.all([p.keep.all(), asked()]); standOn(p, formsAfter(all)); return (ask ? readingsFor(ask, readings) : readings).map(readingLine) },
     read: async id => { const [all, readings] = await Promise.all([p.keep.all(), asked()]), forms = formsAfter(all), data = await read(forms, readings); standOn(p, forms); return wordsOf(id, data) },
@@ -169,7 +166,8 @@ export function systemOf(p: Place): System {
       const r = (await asked()).find(x => x.id === id)
       if (!r) return null
       const got = await readOf(r, p.ask)
-      return got.ok ? `${r.id}: ${r.means}.\n${answered(got.answer)}` : `${r.id}: not read, ${got.why}.`
+      const late = lateIn(got, Date.now())
+      return got.ok ? `${r.id}: ${r.means}.${late ? ` Late: ${late}.` : ''}\n${answered(got.answer)}` : `${r.id}: not read, ${got.why}.`
     },
     connect: async () => {
       const [all, readings] = await Promise.all([p.keep.all(), asked()]), forms = formsAfter(all), got = await Promise.all(readings.map(r => readOf(r, p.ask)))
@@ -208,14 +206,12 @@ export function systemOf(p: Place): System {
       return `Change ${n} is made: ${t.ask.change} ${wid}. ${after ? `Read it by ${T.widget(wid)}. ` : ''}To undo it: ${T.undo} change=${n}.`
     },
     undo: async ({ change, by, words }) => {
-      const all = await p.keep.all(), c = all.find(x => x.n === Number(change))
-      if (!c) return `Not undone: there is no change ${change}. ${all.length ? `The last is ${all.at(-1)!.n}.` : 'Nothing has been changed.'}`
-      const now = asKept(formsAfter(all).find(f => f.id === c.id))
-      if (JSON.stringify(now) !== JSON.stringify(c.after)) return `Not undone: ${c.id} was changed since, by change ${lastOf(all, c.id)}; undo that one first.`
-      const n = all.at(-1)!.n + 1, no = await put({ n, at: new Date().toISOString(), by, words: words?.trim() ?? '', did: 'put back', id: c.id, before: c.after, after: c.before, checks: [], of: c.n })
+      const all = await p.keep.all(), c = puttingBack(all, Number(change), { by, words })
+      if (typeof c === 'string') return `Not undone: ${c}`
+      const no = await put(c)
       if (no) return no
-      standOn(p, formsAfter([...all, { ...c, n, after: c.before }]))
-      return `Undone: change ${n} puts back what was there before change ${c.n}; ${c.before ? `${c.id} is as it was` : `${c.id} is gone`}. To undo this: ${T.undo} change=${n}.`
+      standOn(p, formsAfter([...all, c]))
+      return `Undone: change ${c.n} puts back what was there before change ${c.of}; ${c.after ? `${c.id} is as it was` : `${c.id} is gone`}. To undo this: ${T.undo} change=${c.n}.`
     },
   }
 }

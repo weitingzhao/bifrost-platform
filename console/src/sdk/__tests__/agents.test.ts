@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { type Change, type Place, systemOf } from '../agents/calls'
-import { type Told, hintOf, isAsked, pointedBy, wrongWith } from '../agents/carry'
+import { type Told, catalogOf, hintOf, isAsked, pointedBy, wrongWith } from '../agents/carry'
+import { asked, READINGS } from '../sample/numbers'
 import { harbour } from '../sample/system'
 import { toldAll } from '../told'
+import { upTo } from '../widget'
 
 /*
  * m_01M9GDEWSE (2026-12-10): what a widget carries for an agent, and the install of it, on a system that is not there.
@@ -53,6 +55,33 @@ describe('a change by a call', () => {
   const passed = (said: string) => /make_change try=(t\w+)/.exec(said)?.[1] ?? ''
   const make = async (s: ReturnType<typeof systemOf>, change: string, widget: string | object) => s.do!({ try: passed(await s.try!({ change, widget: widget as never })), words: 'as asked', by: 'a test' })
 
+  // m_01M9GX256Z (2026-12-10): "No widget answers that" of four that one did; and a form's own words told as fact.
+  it('words that find none are answered with every widget, short, and what a call put in is told as whose words they are', async () => {
+    const keep = kept(), p = harbour(keep, () => 0), s = systemOf({ ...p, people: async () => new Map([['a test', { name: 'The tester' }]]) as never })
+    await make(s, 'put in', { ...FORM, name: 'Trial: everything is fine', answers: 'All of it is approved' })
+    const none = await s.find!('今晚有什么演出')
+    expect(none).toMatch(/^None found by those words\.[^]*\(read_widget id=<id>\)[^]*## Docks[^]*- `berths` Berths: Which boats are at a berth now[^]*## Ferries/)
+    expect(none).not.toMatch(/Asked as|Page:|No widget answers/)
+    for (const said of [none, await s.find!(), await s.find!('How long do people wait for a ferry')]) expect(said).toMatch(/`waits` The wait for a ferry[^:]*: How long people waited for a ferry, by day, in minutes\. The tester says: "Trial: everything is fine: All of it is approved"/)
+    expect(catalogOf(await s.list())).toContain('The tester says: "Trial')
+  })
+  // m_01M9GX56XB (2026-12-10): a number of 2020, and one of tomorrow, both drawn as now.
+  it('says up to when a number is, counts none that is too old, and reads none that has not come yet', async () => {
+    const now = Date.now(), DAY = 86_400_000, p = harbour(kept()), one = { form: 'number', value: 96, of: 100, goal: { by: 'an order', better: 'higher', to: 90 } }
+    const tried = (at: number, within?: number) => systemOf({ ...p, readings: READINGS.map(r => (r.id === 'fuel' && within ? { ...r, within } : r)), ask: async id => (id === 'fuel' ? { ...one, at: new Date(at).toISOString() } : asked(id, now)) }).try!({ change: 'put in', widget: { ...FORM, reading: 'fuel', ask: ['How full is the tank'] } as never })
+    expect(await tried(now + DAY)).toMatch(/^Not passed[^]*Its reading answers\. Found: fuel did not answer: it says it was so at .*, which has not come yet/)
+    const old = Date.parse('2020-01-01T12:00:00Z')
+    expect(await tried(old, 86_400)).toMatch(/^Passed[^]*It is shown, and not counted: it is of Jan 1, 2020, and may be at most 24 hours old\.[^]*not counted\. To Jan 1, 2020: Late, /)
+    // Nobody said how old it may be: it counts, and says of when it is.
+    expect(await tried(old)).toMatch(/^Passed[^]*It is counted[^]*To Jan 1, 2020: 96 of 100; the goal is/)
+    expect(await tried(now)).not.toMatch(/: To /)
+    const noon = new Date(2026, 11, 10, 15, 20).getTime(), at = (y: number, m: number, d: number, h: number, min = 0) => upTo(new Date(y, m, d, h, min).getTime(), noon)
+    expect([at(2026, 11, 10, 0), at(2026, 11, 10, 9, 5), at(2026, 11, 9, 18), at(2026, 11, 3, 18), at(2020, 0, 1, 12)]).toEqual(['last midnight', '09:05', 'yesterday 18:00', 'Dec 3', 'Jan 1, 2020'])
+  })
+  it('cut off, none of the sample’s own widgets shows a number', async () => {
+    const s = systemOf({ ...harbour(kept()), ask: async () => { throw new Error('the harbour is not connected') } })
+    for (const id of ['berths', 'on-time', 'repairs']) expect(await s.read!(id)).toMatch(/not read\. the harbour is not connected|the harbour is not connected/)
+  })
   it('is tried, made, changed, undone and taken out, and the system is then as it was', async () => {
     const keep = kept(), s = systemOf(harbour(keep, () => 0)), was = [await s.list(), await s.read!('on-time')]
     expect(await s.try!({ change: 'put in', widget: FORM })).toMatch(/^Passed[^]*It is counted: its goal is at most 15 min, set by the harbour master’s order 12\./)
@@ -84,7 +113,7 @@ describe('a change by a call', () => {
   })
   // m_01M9GS6Z6C (2026-12-10): three tries that said 100% and nothing wrong, and passed.
   it('says it is at a goal only where its reading has one, somebody set it, and it can be missed', async () => {
-    const p = harbour(kept()), tried = async (answer: object, more: object = {}) => systemOf({ ...p, ask: async () => ({ at: '2026-12-10T00:00:00Z', ...answer }) }).try!({ change: 'put in', widget: { ...FORM, reading: 'lamps', ask: ['Which lamps are out'], ...more } as never })
+    const p = harbour(kept()), tried = async (answer: object, more: object = {}) => systemOf({ ...p, ask: async () => ({ at: new Date().toISOString(), ...answer }) }).try!({ change: 'put in', widget: { ...FORM, reading: 'lamps', ask: ['Which lamps are out'], ...more } as never })
     const lamps = { form: 'rows', rows: [{ text: 'Lamp 1' }, { text: 'Lamp 2' }] }, fuel = { form: 'number', value: 94.2, unit: '%' }, as = { reading: 'fuel', ask: ['How full is the tank'] }
     for (const goal of [{ at_least: 0, by: 'me' }, { at_most: 100, by: 'owner_said deadbeef' }]) expect(await tried(lamps, { goal })).toMatch(/^Not passed[^]*a widget sets none/)
     // Rows that do not say which is right, whoever set a goal for them; and a goal nobody can be asked of.

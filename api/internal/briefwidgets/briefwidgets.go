@@ -44,7 +44,7 @@ const (
 
 var (
 	idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
-	dids      = map[string]bool{"put in": true, "change": true, "take out": true, "put back": true}
+	dids      = map[string]bool{"put in": true, "change": true, "take out": true, "put back": true, "right": true}
 	errTaken  = errors.New("something else was changed at the same time")
 	errFull   = fmt.Errorf("at most %d widgets may be put in by a call", MaxForms)
 )
@@ -60,7 +60,7 @@ type Change struct {
 	Before json.RawMessage `json:"before"`
 	After  json.RawMessage `json:"after"`
 	Checks []string        `json:"checks"`
-	// Of is the change it puts back.
+	// Of is the change it puts back, or that a person looked at and said is right.
 	Of int `json:"of,omitempty"`
 }
 
@@ -74,8 +74,10 @@ func (c Change) Check() error {
 	case !idPattern.MatchString(c.ID):
 		return errors.New("id is a widget's: lower-case words joined by hyphens")
 	case !dids[c.Did]:
-		return errors.New("did is put in, change, take out or put back")
-	case c.Did != "put back" && strings.TrimSpace(c.Words) == "":
+		return errors.New("did is put in, change, take out, put back or right")
+	case c.Did == "right" && (c.Of < 1 || c.Of >= c.N):
+		return errors.New("of is the change that is right, one before this")
+	case c.Did != "put back" && c.Did != "right" && strings.TrimSpace(c.Words) == "":
 		return errors.New("words is what was asked for, in the words it was asked in")
 	case len(c.Words) > maxWords || !utf8.ValidString(c.Words) || strings.IndexFunc(c.Words, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) >= 0:
 		return fmt.Errorf("words is at most %d bytes, no control characters", maxWords)
@@ -106,7 +108,10 @@ func With(changes []Change, c Change) ([]Change, error) {
 	out := append(append([]Change{}, changes...), c)
 	newest, standing := map[string]int{}, 0
 	for _, x := range out {
-		newest[x.ID] = x.N
+		// A word that a change is right changes nothing.
+		if x.Did != "right" {
+			newest[x.ID] = x.N
+		}
 	}
 	stands := func(x Change) bool { return newest[x.ID] == x.N && !none(x.After) }
 	for _, x := range out {

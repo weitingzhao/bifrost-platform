@@ -9,9 +9,16 @@ import { DOMAINS, DOMAIN_BY_ID, HOST, PLUGS, PLUG_BY_ID } from './host'
 
 /** every: no class chosen, so all of them; kind then names nothing. only: the widgets picked out of it: they alone are
  *  shown and counted; none: all of them. */
-export type Scope = { kind: BandKind; dom: string | null; every?: true; only?: readonly string[]; /** The page a person made, by its key: what they put on it, of every class. */ own?: string }
+export type Scope = { kind: BandKind; dom: string | null; every?: true; only?: readonly string[]; /** The page a person made, by its key: what they put on it, of every class. */ own?: string; /** The page of what is plugged in, instead of any of these. */ plugs?: Plugs }
 
-export function scopeAddress({ kind, dom, only, every, own }: Scope): string {
+export const PLUG_TABS = ['widgets', 'domains', 'themes'] as const
+export type PlugTab = (typeof PLUG_TABS)[number]
+/** What of the Plugins page is open: one of its tabs, and a widget's passport. */
+export type Plugs = { tab: PlugTab; id?: string }
+export const plugsAddress = ({ tab, id }: Plugs = { tab: 'widgets' }): string => `${HOST.root}?settings=plugins${tab === 'widgets' ? '' : `&tab=${tab}`}${id ? `&w=${encodeURIComponent(id)}` : ''}`
+
+export function scopeAddress({ kind, dom, only, every, own, plugs }: Scope): string {
+  if (plugs) return plugsAddress(plugs)
   if (own) return `${HOST.root}?own=${own}`
   const d = dom ? DOMAIN_BY_ID.get(dom) : undefined
   const at = [d?.page ?? '', every ? (only?.length ? 'lead=all' : '') : `lead=${kind}`, d && !d.page ? `at=${d.id}` : '', only?.length ? `w=${only.map(encodeURIComponent).join(',')}` : ''].filter(Boolean).join('&')
@@ -26,6 +33,7 @@ const KEYS = new Set(['lead', 'at', 'w', 'as', 'proposal', 'own'])
 export function scopeOf(hash: string): Scope | null {
   if (hash !== HOST.root && !hash.startsWith(`${HOST.root}?`)) return null
   const q = new URLSearchParams(hash.split('?')[1] ?? '')
+  if (q.get('settings') === 'plugins') { const id = q.get('w'); return { kind: CLASS_IDS[0]!, dom: null, every: true, plugs: { tab: PLUG_TABS.find(t => t === q.get('tab')) ?? 'widgets', ...(id ? { id } : {}) } } }
   const dom = HOST.opens ? HOST.opens(hash, q) : [...q.keys()].some(k => !KEYS.has(k)) ? undefined : DOMAINS.find(d => d.id === q.get('at'))?.id ?? null
   if (dom === undefined) return null
   const own = q.get('own')

@@ -8,6 +8,7 @@ export { type Domain, type Host, PLUGS, PLUG_BY_ID, type Parted, type Plug, star
 export { CLASSES, CLASS_IDS, type BandKind } from '../classes'
 export { type Scope, scopeAddress, scopeOf } from '../scope'
 export { everyView, scopeText } from '../scopeBoard'
+export { pluginsText } from '../plugins'
 export { type Widgets, pageOf, widgetsOf } from '../scopeWidgets'
 export { toldAll, wordsOf } from '../told'
 // Whoever checks a page asks what a widget, a class and a question come to.
@@ -26,9 +27,10 @@ export {
 export { amount, inAmount, movedText, shareText } from '../words'
 
 // What the system can be asked, and the widgets an agent puts on it.
-export { type Answer, type Goal, type Read, type Reading } from '../reading'
-export type { WidgetForm } from '../form'
-export { type Change, type Keep, type Place, formsAfter, hostWith, systemOf } from './calls'
+export { type Answer, type Goal, type Read, type Reading, taken } from '../reading'
+export { type WidgetForm, shown } from '../form'
+export { type Change, formsAfter } from '../changes'
+export { type Keep, type Place, hostWith, systemOf } from './calls'
 export { type System, type Told, catalogOf, hintOf, pointedBy, wrongWith as wrongWithTold } from './carry'
 
 // A page as it is kept for a person, and a proposal of one.

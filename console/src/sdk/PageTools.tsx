@@ -4,6 +4,7 @@ import { BarMore } from './barMore'
 import { type BandKind, CLASS_BY_ID } from './classes'
 import { KindIcon } from './KindMark'
 import type { UserPages } from './page'
+import { plugsAddress } from './scope'
 import { useDismiss } from './useDismiss'
 import './tools.css'
 
@@ -83,7 +84,7 @@ export function PageTools({ on }: { on: ToolsOn }) {
         {sorting && on.sort ? <div className="sum-pop sum-menu sum-sort" role="menu">{ways(() => setSorting(false))}</div> : null}
       </div>
       <div className="sum-more" ref={menuRef}>
-        <button type="button" className="sum-btn sum-icon" aria-expanded={menu} aria-label="More: the Board, reset" onClick={() => setMenu(m => !m)}><Ellipsis aria-hidden="true" /></button>
+        <button type="button" className="sum-btn sum-icon" aria-expanded={menu} aria-label="More: the Board, settings, reset" onClick={() => setMenu(m => !m)}><Ellipsis aria-hidden="true" /></button>
         {menu ? (
           <div className="sum-pop sum-menu" role="menu">
             {/* A narrow bar holds this button alone: the others are in here. */}
@@ -93,7 +94,7 @@ export function PageTools({ on }: { on: ToolsOn }) {
               {on.sort && !on.still ? <><span>Sort</span>{ways(() => setMenu(false))}</> : null}
             </div>
             {on.boards?.map(b => <a key={b.name} className="sum-item" href={b.href} onClick={() => setMenu(false)}>{b.name}</a>)}
-            {!on.boards?.length && !on.reset ? <p className="sum-note sum-wide">Nothing more here.</p> : null}
+            <span>Settings</span><a className="sum-item" href={plugsAddress()} onClick={() => setMenu(false)}>Plugins</a>
             {more}
             {on.reset ? <button type="button" className="sum-item" onClick={() => { on.reset!.run(); setMenu(false) }}>{on.reset.word}</button> : null}
             {user.note ? <p className="sum-note">{user.note}</p> : null}

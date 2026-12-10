@@ -1,3 +1,6 @@
+import { upTo } from './widget'
+import { inAmount } from './words'
+
 /*
  * What a system can be asked, and the five forms it answers in: a number, rows, steps, a series, events. A widget knows
  * the form and never the system. One that did not answer is not read, and why; it is never 0.
@@ -18,12 +21,13 @@ export type Answer = { /** When it was so. */ at: string; goal?: Goal } & (
   | { form: 'events'; events: { at: string; text: string; bad?: boolean }[] }
 )
 /** One thing a system can be asked: what it means, the form it answers in, and the domain it comes from; name and ask:
- *  what a person calls it, and the words they ask it in. */
-export type Reading = { id: string; name?: string; ask?: readonly string[]; means: string; form: (typeof FORMS)[number]; domain: string | null }
+ *  what a person calls it, and the words they ask it in.
+ *  within: how old, in seconds, its answer may be; past that it is late, shown and not counted. Left out, nothing is said of it. */
+export type Reading = { id: string; name?: string; ask?: readonly string[]; means: string; form: (typeof FORMS)[number]; domain: string | null; within?: number }
 /** What a person calls it. */
 export const calledIn = (r: Pick<Reading, 'id' | 'name'>): string => r.name ?? r.id.replace(/[-_./]/g, ' ')
 /** What was read of one, and which it is. */
-export type Read = { ok: true; answer: Answer; of?: Pick<Reading, 'id' | 'name' | 'means'> } | { ok: false; why: string }
+export type Read = { ok: true; answer: Answer; of?: Pick<Reading, 'id' | 'name' | 'means' | 'within'> } | { ok: false; why: string }
 
 const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
 const list = (x: unknown, each: (r: Record<string, unknown>) => boolean) => Array.isArray(x) && x.every(r => r != null && typeof r === 'object' && each(r as Record<string, unknown>))
@@ -43,7 +47,19 @@ export function wrongAnswer(x: unknown, form: Reading['form']): string | null {
   if (!when(a.at)) return 'its answer does not say when it was so (at)'
   return IS[form][0](a) ? null : `its answer is no ${form}: that has ${IS[form][1]}`
 }
+/** How far two clocks may be apart. */
+const APART = 5 * 60_000
+/** What a reading answered, taken as it is or not at all. */
+export function taken(r: Reading, x: unknown, now = Date.now()): Read {
+  const no = wrongAnswer(x, r.form), a = x as Answer
+  return no ? { ok: false, why: no } : Date.parse(a.at) > now + APART ? { ok: false, why: `it says it was so at ${a.at}, which has not come yet` } : { ok: true, answer: a, of: r }
+}
+/** Why what was read is too old to count; null: it is not, or nobody said how old it may be. */
+export function lateIn(r: Read, now: number): string | null {
+  if (!r.ok || r.of?.within === undefined || now - Date.parse(r.answer.at) <= r.of.within * 1000) return null
+  return `it is of ${upTo(Date.parse(r.answer.at), now)}, and may be at most ${inAmount(r.of.within, 'seconds')} old`
+}
 /** A reading, read: its answer, or why there is none. */
 export async function readOf(r: Reading, ask: (id: string) => Promise<unknown>): Promise<Read> {
-  try { const x = await ask(r.id), no = wrongAnswer(x, r.form); return no ? { ok: false, why: no } : { ok: true, answer: x as Answer, of: r } } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) } }
+  try { return taken(r, await ask(r.id)) } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) } }
 }
