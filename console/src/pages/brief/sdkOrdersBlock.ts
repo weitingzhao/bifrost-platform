@@ -24,8 +24,8 @@ export const SDK_ORDERS_BLOCKS = defineBlocks('sdk-orders')
 export type SdkOrdersId = (typeof SDK_ORDERS_BLOCKS)[number]
 
 /** The seat whose orders these are: the one the registry says keeps this block. */
-const SELF = UI_BLOCKS.find(b => b.id === 'sdk-orders')!
-const SEAT = SELF.line
+const SELF = UI_BLOCKS.find(b => b.id === 'sdk-orders')
+const SEAT = SELF?.line ?? ''
 
 export const SDK_ORDERS_SOURCE = blockSource<TaskList>({
   name: 'sdk-orders', label: 'orders', path: rosterTasksPath(SEAT), engine: { group: 'agents', name: 'tasks', params: { for: `roster:${SEAT}`, state: 'all' } },
@@ -85,7 +85,7 @@ const dueCell = (o: Order, now: number): Cell =>
 function table(src: BriefSources, now: number): Block {
   const r = readOf(src)
   const base = {
-    id: 'sdk-orders' as const, title: SELF.name, columns: ['Line', 'Order', 'State', 'Sent', 'Due', 'Still missing'],
+    id: 'sdk-orders' as const, title: (SELF?.name ?? 'Orders'), columns: ['Line', 'Order', 'State', 'Sent', 'Due', 'Still missing'],
     cols: [{ width: '14%', wrap: 'normal' as const }, { width: '42%', role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'normal' as const }, undefined],
     source: `task letters the SDK's seat sent (GET ${SDK_ORDERS_SOURCE.path}), the roster (GET ${SDK_ORDER_SEATS.path}), law_scan_ui_block_standard's places`,
     wholeInText: true as const,
@@ -116,7 +116,7 @@ function table(src: BriefSources, now: number): Block {
 /** The card: the open orders, and which of them want someone now. */
 function card(src: BriefSources, now: number): CardSummary {
   const r = readOf(src)
-  const base = { id: 'sdk-orders', name: SELF.name, scope: 'what the SDK ordered from the lines', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString() }
+  const base = { id: 'sdk-orders', name: (SELF?.name ?? 'Orders'), scope: 'what the SDK ordered from the lines', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString() }
   if (!r.ok) {
     return { ...base, main: { value: '–', unit: 'open orders' }, say: `${READ_MISS_TEXT[failKind(r.reason)]}: ${plainReason(r.reason).text}`, state: 'unmeasured', exceptions: [], chart: null }
   }

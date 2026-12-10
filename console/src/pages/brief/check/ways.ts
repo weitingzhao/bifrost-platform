@@ -1,4 +1,5 @@
 import { UI_BLOCKS } from '../blockRegistry'
+import OUTSIDE from '../widgetsOutsideRegistry.json'
 import { type Pair, type Way, num, word } from './way'
 
 /*
@@ -124,10 +125,10 @@ export const WAYS: Readonly<Record<string, Way>> = {
   }]),
   'map-scan': share([MAP], 'places read', ([m]) => { const all = Object.keys(m.round.repos), bad: string[] = m.round.failed ?? []; return [count(all, x => !bad.includes(x)), uniq([...all, ...bad]).size] }),
   'audit-desk': way([tasksOf('audit-desk')], ['tasks open', first('open'), ([t]) => tally(t, 'queued', 'claimed', 'read')]),
-  // The time alone. One said in the last ten minutes may be newer than the page's read, and says nothing.
-  'owner-said': way([`${A}owner-said?limit=50&latest=true`], ['when', l => word(l, /^(\d+:\d+)/), ([s], now) => {
+  // The time alone.
+  'owner-said': way([`${A}owner-said?limit=50&latest=true`], ['when', l => word(l, /^(\d+:\d+)/), ([s]) => {
     const at = s.messages.map((m: Body) => m.said_at).sort((x: string, y: string) => Date.parse(x) - Date.parse(y)).at(-1)
-    return now - Date.parse(at) < 600_000 ? null : CT(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    return CT(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   }]),
   'mail-backlog': way([`${A}mailboxes`],
     ['letters unread', first('unread'), ([m]) => sum(m.boxes, (b: Body) => b.unread) + m.off_roster.unread],
@@ -272,6 +273,20 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'law-issues': way([`${A}owner-issues?brief=1`],
     ['with no destination', first('open with no'), ([i]) => count(i.issues, (x: Body) => x.stage === 'open' && !x.to)],
     ['open', /(\d+) open[.;·]/, ([i]) => count(i.issues, (x: Body) => x.stage === 'open')]),
+  // The map's own last point of a day that has ended, where the widget has the readout's.
+  'law-cost': share(['/api/v1/catalog/status?parts=daily'], 'clauses landed', ([m], now) => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(now), l = m.daily.filter((d: Body) => d.date < today && d.landing).at(-1).landing
+    return [l.landed, l.total_clauses - l.exempt]
+  }),
+  // Each reply about progress left a hint of one kind or the other.
+  'brief-answers': share([readings('guard_hints')], 'replies that gave a page', ([g]) => {
+    const n = (k: string) => sum(rows(g, 'guard_hints').filter(r => r.labels.hint === k), r => r.value)
+    return [n('progress-reply-brief'), n('progress-reply-brief') + n('progress-reply-no-brief')]
+  }),
+  'widget-inventory': share([readings('law_scan_ui_trade_widgets')], 'widgets with every part', ([t]) => {
+    const has = count(UI_BLOCKS, b => b.families?.includes('S') && (b.summary || b.kind === 'scene') && b.ask?.length && b.line)
+    return [has, UI_BLOCKS.length + sum(Object.values(OUTSIDE), n => n) + total(t, 'law_scan_ui_trade_widgets')]
+  }),
   'audit-refused': way([WEEK],
     ['refused', first('refused'), ([w]) => total(w, 'guard_blocks') + total(w, 'wall_blocks')],
     ['by the hooks', /hooks (\d+)/, ([w]) => total(w, 'line_guard_blocks')]),
