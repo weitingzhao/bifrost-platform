@@ -40,7 +40,7 @@
           {"method": "GET", "path": "/api/v1/agentrt/whoami", "handler": "api/internal/server.whoami", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/audit", "handler": "api/internal/actuation.HandleList", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "POST", "path": "/api/v1/audit/append", "handler": "api/internal/actuation.HandleAppend", "consumers": ["trade-api"]},
-          {"method": "GET", "path": "/api/v1/auth/capabilities", "handler": "api/internal/actuation.Capabilities", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/auth/capabilities", "handler": "api/internal/actuation.Capabilities", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/cluster/workloads/pods/{namespace}/{name}/logs", "handler": "api/internal/cluster.HandlePodLogs", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/cluster/", "handler": "api/internal/cluster.HandleSummary", "consumers": ["console", "mcp"], "quiet_kept": "the Console Cluster page (engine reading cluster) and get_cluster_summary read it on demand (0-foundation-decouple/D34, m_01M9B9YMYP)"},
           {"method": "GET", "path": "/api/v1/cluster/nodes", "handler": "api/internal/cluster.HandleNodes", "consumers": ["console", "mcp"]},
@@ -73,7 +73,7 @@
           {"method": "GET", "path": "/api/v1/matrix", "handler": "api/internal/probe.HandleMatrix", "consumers": ["agent-scripts", "console", "mcp"]},
           {"method": "GET", "path": "/api/v1/mcp/tools", "handler": "api/internal/mcp.HandleTools", "consumers": ["agent-scripts", "console"]},
           {"method": "GET", "path": "/api/v1/mcp/overview", "handler": "api/internal/mcp.HandleOverview", "consumers": ["console"]},
-          {"method": "GET", "path": "/api/v1/mission/verify-payload", "handler": "api/internal/probe.HandleVerifyPayload", "consumers": ["console", "mcp"], "quiet_kept": "verify_payload's route, read when a problem is looked into (0-foundation-decouple/D34, m_01M9B9YMYP)"},
+          {"method": "GET", "path": "/api/v1/mission/verify-payload", "handler": "api/internal/probe.HandleVerifyPayload", "consumers": ["console"], "quiet_kept": "verify_payload's route, read when a problem is looked into (0-foundation-decouple/D34, m_01M9B9YMYP)"},
           {"method": "GET", "path": "/api/v1/mission/verify-snapshot", "handler": "api/internal/probe.HandleVerifyMissionSnapshot", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/network/anomalies", "handler": "api/internal/network.HandleAnomalies", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/network/audit", "handler": "api/internal/network.HandleAudit", "consumers": ["console", "mcp"]},
@@ -91,7 +91,7 @@
           {"method": "POST", "path": "/api/v1/telemetry/attention-mute", "handler": "api/internal/telemetry.HandleAttentionMute", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/telemetry/overview", "handler": "api/internal/telemetry.HandleOverview", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/telemetry/promql", "handler": "api/internal/telemetry.HandlePromQL", "consumers": ["console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/telemetry/targets", "handler": "api/internal/telemetry.HandleTargets", "consumers": ["console", "mcp"]}
+          {"method": "GET", "path": "/api/v1/telemetry/targets", "handler": "api/internal/telemetry.HandleTargets", "consumers": ["console"]}
         ],
         "events": [
           {"type": "audit.action.recorded", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.audit.action.recorded", "consumers": ["console"]},
@@ -106,7 +106,6 @@
           {"kind": "action", "id": "unifi_client_fixed_ip", "tier": "D", "route": "POST /api/v1/network/clients/fixed-ip"},
           {"kind": "mcp_tool", "name": "get_pod_logs", "routes": ["/api/v1/cluster/workloads/pods/{namespace}/{name}/logs", "/api/v1/cluster/workloads"]},
           {"kind": "mcp_tool", "name": "get_audit_log", "routes": ["/api/v1/audit"]},
-          {"kind": "mcp_tool", "name": "get_auth_capabilities", "routes": ["/api/v1/auth/capabilities"]},
           {"kind": "mcp_tool", "name": "whoami", "routes": ["/api/v1/agentrt/whoami"]},
           {"kind": "mcp_tool", "name": "get_checklist_signals", "routes": ["/api/v1/checklist/signals"]},
           {"kind": "mcp_tool", "name": "get_connectivity_matrix", "routes": ["/api/v1/matrix"]},
@@ -122,14 +121,11 @@
           {"kind": "mcp_tool", "name": "get_workforce", "routes": ["/api/v1/catalog/workforce"]},
           {"kind": "mcp_tool", "name": "get_overlap", "routes": ["/api/v1/catalog/overlap"]},
           {"kind": "mcp_tool", "name": "get_repo_users", "routes": ["/api/v1/catalog/repo-users"]},
-          {"kind": "mcp_tool", "name": "find_by_task", "routes": ["/api/v1/catalog/domain"]},
           {"kind": "mcp_tool", "name": "get_telemetry_alerts", "routes": ["/api/v1/telemetry/alerts"]},
           {"kind": "mcp_tool", "name": "get_telemetry_overview", "routes": ["/api/v1/telemetry/overview"]},
-          {"kind": "mcp_tool", "name": "get_telemetry_targets", "routes": ["/api/v1/telemetry/targets"]},
           {"kind": "mcp_tool", "name": "list_environments", "routes": ["/api/v1/environments"]},
           {"kind": "mcp_tool", "name": "query_prometheus", "routes": ["/api/v1/telemetry/promql"]},
           {"kind": "mcp_tool", "name": "verify_mission_snapshot", "routes": ["/api/v1/mission/verify-snapshot"]},
-          {"kind": "mcp_tool", "name": "verify_payload", "routes": ["/api/v1/mission/verify-payload"]},
           {"kind": "mcp_tool", "name": "apply_network_firewall"},
           {"kind": "mcp_tool", "name": "audit_network_firewall"},
           {"kind": "mcp_tool", "name": "get_network_anomalies"},
@@ -318,9 +314,9 @@
         "measured_at": "2e93ae09",
         "request_response": [
           {"method": "GET", "path": "/api/v1/lineage", "handler": "api/internal/lineage.HandleGet", "consumers": ["console", "mcp"]},
-          {"method": "POST", "path": "/api/v1/agentrt/external-work", "handler": "api/internal/agentrt/lineageapi.Routes.HandleRegisterExternalWork", "consumers": ["mcp"]},
-          {"method": "POST", "path": "/api/v1/agentrt/external-work/{id}/events", "handler": "api/internal/agentrt/lineageapi.Routes.HandlePostExternalEvent", "consumers": ["mcp"]},
-          {"method": "GET", "path": "/api/v1/agentrt/external-work/{id}", "handler": "api/internal/agentrt/lineageapi.Routes.HandleGetExternalWork", "consumers": ["mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/external-work", "handler": "api/internal/agentrt/lineageapi.Routes.HandleRegisterExternalWork", "consumers": ["trade-infra"]},
+          {"method": "POST", "path": "/api/v1/agentrt/external-work/{id}/events", "handler": "api/internal/agentrt/lineageapi.Routes.HandlePostExternalEvent", "consumers": ["trade-infra"]},
+          {"method": "GET", "path": "/api/v1/agentrt/external-work/{id}", "handler": "api/internal/agentrt/lineageapi.Routes.HandleGetExternalWork", "consumers": ["trade-infra"]},
           {"method": "GET", "path": "/api/v1/agent/threads", "handler": "api/internal/agentthreads.Handler.HandleList", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/agent/hosts/hooks", "handler": "api/internal/agentthreads.HandleHooks", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agent/sessions/manifests", "handler": "api/internal/agentthreads.HandleManifests", "consumers": ["console"]},
@@ -335,8 +331,6 @@
           {"type": "git.main.advanced", "version": 1, "guarantee": "ordered", "key": "repo", "retention": "30d", "address": "ev.rocket.{env}.git.main.advanced", "consumers": ["headrelease", "console", "unit-watch"]}
         ],
         "commands": [
-          {"kind": "mcp_tool", "name": "register_external_work", "routes": ["/api/v1/agentrt/external-work"]},
-          {"kind": "mcp_tool", "name": "record_external_work_event", "routes": ["/api/v1/agentrt/external-work/{id}/events"]},
           {"kind": "mcp_tool", "name": "get_commit_lineage", "routes": ["/api/v1/lineage"]},
           {"kind": "mcp_tool", "name": "get_agent_threads", "routes": ["/api/v1/agent/threads"]}
         ],
@@ -348,8 +342,8 @@
       "about": "Merge and verification: whether a change may enter main (CI, landing) and what the evidence says it was tested with.",
       "tasks": [
         {"task": "why is my commit red / which test failed", "use": ["get_unit_runs", "get_commit_evidence", "GET /api/v1/evidence/commit"]},
-        {"task": "what will CI run for my change", "use": ["get_unit_scope", "get_unit_plan"]},
-        {"task": "did the daily full CI pass, which landings it covers", "use": ["get_full_ci", "check_full_ci_landings"]},
+        {"task": "what will CI run for my change", "use": ["get_unit_plan"]},
+        {"task": "did the daily full CI pass, which landings it covers", "use": ["get_full_ci"]},
         {"task": "who depends on whom between domains and packages", "use": ["GET /api/v1/ci/domains"], "note": "inner lists each domain's own package imports (production imports only)"},
         {"task": "how do I get my change into main / why was it refused", "use": ["GET /api/v1/units/runs"], "note": "what landing takes is in self (scripts/landing/admission.yaml); each refusal is in the ledger as pipeline_seen.refusal"}
       ],
@@ -469,13 +463,13 @@
           {"method": "GET", "path": "/api/v1/ci/scorecard", "handler": "api/internal/server.handleCIScorecard", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/evidence/ci", "handler": "api/internal/server.handleEvidenceCI", "consumers": ["trade-infra"]},
           {"method": "GET", "path": "/api/v1/evidence/commit", "handler": "api/internal/server.handleEvidenceCommit", "consumers": ["mcp"]},
-          {"method": "GET", "path": "/api/v1/units/config", "handler": "api/internal/server.handleUnitConfig", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/units/config", "handler": "api/internal/server.handleUnitConfig", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/units/evidence", "handler": "api/internal/server.handleUnitEvidenceRequest", "consumers": ["mcp", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/units/full-ci", "handler": "api/internal/server.handleUnitFullCI", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/units/full-ci/check", "handler": "api/internal/server.handleUnitFullCICheck", "consumers": ["mcp"], "note": "kept with no calls (12-08 structure check): check_full_ci_landings, read when a daily full run goes red to name the landings that left a module out; no red full run, no call", "quiet_kept": "check_full_ci_landings, read only after a red daily full run (3-4-verify-release-ci, m_01M9B9Y153)"},
           {"method": "GET", "path": "/api/v1/units/plan", "handler": "api/internal/server.handleUnitPlan", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/units/runs", "handler": "api/internal/server.handleUnitRuns", "consumers": ["console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/units/scope", "handler": "api/internal/server.handleUnitScope", "consumers": ["mcp", "trade-infra"]}
+          {"method": "GET", "path": "/api/v1/units/scope", "handler": "api/internal/server.handleUnitScope", "consumers": ["trade-infra"]}
         ],
         "events": [
           {"type": "ci.run.finished", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.ci.run.finished", "consumers": ["headrelease", "console", "release-recorder"]},
@@ -491,14 +485,11 @@
         ],
         "commands": [
           {"kind": "action", "id": "request_unit_evidence", "tier": "B", "route": "POST /api/v1/units/evidence"},
-          {"kind": "mcp_tool", "name": "check_full_ci_landings", "routes": ["/api/v1/units/full-ci/check"]},
           {"kind": "mcp_tool", "name": "get_commit_evidence", "routes": ["/api/v1/evidence/commit"]},
           {"kind": "mcp_tool", "name": "get_full_ci", "routes": ["/api/v1/units/full-ci"]},
           {"kind": "mcp_tool", "name": "get_ci_scorecard", "routes": ["/api/v1/ci/scorecard"]},
-          {"kind": "mcp_tool", "name": "get_unit_config", "routes": ["/api/v1/units/config"]},
           {"kind": "mcp_tool", "name": "get_unit_plan", "routes": ["/api/v1/units/plan"]},
           {"kind": "mcp_tool", "name": "get_unit_runs", "routes": ["/api/v1/units/runs"]},
-          {"kind": "mcp_tool", "name": "get_unit_scope", "routes": ["/api/v1/units/scope"]},
           {"kind": "mcp_tool", "name": "request_unit_evidence", "routes": ["/api/v1/units/evidence"]}
         ],
         "shared_storage": []
@@ -818,7 +809,7 @@
           {"method": "GET", "path": "/api/v1/actuation/manifests/plans/{id}", "handler": "api/internal/server.handlePlanGet", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/actuation/probes", "handler": "api/internal/server.handleProbe", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/agent/governance/skill-runs", "handler": "api/internal/agentgovernance.HandleRecordSkillRun", "consumers": ["research"]},
-          {"method": "GET", "path": "/api/v1/agent/governance/trust-matrix", "handler": "api/internal/agentgovernance.HandleTrustMatrix", "consumers": ["mcp", "research"]},
+          {"method": "GET", "path": "/api/v1/agent/governance/trust-matrix", "handler": "api/internal/agentgovernance.HandleTrustMatrix", "consumers": ["research"]},
           {"method": "GET", "path": "/api/v1/approvals", "handler": "api/internal/approvals.HandleList", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "POST", "path": "/api/v1/approvals", "handler": "api/internal/approvals.HandleCreate", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "POST", "path": "/api/v1/approvals/claim", "handler": "api/internal/approvals.HandleClaim", "consumers": ["console", "mcp", "trade-infra"]},
@@ -862,7 +853,6 @@
           {"kind": "mcp_tool", "name": "get_approval_readings", "routes": ["/api/v1/readings/approvals"]},
           {"kind": "mcp_tool", "name": "get_question", "routes": ["/api/v1/questions/{id}"]},
           {"kind": "mcp_tool", "name": "get_request", "routes": ["/api/v1/approvals/{id}"]},
-          {"kind": "mcp_tool", "name": "get_trust_matrix", "routes": ["/api/v1/agent/governance/trust-matrix"]},
           {"kind": "mcp_tool", "name": "list_pending", "routes": ["/api/v1/approvals"]},
           {"kind": "mcp_tool", "name": "list_questions", "routes": ["/api/v1/questions"]},
           {"kind": "mcp_tool", "name": "list_requests", "routes": ["/api/v1/approvals"]},
@@ -1112,7 +1102,7 @@
           {"method": "POST", "path": "/api/v1/dev-sessions/{name}/control", "handler": "api/internal/devsession.HandleControl", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/dev-sessions/{name}/logs", "handler": "api/internal/devsession.HandleLogs", "consumers": ["mcp"], "quiet_kept": "read by bifrost-local MCP on the local platform-api (same binary); 0 on PROD by design (6-compute, m_01M9B9XYFY)"},
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/labels", "handler": "api/internal/clusterops.HandleLabelNode", "consumers": ["mcp"]},
-          {"method": "POST", "path": "/api/v1/cluster/namespaces/ensure-bifrost", "handler": "api/internal/clusterops.HandleEnsureBifrost", "consumers": ["console", "mcp"]},
+          {"method": "POST", "path": "/api/v1/cluster/namespaces/ensure-bifrost", "handler": "api/internal/clusterops.HandleEnsureBifrost", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/cordon", "handler": "api/internal/clusterops.HandleCordonNode", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/drain", "handler": "api/internal/clusterops.HandleDrainNode", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/poweroff", "handler": "api/internal/computenodes.PowerOffNode", "consumers": ["console", "mcp"]},
@@ -1156,7 +1146,6 @@
           {"kind": "mcp_tool", "name": "label_node", "routes": ["/api/v1/cluster/nodes/{name}/labels"]},
           {"kind": "mcp_tool", "name": "rollout_restart_deployment", "routes": ["/api/v1/cluster/workloads/rollout-restart"]},
           {"kind": "mcp_tool", "name": "scale_deployment", "routes": ["/api/v1/cluster/workloads/scale"]},
-          {"kind": "mcp_tool", "name": "ensure_bifrost_namespaces", "routes": ["/api/v1/cluster/namespaces/ensure-bifrost"]},
           {"kind": "mcp_tool", "name": "trigger_cnpg_backup", "routes": ["/api/v1/cluster/postgres/backup"]},
           {"kind": "mcp_tool", "name": "repair_cnpg_wal_store", "routes": ["/api/v1/cluster/postgres/wal-store/repair"]}
         ],

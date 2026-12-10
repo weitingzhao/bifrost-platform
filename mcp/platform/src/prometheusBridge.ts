@@ -33,7 +33,6 @@ export function registerPrometheusBridge(server: McpServer): void {
       return jsonResult(await platformGet(`/api/v1/telemetry/promql?${params.toString()}`))
     },
   )
-  // list_alerts and list_targets were here: they read the routes of the full server's get_telemetry_alerts and
-  // get_telemetry_targets, so every session saw each twice. One tool, one server (mcp/platform/naming.json): the
-  // full server keeps them (0-foundation-decouple/I60).
+  // list_alerts and list_targets were here (0-foundation-decouple/I60): alerts are the full server's
+  // get_telemetry_alerts, and query_prometheus answers for targets (up == 0). One tool, one server (naming.json).
 }

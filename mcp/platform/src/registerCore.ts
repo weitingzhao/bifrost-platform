@@ -21,14 +21,6 @@ export function registerCoreTools(reg: Reg): void {
   )
 
   reg(
-    'verify_payload',
-    'Matrix vs cluster datastore classification (NOMINAL/PROBE_DRIFT/DATA_LAYER/HTTP_FAIL per env)',
-    {},
-    async () => jsonResult(await platformGet('/api/v1/mission/verify-payload')),
-    { level: 'read', method: 'GET', route: '/api/v1/mission/verify-payload', role: 'viewer', phase: 'Agent' },
-  )
-
-  reg(
     'verify_mission_snapshot',
     'Fresh matrix reprobe + verify_payload + post_fix_verification (required before closing remediation jobs)',
     {},
@@ -44,11 +36,6 @@ export function registerCoreTools(reg: Reg): void {
   reg('get_ops_context', 'Spine context (milestones, tracks)', {}, async () =>
     jsonResult(await platformGet('/api/v1/context')),
     { level: 'read', method: 'GET', route: '/api/v1/context', role: 'viewer', phase: 'P0' },
-  )
-
-  reg('get_auth_capabilities', 'Bearer token role and capabilities', {}, async () =>
-    jsonResult(await platformGet('/api/v1/auth/capabilities')),
-    { level: 'read', method: 'GET', route: '/api/v1/auth/capabilities', role: 'viewer', phase: 'P1' },
   )
 
   reg(

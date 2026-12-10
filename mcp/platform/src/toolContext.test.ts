@@ -15,9 +15,9 @@ test('a handler registered through tool or registerTool runs inside its tool sco
   }
   scopeToolHandlers(fake)
   fake.tool('send_message', 'desc', {}, async () => { await Promise.resolve(); return currentTool() })
-  fake.registerTool('register_external_work', {}, () => currentTool())
+  fake.registerTool('put_artifact', {}, () => currentTool())
   assert.equal(await handlers.send_message(), 'send_message')
-  assert.equal(handlers.register_external_work(), 'register_external_work')
+  assert.equal(handlers.put_artifact(), 'put_artifact')
   assert.equal(currentTool(), undefined)
 })
 

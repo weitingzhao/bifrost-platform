@@ -15,7 +15,7 @@ import { registerApproveBridge } from './registerApprove.js'
 import { namingSection } from './naming.js'
 import { registerLocalBridge } from './registerLocal.js'
 import { checkFocus } from './bridgeFocus.js'
-import { registerExternalWork, recordExternalWorkEvent, COMMIT_SHA, defaultRuntimeDeps } from './runtimeTools.js'
+import { defaultRuntimeDeps } from './runtimeTools.js'
 import { registerMessageTools } from './registerMessages.js'
 import { registerCoreTools } from './registerCore.js'
 import { registerDataTools } from './registerData.js'
@@ -122,34 +122,6 @@ registerWorkloadTools(reg)
 registerApprovalTools(reg)
 registerQuestionTools(reg)
 registerRuntimeTools(reg)
-
-// These two register through registerTool, not reg: their directory metadata is recorded here.
-recordMeta('register_external_work', { level: 'routine', method: 'POST', route: '/api/v1/agentrt/external-work', role: 'operator', phase: 'Agent' })
-recordMeta('record_external_work_event', { level: 'routine', method: 'POST', route: '/api/v1/agentrt/external-work/{id}/events', role: 'operator', phase: 'Agent' })
-// registerTool accepts an intact Zod object; legacy tool(rawShape) would
-// recreate a stripping object and silently discard misspelled bindings.
-{
-  server.registerTool('register_external_work', {
-    annotations: annotationsFor('register_external_work', 'routine'),
-    description: 'Register external work before starting it. Registration grants no execution or completion authority. artifact_id names the work\'s description, uploaded first with put_artifact (kind "other", media_type "application/json"). The description is one JSON object with exactly these nine fields, all required, no others: {"v": 1, "kind": "agentrt.external_work/v1", "task": "Add release-policy tools to the MCP server", "executor": "claude-code", "provider": "anthropic", "repo": "bifrost-platform", "branch": "w2b/mcp", "acceptance_refs": ["mcp/platform type-check and tests pass"], "estimate_minutes": [30, 90]}. Every text is non-empty and at most 2000 bytes; acceptance_refs has at least one entry; estimate_minutes is two integers [low, high] with 0 <= low <= high. Place the work on a plan node with root and plan_node_id, or, when it has none, by work_id alone (TD-n, W-n or LANE-...); a later linked event can still bind it to a node. Returns {external_work_id, event_id, seq, state, plan_url, registered_at}.',
-    inputSchema: z.object({
-      idempotency_key: z.string().min(1), root: z.string().optional(), plan_node_id: z.string().optional(), work_id: z.string().optional(), source_run_key: z.string(), artifact_id: z.string(),
-      mission_id: z.string().optional(), task_id: z.string().optional(), observed_at: z.string().optional(),
-    }).strict(),
-  }, async (input) => jsonResult(await registerExternalWork(input)))
-}
-{
-  server.registerTool('record_external_work_event', {
-    annotations: annotationsFor('record_external_work_event', 'routine'),
-    description: 'Append an external work observation and return {external_work_id, event_id, seq, state, plan_url}. Submitted is not verified or done. seq is optional: leave it out and the platform assigns the next one; given, it must be the work\'s last seq + 1. idempotency_key is optional: leave it out and one is generated and returned as idempotency_key; to retry an event, send it again with the same key. commit_shas (full lowercase SHAs) may be named on heartbeat and submitted events; the report digests and exit_code on submitted only.',
-    inputSchema: z.object({
-      external_work_id: z.string(), idempotency_key: z.string().min(1).optional(), seq: z.number().int().min(1).optional(),
-      type: z.enum(['started', 'heartbeat', 'submitted', 'cancelled', 'linked']), observed_at: z.string().optional(),
-      root: z.string().optional(), plan_node_id: z.string().optional(), mission_id: z.string().optional(), task_id: z.string().optional(),
-      report_path_digest: z.string().optional(), report_digest: z.string().optional(), commit_shas: z.array(z.string().regex(COMMIT_SHA, 'a full lowercase git SHA')).max(100).optional(), exit_code: z.number().int().optional(),
-    }).strict(),
-  }, async (input) => jsonResult(await recordExternalWorkEvent(input)))
-}
 
 registerMessageTools(reg)
 registerWorkOrder(reg)

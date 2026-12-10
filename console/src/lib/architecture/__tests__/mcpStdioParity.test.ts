@@ -33,13 +33,6 @@ function serverToolNamesFromIndex(): string[] {
 }
 
 describe('MCP stdio ↔ PLATFORM_STDIO_TOOL_NAMES parity (Post-QA F3)', () => {
-  it('discovers PV1 read and strict write registrations', () => {
-    const registered = serverToolNamesFromIndex()
-    for (const name of ['register_external_work', 'record_external_work_event']) {
-      expect(registered).toContain(name)
-    }
-  })
-
   it('server.tool names equal PLATFORM_STDIO_TOOL_NAMES (bidirectional)', () => {
     const registered = new Set(serverToolNamesFromIndex())
     const listed = new Set(namesFromStdioToolNamesTs())

@@ -1,8 +1,8 @@
 import { REPO, SHA } from './toolSchemas.js'
 import { z } from 'zod'
 import { jsonResult, platformGet } from './platformClient.js'
-import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, uiBlocksPath, GET_UI_BLOCKS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, overlapPath, GET_OVERLAP_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
-import { CI_SCORECARD_PATH, GET_CI_SCORECARD_DESCRIPTION, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
+import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, uiBlocksPath, GET_UI_BLOCKS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, overlapPath, GET_OVERLAP_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
+import { CI_SCORECARD_PATH, GET_CI_SCORECARD_DESCRIPTION, unitRunsPath } from './unitsTools.js'
 import type { Reg } from './toolRegistry.js'
 
 /** The unit and catalog reads: unit scope, config and runs, ownership, domains, seats, UI blocks, workforce. Registered by index.ts on the full server. */
@@ -12,24 +12,6 @@ export function registerCatalogTools(reg: Reg): void {
   // use it through these answers, the page is one more reader). Each body is
   // the contract in api/internal/server/testdata/contract/units, compared with
   // what the route computes on every test run.
-
-  reg(
-    'get_unit_scope',
-    'Which modules of one commit CI has to verify again, against a base commit of the same repository (read-only; nothing is started). The answer is computed from the two commits\' own declarations (bifrost.units.yaml): a module whose tasks all keep the keys they had at the base does not run, and the base\'s passing CI run stands for it. Returns {repo, commit, base, declared, modules: [{module, tasks, changed, run, why, run_units, same_units}], note?, base_run?}. modules[].run is whether the module runs; run_units and same_units name the module\'s units (a Go package with tests is one) that have a task whose key the base does not have, and those whose tasks all keep the base\'s keys: CI acts on run alone, the units say what a run by unit would be; changed of tasks is how many of its tasks have a key the base does not have; why names what differs, most tasks first: "needs <input>" is a declared input by its reference ("needs other-repo:path" is a path of a pinned repository, "needs ." the whole repository), any other word is a part of the key ("tree" the module\'s own directory, "libs" Go library code it imports, "tests"/"test_files" its tests, "script" the entry script, "image", "new: the base has no such task"). base_run is the CI run whose pass stands for the modules that do not run. EVERYTHING RUNS, and note says why, when: declared is false (the commit has no bifrost.units.yaml: the project is one block); the declaration does not read (note carries the parser\'s reason); no base was given, or the base is the commit itself; the base has no declaration that reads; or the evidence ledger has no passing full CI of the base ("it says none" or "it says Failed"): a base that was red or never verified vouches for nothing. In those cases every listed module has run=true and why repeats the note. A commit or base Gitea does not have is an error, not "everything runs". The first answer after a platform restart can take about 30 seconds.',
-    { repo: REPO, commit: SHA, base: SHA.optional().describe('The commit to compare with, usually the merge base with main; left out, everything runs') },
-    async ({ repo, commit, base }) =>
-      jsonResult(await platformGet(unitScopePath(repo, commit, base))),
-    { level: 'read', method: 'GET', route: '/api/v1/units/scope', role: 'viewer', phase: 'Agent' },
-  )
-
-  reg(
-    'get_unit_config',
-    'How CI is set up for one project, read from the declaration CI itself reads (read-only). Without commit it is main\'s head. Returns {repo, commit, declared, note?, pins: [{repo, commit, tree}], modules: [{name, kind?, root, image?, template?, needs, tasks: [{task, units, shards?}], units, declared_inputs, whole_repository}]}. declared false: the project has no bifrost.units.yaml, it is one block and all of it runs on every change (note says so; modules is empty). declared true with a note and no modules: the declaration does not read, so everything runs; note carries the parser\'s reason. pins are the other repositories this one is tested with, each at a commit. For a module: root is its directory; needs are the inputs of every one of its tasks beside its own directory ("other-repo:path" is a path of a pinned repository); tasks lists each task with how many units it has (a unit is a Go package with tests, or the module itself) and into how many shards the largest is cut; units is the module\'s distinct units; declared_inputs is how many units declare inputs of their own; whole_repository is how many units have the whole repository as their input: those run on every change, whatever it touches, which is why a declared project can still run whole. Not in the answer yet: contracts between modules, which module ships alone, and a module\'s duration. The first answer for a large project after a platform restart can take about 30 seconds.',
-    { repo: REPO, commit: SHA.optional().describe('Left out: the head of main') },
-    async ({ repo, commit }) =>
-      jsonResult(await platformGet(unitConfigPath(repo, commit))),
-    { level: 'read', method: 'GET', route: '/api/v1/units/config', role: 'viewer', phase: 'Agent' },
-  )
 
   reg(
     'get_unit_runs',
@@ -92,15 +74,6 @@ export function registerCatalogTools(reg: Reg): void {
     { id: z.string().min(1).max(64).describe('A domain id, e.g. plan (get_domain_status lists them)') },
     async ({ id }) =>
       jsonResult(await platformGet(domainPath(id))),
-    { level: 'read', method: 'GET', route: '/api/v1/catalog/domain', role: 'viewer', phase: 'Agent' },
-  )
-
-  reg(
-    'find_by_task',
-    FIND_BY_TASK_DESCRIPTION,
-    { task: z.string().min(1).max(200).describe('A few words of what you want done, e.g. why is my commit red') },
-    async ({ task }) =>
-      jsonResult(await platformGet(taskPath(task))),
     { level: 'read', method: 'GET', route: '/api/v1/catalog/domain', role: 'viewer', phase: 'Agent' },
   )
 

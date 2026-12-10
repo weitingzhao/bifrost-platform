@@ -1,7 +1,7 @@
 import { REPO, SHA } from './toolSchemas.js'
 import { z } from 'zod'
 import { jsonResult, platformGet, platformPost } from './platformClient.js'
-import { FULL_CI_PATH, fullCICheckPath } from './unitsTools.js'
+import { FULL_CI_PATH } from './unitsTools.js'
 import { LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, regressionsPath } from './busTools.js'
 import type { Reg } from './toolRegistry.js'
 
@@ -51,15 +51,6 @@ export function registerCiTools(reg: Reg): void {
   )
 
   reg(
-    'check_full_ci_landings',
-    'What the reconciliation of a red daily full run WOULD name, for two commits you give; it writes nothing and starts nothing (read-only). green is the commit of the last green full run, red the commit of the red one; both on the repository\'s main. Returns {repo, green, red, landings: [{commit, subject, run?, modules?, read, suspect}], suspects, unread, unreconciled?, run?, failed_tasks?}. landings are main\'s first-parent commits after green up to red, newest first, at most 30. For each: read is "ok" (run is the commit\'s own CI run, not one that reused another\'s verdict, and modules its run-modules as written), "no_run" (no run of its own that says which modules ran: unknown, not cleared) or "error" (the run could not be read); suspect is true when its own run left a module out (modules is neither "*" nor empty). suspects and unread count them. unreconciled is set when more than 30 commits landed and only the newest 30 were looked at. With run (a CI run\'s name), failed_tasks names that run\'s pipeline tasks that failed (an empty list: none failed). A green that is not behind red on main\'s first-parent line is an error. Use it to see which landings reached main with a module left out of their own CI, without waiting for a red full run.',
-    { repo: REPO, green: SHA, red: SHA, run: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/).optional().describe('A CI run whose failed tasks to name') },
-    async ({ repo, green, red, run }) =>
-      jsonResult(await platformGet(fullCICheckPath(repo, green, red, run))),
-    { level: 'read', method: 'GET', route: '/api/v1/units/full-ci/check', role: 'viewer', phase: 'Agent' },
-  )
-
-  reg(
     'request_unit_evidence',
     'Have the platform run the unit tasks of one commit that the evidence ledger has no verdict on (operator, tier B). It computes the commit\'s plan and creates the TaskRuns that are not there yet; a run is named by its plan and number, so asking twice starts nothing twice. Returns {repo, commit, plan, mode, tasks, to_run, created: [run names], present, deferred, retried: [run names], refused: [why a task cannot be dispatched], lost: [runs the cluster lost twice]}. deferred counts runs put off because the platform\'s limit of unit runs at a time is reached: ask again later. Results arrive in the ledger as the runs finish; read them with get_unit_plan. Answers 409 while unit dispatch is off on that platform.',
     {
@@ -103,21 +94,5 @@ export function registerCiTools(reg: Reg): void {
     {},
     async () => jsonResult(await platformGet('/api/v1/telemetry/alerts')),
     { level: 'read', method: 'GET', route: '/api/v1/telemetry/alerts', role: 'viewer', phase: 'P4' },
-  )
-
-  reg(
-    'get_telemetry_targets',
-    'Prometheus scrape target health',
-    {
-      state: z
-        .enum(['any', 'active', 'dropped'])
-        .optional()
-        .describe('Target state filter (default: any)'),
-    },
-    async ({ state }) => {
-      const qs = state != null && state !== 'any' ? `?state=${encodeURIComponent(state)}` : ''
-      return jsonResult(await platformGet(`/api/v1/telemetry/targets${qs}`))
-    },
-    { level: 'read', method: 'GET', route: '/api/v1/telemetry/targets', role: 'viewer', phase: 'P4' },
   )
 }

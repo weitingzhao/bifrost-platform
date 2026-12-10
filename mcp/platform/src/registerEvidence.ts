@@ -9,14 +9,6 @@ export function registerEvidenceTools(reg: Reg): void {
     { level: 'read', method: 'GET', route: '/api/v1/agent/bridge', role: 'viewer', phase: 'Agent' },
   )
 
-  reg(
-    'get_trust_matrix',
-    'Flight Director — trust & autonomy matrix with earned autonomy hints',
-    {},
-    async () => jsonResult(await platformGet('/api/v1/agent/governance/trust-matrix')),
-    { level: 'read', method: 'GET', route: '/api/v1/agent/governance/trust-matrix', role: 'viewer', phase: 'Agent' },
-  )
-
   reg('get_stg_smoke', 'STG environment HTTP smoke probes', {}, async () =>
     jsonResult(await platformGet('/api/v1/delivery/stg/smoke')),
     { level: 'read', method: 'GET', route: '/api/v1/delivery/stg/smoke', role: 'viewer', phase: 'P4' },

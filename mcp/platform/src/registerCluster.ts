@@ -53,14 +53,6 @@ export function registerClusterTools(reg: Reg): void {
   )
 
   reg(
-    'ensure_bifrost_namespaces',
-    'Create the named Bifrost namespaces that do not exist yet (tier C). Each name must be under bifrost_namespaces in the platform config.',
-    { names: z.array(z.string()).min(1) },
-    async ({ names }) => jsonResult(await platformPost('/api/v1/cluster/namespaces/ensure-bifrost', { names })),
-    { level: 'routine', method: 'POST', route: '/api/v1/cluster/namespaces/ensure-bifrost', role: 'operator', phase: 'P1' },
-  )
-
-  reg(
     'rollout_restart_deployment',
     'Rollout restart Deployment (operator)',
     { namespace: z.string(), name: z.string() },

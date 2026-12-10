@@ -9,7 +9,6 @@
     "ack_messages",
     "apply_manifest",
     "ask_owner",
-    "check_full_ci_landings",
     "check_release_policy",
     "classify_action",
     "cordon_node",
@@ -18,15 +17,12 @@
     "delete_pipeline_run",
     "delete_pod",
     "drain_node",
-    "ensure_bifrost_namespaces",
-    "find_by_task",
     "find_capability",
     "get_agent_bridge",
     "get_agent_threads",
     "get_approval_readings",
     "get_artifact",
     "get_audit_log",
-    "get_auth_capabilities",
     "get_brief",
     "get_bus_states",
     "get_catalog_index",
@@ -76,13 +72,9 @@
     "get_team_idle",
     "get_telemetry_alerts",
     "get_telemetry_overview",
-    "get_telemetry_targets",
-    "get_trust_matrix",
     "get_ui_blocks",
-    "get_unit_config",
     "get_unit_plan",
     "get_unit_runs",
-    "get_unit_scope",
     "get_unperceived",
     "get_waits",
     "get_wall_blocks",
@@ -111,10 +103,8 @@
     "put_ledger_entry",
     "put_summary_proposal",
     "read_message",
-    "record_external_work_event",
     "record_owner_issues",
     "record_privilege_use",
-    "register_external_work",
     "release_release_window",
     "repair_cnpg_wal_store",
     "report_local_memory_counts",
@@ -138,7 +128,6 @@
     "trigger_data_clone",
     "uncordon_node",
     "verify_mission_snapshot",
-    "verify_payload",
     "wait_for_answer",
     "wait_for_event",
     "wait_for_messages",
@@ -226,14 +215,6 @@
    "phase": "Agent"
   },
   {
-   "name": "check_full_ci_landings",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/units/full-ci/check",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
    "name": "check_release_policy",
    "level": "read",
    "method": "GET",
@@ -298,22 +279,6 @@
    "phase": "P2"
   },
   {
-   "name": "ensure_bifrost_namespaces",
-   "level": "routine",
-   "method": "POST",
-   "route": "/api/v1/cluster/namespaces/ensure-bifrost",
-   "role": "operator",
-   "phase": "P1"
-  },
-  {
-   "name": "find_by_task",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/catalog/domain",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
    "name": "find_capability",
    "level": "read",
    "method": "POST",
@@ -358,14 +323,6 @@
    "level": "read",
    "method": "GET",
    "route": "/api/v1/audit",
-   "role": "viewer",
-   "phase": "P1"
-  },
-  {
-   "name": "get_auth_capabilities",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/auth/capabilities",
    "role": "viewer",
    "phase": "P1"
   },
@@ -779,34 +736,10 @@
    "phase": "P4"
   },
   {
-   "name": "get_telemetry_targets",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/telemetry/targets",
-   "role": "viewer",
-   "phase": "P4"
-  },
-  {
-   "name": "get_trust_matrix",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/agent/governance/trust-matrix",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
    "name": "get_ui_blocks",
    "level": "read",
    "method": "GET",
    "route": "/api/v1/catalog/ui-blocks",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
-   "name": "get_unit_config",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/units/config",
    "role": "viewer",
    "phase": "Agent"
   },
@@ -823,14 +756,6 @@
    "level": "read",
    "method": "GET",
    "route": "/api/v1/units/runs",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
-   "name": "get_unit_scope",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/units/scope",
    "role": "viewer",
    "phase": "Agent"
   },
@@ -1084,14 +1009,6 @@
    "phase": "Agent"
   },
   {
-   "name": "record_external_work_event",
-   "level": "routine",
-   "method": "POST",
-   "route": "/api/v1/agentrt/external-work/{id}/events",
-   "role": "operator",
-   "phase": "Agent"
-  },
-  {
    "name": "record_owner_issues",
    "level": "routine",
    "method": "POST",
@@ -1105,14 +1022,6 @@
    "method": "POST",
    "route": "/api/v1/bus/privilege",
    "role": null,
-   "phase": "Agent"
-  },
-  {
-   "name": "register_external_work",
-   "level": "routine",
-   "method": "POST",
-   "route": "/api/v1/agentrt/external-work",
-   "role": "operator",
    "phase": "Agent"
   },
   {
@@ -1316,14 +1225,6 @@
    "phase": "Agent"
   },
   {
-   "name": "verify_payload",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/mission/verify-payload",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
    "name": "wait_for_answer",
    "level": "read",
    "method": "GET",
@@ -1415,7 +1316,7 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 153,
+  "judged_tools": 142,
   "unjudged": {
    "noun_route": [
     "get_brief",
@@ -1432,8 +1333,8 @@
   "counts": {},
   "findings": [],
   "kept_counts": {
-   "noun_route": 8,
-   "get_collection": 19,
+   "noun_route": 7,
+   "get_collection": 18,
    "verb": 4,
    "list_single": 1
   },
@@ -1443,12 +1344,6 @@
     "tool": "ask_owner",
     "why": "no word of the name is in its route /api/v1/questions",
     "reason": "names the one it asks (the Owner) rather than the object (a question on /api/v1/questions); 133 files name it"
-   },
-   {
-    "probe": "noun_route",
-    "tool": "find_by_task",
-    "why": "no word of the name is in its route /api/v1/catalog/domain",
-    "reason": "names what it searches by (a task) rather than the object it finds (a domain on /api/v1/catalog/domain); 67 files name it"
    },
    {
     "probe": "get_collection",
@@ -1532,12 +1427,6 @@
     "probe": "get_collection",
     "tool": "get_telemetry_alerts",
     "why": "get_ names one object; \"alerts\" is a collection (list_)",
-    "reason": "named before v2; 73 files name it"
-   },
-   {
-    "probe": "get_collection",
-    "tool": "get_telemetry_targets",
-    "why": "get_ names one object; \"targets\" is a collection (list_)",
     "reason": "named before v2; 73 files name it"
    },
    {
