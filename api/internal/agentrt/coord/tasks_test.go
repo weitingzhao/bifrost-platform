@@ -64,6 +64,28 @@ func TestTaskStatesAreReadFromTheLettersAboutThem(t *testing.T) {
 	}
 }
 
+// A sender that sees the work done may accept it before the deliver letter:
+// the task closes, so no stall rings for it (m_01M9FJ5H8A6QXBDBGRDGE09DX2,
+// rung 27 minutes after it was accepted). A return needs a delivery.
+func TestAnAcceptBeforeTheDeliveryClosesTheTask(t *testing.T) {
+	t0 := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
+	const from, to, id = "thread:local_a", "thread:local_b", "m_01M8WZ3TEC5HPQCHK0RC0MXCXA"
+	r := at(1)
+	for _, c := range []struct{ verdict, state string }{{"accepted", "accepted"}, {"returned", "claimed"}} {
+		got := TasksOf([]taskLetter{
+			{id: id, from: from, to: to, at: t0, readAt: &r, typ: "task", spec: &TaskSpec{Task: "t", Repo: "r", Acceptance: "a"}},
+			{id: "m_01M8WZ3TEC5HPQCHK0RC0MXCXB", from: from, to: to, at: at(5), typ: "note", taskID: id, verdict: c.verdict},
+		}, at(60), nil, nil)[0]
+		if got.State != c.state {
+			t.Errorf("%s before a delivery: state %q, want %q", c.verdict, got.State, c.state)
+		}
+		if c.state == "accepted" && got.WaitedSeconds != 5*60 {
+			t.Errorf("accepted task waited %ds, want 300: to its verdict", got.WaitedSeconds)
+		}
+	}
+}
+
 // A claimed task past its need_by is overdue; one without need_by never is.
 func TestAClaimedTaskPastItsNeedByIsOverdue(t *testing.T) {
 	t0 := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)

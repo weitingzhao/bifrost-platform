@@ -8,7 +8,9 @@ package coord
 //	queued     sent, not read
 //	claimed    read by its receiver (one receiver per address today)
 //	delivered  its receiver sent a deliver letter naming it in task_id
-//	accepted, returned   its sender's verdict on the delivery
+//	accepted   its sender's verdict, on the delivery or, the work seen
+//	           done, before one
+//	returned   its sender's verdict on the delivery
 //	cancelled  its sender's verdict cancelled, sent before it was read
 //	withdrawn  its sender's verdict withdrawn, sent before a delivery: the
 //	           sender closes a task its receiver read but will not deliver
@@ -76,7 +78,8 @@ type Task struct {
 	Late bool `json:"late"`
 	// Position is the place in its receiver's queue (1 first), for a queued task.
 	Position int `json:"position,omitempty"`
-	// WaitedSeconds is from sending to delivery or, open, to this read.
+	// WaitedSeconds is from sending to delivery, to a verdict given without
+	// one or, open, to this read.
 	WaitedSeconds int64      `json:"waited_seconds"`
 	Delivery      string     `json:"delivery,omitempty"`
 	DeliveredAt   *time.Time `json:"delivered_at,omitempty"`
@@ -287,7 +290,7 @@ func TasksOf(ls []taskLetter, now time.Time, succ Successors, mates LineMates) [
 			t.Verdict, t.VerdictAt = "cancelled", &l.at
 		case bySender(l.from, t) && l.verdict == "withdrawn" && t.Delivery == "" && t.VerdictAt == nil:
 			t.Verdict, t.VerdictAt = "withdrawn", &l.at
-		case bySender(l.from, t) && (l.verdict == "accepted" || l.verdict == "returned") && t.Delivery != "" && t.VerdictAt == nil:
+		case bySender(l.from, t) && (l.verdict == "accepted" || l.verdict == "returned" && t.Delivery != "") && t.VerdictAt == nil:
 			t.Verdict, t.VerdictAt = l.verdict, &l.at
 		case bySender(l.from, t) && l.priority != "" && t.Delivery == "" && t.VerdictAt == nil && (t.ReadAt == nil || l.at.Before(*t.ReadAt)):
 			if _, ok := priorityRank[l.priority]; ok {
@@ -314,7 +317,7 @@ func TasksOf(ls []taskLetter, now time.Time, succ Successors, mates LineMates) [
 		}
 		if t.DeliveredAt != nil {
 			end = *t.DeliveredAt
-		} else if t.State == "cancelled" || t.State == "withdrawn" {
+		} else if t.VerdictAt != nil {
 			end = *t.VerdictAt
 		}
 		t.WaitedSeconds = int64(end.Sub(t.At) / time.Second)
