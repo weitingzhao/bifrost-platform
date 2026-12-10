@@ -7,6 +7,7 @@ import { UserMenu } from '@/components/UserMenu'
 import type { HeadKind } from './BriefHead'
 import { type HeadAgent, type HeadSeat, headAgentOf, headSeatOf } from './aliveBlocks'
 import type { HeadWhere } from './headWhere'
+import { openerOf } from './opener'
 
 /** What every brief head shows about the page whatever the page is: its level, the seat and its duty card, the agent
  *  sitting it, the account. undefined: still being read. */
@@ -15,7 +16,7 @@ export type BriefHeadOf = { kind: HeadKind | null; seat: HeadSeat | null; card: 
 /** The one place a brief head's who-and-where is read (CI line m_01M98KGSTB): a page passes its place
  *  (headWhere) and draws its own title, scope and clock. The reads share the page's cache keys. */
 export function useBriefHead(where: HeadWhere): BriefHeadOf {
-  const { kind, line } = where
+  const { kind } = where, line = openerOf() ?? where.line
   const client = useQueryClient()
   const map = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: line != null, staleTime: 30_000, retry: false })
   const card = useQuery({ queryKey: ['brief', 'seat-card', line], queryFn: ({ signal }) => fetchSeatCard(line!, signal), enabled: line != null, staleTime: 60_000, retry: false })

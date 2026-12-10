@@ -1,0 +1,114 @@
+/*
+ * A widget: what it answers, of one class, at home in one domain, and what its drawing needs. It is drawn once
+ * (WidgetView) and stands unchanged on its own page, on its summary and in the lobby: it is never told which. A page
+ * picks widgets by class and domain, adds their counts up and places them (scopeWidgets.ts). A block becomes a widget
+ * by its registry entry alone (card.ts makes it from the block's card); a block whose rows belong to several domains,
+ * or that has a shape of its own, has a module here (<name>.widget.ts), found by its file name.
+ */
+
+import type { ReactNode } from 'react'
+import type { CardSummary } from '../cards/cardTypes'
+import { shareText } from '../cards/cardTypes'
+import type { BandKind } from '../blockRegistry'
+import type { Evaluation, Read } from '../briefCells'
+import type { LedgerLines } from '../linesBlocks'
+import type { LineDebt } from '../lineDebt'
+import { DOMAINS, DOMAIN_BY_ID, type Person } from '../scopeDomains'
+import { span } from '../Cast'
+
+export const DAY = 86_400_000
+
+/** The telemetry rows the check-up of the nodes is drawn from. */
+export type NodeRow = { metric: string; node: string; value: number }
+/** One line's current round as its ledger dates it. */
+export type RoundDates = { started: number | null; due: number | null }
+export type ScopeData = {
+  now: number
+  /** Every block's card that has answered, by the block's id; dark: the blocks whose cards could not be worked out, why. */
+  cards: ReadonlyMap<string, CardSummary>
+  dark: ReadonlyMap<string, string>
+  people: ReadonlyMap<string, Person>
+  lines?: Read<LedgerLines>
+  rounds: ReadonlyMap<string, RoundDates>
+  titles: ReadonlyMap<string, string>
+  debt?: Read<LineDebt>
+  verdicts?: Read<Evaluation>
+  nodes?: Read<NodeRow[]>
+}
+
+export type Tone = 'bad' | 'warn' | 'ok'
+export type Run = { id: string; text: string; title?: string; station: number; seconds: number | null; state: 'moving' | 'waiting' | 'stopped' }
+export type Heard = { id: string; name: string; domain: string | null; minutes: number; state: 'live' | 'quiet' | 'stopped' }
+export type Vital = { id: string; name: string; normal: string | null; limit: number | null; side: 'above' | 'under'; points: { label: string; value: number | null }[]; value: string; out: boolean }
+export type Node = { node: string; cells: { text: string; share: number; out: boolean }[] }
+export type Round = { line: string; name: string; domain: string | null; delivered: number; total: number; started: number | null; due: number | null; lateMs: number; label: string; left: { id: string; title: string }[] }
+export type Debt = { id: string; domain: string | null; days: number | null; urgent: boolean; title: string; state: string }
+export type Verdict = { id: string; text: string; domain: string | null; verdict: 'met' | 'partly' | 'missed' | 'unread' }
+export type OnProd = { met: number; partly: number; booked: number; unchecked: number }
+/** The shapes a widget hands its rows over in; any class may use any of them, and each has one
+ *  drawing (WidgetView.DRAWINGS), used wherever the widget stands.
+ *  track: things at stations; pulse: who was heard when; sheet: rows by columns; trend: a series and its normal range;
+ *  share: so many of so many; round: items of one round; age: things by how long they have waited; verdicts and checks:
+ *  what came true and what was looked at; word: one value, in words. */
+export type Draw =
+  | { as: 'track'; stations: string[]; runs: Run[]; none: string }
+  | { as: 'pulse'; heard: Heard[] }
+  | { as: 'sheet'; heads: string[]; nodes: Node[] }
+  | { as: 'trend'; rows: Vital[] }
+  | { as: 'share'; good: number; of: number; was: number | null }
+  | { as: 'round'; now: number; rounds: Round[] }
+  | { as: 'age'; debts: Debt[] }
+  | { as: 'verdicts'; verdicts: Verdict[] }
+  | { as: 'checks'; prod: OnProd }
+  | { as: 'word' }
+  /** A drawing of the widget's own, for rows no shape fits. Like every other, it is not told which page it is on. */
+  | { as: 'own'; view: () => ReactNode }
+export type Stop = { text: string; say: string; seconds: number; who: string; note: string }
+export type Widget = {
+  id: string; kind: BandKind; domain: string | null; name: string
+  value: string; unit: string; say: string; tone?: Tone
+  /** Health only: at its goal, short of it, or not measured (null). */
+  met?: boolean | null
+  stops?: Stop[]
+  /** What it was before, in words. */
+  trend?: { value: string; note: string; worse: boolean }
+  /** Cards that wait on the Owner: how many, the oldest's seconds. */
+  asks?: { n: number; oldest: number }
+  worst?: { value: string; note: string }
+  /** The rows that want someone, in words, for a shape with no rows of its own. */
+  rows?: { text: string; aside: string; title?: string | undefined }[]
+  /** Its rows belong to several domains; a domain's page hands it that domain's. */
+  split?: true
+  size?: 'full' | 'half'
+  draw: Draw
+}
+
+/** Not answered yet (undefined), or not read and why (a string). */
+export type Unread = undefined | string
+/** A block's own way of being a widget, in its home domain. */
+export type OneModule = { block: string; make: (d: ScopeData, card: CardSummary | undefined) => Widget | Unread }
+/** One whose rows belong to several domains: the rows there are, and the widget any of them make. */
+export type SplitModule<R extends { domain: string | null }> = { block: string; rows: (d: ScopeData, card: CardSummary | undefined) => R[] | Unread; of: (rows: R[], d: ScopeData, domain: string | null) => Omit<Widget, 'id' | 'domain'> }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each module's rows are its own
+export type WidgetModule = OneModule | SplitModule<any>
+export const widget = (m: OneModule): OneModule => m
+export const splitWidget = <R extends { domain: string | null }>(m: SplitModule<R>): SplitModule<R> => m
+
+const FULL: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'round', 'age']
+/** The whole width of the page's column, or half of it: by its shape or its own word, the same on every page. */
+export const sizeOf = (w: Widget): 'full' | 'half' => w.size ?? (FULL.includes(w.draw.as) ? 'full' : 'half')
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+export const nameOf = (id: string | null) => (id ? DOMAIN_BY_ID.get(id)?.name ?? id : '')
+export const ago = (s: number) => { const t = span(s); return t.endsWith(' d') ? plural(parseInt(t), 'day') : t.endsWith('h') ? plural(parseInt(t), 'hour') : `${parseInt(t)} min` }
+export const dayOf = (t: number | string) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' })
+export const bare = (id: string) => id.replace(/^(?:mail-)?(?:thread:)?/, '')
+export const firstSay = (s: string) => `${s.split(/[;·]/)[0]!.trim()}.`.replace(/\.\.$/, '.')
+export const pct = (good: number, of: number) => shareText({ good, of })
+/** Rows by the domain they belong to, in the domains' order; what belongs to none last. */
+export const byDomain = <T extends { domain: string | null }>(rows: readonly T[]): [string | null, T[]][] =>
+  [...DOMAINS.map(d => d.id), null].flatMap(id => { const own = rows.filter(r => r.domain === id); return own.length ? [[id, own] as [string | null, T[]]] : [] })
+/** A read as a module answers for it: not yet, or why not. */
+export const unread = (...rs: (Read<unknown> | undefined)[]): undefined | string | null => { const bad = rs.find(r => r && !r.ok) as { reason: string } | undefined; return bad ? bad.reason : rs.some(r => r === undefined) ? undefined : null }
+export const read = <T>(r: Read<T> | undefined): T | null => (r?.ok ? r.data : null)
+

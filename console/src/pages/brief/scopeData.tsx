@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { pageRead } from '@/api/briefReads'
-import { UI_PRESETS } from './blockRegistry'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
 import { briefCards } from './briefCards'
 import type { Evaluation, Read } from './briefCells'
@@ -10,37 +9,31 @@ import { parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
 import { type ReadDef, LEDGER_LINES_ENGINE_ASKS, LEDGER_LINE_ENGINE_ASKS, evaluationRead } from './briefReadList'
 import { computeReadingsOf, computeReadingsPath } from './computeBlocks'
-import { KIND_OF, pageLine } from './blockRegistry'
 import type { CardSummary } from './cards/cardTypes'
 import { ledgerOf, ledgerPath, type LedgerLine } from './lineBlocks'
 import { type LineDebt, DEBT_ALL_PATH, lineDebtOf } from './lineDebt'
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from './linesBlocks'
-import { HEALTH_DOMAINS, type LobbyData, type NodeRow } from './lobbyClasses'
-import { peopleOf } from './lobbyDomains'
+import { WIDGET_BLOCKS, domainLine, homeOf } from './scopeWidgets'
+import { DOMAINS, domainOfSeat, peopleOf } from './scopeDomains'
+import type { NodeRow, ScopeData } from './widgets/widget'
 import { readOf, useBriefSources } from './useBriefSources'
 
 /*
- * What the lobby reads: the cards of each domain the way its own page reads them, and the few platform reads the
+ * What a page reads: the cards of its domains, the way their own blocks are read, and the few platform reads the
  * classes count over every domain (the ledger's lines and their rounds, the debts, the audit's verdicts, the map).
  */
 
 type Cards = { cards: CardSummary[]; why: string | null }
 
-/** Each set of cards and the address that reads it. */
-const CARD_READS: readonly { id: string; address: string }[] = [
-  { id: 'ci', address: '#brief?b=ci-now@s,ci-stuck@s&line=3-4-verify-release-ci' },
-  { id: 'lines', address: '#brief?b=lines-now@s' },
-  { id: 'you', address: '#brief?b=needs-owner@s' },
-  ...HEALTH_DOMAINS.flatMap(d => {
-    const p = UI_PRESETS.find(x => x.id === d.preset)
-    if (!p) return []
-    const line = pageLine(p) ?? p.line
-    return [{ id: `health:${d.id}`, address: `#brief?b=${p.blocks.filter(b => KIND_OF.get(b) === 'health').map(b => `${b}@s`).join(',')}${line ? `&line=${line}` : ''}` }]
-  }),
-]
+/** Every widget's block, read with the others of its home domain for that domain's line. */
+const CARD_READS: readonly { dom: string | null; ids: string[]; address: string }[] = [null, ...DOMAINS.map(d => d.id)].flatMap(dom => {
+  const ids = WIDGET_BLOCKS.filter(b => homeOf(b) === dom).map(b => b.id)
+  const line = dom ? domainLine(dom) : null
+  return ids.length ? [{ dom, ids, address: `#brief?b=${ids.map(b => `${b}@s`).join(',')}${line ? `&line=${line}` : ''}` }] : []
+})
 
 /** One set of cards. Draws nothing. */
-function CardsReader({ id, address, onRead }: { id: string; address: string; onRead: (id: string, d: Cards) => void }) {
+function CardsReader({ dom, address, onRead }: { dom: string | null; address: string; onRead: (dom: string | null, d: Cards) => void }) {
   const spec = useMemo(() => parseBriefHash(address), [address])
   const plan = useMemo(() => briefPlan(spec), [spec])
   const reads = useBriefSources(spec, plan)
@@ -52,7 +45,7 @@ function CardsReader({ id, address, onRead }: { id: string; address: string; onR
   }
   const key = d ? JSON.stringify(d) : ''
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says the cards; the array is new every render
-  useEffect(() => { if (d) onRead(id, d) }, [id, key, onRead])
+  useEffect(() => { if (d) onRead(dom, d) }, [dom, key, onRead])
   return null
 }
 
@@ -67,17 +60,17 @@ const lineRead = (line: string): ReadDef<LedgerLine> => { const [params, ...olde
 const query = <T,>(key: unknown[], r: ReadDef<T>, staleTime: number) => ({ queryKey: key, queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal), staleTime, retry: false })
 const ms = (s: string | undefined) => { const t = Date.parse(s ?? ''); return Number.isNaN(t) ? null : t }
 
-export function useLobbyData(): { data: LobbyData; readers: React.ReactNode; at: number | null; refresh: () => void } {
-  const [cards, setCards] = useState<ReadonlyMap<string, Cards>>(new Map())
-  const onRead = useCallback((id: string, d: Cards) => setCards(m => new Map(m).set(id, d)), [])
+export function useScopeData(dom: string | null): { data: ScopeData; readers: React.ReactNode; at: number | null; refresh: () => void } {
+  const [read, setRead] = useState<ReadonlyMap<string | null, Cards>>(new Map())
+  const onRead = useCallback((of: string | null, d: Cards) => setRead(m => new Map(m).set(of, d)), [])
   const [lines, debt, map, verdicts, nodes] = useQueries({ queries: [
     query(['brief', 'ledger-lines'], LINES_READ, 60_000),
-    query(['lobby', 'debt'], DEBT_READ, 300_000),
+    query(['scope', 'debt'], DEBT_READ, 300_000),
     query(['brief', 'workforce'], MAP_READ as ReadDef<ReturnType<typeof aliveMapOf>>, 30_000),
-    query(['lobby', 'verdicts'], VERDICTS_READ, 300_000),
+    query(['scope', 'verdicts'], VERDICTS_READ, 300_000),
     query(['telemetry', 'compute'], NODES_READ as ReadDef<ReturnType<typeof computeReadingsOf>>, 60_000),
   ] })
-  const going = (lines.data?.lines ?? []).filter(l => l.current_round?.items_total).map(l => l.id)
+  const going = (lines.data?.lines ?? []).filter(l => l.current_round?.items_total && (dom == null || domainOfSeat(l.id) === dom)).map(l => l.id)
   const ledgers = useQueries({ queries: going.map(id => query(['brief', 'ledger', id], lineRead(id), 300_000)) })
   const nodeRows: Read<NodeRow[]> | undefined = nodes.data ? { ok: true, data: nodes.data.metrics.flatMap(m => (m.points ?? []).flatMap(p => { const node = p.labels?.nodename; return node && p.value != null ? [{ metric: m.id, node, value: p.value }] : [] })) } : nodes.isError ? { ok: false, reason: String(nodes.error) } : undefined
   const rounds = new Map<string, { started: number | null; due: number | null }>(), titles = new Map<string, string>()
@@ -89,6 +82,8 @@ export function useLobbyData(): { data: LobbyData; readers: React.ReactNode; at:
   })
   const all = [lines, debt, map, verdicts, nodes, ...ledgers]
   const at = all.reduce<number | null>((t, q) => (q.dataUpdatedAt ? Math.max(t ?? 0, q.dataUpdatedAt) : t), null)
-  const data: LobbyData = { now: Date.now(), cards, people: map.data ? peopleOf(map.data) : new Map(), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
-  return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: CARD_READS.map(r => <CardsReader key={r.id} {...r} onRead={onRead} />) }
+  const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
+  const dark = new Map(CARD_READS.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
+  const data: ScopeData = { now: Date.now(), cards, dark, people: map.data ? peopleOf(map.data) : new Map(), rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: CARD_READS.filter(r => r.dom == null || dom == null || r.dom === dom).map(r => <CardsReader key={r.dom ?? 'none'} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

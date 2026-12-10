@@ -1,0 +1,135 @@
+import { type ReactNode, useEffect, useRef } from 'react'
+import { Ellipsis, House, Pencil, Plus, User } from 'lucide-react'
+import type { SeatCard } from '@/api/seatCard'
+import { CLASS_IDS, type BandKind, UI_PRESETS } from './blockRegistry'
+import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveBlocks'
+import { openerOf } from './opener'
+import { presetAddress } from './lobby'
+import { scopeAddress } from './scope'
+import { DOMAINS } from './scopeDomains'
+import type { BriefHeadOf } from './useBriefHead'
+import './topBar.css'
+
+/*
+ * The bar over every #brief page, one component at one place: on the left where you are and, under it, the agent that
+ * opened the page; on the right always the same tools in the same order. A tool that cannot work on the page stays in
+ * its place, greyed, and says why on hover. Nothing a page shows moves it.
+ */
+
+/** Where the page sits, after Summaries: the domain (or what stands for one) and the widget on it. */
+export type Trail = { here: string; leaf?: string | null; hereHref?: string | null }
+
+/** The kept numbers on this computer (dev server, PROD_READ_SNAPSHOT): nobody signs in to them. */
+const isLocalSample = () => typeof document !== 'undefined' && document.documentElement.dataset.localSample != null
+
+function ClaudeMark() {
+  return (
+    <svg viewBox="-12 -12 24 24" width="16" height="16" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => <path key={i} d={i % 2 ? 'M-1.1 -1.5 L0 -8.2 L1.1 -1.5 Z' : 'M-1.4 -1.5 L0 -11 L1.4 -1.5 Z'} transform={`rotate(${i * 30 + 7})`} fill="var(--agent-claude, currentColor)" />)}
+      <circle r="2.2" fill="var(--agent-claude, currentColor)" />
+    </svg>
+  )
+}
+const MAKERS: Record<string, string> = { claude: 'Anthropic · Claude', codex: 'OpenAI · Codex' }
+/** Effort as signal bars: low one, medium two, high three, xhigh or max four; none lit when the heartbeat says none. */
+const BARS: Record<string, number> = { low: 1, medium: 2, high: 3, xhigh: 4, max: 4 }
+
+/** The seat's duty card, one click away: what it owns, decides alone, promises, the walls it keeps, what is not its own. */
+function Seat({ seat, card }: { seat: HeadSeat; card: SeatCard | null }) {
+  const c = card?.card, name = seatHeadName(seat, card?.seat.title)
+  const parts: [string, string[]][] = c ? [['Owns', c.owns ?? []], ['Decides alone', c.decide_alone ?? []], ['Promises', c.promises ?? []], ['Walls', c.walls ?? []], ['Must answer', c.must_answer ?? []], ['Not mine', (c.not_mine ?? []).map(n => `${n.what} → ${n.to}`)]] : []
+  return (
+    <details className="tb-pop" data-testid="brief-seatcard">
+      <summary title={`seat ${seat.seat}${card?.seat.charter ? ` · charter ${card.seat.charter}` : ''} · click for its duties`}><b>{name}</b></summary>
+      <div className="tb-card" role="dialog" aria-label={`Seat ${seat.seat}: its duties`}>
+        <p><b>{name}</b> {seat.seat}{card?.seat.domain_name ? ` · domain ${card.seat.domain_name}` : ''}{seat.session ? ` · ${seat.session}` : ''}</p>
+        {card == null ? <p>The seat card was not read.</p> : !c ? <p>This seat has no identity card beside the roster.</p>
+          : parts.filter(([, xs]) => xs.length).map(([h, xs]) => <section key={h}><h4>{h}</h4><ul>{xs.map((x, i) => <li key={i}>{x}</li>)}</ul></section>)}
+        {c?.as_of ? <p>card as of {c.as_of.slice(0, 10)}</p> : null}
+      </div>
+    </details>
+  )
+}
+
+/** The agent that opened the page, or the one that keeps it; a page nobody's agent opened says so in the same place. */
+function Who({ of, line }: { of: BriefHeadOf; line?: string | null }) {
+  const { seat, card, agent } = of
+  if (!seat) return <div className="tb-who" data-testid="brief-seat"><span className="tb-none">{line ? `${line} is not on the map` : 'No agent opened this page'}</span></div>
+  const a: HeadAgent | null = agent ?? null, lit = a?.effort ? BARS[a.effort] ?? 0 : 0
+  const maker = a ? MAKERS[a.vendor] ?? a.vendor : ''
+  return (
+    <div className="tb-who" data-testid="brief-seat" title={`${openerOf() ? 'The agent that opened this page' : 'The agent that keeps this page'}${seat.session ? `: ${seat.session}` : ''}`}>
+      {a ? <span className="tb-mark" data-vendor={a.vendor} title={maker} aria-label={maker}>{a.vendor === 'claude' ? <ClaudeMark /> : <i>{a.vendor[0]?.toUpperCase() ?? '?'}</i>}</span> : null}
+      {card !== undefined ? <Seat seat={seat} card={card} /> : <b>{seat.name}</b>}
+      {a ? <span className="tb-model" data-testid="brief-agent" title={`${maker}${a.version ? ` · client ${a.version}` : ''} · as its heartbeats last reported`}>{a.model ? modelName(a.model) : 'model ?'}</span> : agent === null ? <span className="tb-none" data-testid="brief-agent">agent not heard from</span> : null}
+      {a ? <span className="tb-effort" title={a.effort ? `effort ${a.effort}` : 'effort not reported by its heartbeats'} aria-label={a.effort ? `effort ${a.effort}` : 'effort not reported'}>{[1, 2, 3, 4].map(n => <i key={n} {...(n <= lit ? { 'data-on': '' } : {})} />)}</span> : null}
+      {seat.awake ? <span className="tb-awake" data-awake={seat.awake} title="awake when the newest of heartbeat, mail read and commit is recent"><i aria-hidden="true" />{seat.awake}{seat.awakeAgo ? ` ${seat.awakeAgo}` : ''}</span> : null}
+    </div>
+  )
+}
+
+/** Summaries › the domain, its name opening every other › the widget. What is already there never moves as you go in. */
+function Where({ trail, lead, line }: { trail: Trail; lead: BandKind | null; line: string | null }) {
+  const kind = lead ?? 'now', others = UI_PRESETS.filter(p => !DOMAINS.some(d => d.preset === p.id))
+  return (
+    <nav className="tb-where" aria-label="Where you are" data-testid="tb-where">
+      <a className="tb-home" href={scopeAddress({ kind, dom: null, wid: null })} title="Every domain"><House aria-hidden="true" />Summaries</a>
+      <em aria-hidden="true">›</em>
+      <details className="tb-pop" data-testid="brief-switch" {...(trail.leaf ? {} : { 'data-last': '' })}>
+        <summary title="Every other page">{trail.here}</summary>
+        <div className="tb-card tb-list">
+          <a href={scopeAddress({ kind, dom: null, wid: null })} {...(trail.here === 'All domains' ? { 'aria-current': 'page' as const } : {})}>All domains</a>
+          {DOMAINS.map(d => <a key={d.id} href={scopeAddress({ kind: lead ?? 'health', dom: d.id, wid: null })} {...(d.name === trail.here ? { 'aria-current': 'page' as const } : {})}>{d.name}</a>)}
+          <hr />
+          {others.map(p => <a key={p.id} href={presetAddress(p, line)} {...(p.name === trail.here ? { 'aria-current': 'page' as const } : {})}>{p.name}</a>)}
+          <a href="#brief?lead=all">Every page, as tiles</a>
+        </div>
+      </details>
+      {trail.leaf ? <><em aria-hidden="true">›</em><h1 title={trail.leaf}>{trail.leaf}</h1></> : <h1 className="sr-only">{trail.here}</h1>}
+    </nav>
+  )
+}
+
+const off = (what: string) => `${what}: not on this page, its widgets come from the registry by themselves`
+
+export function TopBar({ of, trail, lead = null, line = null, tools, clock, as = 'page', pageHref, textHref }: {
+  of: BriefHeadOf
+  trail: Trail
+  /** The class the page is on, kept on the way out and across. */
+  lead?: BandKind | null
+  /** The line the page names, for the pages that are opened for one. */
+  line?: string | null
+  /** The page's own Add, Edit and more; greyed in their place when it has none. */
+  tools?: ReactNode
+  /** When the page read the system, and the way to read again. */
+  clock?: ReactNode
+  as?: 'page' | 'text'
+  pageHref?: string | null
+  textHref?: string | null
+}) {
+  const bar = useRef<HTMLDivElement>(null)
+  // An open list closes on a click anywhere else and on the way to another page.
+  useEffect(() => {
+    const shut = (e: Event) => { for (const d of bar.current?.querySelectorAll('details[open]') ?? []) if (e.type === 'hashchange' || !d.contains(e.target as globalThis.Node)) d.removeAttribute('open') }
+    document.addEventListener('click', shut); window.addEventListener('hashchange', shut)
+    return () => { document.removeEventListener('click', shut); window.removeEventListener('hashchange', shut) }
+  }, [])
+  const face = (on: 'page' | 'text', word: string, href: string | null | undefined, why: string) => as === on ? <span aria-current="page">{word}</span> : href ? <a href={href}>{word}</a> : <span aria-disabled="true" title={why}>{word}</span>
+  return (
+    <>
+      <div className="tb" ref={bar} data-testid="top-bar">
+        <div className="tb-in">
+          <div className="tb-left"><Where trail={trail} lead={lead && CLASS_IDS.includes(lead) ? lead : null} line={line} /><Who of={of} line={line} /></div>
+          <div className="tb-right">
+            <div className="tb-tools" data-testid="tb-tools">{tools ?? <div className="sum-tools"><button type="button" className="sum-btn" disabled title={off('Add')}><Plus aria-hidden="true" /><u>Add</u></button><button type="button" className="sum-btn" disabled title={off('Edit')}><Pencil aria-hidden="true" /><u>Edit</u></button><button type="button" className="sum-btn sum-icon" disabled title={off('More')} aria-label="More"><Ellipsis aria-hidden="true" /></button></div>}</div>
+            <div className="tb-clock" data-testid="tb-clock">{clock ?? <span className="tb-none" title="This page has not read the system yet">not read</span>}</div>
+            <span className="tb-face" role="group" aria-label="View">{face('page', 'Page', pageHref, 'Already drawn for a person')}{face('text', 'Agent view', textHref, 'This page has no text for an agent yet')}</span>
+            <a className="tb-console" href="#" title="Open the Ops Console" data-testid="tb-console">Ops Console <i aria-hidden="true">↗</i></a>
+            <span className="tb-account" data-testid="tb-account">{isLocalSample() ? <span className="tb-local" title="Saved numbers on this computer, no sign-in needed"><User aria-hidden="true" /><u>Local</u></span> : of.account}</span>
+          </div>
+        </div>
+      </div>
+      <div className="tb-room" aria-hidden="true" />
+    </>
+  )
+}

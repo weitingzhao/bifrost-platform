@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import { ConsolePage } from '@/pages/ConsolePage'
 import { BriefPage } from '@/pages/brief/BriefPage'
 import { BriefLobby } from '@/pages/brief/BriefLobby'
+import { ScopePage, useScope } from '@/pages/brief/ScopePage'
+import { keepOpener } from '@/pages/brief/opener'
 import { isBriefHash, parseBriefHash } from '@/pages/brief/briefSpec'
 
 export function App() {
@@ -15,8 +17,12 @@ export function App() {
   // Which reads the UI engine serves here (none where no engine runs), read once; grouped reads go through it.
   useLoadEngineLive()
   // #brief opens a line's answer as blocks, without the Console's shell (pages/brief).
-  // #brief with nothing after it is the lobby: every summary page (Owner 12-07).
+  // A class over every domain, one domain or one widget of it is one page (ScopePage): #brief alone, #brief?preset=ci.
   const brief = useBriefHash()
+  const scope = useScope()
+  // The agent that opened the page stays in the address from page to page.
+  useEffect(() => { keepOpener(); window.addEventListener('hashchange', keepOpener); return () => window.removeEventListener('hashchange', keepOpener) }, [])
+  if (scope) return <ScopePage scope={scope} />
   return brief === 'lobby' ? <BriefLobby /> : brief ? <BriefPage /> : <ConsolePage />
 }
 

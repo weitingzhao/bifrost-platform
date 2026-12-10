@@ -3,7 +3,7 @@ import { OwnSummaries } from './SummaryEditor'
 import { useBriefPages } from './useBriefPages'
 import { BriefHead } from './BriefHead'
 import { useBriefHead } from './useBriefHead'
-import { CLASS_IDS, type RegisteredPreset, UI_PRESETS } from './blockRegistry'
+import { type RegisteredPreset, UI_PRESETS } from './blockRegistry'
 import { parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
 import { useBriefSources } from './useBriefSources'
@@ -12,10 +12,7 @@ import { type Bucket, GATHERS_SAY, askLobby, lobbyText, type LobbyTile, type Til
 import { tileCardOf } from './lobbyRead'
 import { type GoalRead, goalOf, goalPresets, goalTile, lobbyGoal } from './lobbyGoal'
 import { SummaryGoalView } from './SummaryGoalView'
-import { LOBBY_DOMAINS } from './lobbyDomains'
-import { LobbyFrame, lobbyAddress } from './LobbyFrame'
-import { useLobbyData } from './lobbyData'
-import type { LobbyKind } from './cards/KindMark'
+import { TopBar } from './TopBar'
 import './brief.css'
 
 /*
@@ -28,10 +25,10 @@ import './brief.css'
 
 /** The line the lobby was opened from (#brief?line=…) and its face (as=text: what get_brief gives), kept as the hash
  *  changes. */
-function useLobbyAddress(): { line: string | null; text: boolean; kind: LobbyKind | 'all'; dom: string | null } {
+function useLobbyAddress(): { line: string | null; text: boolean } {
   const read = () => {
     const q = new URLSearchParams(location.hash.split('?')[1] ?? '')
-    return { line: q.get('line'), text: q.get('as') === 'text', kind: (q.get('lead') === 'all' ? 'all' : CLASS_IDS.find(k => k === q.get('lead')) ?? 'now') as LobbyKind | 'all', dom: LOBBY_DOMAINS.find(d => d.id === q.get('at'))?.id ?? null }
+    return { line: q.get('line'), text: q.get('as') === 'text' }
   }
   const [at, setAt] = useState(read)
   useEffect(() => { const on = () => setAt(read()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
@@ -143,23 +140,8 @@ function AskBox({ line }: { line: string | null }) {
   )
 }
 
-/** The lobby: one class at a time over every domain, or every page (lead=all). */
+/** Every page as a tile, by group (lead=all), and the lobby's text face. The lobby itself is ScopePage. */
 export function BriefLobby() {
-  const { text, kind, dom } = useLobbyAddress()
-  return text || kind === 'all' ? <EveryPage /> : <ClassLobby kind={kind} dom={dom} />
-}
-
-function ClassLobby({ kind, dom }: { kind: LobbyKind; dom: string | null }) {
-  const { data, readers } = useLobbyData()
-  return (
-    <main className="brief brief-lobby" data-testid="brief-lobby" data-wide="">
-      {readers}
-      <LobbyFrame kind={kind} dom={dom} data={data} />
-    </main>
-  )
-}
-
-function EveryPage() {
   // Opened from a line's page, the lobby carries that line's seat and the agent sitting it, the same head as there.
   const { line, text } = useLobbyAddress()
   const head = useBriefHead({ kind: { level: 'lobby', name: 'Summaries' }, line })
@@ -186,7 +168,7 @@ function EveryPage() {
       <main className="brief" data-testid="brief-lobby-text">
         {goalReaders}
         {readers.map(p => <TileReader key={`${p.id}|${line ?? ''}`} preset={p} line={line} onCard={onCard} />)}
-        <p className="brief-as-head" data-testid="brief-as-head"><span className="brief-as-switch" role="group" aria-label="View"><a className="brief-as" href={lobbyHref(line, false)} title="The same view drawn for a person">Page</a><span className="brief-as" aria-current="page">Agent view</span></span><span>what get_brief gives with neither b nor preset</span></p>
+        <TopBar of={head} trail={{ here: 'All domains' }} as="text" pageHref={lobbyHref(line, false)} />
         <pre className="brief-text" data-testid="brief-text">{reading ? 'reading the system…' : lobbyText(all, opening)}</pre>
       </main>
     )
@@ -197,13 +179,10 @@ function EveryPage() {
         title="Every summary page, by group: how each stands"
         of={head}
         text={lobbyHref(line, true)}
-        // The way into the Ops Console (Owner 12-08): the Console is the same app at no hash.
-        scope={<a className="lobby-console" href="#" title="Open the Ops Console">Ops Console ›</a>}
         summary={totalCards(totals)}
         picked={bucket ? picked : null}
         onPick={setPicked}
       />
-      <p className="lobby-none"><a href={lobbyAddress('now', null)}>Every domain, one kind at a time ›</a></p>
       <AskBox line={line} />
       {goalReaders}
       {opening && !bucket ? <SummaryGoalView s={opening} /> : null}

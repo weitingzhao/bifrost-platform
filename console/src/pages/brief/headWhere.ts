@@ -20,6 +20,12 @@ export function reporterOf(spec: BriefSpec): string | null {
   return spec.line ?? (spec.preset ? UI_PRESETS.find(p => p.id === spec.preset)?.about_line : undefined) ?? (isCiPage(spec) && CI_LINE ? CI_LINE : null)
 }
 
+/** The line that keeps the page, when the address names no other: the preset's, or the one block's. */
+function keeperOf(spec: BriefSpec): string | null {
+  const ids = [...new Set<string>([...(spec.cards ?? []), ...spec.full, ...spec.blocks])]
+  return (spec.preset ? UI_PRESETS.find(p => p.id === spec.preset)?.line : ids.length === 1 ? UI_BLOCKS.find(b => b.id === ids[0])?.line : undefined) ?? null
+}
+
 /** The page's level and name: the CI page is a page, one CI section alone a widget; a registered preset is a summary;
  *  one block alone (a card or its full form, or `widget`, the one full form a page turned out to draw alone) a widget;
  *  anything else none. */
@@ -79,7 +85,7 @@ const KIND_TEXT = { lobby: 'Lobby', summary: 'Summary', widget: 'Widget', page: 
 
 /** A brief page's place, from its address. */
 export function headWhere(spec: BriefSpec, widget: string | null = null): HeadWhere {
-  return { kind: kindOf(spec, widget), line: reporterOf(spec) }
+  return { kind: kindOf(spec, widget), line: reporterOf(spec) ?? keeperOf(spec) }
 }
 
 /** The same address drawn the other way: as=text is what an agent reads (get_brief), as=page what a person sees. Every

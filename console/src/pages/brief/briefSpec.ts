@@ -364,7 +364,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   }
   const rules = q.get('rules') === '1'
   const whole = q.get('whole') === '1'
-  const lobby = [...q.keys()].every(k => k === 'line' || k === 'as' || k === 'lead' || k === 'at' || k === 'by')
+  const lobby = [...q.keys()].every(k => k === 'line' || k === 'as' || k === 'lead' || k === 'at' || k === 'w' || k === 'by')
   let words = false
   const w = q.get('words')
   if (w === '1') words = true

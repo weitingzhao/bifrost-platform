@@ -17,6 +17,7 @@ import { ProposalBar } from './ProposalBar'
 import { type SummaryProposal, isDrawable, proposalOf, proposalPath } from './summaryProposal'
 import { arrangementOf, moveTo, setGroup, takeOff, widgetsOf } from './arrangement'
 import { useBriefPages } from './useBriefPages'
+import { TopBar } from './TopBar'
 import { BriefHead, SummaryStrip } from './BriefHead'
 import { UI_PRESETS, KIND_OF } from './blockRegistry'
 import { headParts, headServes } from './headParts'
@@ -423,8 +424,7 @@ export function BriefPage() {
   if (spec.as === 'text')
     return (
       <main className="brief" data-testid="brief">
-        {/* The agent's text keeps a way back to the page it was drawn from (task m_01M9A7DXAD). */}
-        <p className="brief-as-head" data-testid="brief-as-head"><span className="brief-as-switch" role="group" aria-label="View"><a className="brief-as" href={viewHref(spec, 'page')} title="The same view drawn for a person">Page</a><span className="brief-as" aria-current="page">Agent view</span></span><span>what get_brief as=text gives for this address</span></p>
+        <TopBar of={headOf} trail={headOf.kind?.level === 'widget' ? { here: headOf.kind.up?.name ?? 'Widgets', leaf: headOf.kind.name } : { here: headOf.kind?.name ?? spec.pageTitle ?? 'Brief' }} as="text" pageHref={viewHref(spec, 'page')} />
         {built ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, built, sub, denied, noteList, headServes(spec, plan.hints ? guardHints : undefined, plan.servesNames.length ? readOf(servesUse) : undefined))}</pre> : <pre className="brief-text">reading the system…</pre>}
       </main>
     )

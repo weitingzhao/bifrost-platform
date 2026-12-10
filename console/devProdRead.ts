@@ -131,6 +131,8 @@ export function prodRead(env: Record<string, string | undefined>, read?: (f: str
   })
   const plugin: Plugin = {
     name: 'bifrost-prod-read',
+    // Saved numbers need no sign-in: the page's account slot says Local instead of asking for one (TopBar).
+    ...(saved ? { transformIndexHtml: (html: string) => html.replace('<html', '<html data-local-sample') } : {}),
     configureServer(server) {
       server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = req.url ?? ''

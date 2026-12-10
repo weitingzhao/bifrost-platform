@@ -40,6 +40,11 @@ export type RegisteredBlock = {
   shows?: string
   within?: string | null
   confused_with?: Record<string, string>
+  /** The domain it is counted in (scopeDomains), when that is not the one its line works in; null: none: it
+   *  stands in the lobby alone, or its module says the domain of each of its rows. */
+  home?: string | null
+  /** Why it is no widget, when it has a class and is none, or has no class at all. */
+  no_widget?: string
   /** Why no summary shows it, when none does and none should (BRIEF-SPEC S8): the scan then does not count it as a gap. */
   no_summary?: string
   /** Its summary form (the card): what its one number, sentence, state and exceptions are, and the reads they come

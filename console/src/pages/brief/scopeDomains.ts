@@ -1,14 +1,14 @@
 import type { AliveMap, AliveMember } from './aliveBlocks'
 
 /*
- * The lobby's domains, in the one order every class draws them. A domain is the seats that work on it, the map's
+ * The domains, in the one order every page lists them. A domain is the seats that work on it, the map's
  * domains whose debts are its own, and its summary page. A seat no domain names is its inviter's; what still has none
  * is counted under All only.
  */
 
-export type LobbyDomain = { id: string; name: string; seats: string[]; map?: string[]; preset?: string }
+export type Domain = { id: string; name: string; seats: string[]; map?: string[]; preset?: string }
 
-export const LOBBY_DOMAINS: readonly LobbyDomain[] = [
+export const DOMAINS: readonly Domain[] = [
   { id: 'ci', name: 'CI/CD', seats: ['3-4-verify-release-ci', '8-5-ci-brief'], map: ['verification', 'delivery'], preset: 'ci' },
   { id: 'compute', name: 'Compute', seats: ['6-compute', 'sdk-compute-ui'], map: ['compute'], preset: 'compute' },
   { id: 'map', name: 'Map', seats: ['0-2-catalog', 'sdk-map-ui'], preset: 'map' },
@@ -23,11 +23,11 @@ export const LOBBY_DOMAINS: readonly LobbyDomain[] = [
   { id: 'sdk', name: 'SDK', seats: ['sdk-widget-shell', 'sdk-skill-hooks', '8-4-cadence', '13-mcp'], preset: 'sdk' },
   { id: 'payload', name: 'Payload', seats: ['7-payload'], map: ['payload'] },
 ]
-export const DOMAIN_BY_ID: ReadonlyMap<string, LobbyDomain> = new Map(LOBBY_DOMAINS.map(d => [d.id, d]))
+export const DOMAIN_BY_ID: ReadonlyMap<string, Domain> = new Map(DOMAINS.map(d => [d.id, d]))
 
-const seatHit = (d: LobbyDomain, seat: string) => d.seats.some(s => (s.endsWith('*') ? seat.startsWith(s.slice(0, -1)) : s === seat))
+const seatHit = (d: Domain, seat: string) => d.seats.some(s => (s.endsWith('*') ? seat.startsWith(s.slice(0, -1)) : s === seat))
 /** The domain a seat works on; null for one no domain names. A law's number stands for the law's domain. */
-export const domainOfSeat = (seat: string): string | null => (/^(LAW|DAO|CORE|ZONE)-/.test(seat) ? 'law' : LOBBY_DOMAINS.find(d => seatHit(d, seat))?.id ?? null)
+export const domainOfSeat = (seat: string): string | null => (/^(LAW|DAO|CORE|ZONE)-/.test(seat) ? 'law' : DOMAINS.find(d => seatHit(d, seat))?.id ?? null)
 
 const bare = (t: string) => t.replace(/^(?:mail-)?(?:thread:)?/, '')
 

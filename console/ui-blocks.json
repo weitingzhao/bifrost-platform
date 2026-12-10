@@ -1272,6 +1272,7 @@
     },
     {
       "id": "plan-verifying",
+      "no_widget": "a part of one line's Board",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -1420,6 +1421,7 @@
     },
     {
       "id": "plan-note",
+      "no_widget": "a line's own words",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -2001,6 +2003,7 @@
     },
     {
       "id": "services-can",
+      "no_widget": "a lookup by name: whether one action may run",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2037,6 +2040,7 @@
     },
     {
       "id": "services-actions",
+      "no_widget": "a lookup by name: which actions there are and how each is decided",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2687,6 +2691,7 @@
     },
     {
       "id": "lines-now",
+      "home": null,
       "class": "now",
       "product": "brief",
       "kind": "block",
@@ -2718,6 +2723,7 @@
     },
     {
       "id": "lines-plan",
+      "home": null,
       "class": "build",
       "product": "brief",
       "kind": "block",
@@ -2836,6 +2842,7 @@
     },
     {
       "id": "needs-owner",
+      "home": null,
       "class": "now",
       "product": "brief",
       "kind": "block",
@@ -2918,6 +2925,7 @@
     },
     {
       "id": "line-capabilities",
+      "no_widget": "a list of what each line offers: nothing in it is counted or judged",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -3064,6 +3072,7 @@
     },
     {
       "id": "foundation-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -3180,6 +3189,7 @@
     },
     {
       "id": "scene-city",
+      "no_widget": "a scene, not a block",
       "product": "scene",
       "kind": "scene",
       "families": ["S", "XL"],
@@ -3264,6 +3274,7 @@
     },
     {
       "id": "station-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -3504,6 +3515,7 @@
     },
     {
       "id": "compute-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -3703,6 +3715,7 @@
     },
     {
       "id": "map-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -3998,6 +4011,7 @@
     },
     {
       "id": "owed-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "debt",
       "product": "brief",
       "kind": "block",
@@ -4051,6 +4065,7 @@
     },
     {
       "id": "owed-list",
+      "home": null,
       "class": "debt",
       "product": "brief",
       "kind": "block",
@@ -4106,6 +4121,7 @@
     },
     {
       "id": "audit-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "history",
       "product": "brief",
       "kind": "block",
@@ -4149,6 +4165,7 @@
     },
     {
       "id": "audit-overdue",
+      "home": "audit",
       "class": "history",
       "product": "brief",
       "kind": "block",
@@ -4185,6 +4202,7 @@
     },
     {
       "id": "audit-verdicts",
+      "home": null,
       "class": "history",
       "product": "brief",
       "kind": "block",
@@ -4225,6 +4243,7 @@
     },
     {
       "id": "audit-unasked",
+      "home": null,
       "class": "history",
       "product": "brief",
       "kind": "block",
@@ -4443,6 +4462,7 @@
     },
     {
       "id": "law-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -4512,6 +4532,7 @@
     },
     {
       "id": "ci-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -4667,6 +4688,7 @@
     },
     {
       "id": "bus-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -4861,6 +4883,7 @@
     },
     {
       "id": "sdk-conclusion",
+      "no_widget": "a page's verdict: it adds up the widgets, each of which is counted already",
       "class": "health",
       "product": "brief",
       "kind": "block",
