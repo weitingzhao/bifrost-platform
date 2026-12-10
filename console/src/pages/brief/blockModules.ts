@@ -30,6 +30,8 @@ import { READ_TIMES } from './readTimesBlocks'
 import { ALIGNMENT } from './alignmentBlocks'
 import { SDK_RULES } from './sdkRulesBlock'
 import { SDK_ORDERS } from './sdkOrdersBlock'
+import { BRIEF_ANSWERS } from './briefAnswersBlock'
+import { UI_STABLE } from './uiStableBlock'
 import { AGENT_RUNNERS } from './agentRunnersBlock'
 import { BUS_PROBLEMS } from './busProblemsBlock'
 import { MEMORY_STORE } from './memoryStoreBlock'
@@ -82,6 +84,8 @@ export const MODULES = [
   ALIGNMENT,
   SDK_RULES,
   SDK_ORDERS,
+  BRIEF_ANSWERS,
+  UI_STABLE,
   AGENT_RUNNERS,
   BUS_PROBLEMS,
   MEMORY_STORE,

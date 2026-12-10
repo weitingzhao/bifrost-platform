@@ -9,6 +9,7 @@
   "audit-refused": true,
   "audit-unasked": true,
   "audit-verdicts": true,
+  "brief-answers": true,
   "bus-problems": true,
   "bus-traffic": true,
   "ci-branches": true,

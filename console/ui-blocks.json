@@ -356,6 +356,8 @@
         "sdk-layer-code",
         "sdk-rules",
         "sdk-orders",
+        "brief-answers",
+        "ui-stable",
         "agent-runners",
         "bus-problems",
         "memory-store",
@@ -5633,6 +5635,90 @@
       }
     },
     {
+      "id": "brief-answers",
+      "class": "health",
+      "home": "ui",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Asked, do agents answer with a page",
+      "tab": "Page answers",
+      "answers": "Of the replies to a question about progress, how many gave the page that answers it.",
+      "ask": [
+        "问进度时给页面了吗",
+        "agent 用没用块回答"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=brief-answers",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/readings/evaluation?name=progress_reply_no_brief_ratio",
+        "/api/v1/readings/evaluation?name=ci_reply_no_brief_ratio",
+        "/api/v1/readings/evaluation?name=ci_reask_15m"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "the share of replies to a question about progress that gave a page (1 less progress_reply_no_brief_ratio, of its samples)",
+        "say": "how many replies gave one, of how many",
+        "state": "unmeasured when the readout is not read or has too few replies; watch when a reply gave none; clear otherwise",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/readings/evaluation?name=progress_reply_no_brief_ratio",
+          "/api/v1/readings/evaluation?name=ci_reply_no_brief_ratio",
+          "/api/v1/readings/evaluation?name=ci_reask_15m"
+        ],
+        "chart": "none",
+        "size": "s",
+        "goal": "A reply to a question about progress gives the page that answers it."
+      }
+    },
+    {
+      "id": "ui-stable",
+      "class": "health",
+      "home": "ui",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Does the stable bifrost-ui keep up",
+      "tab": "Stable ui",
+      "answers": "How long a bifrost-ui commit takes to reach the stable version the Console is built with, and how many were kept off it.",
+      "ask": [
+        "bifrost-ui 稳定版跟上了吗",
+        "Console 红是不是 bifrost-ui 引起的"
+      ],
+      "ask_source": "guessed",
+      "no_summary": "asked alone, when a red Console may come from bifrost-ui",
+      "url": "#brief?b=ui-stable",
+      "owner": "ui",
+      "line": "sdk-widget-shell",
+      "reads": [
+        "/api/v1/readings/evaluation?name=ui_stable_lag_p50_seconds",
+        "/api/v1/readings/evaluation?name=ui_stable_moves",
+        "/api/v1/readings/evaluation?name=ui_stable_blocks"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "how long half the bifrost-ui commits take to reach the stable version (ui_stable_lag_p50_seconds)",
+        "say": "how often it moved, and how many commits were kept off it",
+        "state": "unmeasured when the readout has no value for it or is not read; clear otherwise: one kept off is the check doing its work",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/readings/evaluation?name=ui_stable_lag_p50_seconds",
+          "/api/v1/readings/evaluation?name=ui_stable_moves",
+          "/api/v1/readings/evaluation?name=ui_stable_blocks"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
+    },
+    {
       "id": "agent-runners",
       "class": "health",
       "product": "brief",
@@ -6194,7 +6280,8 @@
         "services-hooks",
         "services-tools",
         "map-agent-services",
-        "services-current"
+        "services-current",
+        "brief-answers"
       ],
       "plain": "S"
     },
