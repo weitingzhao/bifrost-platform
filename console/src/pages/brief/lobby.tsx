@@ -5,7 +5,7 @@ import { fetchArtifactText } from '@/api/briefReads'
 import { serverFetch } from '@/api/serverContact'
 import { askToSignIn } from '@/lib/shell/signIn'
 import 'bifrost-sdk/style.css'
-import { type HeadProps, startPage } from 'bifrost-sdk'
+import { type HeadProps, startPage, useScope } from 'bifrost-sdk'
 import { BriefHead } from './BriefHead'
 import { BlockView } from './BriefPage'
 import { UI_BLOCKS } from './blockRegistry'
@@ -16,6 +16,7 @@ import { useCardSizes } from './useCardSizes'
 import { domainLine } from './plugged'
 import { usePlugs } from './usePlugs'
 import { useScopeData } from './scopeData'
+import { rowsAddress } from './scopeReads'
 import { proposalOf, proposalId } from './summaryProposal'
 import { useBriefHead } from './useBriefHead'
 import { useBriefPages } from './useBriefPages'
@@ -37,8 +38,8 @@ function Head({ open, dom, oldest = true, ...of }: HeadProps & { oldest?: boolea
 
 /** Every row of a block, read when its widget is opened. */
 function Rows({ id }: { id: string }) {
-  const registered = UI_BLOCKS.find(b => b.id === id), line = registered?.line
-  const spec = useMemo(() => parseBriefHash(`#brief?b=${id}${line ? `&line=${line}` : ''}`), [id, line])
+  const registered = UI_BLOCKS.some(b => b.id === id), dom = useScope()?.dom, line = dom ? domainLine(dom) : null
+  const spec = useMemo(() => parseBriefHash(rowsAddress(id, line)), [id, line])
   const plan = useMemo(() => briefPlan(spec), [spec])
   const { sources, waiting, pending } = useBriefSources(spec, plan)
   // One put in by a call has no more rows than it shows.

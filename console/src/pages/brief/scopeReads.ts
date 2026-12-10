@@ -4,7 +4,7 @@ import { UI_BLOCKS } from './blockRegistry'
 import type { Evaluation } from './briefCells'
 import type { CardSummary } from './cards/cardTypes'
 import { type ReadDef, LEDGER_LINES_ENGINE_ASKS, LEDGER_LINE_ENGINE_ASKS, briefReadList, evaluationRead } from './briefReadList'
-import { parseBriefHash } from './briefSpec'
+import { isPlanCard, parseBriefHash } from './briefSpec'
 import { briefPlan } from './briefText'
 import { computeReadingsOf } from './computeBlocks'
 import { ledgerOf, type LedgerLine } from './lineBlocks'
@@ -21,6 +21,8 @@ import type { NodeRow, RoundDates } from './widgets/widget'
 
 export type CardRead = { dom: string | null; ids: string[]; address: string }
 export const cardRead = (dom: string | null, ids: readonly string[], line: string | null): CardRead => ({ dom, ids: [...ids], address: `#brief?b=${ids.map(b => `${b}@s`).join(',')}${line ? `&line=${line}` : ''}` })
+/** Every row of a block, at the address the number over them was read at. One that is of a line's plan has its page's. */
+export const rowsAddress = (id: string, line: string | null): string => `#brief?b=${id}${line && isPlanCard(id) ? `&line=${line}` : ''}`
 let reads: CardRead[] | undefined
 /** Every widget's block, read with the others of its home domain. No line is named: a widget says what there is of
  *  everybody's, and one that says whose has it in its name. */
