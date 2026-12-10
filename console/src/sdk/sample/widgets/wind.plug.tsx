@@ -5,12 +5,9 @@ const MOST = 48, GALE = 34
 const Dial = ({ knots }: { knots: number }) => {
   const at = (x: number) => (Math.min(x, MOST) / MOST) * 100
   return (
-    <svg viewBox="0 0 100 14" width="100%" style={{ maxHeight: 80 }} role="img" aria-label={`${knots} knots; a gale is ${GALE}`}>
-      <rect x="0" y="5" width="100" height="3" rx="1.5" fill="var(--th-fill)" />
-      <rect x="0" y="5" width={at(knots)} height="3" rx="1.5" fill={knots < GALE ? 'var(--th-text)' : 'var(--th-bad)'} />
-      <path d={`M${at(GALE)} 2v9`} stroke="var(--th-sub)" strokeWidth=".5" />
-      <text x={at(GALE)} y="14" fontSize="3" textAnchor="middle" fill="var(--th-sub)">Gale</text>
-    </svg>
+    <div className="wind" data-gale={knots < GALE ? undefined : ''} role="img" aria-label={`${knots} knots; a gale is ${GALE}`}>
+      <i style={{ width: `${at(knots)}%` }} /><b style={{ left: `${at(GALE)}%` }}>Gale</b>
+    </div>
   )
 }
 export default {
