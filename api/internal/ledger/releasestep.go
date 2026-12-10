@@ -20,6 +20,9 @@ import (
 const (
 	StepRelease = "release"
 	StepNone    = "none"
+	// StepPlatformImage is a release step whose PROD release names no infra
+	// commit: the platform image's build files (platformImageAt).
+	StepPlatformImage = "platform-image"
 )
 
 // The notes a commit on main gets beside "on main, not on PROD". A commit
@@ -63,7 +66,8 @@ var stgAutoSynced = []string{"k8s/overlays/platform-stg/"}
 // ReleaseStepOf is a commit's release step from the paths it changes: StepNone
 // when every path of a governance repository's commit is a governance file or
 // under a path Argo syncs to STG on its own, or when a tableRepos commit
-// changes its ownership table alone; StepRelease otherwise; ok false when its paths cannot settle it (none read,
+// changes its ownership table alone; StepPlatformImage when the rest of its
+// paths are the platform image's build files; StepRelease otherwise; ok false when its paths cannot settle it (none read,
 // or the list may be cut short).
 func ReleaseStepOf(repo string, files []string, truncated bool) (step string, ok bool) {
 	if slices.Contains(tableRepos, repo) && !truncated && len(files) == 1 && files[0] == ownershipTable {
@@ -75,12 +79,44 @@ func ReleaseStepOf(repo string, files []string, truncated bool) (step string, ok
 	if truncated || len(files) == 0 {
 		return "", false
 	}
+	step = StepNone
 	for _, f := range files {
-		if !governanceFile(f) && !underAny(f, stgAutoSynced) {
+		switch {
+		case governanceFile(f) || underAny(f, stgAutoSynced):
+		case strings.HasPrefix(f, platformDockerfiles):
+			step = StepPlatformImage
+		default:
 			return StepRelease, true
 		}
 	}
-	return StepNone, true
+	return step, true
+}
+
+// platformDockerfiles starts the paths of the files the platform's images
+// are built from in the infra repository.
+const platformDockerfiles = "k8s/cicd/docker/Dockerfile.platform-"
+
+// platformImageAt is when a commit of the platform image's build files
+// reached PROD; zero when it has not. bifrost-deliver-platform builds the
+// image with it on STG; the PROD release takes that image as it is and its
+// record names no infra commit (2026-12-10: bifrost-trade-infra@80b26c59
+// read "on STG, not on PROD" for ever, 3-4-verify-release-ci/I18 11 of 12).
+// So it is the first PROD release of a bifrost-platform commit that reached
+// STG no earlier than it did: that image was built with it.
+func platformImageAt(c Commit, commits []Commit) time.Time {
+	var at time.Time
+	if c.StgAt.IsZero() {
+		return at
+	}
+	for _, p := range commits {
+		if p.Repo != "bifrost-platform" || p.ProdAt.IsZero() || p.StgAt.Before(c.StgAt) || p.ProdAt.Before(p.StgAt) {
+			continue
+		}
+		if at.IsZero() || p.ProdAt.Before(at) {
+			at = p.ProdAt
+		}
+	}
+	return at
 }
 
 // maxManifestCompare bounds how many manifests one commit's comparison reads
@@ -203,7 +239,8 @@ func governanceFile(f string) bool {
 // not yet live commit of the governance repository or a tableRepos one that the item names and
 // no release carries: such a commit takes effect on main and counts as live
 // (2026-12-04, items of Skill and tech-debt commits read 0 of N on PROD for
-// ever; task m_01M927XWEMEEKM03Y15ZTPT4TM). unread holds the refs whose
+// ever; task m_01M927XWEMEEKM03Y15ZTPT4TM), and ProdAt on one of the platform
+// image's build files that reached PROD (platformImageAt). unread holds the refs whose
 // release step could not be read; they stay not live. The input is not
 // changed.
 func (rt Routes) markReleaseStep(ctx context.Context, e Entry, commits []Commit) ([]Commit, map[string]bool) {
@@ -226,13 +263,20 @@ func (rt Routes) markReleaseStep(ctx context.Context, e Entry, commits []Commit)
 		}
 		step, err := rt.Evidence.ReleaseStep(ctx, c.Repo, c.SHA)
 		switch {
-		case err != nil || (step != StepNone && step != StepRelease):
+		case err != nil || (step != StepNone && step != StepRelease && step != StepPlatformImage):
 			unread[c.Repo+"@"+c.SHA] = true
 		case step == StepNone:
 			if out == nil {
 				out = slices.Clone(commits)
 			}
 			out[i].NoRelease = true
+		case step == StepPlatformImage:
+			if at := platformImageAt(c, commits); !at.IsZero() {
+				if out == nil {
+					out = slices.Clone(commits)
+				}
+				out[i].ProdAt = at
+			}
 		}
 	}
 	if out == nil {

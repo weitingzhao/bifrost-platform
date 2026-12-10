@@ -644,10 +644,13 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 		}
 		return st
 	}
+	// The releases are read from the commits as they came: the page keeps
+	// one answer for every item, and the steps below are one item's.
+	released := commits
 	commits, unread := rt.markReleaseStep(ctx, e, commits)
 	st := rt.stateOf(ctx, e, commits)
 	if e.Kind == KindItem && e.Dropped == "" && !e.away() {
-		st.Delivery = rt.carry(ctx, e, keepDelivered(st.Delivery, versionsOf(ctx, e.ID), st.mine, pageReleases(ctx, commits)))
+		st.Delivery = rt.carry(ctx, e, keepDelivered(st.Delivery, versionsOf(ctx, e.ID), st.mine, pageReleases(ctx, released)))
 		// Not delivered while some of its commits' PROD or main is not read:
 		// the item is not read, not undelivered (rollups count it in
 		// items_unread and give no percent), whatever its other commits

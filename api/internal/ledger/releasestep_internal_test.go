@@ -195,3 +195,47 @@ func TestOwnershipTableHasNoReleaseStep(t *testing.T) {
 		t.Fatalf("the table's commit: unread %v %+v", st.Unread, st.Evidence)
 	}
 }
+
+// Origin 2026-12-10 (m_01M9GSF6QDTQ8SH8CBNGRKD7VC): bifrost-trade-infra
+// 80b26c59 changes only the platform image's Dockerfiles; the PROD platform
+// release promotes the image STG built and its record names no infra commit,
+// so it read "on STG, not on PROD" for ever. It is on PROD with the first
+// bifrost-platform commit that reached STG no earlier than it did.
+func TestPlatformDockerfileReachesPRODWithTheImage(t *testing.T) {
+	docker := []string{"k8s/cicd/docker/Dockerfile.platform-api-stg", "docs/x.md"}
+	if s, ok := ReleaseStepOf(governanceRepo, docker, false); !ok || s != StepPlatformImage {
+		t.Fatalf("step %s %v", s, ok)
+	}
+	for _, f := range []string{"k8s/cicd/docker/Dockerfile.api-stg", "k8s/base/a.yaml"} {
+		if s, _ := ReleaseStepOf(governanceRepo, append([]string{f}, docker...), false); s != StepRelease {
+			t.Errorf("with %s: %s", f, s)
+		}
+	}
+	rt := Routes{Evidence: Evidence{ReleaseStep: func(context.Context, string, string) (string, error) { return StepPlatformImage, nil }}}
+	t0 := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	h := func(n int) time.Time { return t0.Add(time.Duration(n) * time.Hour) }
+	e := Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W-1"}}
+	infra := Commit{Repo: governanceRepo, SHA: "d", At: t0, Work: []string{"W-1"}, Landed: true, StgAt: h(2)}
+	for _, c := range []struct {
+		name string
+		p    Commit
+		want time.Time
+	}{
+		{"same STG release", Commit{StgAt: h(2), ProdAt: h(4)}, h(4)},
+		{"a later STG release", Commit{StgAt: h(3), ProdAt: h(5)}, h(5)},
+		{"an image built before it, promoted after", Commit{StgAt: h(1), ProdAt: h(4)}, time.Time{}},
+		{"not on PROD", Commit{StgAt: h(3)}, time.Time{}},
+		{"no STG record", Commit{ProdAt: h(4)}, time.Time{}},
+	} {
+		c.p.Repo, c.p.SHA, c.p.Landed = "bifrost-platform", "p", true
+		got, _ := rt.markReleaseStep(context.Background(), e, []Commit{infra, c.p})
+		if !got[0].ProdAt.Equal(c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got[0].ProdAt, c.want)
+		}
+	}
+	unreleased := infra
+	unreleased.StgAt = time.Time{}
+	if got, _ := rt.markReleaseStep(context.Background(), e, []Commit{unreleased, {Repo: "bifrost-platform", SHA: "p", StgAt: h(3), ProdAt: h(4)}}); !got[0].ProdAt.IsZero() {
+		t.Error("not on STG, read on PROD")
+	}
+}
