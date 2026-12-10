@@ -20,8 +20,10 @@ export type Answer = { /** When it was so. */ at: string; goal?: Goal } & (
 /** One thing a system can be asked: what it means, the form it answers in, and the domain it comes from; name and ask:
  *  what a person calls it, and the words they ask it in. */
 export type Reading = { id: string; name?: string; ask?: readonly string[]; means: string; form: (typeof FORMS)[number]; domain: string | null }
-/** What was read of one. */
-export type Read = { ok: true; answer: Answer } | { ok: false; why: string }
+/** What a person calls it. */
+export const calledIn = (r: Pick<Reading, 'id' | 'name'>): string => r.name ?? r.id.replace(/[-_./]/g, ' ')
+/** What was read of one, and which it is. */
+export type Read = { ok: true; answer: Answer; of?: Pick<Reading, 'id' | 'name' | 'means'> } | { ok: false; why: string }
 
 const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
 const list = (x: unknown, each: (r: Record<string, unknown>) => boolean) => Array.isArray(x) && x.every(r => r != null && typeof r === 'object' && each(r as Record<string, unknown>))
@@ -43,5 +45,5 @@ export function wrongAnswer(x: unknown, form: Reading['form']): string | null {
 }
 /** A reading, read: its answer, or why there is none. */
 export async function readOf(r: Reading, ask: (id: string) => Promise<unknown>): Promise<Read> {
-  try { const x = await ask(r.id), no = wrongAnswer(x, r.form); return no ? { ok: false, why: no } : { ok: true, answer: x as Answer } } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) } }
+  try { const x = await ask(r.id), no = wrongAnswer(x, r.form); return no ? { ok: false, why: no } : { ok: true, answer: x as Answer, of: r } } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) } }
 }

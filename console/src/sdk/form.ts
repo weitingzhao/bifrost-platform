@@ -1,24 +1,29 @@
 import { type BandKind, CLASSES, CLASS_IDS } from './classes'
-import { DOMAINS, type Plug } from './host'
-import type { Answer } from './reading'
+import type { Plug } from './host'
+import { type Answer, calledIn } from './reading'
 import { type Data, type Run, type Widget, ago, dayOf, pct, plural } from './widget'
 import { amount, inAmount } from './words'
 
 /*
  * A widget that is a form and nothing else: a question, a class, a domain and the reading that answers it. The engine
  * words it and draws it by the form the reading answers in, so it goes on with no code and no release (m_01M9GN494P). It
- * claims nothing: whether a number is good is said by the reading, and by whoever set its goal (m_01M9GS6Z6C).
+ * claims nothing: what stands beside a number is the reading's own name and meaning, and whether it is good is said by
+ * the reading, and by whoever set its goal (m_01M9GS6Z6C, m_01M9GTX57H).
  */
 export type WidgetForm = {
   id: string; name: string; class: BandKind
-  /** The domain it counts in; null: none. */
+  /** The domain it counts in, its reading's; null: none. */
   domain: string | null
-  ask: string[]; answers: string
+  ask: string[]; /** What it answers: for whoever looks for it, and said by no page. */ answers: string
   /** The reading it shows. */
   reading: string
   /** The system's own tools that act on what it shows. */
   tools?: string[]
+  /** Who put it in, where a call did. */
+  by?: string
 }
+/** A form with the reading's own name and meaning in place of its own. */
+type Shown = Omit<WidgetForm, 'answers' | 'ask'> & { means: string }
 
 /** What each class can be shown from. */
 const FROM: Record<string, readonly Answer['form'][]> = { now: ['steps', 'rows', 'events', 'number', 'series'], health: ['number', 'rows', 'series'], build: ['number', 'rows', 'steps'], debt: ['rows', 'number'], history: ['events', 'rows', 'number', 'series'] }
@@ -51,10 +56,10 @@ const apart = { count: null }
 /** Health: at its goal or not; with no share of it, its vote stands where the number did, so the number is said in words. */
 const held = (m: ReturnType<typeof aimed>, value: string, say: string, share?: { good: number; of: number }): Partial<Made> => (!m ? { ...(share ? { share } : {}) } : { met: m.met, goal: { is: m.is, by: m.by }, ...(share ? { share } : { unit: '', ...(m.met ? {} : { wrong: say, worst: { value, note: '' } }) }) })
 const ended = (t: string) => `${t.replace(/[.。]$/, '')}.`
-const MAKES: { [F in Answer['form']]: (f: WidgetForm, a: Extract<Answer, { form: F }>, now: number) => Made } = {
+const MAKES: { [F in Answer['form']]: (f: Shown, a: Extract<Answer, { form: F }>, now: number) => Made } = {
   number(f, a) {
     const { value, of } = a, health = f.class === 'health', m = health ? aimed(a) : null, q = of ? { value: pct(value, of), unit: `${said(value)} of ${said(of)}` } : amount(value, a.unit), plain = of ? q.unit : inAmount(value, a.unit)
-    const say = m ? `${plain}; the goal is ${m.is} (${m.by}).` : health ? `${ended(f.answers)} It has no goal.` : ended(f.answers)
+    const say = m ? `${plain}; the goal is ${m.is} (${m.by}).` : health ? `${ended(f.means)} It has no goal.` : ended(f.means)
     return {
       ...q, say, ...(health ? held(m, plain, say, (of && !m) || (unitOf(a) === '%' && m && a.goal?.better === 'higher' && a.goal.to === 100) ? { good: value, of: of ?? 100 } : undefined)
         : f.class === 'build' || f.class === 'history' ? { count: of ? { n: value, of } : null } : f.class === 'debt' && !a.unit && Number.isInteger(value) ? { count: { n: value } } : apart),
@@ -63,10 +68,11 @@ const MAKES: { [F in Answer['form']]: (f: WidgetForm, a: Extract<Answer, { form:
   },
   rows(f, a) {
     const each = judged(a), bad = a.rows.filter(r => r.bad), n = a.rows.length, good = n - bad.length, asideOf = (r: (typeof a.rows)[number]) => r.aside ?? (r.days != null ? plural(r.days, 'day') : '')
-    const first = [...(bad.length ? bad : a.rows)].sort((x, y) => (y.days ?? 0) - (x.days ?? 0)), one = first[0]
+    // Those with something wrong first; where each says, they alone.
+    const first = [...(each && bad.length ? bad : a.rows)].sort((x, y) => Number(y.bad ?? false) - Number(x.bad ?? false) || (y.days ?? 0) - (x.days ?? 0)), one = first[0]
     const list = one ? `${one.text}${asideOf(one) ? `, ${asideOf(one)}` : ''}${first.length > 1 ? `, and ${first.length - 1} more` : ''}.` : 'None.'
     const rows = [...bad, ...a.rows.filter(r => !r.bad)].map(r => ({ text: r.text, aside: asideOf(r) }))
-    const base: Made = { value: said(n), unit: '', say: list, rows, draw: { as: 'word' } }
+    const base: Made = { value: said(n), unit: n === 1 ? 'row' : 'rows', say: list, rows, draw: { as: 'word' } }
     if (f.class === 'debt') { const debts = a.rows.map((r, i) => ({ id: r.id ?? String(i), domain: f.domain, days: r.days ?? null, urgent: !!r.bad, title: r.text })); return { ...base, unit: 'waiting', debts, draw: { as: 'age', debts } } }
     if (f.class === 'health') {
       const m = aimed(a), say = each && n && !bad.length ? 'Nothing is wrong with any of them.' : list
@@ -109,7 +115,10 @@ export const formed = (f: WidgetForm): Plug => ({
     const r = d.readings?.get(f.reading)
     if (!r) return undefined
     if (!r.ok) return r.why
-    return { id: f.id, kind: f.class, domain: f.domain, name: f.name, ...(MAKES[r.answer.form] as (f: WidgetForm, a: Answer, now: number) => Made)(f, r.answer, d.now) }
+    const of = r.of ?? { id: f.reading, means: '' }, name = calledIn(of), made = (MAKES[r.answer.form] as (f: Shown, a: Answer, now: number) => Made)({ ...f, name, means: of.means || name }, r.answer, d.now)
+    // By another name than its reading's, the page says whose words that name is.
+    const said = name.toLowerCase() === f.name.trim().toLowerCase() ? '' : ` It reads ${name}${f.by ? `; ${d.people?.get(f.by)?.name ?? f.by} put it in` : ''}.`
+    return { id: f.id, kind: f.class, domain: f.domain, name: f.name, ...made, say: `${made.say}${said}` }
   },
 })
 
@@ -118,10 +127,9 @@ export const FIELDS: readonly { field: string; must: boolean; is: () => string }
   { field: 'id', must: true, is: () => 'lower-case words joined by hyphens' },
   { field: 'name', must: true, is: () => 'what it is called, a few words' },
   { field: 'class', must: true, is: () => CLASSES.map(c => `${c.id} (${c.asks})`).join(', ') },
-  { field: 'domain', must: true, is: () => `${DOMAINS.map(d => d.id).join(', ')}, or null for none of them` },
   { field: 'ask', must: true, is: () => 'a list: the questions it answers, as a person would ask them' },
-  { field: 'answers', must: true, is: () => 'what it answers, in a sentence' },
-  { field: 'reading', must: true, is: () => 'the reading it shows, one of those below' },
+  { field: 'answers', must: true, is: () => 'what it answers, in a sentence, for whoever looks for it; a page says the reading’s own words' },
+  { field: 'reading', must: true, is: () => 'the reading it shows, one of those below; it counts in that one’s domain' },
   { field: 'tools', must: false, is: () => 'a list: the tools of the system’s own that act on what it shows' },
 ]
 const text = (x: unknown) => typeof x === 'string' && !!x.trim()
@@ -133,13 +141,12 @@ export function unfilled(x: unknown): string[] {
   field('id', text(f.id) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id as string) && (f.id as string).length <= 40, 'lower-case words joined by hyphens, at most 40 characters')
   field('name', text(f.name), 'what it is called')
   field('class', CLASS_IDS.includes(f.class as BandKind), `one of ${CLASS_IDS.join(', ')}`)
-  field('domain', f.domain === null || DOMAINS.some(d => d.id === f.domain), `one of ${DOMAINS.map(d => d.id).join(', ')}, or null`)
   field('ask', Array.isArray(f.ask) && f.ask.length > 0 && f.ask.every(text), 'a list with at least one question, as a person would ask it')
   field('answers', text(f.answers), 'what it answers, in a sentence')
   field('reading', text(f.reading), 'the reading it shows')
   if (f.tools !== undefined) field('tools', Array.isArray(f.tools) && f.tools.every(text), 'a list of names')
   if (f.goal !== undefined) bad.push('goal: a widget sets none, so that none can be made up; leave it out. The goal is its reading’s own, kept where whoever set it can be looked up')
-  const odd = Object.keys(f).filter(k => k !== 'goal' && !FIELDS.some(x => x.field === k))
+  const odd = Object.keys(f).filter(k => k !== 'goal' && k !== 'domain' && !FIELDS.some(x => x.field === k))
   if (odd.length) bad.push(`${odd.join(', ')}: no such field; leave ${odd.length === 1 ? 'it' : 'them'} out`)
   return bad
 }

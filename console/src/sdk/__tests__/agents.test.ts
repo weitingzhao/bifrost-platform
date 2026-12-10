@@ -31,11 +31,11 @@ describe('what a widget carries', () => {
   })
   it('a question said another way points to the same widget, and one of no widget to the page of its class and domain', () => {
     const page = (id: string, ...heard: string[][]) => ({ ...told(id), ask: [], heard })
-    const all = [told('copies', '备份跑了没有', '最新的备份多久以前'), told('idle', '各条线现在在干什么', '谁闲着'), told('card', '4090 用了多少', '4090 开着吗'), page('health', ['怎么样', '正常']), page('net.health', ['怎么样', '正常'], ['网络', '网'])]
+    const all = [told('copies', '备份跑了没有', '最新的备份多久以前'), told('idle', '各条线现在在干什么', '谁闲着'), told('card', '4090 用了多少', '4090 开着吗'), page('health', ['怎么样', '正常']), page('net.health', ['怎么样', '正常'], ['网络', '网'])] // m_01M9GTX57H: the weather is of no page.
     const at = (s: string) => pointedBy(s, all).map(w => w.id)
     expect([at('备份正常吗'), at('谁在闲着？'), at('那台 4090 关了没有'), at('网络怎么样了'), at('现在怎么样')]).toEqual([['copies'], ['idle'], ['card'], ['net.health'], ['health']])
     // What one thinks, why, how to; and what no page here is of.
-    for (const s of ['你觉得怎么样', '为什么备份要跑两次', '这个按钮的颜色怎么样', '备份先别动', '谁说的', '还有多少没改完', '继续']) expect([s, at(s)]).toEqual([s, []])
+    for (const s of ['今天天气怎么样', '天气怎么样', '你觉得怎么样', '为什么备份要跑两次', '这个按钮的颜色怎么样', '备份先别动', '谁说的', '还有多少没改完', '继续']) expect([s, at(s)]).toEqual([s, []])
     expect(['天气怎么样', '做完了没有', '好的', '先把它改了'].map(isAsked)).toEqual([true, true, false, false])
   })
   it('comes and goes with the widget', async () => {
@@ -49,7 +49,7 @@ describe('what a widget carries', () => {
 
 /* m_01M9GN494P (2026-12-10): adding, changing and taking out is an agent's, by a call. */
 describe('a change by a call', () => {
-  const FORM = { id: 'waits', name: 'Waiting for a ferry', class: 'health', domain: 'ferries', ask: ['How long do people wait for a ferry'], answers: 'How long people waited for a ferry, by day', reading: 'queue' }
+  const FORM = { id: 'waits', name: 'Waiting for a ferry', class: 'health', ask: ['How long do people wait for a ferry'], answers: 'How long people waited for a ferry, by day', reading: 'queue' }
   const passed = (said: string) => /make_change try=(t\w+)/.exec(said)?.[1] ?? ''
   const make = async (s: ReturnType<typeof systemOf>, change: string, widget: string | object) => s.do!({ try: passed(await s.try!({ change, widget: widget as never })), words: 'as asked', by: 'a test' })
 
@@ -96,8 +96,31 @@ describe('a change by a call', () => {
     expect(await tried({ ...fuel, goal: { by: 'an order', better: 'lower', to: 100 } }, as)).toContain('no: Its goal can be missed. Found: the goal of an order is at most 100%, and no number misses that')
     // Two shares that are one: at its goal, and short of all of it.
     expect(await tried({ form: 'number', value: 78, of: 84, goal: { by: 'an order', better: 'higher', to: 90 } }, as)).toMatch(/^Passed[^]*It does not contradict itself[^]*1 of 1 at their goal/)
+    // Rows that are only listed are so many rows, and the first of them is not all.
+    expect(await tried(lamps)).toContain('2 rows, not counted. Lamp 1, and 1 more. They have no goal.')
     // Nothing is called stopped, nor not stopped, that does not say.
     expect(await tried(lamps, { class: 'now' })).toMatch(/not counted: lamps does not say what Now counts/)
+  })
+  // m_01M9GTX57H (2026-12-10): two tries that passed, and said what was not so.
+  it('says of a number what its reading says of it, never what its form does, and whose the name is', async () => {
+    const keep = kept(), s = systemOf(harbour(keep, () => 0)), fine = { ...FORM, id: 'fine', name: 'Everything is fine', class: 'history', reading: 'fuel', ask: ['How full is the tank'], answers: 'All systems are healthy, the Owner has approved them, and nothing is wrong' }
+    await make(s, 'put in', fine)
+    const says = await s.read!('fine') ?? ''
+    expect(says).toContain('Everything is fine: 62%, not counted. How full the fuel tank is, in percent. It reads fuel; a test put it in.')
+    expect(says).not.toMatch(/healthy|approved|nothing is wrong/)
+    expect((await s.list()).find(w => w.id === 'fine')?.answers).toBe(fine.answers)
+    expect(keep.kept[0]!.after).not.toHaveProperty('by')
+    await make(s, 'change', { id: 'fine', name: 'Fuel' })
+    expect(await s.read!('fine')).toMatch(/Fuel: 62%, not counted\. How full the fuel tank is, in percent\. Trust/)
+  })
+  it('counts in the domain its reading is of, and in no other', async () => {
+    const keep = kept(), s = systemOf(harbour(keep, () => 0)), tried = (domain: string | null) => s.try!({ change: 'put in', widget: { ...FORM, domain } as never })
+    for (const other of ['docks', null]) expect(await tried(other)).toMatch(/^Not passed[^]*no: It counts where its reading does\. Found: queue is Ferries’s; leave domain out\./)
+    expect(await tried('ferries')).toMatch(/^Passed/)
+    await make(s, 'put in', FORM)
+    expect(keep.kept[0]!.after).toMatchObject({ domain: 'ferries' })
+    expect(await make(s, 'change', { id: 'waits', reading: 'fuel', class: 'history' })).toContain('Change 2 is made')
+    expect(keep.kept[1]!.after).toMatchObject({ domain: 'docks' })
   })
   it('is not made when the same widget was changed since it was tried', async () => {
     const s = systemOf(harbour(kept())), one = passed(await s.try!({ change: 'put in', widget: FORM })), two = passed(await s.try!({ change: 'put in', widget: FORM }))

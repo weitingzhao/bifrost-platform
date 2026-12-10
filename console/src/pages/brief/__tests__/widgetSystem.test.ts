@@ -35,7 +35,7 @@ describe('a widget put on this Console by a call', () => {
   })
   it('does not take the place of one in code, however it came to have its id', () => {
     const form = { ...FORM, id: 'needs-owner' } as never
-    standWith([{ n: 1, id: 'needs-owner', after: form } as unknown as Change])
+    standWith([{ n: 1, by: 'thread:local_a', id: 'needs-owner', after: form } as unknown as Change])
     standWith([])
     expect(shownBy([form], undefined).size).toBe(0)
   })

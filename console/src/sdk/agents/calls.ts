@@ -1,7 +1,7 @@
 import { CLASS_BY_ID } from '../classes'
 import { FIELDS, type WidgetForm, aimed, fits, formed, formsOf, unfilled, unmissable } from '../form'
 import { DOMAINS, type Host, PLUGS, PLUG_BY_ID, start } from '../host'
-import { type Answer, type Read, type Reading, readOf } from '../reading'
+import { type Answer, type Read, type Reading, calledIn, readOf } from '../reading'
 import { countOf, refusal, ruled } from '../scopeClasses'
 import { widgetsOf } from '../scopeWidgets'
 import { toldAll, wordsOf } from '../told'
@@ -47,9 +47,11 @@ const few = (xs: readonly string[], rest: string): string => (xs.length > FEW ? 
 /** The forms there are after the changes. */
 export function formsAfter(changes: readonly Change[]): WidgetForm[] {
   const at = new Map<string, WidgetForm>()
-  for (const c of changes) { if (c.after) at.set(c.id, c.after); else at.delete(c.id) }
+  for (const c of changes) { if (c.after) at.set(c.id, { ...c.after, by: c.by }); else at.delete(c.id) }
   return [...at.values()]
 }
+/** A form as it is kept: who put it in is the change's. */
+const asKept = (f: WidgetForm | undefined): WidgetForm | null => { if (!f) return null; const { by: _, ...own } = f; return own }
 /** The engine standing on a system with these forms on it. Nothing is awaited while it stands on a try's. */
 export const standOn = (p: Pick<Place, 'host'>, forms: readonly WidgetForm[]): void => start(hostWith(p.host, forms))
 /** A system with these forms on it. A widget that has since come into its own code is the code's. */
@@ -67,7 +69,7 @@ const called = (x: string) => PLUG_BY_ID.get(x) ?? PLUGS.find(p => p.name.toLowe
 /** What a change would do, looked at from every side: in the room it would make, with what was read. */
 function looked(p: Place, readings: readonly Reading[], a: Ask, forms: readonly WidgetForm[], data: Data): { checks: Check[]; before: WidgetForm | null; after: WidgetForm | null; shows: string | null } {
   standOn(p, forms)
-  const T = callsOf(p), id = String((typeof a.widget === 'string' ? a.widget : a.widget?.id) ?? ''), before = forms.find(f => f.id === id) ?? null, there = called(id)
+  const T = callsOf(p), id = String((typeof a.widget === 'string' ? a.widget : a.widget?.id) ?? ''), before = asKept(forms.find(f => f.id === id)), there = called(id)
   const out = (checks: Check[], after: WidgetForm | null = null, shows: string | null = null) => ({ checks, before, after, shows })
   const mine = forms.map(f => f.id).join(', ') || 'none'
   if (a.change !== 'put in' && a.change !== 'change' && a.change !== 'take out') return out([no('The change is one there is', `${JSON.stringify(a.change)} is none: say put in, change or take out`)])
@@ -77,7 +79,8 @@ function looked(p: Place, readings: readonly Reading[], a: Ask, forms: readonly 
   const was = words()
   const still = (): Check => { const now = words(), moved = [...was].filter(([k, v]) => k !== id && now.get(k) !== v).map(([k]) => k); return moved.length ? no('Every other widget is as it was', `it changes ${moved.join(', ')}; leave those alone`) : yes('Every other widget is as it was') }
   if (a.change === 'take out') { standOn(p, forms.filter(f => f.id !== id)); const c = still(); return out([yes('It is there to take out'), c, PLUG_BY_ID.has(id) ? no('It is gone', 'something still has it') : yes('It is gone')]) }
-  const after = (a.change === 'change' && typeof a.widget === 'object' ? { ...before!, ...a.widget } : a.widget) as WidgetForm
+  const given = (typeof a.widget === 'object' ? a.widget : {}) as Partial<WidgetForm>, form = (a.change === 'change' ? { ...before!, ...given } : a.widget) as WidgetForm
+  const r = readings.find(x => x.id === form?.reading), after = form && typeof form === 'object' ? { ...form, domain: r?.domain ?? null } : form
   const short = unfilled(after)
   if (short.length) return out(short.map(s => no('The form is whole', s)))
   if (a.change === 'change' && JSON.stringify(after) === JSON.stringify(before)) return out([no('Something changes', 'the form is the one that is there; give the fields that are to be different')])
@@ -86,10 +89,11 @@ function looked(p: Place, readings: readonly Reading[], a: Ask, forms: readonly 
   const same = others(id).find(w => w.ask.some(q => after.ask.some(x => alike(q, x))))
   const twin = [...PLUGS].find(x => x.id !== id && x.reading === after.reading && x.class === after.class)
   checks.push(same ? no('Nothing answers it already', `${named(same.id)} answers that question already; read it by ${same.read}, or ask something it does not`) : twin ? no('Nothing answers it already', `${named(twin.id)} shows ${after.reading} under ${CLASS_BY_ID[after.class].name} already; read it by ${T.widget(twin.id)}, or show another reading`) : yes('Nothing answers it already'))
-  const r = readings.find(x => x.id === after.reading), got = data.readings?.get(after.reading)
+  const got = data.readings?.get(after.reading)
   if (!r) return out([...checks, no('Its reading answers', `${p.name} has no reading called ${after.reading}; it has ${few(readings.map(x => x.id), `${T.find} finds them by words`)}`)])
   if (!got?.ok) return out([...checks, no('Its reading answers', `${r.id} did not answer: ${got?.why ?? 'it was not read'}; show another, or try again when it does`)])
   checks.push(yes('Its reading answers'))
+  if (given.domain !== undefined && given.domain !== r.domain) checks.push(no('It counts where its reading does', `${r.id} is ${r.domain ? `${nameOf(r.domain)}’s` : 'no domain’s'}; leave domain out`))
   if (!fits(after.class, r.form)) return out([...checks, no('Its class can be shown from it', `${r.id} answers with ${r.form}, and ${CLASS_BY_ID[after.class].name} is shown from ${formsOf(after.class).join(', ')}; give another class or another reading`)])
   checks.push(yes('Its class can be shown from it'))
   standOn(p, [...forms.filter(f => f.id !== id), after])
@@ -122,9 +126,8 @@ function nearest(ask: string, told: readonly Told[], least: number): Told[] {
   const near = told.map((t, i) => ({ t, n: got.reduce((a, x) => a + worth.get(x)! * (own[i]!.has(x) ? 1 : all[i]!.has(x) ? 0.4 : 0), 0), named: [...pieces(t.name)].every(x => got.includes(x)) })).filter(x => x.named || x.n >= whole * least).sort((x, y) => Number(y.named) - Number(x.named) || y.n - x.n)
   return near.filter(x => x.named || x.n >= near[0]!.n * 0.6).map(x => x.t)
 }
-const nameOfReading = (r: Reading) => r.name ?? r.id.replace(/[-_./]/g, ' ')
 function readingsFor(ask: string, readings: readonly Reading[]): Reading[] {
-  const told = readings.map(r => ({ id: r.id, name: nameOfReading(r), class: '', domain: null, ask: r.ask ?? [r.means], answers: r.means, open: '', read: '' }))
+  const told = readings.map(r => ({ id: r.id, name: calledIn(r), class: '', domain: null, ask: r.ask ?? [r.means], answers: r.means, open: '', read: '' }))
   return [...new Set([...pointedBy(ask, told), ...nearest(ask, told, 0.25)].map(t => t.id))].slice(0, FEW / 2).map(id => readings.find(r => r.id === id)!)
 }
 
@@ -207,7 +210,7 @@ export function systemOf(p: Place): System {
     undo: async ({ change, by, words }) => {
       const all = await p.keep.all(), c = all.find(x => x.n === Number(change))
       if (!c) return `Not undone: there is no change ${change}. ${all.length ? `The last is ${all.at(-1)!.n}.` : 'Nothing has been changed.'}`
-      const now = formsAfter(all).find(f => f.id === c.id) ?? null
+      const now = asKept(formsAfter(all).find(f => f.id === c.id))
       if (JSON.stringify(now) !== JSON.stringify(c.after)) return `Not undone: ${c.id} was changed since, by change ${lastOf(all, c.id)}; undo that one first.`
       const n = all.at(-1)!.n + 1, no = await put({ n, at: new Date().toISOString(), by, words: words?.trim() ?? '', did: 'put back', id: c.id, before: c.after, after: c.before, checks: [], of: c.n })
       if (no) return no

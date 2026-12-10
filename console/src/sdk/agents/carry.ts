@@ -62,12 +62,12 @@ const WAYS: readonly (readonly [string, RegExp])[] = [
   ['which', /有没有|是否有|有(?:什么|哪些|啥|多少|几|人)|哪[些个条台块里几儿]|(?:多少|几)[个条张次台封]?|什么|谁|\b(?:what|which|who|how many|any)\b/g],
 ]
 /** Words that neither ask nor name. */
-const FILL = /就是|那么?|这么|现在|目前|今天|此刻|当前|我们?|你们?|咱们?|[他它她]们?|的话|[这那]个|[这那]边|[这那]里|一下子?|给我|帮我|告诉|汇报|看一?看|看下|看|想知道|知道|我想|想|问|请|呃+|嗯+|哦|然后|还有|还是|还|说|都|一直|到底|整个|具体|大概|里面?|上|下|是|在|有|和|跟|与|没有?|了|着|吗|呢|么|啊|呀|吧|嘛|哈|的|得|地|过|也|又|会|能|要|再|很|太|把|被|个|些|一|所以/g
+const FILL = /就是|那么?|这么|现在|目前|今[天年晚]|[本这]周|[本这]个?月|此刻|当前|我们?|你们?|咱们?|[他它她]们?|的话|[这那]个|[这那]边|[这那]里|一下子?|给我|帮我|告诉|汇报|看一?看|看下|看|想知道|知道|我想|想|问|请|呃+|嗯+|哦|然后|还有|还是|还|说|都|一直|到底|整个|具体|大概|里面?|上|下|是|在|有|和|跟|与|没有?|了|着|吗|呢|么|啊|呀|吧|嘛|哈|的|得|地|过|也|又|会|能|要|再|很|太|把|被|个|些|一|所以/g
 const ASKS = /[？?吗呢么谁哪几]|什么|怎|多少|没有|了没|没$|(?:进度|进展|状态|情况)$|不\S|如何|看看|看一下|汇报|给我|\b(?:how|what|which|who|is|are|any|show)\b/i
 /** Talk of how a thing should be, of why, or of what one thinks: no widget's to answer. */
 const TALK = /觉得|认为|意思|为什么|为啥|怎么(?!样)|该|应|如果|假如|要是|能不能|可不可以|可以|不能|不会|(?<!是)不是|是不是(?!.*问题)|难道|反正|比如|必须|希望|建议|设计|理解|道理|对吧|对不对|好吧|显示|呈现|打开|改成|改造|不用|不要|先|让|(?<!特)别|以后|的话|问[他她你的]/
 /** Work, in general: said beside a question of how far it is, it says of which no more than nothing. */
-const WORK = /第\S{1,3}轮|项目|计划|\bplan\b|工作|活儿?|任务|线程|线|做的?|agents?|最近|昨天|这周/gi
+const WORK = /系统|平台|整体|全局|全部|所有|第\S{1,3}轮|项目|计划|\bplan\b|工作|活儿?|任务|线程|线|做的?|agents?|最近|昨天|这周/gi
 type Said = { ways: Set<string>; of: Set<string> }
 function said(text: string): Said {
   let t = ` ${text.toLowerCase()} `.replace(/[，,、：:（）()「」"'“”.·…？?]/g, ' ').replace(/([a-z])\s+(?=[a-z]\b)/g, '$1')
@@ -130,7 +130,7 @@ export function pointedBy(prompt: string, list: readonly Told[]): Told[] {
       if (!w.heard?.length || !hears(w.heard[0]!, q) || !w.heard.slice(1).every(g => hears(g, line))) return false
       // Nothing much is said beside the page's own words: else it is of something no page here has.
       const rest = w.heard.reduce((r, g) => r.replace(new RegExp(g.join('|'), 'gi'), ' '), q)
-      return size(said(rest.replace(WORK, ' ')).of) <= (w.heard.length > 1 ? 4 : 2)
+      return size(said(rest.replace(WORK, ' ')).of) <= (w.heard.length > 1 ? 4 : 1)
     })
   })
   const most = Math.max(0, ...pages.map(w => w.heard!.length))
