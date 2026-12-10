@@ -38,6 +38,9 @@ type RepoRef struct {
 	To   string `json:"to"`
 	File string `json:"file"`
 	Kind string `json:"kind"`
+	// Version is the published version a package.json pins; empty when it
+	// names the repository any other way (file:, a git address).
+	Version string `json:"version,omitempty"`
 }
 
 type keptRepoRefs struct {
@@ -73,6 +76,13 @@ func refKind(file string) string {
 // name: bifrost-platform does not match inside bifrost-platform-plugin).
 func nameRe(name string) *regexp.Regexp {
 	return regexp.MustCompile(`(^|[^A-Za-z0-9_.-])` + regexp.QuoteMeta(name) + `($|[^A-Za-z0-9_-])`)
+}
+
+// packageVersionRe captures the version of a repository's own package in the
+// registry: .../generic/<name>/<version>/<name>.tgz.
+func packageVersionRe(name string) *regexp.Regexp {
+	n := regexp.QuoteMeta(name)
+	return regexp.MustCompile(`/generic/` + n + `/([^/"\s]+)/` + n + `\.tgz`)
 }
 
 // repoNames are the organization's repositories the last round listed.
@@ -163,7 +173,13 @@ func (s *Scanner) keepRepoRefs(repo string, t Tree, now time.Time) {
 			text := string(raw)
 			for n, re := range res {
 				if strings.Contains(text, n) && re.MatchString(text) {
-					k.Refs = append(k.Refs, RepoRef{To: n, File: f, Kind: kind})
+					ref := RepoRef{To: n, File: f, Kind: kind}
+					if path.Base(f) == "package.json" {
+						if m := packageVersionRe(n).FindStringSubmatch(text); m != nil {
+							ref.Version = m[1]
+						}
+					}
+					k.Refs = append(k.Refs, ref)
 				}
 			}
 		}

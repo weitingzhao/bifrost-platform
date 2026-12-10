@@ -88,3 +88,36 @@ func TestRetiredRepositoriesAreLookedFor(t *testing.T) {
 		t.Errorf("listed and retired, a listed one marked retired counted once: %+v", all.Repos)
 	}
 }
+
+// m_01M9GKGFA85ZGMKZCHHWVY8GGD: a repository publishes its own package, and
+// its users' package.json pins a version of it. The control: a file: path, and
+// the same address outside package.json, carry none.
+func TestRepoUsersCarryThePinnedPackageVersion(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	repos, _ := json.Marshal([]string{"bifrost-sdk", "bifrost-sdk-extra", "bifrost-ui", "app"})
+	_ = s.kept().Write(keptRepos, repos)
+	url := "http://192.168.10.73:30300/api/packages/bifrost-packages/generic/bifrost-sdk/0.0.1/bifrost-sdk.tgz"
+	files := map[string]string{
+		"web/package.json": `{"dependencies": {"@bifrost/sdk": "` + url + `", "@bifrost/ui": "file:../bifrost-ui"}}`,
+		"Dockerfile":       "ADD " + url + " /sdk.tgz\n",
+	}
+	s.keepRepoRefs("app", Tree{Commit: "c", Files: []string{"web/package.json", "Dockerfile"}, Read: func(p string) ([]byte, bool, error) { return []byte(files[p]), true, nil }}, time.Time{})
+	doc, _ := s.repoUsers("")
+	got := map[string]string{}
+	for _, r := range doc.Repos {
+		for _, u := range r.Users {
+			for _, f := range u.Files {
+				got[f.To+" "+f.File] = f.Version
+			}
+		}
+	}
+	want := map[string]string{"bifrost-sdk web/package.json": "0.0.1", "bifrost-sdk Dockerfile": "", "bifrost-ui web/package.json": ""}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if g, ok := got[k]; !ok || g != v {
+			t.Errorf("%s: version %q (read %v), want %q", k, g, ok, v)
+		}
+	}
+}
