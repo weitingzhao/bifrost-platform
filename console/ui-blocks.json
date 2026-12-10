@@ -5698,7 +5698,6 @@
     {
       "id": "brief-answers",
       "class": "health",
-      "home": "ui",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5740,7 +5739,6 @@
     {
       "id": "ui-stable",
       "class": "health",
-      "home": "ui",
       "product": "brief",
       "kind": "block",
       "families": [

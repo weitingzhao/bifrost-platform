@@ -31,7 +31,7 @@ v2.0 按两个冷启动试点改（12-09，sdk-widget-shell/I17：一块读 eval
 2. **已经有块画这份数了吗？** 有，就并进那一块（`widgets/<名字>.widget.ts` 的 `with` 能把别的块的卡一起拿来画），
    不另画一张；被并的在登记里写 `no_widget`。
 
-登记里多写两个字段：`class`（now、health、build、debt、history 里的一个）、`home`（算在哪个领域；各领域都有行的写 `null`）。
+登记里多写两个字段：`class`（now、health、build、debt、history 里的一个）、`home`（算在哪个领域的页；不写就是你的席位所在的那页，各领域都有行的写 `null`。它不是 `owner`：`owner` 是地图上的领域，`ui` 这一页是 UI 游戏化线的）。
 写完它就在自己领域的页和大厅里，不用改页面代码；缺了什么，大厅页脚会写出来。
 
 ## 加一块
