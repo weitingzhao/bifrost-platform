@@ -151,13 +151,16 @@ const hasProd = (g: LineageRepoGraph) => g.markers.some(m => m.deploys && m.env 
  *  of the same repository built from it or a newer main commit, released at or after it; null when none has yet. */
 export function mainToProd(g: LineageRepoGraph, s: Span): { sha: string; at: string; ms: number | null }[] {
   const index = new Map(g.main.map((c, i) => [c.sha, i]))
-  const prod = g.markers.filter(m => m.deploys && m.env === 'prod' && index.has(m.sha))
+  // Sorted by time once: the page works this out on every draw, and a marker's time read per commit took 0.9 s.
+  const prod = g.markers.flatMap(m => { const main = m.deploys && m.env === 'prod' ? index.get(m.sha) : undefined; return main == null ? [] : [{ main, at: ms(m.at) }] }).filter(m => Number.isFinite(m.at)).sort((a, b) => a.at - b.at)
   const out: { sha: string; at: string; ms: number | null }[] = []
   g.main.forEach((c, i) => {
     const at = ms(c.at)
     if (!inSpan(at, s)) return
-    const first = prod.filter(m => index.get(m.sha)! <= i && ms(m.at) >= at).map(m => ms(m.at)).sort((a, b) => a - b)[0]
-    out.push({ sha: c.sha, at: c.at, ms: first == null ? null : first - at })
+    let lo = 0
+    for (let hi = prod.length; lo < hi;) { const mid = (lo + hi) >> 1; if (prod[mid]!.at < at) lo = mid + 1; else hi = mid }
+    while (lo < prod.length && prod[lo]!.main > i) lo++
+    out.push({ sha: c.sha, at: c.at, ms: lo < prod.length ? prod[lo]!.at - at : null })
   })
   return out
 }
