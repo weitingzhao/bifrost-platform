@@ -1,6 +1,8 @@
 /*
  * The summary pages drawn in a real browser, at every width a window is given: nothing in the bar, a tab or a card's
- * head lies on another thing, no name is cut, nothing runs out of the window, and Trust moves nothing.
+ * head lies on another thing, no name is cut, nothing runs out of the window, and Trust moves nothing. And every widget,
+ * at five widths of its own on one window, at a glance, as a card and whole: nothing leaves its box, lies on another
+ * thing, is smaller than 13 px or scrolls sideways but a table.
  *   npx tsx scripts/page-layout.mts http://127.0.0.1:5180      a Console that is running
  *   npx tsx scripts/page-layout.mts ../../bifrost-engine       the built one with its saved readings, through this engine
  * It exits 0 when nothing is wrong, 1 when something is, and 2 when it could not look (no browser, no page, too long).
@@ -55,12 +57,43 @@ function wrong(): string[] {
   for (const [where, at] of [['first row', '.lf-top'], ['filters', '.lf-filters'], ['line', '.lf-line'], ['summary', ':is(.lf-panel, .lf-verdict)']] as const) for (const e of document.querySelectorAll(at)) apart(where, inside(e).filter(x => !x.closest('.lf-tex')))
   for (const e of document.querySelectorAll('.tb-where:not(:has(h1:not(.sr-only))), .lf-classes, .lf-it:is([data-part=dom], [data-part=cls]) > button > span')) if (e.scrollWidth > e.clientWidth + 1) out.push(`${name(e)} is cut`)
   for (const e of document.querySelectorAll<HTMLElement>('.wd')) {
-    apart(`card ${e.dataset.widget}`, [...inside(e.querySelector('header')!), ...e.querySelectorAll('.tr')])
+    apart(`card ${e.dataset.widget}`, [...inside(e.querySelector('header')!), ...(e.closest('.lf-cell') ?? e).querySelectorAll('.tr')])
     const h = e.querySelector('h3')!
     if (h.scrollWidth > h.clientWidth + 1) out.push(`card ${e.dataset.widget}: its name is cut`)
   }
   for (const e of document.querySelectorAll('.tb-in > *, .tb-right > *')) if (e.getBoundingClientRect().right > innerWidth + 0.5) out.push(`top bar: ${name(e)} runs out of the window`)
   if (document.documentElement.scrollWidth > innerWidth) out.push('the page is wider than the window')
+  return out
+}
+/** The widths a widget is drawn at, whatever the window's. */
+const ROOMS = [260, 340, 460, 700, 1400]
+/** In the page: what of a widget leaves its box, lies on another thing, is too small to read or scrolls. */
+function unfit(): string[] {
+  const out: string[] = [], seen = new Set<string>()
+  const say = (id: string, what: string, e: Element) => { const x = `${id}: ${e.tagName.toLowerCase()}${e.getAttribute('class') ? `.${e.getAttribute('class')!.split(' ')[0]}` : ''} "${(e.textContent ?? '').trim().slice(0, 24)}" ${what}`; if (!seen.has(x)) { seen.add(x); out.push(x) } }
+  for (const wd of document.querySelectorAll<HTMLElement>('.wd')) {
+    const id = wd.dataset.widget!, box = wd.getBoundingClientRect()
+    const words: { e: Element; r: DOMRect }[] = []
+    for (const e of wd.querySelectorAll<HTMLElement | SVGElement>('*')) {
+      if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('defs, .sr-only, .brief-name-said, details:not([open]) > :not(summary)')) continue
+      const r = e.getBoundingClientRect(), s = getComputedStyle(e)
+      if (r.width < 1 || r.height < 1) continue
+      let held: Element | null = null
+      for (let p = e.parentElement; p && p !== wd; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') { held = p; break }
+      if (!held && (r.right > box.right + 0.5 || r.left < box.left - 0.5)) say(id, `leaves its box by ${Math.round(Math.max(r.right - box.right, box.left - r.left))} px`, e)
+      if (/auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && !e.querySelector('table')) say(id, `scrolls sideways by ${e.scrollWidth - e.clientWidth} px`, e)
+      const own = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent!.trim())
+      if (!own.length || e.tagName === 'title') continue
+      const svg = e.closest('svg'), scale = svg && svg.viewBox.baseVal.width ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : 1
+      if (parseFloat(s.fontSize) * scale < 12.9) say(id, `is ${Math.round(parseFloat(s.fontSize) * scale * 10) / 10} px`, e)
+      if (svg && held === svg) { const b = svg.getBoundingClientRect(); if (r.right > b.right + 1 || r.left < b.left - 1) say(id, 'is cut', e) }
+      if (held && !svg) continue  // What holds it cuts it.
+      const range = document.createRange(); range.selectNodeContents(e)
+      // Text its own box cuts off ends at the box.
+      words.push({ e, r: svg || s.overflowX !== 'visible' ? r : range.getBoundingClientRect() })
+    }
+    words.forEach((a, i) => { for (const b of words.slice(i + 1)) { if (a.e.contains(b.e) || b.e.contains(a.e)) continue; const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top); if (w > 1 && h > 4) say(id, `lies on "${(b.e.textContent ?? '').trim().slice(0, 24)}"`, a.e) } })
+  }
   return out
 }
 /** In the page: where everything that is not Trust's stands. The bar's own wrapper is as wide as what is in it. */
@@ -102,6 +135,24 @@ for (const way of WAYS) {
     }
   }
 }
+await size(1440)
+const run = (expression: string) => send('Runtime.evaluate', { expression })
+for (const says of ['glance', 'card', 'whole']) {
+  for (const kind of ['now', 'health', 'build', 'debt', 'history']) {
+    await open(`brief?lead=${kind}`, 900); await run(`document.querySelector('.lf-way [data-way=${says === 'glance' ? 'summary' : 'widgets'}]').click()`); await sleep(400)
+    await run(`document.querySelector('.lf-rest')?.click()`); await sleep(300)
+    if (says === 'whole') {
+      await run(`for (const b of document.querySelectorAll('.wd-open[aria-expanded=false]')) b.click()`)
+      for (let i = 0; i < 40; i++) { await sleep(500); if (!await ask(() => [...document.querySelectorAll('.wd-detail')].some(e => /Reading every row|Reading /.test(e.textContent ?? '')))) break }
+      await run(`for (const w of document.querySelectorAll('.wd')) w.dataset.says = 'whole'`)
+    }
+    for (const w of ROOMS) {
+      await run(`document.getElementById('room')?.remove(); document.head.insertAdjacentHTML('beforeend', '<style id=room>.lf-widgets { display: block !important } .lf .lf-cell { width: ${w}px !important; max-width: none !important; margin: 0 0 16px !important }</style>')`); await sleep(350)
+      for (const x of await ask(unfit)) found.push(`${says} at ${w}  ${x}`)
+    }
+    await run(`document.getElementById('room')?.remove()`)
+  }
+}
 ws.close(); chrome.kill('SIGTERM'); saved?.end(); await sleep(500); rmSync(home, { recursive: true, force: true, maxRetries: 3 })
-console.log(found.length ? found.join('\n') : `${PAGES.length} pages, ${WAYS.length} ways, ${WIDTHS.length} widths: nothing lies on another, is cut or moves`)
+console.log(found.length ? found.join('\n') : `${PAGES.length} pages, ${WAYS.length} ways, ${WIDTHS.length} widths, and every widget at ${ROOMS.length}: nothing lies on another, is cut or moves`)
 process.exit(found.length ? 1 : 0)

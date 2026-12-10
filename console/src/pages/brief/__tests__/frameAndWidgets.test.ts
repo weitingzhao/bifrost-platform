@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import '../widgetModules'
@@ -48,6 +48,16 @@ describe('the files of the frame', () => {
     const said = new Set([...bare(src(f)).replace(/\{ group: '[^']*' \}|queryKey.*|query\(\[[^\]]*\]/g, '').matchAll(/'([a-z][a-z0-9-]*)'/g)].map(m => m[1]!)), classes = new Set<string>(CLASS_IDS)
     expect([...UI_BLOCKS.map(b => b.id), ...DOMAINS.map(d => d.id)].filter(id => said.has(id) && !classes.has(id))).toEqual([])
   })
+})
+
+// m_01M9GCJDSY (2026-12-10): a widget lays itself out by its own width and by how much it may say, and the frame that
+// gives it a place does not reach inside it.
+describe('what a widget knows of its place', () => {
+  const WIDGET = readdirSync(join(BRIEF, 'widgets')).filter(f => /\.(tsx?|css)$/.test(f)).map(f => `widgets/${f}`)
+  it.each(WIDGET)('%s does not ask the window\'s width', f => expect(bare(src(f)).match(/innerWidth|outerWidth|matchMedia|useNarrow|visualViewport|documentElement|@media[^{]*(width|orientation)|[\d.](d|s|l)?v(w|h|i|b|min|max)\b/g) ?? []).toEqual([]))
+  it.each(WIDGET)('%s names none of the three ways', f => expect(bare(src(f)).match(/data-way|dataset\.way|\bWAYS?\b|\/ways'|'(summary|balanced|widgets)'|\.lf-(?!pulse)[\w-]+/g) ?? []).toEqual([]))
+  it.each(STYLES)('%s names no part inside a widget', f => expect(bare(src(f)).match(/\.wd\b[^,{]*|\.map-[\w-]+|\.brief-(block|cell|figure|source)[\w-]*/g) ?? []).toEqual([]))
+  it.each(CODE)('%s looks for no part inside a widget', f => expect(bare(src(f)).match(/[.'"`]wd(-\w+)?\b/g) ?? []).toEqual([]))
 })
 
 describe('a widget drawn another way', async () => {

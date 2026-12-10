@@ -44,7 +44,7 @@ describe('trust', () => {
   })
   it('is out of the layout\'s flow: nothing moves for it', () => {
     const css = readFileSync(new URL('../trust.css', import.meta.url), 'utf8')
-    expect(css).toMatch(/\.tr-card \{ position: absolute; top: 1px; right: 12px; \}/)
+    expect(css).toMatch(/\.tr-card \{ position: absolute; z-index: 1; top: 2px; right: 13px; \}/)
     expect(css).toMatch(/\.tr-pop \{ position: fixed;/)
   })
 })

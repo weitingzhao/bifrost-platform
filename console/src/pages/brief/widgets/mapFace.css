@@ -14,4 +14,4 @@
 .mf-bar { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--foreground) 9%, transparent); }
 .mf-bar i { display: block; height: 100%; border-radius: 4px; background: var(--wd-grey); }
 .mf > p { padding-top: 8px; border-top: 1px solid var(--wd-ln); font-size: 13px; color: var(--wd-dim); } .mf > p b { font-weight: 560; color: var(--wd-sub); } .mf > p:first-child { border-top: 0; padding-top: 0; }
-@media (max-width: 600px) { .mf li { grid-template-columns: minmax(0, 1fr) auto; } .mf li .mf-mid:not(:empty) { grid-column: 1 / -1; grid-row: 2; } .mf li .mf-mid:empty { display: none; } }
+@container wd (max-width: 520px) { .mf li { grid-template-columns: minmax(0, 1fr) auto; } .mf li .mf-mid:not(:empty) { grid-column: 1 / -1; grid-row: 2; } .mf li .mf-mid:empty { display: none; } }

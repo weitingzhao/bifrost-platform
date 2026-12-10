@@ -8,13 +8,14 @@ import { CLASS_BY_ID } from './blockRegistry'
 import { type Scope, scopeAddress } from './scope'
 import type { Laid } from './scopeArrange'
 import type { PageView } from './scopeWidgets'
-import { WidgetView } from './widgets/WidgetView'
+import { TrustMark } from './TrustMark'
+import { type Says, WidgetView } from './widgets/WidgetView'
 import { type Widget, nameOf, redFirst, sizeOf } from './widgets/widget'
 import type { Way } from './ways'
 
 /*
- * The middle of a page: its widgets where the page's arrangement puts them, each placed as it is. The page draws none of
- * them and knows none by name.
+ * The middle of a page: its widgets where the page's arrangement puts them. The page draws none of them and knows none by
+ * name: it gives each a width and how much it may say, and sets the Trust mark, which is the page's, at its corner.
  */
 
 /** How many stand before the rest is asked for. */
@@ -58,10 +59,12 @@ function Grid({ laid, widgets, sizes, editing, most, spot, lone, way, from }: { 
   const cell = (id: string) => {
     const w = widgets.get(id)
     if (!w) return null
-    const size = way === 'summary' ? 'tile' : lone ? 'XL' : sizes.chosen(id) ?? sizeOf(w)
+    const size = way === 'summary' ? 'tile' : lone ? 'XL' : sizes.chosen(id) ?? sizeOf(w), says: Says = lone ? 'whole' : size === 'tile' || size === 'S' ? 'glance' : 'card'
     return (
       <div key={id} className="cards-cell lf-cell" data-id={id} data-family={size} {...(lone ? { 'data-lone': '' } : {})} {...(id === spot ? { 'data-spot': '' } : {})} {...marks(id)}>
-        <WidgetView w={w} size={size} to={size === 'tile' ? scopeAddress({ ...from, only: [id] }) : undefined} whole={lone && way === 'widgets'} />
+        {/* While the page is edited a widget is only moved. */}
+        <div className="lf-in" inert={!!editing}><WidgetView w={w} says={says} home={w.domain === from.dom} to={size === 'tile' ? scopeAddress({ ...from, only: [id] }) : undefined} /></div>
+        {w.trust ? <TrustMark trust={w.trust} name={w.name} /> : null}
         {lone || size === 'tile' ? null : <SizePick id={id} name={w.name} fallback={sizeOf(w)} sizes={sizes} />}
         {editing ? <button type="button" className="card-remove" aria-label={`Take ${w.name} off this page`} title="Take it off this page" onClick={() => editing.remove(id)}>×</button> : null}
       </div>

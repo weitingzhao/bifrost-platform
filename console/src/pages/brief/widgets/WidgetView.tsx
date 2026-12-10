@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { UI_BLOCKS, type WidgetFamily } from '../blockRegistry'
+import { UI_BLOCKS } from '../blockRegistry'
 import { BlockView } from '../BriefPage'
 import { type BriefSources, buildBlocks } from '../briefModel'
 import { parseBriefHash } from '../briefSpec'
@@ -8,15 +8,19 @@ import { scopeAddress } from '../scope'
 import { useBriefSources } from '../useBriefSources'
 import { blocksOf } from '../scopeWidgets'
 import { type Bar, type Draw, type Heard, type Vital, type Widget, nameOf, pct, span } from './widget'
-import { TrustMark } from '../TrustMark'
 import './widget.css'
 import './mapFace.css'
 
 /*
- * A widget, drawn. This is the only place one is: its own page, its summary and the lobby all place this, so it is
- * never told which of them it stands on, and looks the same on each. Its shape has one drawing (DRAWINGS); what more
- * there is opens in place (Show all). Colour only says good or bad.
+ * A widget, drawn. This is the only place one is. The frame gives it a place, which is a width, that it measures for
+ * itself, and how much it may say (Says); it is never told which page, which of the three ways or how wide a window it
+ * stands in, and at one width and one of the three it is the same on each. Its shape has one drawing (DRAWINGS); what
+ * more there is opens in place (Show all). Colour only says good or bad.
  */
+
+/** How much a widget may say at its place. glance: its name, its number and its sentence; card: its drawing too; whole:
+ *  every row it has. */
+export type Says = 'glance' | 'card' | 'whole'
 
 type As = Draw['as']
 type Of<K extends As> = Extract<Draw, { as: K }>
@@ -32,7 +36,7 @@ function useRoom(drawn: boolean) {
   useEffect(() => {
     const el = box.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const on = new ResizeObserver(([e]) => { const n = Math.round(e!.contentRect.width); if (n > 0) setRoom(Math.max(260, n)) })
+    const on = new ResizeObserver(([e]) => { const n = Math.round(e!.contentRect.width); if (n > 0) setRoom(Math.max(200, n)) })
     on.observe(el)
     return () => on.disconnect()
   }, [drawn])
@@ -124,7 +128,7 @@ function Schedule({ w, d, room: W }: { w: Widget; d: Of<'round'>; room: number }
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="The rounds under way">
       <defs><pattern id="wd-late" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" className="wd-late-a" /><rect width="3.5" height="8" className="wd-late-b" /></pattern></defs>
-      {days.map((t, i) => <g key={t}><path className="wd-line" d={`M${x(t)} 24V${H}`} />{Math.abs(x(t) - x(now)) < 54 || (i - today) % every ? null : <text x={x(t)} y="14" textAnchor="middle">{short(t)}</text>}</g>)}
+      {days.map((t, i) => <g key={t}><path className="wd-line" d={`M${x(t)} 24V${H}`} />{Math.abs(x(t) - x(now)) < 54 || x(t) < 24 || x(t) > W - 24 || (i - today) % every ? null : <text x={x(t)} y="14" textAnchor="middle">{short(t)}</text>}</g>)}
       {rs.map((r, i) => {
         const y = 32 + i * h + (tight ? 18 : 0), bh = 26, start = r.started ?? from, end = Math.max(r.due ?? now, start + DAY / 4), full = r.delivered >= r.total, cw = Math.max(8, x(end) - x(start)) / r.total
         const tail = r.lateMs ? `${span(r.lateMs / 1000)} late` : full ? 'close it' : r.due == null ? 'no date' : `to ${short(r.due)}`
@@ -213,27 +217,25 @@ function Rows({ id }: { id: string }) {
 /** The widgets opened to every row: they stay so while a person walks from page to page. */
 const opened = new Set<string>()
 
-/** size: how big it stands, S to XL: what shows follows from it, the drawing is the same one; a tile is its number and its
- *  sentence alone. whole: it stands alone, open to every row it has until it is left. */
-export function WidgetView({ w, size, whole = false, to }: { w: Widget; size: WidgetFamily | 'tile'; whole?: boolean; /** Where its name leads, when not its own domain's page. */ to?: string | undefined }) {
-  const tile = size === 'tile', { box, room } = useRoom(!tile)
+/** home: whether its place already says whose it is. to: where its name leads, when not to its own domain's page. */
+export function WidgetView({ w, says, home: told = false, to }: { w: Widget; says: Says; home?: boolean; to?: string | undefined }) {
+  const glance = says === 'glance', whole = says === 'whole', { box, room } = useRoom(!glance)
   const key = `${w.id}/${w.domain}`, [kept, setKept] = useState(opened.has(key)), [shut, setShut] = useState(false), [was, setWas] = useState(whole)
   if (was !== whole) { setWas(whole); setShut(false) }
   const open = whole ? !shut : kept
   const toggle = () => { if (whole) return setShut(open); if (open) opened.delete(key); else opened.add(key); setKept(!open) }
   const as = w.draw.as, D = DRAWINGS[as] as (p: { w: Widget; d: Draw; room: number }) => ReactNode, M = MORE[as] as ((p: { w: Widget; d: Draw }) => ReactNode) | undefined
   return (
-    <article className="wd" data-widget={w.id} data-shape={as} data-size={size} {...(w.tone ? { 'data-tone': w.tone } : {})} {...(w.value === '–' ? { 'data-none': '' } : {})}>
+    <article className="wd" data-widget={w.id} data-shape={as} data-says={says} {...(w.tone ? { 'data-tone': w.tone } : {})} {...(w.value === '–' ? { 'data-none': '' } : {})}>
       <header>
         <h3><a href={to ?? scopeAddress({ kind: w.kind, dom: w.domain, only: [w.id] })}>{w.name}</a></h3>
-        {w.domain && !tile ? <a className="wd-dom" href={home(w, w.domain)}>{nameOf(w.domain)} ›</a> : null}
+        {w.domain && !told && !glance ? <a className="wd-dom" href={home(w, w.domain)}>{nameOf(w.domain)} ›</a> : null}
         <p className="wd-num"><strong>{w.value}</strong>{w.unit ? <small>{w.unit}</small> : null}</p>
       </header>
       <p className="wd-say" title={w.say}>{w.say.charAt(0).toUpperCase() + w.say.slice(1)}</p>
-      {tile ? null : <div className="wd-draw" ref={box}><D w={w} d={w.draw} room={room} /></div>}
-      {!tile && hasMore(w) ? <button type="button" className="wd-open" aria-expanded={open} onClick={toggle}>{open ? 'Show less' : 'Show all'}</button> : null}
-      {w.trust ? <TrustMark trust={w.trust} name={w.name} /> : null}
-      {!tile && open ? <div className="wd-detail">{M ? <M w={w} d={w.draw} /> : blocksOf(w.id).map((b, i) => <div key={b}>{i ? <h4>{UI_BLOCKS.find(x => x.id === b)?.name}</h4> : null}<Rows id={b} /></div>)}</div> : null}
+      {glance ? null : <div className="wd-draw" ref={box}><D w={w} d={w.draw} room={room} /></div>}
+      {!glance && hasMore(w) ? <button type="button" className="wd-open" aria-expanded={open} onClick={toggle}>{open ? 'Show less' : 'Show all'}</button> : null}
+      {!glance && open ? <div className="wd-detail">{M ? <M w={w} d={w.draw} /> : blocksOf(w.id).map((b, i) => <div key={b}>{i ? <h4>{UI_BLOCKS.find(x => x.id === b)?.name}</h4> : null}<Rows id={b} /></div>)}</div> : null}
     </article>
   )
 }
