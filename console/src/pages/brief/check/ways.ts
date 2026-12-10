@@ -1,3 +1,4 @@
+import { UI_BLOCKS } from '../blockRegistry'
 import { type Pair, type Way, num, word } from './way'
 
 /*
@@ -62,7 +63,9 @@ const REFS = '/api/v1/catalog/status?parts=domains,references,references_to_base
 const CAPS = '/api/v1/catalog/capabilities', WORKFORCE = '/api/v1/catalog/workforce', SEATS = '/api/v1/catalog/seats'
 const OBSERVE = '/api/v1/bus/observe?hours=168', IDLE = `${A}team-idle?all=1`, THREADS = '/api/v1/agent/threads'
 const COMPUTE = '/api/v1/telemetry/overview?group=compute', HOSTS = '/api/v1/agent/hosts/hooks', TOOLS = '/api/v1/mcp/tools'
-const tasksOf = (seat: string) => `${A}tasks?for=roster%3A${seat}&state=all`
+/** The line that keeps a block, from the registry. */
+const keeper = (block: string) => UI_BLOCKS.find(b => b.id === block)?.line ?? ''
+const tasksOf = (block: string) => `${A}tasks?for=roster%3A${keeper(block)}&state=all`
 const promql = (q: string) => `/api/v1/telemetry/promql?q=${encodeURIComponent(q)}`
 const unreleased = (repo: string) => `/api/v1/delivery/unreleased?repo=${repo}`
 const REPOS = ['bifrost-platform', 'bifrost-platform-plugin-market-data', 'bifrost-research', 'bifrost-trade-api', 'bifrost-trade-core', 'bifrost-trade-frontend', 'bifrost-trade-infra', 'bifrost-trade-worker', 'bifrost-ui']
@@ -111,7 +114,7 @@ export const WAYS: Readonly<Record<string, Way>> = {
         || [m.awake?.last_beat, m.awake?.last_read, m.sessions?.[0]?.last_beat].some(x => x && now - Date.parse(x) <= DAY))).map(m => bare(m.thread))).size
     }]),
   'needs-owner': way(['/api/v1/approvals?status=pending', '/api/v1/questions?status=open'], ['cards and questions', first('cards?'), ([a, q]) => a.approvals.length + q.questions.length]),
-  'station-desk': way([tasksOf('11-station'), `${A}letters/asks?to=roster%3A11-station`],
+  'station-desk': way([tasksOf('station-desk'), `${A}letters/asks?to=roster%3A${keeper('station-desk')}`],
     ['tasks open', /(\d+) tasks?/, ([t]) => tally(t, 'queued', 'claimed', 'read')],
     ['asks unanswered', /(\d+) asks?/, ([, a]) => a.asks.asked - a.asks.answered]),
   'station-doorbell': way([IDLE, SEATS], ['seated sessions silent with mail', first('silent with mail'), ([i, s]) => {
@@ -119,7 +122,7 @@ export const WAYS: Readonly<Record<string, Way>> = {
     return count(i.unheard, (u: Body) => !u.busy && seated.has(bare(u.thread)))
   }]),
   'map-scan': share([MAP], 'places read', ([m]) => { const all = Object.keys(m.round.repos), bad: string[] = m.round.failed ?? []; return [count(all, x => !bad.includes(x)), uniq([...all, ...bad]).size] }),
-  'audit-desk': way([tasksOf('12-audit')], ['tasks open', first('open'), ([t]) => tally(t, 'queued', 'claimed', 'read')]),
+  'audit-desk': way([tasksOf('audit-desk')], ['tasks open', first('open'), ([t]) => tally(t, 'queued', 'claimed', 'read')]),
   // The time alone. One said in the last ten minutes may be newer than the page's read, and says nothing.
   'owner-said': way([`${A}owner-said?limit=50&latest=true`], ['when', l => word(l, /^(\d+:\d+)/), ([s], now) => {
     const at = s.messages.map((m: Body) => m.said_at).sort((x: string, y: string) => Date.parse(x) - Date.parse(y)).at(-1)
@@ -204,7 +207,7 @@ export const WAYS: Readonly<Record<string, Way>> = {
   }),
   'sdk-read-times': share([promql('histogram_quantile(0.9, sum by (le, handler, read) (rate(engine_read_seconds_bucket{namespace="bifrost-platform-prod"}[1d])))')], 'reads in time', ([p]) => [count(p.points, (x: Body) => !(Number(x.value) >= 2.5)), p.points.length]),
   // Sent to another, handed back or past its date; the rest are with the lines.
-  'sdk-orders': share([tasksOf('sdk-widget-shell')], 'orders that wait', ([t]) => {
+  'sdk-orders': share([tasksOf('sdk-orders')], 'orders that wait', ([t]) => {
     const open = t.tasks.filter((x: Body) => bare(x.from) === bare(t.for) && bare(x.to) !== bare(t.for) && ['queued', 'claimed', 'delivered'].includes(x.state))
     return [count(open, (x: Body) => x.state === 'delivered' || x.overdue), open.length]
   }),
