@@ -474,3 +474,43 @@ func TestGitopsReachReadsAHistoryOnce(t *testing.T) {
 		}
 	}
 }
+
+// 事故 2026-12-09, 11-station/I93: what PROD runs of research and
+// market-data has no start time, and the time of each read stood in for it, so
+// the item read delivered when market-data was read after research and not
+// delivered the other way round (80 or 81 of the line's items). Without a
+// start time a commit is live at its own time and the running commit is no
+// release that passes a later commit over. Positive control: a known start
+// time still is.
+func TestPinnedReposWithoutAStartTime(t *testing.T) {
+	t0 := time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)
+	read := func(start time.Time) ([]Commit, bool) {
+		commits := []Commit{
+			{Repo: "bifrost-platform-plugin-market-data", SHA: "m1", Work: []string{"W"}, At: t0, Landed: true},
+			{Repo: "bifrost-research", SHA: "r2", Work: []string{"W"}, At: t0.Add(time.Second), Landed: true},
+			{Repo: "bifrost-research", SHA: "r1", At: t0.Add(-time.Hour), Landed: true},
+		}
+		facts := reachFake{anc: map[string]bool{"bifrost-research@r2@r1": false}}.facts(nil)
+		facts.prodRuns = func(repo string) (ProdRunning, bool) {
+			if repo == "bifrost-research" {
+				return ProdRunning{Commit: "r1", At: start, Known: true}, true
+			}
+			at := start
+			if !at.IsZero() {
+				at = at.Add(time.Minute)
+			}
+			return ProdRunning{Commit: "m1", At: at, Known: true}, true
+		}
+		applyGitopsReach(commits, facts)
+		vs := []Version{{Entry: Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W"}}, At: t0.Add(time.Minute)}}
+		_, ok := firstDelivered(vs, commits[:2], releasesOf(commits))
+		return commits, ok
+	}
+	commits, delivered := read(time.Time{})
+	if !commits[0].ProdAt.Equal(t0) || !commits[1].ProdAt.IsZero() || delivered {
+		t.Fatalf("no start time: market-data at %v, research at %v, delivered %v", commits[0].ProdAt, commits[1].ProdAt, delivered)
+	}
+	if _, delivered := read(t0.Add(time.Hour)); !delivered {
+		t.Fatal("a release after the commit that did not carry it passes it over")
+	}
+}

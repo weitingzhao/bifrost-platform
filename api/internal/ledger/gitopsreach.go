@@ -56,7 +56,8 @@ var reachPinRepos = []string{"bifrost-research", "bifrost-platform-plugin", "bif
 const reachRunningTTL = 2 * time.Minute
 
 // ProdRunning is what PROD runs of a repository as delivery answers it:
-// the commit and since when, or Known false when delivery cannot say.
+// the commit and since when (zero when delivery cannot say since when), or
+// Known false when delivery cannot say the commit.
 type ProdRunning struct {
 	Commit string
 	At     time.Time
@@ -380,8 +381,10 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 
 // applyPinRunning is rule 3: a landed commit of a pinned repository (research,
 // the plugins) reached PROD when it is, or is an ancestor of, the commit PROD
-// runs of that repository, at the time delivery says PROD began to run it
-// (else when that was read). When delivery cannot say what PROD runs, the
+// runs of that repository, at the time delivery says PROD began to run it,
+// else at the commit's own time, as rule 1: a time that moves with each read
+// made an item's delivery depend on which of two repositories was read last
+// (事故 2026-12-09, 11-station/I93 flipped between delivered and not). When delivery cannot say what PROD runs, the
 // commit is marked ReachUnknown rather than left reading "not on PROD".
 func applyPinRunning(commits []Commit, f reachFacts) (want []reachRead) {
 	if f.prodRuns == nil {
@@ -414,6 +417,9 @@ func applyPinRunning(commits []Commit, f reachFacts) (want []reachRead) {
 		}
 		if yes {
 			c.ProdAt = run.At
+			if run.At.IsZero() {
+				c.ProdAt = c.At
+			}
 		}
 	}
 	return want

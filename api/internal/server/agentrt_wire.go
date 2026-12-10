@@ -348,11 +348,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				if r.Environment != "prod" || r.Reason != "" || r.Commits[repo] == "" {
 					continue
 				}
-				at := r.Since
-				if at.IsZero() {
-					at = r.ReadAt
-				}
-				return ownerassembly.LedgerProdRunning{Commit: r.Commits[repo], At: at, Known: true}, nil
+				// Since is zero for a row read from the workload's image; the
+				// read's own time is not when PROD began to run it.
+				return ownerassembly.LedgerProdRunning{Commit: r.Commits[repo], At: r.Since, Known: true}, nil
 			}
 			return ownerassembly.LedgerProdRunning{}, nil
 		})
