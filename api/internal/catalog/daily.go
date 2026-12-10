@@ -26,12 +26,14 @@ var ReadRoutes = []string{"/api/v1/catalog/status", "/api/v1/catalog/domain", "/
 const keptDaily = "daily"
 const keptSeen = "seen"
 
-// SeenMax is how many sightings of new main commits are kept.
-const SeenMax = 200
+// SeenMax is how many sightings of new main commits are kept: more than one
+// day's, which reach 200.
+const SeenMax = 1000
 
 // Sighting is one new main commit of a repository and the round that first
-// read it: LagSeconds is from the commit's time (the landing writes it) to
-// that round.
+// read it. LagSeconds is how long it waited for the map: from the commit's
+// time, or from the repository's last good read when that is later, since a
+// commit made before that read and not in it had not landed yet.
 type Sighting struct {
 	Repo       string    `json:"repo"`
 	Commit     string    `json:"commit"`
@@ -56,6 +58,9 @@ type DailyPoint struct {
 	Seen          int   `json:"seen"`
 	MaxLagSeconds int64 `json:"max_lag_seconds"`
 	RoundSeconds  int64 `json:"round_seconds"`
+	// LagRule is the rule the wait was counted by: 2 (12-10) left out the
+	// time a commit waited to land, which the days before count.
+	LagRule int `json:"lag_rule,omitempty"`
 	// Walls are the day's wall counts with the rule they were counted by
 	// (#804); nil when the walls were not measured.
 	Walls *DailyWalls `json:"walls,omitempty"`
@@ -153,8 +158,9 @@ type DailyWalls struct {
 }
 
 // noteSighting keeps a new main commit of repo when the commit's time can be
-// read (Scanner.CommitTime). Called with the scanner's lock held.
-func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string, now time.Time) {
+// read (Scanner.CommitTime). lastRead is the last read without it, zero when
+// that read failed. Called with the scanner's lock held.
+func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string, lastRead, now time.Time) {
 	if s.CommitTime == nil || before == "" || commit == "" || before == commit {
 		return
 	}
@@ -168,7 +174,11 @@ func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string,
 	if raw, err := s.kept().Read(keptSeen); err == nil && raw != nil {
 		_ = json.Unmarshal(raw, &list)
 	}
-	lag := int64(now.Sub(at) / time.Second)
+	from := at
+	if lastRead.After(from) {
+		from = lastRead
+	}
+	lag := int64(now.Sub(from) / time.Second)
 	if lag < 0 {
 		lag = 0
 	}
@@ -190,7 +200,7 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 		_ = json.Unmarshal(raw, &days)
 	}
 	date := now.UTC().Format("2006-01-02")
-	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second), Checks: dailyChecks(checks), Score: score}
+	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second), LagRule: 2, Checks: dailyChecks(checks), Score: score}
 	if score != nil {
 		score.Date = date
 	}

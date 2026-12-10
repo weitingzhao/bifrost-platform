@@ -34,7 +34,7 @@ func TestWhatTheRegisterLeavesOutIsCounted(t *testing.T) {
 		t.Errorf("not kept yet: %+v", r)
 	}
 	s.keepHeldRoutes(tree)
-	if r := heldRoutesRow(s.heldRoutes(), 5); *r.Value != 2 || *r.Of != 7 || !strings.HasPrefix(r.Why, "GET /api/v1/a/{id}; ") {
+	if r := heldRoutesRow(s.heldRoutes(), 5); *r.Value != 2 || *r.Of != 7 || !strings.HasPrefix(r.Why, "GET /api/v1/a/{id}; ") || r.ByDomain["a"] != 2 {
 		t.Errorf("%+v", r)
 	}
 }

@@ -258,7 +258,11 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 		var table *Table
 		p, table = poolAndTable(repo, t, s.tenantWhole(repo))
 		if before != nil {
-			s.noteSighting(ctx, repo, before.Commit, t.Commit, now)
+			var lastRead time.Time
+			if before.Measured {
+				lastRead = before.ScannedAt
+			}
+			s.noteSighting(ctx, repo, before.Commit, t.Commit, lastRead, now)
 		}
 		if !p.Measured && before != nil {
 			p.Entries = before.Entries

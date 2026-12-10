@@ -504,8 +504,9 @@ type capInputs struct {
 	Tools *capToolsDoc
 	// Calls by route path; CallsWhy is why they are missing when nil.
 	Calls map[string]RouteCount
-	// HeldRoutes are the routes served with no contract row; nil: not read.
-	HeldRoutes []string
+	// HeldRoutes are the routes served with no contract row, each with the
+	// domain that serves it; nil: not read.
+	HeldRoutes map[string]string
 	CallsWhy   string
 	// CallsAt, CallsStale: Capabilities'; CallsUnknown are the routes an
 	// earlier read that stands in never asked about.

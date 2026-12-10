@@ -35,6 +35,8 @@ type CapStandard struct {
 	BestAt   *time.Time `json:"best_at"`
 	Measured bool       `json:"measured"`
 	Why      string     `json:"why"`
+	// ByDomain is the count by the domain to fix it, where the row knows it.
+	ByDomain map[string]int `json:"by_domain,omitempty"`
 	// Steps is the value's last changes, oldest first (steps.go).
 	Steps []Step[int] `json:"steps"`
 }

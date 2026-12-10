@@ -24,10 +24,10 @@ func TestDailyPointsKeepReadsWaitsAndTheOldestEntry(t *testing.T) {
 		}
 		return day.Add(-7 * time.Minute), nil
 	}}
-	s.noteSighting(context.Background(), "p", "a", "a", day)
-	s.noteSighting(context.Background(), "p", "", "b", day)
-	s.noteSighting(context.Background(), "p", "a", "bad", day)
-	s.noteSighting(context.Background(), "p", "a", "b", day)
+	s.noteSighting(context.Background(), "p", "a", "a", time.Time{}, day)
+	s.noteSighting(context.Background(), "p", "", "b", time.Time{}, day)
+	s.noteSighting(context.Background(), "p", "a", "bad", time.Time{}, day)
+	s.noteSighting(context.Background(), "p", "a", "b", time.Time{}, day)
 	repos, _ := json.Marshal([]string{"p", "q"})
 	_ = s.kept().Write(keptRepos, repos)
 	three, five := 3, 5
@@ -83,5 +83,22 @@ func (s *Scanner) keep(t *testing.T, repo string, oldest *int) {
 	raw, _ := json.Marshal(Pool{Version: Version, Repo: repo, Measured: true, OldestDays: oldest})
 	if err := s.kept().Write(keptName(repo), raw); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A wait counts from the last read that lacked the commit (a commit
+// pushed days after it was made read as 86 hours, 11-30); a failed read does
+// not shorten it.
+func TestAWaitLeavesOutTheTimeBeforeLanding(t *testing.T) {
+	now := time.Date(2026, 11, 30, 13, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		read time.Time
+		want int64
+	}{{now.Add(-10 * time.Minute), 600}, {now.Add(-100 * time.Hour), 86 * 3600}, {time.Time{}, 86 * 3600}} {
+		s := &Scanner{Kept: memKept{}, CommitTime: func(context.Context, string, string) (time.Time, error) { return now.Add(-86 * time.Hour), nil }}
+		s.noteSighting(context.Background(), "p", "a", "b", c.read, now)
+		if p := s.keepDaily(context.Background(), StatusInputs{}, now, nil, nil, nil, nil, nil); p[0].MaxLagSeconds != c.want {
+			t.Errorf("read %v: %d, want %d", c.read, p[0].MaxLagSeconds, c.want)
+		}
 	}
 }
