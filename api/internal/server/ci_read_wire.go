@@ -14,7 +14,7 @@ import (
 
 // The CI read routes live in the verification packages (cidomains for
 // /ci/domains and /ci/changes, ciscore for /ci/scorecard, evidence for
-// /evidence/commit and /units/plan, fullci for /units/full-ci/check); this
+// /evidence/commit and /units/plan); this
 // file hands them what they stand on: the names a request may carry, Gitea's
 // reads, the cluster, the ledger.
 
@@ -42,19 +42,6 @@ func (s *Server) handleUnitPlan(w http.ResponseWriter, r *http.Request) {
 				return verificationassembly.EvidencePlanSources{}, false
 			}
 			return verificationassembly.EvidencePlanSources{DB: s.agentRuntime.api.DB, Trees: s.unitTreesOf()}, true
-		},
-	}.ServeHTTP(w, r)
-}
-
-func (s *Server) handleUnitFullCICheck(w http.ResponseWriter, r *http.Request) {
-	verificationassembly.FullCICheckRoute{
-		RepoOK: giteaName.MatchString, RunOK: giteaName.MatchString, CommitOK: commitID.MatchString,
-		Sources: func() (verificationassembly.FullCISources, bool) {
-			if s.cluster == nil || s.delivery == nil {
-				return verificationassembly.FullCISources{}, false
-			}
-			s.unitTreesOf()
-			return verificationassembly.FullCICheckSources(s.landingCI(), verificationassembly.FullCIFirstParentsFrom(s.unitTrees.Get)), true
 		},
 	}.ServeHTTP(w, r)
 }

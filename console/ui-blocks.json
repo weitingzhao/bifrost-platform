@@ -105,7 +105,6 @@
     {"route": "/api/v1/topology", "line": "0-foundation-decouple", "page_only": true, "why": "for finding a fault, and the Console draws the topology (m_01M9E0W0NA)"},
     {"route": "/api/v1/trade-agent/catalog", "line": "0-foundation-decouple", "why": "a list for programs (m_01M9E0W0NA)"},
     {"route": "/api/v1/units/config", "line": "3-4-verify-release-ci", "why": "the CI declaration as the platform read it, fetched by repository (m_01M9FEE4HM)"},
-    {"route": "/api/v1/units/full-ci/check", "line": "3-4-verify-release-ci", "why": "fetched by a green and a red commit when a full run goes red (m_01M9FEE4HM)"},
     {"route": "/api/v1/units/plan", "line": "3-4-verify-release-ci", "why": "fetched by commit (get_unit_plan) (m_01M9FEE4HM)"},
     {"route": "/api/v1/units/runs", "line": "3-4-verify-release-ci", "why": "fetched by commit (get_unit_runs) (m_01M9FEE4HM)"},
     {"route": "/api/v1/units/scope", "line": "3-4-verify-release-ci", "why": "fetched by commit: what a change makes CI run (m_01M9FEE4HM)"},

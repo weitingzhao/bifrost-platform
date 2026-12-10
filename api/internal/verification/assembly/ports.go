@@ -20,11 +20,6 @@ import (
 )
 
 // From fullci.
-type FullCICheckRoute = fullci.CheckRoute
-type FullCISources = fullci.CheckSources
-
-var FullCIFirstParentsFrom = fullci.FirstParentsFrom
-
 type FullCIFullCI = fullci.FullCI
 
 // From rulesapi.

@@ -8,7 +8,6 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/landingci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cirunview"
 )
@@ -39,14 +38,6 @@ func (l CILent) client() *landingci.Client {
 		namespace = l.Namespace
 	}
 	return &landingci.Client{Namespace: namespace, GateRuns: l.GateRuns, Dynamic: l.Dynamic, Logs: landingci.PodLogs(l.Kubernetes, namespace)}
-}
-
-// FullCICheckSources are the reads of GET /units/full-ci/check: firstParents
-// from Gitea, the runs' modules and failed tasks from the landing CI. Moved
-// out of server (ci_read_wire.go, handleUnitFullCICheck) on 2026-11-23.
-func FullCICheckSources(ci CILent, firstParents func(ctx context.Context, repo, green, red string, max int) ([][2]string, error)) fullci.CheckSources {
-	c := ci.client()
-	return fullci.CheckSources{FirstParents: firstParents, RunModules: c.RunModulesOf, FailedTasks: c.FullRunFailedTasks}
 }
 
 // RunsKept keeps the run view's answers a short while (cirunview.Cache) for

@@ -22,7 +22,6 @@ func (s *Server) mountVerification(r chi.Router) {
 		UnitScope:           s.handleUnitScope,
 		UnitConfig:          s.handleUnitConfig,
 		UnitFullCI:          s.handleUnitFullCI,
-		UnitFullCICheck:     s.handleUnitFullCICheck,
 		UnitRuns:            s.handleUnitRuns,
 		CIScorecard:         s.handleCIScorecard,
 		CIDomains:           s.handleCIDomains,

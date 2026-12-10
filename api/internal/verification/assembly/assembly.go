@@ -40,7 +40,6 @@ type Handlers struct {
 	UnitScope           http.HandlerFunc
 	UnitConfig          http.HandlerFunc
 	UnitFullCI          http.HandlerFunc
-	UnitFullCICheck     http.HandlerFunc
 	UnitRuns            http.HandlerFunc
 	CIScorecard         http.HandlerFunc
 	CIDomains           http.HandlerFunc
@@ -73,7 +72,6 @@ func Mount(r chi.Router, g Gates, h Handlers) {
 	r.With(g.Viewer).Get("/units/full-ci", h.UnitFullCI)
 	// What the reconciliation of a red full run would name, for two
 	// commits given; it writes nothing. Read-only; viewer and above.
-	r.With(g.Viewer).Get("/units/full-ci/check", h.UnitFullCICheck)
 	// The newest CI runs of one project, for the run view. Read-only;
 	// viewer and above.
 	r.With(g.Viewer).Get("/units/runs", h.UnitRuns)
