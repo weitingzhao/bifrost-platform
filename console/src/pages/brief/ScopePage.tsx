@@ -2,6 +2,8 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import { LayoutGrid } from 'lucide-react'
 import { UndoToast } from '@bifrost/ui'
 import { serverFetch } from '@/api/serverContact'
+import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
+import { askToSignIn } from '@/lib/shell/signIn'
 import { widgetsOf as orderedIds } from './arrangement'
 import { CLASSES, CLASS_BY_ID, CLASS_IDS, type BandKind } from './blockRegistry'
 import { BriefHead } from './BriefHead'
@@ -51,7 +53,7 @@ function Texture({ kind }: { kind: BandKind }) {
 }
 
 /** The frame, and in the middle of it what stands there. */
-export function ScopeFrame({ scope, all, view: v, user, text, children }: { scope: Scope; all: Widgets; view: PageView; user: UserPages; text: boolean; children: ReactNode }) {
+export function ScopeFrame({ scope, all, view: v, user, text, signIn = false, children }: { scope: Scope; all: Widgets; view: PageView; user: UserPages; text: boolean; /** Nobody is signed in, and what the page says is of the few reads open to anyone. */ signIn?: boolean; children: ReactNode }) {
   const { kind, dom, every, only } = scope
   const at = every ? 0 : CLASSES.findIndex(c => c.id === kind) + 1
   const href = (s: Scope) => (text ? textAddress(s) : scopeAddress(s))
@@ -72,10 +74,12 @@ export function ScopeFrame({ scope, all, view: v, user, text, children }: { scop
       </nav>
       {text ? children : (
       <div className="lf-card" data-first={at === 0 ? '' : undefined} data-last={at === CLASSES.length ? '' : undefined}>
-        <div className="lf-verdict" data-testid="lf-verdict" {...(v.tone ? { 'data-tone': v.tone } : {})} {...(v.big ? {} : { 'data-none': '' })}>
+        <div className="lf-verdict" data-testid="lf-verdict" {...(v.tone ? { 'data-tone': v.tone } : {})} {...(v.big && !signIn ? {} : { 'data-none': '' })}>
           {every ? null : <Texture kind={kind} />}
-          {v.big ? <div className="lf-big" {...(v.partial ? { 'data-partial': '', title: 'Still being read' } : {})}>{v.big}{v.unit ? <sup>{v.unit}</sup> : null}{v.wide ? <small>{v.wide}</small> : null}</div> : null}
-          <div className="lf-say"><em>{v.what}</em><p title={v.say}>{v.say}</p></div>
+          {v.big && !signIn ? <div className="lf-big" {...(v.partial ? { 'data-partial': '', title: 'Still being read' } : {})}>{v.big}{v.unit ? <sup>{v.unit}</sup> : null}{v.wide ? <small>{v.wide}</small> : null}</div> : null}
+          {signIn
+            ? <div className="lf-say"><em>Signed out</em><p>Sign in to read this page.</p><button type="button" className="lf-signin" onClick={askToSignIn}>Sign in</button></div>
+            : <div className="lf-say"><em>{v.what}</em><p title={v.say}>{v.say}</p></div>}
         </div>
         <div className="lf-body">
           <div className="lf-stage" data-testid="lf-stage">
@@ -123,6 +127,9 @@ function useKeys(scope: Scope, text: boolean, done: (() => void) | null) {
   }, [scope, text, done])
 }
 
+/** The map answers whoever is signed in. */
+const isSignedOut = (d: ScopeData): boolean => d.map?.ok === false && isSignedOutError(d.map.reason)
+
 /** The class pages a scope draws: its own, or each of them. */
 const pagesOf = (s: Scope): Scope[] => (s.every ? CLASS_IDS.map(kind => ({ kind, dom: s.dom })) : [s])
 
@@ -166,7 +173,7 @@ export function ScopePage({ scope }: { scope: Scope }) {
       <BriefHead title="Lobby" of={of} trust={trust ? <TrustTop trust={trust} /> : null} tools={<PageTools on={page.tools} />} read={at} oldest onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
       {readers}
       {page.undo ? <UndoToast key={page.undo.n} open message={page.undo.said} onAction={page.undo.run} onClose={page.undo.forget} /> : null}
-      <ScopeFrame scope={scope} all={all} view={view} user={user} text={text}>{stage()}</ScopeFrame>
+      <ScopeFrame scope={scope} all={all} view={view} user={user} text={text} signIn={isSignedOut(data)}>{stage()}</ScopeFrame>
     </main>
   )
 }

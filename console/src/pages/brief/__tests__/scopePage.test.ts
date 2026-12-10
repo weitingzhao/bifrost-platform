@@ -12,6 +12,7 @@ import { cardReads } from '../scopeReads'
 import { DOMAINS } from '../scopeDomains'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
+import agentsWidget from '../widgets/agents.widget'
 import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
 
 /*
@@ -112,6 +113,9 @@ describe('the two rows', () => {
   it('an old address opens the lobby at that domain', () => {
     for (const x of DOMAINS.filter(y => y.preset)) expect(scopeOf(`#brief?preset=${x.preset}`)).toMatchObject({ dom: x.id, every: true })
     expect(scopeOf('#brief?preset=ci&lead=all')).toMatchObject({ dom: 'ci', every: true })
+    // What an agent calls it (m_01M9F7A070).
+    expect(scopeOf('#brief?preset=lobby')).toEqual({ kind: 'now', dom: null, every: true })
+    expect(scopeOf('#brief?preset=lobby&lead=now')).toEqual({ kind: 'now', dom: null })
     expect(scopeOf('#brief?preset=plan&line=10-cockpit')).toBeNull()
   })
   it('the classes step round, all of them among them', () => {
@@ -215,5 +219,16 @@ describe('finding a widget', () => {
       for (const q of b.ask.filter(x => x.length > 3)) expect(findIn(WIDGET_BLOCKS, q, CLASS_IDS).map(x => x.id), q).toContain(b.id)
     }
     expect(findIn(WIDGET_BLOCKS, 'zzqq', CLASS_IDS)).toEqual([])
+  })
+})
+
+// m_01M9F7A070 (2026-12-09): signed out, Now said Reading the system for ever: its sessions' names come from the map,
+// and a map that would not answer read as one that had not answered yet.
+describe('a read that failed', () => {
+  const agents = UI_BLOCKS.filter((b): b is RegisteredBlock => b.id === 'lines-now'), modules = new Map([['lines-now', agentsWidget as WidgetModule]])
+  const now = (map?: ScopeData['map']) => widgetsOf({ ...data([card('lines-now', 1, 1)]), map }, agents, modules).now
+  it('is not read, where one on its way is being read', () => {
+    expect(now()).toMatchObject({ reading: [{ id: 'lines-now' }], dark: [] })
+    expect(now({ ok: false, reason: 'catalog workforce (engine): sign in to read (HTTP 401)' })).toMatchObject({ reading: [], dark: [{ id: 'lines-now' }] })
   })
 })

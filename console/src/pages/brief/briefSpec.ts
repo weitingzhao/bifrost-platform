@@ -176,6 +176,8 @@ export function isBriefHash(hash: string): boolean {
 export function parseBriefHash(hash: string): BriefSpec {
   const h = hash.replace(/^#/, '')
   const q = new URLSearchParams(h.includes('?') ? h.slice(h.indexOf('?') + 1) : '')
+  // The lobby has no id: preset=lobby is what somebody calls it, and opens it.
+  if (q.get('preset') === 'lobby') q.delete('preset')
   let ignored = 0
   // A section (ci-worse, plan-goal) is opened by its page's blocks and part= (its registered url): b=<section> or
   // b=<section>@XL reads as that address, the way it is written back (widget contract 7). A section that is a block

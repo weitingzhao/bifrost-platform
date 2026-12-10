@@ -69,7 +69,7 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number): Pr
     for (const [i, t] of itemTitles(d)) titles.set(i, t)
   }))
   const m = dataOf(map)
-  const data: ScopeData = { now, readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
+  const data: ScopeData = { now, readAt: new Map(reads.flatMap(r => readTimes(r, p => times.get(p) ?? null))), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
   const blocks = WIDGET_BLOCKS.filter(b => wanted.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
   return { all: widgetsOf(data, blocks), data, at }
 }

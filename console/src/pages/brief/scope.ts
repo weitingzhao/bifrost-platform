@@ -27,7 +27,7 @@ export function scopeOf(hash: string): Scope | null {
   if (!/^#brief(\?|$)/.test(hash)) return null
   const q = new URLSearchParams(hash.split('?')[1] ?? '')
   if ([...q.keys()].some(k => !KEYS.has(k)) || (q.get('proposal') && !q.get('lead'))) return null
-  const preset = q.get('preset')
+  const preset = q.get('preset') === 'lobby' ? null : q.get('preset')
   const dom = preset ? DOMAINS.find(d => d.preset === preset)?.id : DOMAINS.find(d => d.id === q.get('at'))?.id ?? null
   if (dom === undefined || (!preset && !parseBriefHash(hash).lobby)) return null
   const only = [...new Set((q.get('w') ?? '').split(',').filter(Boolean))], lead = q.get('lead') === 'all' ? undefined : CLASS_IDS.find(k => k === q.get('lead')) ?? UI_BLOCKS.find(b => b.id === only[0])?.class

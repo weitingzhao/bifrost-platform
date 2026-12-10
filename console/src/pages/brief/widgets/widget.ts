@@ -35,6 +35,8 @@ export type ScopeData = {
   /** The blocks a person put on this page that no page counts. */
   spare?: readonly string[]
   people: ReadonlyMap<string, Person>
+  /** The read the people come from: without it nobody can be listed. */
+  map?: Read<unknown>
   lines?: Read<LedgerLines>
   rounds: ReadonlyMap<string, RoundDates>
   titles: ReadonlyMap<string, string>

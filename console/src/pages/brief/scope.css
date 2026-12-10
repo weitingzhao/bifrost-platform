@@ -18,6 +18,7 @@
 .lf-verdict[data-tone=bad] .lf-big { color: var(--lf-bad); } .lf-verdict[data-tone=warn] .lf-big { color: var(--lf-warn); } .lf-verdict[data-tone=ok] .lf-big { color: var(--lf-ok); }
 .lf-say { position: relative; z-index: 1; min-width: 0; } .lf-say em { display: block; font-style: normal; font-size: 15px; color: var(--lf-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lf-say p { max-width: 34em; margin-top: 2px; font-size: 22px; line-height: 1.3; font-weight: 560; letter-spacing: -.01em; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lf-signin { margin-top: 10px; padding: 5px 14px; border: 1px solid var(--lf-line, currentColor); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; } .lf-signin:hover { border-color: currentColor; }
 .lf-tex { position: absolute; right: 0; top: 0; width: 38%; height: 100%; fill: none; stroke: color-mix(in srgb, var(--foreground) 20%, transparent); stroke-width: 2.5; stroke-linejoin: round; opacity: .55; -webkit-mask: linear-gradient(90deg, transparent, #000 85%); mask: linear-gradient(90deg, transparent, #000 85%); }
 .lf-tex circle:not(.lf-ring) { stroke: none; fill: color-mix(in srgb, var(--foreground) 34%, transparent); } .lf-tex .lf-live { fill: var(--foreground) !important; animation: lf-pulse 1.7s infinite; }
 @keyframes lf-pulse { 50% { opacity: .3; } }

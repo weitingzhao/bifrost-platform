@@ -1,10 +1,12 @@
-import { type Heard, ago, bare, splitWidget } from './widget'
+import { type Heard, ago, bare, splitWidget, unread } from './widget'
 
 /** The sessions of each domain: when each was last heard, which are in a turn, which do not answer. */
 export default splitWidget<Heard>({
   block: 'lines-now',
   rows: (d, card) => {
-    if (!card || !d.people.size) return undefined
+    if (!card) return undefined
+    const no = d.people.size ? null : unread(d.map)
+    if (no !== null) return no
     const runs = card.face?.kind === 'stations' ? card.face.runs : []
     const down = new Map(runs.filter(r => r.state === 'stopped').map(r => [bare(r.id), r.seconds ?? 0] as const)), live = new Set(runs.filter(r => r.state === 'moving').map(r => bare(r.id)))
     return [...d.people.values()].flatMap(p => {
