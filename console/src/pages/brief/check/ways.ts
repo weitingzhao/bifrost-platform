@@ -63,6 +63,7 @@ const REFS = '/api/v1/catalog/status?parts=domains,references,references_to_base
 const CAPS = '/api/v1/catalog/capabilities', WORKFORCE = '/api/v1/catalog/workforce', SEATS = '/api/v1/catalog/seats'
 const OBSERVE = '/api/v1/bus/observe?hours=168', IDLE = `${A}team-idle?all=1`, THREADS = '/api/v1/agent/threads'
 const COMPUTE = '/api/v1/telemetry/overview?group=compute', HOSTS = '/api/v1/agent/hosts/hooks', TOOLS = '/api/v1/mcp/tools'
+const keptDays = (m: Body): Body[] => (m.progress as Body[]).filter(d => d.kept_up?.seen).slice(1)
 /** The line that keeps a block, from the registry. */
 const keeper = (block: string) => UI_BLOCKS.find(b => b.id === block)?.line ?? ''
 const tasksOf = (block: string) => `${A}tasks?for=roster%3A${keeper(block)}&state=all`
@@ -219,6 +220,9 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'map-domains': share([REFS], 'domains in no trouble', ([r]) => [count(r.domains, (d: Body) => d.overall === 'good'), r.domains.length]),
   'map-checks': share([MAP], 'classes that match', ([m]) => [count(m.checks, (c: Body) => c.measured && !c.not_registered.length && !c.not_live.length && !c.problems?.length), m.checks.length]),
   'map-inventory': share([MAP], 'on the map', ([m]) => { const own = m.inventory.filter((x: Body) => x.measured); return [sum(own, (x: Body) => x.on_map), sum(own, (x: Body) => x.total)] }),
+  // The oldest day kept is left out: the map may have begun to count within it. Two scan rounds of ten minutes are in time.
+  'map-kept-up': share([MAP], 'days in time', ([m]) => { const days = keptDays(m); return [count(days, d => d.kept_up.seconds <= 1200), days.length] },
+    ['the newest day, minutes', /took (\d+) min/, ([m]) => Math.round(keptDays(m).at(-1).kept_up.seconds / 60)]),
   'map-unclaimed': way([MAP, CAPS],
     ['MCP tools in none', /(\d+) MCP tools? and/, ([m]) => uniq(m.agent_services.unassigned.mcp_tool_names).size],
     ['routes in none', /and (\d+) routes?/, ([, c]) => c.standard.find((s: Body) => s.id === 'S20').value]),
