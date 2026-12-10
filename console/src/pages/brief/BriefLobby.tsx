@@ -27,7 +27,7 @@ import './brief.css'
 /** The line the lobby was opened from (#brief?line=…) and its face (as=text: what get_brief gives), kept as the hash
  *  changes. */
 function useLobbyAddress(): { line: string | null; text: boolean; kind: LobbyKind | 'all' } {
-  const read = () => { const q = new URLSearchParams(location.hash.split('?')[1] ?? ''); return { line: q.get('line'), text: q.get('as') === 'text', kind: (q.get('kind') === 'all' ? 'all' : LOBBY_KINDS.find(k => k === q.get('kind')) ?? 'now') as LobbyKind | 'all' } }
+  const read = () => { const q = new URLSearchParams(location.hash.split('?')[1] ?? ''); return { line: q.get('line'), text: q.get('as') === 'text', kind: (q.get('lead') === 'all' ? 'all' : LOBBY_KINDS.find(k => k === q.get('lead')) ?? 'now') as LobbyKind | 'all' } }
   const [at, setAt] = useState(read)
   useEffect(() => { const on = () => setAt(read()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
   return at

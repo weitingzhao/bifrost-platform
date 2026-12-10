@@ -11,7 +11,7 @@ import { type Arrangement, arrangementOf, widgetsOf } from './arrangement'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
-import { UI_BLOCKS, UI_PRESETS, type WidgetFamily } from './blockRegistry'
+import { CLASSES, CLASS_BY_ID, UI_BLOCKS, UI_PRESETS, byClass, pageLine, type WidgetFamily } from './blockRegistry'
 import { OWED_DUES, OWED_SOURCES, type OwedDue, type OwedSource } from './owedBlocks'
 import { AUDIT_STATES, type AuditOrder, type AuditState } from './auditBlocks'
 import { CI_BLOCKS } from './ciBlocks'
@@ -38,7 +38,7 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['page', 'proposal', 'b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'band', 'only', 'kind', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
+const KEYS = new Set(['page', 'proposal', 'b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'lead', 'only', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
 export const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = isOwnCard
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
@@ -132,9 +132,11 @@ export type BriefSpec = {
   planFull: boolean
   /** One group of the items (group=idle): the items card lists only it, the full form only its section. */
   group: CardState | null
-  /** One band of a preset that draws bands (band=now), or one of its blocks (band=ci-issues); null: all. */
+  /** What leads the page (lead=now): a class, or one of its blocks (lead=ci-issues); null: the page's own choice. */
   band?: string | null
-  /** With band: the other kinds fold to their names (only=1). */
+  /** The cards that are on the page only to answer for a class it has no block of: the address does not write them. */
+  stands?: CardId[]
+  /** With lead: the other kinds fold to their names (only=1). */
   only?: boolean
   /** One item's row in the items' full form (row=I25): the card's chip lands on it (design review 12-06 B3). */
   row: string | null
@@ -281,7 +283,14 @@ export function parseBriefHash(hash: string): BriefSpec {
   const repo = named('repo')
   // A preset about one line's work (about_line) that lists plan cards reads that line's plan unless the address names one.
   const about = preset ? UI_PRESETS.find(x => x.id === preset) : undefined
-  const line = named('line') ?? (about?.about_line && about.blocks.some(isPlanCard) ? about.about_line : null)
+  // The lead may be a class the page has no block of: the class's own stand-ins answer for the page's line.
+  const bd = q.get('lead')
+  const aClass = CLASSES.find(c => c.id === bd)
+  const stands: CardId[] = about && aClass && !byClass(cards, about).some(g => g.kind === aClass.id) ? aClass.stand_in.filter(isCardBlock) : []
+  cards.push(...stands)
+  const band = bd && (aClass || (about && cards.includes(bd as CardId)) || (pr == null && raw == null && bd === 'all')) ? bd : null
+  if (bd && !band) ignored++
+  const line = named('line') ?? (about?.about_line && about.blocks.some(isPlanCard) ? about.about_line : null) ?? (about && stands.length ? pageLine(about) : null)
   const scope = named('scope')
   const fromRaw = named('from')
   const from = fromRaw && UI_PRESETS.some(p => p.id === fromRaw) ? fromRaw : null
@@ -300,9 +309,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((CARD_STATES as readonly string[]).includes(gr)) group = gr as CardState
     else ignored++
   }
-  const bd = q.get('band')
-  const band = bd && (bd === 'now' || bd === 'health' || bd === 'build' || bd === 'debt' || about?.blocks.includes(bd)) ? bd : null
-  if (bd && !band) ignored++
+
   const only = q.get('only') === '1'
   const rw = q.get('row')
   let row: string | null = null
@@ -357,7 +364,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   }
   const rules = q.get('rules') === '1'
   const whole = q.get('whole') === '1'
-  const lobby = [...q.keys()].every(k => k === 'line' || k === 'as' || k === 'kind')
+  const lobby = [...q.keys()].every(k => k === 'line' || k === 'as' || k === 'lead')
   let words = false
   const w = q.get('words')
   if (w === '1') words = true
@@ -397,16 +404,17 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
     else ignored++
   }
-  return { ...(noSuch ? { noSuch } : {}), ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, ...(whole ? { whole } : {}), lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(only ? { only } : {}), ...(page ? { page } : {}), ...(proposal ? { proposal } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, ...(band ? { band } : {}), row, of, due, auditState, auditOrder, ignored }
+  return { ...(noSuch ? { noSuch } : {}), ...(repo ? { repo } : {}), ...(scope ? { scope } : {}), ...(from ? { from } : {}), blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, rules, ...(whole ? { whole } : {}), ...(stands.length ? { stands } : {}), lobby, days, as, view, notes, cards: cards.length ? cards : null, ...(Object.keys(drawIn).length ? { drawIn } : {}), cardOnly, preset, ...(only ? { only } : {}), ...(page ? { page } : {}), ...(proposal ? { proposal } : {}), ...(opened.length ? { open: opened } : {}), full, planFull: namedPlan || drawn.length > 0, group, ...(band ? { band } : {}), row, of, due, auditState, auditOrder, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; whole?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; proposal?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; band?: string | null; only?: boolean; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { stands?: CardId[]; domain?: string | null; repo?: string | null; line?: string | null; scope?: string | null; from?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; rules?: boolean; whole?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; drawIn?: BriefSpec['drawIn']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; page?: string | null; proposal?: string | null; layout?: BriefSpec['layout']; open?: BriefSpec['open']; planFull?: boolean; group?: CardState | null; band?: string | null; only?: boolean; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
   // A summary the user keeps a list for (applyLayout): its list is its own, as a preset's is.
   const presetCards = new Set<string>(spec.layout ?? (spec.preset ? UI_PRESETS.find(p => p.id === spec.preset)?.blocks ?? [] : []))
+  for (const c of spec.stands ?? []) presetCards.add(c)
   if (spec.page) q.set('page', spec.page)
   if (spec.preset) q.set('preset', spec.preset)
   if (spec.proposal) q.set('proposal', spec.proposal)
@@ -440,7 +448,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)
   if (spec.group) q.set('group', spec.group)
-  if (spec.band) q.set('band', spec.band)
+  if (spec.band) q.set('lead', spec.band)
   if (spec.only) q.set('only', '1')
   if (spec.row) q.set('row', spec.row)
   if (spec.of) q.set('of', spec.of)
@@ -473,21 +481,18 @@ export function defaultLayout(spec: Pick<BriefSpec, 'preset' | 'page'>): string[
   return p ? p.blocks.filter(b => isCardBlock(b) || (p.plain === 'S' && isBlockId(b))) : []
 }
 
-/** A preset's default arrangement (BRIEF-SPEC 5k): its list, its groups standing together in the preset's order where
- *  the first grouped widget would, each holding its widgets that the list has. A preset with no group: its list alone. */
+/** A preset's default arrangement (BRIEF-SPEC 5k): its list, its blocks of each class standing together where the first
+ *  of them would. A preset whose layout is its line's own: its list alone. */
 export function presetArrangement(spec: Pick<BriefSpec, 'preset' | 'page'>): Arrangement {
   const list = defaultLayout(spec).filter(isSummaryWidget)
   const p = spec.preset && !spec.page ? UI_PRESETS.find(x => x.id === spec.preset) : undefined
   const groups: Arrangement['groups'] = {}
   const of = new Map<string, string>()
-  ;(p?.groups ?? []).forEach((g, i) => {
-    const blocks = g.blocks.filter(b => list.includes(b) && !of.has(b))
-    if (!blocks.length) return
-    const key = `group-${i + 1}`
-    groups[key] = { title: g.title, size: g.size, blocks }
-    blocks.forEach(b => of.set(b, key))
+  ;(p && !p.own_layout ? byClass(list, p) : []).forEach(g => {
+    groups[`group-${g.kind}`] = { title: CLASS_BY_ID[g.kind].name, size: 'XL', blocks: g.blocks }
+    g.blocks.forEach(b => of.set(b, `group-${g.kind}`))
   })
-  // The groups stand together, in the order the preset gives them, where its first grouped widget would.
+  // The classes stand together, in their order, where the first widget of one would.
   const order: string[] = []
   for (const id of list) {
     if (!of.has(id)) order.push(id)

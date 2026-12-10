@@ -19,11 +19,11 @@ import './cast.css'
  */
 
 export const LOBBY_KINDS: readonly LobbyKind[] = ['now', 'health', 'build', 'debt', 'history']
-export const lobbyKindHref = (k: LobbyKind | 'all') => `#brief${k === 'now' ? '' : `?kind=${k}`}`
+export const lobbyKindHref = (k: LobbyKind | 'all') => `#brief${k === 'now' ? '' : `?lead=${k}`}`
 
 /** Where each domain's Now is read and where it opens. */
 const NOW_DOMAINS = [
-  { id: 'ci', name: 'CI/CD', read: '#brief?b=ci-now@s,ci-stuck@s&line=3-4-verify-release-ci', open: '#brief?preset=ci&band=now' },
+  { id: 'ci', name: 'CI/CD', read: '#brief?b=ci-now@s,ci-stuck@s&line=3-4-verify-release-ci', open: '#brief?preset=ci&lead=now' },
   { id: 'lines', name: 'Lines', read: '#brief?b=lines-now@s', open: '#brief?b=lines-now' },
   { id: 'you', name: 'Waiting on you', read: '#brief?b=needs-owner@s', open: '#brief?b=needs-owner' },
 ] as const

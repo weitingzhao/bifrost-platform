@@ -8,12 +8,11 @@ describe('the user\'s own summaries', () => {
   const sdk = parseBriefHash('#brief?preset=sdk')
 
   it('keeps the preset\'s list where the user kept none, and draws the kept list in its order where they did', () => {
-    // Kept none: the preset's list as it was, standing in the preset's own groups (BRIEF-SPEC 5k).
+    // Kept none: the preset's list as it was, each class's blocks standing together (m_01M9EMFWD8).
     const plain = applyLayout(sdk, {})
     expect(plain.cards).toBe(sdk.cards)
     expect(plain.blocks).toBe(sdk.blocks)
-    expect(Object.values(plain.arrangement?.groups ?? {}).map(g => g.title)).toEqual([
-      "By layer: the SDK card's five rows, adding up to it", 'Standard: do the widgets keep it, and read fast', 'Services for agents'])
+    expect(Object.values(plain.arrangement?.groups ?? {}).map(g => g.title)).toEqual(['Health', 'Build'])
     expect(briefHash(plain)).toBe('#brief?preset=sdk')
     const kept = applyLayout(sdk, { sdk: { blocks: ['widget-inventory', 'services-hooks'] } })
     expect(kept.cards).toEqual(['widget-inventory', 'services-hooks'])

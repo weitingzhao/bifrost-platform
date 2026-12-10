@@ -15,6 +15,8 @@ export type RegisteredBlock = {
   id: string
   product: string
   kind: 'block' | 'scene'
+  /** The kind of question it answers; every block says one. Without it the block still draws, listed as unclassed. */
+  class?: BandKind
   /** The widget families it can be drawn in, S always (bifrost-ui docs/VISUAL-LANGUAGE.md, Widgets). */
   families: WidgetFamily[]
   name: string
@@ -61,9 +63,14 @@ export type RegisteredProduct = { id: string; name: string; answers: string; ask
 
 /** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
  *  agent may put its own run together the same way with b=<block>@s,…. */
-export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** What its theme is to reach, one sentence (BRIEF-SPEC 5q): the page opens with it and with how far its blocks are. */ goal?: string; /** Its group in the lobby (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S'; /** Its default groups (BRIEF-SPEC 5i, 5k): each a place holding some of its blocks, drawn L or XL under its title; the page opens grouped, and a user's own arrangement replaces it. */ groups?: { title: string; size: 'L' | 'XL'; blocks: string[]; /** What kind of question the group answers: such a preset draws a band a kind, and only Health and Debt count toward its goal. */ kind?: BandKind; /** The time the band covers, as the page says it. */ span?: string }[] }
-/** Now: what is going on; Health: how well it runs; Build: what is being built; Debt: what should only fall. */
-export type BandKind = 'now' | 'health' | 'build' | 'debt'
+export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** What its theme is to reach, one sentence (BRIEF-SPEC 5q): the page opens with it and with how far its blocks are. */ goal?: string; /** Its group in the lobby (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S'; /** Its layout is its line's own (the Board): drawn by class only when the address names a lead. */ own_layout?: boolean }
+/** A block's class, the kind of question it answers. Now: what is going on; Health: how well it runs; Build: what is
+ *  being built; Debt: what should only fall; History: whether what was done did what was said. */
+export const CLASS_IDS = ['now', 'health', 'build', 'debt', 'history'] as const
+export type BandKind = (typeof CLASS_IDS)[number]
+/** One class: what it asks, the words a question of it is heard in (scripts/ui-blocks/ask.py, the one place that
+ *  matches them), the blocks that stand in on a page with none of its own, and what the lobby has beside the pages'. */
+export type BlockClass = { id: BandKind; name: string; asks: string; heard: string[]; stand_in: string[]; lobby?: string[] }
 
 /** What an agent is given to reach a page and answer with it, kept with the page so its use and its gaps are read in one
  *  place: the skills that send an agent here, the MCP tools that fetch it, the hooks that point at it, and the hint kinds
@@ -85,8 +92,28 @@ export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
 /** The GET routes a line looked at and will not draw, each with why (the scan leaves them out of its gaps). */
 export const ROUTES_NO_BLOCK = REGISTRY.routes_no_block as { route: string; line: string; why: string; /** A Console page draws it whole, so a person sees it and an agent does not: it still counts as out of an agent's reach. */ page_only?: boolean }[]
 export const UI_PRESETS = ((REGISTRY as { presets?: RegisteredPreset[] }).presets ?? []) as RegisteredPreset[]
-/** A block's kind, where a preset's group says one: the mark its card carries on every page. */
-export const KIND_OF: ReadonlyMap<string, BandKind> = new Map(UI_PRESETS.flatMap(p => (p.groups ?? []).flatMap(g => (g.kind ? g.blocks.map(id => [id, g.kind!] as const) : []))))
+export const CLASSES = REGISTRY.classes as BlockClass[]
+export const CLASS_BY_ID = Object.fromEntries(CLASSES.map(c => [c.id, c])) as Record<BandKind, BlockClass>
+/** Each block's class: the mark its card carries on every page, and the place it takes on one. */
+export const KIND_OF: ReadonlyMap<string, BandKind> = new Map(UI_BLOCKS.flatMap(b => (b.class && (CLASS_IDS as readonly string[]).includes(b.class) ? [[b.id, b.class] as const] : [])))
+/** The blocks that say no class yet: a page names them apart, never puts them in one. */
+export const UNCLASSED: readonly string[] = UI_BLOCKS.filter(b => !KIND_OF.has(b.id)).map(b => b.id)
+
+/** A page's blocks by class, in the classes' order, each class's in the page's order. A page's conclusion is its
+ *  opening when the page has a goal, so it stands in no class there (the Board's stands in Build on another page). */
+export function byClass(ids: readonly string[], preset?: Pick<RegisteredPreset, 'id' | 'goal'> | null): { kind: BandKind; blocks: string[] }[] {
+  const opens = (id: string) => preset?.goal != null && id === ids.find(x => x.endsWith('-conclusion') && x !== 'plan-conclusion')
+  return CLASS_IDS.flatMap(kind => {
+    const blocks = ids.filter(id => KIND_OF.get(id) === kind && !opens(id))
+    return blocks.length ? [{ kind, blocks }] : []
+  })
+}
+
+/** The line a page is about: the one it names, else the one its address does; null on a page over every line. */
+export function pageLine(p: Pick<RegisteredPreset, 'about_line' | 'url'>): string | null {
+  const at = new URLSearchParams(p.url.split('?')[1] ?? '').get('line')
+  return p.about_line ?? (at && !at.startsWith('<') ? at : null)
+}
 
 /** The registered ids a module draws. Returns them as given; it exists so the scanner can find them. */
 export function defineBlocks<T extends string>(...ids: T[]): readonly T[] {

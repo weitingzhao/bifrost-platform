@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CI_NOW, READY_QUEUE_SOURCE, WINDOW_SOURCE, ciNow, ciNowBlock } from '../ciNowBlock'
 import { sourceKey } from '../blockSource'
-import { UI_PRESETS } from '../blockRegistry'
-import { bandsOf } from '../BandsView'
+import { UI_PRESETS, byClass } from '../blockRegistry'
 import { parseBriefHash, briefHash } from '../briefSpec'
 import type { BriefSources } from '../briefModel'
 
@@ -46,14 +45,11 @@ describe('CI right now', () => {
 describe('CI/CD bands', () => {
   it('opens Now, Health, Build, Debt, each card in one band, and the address keeps the band picked', () => {
     const p = UI_PRESETS.find(x => x.id === 'ci')!
-    expect(p.groups!.map(g => g.kind)).toEqual(['now', 'health', 'build', 'debt'])
-    const all = p.groups!.flatMap(g => g.blocks)
-    expect(new Set(all).size).toBe(all.length)
-    expect([...all].sort()).toEqual(p.blocks.filter(b => b !== 'ci-conclusion').sort())
-    const spec = parseBriefHash('#brief?preset=ci&band=debt')
+    const groups = byClass(p.blocks, p)
+    expect(groups.map(g => g.kind)).toEqual(['now', 'health', 'build', 'debt'])
+    expect(groups.flatMap(g => g.blocks).sort()).toEqual(p.blocks.filter(b => b !== 'ci-conclusion').sort())
+    const spec = parseBriefHash('#brief?preset=ci&lead=debt')
     expect(spec).toMatchObject({ band: 'debt', ignored: 0 })
-    expect(briefHash(spec)).toContain('band=debt')
-    expect(bandsOf(spec, [])!).toHaveLength(4)
-    expect(bandsOf(parseBriefHash('#brief?preset=bus'), [])).toBeNull()
+    expect(briefHash(spec)).toContain('lead=debt')
   })
 })

@@ -508,7 +508,7 @@ export function BriefPage() {
       {goal ? <SummaryGoalView s={goal} alone={bands != null || picked != null} tabs={bands ? null : strip?.length ? <SummaryStrip cards={strip} picked={picked} onPick={setPicked} /> : null} /> : null}
       {asked.proposal ? <ProposalBar proposal={proposal} name={widgetName} onKeep={keepProposal} onDismiss={leaveProposal} /> : null}
       <UndoToast key={undo?.n ?? 0} open={undo != null} message={undo?.said ?? ''} onAction={() => { if (undo) saveArrangement(spec, user, undo.from) }} onClose={() => setUndo(null)} />
-      {bands ? <CastView bands={bands} spec={spec} built={built} whole={b => <BlockView block={b} days={spec.days} named={false} />} />
+      {bands ? <CastView bands={bands} unclassed={planCardsValue!.cards.filter(c => !KIND_OF.has(c.id))} spec={spec} built={built} whole={b => <BlockView block={b} days={spec.days} named={false} />} />
         : cardsValue ? <PlanCardsView value={cardsValue} spec={spec} only={tiled ? picked : null} opening={opening} keep={tiled} {...(arrange ? { arrange } : {})} {...(spec.arrangement && Object.keys(spec.arrangement.groups).length ? { arrangement: spec.arrangement } : {})} /> : null}
       {itemsValue ? (
         <ItemsFull f={itemsValue} row={spec.row} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}

@@ -9,6 +9,7 @@
 .kind-tx[data-kind=health] { background: var(--tx); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M0 20h60l8-11 12 22 8-11h32' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") right center / 120px 40px repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M0 20h60l8-11 12 22 8-11h32' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") right center / 120px 40px repeat-x; }
 .kind-tx[data-kind=build] { background: linear-gradient(var(--tx) 2px, transparent 2px) 0 0 / 24px 11px, linear-gradient(90deg, var(--tx) 2px, transparent 2px) 0 0 / 24px 11px; }
 .kind-tx[data-kind=debt] { background: repeating-linear-gradient(-45deg, var(--tx) 0 7px, transparent 7px 17px); }
+.kind-tx[data-kind=history] { background: radial-gradient(circle, var(--tx) 1.5px, transparent 2px) 0 50% / 14px 14px; }
 .kind-tx[data-kind=build], .kind-tx[data-kind=debt] { -webkit-mask: linear-gradient(90deg, transparent, #000 60%); mask: linear-gradient(90deg, transparent, #000 60%); }
 
 /* A card's head with its kind: a band across the card's top. */

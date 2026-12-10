@@ -281,9 +281,17 @@
       ]
     }
   ],
+  "classes": [
+    {"id": "now", "name": "Now", "asks": "What is going on this minute?", "heard": ["(?:在|正在)(?:做|干|忙|弄)(?:什么|啥)", "在(?:做|干)吗", "(?:有没有|有)?在?(?:并行的?|一直)?(?:做|推|跑)吗", "有没有在", "谁在(?:做|干|修)", "排队", "卡(?:在哪|住|死|着)", "停(?:在哪|了|着)", "有没有等我", "等我(?:的|什么|批)", "在等(?:我|谁|什么)", "都在工作", "闲着", "有空", "又?死了"], "stand_in": ["line-alive"], "lobby": ["lines-now", "needs-owner"]},
+    {"id": "health", "name": "Health", "asks": "Is anything drifting out of line?", "heard": ["怎么样", "怎样了", "状态", "好不好", "正不正常", "正常吗", "健康", "稳不稳", "有(?:什么|啥)?(?:特别的?)?问题", "有没有(?:问题|异常)"], "stand_in": ["plan-scorecard"]},
+    {"id": "build", "name": "Build", "asks": "What is being built, and when is it done?", "heard": ["(?:还)?差(?:什么|多少|几|最后)", "做到哪", "到哪(?:一步|了)", "做了多少", "做完(?:了)?(?:吗|没)", "完成了吗", "(?:计划|进展|进度)[^，。！？,!?]{0,6}(?:怎么样|如何|呢|没|到哪)", "有(?:没有|什么|啥)?(?:[^，。！？,!?]{0,3})进展", "计划和进度", "(?:的|看)(?:计划|进展|进度)", "下一步", "什么时候(?:好|完|能)", "推进的?(?:如何|怎么样)"], "stand_in": ["plan-conclusion"]},
+    {"id": "debt", "name": "Debt", "asks": "What is owed, and for how long?", "heard": ["欠(?:着|了|什么|多少)", "(?:什么|哪些|多少|历史的?|技术)债", "债(?:有|呢|多少)", "先还"], "stand_in": ["owed-conclusion"]},
+    {"id": "history", "name": "History", "asks": "Was it worth it, and did it do what was said?", "heard": ["有没有用", "管不管用", "值不值", "当初说的", "说的做到", "有没有效果", "验(?:没验|了没)"], "stand_in": ["audit-verdicts"]}
+  ],
   "blocks": [
     {
       "id": "ci-glance",
+      "class": "health",
       "product": "ci",
       "kind": "block",
       "families": ["S", "XL"],
@@ -330,6 +338,7 @@
     },
     {
       "id": "ci-worse",
+      "class": "health",
       "product": "ci",
       "kind": "block",
       "families": ["S", "XL"],
@@ -378,6 +387,7 @@
     },
     {
       "id": "ci-pipelines",
+      "class": "health",
       "product": "ci",
       "kind": "block",
       "families": ["S", "XL"],
@@ -423,6 +433,7 @@
     },
     {
       "id": "ci-trend",
+      "class": "health",
       "product": "ci",
       "kind": "block",
       "families": ["S", "XL"],
@@ -471,6 +482,7 @@
     },
     {
       "id": "ci-flow",
+      "class": "now",
       "product": "ci",
       "kind": "block",
       "families": ["S", "XL"],
@@ -524,6 +536,7 @@
     },
     {
       "id": "ci-failed-steps",
+      "class": "health",
       "product": "ci",
       "kind": "block",
       "families": ["S", "XL"],
@@ -569,6 +582,7 @@
     },
     {
       "id": "plan-goal",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S", "XL"],
@@ -621,6 +635,7 @@
     },
     {
       "id": "plan-rounds",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -668,6 +683,7 @@
     },
     {
       "id": "plan-happening",
+      "class": "now",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -716,6 +732,7 @@
     },
     {
       "id": "plan-idle",
+      "class": "now",
       "product": "plan",
       "kind": "block",
       "families": ["S", "M"],
@@ -762,6 +779,7 @@
     },
     {
       "id": "plan-rhythm",
+      "class": "history",
       "product": "plan",
       "kind": "block",
       "families": ["S", "M"],
@@ -809,6 +827,7 @@
     },
     {
       "id": "plan-needs-you",
+      "class": "now",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -855,6 +874,7 @@
     },
     {
       "id": "plan-candidates",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S", "XL"],
@@ -908,6 +928,7 @@
     },
     {
       "id": "plan-handed-out",
+      "class": "now",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -955,6 +976,7 @@
     },
     {
       "id": "plan-debt",
+      "class": "debt",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -999,6 +1021,7 @@
     },
     {
       "id": "plan-decisions",
+      "class": "history",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -1043,6 +1066,7 @@
     },
     {
       "id": "plan-changed",
+      "class": "history",
       "product": "plan",
       "kind": "block",
       "families": ["S", "XL"],
@@ -1094,6 +1118,7 @@
     },
     {
       "id": "plan-conclusion",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -1143,6 +1168,7 @@
     },
     {
       "id": "plan-items",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -1193,6 +1219,7 @@
     },
     {
       "id": "plan-push-today",
+      "class": "now",
       "product": "plan",
       "kind": "block",
       "families": ["S", "M"],
@@ -1295,6 +1322,7 @@
     },
     {
       "id": "plan-closing",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S", "M"],
@@ -1342,6 +1370,7 @@
     },
     {
       "id": "plan-unanswered",
+      "class": "now",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -1437,6 +1466,7 @@
     },
     {
       "id": "plan-goals",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -1482,6 +1512,7 @@
     },
     {
       "id": "plan-backlog",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -1527,6 +1558,7 @@
     },
     {
       "id": "plan-scorecard",
+      "class": "health",
       "product": "plan",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -1572,6 +1604,7 @@
     },
     {
       "id": "plan-verify",
+      "class": "history",
       "product": "plan",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -1618,6 +1651,7 @@
     },
     {
       "id": "plan-depends",
+      "class": "build",
       "product": "plan",
       "kind": "block",
       "families": ["S"],
@@ -1666,6 +1700,7 @@
     },
     {
       "id": "services",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -1723,6 +1758,7 @@
     },
     {
       "id": "services-current",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -1764,6 +1800,7 @@
     },
     {
       "id": "services-reach",
+      "class": "debt",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -1806,6 +1843,7 @@
     },
     {
       "id": "services-tools",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -1855,6 +1893,7 @@
     },
     {
       "id": "services-skills",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -1891,6 +1930,7 @@
     },
     {
       "id": "services-hooks",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -1924,6 +1964,7 @@
     },
     {
       "id": "services-guard",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2036,6 +2077,7 @@
     },
     {
       "id": "services-outcomes",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2071,6 +2113,7 @@
     },
     {
       "id": "services-users",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2108,6 +2151,7 @@
     },
     {
       "id": "services-lines",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2146,6 +2190,7 @@
     },
     {
       "id": "services-gaps",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2179,6 +2224,7 @@
     },
     {
       "id": "ci-highlights",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2221,6 +2267,7 @@
     },
     {
       "id": "ci-runs",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2263,6 +2310,7 @@
     },
     {
       "id": "ci-duration",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2304,6 +2352,7 @@
     },
     {
       "id": "ci-queue",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2342,6 +2391,7 @@
     },
     {
       "id": "release-history",
+      "class": "history",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -2376,6 +2426,7 @@
     },
     {
       "id": "full-ci-daily",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -2410,6 +2461,7 @@
     },
     {
       "id": "stg-smoke",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -2444,6 +2496,7 @@
     },
     {
       "id": "ci-failures",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2485,6 +2538,7 @@
     },
     {
       "id": "ci-rhythm",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -2524,6 +2578,7 @@
     },
     {
       "id": "ci-merges",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -2556,6 +2611,7 @@
     },
     {
       "id": "ci-branches",
+      "class": "debt",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -2588,6 +2644,7 @@
     },
     {
       "id": "ci-now",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L", "XL"],
@@ -2630,6 +2687,7 @@
     },
     {
       "id": "lines-now",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L", "XL"],
@@ -2660,6 +2718,7 @@
     },
     {
       "id": "lines-plan",
+      "class": "build",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2704,6 +2763,7 @@
     },
     {
       "id": "line-plan",
+      "class": "build",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2776,6 +2836,7 @@
     },
     {
       "id": "needs-owner",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2819,6 +2880,7 @@
     },
     {
       "id": "line-alive",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2890,6 +2952,7 @@
     },
     {
       "id": "widget-inventory",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -2922,6 +2985,7 @@
     },
     {
       "id": "sdk-read-times",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -2950,6 +3014,7 @@
     },
     {
       "id": "sdk-alignment",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -2999,6 +3064,7 @@
     },
     {
       "id": "foundation-conclusion",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -3040,6 +3106,7 @@
     },
     {
       "id": "foundation-walls",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -3072,6 +3139,7 @@
     },
     {
       "id": "brief-use",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -3131,6 +3199,7 @@
     },
     {
       "id": "scene-signals",
+      "class": "now",
       "product": "scene",
       "kind": "scene",
       "families": ["S", "XL"],
@@ -3150,6 +3219,7 @@
     },
     {
       "id": "scene-agents",
+      "class": "now",
       "product": "scene",
       "kind": "scene",
       "families": ["S", "XL"],
@@ -3170,6 +3240,7 @@
     },
     {
       "id": "scene-lanes",
+      "class": "now",
       "product": "scene",
       "kind": "scene",
       "families": ["S", "XL"],
@@ -3193,6 +3264,7 @@
     },
     {
       "id": "station-conclusion",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -3239,6 +3311,7 @@
     },
     {
       "id": "station-desk",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -3280,6 +3353,7 @@
     },
     {
       "id": "station-doorbell",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -3317,6 +3391,7 @@
     },
     {
       "id": "station-hints",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -3356,6 +3431,7 @@
     },
     {
       "id": "station-lines",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -3393,6 +3469,7 @@
     },
     {
       "id": "station-law-text",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -3427,6 +3504,7 @@
     },
     {
       "id": "compute-conclusion",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -3461,6 +3539,7 @@
     },
     {
       "id": "compute-pressure",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -3494,6 +3573,7 @@
     },
     {
       "id": "compute-room",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -3525,6 +3605,7 @@
     },
     {
       "id": "compute-disks",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -3556,6 +3637,7 @@
     },
     {
       "id": "compute-homes",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -3589,6 +3671,7 @@
     },
     {
       "id": "compute-gpu",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -3620,6 +3703,7 @@
     },
     {
       "id": "map-conclusion",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -3699,6 +3783,7 @@
     },
     {
       "id": "map-division",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -3742,6 +3827,7 @@
     },
     {
       "id": "map-off-map",
+      "class": "debt",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -3778,6 +3864,7 @@
     },
     {
       "id": "map-domains",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -3810,6 +3897,7 @@
     },
     {
       "id": "map-agent-services",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -3843,6 +3931,7 @@
     },
     {
       "id": "map-checks",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -3875,6 +3964,7 @@
     },
     {
       "id": "map-inventory",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
@@ -3908,6 +3998,7 @@
     },
     {
       "id": "owed-conclusion",
+      "class": "debt",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -3960,6 +4051,7 @@
     },
     {
       "id": "owed-list",
+      "class": "debt",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -4014,6 +4106,7 @@
     },
     {
       "id": "audit-conclusion",
+      "class": "history",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -4056,6 +4149,7 @@
     },
     {
       "id": "audit-overdue",
+      "class": "history",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4091,6 +4185,7 @@
     },
     {
       "id": "audit-verdicts",
+      "class": "history",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4130,6 +4225,7 @@
     },
     {
       "id": "audit-unasked",
+      "class": "history",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4166,6 +4262,7 @@
     },
     {
       "id": "audit-desk",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4200,6 +4297,7 @@
     },
     {
       "id": "audit-refused",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4236,6 +4334,7 @@
     },
     {
       "id": "law-standards",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4271,6 +4370,7 @@
     },
     {
       "id": "law-maintenance",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4306,6 +4406,7 @@
     },
     {
       "id": "owner-said",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4342,6 +4443,7 @@
     },
     {
       "id": "law-conclusion",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4376,6 +4478,7 @@
     },
     {
       "id": "law-issues",
+      "class": "debt",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4409,6 +4512,7 @@
     },
     {
       "id": "ci-conclusion",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -4450,6 +4554,7 @@
     },
     {
       "id": "ci-issues",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -4491,6 +4596,7 @@
     },
     {
       "id": "ci-stuck",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -4525,6 +4631,7 @@
     },
     {
       "id": "ci-needs-owner",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L"],
@@ -4560,6 +4667,7 @@
     },
     {
       "id": "bus-conclusion",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4602,6 +4710,7 @@
     },
     {
       "id": "mail-backlog",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4640,6 +4749,7 @@
     },
     {
       "id": "mail-asks",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4677,6 +4787,7 @@
     },
     {
       "id": "bus-traffic",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4713,6 +4824,7 @@
     },
     {
       "id": "approvals-readings",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4749,6 +4861,7 @@
     },
     {
       "id": "sdk-conclusion",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4821,6 +4934,7 @@
     },
     {
       "id": "sdk-layer-sources",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4878,6 +4992,7 @@
     },
     {
       "id": "sdk-layer-reads",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4936,6 +5051,7 @@
     },
     {
       "id": "sdk-layer-blocks",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -4997,6 +5113,7 @@
     },
     {
       "id": "sdk-layer-assembly",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5058,6 +5175,7 @@
     },
     {
       "id": "sdk-layer-code",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5117,6 +5235,7 @@
     },
     {
       "id": "sdk-rules",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
@@ -5172,6 +5291,7 @@
     },
     {
       "id": "sdk-orders",
+      "class": "build",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5211,6 +5331,7 @@
     },
     {
       "id": "agent-runners",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5245,6 +5366,7 @@
     },
     {
       "id": "bus-problems",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5279,6 +5401,7 @@
     },
     {
       "id": "memory-store",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5313,6 +5436,7 @@
     },
     {
       "id": "pg-backups",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5348,6 +5472,7 @@
     },
     {
       "id": "approvals-waits",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5388,6 +5513,7 @@
     },
     {
       "id": "approvals-wall-cards",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5429,6 +5555,7 @@
     },
     {
       "id": "north-star",
+      "class": "build",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5467,6 +5594,7 @@
     },
     {
       "id": "telemetry-alerts",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5501,6 +5629,7 @@
     },
     {
       "id": "self-health",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5536,6 +5665,7 @@
     },
     {
       "id": "data-husbandry",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5570,6 +5700,7 @@
     },
     {
       "id": "market-data-freshness",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5604,6 +5735,7 @@
     },
     {
       "id": "network-status",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5640,6 +5772,7 @@
     },
     {
       "id": "ib-gateway",
+      "class": "health",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5674,6 +5807,7 @@
     },
     {
       "id": "line-background",
+      "class": "now",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5743,15 +5877,11 @@
         "map-agent-services",
         "services-current"
       ],
-      "plain": "S",
-      "groups": [
-        { "title": "By layer: the SDK card's five rows, adding up to it", "size": "XL", "blocks": ["sdk-layer-sources", "sdk-layer-reads", "sdk-layer-blocks", "sdk-layer-assembly", "sdk-layer-code"] },
-        { "title": "Standard: do the widgets keep it, and read fast", "size": "XL", "blocks": ["sdk-alignment", "sdk-orders", "sdk-rules", "widget-inventory", "sdk-read-times"] },
-        { "title": "Services for agents", "size": "XL", "blocks": ["services-skills", "services-hooks", "services-tools", "map-agent-services", "services-current"] }
-      ]
+      "plain": "S"
     },
     {
       "id": "plan",
+      "own_layout": true,
       "name": "Board",
       "answers": "What to push today to deliver the round: what of it is on PROD with its timeline, who to push, what waits on you; what is owed opens from the verify link; the other plan blocks stay registered and open on their own",
       "url": "#brief?preset=plan&line=<line>",
@@ -5869,12 +5999,6 @@
       "line": "8-5-ci-brief",
       "group": "interface",
       "blocks": ["ci-conclusion", "ci-now", "ci-stuck", "ci-merges", "ci-needs-owner", "ci-issues", "ci-rhythm", "plan-conclusion", "ci-branches"],
-      "groups": [
-        { "title": "Now", "size": "XL", "kind": "now", "span": "live", "blocks": ["ci-now", "ci-stuck", "ci-merges", "ci-needs-owner"] },
-        { "title": "Health", "size": "XL", "kind": "health", "span": "7 days", "blocks": ["ci-issues", "ci-rhythm"] },
-        { "title": "Build", "size": "XL", "kind": "build", "span": "this round", "blocks": ["plan-conclusion"] },
-        { "title": "Debt", "size": "XL", "kind": "debt", "span": "should only fall", "blocks": ["ci-branches"] }
-      ],
       "about_line": "3-4-verify-release-ci"
     },
     {

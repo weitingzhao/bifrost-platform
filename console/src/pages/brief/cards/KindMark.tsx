@@ -6,8 +6,7 @@ import './kind.css'
  * head. Now a live dot, Health a pulse line, Build bricks, Debt hatching. Never coloured: a colour is a verdict.
  */
 
-/** A kind, and the lobby's fifth: what was done, looked back on. */
-export type LobbyKind = BandKind | 'history'
+export type LobbyKind = BandKind
 export const KIND_NAME: Record<LobbyKind, string> = { now: 'Now', health: 'Health', build: 'Build', debt: 'Debt', history: 'History' }
 
 export function KindIcon({ kind }: { kind: LobbyKind }) {

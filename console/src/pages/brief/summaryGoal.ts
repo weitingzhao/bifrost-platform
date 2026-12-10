@@ -5,7 +5,7 @@
  * block of 1,646 places would hide one of 40. Every number is a card's own; this file only counts the cards.
  */
 
-import { BLOCK_GOAL, UI_BLOCKS, UI_PRESETS, type RegisteredPreset } from './blockRegistry'
+import { BLOCK_GOAL, CLASSES, KIND_OF, UI_BLOCKS, UI_PRESETS, type BandKind, type RegisteredPreset } from './blockRegistry'
 import type { CardGauge, CardSummary } from './cards/cardTypes'
 import { fracText, gradeOf, movedBy, shareText } from './cards/cardTypes'
 
@@ -63,10 +63,10 @@ function rowOf(c: CardSummary, goal: string): GoalRow {
 /** The opening of a preset's page from its cards; null when the preset has no goal. */
 export function summaryGoal(presetId: string | null | undefined, cards: readonly CardSummary[], preset: RegisteredPreset | undefined = UI_PRESETS.find(p => p.id === presetId), goals: ReadonlyMap<string, string> = BLOCK_GOAL, countedIn: ReadonlySet<string> = COUNTED_IN): SummaryGoal | null {
   if (!preset?.goal) return null
-  // A moment and a round being built have no goal: in a preset of bands only Health and Debt count.
-  const kinds = (preset.groups ?? []).filter(g => g.kind)
-  const measured = new Set(kinds.filter(g => g.kind === 'health' || g.kind === 'debt').flatMap(g => g.blocks))
-  const counted = cards.filter(c => !isConclusion(c.id) && (!kinds.length || measured.has(c.id)))
+  // A moment, a round being built and a look back have no goal: only Health, Debt and the unclassed count.
+  const standsIn = (id: string) => CLASSES.some(k => k.stand_in.includes(id)) && !preset.blocks?.includes(id)
+  const goalless = new Set<BandKind | undefined>(['now', 'build', 'history'])
+  const counted = cards.filter(c => !isConclusion(c.id) && !standsIn(c.id) && !goalless.has(KIND_OF.get(c.id)))
   const withGoal = counted.filter(c => goals.has(c.id))
   const ready = withGoal.filter(c => !c.reading)
   return {

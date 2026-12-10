@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
 import type { Block } from './briefCells'
-import type { BandKind } from './blockRegistry'
+import { CLASSES, CLASS_BY_ID, type BandKind } from './blockRegistry'
 import { type BriefSpec, briefHash } from './briefSpec'
 import { type CardSummary, type CastFact, gradeOf } from './cards/cardTypes'
 import { KIND_NAME, KindIcon, KindName, KindTexture } from './cards/KindMark'
-import { type Band, AloneNumber, FACE, faceOf, missing, moment, nameOf, tile } from './BandsView'
+import { type Band, AloneNumber, FACE, faceOf, missing, moment, nameOf, plainFace, shaped, tile } from './BandsView'
 import { CardMore } from './cards/Cards'
 import { KindFace } from './cards/KindFace'
 import './cast.css'
@@ -15,13 +15,9 @@ import './cast.css'
  * away. Picking another makes it the lead. Trouble in another kind lights its dot and never takes the lead.
  */
 
-export const KIND_ASKS: Record<BandKind, string> = {
-  now: 'What is going on this minute?', health: 'Is anything drifting out of line?', build: 'What is being built, and when is it done?', debt: 'What is owed, and for how long?',
-}
-
 /** What a kind's lead is judged with; named here when no block on the page answers it yet. */
 const DECIDES: Record<BandKind, readonly string[]> = {
-  now: ['Stuck', 'Waits on you'], health: ['What changed when it dropped', 'Who is fixing it'], build: ['What blocks it', 'Next up'], debt: ['Growing or shrinking', 'Oldest', 'Who is paying'],
+  now: ['Stuck', 'Waits on you'], health: ['What changed when it dropped', 'Who is fixing it'], build: ['What blocks it', 'Next up'], debt: ['Growing or shrinking', 'Oldest', 'Who is paying'], history: ['Not checked yet', 'What turned into debt'],
 }
 
 export const span = (s: number) => (s < 3600 ? `${Math.max(1, Math.floor(s / 60))}m` : s < 86_400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86_400)} d`)
@@ -101,12 +97,12 @@ export function leadOf(bands: readonly Band[], spec: Pick<BriefSpec, 'band' | 'p
   return { band, card: block ?? band.cards[0], whole: block != null }
 }
 
-export function CastView({ bands, spec, built, whole }: { bands: Band[]; spec: BriefSpec; built: readonly Block[] | null | undefined; whole: (b: Block) => ReactNode }) {
+export function CastView({ bands, unclassed = [], spec, built, whole }: { bands: Band[]; unclassed?: readonly CardSummary[]; spec: BriefSpec; built: readonly Block[] | null | undefined; whole: (b: Block) => ReactNode }) {
   const { band, card, whole: one } = leadOf(bands, spec)
   const to = (k: string | null) => briefHash({ ...spec, band: k, only: spec.only })
   useEffect(() => { if (spec.band) { try { localStorage.setItem(leadKey(spec.preset), band.kind) } catch { /* not kept */ } } }, [spec.band, spec.preset, band.kind])
   const others = bands.filter(b => b !== band)
-  const kinds = bands.map(b => ({ kind: b.kind, trouble: troubleOf(b) }))
+  const kinds = CLASSES.map(c => { const b = bands.find(x => x.kind === c.id); return { kind: c.id, trouble: b ? troubleOf(b) : null } })
   const face = card ? faceOf(band, card) : undefined
   const block = built?.find(b => b.id === card?.id)
   // What Deciding says is not a row again under the lead.
@@ -117,13 +113,13 @@ export function CastView({ bands, spec, built, whole }: { bands: Band[]; spec: B
       <KindStrip kinds={kinds} lead={band.kind} href={to} />
       <section className="cast-lead" aria-label={KIND_NAME[band.kind]}>
         <header className="cast-lead-h" data-kind={band.kind}>
-          <KindName kind={band.kind} /><span className="cast-asks">{KIND_ASKS[band.kind]}</span><KindTexture kind={band.kind} />
+          <KindName kind={band.kind} /><span className="cast-asks">{CLASS_BY_ID[band.kind].asks}</span><KindTexture kind={band.kind} />
           {others.length ? <a className="cast-only" href={briefHash({ ...spec, only: !spec.only })}>{spec.only ? 'Show the rest' : 'Only this'}</a> : null}
         </header>
         <div className="cast-body">
           {card ? <>
             <h2 className="cast-block"><a href={to(card.id)}>{nameOf(card)}</a>{one ? null : <a className="cast-detail" href={to(card.id)}>All detail ›</a>}</h2>
-            {!face ? (band.kind === 'now' && !card.flow ? moment(card) : FACE[band.kind]({ ...band, cards: [card] })) : <>
+            {!face ? (band.kind === 'now' && !card.flow ? moment(card) : (shaped(band.kind, card) ? FACE[band.kind] : plainFace)({ ...band, cards: [card] })) : <>
               {band.kind === 'now' ? null : <AloneNumber b={band} c={card} />}
               <KindFace face={face} most={one ? undefined : 9} />
               {band.kind === 'now' ? missing(card) : null}
@@ -137,7 +133,7 @@ export function CastView({ bands, spec, built, whole }: { bands: Band[]; spec: B
       </section>
       <aside className="cast-rail">
         <Deciding kind={band.kind} cards={band.cards} />
-        {others.length ? <nav className="cast-else" aria-label="Elsewhere">
+        {<nav className="cast-else" aria-label="Elsewhere">
           <h3 className="cast-h">Elsewhere</h3>
           {others.map(b => (
             <div key={b.kind} className="cast-set">
@@ -145,7 +141,9 @@ export function CastView({ bands, spec, built, whole }: { bands: Band[]; spec: B
               {b.cards.map(c => { const t = tile(b, c); return <a key={c.id} className="cast-set-b" href={to(c.id)} title={c.say}><span>{nameOf(c)}</span><span><b>{t.value}</b> {t.unit}</span></a> })}
             </div>
           ))}
-        </nav> : null}
+          {CLASSES.filter(c => !bands.some(b => b.kind === c.id)).map(c => <div key={c.id} className="cast-set"><a className="cast-set-h" href={to(c.id)}><KindName kind={c.id} /></a></div>)}
+        </nav>}
+        {unclassed.length ? <nav className="cast-else" aria-label="Unclassed"><h3 className="cast-h">Unclassed</h3><div className="cast-set">{unclassed.map(c => <a key={c.id} className="cast-set-b" href={to(c.id)} title="Its line has not said what kind of question it answers"><span>{nameOf(c)}</span></a>)}</div></nav> : null}
       </aside>
       {one && card ? <div className="cast-more band-alone">
         {card.flow || (band.kind === 'debt' && !face) || !more || card.reading || card.state === 'unmeasured' ? null : <CardMore c={more} />}

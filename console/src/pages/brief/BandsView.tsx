@@ -1,11 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { BLOCK_GOAL, UI_PRESETS, type BandKind } from './blockRegistry'
+import { BLOCK_GOAL, UI_PRESETS, byClass, type BandKind } from './blockRegistry'
 import { type BriefSpec, briefHash } from './briefSpec'
 import { type CardSummary, type FlowLane, fracText, gradeOf, shareText } from './cards/cardTypes'
 import type { Block } from './briefCells'
 import { CardMore } from './cards/Cards'
 import { KindFace } from './cards/KindFace'
-import { KindIcon, KindName, KindTexture } from './cards/KindMark'
+import { KIND_NAME, KindIcon, KindName, KindTexture } from './cards/KindMark'
 import './bands.css'
 
 /*
@@ -16,10 +16,13 @@ import './bands.css'
 
 export type Band = { kind: BandKind; title: string; span: string; cards: CardSummary[] }
 
-/** The bands of the page's preset with its cards; null when the preset has none. */
-export function bandsOf(spec: Pick<BriefSpec, 'preset' | 'page'>, cards: readonly CardSummary[]): Band[] | null {
+/** The page's cards by class; null where the page is not drawn so: no summary, one whose layout is its line's own and
+ *  no lead asked, or none of its blocks in a class. */
+export function bandsOf(spec: Pick<BriefSpec, 'preset' | 'page'> & { band?: string | null }, cards: readonly CardSummary[]): Band[] | null {
   if (!spec.preset || spec.page) return null
-  const out = (UI_PRESETS.find(p => p.id === spec.preset)?.groups ?? []).flatMap(g => (g.kind ? [{ kind: g.kind, title: g.title, span: g.span ?? '', cards: g.blocks.flatMap(id => cards.filter(c => c.id === id)) }] : []))
+  const p = UI_PRESETS.find(x => x.id === spec.preset)
+  if (p?.own_layout && !spec.band) return null
+  const out = byClass(cards.map(c => c.id), p).map(g => ({ kind: g.kind, title: KIND_NAME[g.kind], span: '', cards: g.blocks.flatMap(id => cards.filter(c => c.id === id)) }))
   return out.length ? out : null
 }
 
@@ -220,4 +223,8 @@ function debt(b: Band) {
   })}</>
 }
 
-export const FACE: Record<BandKind, (b: Band) => ReactNode> = { now, health, build, debt }
+/** A card with nothing of its kind's shape to draw: its number and its sentence. */
+export const plainFace = (b: Band) => <>{b.cards.map(c => <div key={c.id} className="band-card"><BlockHead kind={b.kind} c={c} />{unread(c) ? notRead(c) : <><span className="band-count"><b {...(c.main.tone === 'you' ? { 'data-tone': 'you' } : {})}>{c.main.value}</b>{c.main.unit}</span><span className="band-goal">{c.say}</span></>}</div>)}</>
+/** Whether the card has what its kind's shape is drawn from. */
+export const shaped = (kind: BandKind, c: CardSummary) => (kind === 'now' ? c.flow != null : kind === 'health' ? c.gauge != null : kind === 'build' ? c.legend != null : kind === 'debt' ? c.table != null : false)
+export const FACE: Record<BandKind, (b: Band) => ReactNode> = { now, health, build, debt, history: plainFace }
