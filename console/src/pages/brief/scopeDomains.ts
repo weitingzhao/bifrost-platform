@@ -16,6 +16,11 @@ export function domainsOf(listed: readonly Domain[], blocks: readonly { home?: s
 }
 export const DOMAINS: readonly Domain[] = domainsOf(REGISTERED_DOMAINS, UI_BLOCKS)
 export const DOMAIN_BY_ID: ReadonlyMap<string, Domain> = new Map(DOMAINS.map(d => [d.id, d]))
+/** Which of the map's domains it is, when the map has it under another name or as several. */
+export const onMap = (id: string | null): string | null => {
+  const d = id ? DOMAIN_BY_ID.get(id) : undefined, map = d?.map ?? []
+  return d && map.length && (map.length > 1 || map[0] !== d.id) ? `On the map: ${map.join(', ')}` : null
+}
 
 const seatHit = (d: Domain, seat: string) => d.seats.some(s => (s.endsWith('*') ? seat.startsWith(s.slice(0, -1)) : s === seat))
 /** The domain a seat works on; null for one no domain names. A law's number stands for the law's domain. */
