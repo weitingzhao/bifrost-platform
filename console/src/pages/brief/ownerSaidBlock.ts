@@ -59,7 +59,7 @@ function card(answer: OwnerSaidAnswer): CardFace {
   const state = 'clear' as const
   if (!last) return { main: { value: '0', unit: 'messages' }, say: `nothing said since ${CT_DAY.format(Date.parse(since))}${asleep ? '; gone to sleep' : ''}`, state }
   return {
-    main: { value: when(last.at), unit: 'last said (CT)', ...(asleep ? { tone: 'idle' as const } : {}) },
+    main: { value: when(last.at).split(', ').pop()!, unit: `last said, ${CT_DAY.format(Date.parse(last.at))} CT`, ...(asleep ? { tone: 'idle' as const } : {}) },
     say: asleep ? 'gone to sleep: no card until he is up' : `awake: ${messages.length} message${messages.length === 1 ? '' : 's'} read, newest first in the full form`,
     state,
   }

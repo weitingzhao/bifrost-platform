@@ -32,7 +32,7 @@ describe('owner-said', () => {
       ['Dec 9, 09:02', 'Visions-MBP', 'second made-up line'],
       ['Dec 8, 18:10', 'Mac', 'first made-up line'],
     ])
-    expect(b.card).toMatchObject({ state: 'clear', main: { value: 'Dec 9, 11:28', unit: 'last said (CT)' }, say: 'awake: 3 messages read, newest first in the full form', exceptions: [] })
+    expect(b.card).toMatchObject({ state: 'clear', main: { value: '11:28', unit: 'last said, Dec 9 CT' }, say: 'awake: 3 messages read, newest first in the full form', exceptions: [] })
     expect(b.card!.main.tone).toBeUndefined()
   })
 

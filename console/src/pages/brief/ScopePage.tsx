@@ -65,7 +65,7 @@ export function ScopeFrame({ scope, all, view: v, user, text, children }: { scop
           const mine = every || c.id === kind ? only : undefined, { total: t, reading, red: inRed } = numberOf(all, c.id, dom, mine), { tab } = widerThan(all, c.id, dom, mine)
           return (
             <a key={c.id} className="lf-tab" href={href({ kind: c.id, dom })} data-testid={`lf-tab-${c.id}`} {...(c.id === kind && !every ? { 'aria-current': 'page' as const } : {})}>
-              <KindIcon kind={c.id} /><b>{c.name}{inRed ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</b><i {...(reading ? { 'data-partial': '', title: `${reading} still being read` } : {})}>{t || !reading ? textOf(t) : ''}{reading ? '…' : ''}{tab ? <small>{tab}</small> : null}</i><small>{c.asks}</small>
+              <KindIcon kind={c.id} /><b>{c.name}{inRed ? <span className="lf-dot" title="Something here is stopped, late or broken" /> : null}</b><i className="lf-n" {...(reading ? { 'data-partial': '', title: `${reading} still being read` } : {})}>{t || !reading ? textOf(t) : ''}{reading ? '…' : ''}{tab ? <small>{tab}</small> : null}</i><small>{c.asks}</small>
             </a>
           )
         })}

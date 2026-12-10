@@ -6,7 +6,7 @@
 .lf .lf-tab { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; align-content: center; height: 82px; padding: 12px 18px; border: 1px solid transparent; border-bottom: 0; border-radius: 16px 16px 0 0; color: var(--lf-sub); }
 .lf .lf-tab:hover { color: var(--foreground); }
 .lf-tab .kind-icon { width: 20px; height: 20px; align-self: center; } .lf-tab .kind-dot { align-self: center; width: 9px; height: 9px; margin: 0 5px; }
-.lf-tab b { font-size: 17px; font-weight: 600; line-height: 1.25; white-space: nowrap; } .lf-tab i { font-size: 17px; font-weight: 600; font-style: normal; align-self: center; }
+.lf-tab b { font-size: 17px; font-weight: 600; line-height: 1.25; white-space: nowrap; } .lf-tab .lf-n { font-size: 17px; font-weight: 600; font-style: normal; align-self: center; }
 .lf-tab small { grid-column: 2 / 4; font-size: 13px; color: var(--lf-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lf .lf-tab[aria-current] { background: var(--card); border-color: var(--lf-ln); color: var(--foreground); }
 .lf-tab[aria-current]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--card); }
@@ -49,13 +49,13 @@
 @media (max-width: 600px) { .lf-tabs { grid-template-columns: minmax(0, .62fr) repeat(var(--tabs), minmax(0, 1fr)); } .lf-whose { height: 46px; } .lf-board { font-size: 14px; } .lf-board td { font-size: 13px; } .lf-board th:first-child { width: 28%; } .lf-board td i, .lf-board tbody th em, .lf-board thead span:not(.kind-dot) { display: none; } .lf-board td b { min-width: 0; } .lf-board :is(th, td) > :is(a, span) { padding: 0 4px; } }
 /* With one column the rail stands over the widgets, so it keeps its place too. */
 @media (max-width: 1000px) {
-  .lf .lf-tab { padding: 10px 12px; grid-template-columns: 20px minmax(0, 1fr); } .lf-tab small { display: none; } .lf-tab i { grid-column: 2; } .lf-tab b { font-size: 15px; } .lf-verdict { padding: 0 20px; } .lf-big { font-size: 60px; } .lf-say p { font-size: 19px; }
+  .lf .lf-tab { padding: 10px 12px; grid-template-columns: 20px minmax(0, 1fr); } .lf-tab small { display: none; } .lf-tab .lf-n { grid-column: 2; } .lf-tab b { font-size: 15px; } .lf-verdict { padding: 0 20px; } .lf-big { font-size: 60px; } .lf-say p { font-size: 19px; }
   .lf-body { display: block; min-height: 0; } .lf-stage { min-height: 520px; padding: 18px; }
   .lf-rail { border: 0; border-bottom: 1px solid var(--lf-ln); grid-template: 132px / repeat(3, minmax(0, 1fr)); gap: 18px; padding: 0 20px; } .lf-rail > div { border: 0; } .lf-rail strong { font-size: 16px; } .lf-rail p { -webkit-line-clamp: 2; }
   .lf-body { display: flex; flex-direction: column; } .lf-rail { order: -1; }
   .lf-cell[data-family=S], .lf-cell[data-family=M] { grid-column: span 6; } .lf-cell:is([data-family=L], [data-family=XL]) { grid-column: span 12; }
 }
-@media (max-width: 600px) { .lf .lf-tab { height: 72px; padding: 8px 2px; grid-template-columns: 1fr; justify-items: center; row-gap: 1px; border-radius: 12px 12px 0 0; } .lf-tab .kind-icon { width: 18px; height: 18px; } .lf-tab .kind-dot { margin: 4px; } .lf-tab b { font-size: 13px; } .lf-tab i { grid-column: 1; font-size: 13px; font-weight: 500; } .lf-dot { position: absolute; right: 10px; top: 8px; margin: 0; } .lf-verdict { height: 156px; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: center; } .lf-big { font-size: 46px; } .lf-big sup { font-size: 24px; vertical-align: 14px; } .lf-say em { font-size: 13px; } .lf-say p { font-size: 15px; line-height: 1.25; -webkit-line-clamp: 3; text-wrap: pretty; } }
+@media (max-width: 600px) { .lf .lf-tab { height: 72px; padding: 8px 2px; grid-template-columns: 1fr; justify-items: center; row-gap: 1px; border-radius: 12px 12px 0 0; } .lf-tab .kind-icon { width: 18px; height: 18px; } .lf-tab .kind-dot { margin: 4px; } .lf-tab b { font-size: 13px; } .lf-tab .lf-n { grid-column: 1; font-size: 13px; font-weight: 500; } .lf-dot { position: absolute; right: 10px; top: 8px; margin: 0; } .lf-verdict { height: 156px; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: center; } .lf-big { font-size: 46px; } .lf-big sup { font-size: 24px; vertical-align: 14px; } .lf-say em { font-size: 13px; } .lf-say p { font-size: 15px; line-height: 1.25; -webkit-line-clamp: 3; text-wrap: pretty; } }
 @media (hover: none) { .lf-widgets:not([data-editing]) .lf-cell > .card-size { display: none; } }
 @media (prefers-reduced-motion: reduce) { .lf * { animation: none !important; } }
 .lf-refused { margin: 18px 0 0; font-size: 14px; color: var(--lf-warn); }
@@ -66,4 +66,4 @@
 /* A number of part of it: what it is a part of stands after it, faint. One still being read is faint itself. */
 .lf-big small { margin-left: 16px; font-size: 19px; font-weight: 500; letter-spacing: 0; color: var(--lf-dim); vertical-align: 4px; white-space: nowrap; } [data-partial] { opacity: .5; }
 @media (max-width: 600px) { .lf-big small { margin-left: 10px; font-size: 15px; } .lf .lf-pick { height: 36px; } }
-.lf-tab i small { grid-column: auto; margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--lf-dim); } @media (max-width: 1200px) { .lf-tab i small { display: none; } }
+.lf-tab .lf-n small { grid-column: auto; margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--lf-dim); } @media (max-width: 1200px) { .lf-tab .lf-n small { display: none; } }
