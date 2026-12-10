@@ -459,6 +459,23 @@ func TestCapabilitiesRouteBlocks(t *testing.T) {
 		t.Fatalf("totals count a shared domain once: %v", n)
 	}
 
+	// A route the registry says needs no block, with why, is not owed and says
+	// why; one registered without a why still is (m_01M9H4B6TC).
+	x := buildCapabilities(capInputs{Domains: domains, Seats: seats, Blocks: blocks, RoutesNoBlock: []UIRouteNoBlock{
+		{Route: "/api/v1/catalog/quiet", Why: "nobody asked it yet"}, {Route: "/api/v1/catalog/status"}}}, time.Unix(0, 0))
+	if n, m := x.Lines[0].Counts.GetRoutesNoBlock, x.Totals.GetRoutesNoBlock; *n != 0 || *m != 0 {
+		t.Fatalf("excused route counted: line %d, totals %d", *n, *m)
+	}
+	for _, r := range x.Lines[0].Routes {
+		if want := map[string]string{"/api/v1/catalog/quiet": "nobody asked it yet"}[r.Path]; r.NoBlockWhy != want {
+			t.Fatalf("%s: why %q, want %q", r.Path, r.NoBlockWhy, want)
+		}
+	}
+	y := buildCapabilities(capInputs{Domains: domains, Seats: seats, Blocks: blocks, RoutesNoBlock: []UIRouteNoBlock{{Route: "/api/v1/catalog/quiet"}}}, time.Unix(0, 0))
+	if n := y.Totals.GetRoutesNoBlock; *n != 1 {
+		t.Fatalf("a route registered without a why is still owed: %d", *n)
+	}
+
 	n := buildCapabilities(capInputs{Domains: domains, Seats: seats}, time.Unix(0, 0))
 	if n.Lines[0].Routes[0].Blocks != nil || n.Lines[0].Counts.GetRoutesNoBlock != nil || n.Totals.GetRoutesNoBlock != nil {
 		t.Fatalf("no registry is unknown, not 0: %+v", n.Lines[0])

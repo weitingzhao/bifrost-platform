@@ -20,7 +20,8 @@ func TestUIBlocksKeptAndNarrowed(t *testing.T) {
 	body := `{"layers":{"ledger":{"source":"api/internal/ledger","parents":{"line":null,"goal":"line"}}},
 	"products":[{"id":"ci","name":"CI","answers":"How CI is doing","ask":["CI 怎么样"],"url":"#brief","owner":"verification","blocks":["ci-trend"]}],
 	"blocks":[{"id":"ci-trend","product":"ci","kind":"block","name":"By day","answers":"Whether it went bad lately","ask":["过去几天的对比"],"url":"#brief?part=trend","owner":"verification","reads":[]},
-	{"id":"plan-goal","product":"plan","kind":"block","name":"Goal","answers":"What the line is for","ask":["目标是什么"],"url":"#brief?part=goal","owner":"ui","reads":[],"shows":"ledger.goal","within":"plan-top"}]}`
+	{"id":"plan-goal","product":"plan","kind":"block","name":"Goal","answers":"What the line is for","ask":["目标是什么"],"url":"#brief?part=goal","owner":"ui","reads":[],"shows":"ledger.goal","within":"plan-top"}],
+	"routes_no_block":[{"route":"/api/v1/x/{id}","line":"1-plan","why":"fetched by id"}]}`
 	tree := Tree{Commit: "c1", Files: []string{f}, Read: func(p string) ([]byte, bool, error) { return []byte(body), p == f, nil }}
 
 	s.keepUIBlocks("other-repo", tree)
@@ -54,7 +55,12 @@ func TestUIBlocksKeptAndNarrowed(t *testing.T) {
 	if got := get("?ask=对比"); len(got.Blocks) != 1 || got.Blocks[0].ID != "ci-trend" {
 		t.Errorf("ask %+v", got)
 	}
-	if got := get(""); len(got.Blocks) != 2 {
+	// The routes that need no block are kept for the capabilities and left out
+	// of the registry read (m_01M9H4B6TC).
+	if r := k.RoutesNoBlock; len(r) != 1 || r[0] != (UIRouteNoBlock{Route: "/api/v1/x/{id}", Why: "fetched by id"}) {
+		t.Errorf("routes_no_block %+v", r)
+	}
+	if got := get(""); len(got.Blocks) != 2 || got.RoutesNoBlock != nil {
 		t.Errorf("whole %+v", got)
 	}
 

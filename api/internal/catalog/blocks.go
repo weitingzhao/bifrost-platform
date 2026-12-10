@@ -129,6 +129,16 @@ type UIBlocks struct {
 	// Whole are the seats whose page is the lobby whole, not one domain's.
 	Whole  []string  `json:"whole,omitempty"`
 	Blocks []UIBlock `json:"blocks"`
+	// RoutesNoBlock are the routes the registry says need no block. Kept for
+	// the capabilities, which serve each on its route; the registry read
+	// leaves them out.
+	RoutesNoBlock []UIRouteNoBlock `json:"routes_no_block,omitempty"`
+}
+
+// UIRouteNoBlock is a route that needs no block, and why.
+type UIRouteNoBlock struct {
+	Route string `json:"route"`
+	Why   string `json:"why"`
 }
 
 // keepUIBlocks keeps the registry when repo holds the index's class ui-block.
@@ -154,12 +164,14 @@ func (s *Scanner) keepUIBlocks(repo string, t Tree) {
 			Products []UIProduct         `json:"products"`
 			Presets  []UIPreset          `json:"presets"`
 			Blocks   []UIBlock           `json:"blocks"`
+			NoBlock  []UIRouteNoBlock    `json:"routes_no_block"`
 		}
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			k.Error = "does not parse: " + err.Error()
 		} else {
 			k.Layers, k.Classes, k.Domains = doc.Layers, doc.Classes, doc.Domains
 			k.Products, k.Presets, k.Blocks = doc.Products, doc.Presets, doc.Blocks
+			k.RoutesNoBlock = doc.NoBlock
 			s.keepBlockFiles(t, doc.Blocks)
 		}
 	}
@@ -193,6 +205,7 @@ func (rt UIBlocksRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_scanned", "message": "the block registry has not been scanned yet"})
 		return
 	}
+	k.RoutesNoBlock = nil
 	q := r.URL.Query()
 	writeJSON(w, http.StatusOK, k.narrow(q.Get("id"), q.Get("product"), q.Get("ask")))
 }

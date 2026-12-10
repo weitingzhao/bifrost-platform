@@ -217,6 +217,8 @@ type CapRoute struct {
 	// Blocks is the registered UI blocks whose reads name the route, by
 	// blockRouteKey; [] when none, null when the registry is not kept.
 	Blocks []string `json:"blocks"`
+	// NoBlockWhy is why the registry says the route needs no block.
+	NoBlockWhy string `json:"no_block_why,omitempty"`
 }
 
 // uncountedRoutes are routes the request counter does not record, so their
@@ -267,8 +269,8 @@ type CapCounts struct {
 	Flagged int            `json:"flagged"`
 	Tiers   map[string]int `json:"tiers"`
 	// GetRoutesNoBlock is its contract GET routes no registered block reads
-	// (health checks out), scripts/ui-blocks/scan.py's routes_no_block;
-	// null when the registry is not kept.
+	// (health checks and the ones the registry says need none out),
+	// scripts/ui-blocks/scan.py's routes_no_block; null when the registry is not kept.
 	GetRoutesNoBlock *int `json:"get_routes_no_block"`
 }
 
@@ -522,6 +524,8 @@ type capInputs struct {
 	Slices []CapSlice
 	// Blocks is the UI registry's blocks; nil: not kept.
 	Blocks []UIBlock
+	// RoutesNoBlock are the routes the UI registry says need no block.
+	RoutesNoBlock []UIRouteNoBlock
 	// Status is the status computed in the same round (the standard's
 	// shape and import rows); nil: those rows are not measured.
 	Status *Status
@@ -818,6 +822,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 	counted := map[string]bool{} // domains already in the totals
 	flagged := map[string]bool{} // unused routes and findings already in the totals
 	blocksByKey := blocksByRouteKey(in.Blocks)
+	noBlockWhy := noBlockByRouteKey(in.RoutesNoBlock)
 	totalNoBlock := 0
 	for _, l := range lines {
 		seat := l.seat.Seat
@@ -894,7 +899,10 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				}
 				if blocksByKey != nil {
 					cr.Blocks = nonNil(blocksByKey[blockRouteKey(r.Path)])
-					if blockOwed(r.Method, r.Path) && len(cr.Blocks) == 0 {
+					if r.Method == "GET" {
+						cr.NoBlockWhy = noBlockWhy[blockRouteKey(r.Path)]
+					}
+					if blockOwed(r.Method, r.Path) && len(cr.Blocks) == 0 && cr.NoBlockWhy == "" {
 						noBlock++
 					}
 				}
@@ -945,7 +953,8 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				c.Totals.Routes += len(d.Contracts.RequestResponse)
 				if blocksByKey != nil {
 					for _, r := range d.Contracts.RequestResponse {
-						if blockOwed(r.Method, r.Path) && len(blocksByKey[blockRouteKey(r.Path)]) == 0 {
+						k := blockRouteKey(r.Path)
+						if blockOwed(r.Method, r.Path) && len(blocksByKey[k]) == 0 && noBlockWhy[k] == "" {
 							totalNoBlock++
 						}
 					}
@@ -1354,7 +1363,7 @@ func (s *Scanner) keepCapabilities(ctx context.Context, in StatusInputs, st *Sta
 		}
 	}
 	if b, ok := s.UIBlocks(); ok {
-		ci.Blocks = b.Blocks
+		ci.Blocks, ci.RoutesNoBlock = b.Blocks, b.RoutesNoBlock
 		if ci.Blocks == nil {
 			ci.Blocks = []UIBlock{}
 		}
@@ -1531,10 +1540,22 @@ func blockRouteKey(path string) string {
 	return blockParam.ReplaceAllString(strings.TrimRight(path, "/"), "*")
 }
 
-// blockOwed: a contract GET route other than a liveness probe, the routes
-// scan.py's routes_no_block counts.
+// blockOwed: a contract GET route other than a liveness probe: with those no
+// block reads and the registry does not excuse, scan.py's routes_no_block.
 func blockOwed(method, path string) bool {
 	return method == "GET" && !blockProbe.MatchString(blockRouteKey(path))
+}
+
+// noBlockByRouteKey maps each route the registry says needs no block to why;
+// one with no why is not excused (scan.py's exempt_routes).
+func noBlockByRouteKey(rows []UIRouteNoBlock) map[string]string {
+	out := map[string]string{}
+	for _, r := range rows {
+		if r.Why != "" {
+			out[blockRouteKey(r.Route)] = r.Why
+		}
+	}
+	return out
 }
 
 // blocksByRouteKey maps each route key the blocks read to their ids, sorted;
