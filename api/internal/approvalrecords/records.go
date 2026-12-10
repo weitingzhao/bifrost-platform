@@ -119,8 +119,12 @@ func Newest(ctx context.Context, db eventlog.DB, k Kind) (map[string]Row, error)
 
 func newestTx(ctx context.Context, tx pgx.Tx, k Kind) (map[string]Row, error) {
 	out := map[string]Row{}
-	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (`+k.idColumn+`) `+k.idColumn+`, status, doc::text FROM `+k.table+`
-	  ORDER BY `+k.idColumn+`, version DESC`)
+	// The newest versions are picked from the primary key alone, so only their
+	// docs are read: sorting every version's doc spilled 26 MB of temporary
+	// files a call once one card had 5774 versions (5-approvals/I63).
+	rows, err := tx.Query(ctx, `SELECT r.`+k.idColumn+`, r.status, r.doc::text
+	  FROM (SELECT `+k.idColumn+`, max(version) AS version FROM `+k.table+` GROUP BY `+k.idColumn+`) n
+	  JOIN `+k.table+` r USING (`+k.idColumn+`, version)`)
 	if err != nil {
 		return nil, err
 	}
