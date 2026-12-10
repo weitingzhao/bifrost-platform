@@ -11,7 +11,7 @@ import { type Arrangement, arrangementOf, widgetsOf } from '../../sdk/arrangemen
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
-import { CLASSES, CLASS_BY_ID, UI_BLOCKS, UI_PRESETS, byClass, pageLine, type WidgetFamily } from './blockRegistry'
+import { CLASSES, CLASS_BY_ID, NOW_ID, UI_BLOCKS, UI_PRESETS, byClass, pageLine, type WidgetFamily } from './blockRegistry'
 import { OWED_DUES, OWED_SOURCES, type OwedDue, type OwedSource } from './owedBlocks'
 import { AUDIT_STATES, type AuditOrder, type AuditState } from './auditBlocks'
 import { CI_BLOCKS } from './ciBlocks'
@@ -186,7 +186,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   if (b0 != null) {
     const kept: string[] = []
     const parts = (q.get('part') ?? '').split(',').filter(Boolean)
-    for (const tok of b0.split(',').map(t => t.trim())) {
+    for (const tok of b0.split(',').map(t => t.trim().replace(/^[^@]+/, id => NOW_ID.get(id) ?? id))) {
       const m = /^([a-z][a-z-]+?)(?:@(s|S|M|L|XL))?$/.exec(tok)
       const at = m ? SECTION_AT.get(m[1]) : undefined
       if (!m || !at || (m[2] != null && m[2] !== 'XL' && isBlockId(m[1]))) { kept.push(tok); continue }

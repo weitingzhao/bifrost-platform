@@ -48,7 +48,6 @@
   "owed-list": true,
   "owner-said": true,
   "pg-backups": true,
-  "repositories-list": true,
   "sdk-conclusion": true,
   "sdk-orders": true,
   "sdk-read-times": true,

@@ -1,4 +1,5 @@
-import type { FaceRow, MapFace } from '../mapFace'
+import { scopeAddress } from '../../../sdk/scope'
+import type { FaceRow, MapFace, RepoFace, ReposFace } from '../mapFace'
 import { drawMapFaces } from './mapWidget'
 
 /** So many rows show; the block's own rows say the rest (Show all). */
@@ -15,7 +16,23 @@ const Row = ({ r }: { r: FaceRow }) => (
     {r.note ? <small title={r.note}>{r.note}</small> : null}
   </li>
 )
+const Keeper = ({ by }: { by: RepoFace['keeper'] }) => (by?.id ? <a href={scopeAddress({ kind: 'health', dom: by.id })}>{by.name}</a> : by?.name ?? 'Nobody')
+const Repo = ({ r }: { r: RepoFace }) => (
+  <div className="rp-r" data-bad={r.bad ? '' : undefined} data-off={r.off ? '' : undefined}>
+    <div className="rp-n"><b>{r.name}</b><small>{r.about}</small><small className="rp-in"><Keeper by={r.keeper} />{r.off || r.changed ? `, ${r.off ?? r.changed}` : ''}</small></div>
+    <span className="rp-map" title={r.title}>{r.on == null ? null : <span className="mf-bar"><i style={{ width: `${r.on * 100}%` }} /></span>}<em>{r.aside}</em></span>
+    <span className="rp-k"><Keeper by={r.keeper} /></span><span className="rp-u">{r.usedBy || '–'}</span><span className="rp-c">{r.off ?? (r.changed || 'Not read')}</span>
+  </div>
+)
+const Repos = ({ f }: { f: ReposFace }) => (
+  <div className="rp">
+    <div className="rp-r rp-h"><span>Repository</span><span>On the map</span><span className="rp-k">Kept by</span><span className="rp-u">Used by</span><span className="rp-c">Last change</span></div>
+    {f.groups.map(g => <section key={g.name}><h5>{g.name}<i>{g.rows.length}</i><small>{g.about}</small></h5>{g.rows.map(r => <Repo key={r.name} r={r} />)}</section>)}
+    {f.rest.length ? <p>{f.rest.map(x => <span key={x.label}><b>{x.label}:</b> {x.names.join(', ')}. </span>)}</p> : null}
+  </div>
+)
 export function MapFaceView({ face }: { face: MapFace }) {
+  if (face.repos) return <Repos f={face.repos} />
   const more = face.rows.length - SHOWN
   return (
     <div className="mf">

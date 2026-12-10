@@ -20,6 +20,8 @@ export type RegisteredBlock = {
   /** The widget families it can be drawn in, S always (bifrost-ui docs/VISUAL-LANGUAGE.md, Widgets). */
   families: WidgetFamily[]
   name: string
+  /** The ids it answered to before: an address that says one still opens it. */
+  was?: string[]
   /** The Summary tab's short name, 14 characters at most, when the name is longer (BRIEF-SPEC 5e); the line writes it. */
   tab?: string
   /** It works its own summary out (its module's card: true), not the frame's default S face (BRIEF-SPEC 3b, 5k).
@@ -95,6 +97,8 @@ export type LayerScheme = { source: string; parents: Record<string, string | nul
 
 export const UI_BLOCKS = REGISTRY.blocks as RegisteredBlock[]
 /** A block's name by its id, as the registry has it. */
+/** A block's id now, by one it had before. */
+export const NOW_ID: ReadonlyMap<string, string> = new Map(UI_BLOCKS.flatMap(b => (b.was ?? []).map(x => [x, b.id] as const)))
 export const BLOCK_NAME: ReadonlyMap<string, string> = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 export const LAYERS = REGISTRY.layers as Record<string, LayerScheme>
 export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]

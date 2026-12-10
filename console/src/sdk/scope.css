@@ -29,6 +29,8 @@
 .lf-rail { border-left: 1px solid var(--th-line); padding: 8px 24px; display: grid; grid-template-rows: repeat(3, 156px); align-content: start; } .lf-rail > div { display: flex; flex-direction: column; justify-content: center; border-bottom: 1px solid var(--th-line); min-width: 0; } .lf-rail > div:last-child { border: 0; }
 .lf-rail h4 { font-size: 13px; font-weight: 500; color: var(--th-dim); } .lf-rail strong { margin-top: 3px; font-size: 18px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .lf-rail strong[data-none] { color: var(--th-dim); } .lf-rail p { margin-top: 2px; color: var(--th-sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .lf-widgets { --gap: 16px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: start; } .lf-widgets > .lf-cell { margin-inline: 0; grid-column: span 12; }
+/* A later widget comes up into the room one before it left. While the page is arranged each stands at its place. */
+.lf-widgets:not([data-editing]) { grid-auto-flow: row dense; }
 .lf-cell[data-family=S] { grid-column: span 3; } .lf-cell[data-family=M] { grid-column: span 4; } .lf-cell[data-family=L] { grid-column: span 6; } .lf-cell[data-family=XL] { grid-column: span 12; }
 .lf-cell[data-family=tile] { grid-column: span 4; align-self: stretch; } .lf-widgets[data-within] > .lf-cell[data-family=tile] { grid-column: span 6; }
 .lf-widgets[data-within=L] > .lf-cell { grid-column: span 12; } .lf-widgets[data-within=L] > .lf-cell[data-family=S] { grid-column: span 6; } .lf .lf-widgets.cards-inner { grid-auto-rows: auto; }

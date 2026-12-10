@@ -88,7 +88,7 @@ describe('open= on a page of cards', () => {
     expect(briefHash(s)).toBe(`${MAP}&whole=1&as=text`)
     const text = briefText(s, buildBlocks(s, src), 'Read Dec 9, 1:00 PM CT')
     const whole = text.split('## Every widget whole')[1]!
-    for (const title of ['## Map', '## Division', '## Domain lights', '## Class checks', '## Coverage by place']) expect(whole).toContain(title)
+    for (const title of ['## Map', '## Division', '## Domain lights', '## Class checks', '## Repositories']) expect(whole).toContain(title)
     expect(whole).toContain('Alive: why d13')
     expect(whole.match(/same for all/g)).toHaveLength(1)
     expect(whole).not.toContain('more row')

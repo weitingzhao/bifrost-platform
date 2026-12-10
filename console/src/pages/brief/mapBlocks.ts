@@ -14,7 +14,8 @@ import { type CardGauge, type CardSide, type CardSummary, type ChartPart, gaugeM
 import { type WholeCounts, WHOLE_COLS, WHOLE_COLUMNS, interfaceLine, wholeCounts, wholeTable } from './capabilityBlocks'
 import { blockModule } from './blockModule'
 import { divisionBlock } from './mapDivision'
-import type { MapCard } from './mapFace'
+import type { MapCard, RepoFace, ReposFace } from './mapFace'
+import { REPOSITORIES, type RepoRow, groupsOf, keeper, lastChange, usersOf } from './repositories'
 import { fixesBlock, keptUpBlock, scanBlock, unclaimedBlock } from './mapMore'
 import { type ProgressDay, type ProgressKey, wasOf } from './mapProgress'
 import { type SummaryGoal, summaryGoal } from './summaryGoal'
@@ -396,7 +397,36 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
   const sum = (f: (x: (typeof inv)[number]) => number | undefined) => read.reduce((n, x) => n + (f(x) ?? 0), 0)
   const off = read.filter(x => (x.off_map ?? 0) > 0).sort((a, z) => (z.off_map ?? 0) - (a.off_map ?? 0))
   const whole = read.filter(x => !x.gap && !x.off_map && !x.stale_rows)
-  const b: Block = {
+  // The places that are repositories, each with what the list says of it; the others, and the retired, in one line.
+  const listed = REPOSITORIES.of(src), known = listed.ok ? listed.data.rows : [], at = new Map(inv.map(x => [x.repo, x]))
+  const aside = (p: (typeof inv)[number] | undefined) => (!p?.measured ? 'Not scanned' : p.gap ? `gap ${p.gap}` : p.stale_rows ? `${p.stale_rows} stale` : !p.off_map ? 'All' : p.on_map ? `${p.off_map} off` : 'None')
+  const faceOf = (r: RepoRow): RepoFace => {
+    const p = at.get(r.name), lost = r.state === 'not_registered'
+    return {
+      name: r.name, about: lost ? 'In Gitea, and not in the list' : r.purpose ?? '', keeper: keeper(r), usedBy: usersOf(r), changed: lastChange(r.last_commit, now) ?? '',
+      on: p?.measured ? (p.total ? p.on_map! / p.total : 1) : null, aside: aside(p), bad: Boolean(p?.measured && !whole.includes(p)),
+      ...(p?.measured ? { title: `${p.on_map} of ${p.total} on the map` } : {}), ...(lost ? { off: 'Not in the list' } : r.state === 'not_built' ? { off: 'Being made' } : {}),
+    }
+  }
+  const retired = known.filter(r => r.state === 'retired'), others = inv.filter(x => !known.some(r => r.name === x.repo))
+  const repos: ReposFace | undefined = known.length ? {
+    groups: groupsOf(known).map(g => ({ ...g, rows: g.rows.map(faceOf) })),
+    rest: [{ label: 'Also on the map', names: others.map(x => `${x.repo} (${aside(x).toLowerCase()})`) }, { label: 'Retired', names: retired.map(r => r.name) }].filter(x => x.names.length),
+  } : undefined
+  const inUse = known.filter(r => r.state === 'in_use' || r.state === 'not_registered'), lost = inUse.filter(r => r.state === 'not_registered'), being = known.length - inUse.length - retired.length
+  const open = inUse.filter(r => r.public === true).length, shut = inUse.filter(r => r.public === false).length
+  const says = repos ? [`${plural(inUse.length, 'repository', 'repositories')}, ${inUse.filter(r => whole.some(x => x.repo === r.name)).length} of them wholly on the map.`, lost.length ? `Not in the list: ${lost.map(r => r.name).join(', ')}.` : '', open || shut ? `${open} public, ${shut} private.` : '', being ? `${being} being made.` : ''].filter(Boolean).join(' ') : `${whole.length} of ${inv.length} places are whole.${listed.ok ? '' : ' The list of repositories was not read.'}`
+  const b: Block = repos ? {
+    id, title: BLOCK_NAME.get(id) ?? id, columns: ['Repository', 'On the map', 'Kept by', 'Used by', 'Last change'], wholeInText: true, nameSubInText: true,
+    cols: [{ width: '40%', narrow: '62%', wrap: 'any' }, { narrow: '38%', role: 'text' }, { role: 'text', wrap: 'word', hideNarrow: true }, { role: 'text', wrap: 'any', hideNarrow: true }, { role: 'text', hideNarrow: true }],
+    source: `the list of repositories, each place's coverage (${statusSource}, inventory)`,
+    lead: `${sum(x => x.on_map)} of ${sum(x => x.total)} on the map · ${inUse.length} repositories`,
+    rows: repos.groups.flatMap(g => [[{ text: `${g.name}, ${g.rows.length}`, sub: g.about, head: true }], ...g.rows.map(r => [
+      { text: r.name, sub: r.about, ...(r.off === 'Not in the list' ? { tone: 'down' as const } : {}) }, { text: r.aside, ...(r.title ? { sub: r.title } : {}), ...(r.bad ? { tone: 'down' as const } : r.on == null ? { tone: 'muted' as const } : {}) },
+      r.keeper ? { text: r.keeper.name } : muted('Nobody'), r.usedBy ? { text: r.usedBy } : muted('–'), r.off === 'Being made' ? { text: r.off } : r.changed ? { text: r.changed } : muted('Not read'),
+    ])]),
+    notes: [...repos.rest.map(x => `${x.label}: ${x.names.join(', ')}.`), ...(listed.ok && listed.data.uses_not_read.length ? [`Not read for what they use: ${listed.data.uses_not_read.join(', ')}; Used by may lack them.`] : [])],
+  } : {
     id, title: BLOCK_NAME.get(id) ?? id, columns, source,
     lead: `${sum(x => x.on_map)} of ${sum(x => x.total)} on the map · ${inv.length} places · ${gaps.length} with a gap · ${stale.length} with stale rows`,
     rows: inv.map(x => x.measured
@@ -407,11 +437,12 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
     // How much is on the map, as the name says. That the sums add up is a check on the scan, not coverage: it read 100%
     // with all of Finance off the map (a Codex reader, 2026-12-09).
     ...gauged(kept(src, 'inventory', { good: sum(x => x.on_map), of: sum(x => x.total), what: 'files, tables and workloads on the map' })),
-    say: gaps.length ? `${gaps.map(x => x.repo).join(', ')}: the scan misses or double-counts files.` : `${whole.length} of ${inv.length} places are whole.`,
-    exceptions: [...gaps.map(x => ({ key: 'idle' as const, text: x.repo, aside: `gap ${x.gap}`, href })), ...stale.map(x => ({ key: 'waiting' as const, text: x.repo, aside: plural(x.stale_rows ?? 0, 'stale row'), href })), ...off.map(x => ({ key: 'waiting' as const, text: x.repo, aside: `${x.off_map} off the map${x.whole ? ', kept as one entry' : ''}`, href }))].slice(0, 3),
+    say: gaps.length ? `${gaps.map(x => x.repo).join(', ')}: the scan misses or double-counts files.` : says,
+    exceptions: [...lost.map(r => ({ key: 'idle' as const, text: r.name, aside: 'not in the list', href })), ...gaps.map(x => ({ key: 'idle' as const, text: x.repo, aside: `gap ${x.gap}`, href })), ...stale.map(x => ({ key: 'waiting' as const, text: x.repo, aside: plural(x.stale_rows ?? 0, 'stale row'), href })), ...off.map(x => ({ key: 'waiting' as const, text: x.repo, aside: `${x.off_map} off the map${x.whole ? ', kept as one entry' : ''}`, href }))].slice(0, 3),
     ...(read.length < inv.length ? { notMeasured: inv.filter(x => !x.measured).map(x => x.repo) } : {}),
     zero: gaps.length === 0 && stale.length === 0,
     mapFace: {
+      ...(repos ? { repos } : {}),
       rows: inv.filter(x => !whole.includes(x)).sort((a, z) => (z.off_map ?? 0) - (a.off_map ?? 0)).map(x => x.measured ? { text: x.repo, share: x.total ? x.on_map / x.total : 1, aside: x.gap ? `gap ${x.gap}` : x.off_map ? `${x.off_map} off` : plural(x.stale_rows ?? 0, 'stale row'), bad: Boolean(x.gap || x.off_map), title: `${x.on_map} of ${x.total} on the map` } : { text: x.repo, aside: 'not measured' }),
       rest: { label: 'Whole', names: whole.map(x => x.repo) },
     },
@@ -419,7 +450,7 @@ function detailBlock(id: Exclude<MapBlockId, 'map-conclusion'>, spec: BriefSpec,
 }
 
 /** The map blocks (Brief spec 3b). */
-export const MAP = blockModule({ ids: MAP_BLOCKS, readings: MAP_READINGS, build: mapBlock, card: true })
+export const MAP = blockModule({ ids: MAP_BLOCKS, readings: MAP_READINGS, build: mapBlock, card: true, sources: [REPOSITORIES] })
 
 // ---- the whole (map-whole; owner_said 2026-12-08: the elephant in one page, each domain's own piece) ----
 

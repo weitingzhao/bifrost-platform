@@ -381,7 +381,6 @@
         "market-data-freshness",
         "network-status",
         "ib-gateway",
-        "repositories-list",
         "line-background",
         "lines-now",
         "map-scan",
@@ -4222,29 +4221,34 @@
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "XL"],
-      "name": "Coverage by place",
-      "tab": "Coverage",
+      "name": "Repositories",
+      "was": ["repositories-list"],
       "own_card": true,
-      "answers": "Each repository's, the platform database's and the cluster's total, on map, off map, gap and stale rows",
+      "answers": "Which repositories we keep: what each is for, how much of it is on the map, who keeps it, what uses it and when it last changed",
       "ask": [
         "哪个仓库没上图",
-        "覆盖率"
+        "覆盖率",
+        "有多少 repo",
+        "管着哪些仓库",
+        "which repositories do we keep"
       ],
       "ask_source": "foundation map line, 12-07 (preset=map, for the Owner)",
       "url": "#brief?b=map-inventory&line=0-2-catalog",
       "owner": "foundation",
       "line": "0-2-catalog",
       "reads": [
-        "/api/v1/catalog/status"
+        "/api/v1/catalog/status",
+        "/api/v1/catalog/repositories"
       ],
       "summary": {
         "goal": "Everything that runs or is stored is on the map",
         "main": "how much of every place is on the map, and its grade",
-        "say": "which places do not add up, or that every one does",
+        "say": "how many repositories, how many of them wholly on the map, any not in the list, how many public and private; which places do not add up",
         "state": "watch with a gap or stale rows",
-        "exceptions": "the places with a gap, then with stale rows, then the most off the map",
+        "exceptions": "a repository not in the list, then the places with a gap, then with stale rows, then the most off the map",
         "reads": [
-          "/api/v1/catalog/status"
+          "/api/v1/catalog/status",
+          "/api/v1/catalog/repositories"
         ],
         "chart": "none",
         "size": "m"
@@ -6269,44 +6273,6 @@
       }
     },
     {
-      "id": "repositories-list",
-      "class": "health",
-      "product": "brief",
-      "kind": "block",
-      "families": [
-        "S",
-        "XL"
-      ],
-      "name": "Repositories",
-      "answers": "Which repositories we manage, what each is for, and whether each is in place",
-      "ask": [
-        "有多少 repo",
-        "管着哪些仓库",
-        "which repositories do we manage"
-      ],
-      "ask_source": "said",
-      "url": "#brief?b=repositories-list",
-      "owner": "foundation",
-      "line": "0-foundation-decouple",
-      "reads": [
-        "/api/v1/catalog/repositories"
-      ],
-      "own_card": true,
-      "summary": {
-        "main": "repositories in place (in the list and in Gitea) of all in use",
-        "say": "how many, how many public and private, how many retired and being made; the ones not in the list by name",
-        "state": "watch while one in Gitea is not in the list; clear otherwise; unmeasured when the Map has not measured them",
-        "exceptions": "those in Gitea and not in the list, at most 3",
-        "reads": [
-          "/api/v1/catalog/repositories"
-        ],
-        "chart": "none",
-        "size": "s",
-        "goal": "Every repository is in the list and in Gitea",
-        "goal_by": "sdk-audit m_01M9GKNVDANCCH8SQGZTV46D9J"
-      }
-    },
-    {
       "id": "line-background",
       "class": "now",
       "product": "brief",
@@ -6615,8 +6581,7 @@
         "data-husbandry",
         "market-data-freshness",
         "network-status",
-        "ib-gateway",
-        "repositories-list"
+        "ib-gateway"
       ]
     },
     {

@@ -1,4 +1,4 @@
 import { mapWidget } from './mapWidget'
 
-/** How much of every place is on the map: the places not whole. */
-export default mapWidget('map-inventory')
+/** The repositories we keep, and how much of each is on the map. */
+export default mapWidget('map-inventory', w => ({ ...w, size: 'XL' }))

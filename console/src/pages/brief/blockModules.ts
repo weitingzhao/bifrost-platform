@@ -46,7 +46,6 @@ import { DATA_HUSBANDRY } from './dataHusbandryBlock'
 import { MARKET_DATA_FRESHNESS } from './marketDataFreshnessBlock'
 import { NETWORK_STATUS } from './networkStatusBlock'
 import { IB_GATEWAY } from './ibGatewayBlock'
-import { REPOSITORIES_LIST } from './repositoriesListBlock'
 import { LINE_BACKGROUND } from './lineBackgroundBlock'
 
 /*
@@ -102,7 +101,6 @@ export const MODULES = [
   MARKET_DATA_FRESHNESS,
   NETWORK_STATUS,
   IB_GATEWAY,
-  REPOSITORIES_LIST,
   LINE_BACKGROUND,
 ] as const
 

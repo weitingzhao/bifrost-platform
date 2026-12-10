@@ -15,3 +15,16 @@
 .mf-bar i { display: block; height: 100%; border-radius: calc(4px * var(--th-corner)); background: var(--th-mark); }
 .mf > p { padding-top: 8px; border-top: 1px solid var(--th-line); font-size: 13px; color: var(--th-dim); } .mf > p b { font-weight: 560; color: var(--th-sub); } .mf > p:first-child { border-top: 0; padding-top: 0; }
 @container wd (max-width: 520px) { .mf li { grid-template-columns: minmax(0, 1fr) auto; } .mf li .mf-mid:not(:empty) { grid-column: 1 / -1; grid-row: 2; } .mf li .mf-mid:empty { display: none; } }
+
+/* The repositories: a column for each thing there is room for; what has none goes under the name. */
+.rp-r { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 2px 18px; align-items: start; padding: 9px 0; border-top: 1px solid var(--th-line); }
+.rp .rp-h { display: none; border-top: 0; padding: 0 0 2px; font-size: 13px; color: var(--th-dim); }
+.rp h5 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; margin: 18px 0 6px; font-size: 15px; font-weight: 600; } .rp h5 :is(i, small) { font-style: normal; font-weight: 400; color: var(--th-dim); } .rp h5 small { font-size: 13px; }
+.rp-n { min-width: 0; } .rp-n b { display: block; font-weight: 560; overflow-wrap: anywhere; } .rp-n small { display: block; font-size: 13px; color: var(--th-sub); } .rp-n .rp-in { color: var(--th-dim); }
+.rp-map { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 9px; align-items: center; min-height: 21px; } .rp-map em { font-style: normal; font-size: 13px; text-align: right; color: var(--th-sub); white-space: nowrap; } .rp-map > em:only-child { grid-column: 1 / -1; } .rp-r[data-bad] em { color: var(--th-warn); }
+.rp-k, .rp-u, .rp-c { display: none; min-width: 0; color: var(--th-sub); overflow-wrap: anywhere; } .rp-h :is(.rp-k, .rp-u, .rp-c) { color: inherit; } .rp-r[data-off] .rp-c { color: var(--th-warn); }
+.rp > p { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--th-line); font-size: 13px; color: var(--th-dim); } .rp > p b { font-weight: 560; color: var(--th-sub); }
+.rp a { color: inherit; text-decoration: underline; text-decoration-color: var(--th-line); text-underline-offset: 3px; } .rp a:hover { color: var(--th-text); text-decoration-color: currentColor; }
+@container wd (max-width: 360px) { .rp-r { grid-template-columns: minmax(0, 1fr); } .rp-map { max-width: 220px; } }
+@container wd (min-width: 620px) { .rp-r { grid-template-columns: minmax(0, 1fr) 150px 92px 92px; } .rp .rp-h { display: grid; } .rp-k, .rp-c { display: block; } .rp-n .rp-in { display: none; } }
+@container wd (min-width: 900px) { .rp-r { grid-template-columns: minmax(0, 1.5fr) minmax(150px, .7fr) 110px minmax(0, 1fr) 104px; } .rp-u { display: block; } }

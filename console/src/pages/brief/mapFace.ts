@@ -20,6 +20,10 @@ export type FaceRow = {
   /** A bar, 0 to 1. */
   share?: number
 }
-export type MapFace = { rows: FaceRow[]; rest?: { label: string; names: string[] } }
+/** A repository: on, how much of it is on the map, 0 to 1 (null: the scan has not read it); aside says it in a word. */
+export type RepoFace = { name: string; about: string; keeper: { id: string | null; name: string } | null; usedBy: string; changed: string; on: number | null; aside: string; bad: boolean; /** Not in use as the list says. */ off?: string; title?: string }
+/** The repositories in their groups, and the rest in one line: a name, and what is said of it. */
+export type ReposFace = { groups: { name: string; about: string; rows: RepoFace[] }[]; rest: { label: string; names: string[] }[] }
+export type MapFace = { repos?: ReposFace; rows: FaceRow[]; rest?: { label: string; names: string[] } }
 /** A map block's card: the summary every block has, and what its widget draws and counts. */
 export type MapCard = CardSummary & { mapFace?: MapFace; stops?: Stop[]; verdicts?: Verdict[]; /** Debt: how many are owed. */ owing?: number }

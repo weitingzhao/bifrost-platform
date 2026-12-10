@@ -25,6 +25,8 @@ export type Parted = { rows: { domain: string | null }[]; of: (rows: never[], do
 /** One widget as it is plugged in: its form, and how it is made from what was read. Not answered yet: undefined; not read: why. */
 export type Plug = {
   id: string; name: string
+  /** The ids it had before: an address that says one still opens it. */
+  was?: readonly string[] | undefined
   /** Its name where there is little room. */
   tab?: string | undefined
   class: BandKind

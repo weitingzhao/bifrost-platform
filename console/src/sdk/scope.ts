@@ -1,5 +1,5 @@
 import { type BandKind, CLASS_IDS } from './classes'
-import { DOMAINS, DOMAIN_BY_ID, HOST, PLUG_BY_ID } from './host'
+import { DOMAINS, DOMAIN_BY_ID, HOST, PLUGS, PLUG_BY_ID } from './host'
 
 /*
  * One page, the lobby, opened by two choices: whose (a domain) and what (a class); one left out is all. The address holds
@@ -24,7 +24,7 @@ export function scopeOf(hash: string): Scope | null {
   const q = new URLSearchParams(hash.split('?')[1] ?? '')
   const dom = HOST.opens ? HOST.opens(hash, q) : [...q.keys()].some(k => !KEYS.has(k)) ? undefined : DOMAINS.find(d => d.id === q.get('at'))?.id ?? null
   if (dom === undefined) return null
-  const only = [...new Set((q.get('w') ?? '').split(',').filter(Boolean))], lead = q.get('lead') === 'all' ? undefined : CLASS_IDS.find(k => k === q.get('lead')) ?? PLUG_BY_ID.get(only[0] ?? '')?.class
+  const only = [...new Set((q.get('w') ?? '').split(',').filter(Boolean).map(id => PLUG_BY_ID.get(id)?.id ?? PLUGS.find(p => p.was?.includes(id))?.id ?? id))], lead = q.get('lead') === 'all' ? undefined : CLASS_IDS.find(k => k === q.get('lead')) ?? PLUG_BY_ID.get(only[0] ?? '')?.class
   return lead ? { kind: lead, dom, ...(only.length ? { only } : {}) } : { kind: CLASS_IDS[0]!, dom, every: true, ...(only.length ? { only } : {}) }
 }
 /** The proposed arrangement an address previews (proposal=<sha256 hex>). */
