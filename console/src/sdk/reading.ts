@@ -4,18 +4,22 @@
  */
 
 export const FORMS = ['number', 'rows', 'steps', 'series', 'events'] as const
-export type Answer = { /** When it was so. */ at: string } & (
+/** What a number is to reach, kept by the system where whoever set it can be looked up (by); a widget sets none. Of rows,
+ *  nothing wrong with any of them. */
+export type Goal = { by: string; better?: 'higher' | 'lower'; to?: number }
+export type Answer = { /** When it was so. */ at: string; goal?: Goal } & (
   /** A number; of: of how many. */
   | { form: 'number'; value: number; of?: number; unit?: string }
-  /** bad: something is wrong with it. days: how long it has waited. */
+  /** bad: whether something is wrong with it, where it says. days: how long it has waited. */
   | { form: 'rows'; rows: { id?: string; text: string; aside?: string; days?: number; bad?: boolean }[] }
   /** at: which step it is at, counted from 0. */
   | { form: 'steps'; steps: string[]; runs: { id?: string; text: string; step: number; seconds?: number; state: 'moving' | 'waiting' | 'stopped' }[] }
   | { form: 'series'; unit?: string; points: { at: string; value: number | null }[] }
   | { form: 'events'; events: { at: string; text: string; bad?: boolean }[] }
 )
-/** One thing a system can be asked: what it means, the form it answers in, and the domain it comes from. */
-export type Reading = { id: string; means: string; form: (typeof FORMS)[number]; domain: string | null }
+/** One thing a system can be asked: what it means, the form it answers in, and the domain it comes from; name and ask:
+ *  what a person calls it, and the words they ask it in. */
+export type Reading = { id: string; name?: string; ask?: readonly string[]; means: string; form: (typeof FORMS)[number]; domain: string | null }
 /** What was read of one. */
 export type Read = { ok: true; answer: Answer } | { ok: false; why: string }
 

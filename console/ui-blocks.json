@@ -3833,7 +3833,8 @@
       "answers": "How much CPU, memory and root disk each node has left against its 7-day peak, and how the cluster's CPU is used",
       "ask": [
         "还剩多少",
-        "哪台快满了"
+        "哪台快满了",
+        "机器内存够不够"
       ],
       "ask_source": "compute interface line sdk-compute-ui, 12-08 (preset=compute; the asks checked by 6-compute)",
       "url": "#brief?b=compute-room&line=6-compute",

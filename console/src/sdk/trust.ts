@@ -14,7 +14,7 @@ export type Trust = { answers: Answer[]; score: number; wrong: boolean }
 export const FRESH_MIN = 30
 const agoMin = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} min ago`
 export function trustOf(w: Widget, b: Pick<Plug, 'id' | 'goal' | 'goal_by' | 'fresh_min'>, d: Pick<Data, 'now' | 'readAt' | 'agrees'>, goesBad: Readonly<Record<string, boolean>> = HOST.goesBad ?? {}): Trust {
-  const at = d.readAt?.get(b.id), bad = goesBad[b.id], same = d.agrees?.get(b.id), by = b.goal ? b.goal_by : undefined
+  const at = d.readAt?.get(b.id), bad = goesBad[b.id], same = d.agrees?.get(b.id), by = w.goal ? w.goal.by : b.goal ? b.goal_by : undefined
   const lately: Answer = w.dark ? { q: 'Read lately', yes: false, say: 'Not read' } : at == null ? { q: 'Read lately', yes: null, say: 'Not checked' } : { q: 'Read lately', yes: d.now - at <= (b.fresh_min ?? FRESH_MIN) * 60_000, say: agoMin(d.now - at) }
   const answers: Answer[] = [
     lately,

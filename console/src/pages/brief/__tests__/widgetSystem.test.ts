@@ -42,6 +42,16 @@ describe('a widget put on this Console by a call', () => {
 })
 
 describe('what this platform can be asked', () => {
+  // m_01M9GS6Z6C (2026-12-10): the goal is a standard's, or there is none; and it is asked for in Chinese.
+  it('has the goal a line’s standard sets it, and none that no standard does', async () => {
+    const set = { standard: '3-4-verify-release-ci/S1', better: 'lower', target: 1200, met: true }
+    const e: Evaluation = { ...READOUT, readings: [of('main_to_prod_p50_seconds', 'seconds', {}, 732, set), of('some_ratio', 'ratio', { line: 'a' }, 0.5, { ...set, better: 'higher', target: 0.95, met: false }), of('some_ratio', 'ratio', { line: 'b' }, 0.9)] }
+    expect(answerIn('main_to_prod_p50_seconds', e)).toMatchObject({ goal: { by: '3-4-verify-release-ci/S1', better: 'lower', to: 1200 } })
+    expect(answerIn('some_ratio', e)).toMatchObject({ goal: { by: '3-4-verify-release-ci/S1' }, rows: [{ text: 'b' }, { text: 'a', bad: true }] })
+    expect(answerIn('guard_blocks', READOUT)).not.toHaveProperty('goal')
+    expect((answerIn('pass_ratio.rows', READOUT) as { rows: object[] }).rows[0]).not.toHaveProperty('bad')
+    expect(await rig().system.find!('闸门拦了多少次')).toMatch(/`guard_blocks` What the guard refused/)
+  })
   it('is every number of its readout: whole, in its parts, or the times of them', () => {
     expect(readingsIn(READOUT).map(r => [r.id, r.form, r.domain])).toEqual([['guard_blocks', 'number', 'station'], ['pass_ratio', 'number', 'station'], ['pass_ratio.rows', 'rows', 'station'], ['last_called', 'events', 'station'], ['nobody_measures', 'number', 'station']])
     expect(answerIn('pass_ratio', READOUT)).toMatchObject({ form: 'number', value: 95.1, unit: '%' })

@@ -1,11 +1,13 @@
 import { CLASS_BY_ID } from '../classes'
-import { FIELDS, type WidgetForm, fits, formed, formsOf, unfilled } from '../form'
+import { FIELDS, type WidgetForm, aimed, fits, formed, formsOf, unfilled, unmissable } from '../form'
 import { DOMAINS, type Host, PLUGS, PLUG_BY_ID, start } from '../host'
 import { type Answer, type Read, type Reading, readOf } from '../reading'
-import { refusal, ruled } from '../scopeClasses'
+import { countOf, refusal, ruled } from '../scopeClasses'
+import { widgetsOf } from '../scopeWidgets'
 import { toldAll, wordsOf } from '../told'
+import { trustIn } from '../trustPage'
 import { type Data, type Widget, nameOf, plural } from '../widget'
-import { type Ask, type System, pieces, pointedBy } from './carry.ts'
+import { type Ask, type System, type Told, lineOf, pieces, pointedBy } from './carry.ts'
 
 /*
  * What an agent does with the widgets of a system, each by one call: connect says what this is; try makes a change in a
@@ -30,6 +32,8 @@ export type Place = {
   /** What the widgets of its own code read. */
   data: () => Promise<Data>
   keep: Keep
+  /** How a reading comes to have a goal here, in a sentence. Whose a domain's widgets in the code are, and how to ask them. */
+  goals?: string; keeper?: (domain: string | null) => string | null
   /** What its calls are named, where not as the engine's own tools are. */
   calls?: Partial<Calls>
 }
@@ -51,20 +55,23 @@ export const standOn = (p: Pick<Place, 'host'>, forms: readonly WidgetForm[]): v
 /** A system with these forms on it. A widget that has since come into its own code is the code's. */
 export const hostWith = (h: Host, forms: readonly WidgetForm[]): Host => ({ ...h, plugs: [...h.plugs, ...forms.filter(f => !h.plugs.some(x => x.id === f.id)).map(formed)] })
 
-type Check = { is: string; no?: string }
-const yes = (is: string): Check => ({ is }), no = (is: string, why: string): Check => ({ is, no: why })
+const ended = (t: string) => t.replace(/[.。]?$/, '.')
+type Check = { is: string; no?: string; /** Passed, and to be known. */ note?: string }
+const yes = (is: string, note?: string): Check => ({ is, ...(note ? { note } : {}) }), no = (is: string, why: string): Check => ({ is, no: why })
 /** Two questions that are one. */
 const alike = (a: string, b: string) => { const x = pieces(a), y = pieces(b), both = [...x].filter(k => y.has(k)).length; return both > 0 && both / (x.size + y.size - both) >= 0.7 }
 const named = (id: string) => `${id} (${PLUG_BY_ID.get(id)?.name ?? id})`
+/** A widget by its id, or by the name a person reads. */
+const called = (x: string) => PLUG_BY_ID.get(x) ?? PLUGS.find(p => p.name.toLowerCase() === x.trim().toLowerCase())
 
 /** What a change would do, looked at from every side: in the room it would make, with what was read. */
 function looked(p: Place, readings: readonly Reading[], a: Ask, forms: readonly WidgetForm[], data: Data): { checks: Check[]; before: WidgetForm | null; after: WidgetForm | null; shows: string | null } {
   standOn(p, forms)
-  const T = callsOf(p), id = String((typeof a.widget === 'string' ? a.widget : a.widget?.id) ?? ''), before = forms.find(f => f.id === id) ?? null, there = PLUG_BY_ID.has(id)
+  const T = callsOf(p), id = String((typeof a.widget === 'string' ? a.widget : a.widget?.id) ?? ''), before = forms.find(f => f.id === id) ?? null, there = called(id)
   const out = (checks: Check[], after: WidgetForm | null = null, shows: string | null = null) => ({ checks, before, after, shows })
   const mine = forms.map(f => f.id).join(', ') || 'none'
   if (a.change !== 'put in' && a.change !== 'change' && a.change !== 'take out') return out([no('The change is one there is', `${JSON.stringify(a.change)} is none: say put in, change or take out`)])
-  if (a.change !== 'put in' && !before) return out([no('It is there to change', there ? `${named(id)} is in the code of ${p.name}, and no call changes it; those a call can change: ${mine}` : `no widget is called ${id || '(no id given)'}; those a call can change: ${mine}`)])
+  if (a.change !== 'put in' && !before) return out([no('It is there to change', there && forms.some(f => f.id === there.id) ? `${id} is the name of ${there.id}; give that id` : there ? `${named(there.id)} is in the code of ${p.name}, and no call changes it. ${p.keeper?.(there.home) ?? `Ask whoever keeps ${p.name}`}. Read it by ${T.widget(there.id)}. Those a call can change: ${mine}` : `no widget is called ${id || '(no id given)'}; ${T.find} with the words on it finds one. Those a call can change: ${mine}`)])
   const others = (but: string) => toldAll(T.widget).filter(w => !w.heard && w.id !== but)
   const words = () => new Map(PLUGS.map(x => [x.id, wordsOf(x.id, data)]))
   const was = words()
@@ -86,7 +93,12 @@ function looked(p: Place, readings: readonly Reading[], a: Ask, forms: readonly 
   if (!fits(after.class, r.form)) return out([...checks, no('Its class can be shown from it', `${r.id} answers with ${r.form}, and ${CLASS_BY_ID[after.class].name} is shown from ${formsOf(after.class).join(', ')}; give another class or another reading`)])
   checks.push(yes('Its class can be shown from it'))
   standOn(p, [...forms.filter(f => f.id !== id), after])
-  const p1 = PLUG_BY_ID.get(id)!, made = p1.make(data), bad = made && typeof made === 'object' ? refusal(ruled(made as Widget, p1)) : 'it made nothing'
+  const never = after.class === 'health' ? unmissable(got.answer) : null
+  if (never) checks.push(no('Its goal can be missed', `${never}; show it under another class, or have that goal put right`))
+  const p1 = PLUG_BY_ID.get(id)!, made = p1.make(data), as = made && typeof made === 'object' ? ruled(made as Widget, p1) : null, bad = as ? refusal(as) : 'it made nothing'
+  if (as && !never) { const aim = after.class === 'health' ? aimed(got.answer) : null; checks.push(aim ? yes('It is counted', `its goal is ${aim.is}, set by ${aim.by}`) : countOf(as) ? yes('It is counted') : yes('It is shown, and not counted', after.class === 'health' ? `${r.id} has no goal${p.goals ? `. ${p.goals}` : ''}` : `${r.id} does not say what ${CLASS_BY_ID[after.class].name} counts`)) }
+  const all = widgetsOf(data, [p1], []), trust = trustIn(all, { kind: after.class, dom: after.domain, only: [id] }), wrong = trust?.faults[0] ?? (trust?.wrong ? 'the engine finds it wrong' : null)
+  checks.push(wrong ? no('It does not contradict itself', wrong) : yes('It does not contradict itself'))
   checks.push(bad ? no('The engine can show it', bad) : yes('The engine can show it'))
   const told = toldAll(), lost = after.ask.find(q => !pointedBy(q, told).some(w => w.id === id))
   checks.push(lost ? no('Its questions lead to it', `"${lost}" leads to ${pointedBy(lost, told).map(w => named(w.id)).join(' and ') || 'nothing'}; say it in words of its own`) : yes('Its questions lead to it'))
@@ -101,14 +113,19 @@ function answered(a: Answer): string {
   return `${JSON.stringify({ ...a, [key]: a.form === 'series' ? all.slice(-FEW) : all.slice(0, FEW) })}\nThese are ${FEW} of ${all.length}, the ${a.form === 'series' ? 'last' : 'first'}.`
 }
 /** Words that say nothing of what is asked. */
-const PLAIN = /^(?:the|and|are|is|of|in|how|what|which|who|when|many|much|long|any|for|has|have|been|its|this|that|from|with|per|each|now|it|to|on|by|do|we|last|not|a|an)$/
-/** The readings a question is of: those it points to, then those that have its words, the rarest first. */
+const PLAIN = /^(?:the|and|are|is|of|in|how|what|which|who|when|many|much|long|any|for|has|have|been|its|this|that|from|with|per|each|now|it|to|on|by|do|we|last|not|a|an|怎么|么样|什么|有没|没有|哪个|现在|多少)$/
+/** What has a question's words, the rarest first, what it is called and asked in before what it says of itself; nothing
+ *  that has less than this much of them, but what is named in it. */
+function nearest(ask: string, told: readonly Told[], least: number): Told[] {
+  const own = told.map(t => pieces(`${t.name} ${t.ask.join(' ')}`)), all = told.map(t => pieces(t.answers)), got = [...pieces(ask)].filter(x => x.length > 1 && !PLAIN.test(x))
+  const worth = new Map(got.map(x => [x, 1 / Math.log(3 + told.filter((_, i) => own[i]!.has(x) || all[i]!.has(x)).length)] as const)), whole = [...worth.values()].reduce((a, n) => a + n, 0)
+  const near = told.map((t, i) => ({ t, n: got.reduce((a, x) => a + worth.get(x)! * (own[i]!.has(x) ? 1 : all[i]!.has(x) ? 0.4 : 0), 0), named: [...pieces(t.name)].every(x => got.includes(x)) })).filter(x => x.named || x.n >= whole * least).sort((x, y) => Number(y.named) - Number(x.named) || y.n - x.n)
+  return near.filter(x => x.named || x.n >= near[0]!.n * 0.6).map(x => x.t)
+}
+const nameOfReading = (r: Reading) => r.name ?? r.id.replace(/[-_./]/g, ' ')
 function readingsFor(ask: string, readings: readonly Reading[]): Reading[] {
-  const told = readings.map(r => ({ id: r.id, name: r.id.replace(/[-_./]/g, ' '), class: '', domain: null, ask: [r.means], answers: r.means, open: '', read: '' }))
-  const words = told.map(t => pieces(`${t.name} ${t.answers}`)), got = [...pieces(ask)].filter(x => x.length > 1 && !PLAIN.test(x))
-  const worth = new Map(got.map(x => { const n = words.filter(w => w.has(x)).length; return [x, n ? 1 / Math.log(2 + n) : 0] as const }))
-  const at = pointedBy(ask, told).map(w => w.id), near = told.map((t, i) => ({ id: t.id, n: got.reduce((s, x) => s + (words[i]!.has(x) ? worth.get(x)! : 0), 0) })).filter(x => x.n).sort((x, y) => y.n - x.n)
-  return [...new Set([...at, ...near.filter(x => x.n >= near[0]!.n * 0.6).map(x => x.id)])].slice(0, FEW / 2).map(id => readings.find(r => r.id === id)!)
+  const told = readings.map(r => ({ id: r.id, name: nameOfReading(r), class: '', domain: null, ask: r.ask ?? [r.means], answers: r.means, open: '', read: '' }))
+  return [...new Set([...pointedBy(ask, told), ...nearest(ask, told, 0.25)].map(t => t.id))].slice(0, FEW / 2).map(id => readings.find(r => r.id === id)!)
 }
 
 export function systemOf(p: Place): System {
@@ -129,12 +146,20 @@ export function systemOf(p: Place): System {
     standOn(p, forms)
     return { ...seen, all }
   }
-  const list = (cs: Check[]) => cs.map(c => (c.no ? `- no: ${c.is}. Found: ${c.no}.` : `- yes: ${c.is}.`)).join('\n')
-  const readingLine = (r: Reading) => { const by = PLUGS.filter(x => x.reading === r.id).map(x => x.id); return `- \`${r.id}\` (${r.form}${r.domain ? `, ${nameOf(r.domain)}` : ''}): ${r.means}. Read: ${T.reading(r.id)}. ${by.length ? `Shown by ${by.join(', ')}.` : 'No widget shows it.'}` }
+  const list = (cs: Check[]) => cs.map(c => (c.no ? `- no: ${c.is}. Found: ${ended(c.no)}` : `- yes: ${c.is}${c.note ? `: ${ended(c.note)}` : '.'}`)).join('\n')
+  const readingLine = (r: Reading) => { const by = PLUGS.filter(x => x.reading === r.id).map(x => x.id); return `- \`${r.id}\`${r.name ? ` ${r.name}` : ''} (${r.form}${r.domain ? `, ${nameOf(r.domain)}` : ''}): ${r.means}. Read: ${T.reading(r.id)}. ${by.length ? `Shown by ${by.join(', ')}.` : 'No widget shows it.'}` }
   const put = async (c: Change) => { try { await p.keep.add(c) } catch (e) { return `Not done: ${e instanceof Error ? e.message : e}. Try it again.` } return null }
   return {
     id: p.id, name: p.name,
     list: async () => { standOn(p, formsAfter(await p.keep.all())); return toldAll(T.widget) },
+    find: async ask => {
+      const [all, readings] = await Promise.all([p.keep.all(), asked()])
+      standOn(p, formsAfter(all))
+      const told = toldAll(T.widget), widgets = told.filter(w => !w.heard)
+      if (!ask?.trim()) return widgets.map(lineOf).join('\n')
+      const sure = pointedBy(ask, told), found = sure.length ? sure : nearest(ask, widgets, 0.5).slice(0, 3), more = readingsFor(ask, readings)
+      return [...(found.length ? found.map(lineOf) : ['No widget answers that.']), ...(more.length ? ['What it can be asked:', ...more.map(readingLine)] : found.length ? [] : ['No reading has those words either; say it another way.'])].join('\n')
+    },
     readings: async ask => { const [all, readings] = await Promise.all([p.keep.all(), asked()]); standOn(p, formsAfter(all)); return (ask ? readingsFor(ask, readings) : readings).map(readingLine) },
     read: async id => { const [all, readings] = await Promise.all([p.keep.all(), asked()]), forms = formsAfter(all), data = await read(forms, readings); standOn(p, forms); return wordsOf(id, data) },
     reading: async id => {

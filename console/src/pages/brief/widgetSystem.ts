@@ -2,7 +2,7 @@ import { type Change, type Place, systemOf } from '../../sdk/agents/calls'
 import type { System } from '../../sdk/agents/carry'
 import { type PlatformGet, readFromPlatform } from './briefText'
 import type { Evaluation } from './briefCells'
-import { HOST_OF } from './plugged'
+import { HOST_OF, domainLine } from './plugged'
 import { READOUT_READ, answerIn, readingsIn } from './systemReadings'
 import type { ScopeData } from './widgets/widget'
 import { CHANGES_PATH, CHANGES_READ } from './widgetChanges'
@@ -37,6 +37,8 @@ export function widgetSystem(get: PlatformGet, post: (path: string, body: unknow
       // The platform writes who and when.
       add: async ({ n, words, did, id, before, after, checks, of }: Change) => { await post(CHANGES_PATH, { n, words, did, id, before, after, checks, ...(of ? { of } : {}) }) },
     },
+    goals: 'A goal is a standard of a line’s ledger that names the reading, its target and which way is better (put_ledger_entry, kind standard); the widget has it by itself then',
+    keeper: dom => { const line = dom ? domainLine(dom) : null; return line ? `It is ${line}’s: write to roster:${line} (send_message), saying what it should be` : 'Write to roster:sdk-widget-shell (send_message), saying what it should be' },
     calls: { find: 'find_widgets', widget: id => `get_brief w=${id}`, reading: id => `read_reading id=${id}`, try: 'try_widget_change', make: 'make_widget_change', undo: 'undo_widget_change' },
   }
   return systemOf(place)

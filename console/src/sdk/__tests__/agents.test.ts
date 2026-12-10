@@ -49,18 +49,18 @@ describe('what a widget carries', () => {
 
 /* m_01M9GN494P (2026-12-10): adding, changing and taking out is an agent's, by a call. */
 describe('a change by a call', () => {
-  const FORM = { id: 'waits', name: 'Waiting for a ferry', class: 'health', domain: 'ferries', ask: ['How long do people wait for a ferry'], answers: 'How long people waited for a ferry, by day', reading: 'queue', goal: { at_most: 15, by: 'the harbour master' } }
+  const FORM = { id: 'waits', name: 'Waiting for a ferry', class: 'health', domain: 'ferries', ask: ['How long do people wait for a ferry'], answers: 'How long people waited for a ferry, by day', reading: 'queue' }
   const passed = (said: string) => /make_change try=(t\w+)/.exec(said)?.[1] ?? ''
   const make = async (s: ReturnType<typeof systemOf>, change: string, widget: string | object) => s.do!({ try: passed(await s.try!({ change, widget: widget as never })), words: 'as asked', by: 'a test' })
 
   it('is tried, made, changed, undone and taken out, and the system is then as it was', async () => {
     const keep = kept(), s = systemOf(harbour(keep, () => 0)), was = [await s.list(), await s.read!('on-time')]
-    expect(await s.try!({ change: 'put in', widget: FORM })).toMatch(/^Passed[^]*the goal is at most 15 min/)
+    expect(await s.try!({ change: 'put in', widget: FORM })).toMatch(/^Passed[^]*It is counted: its goal is at most 15 min, set by the harbour master’s order 12\./)
     expect([await s.list(), keep.kept.length]).toEqual([was[0], 0])
     expect(await make(s, 'put in', FORM)).toMatch(/^Change 1 is made.*undo_change change=1/)
     expect([(await s.list()).some(w => w.id === 'waits'), await s.read!('waits'), keep.kept[0]]).toEqual([true, expect.stringContaining('0 of 1 at their goal'), expect.objectContaining({ by: 'a test', words: 'as asked', did: 'put in' })])
-    await make(s, 'change', { id: 'waits', goal: { at_most: 20 }, tools: ['call_a_boat'] })
-    expect(await s.read!('waits')).toMatch(/1 of 1 at their goal[^]*To act on it: call_a_boat\.$/)
+    await make(s, 'change', { id: 'waits', tools: ['call_a_boat'] })
+    expect(await s.read!('waits')).toMatch(/0 of 1 at their goal[^]*To act on it: call_a_boat\.$/)
     expect(await s.undo!({ change: 1, by: 'x' })).toMatch(/^Not undone: waits was changed since, by change 2/)
     expect(await s.undo!({ change: 2, by: 'x' })).toContain('waits is as it was')
     expect(await s.read!('waits')).toContain('0 of 1 at their goal')
@@ -78,9 +78,26 @@ describe('a change by a call', () => {
     expect(await no({ ...FORM, ask: ['Do the ferries leave on time'] })).toContain('on-time (Left on time) answers that question already')
     expect(await no({ ...FORM, class: 'debt' })).toContain('Debt is shown from rows, number')
     expect(await no('berths', 'take out')).toContain('no call changes it')
+    expect(await no('Left on time', 'change')).toContain('on-time (Left on time) is in the code of the harbour, and no call changes it. Ask whoever keeps the harbour')
     expect(await no('gone', 'take out')).toContain('no widget is called gone')
-    expect(await no({ ...FORM, reading: 'lamps', ask: ['Which lamps are out'], goal: undefined })).toMatch(/^Passed/)
     expect([await s.do!({ try: 't9', words: 'x', by: 'x' }), (await s.list()).length]).toEqual([expect.stringContaining('there is no try t9'), (await systemOf(harbour(kept())).list()).length])
+  })
+  // m_01M9GS6Z6C (2026-12-10): three tries that said 100% and nothing wrong, and passed.
+  it('says it is at a goal only where its reading has one, somebody set it, and it can be missed', async () => {
+    const p = harbour(kept()), tried = async (answer: object, more: object = {}) => systemOf({ ...p, ask: async () => ({ at: '2026-12-10T00:00:00Z', ...answer }) }).try!({ change: 'put in', widget: { ...FORM, reading: 'lamps', ask: ['Which lamps are out'], ...more } as never })
+    const lamps = { form: 'rows', rows: [{ text: 'Lamp 1' }, { text: 'Lamp 2' }] }, fuel = { form: 'number', value: 94.2, unit: '%' }, as = { reading: 'fuel', ask: ['How full is the tank'] }
+    for (const goal of [{ at_least: 0, by: 'me' }, { at_most: 100, by: 'owner_said deadbeef' }]) expect(await tried(lamps, { goal })).toMatch(/^Not passed[^]*a widget sets none/)
+    // Rows that do not say which is right, whoever set a goal for them; and a goal nobody can be asked of.
+    for (const said of [await tried(lamps), await tried({ ...lamps, goal: { by: 'an order' } }), await tried({ ...fuel, goal: { by: ' ', better: 'higher', to: 90 } }, as), await tried(fuel, as)]) {
+      expect(said).toMatch(/^Passed[^]*yes: It is shown, and not counted: (?:lamps|fuel) has no goal[^]*no goal/)
+      expect(said).not.toMatch(/^100%|is wrong|at its goal|at their goal/m)
+    }
+    expect(await tried({ ...lamps, rows: lamps.rows.map((r, i) => ({ ...r, bad: i > 0 })), goal: { by: 'an order' } })).toMatch(/^Passed[^]*nothing wrong with any of them, set by an order[^]*50%/)
+    expect(await tried({ ...fuel, goal: { by: 'an order', better: 'lower', to: 100 } }, as)).toContain('no: Its goal can be missed. Found: the goal of an order is at most 100%, and no number misses that')
+    // Two shares that are one: at its goal, and short of all of it.
+    expect(await tried({ form: 'number', value: 78, of: 84, goal: { by: 'an order', better: 'higher', to: 90 } }, as)).toMatch(/^Passed[^]*It does not contradict itself[^]*1 of 1 at their goal/)
+    // Nothing is called stopped, nor not stopped, that does not say.
+    expect(await tried(lamps, { class: 'now' })).toMatch(/not counted: lamps does not say what Now counts/)
   })
   it('is not made when the same widget was changed since it was tried', async () => {
     const s = systemOf(harbour(kept())), one = passed(await s.try!({ change: 'put in', widget: FORM })), two = passed(await s.try!({ change: 'put in', widget: FORM }))
@@ -101,7 +118,7 @@ describe('the install', () => {
   const run = (file: string, input = '') => execFileSync(process.execPath, [join(dir, 'agents', file)], { input, encoding: 'utf8', env: { ...process.env, WIDGETS_KEPT: join(dir, 'kept') } })
   it('is a plugin with the skill, the hook and the server, and runs where nothing else of the system is', () => {
     expect(readdirSync(dir).sort()).toEqual(['.claude-plugin', '.mcp.json', 'agents', 'hooks', 'skills'])
-    expect(run('catalog.mjs')).toContain('`berths`')
+    expect(run('catalog.mjs')).toMatch(/`berths`[^]*## What can be asked[^]*`queue`.*No widget shows it/)
     expect(JSON.parse(run('hint.mjs', JSON.stringify({ prompt: 'Do the ferries leave on time?' }))).hookSpecificOutput.additionalContext).toContain('read_widget id=on-time')
   })
   it('the hook stops nobody: what it cannot read it says nothing of', () => { expect([run('hint.mjs', 'no json'), run('hint.mjs', '{}'), run('hint.mjs', '{"prompt":"Good morning"}')]).toEqual(['', '', '']) })

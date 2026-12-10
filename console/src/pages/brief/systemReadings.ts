@@ -1,6 +1,8 @@
-import type { Answer, Reading } from '../../sdk/reading'
+import type { Answer, Goal, Reading } from '../../sdk/reading'
+import { inAmount } from '../../sdk/words'
 import type { Evaluation, Reading as Row } from './briefCells'
 import { type ReadDef, evaluationRead } from './briefReadList'
+import { wordsFor } from './readingWords'
 import { DOMAINS } from './scopeDomains'
 
 /*
@@ -33,8 +35,8 @@ const valueOf = (r: Row) => (r.unit === 'ratio' ? Math.round(r.value! * 1000) / 
 const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n))} …`)
 /** A name in words, then how it is counted. */
 function meansOf(name: string, r: Row): string {
-  const unit = isTime(r) ? '' : unitOf(r), rule = (r.definition?.rule ?? '').replace(/\s+/g, ' ').replace(/[.。]$/, '')
-  return `${name.replace(/_/g, ' ')}${unit ? `, in ${unit}` : ''}, ${DAYS} days${rule ? `: ${clip(rule, 160)}` : ''}`
+  const rule = (r.definition?.rule ?? '').replace(/\s+/g, ' ').replace(/[.。]$/, '')
+  return `${wordsFor(name) ? '' : `${name.replace(/_/g, ' ')}, `}${DAYS} days${rule ? `: ${clip(rule, 160)}` : ''}`
 }
 
 /** Every reading a readout has. */
@@ -42,15 +44,17 @@ export function readingsIn(e: Evaluation): Reading[] {
   const by = new Map<string, Row[]>()
   for (const r of e.readings ?? []) by.set(r.name, [...(by.get(r.name) ?? []), r])
   return [...by].flatMap(([name, rows]): Reading[] => {
-    const { whole, parts } = shapeOf(rows), one = rows[0]!, means = meansOf(name, one), domain = domainOf(one.owner_domain)
+    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), domain = domainOf(one.owner_domain)
     const list = { means: whole ? `${means} (each)` : means, form: isTime(one) ? 'events' as const : 'rows' as const, domain }
-    return [...(whole ? [{ id: name, means, form: 'number' as const, domain }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...list }] : [])]
+    return [...(whole ? [{ id: name, ...said, means, form: 'number' as const, domain }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list }] : [])]
   })
 }
 
 /** Why a number has no value. */
 const whyNot = (r: Row) => r.note || (r.status === 'too_few' ? `${r.samples ?? 0} samples, and it takes ${r.min_samples}` : 'it is not measured')
-const said = (r: Row) => `${valueOf(r).toLocaleString('en-US', { maximumFractionDigits: 1 })}${unitOf(r) === '%' ? '%' : unitOf(r) ? ` ${unitOf(r)}` : ''}`
+const said = (r: Row) => inAmount(valueOf(r), unitOf(r))
+/** What a standard of a line's ledger sets it, by the standard's id. */
+const goalOf = (r: Row): { goal: Goal } | null => (r.standard && r.better && r.target != null ? { goal: { by: r.standard, better: r.better, to: r.unit === 'ratio' ? Math.round(r.target * 1000) / 10 : r.target } } : null)
 const textOf = (r: Row) => [...new Set(labelsOf(r).map(([, v]) => v))].filter(v => v && v.length <= 60).slice(0, 2).join(', ') || r.name.replace(/_/g, ' ')
 /** One reading's answer, from a readout that has it; it throws when there is none, saying why. */
 export function answerIn(id: string, e: Evaluation): Answer {
@@ -58,10 +62,12 @@ export function answerIn(id: string, e: Evaluation): Answer {
   if (!rows.length) throw new Error('the platform keeps no such reading now')
   if (whole && !id.endsWith('.rows')) {
     if (whole.value == null) throw new Error(whyNot(whole))
-    return { form: 'number', at, value: valueOf(whole), ...(unitOf(whole) ? { unit: unitOf(whole) } : {}) }
+    return { form: 'number', at, value: valueOf(whole), ...(unitOf(whole) ? { unit: unitOf(whole) } : {}), ...goalOf(whole) }
   }
   const known = parts.filter(r => r.value != null).sort((a, b) => b.value! - a.value!)
   if (!known.length) throw new Error(parts[0] ? whyNot(parts[0]) : 'it has no parts now')
   if (isTime(known[0]!)) return { form: 'events', at, events: known.map(r => ({ at: new Date(r.value! * 1000).toISOString(), text: textOf(r) })) }
-  return { form: 'rows', at, rows: known.map(r => ({ id: `${labelsOf(r).map(x => x.join('=')).join(',')}`, text: textOf(r), aside: said(r), ...(r.unit === 'days' ? { days: r.value! } : {}), ...(r.met === false ? { bad: true } : {}) })) }
+  // A row that a standard sets a goal says whether it is right; of one that none does, nothing is known.
+  const by = [...new Set(known.flatMap(r => (r.met == null ? [] : r.standard ?? [])))]
+  return { form: 'rows', at, ...(by.length ? { goal: { by: by.join(', ') } } : {}), rows: known.map(r => ({ id: `${labelsOf(r).map(x => x.join('=')).join(',')}`, text: textOf(r), aside: said(r), ...(r.unit === 'days' ? { days: r.value! } : {}), ...(r.met != null ? { bad: !r.met } : {}) })) }
 }

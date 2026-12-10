@@ -71,7 +71,7 @@ export function ruled(w: Widget, b: Pick<Plug, 'goal' | 'sum_of'>): Widget {
   if (w.kind !== 'health') return w
   // What it would be a share of is nobody's goal: the number stands, not the share.
   const plainly = w.share && w.value.endsWith('%') ? { value: String(w.share.good), unit: `of ${w.share.of}` } : null
-  if (w.met === undefined || !b.goal) { const own = { ...w, ...plainly, count: null, met: undefined, share: undefined, tone: undefined } as Widget; return plainly ? inWords(own) : own }
+  if (w.met === undefined || !(b.goal || w.goal)) { const own = { ...w, ...plainly, count: null, met: undefined, share: undefined, tone: undefined } as Widget; return plainly ? inWords(own) : own }
   return w.met === null ? { ...w, dark: true, count: null } : w
 }
 /** A widget as every page shows it: red only when it is in the red, amber when it is short of its goal, and Health as its vote. */
@@ -136,9 +136,9 @@ const health: ClassRule = {
     const agent = agentOf(dom, d)
     const w = furthest(ws)[0]!
     return [
-      look(ws, worstRow, 'everything measured is at its goal'),
+      ws.some(x => x.met !== undefined) || lookAt(ws).length ? look(ws, worstRow, 'everything measured is at its goal') : slot('Needs a look', null, 'nothing here has a goal yet'),
       moved(ws, d),
-      w.met !== false && !w.fault ? agent('nothing is off its goal') : dom ? agent() : slot('Who moves it', nameOf(w.domain), 'no record says whether it is being fixed'),
+      w.met !== false && !w.fault ? agent(ws.some(x => x.met !== undefined) ? 'nothing is off its goal' : 'nothing here has a goal yet') : dom ? agent() : slot('Who moves it', nameOf(w.domain), 'no record says whether it is being fixed'),
     ]
   },
 }

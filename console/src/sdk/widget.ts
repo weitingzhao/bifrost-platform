@@ -96,6 +96,8 @@ export type Widget = {
   /** Health only: at its goal, short of it, or not read (null); left out, it has none and is not counted. share: how much of the goal it meets, where that is
    *  a share of something; a widget of another class says here how much of a whole it shows. */
   met?: boolean | null
+  /** What it is to reach and who said so, where its reading says it and not its form. */
+  goal?: { is: string; by: string }
   share?: { good: number; of: number }
   /** Now: what has stopped. */
   stops?: Stop[]

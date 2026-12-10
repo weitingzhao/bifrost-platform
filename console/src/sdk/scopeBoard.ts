@@ -77,7 +77,7 @@ export function scopeText(all: Widgets, s: Scope, view: PageView, at: number | n
   const gone = unreadIn(all, s), trust = trustIn(all, s)
   const rows = () => boardOf(all).map(r => `${r.name}: ${r.cells.map(c => `${CLASS_BY_ID[c.kind].name} ${textOf(c.total)}${c.red ? ' (in the red)' : ''}`).join(' | ')}`)
   return [
-    `${head} (${scopeAddress(s)})${at == null ? '' : `, the oldest read ${ago(Math.max(60, (now - at) / 1000))} old`}${gone.length ? `, ${gone.length} not read: ${gone.join(', ')}` : at == null ? '' : ', all read'}${trust ? `, trust ${trustText(trust)} (${trust.n} widgets, ${trust.whole} at 100%, ${trust.wrong} wrong)` : ''}`, '', view.big ? `${view.big}${view.unit ?? ''}${view.wide ? ` (${view.wide})` : ''} ${view.what}. ${view.say}` : view.say,
+    `${head} (${scopeAddress(s)})${at == null ? '' : `, the oldest read ${ago(Math.max(60, (now - at) / 1000))} old`}${gone.length ? `, ${gone.length} not read: ${gone.join(', ')}` : at == null ? '' : ', all read'}${trust ? `, trust ${trustText(trust)} (${plural(trust.n, 'widget')}, ${trust.whole} at 100%, ${trust.wrong} wrong)` : ''}`, '', view.big ? `${view.big}${view.unit ?? ''}${view.wide ? ` (${view.wide})` : ''} ${view.what}. ${view.say}` : view.say,
     ...view.slots.map(x => `${x.head}: ${x.value}${x.note ? `, ${x.note}` : ''}`), ...[DOMAIN_BY_ID.get(s.dom ?? '')?.about].filter(x => x != null), '',
     ...(!s.every ? view.widgets.map(line) : s.dom ? classesShown(all, s).flatMap(k => [...cls(k), '']) : rows()),
   ].join('\n').trimEnd()

@@ -2,10 +2,12 @@ import { type BandKind, CLASSES, CLASS_IDS } from './classes'
 import { DOMAINS, type Plug } from './host'
 import type { Answer } from './reading'
 import { type Data, type Run, type Widget, ago, dayOf, pct, plural } from './widget'
+import { amount, inAmount } from './words'
 
 /*
  * A widget that is a form and nothing else: a question, a class, a domain and the reading that answers it. The engine
- * words it and draws it by the form the reading answers in, so it goes on with no code and no release (m_01M9GN494P).
+ * words it and draws it by the form the reading answers in, so it goes on with no code and no release (m_01M9GN494P). It
+ * claims nothing: whether a number is good is said by the reading, and by whoever set its goal (m_01M9GS6Z6C).
  */
 export type WidgetForm = {
   id: string; name: string; class: BandKind
@@ -14,8 +16,6 @@ export type WidgetForm = {
   ask: string[]; answers: string
   /** The reading it shows. */
   reading: string
-  /** Health: what the number is to reach, where it is of how many, in percent. Without one it is shown and not counted. */
-  goal?: { at_least?: number; at_most?: number; by?: string }
   /** The system's own tools that act on what it shows. */
   tools?: string[]
 }
@@ -24,39 +24,57 @@ export type WidgetForm = {
 const FROM: Record<string, readonly Answer['form'][]> = { now: ['steps', 'rows', 'events', 'number', 'series'], health: ['number', 'rows', 'series'], build: ['number', 'rows', 'steps'], debt: ['rows', 'number'], history: ['events', 'rows', 'number', 'series'] }
 export const fits = (k: BandKind, f: Answer['form']): boolean => (FROM[k] ?? []).includes(f)
 export const formsOf = (k: BandKind): readonly Answer['form'][] => FROM[k] ?? []
-/** A goal in words: at least 95%. */
-export const goalWords = (g: NonNullable<WidgetForm['goal']>, unit = ''): string => [g.at_least != null ? `at least ${g.at_least}${unit}` : '', g.at_most != null ? `at most ${g.at_most}${unit}` : ''].filter(Boolean).join(', ')
-const reached = (g: WidgetForm['goal'], v: number) => (g ? v >= (g.at_least ?? -Infinity) && v <= (g.at_most ?? Infinity) : undefined)
-/** A number's unit as it follows it. */
-const after = (unit: string | undefined) => (!unit ? '' : unit === '%' ? '%' : ` ${unit}`)
-const said = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
-
 type Made = Omit<Widget, 'id' | 'kind' | 'domain' | 'name'>
+type Judged = { rows: { bad?: boolean }[] }
+const said = (n: number) => inAmount(n)
+/** Each says itself whether something is wrong with it: only then can it be said of all of them. */
+const judged = ({ rows }: Judged) => rows.every(r => r.bad !== undefined)
+const unitOf = (a: Answer): string => (a.form === 'number' ? (a.of ? '%' : a.unit ?? '') : a.form === 'series' ? a.unit ?? '' : '')
+const lastOf = (a: Extract<Answer, { form: 'series' }>) => [...a.points].reverse().find(p => p.value != null)
+/** What its goal is held against. */
+const stands = (a: Answer): number | undefined => (a.form === 'number' ? (a.of ? a.value / a.of * 100 : a.value) : a.form === 'series' ? lastOf(a)?.value ?? undefined : undefined)
+/** Why a goal is none: there is nothing that would miss it; null: something would. */
+export function unmissable(a: Answer): string | null {
+  const { better, to } = a.goal ?? {}, unit = unitOf(a)
+  if (!better || to === undefined || !(better === 'higher' ? to <= 0 : unit === '%' && to >= 100)) return null
+  return `the goal of ${a.goal!.by} is ${better === 'higher' ? 'at least' : 'at most'} ${inAmount(to, unit)}, and no number misses that`
+}
+/** What a reading is to reach, and whether it does; null: it has no goal that says so, and is shown and not counted. */
+export function aimed(a: Answer): { met: boolean; is: string; by: string } | null {
+  const { by = '', better, to } = a.goal ?? {}, at = stands(a)
+  if (!by.trim() || unmissable(a)) return null
+  if (a.form === 'rows') return a.rows.length && judged(a) ? { met: !a.rows.some(r => r.bad), is: 'nothing wrong with any of them', by } : null
+  return at === undefined || !better || typeof to !== 'number' ? null : { met: better === 'higher' ? at >= to : at <= to, is: `${better === 'higher' ? 'at least' : 'at most'} ${inAmount(to, unitOf(a))}`, by }
+}
 /** Not counted, for a class whose count this form does not give. */
 const apart = { count: null }
-/** Health with no share of a goal: its vote stands where the number did, so the number is said in words. */
-const voted = (met: boolean | undefined, value: string, say: string) => (met === undefined ? {} : { unit: '', ...(met ? {} : { wrong: say, worst: { value, note: '' } }) })
+/** Health: at its goal or not; with no share of it, its vote stands where the number did, so the number is said in words. */
+const held = (m: ReturnType<typeof aimed>, value: string, say: string, share?: { good: number; of: number }): Partial<Made> => (!m ? { ...(share ? { share } : {}) } : { met: m.met, goal: { is: m.is, by: m.by }, ...(share ? { share } : { unit: '', ...(m.met ? {} : { wrong: say, worst: { value, note: '' } }) }) })
+const ended = (t: string) => `${t.replace(/[.。]$/, '')}.`
 const MAKES: { [F in Answer['form']]: (f: WidgetForm, a: Extract<Answer, { form: F }>, now: number) => Made } = {
   number(f, a) {
-    const { value, of } = a, at = of ? value / of * 100 : value, met = f.class === 'health' ? reached(f.goal, at) : undefined
-    const goal = f.goal && f.class === 'health' ? `; the goal is ${goalWords(f.goal, of ? '%' : after(a.unit))}` : ''
-    const plain = `${said(value)}${of ? ` of ${said(of)}` : ''}${after(a.unit)}`, say = goal ? `${plain}${goal}.` : `${f.answers.replace(/[.。]$/, '')}.`
+    const { value, of } = a, health = f.class === 'health', m = health ? aimed(a) : null, q = of ? { value: pct(value, of), unit: `${said(value)} of ${said(of)}` } : amount(value, a.unit), plain = of ? q.unit : inAmount(value, a.unit)
+    const say = m ? `${plain}; the goal is ${m.is} (${m.by}).` : health ? `${ended(f.answers)} It has no goal.` : ended(f.answers)
     return {
-      value: of ? pct(value, of) : said(value), unit: of ? `${said(value)} of ${said(of)}` : a.unit ?? '', say, ...(of ? {} : voted(met, plain, say)),
-      ...(f.class === 'health' ? { met, ...(of && met !== undefined ? { share: { good: value, of } } : {}) } : f.class === 'build' || f.class === 'history' ? { count: of ? { n: value, of } : null } : f.class === 'debt' ? { count: { n: value } } : apart),
+      ...q, say, ...(health ? held(m, plain, say, (of && !m) || (unitOf(a) === '%' && m && a.goal?.better === 'higher' && a.goal.to === 100) ? { good: value, of: of ?? 100 } : undefined)
+        : f.class === 'build' || f.class === 'history' ? { count: of ? { n: value, of } : null } : f.class === 'debt' && !a.unit && Number.isInteger(value) ? { count: { n: value } } : apart),
       draw: of ? { as: 'share', good: value, of, was: null } : { as: 'word' },
     }
   },
   rows(f, a) {
-    const bad = a.rows.filter(r => r.bad), n = a.rows.length, asideOf = (r: (typeof a.rows)[number]) => r.aside ?? (r.days != null ? plural(r.days, 'day') : '')
+    const each = judged(a), bad = a.rows.filter(r => r.bad), n = a.rows.length, good = n - bad.length, asideOf = (r: (typeof a.rows)[number]) => r.aside ?? (r.days != null ? plural(r.days, 'day') : '')
     const first = [...(bad.length ? bad : a.rows)].sort((x, y) => (y.days ?? 0) - (x.days ?? 0)), one = first[0]
-    const say = one ? `${one.text}${asideOf(one) ? `, ${asideOf(one)}` : ''}${first.length > 1 ? `, and ${first.length - 1} more` : ''}.` : 'None.'
+    const list = one ? `${one.text}${asideOf(one) ? `, ${asideOf(one)}` : ''}${first.length > 1 ? `, and ${first.length - 1} more` : ''}.` : 'None.'
     const rows = [...bad, ...a.rows.filter(r => !r.bad)].map(r => ({ text: r.text, aside: asideOf(r) }))
-    const base: Made = { value: said(n), unit: '', say, rows, draw: { as: 'word' } }
+    const base: Made = { value: said(n), unit: '', say: list, rows, draw: { as: 'word' } }
     if (f.class === 'debt') { const debts = a.rows.map((r, i) => ({ id: r.id ?? String(i), domain: f.domain, days: r.days ?? null, urgent: !!r.bad, title: r.text })); return { ...base, unit: 'waiting', debts, draw: { as: 'age', debts } } }
-    if (f.class === 'health') return { ...base, value: pct(n - bad.length, n), unit: `${n - bad.length} of ${n}`, met: f.goal ? reached(f.goal, n ? (n - bad.length) / n * 100 : 100) : undefined, ...(f.goal && n ? { share: { good: n - bad.length, of: n } } : {}), ...(bad.length ? {} : { say: n ? 'Nothing is wrong with any of them.' : 'None.' }), draw: n ? { as: 'share', good: n - bad.length, of: n, was: null } : { as: 'word' } }
-    if (f.class === 'now') return { ...base, value: said(bad.length), unit: `stopped, of ${n}`, ...(bad.length ? { tone: 'bad' as const } : { say: n ? 'None of them is stopped.' : 'None.' }), stops: bad.map(r => ({ text: r.text, say: `${r.text} is stopped`, seconds: (r.days ?? 0) * 86_400, who: '', note: asideOf(r) })) }
-    if (f.class === 'build') return { ...base, value: pct(n - bad.length, n), unit: `${n - bad.length} of ${n}`, count: { n: n - bad.length, of: n } }
+    if (f.class === 'health') {
+      const m = aimed(a), say = each && n && !bad.length ? 'Nothing is wrong with any of them.' : list
+      return m ? { ...base, value: pct(good, n), unit: `${good} of ${n}`, say, ...held(m, '', say, { good, of: n }), draw: { as: 'share', good, of: n, was: null } } : { ...base, ...(each && n ? { value: said(good), unit: `of ${n}` } : {}), say: `${say} ${n > 1 ? 'They have' : 'It has'} no goal.` }
+    }
+    // Of rows that do not say, nothing is said: none of them is called stopped, and none done.
+    if (f.class === 'now' && each) return { ...base, value: said(bad.length), unit: `stopped, of ${n}`, ...(bad.length ? { tone: 'bad' as const } : { say: n ? 'None of them is stopped.' : 'None.' }), stops: bad.map(r => ({ text: r.text, say: `${r.text} is stopped`, seconds: (r.days ?? 0) * 86_400, who: '', note: asideOf(r) })) }
+    if (f.class === 'build' && each) return { ...base, value: pct(good, n), unit: `${good} of ${n}`, count: { n: good, of: n } }
     return { ...base, ...apart }
   },
   steps(f, a) {
@@ -69,27 +87,24 @@ const MAKES: { [F in Answer['form']]: (f: WidgetForm, a: Extract<Answer, { form:
     }
   },
   series(f, a) {
-    const unit = after(a.unit), last = [...a.points].reverse().find(p => p.value != null), met = f.class === 'health' && last ? reached(f.goal, last.value!) : undefined
-    const limit = f.goal?.at_most ?? f.goal?.at_least ?? null
-    const say = last ? `${said(last.value!)}${unit} on ${dayOf(last.at)}${f.goal && f.class === 'health' ? `; the goal is ${goalWords(f.goal, unit)}` : ''}.` : 'No day has a value yet.'
+    const unit = a.unit ?? '', last = lastOf(a), m = f.class === 'health' ? aimed(a) : null, q = last ? amount(last.value!, unit) : { value: '–', unit: '' }, value = last ? inAmount(last.value!, unit) : ''
+    const say = last ? `${value} on ${dayOf(last.at)}${m ? `; the goal is ${m.is} (${m.by})` : f.class === 'health' ? '; it has no goal' : ''}.` : 'No day has a value yet.'
     const points = a.points.map(p => ({ label: dayOf(p.at), value: p.value }))
     return {
-      value: last ? said(last.value!) : '–', unit: a.unit ?? '', say, ...voted(met, last ? `${said(last.value!)}${unit}` : '', say),
-      ...(f.class === 'health' ? { met } : apart),
-      draw: last ? { as: 'trend', rows: [{ id: f.id, name: f.name, normal: f.goal ? goalWords(f.goal, unit) : null, limit, side: f.goal?.at_least != null ? 'above' : 'under', points, value: `${said(last.value!)}${unit}`, out: met === false }] } : { as: 'word' },
+      ...q, say, ...(f.class === 'health' ? held(m, value, say) : apart),
+      draw: last ? { as: 'trend', rows: [{ id: f.id, name: f.name, normal: m?.is ?? null, limit: m ? a.goal!.to! : null, side: a.goal?.better === 'higher' ? 'above' : 'under', points, value, out: m?.met === false }] } : { as: 'word' },
     }
   },
   events(f, a, now) {
     const es = [...a.events].sort((x, y) => Date.parse(y.at) - Date.parse(x.at)), since = (e: (typeof es)[number]) => Math.max(60, (now - Date.parse(e.at)) / 1000), bad = es.filter(e => e.bad)
     const base: Made = { value: said(es.length), unit: es.length === 1 ? 'event' : 'events', say: es[0] ? `${es[0].text}, ${ago(since(es[0]))} ago.` : 'None.', rows: es.map(e => ({ text: e.text, aside: `${ago(since(e))} ago` })), draw: { as: 'word' } }
-    return f.class === 'now' ? { ...base, ...(bad.length ? { tone: 'bad' as const } : {}), stops: bad.map(e => ({ text: e.text, seconds: since(e), who: '', say: e.text, note: `${ago(since(e))} ago` })) } : { ...base, ...apart }
+    return f.class === 'now' && judged({ rows: es }) ? { ...base, ...(bad.length ? { tone: 'bad' as const } : {}), stops: bad.map(e => ({ text: e.text, seconds: since(e), who: '', say: e.text, note: `${ago(since(e))} ago` })) } : { ...base, ...apart }
   },
 }
 
 /** A form as a widget plugged in. */
 export const formed = (f: WidgetForm): Plug => ({
   id: f.id, name: f.name, class: f.class, home: f.domain, ask: f.ask, answers: f.answers, reading: f.reading, formed: true, ...(f.tools?.length ? { tools: f.tools } : {}),
-  ...(f.goal ? { goal: goalWords(f.goal), goal_by: f.goal.by } : {}),
   make(d: Data) {
     const r = d.readings?.get(f.reading)
     if (!r) return undefined
@@ -107,7 +122,6 @@ export const FIELDS: readonly { field: string; must: boolean; is: () => string }
   { field: 'ask', must: true, is: () => 'a list: the questions it answers, as a person would ask them' },
   { field: 'answers', must: true, is: () => 'what it answers, in a sentence' },
   { field: 'reading', must: true, is: () => 'the reading it shows, one of those below' },
-  { field: 'goal', must: false, is: () => 'for health, what the number is to reach: {"at_least": 95, "by": "who said so"} or {"at_most": 10}; of so many, in percent (of rows, those with nothing wrong). Without one it is shown and not counted' },
   { field: 'tools', must: false, is: () => 'a list: the tools of the system’s own that act on what it shows' },
 ]
 const text = (x: unknown) => typeof x === 'string' && !!x.trim()
@@ -123,9 +137,9 @@ export function unfilled(x: unknown): string[] {
   field('ask', Array.isArray(f.ask) && f.ask.length > 0 && f.ask.every(text), 'a list with at least one question, as a person would ask it')
   field('answers', text(f.answers), 'what it answers, in a sentence')
   field('reading', text(f.reading), 'the reading it shows')
-  if (f.goal !== undefined) { const g = f.goal as WidgetForm['goal']; field('goal', !!g && typeof g === 'object' && [g.at_least, g.at_most].some(v => typeof v === 'number') && [g.at_least, g.at_most].every(v => v === undefined || typeof v === 'number'), '{"at_least": a number} or {"at_most": a number}') }
   if (f.tools !== undefined) field('tools', Array.isArray(f.tools) && f.tools.every(text), 'a list of names')
-  const odd = Object.keys(f).filter(k => !FIELDS.some(x => x.field === k))
+  if (f.goal !== undefined) bad.push('goal: a widget sets none, so that none can be made up; leave it out. The goal is its reading’s own, kept where whoever set it can be looked up')
+  const odd = Object.keys(f).filter(k => k !== 'goal' && !FIELDS.some(x => x.field === k))
   if (odd.length) bad.push(`${odd.join(', ')}: no such field; leave ${odd.length === 1 ? 'it' : 'them'} out`)
   return bad
 }

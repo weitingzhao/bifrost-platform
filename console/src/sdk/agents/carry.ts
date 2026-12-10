@@ -13,7 +13,9 @@ export type Told = { id: string; name: string; class: string; domain: string | n
 /** The system an install stands in: system.mjs, its default export. read: one widget in words, for an install that
  *  brings the tools; a system with tools of its own leaves it out. */
 export type System = {
-  id: string; name: string; list: () => Promise<readonly Told[]>; read?: (id: string) => Promise<string | null>
+  id: string; name: string; list: () => Promise<readonly Told[]>;
+  /** What answers a question, widgets and readings, in words; with none, every widget. */
+  find?: (ask?: string) => Promise<string>; read?: (id: string) => Promise<string | null>
   /** Beside the widgets, what it can be asked, a line each (ask: those a question is of), and one of them read. */
   readings?: (ask?: string) => Promise<string[]>; reading?: (id: string) => Promise<string | null>
   /** An agent's calls, each answered in words (calls.ts). */

@@ -29,7 +29,6 @@ export { parseBriefHash } from './briefSpec'
 export { briefJsonFromPlatform, briefTextFromPlatform } from './briefText'
 export { engineAnswer } from './engineReads'
 export { widgetSystem } from './widgetSystem'
-export { lineOf, pointedBy } from '../../sdk/agents/carry'
 
 let plugged: Promise<void> | undefined
 /** The widgets' modules, from the addresses of their files (widgets/*.widget.ts). */
