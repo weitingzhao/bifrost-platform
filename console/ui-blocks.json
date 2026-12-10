@@ -259,7 +259,12 @@
         "market-data-freshness",
         "network-status",
         "ib-gateway",
-        "line-background"
+        "line-background",
+        "lines-now",
+        "map-scan",
+        "map-kept-up",
+        "map-unclaimed",
+        "map-fixes"
       ]
     },
     {
@@ -2723,7 +2728,7 @@
       "name": "What each line is doing now",
       "tab": "Lines",
       "own_card": true,
-      "no_summary": "a local sample of the lobby's Now (sdk-widget-shell/I45)",
+      "no_summary": "the lobby's Who is here draws it, with the sessions themselves",
       "answers": "Which session is working, which waits and on whom, which stopped answering, at this moment",
       "ask": ["各条线现在在干什么", "谁闲着", "谁卡住了"],
       "ask_source": "said",

@@ -41,9 +41,9 @@ export function briefCards(spec: BriefSpec, blocks: readonly Block[], now = Date
   const planIds = spec.cards.filter(id => id.startsWith('plan-'))
   // The plan's cards wait for its ledger together: while it is out, each is drawn as still reading.
   const planReading = blocks.find(b => b.id === 'line-plan')?.reading
-  // A page of other cards too keeps them: only its plan cards are not read, and they say so.
+  // A page mostly of other cards keeps them: only its plan cards are not read, and they say so.
   const planUnread = planIds.length > 0 && (!view || !spec.line) && !planReading
-  if (planUnread && planIds.length === spec.cards.length) return null
+  if (planUnread && planIds.length * 2 > spec.cards.length) return null
   const planSay = plan && 'reason' in plan && plan.reason ? String(plan.reason) : 'the plan was not read'
   const planned = view && spec.line ? planCards(view, planIds, { line: spec.line, now, order: spec.order, full: (id, group, row) => fullAddress(spec, id, group, row) }) : planReading ? planIds.map(id => readingCard(id, planReading)) : planUnread ? planIds.map(id => ({ ...readingCard(id, []), reading: undefined, say: planSay, state: 'unmeasured' as const })) : []
   const reading = new Map(blocks.filter(b => b.reading).map(b => [b.id as string, b.reading!]))
