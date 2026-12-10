@@ -13,7 +13,7 @@ const TOOLS = [
   { name: 'read_widget', annotations: reads, description: `One widget of ${system.name} in words, with its numbers as its page shows them now.`, inputSchema: { type: 'object', properties: { id: text }, required: ['id'] } },
 ]
 const CALLS = {
-  find_widgets: async ({ ask }) => { const all = await system.list(), found = ask ? pointedBy(ask, all) : all; return found.length ? found.map(lineOf).join('\n') : `No widget of ${system.name} answers that.` },
+  find_widgets: async ({ ask }) => { const all = await system.list(), found = ask ? pointedBy(ask, all) : all.filter(w => !w.heard); return found.length ? found.map(lineOf).join('\n') : `No widget of ${system.name} answers that.` },
   read_widget: async ({ id }) => (await system.read?.(id)) ?? `${system.name} has no widget called ${id}.`,
 }
 const ANSWERS = {

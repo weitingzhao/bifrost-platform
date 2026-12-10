@@ -1,6 +1,6 @@
 import { type Plug, start } from '../../sdk/host'
 import type { Data } from '../../sdk/widget'
-import { type BandKind, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
+import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
 import { isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
 import { DOMAINS, DOMAIN_BY_ID, domainOfSeat, onMap } from './scopeDomains'
@@ -73,7 +73,8 @@ function opens(hash: string, q: URLSearchParams): string | null | undefined {
 
 start({
   root: '#brief', id: 'bifrost.lobby', zone: 'America/Chicago',
-  domains: DOMAINS.map(d => ({ id: d.id, name: d.name, page: pageOf(d.preset), about: onMap(d.id), boards: boardsOf(d.id) })),
+  domains: DOMAINS.map(d => ({ id: d.id, name: d.name, page: pageOf(d.preset), about: onMap(d.id), boards: boardsOf(d.id), ...(d.heard ? { heard: d.heard } : {}) })),
   plugs: [...WIDGET_BLOCKS.map(b => plugOf(b)), ...SPARE_BLOCKS.map(spareOf)],
+  heard: Object.fromEntries(BLOCK_CLASSES.map(c => [c.id, c.heard])),
   opens, goesBad: CHECKS.can_go_bad, aside: { build: buildAside, history: historyAside },
 })

@@ -36,7 +36,7 @@ async function world(without: string | null) {
   const { all } = await readScope(scopeOf('#brief?lead=all')!, get as never, NOW)
   const told = toldAll(id => `get_brief w=${id}`)
   return {
-    told, drawn: new Map(CLASS_IDS.flatMap(k => all[k].whole.map(w => [w.id, JSON.stringify({ ...w, trust: undefined })] as const))),
+    told: told.filter(w => !w.heard), drawn: new Map(CLASS_IDS.flatMap(k => all[k].whole.map(w => [w.id, JSON.stringify({ ...w, trust: undefined })] as const))),
     /** What names a widget: the page, the skill, the hook, the tool. */
     names: async (w: { id: string; ask: readonly string[] }) => ({
       page: CLASS_IDS.some(k => all[k].whole.some(x => x.id === w.id)), skill: carry.catalogOf(told).includes(`\`${w.id}\``),

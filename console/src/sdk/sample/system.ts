@@ -8,7 +8,8 @@ import { numbers } from './numbers'
  * of any other system's. A widget goes on by its file in widgets/ and comes off with it.
  */
 const PLUGS = Object.values(import.meta.glob<{ default: Plug }>('./widgets/*.plug.ts', { eager: true })).map(m => m.default)
-export const SAMPLE = { root: '#lobby', id: 'harbour', domains: [{ id: 'docks', name: 'Docks' }, { id: 'ferries', name: 'Ferries' }], plugs: PLUGS }
+export const SAMPLE = { root: '#lobby', id: 'harbour', domains: [{ id: 'docks', name: 'Docks', heard: ['docks?'] }, { id: 'ferries', name: 'Ferries', heard: ['ferr(?:y|ies)'] }], plugs: PLUGS,
+  heard: { now: ['what is (?:going on|happening)'], health: ['\\bhow (?:is|are)\\b'], debt: ['\\bowed?\\b'] } }
 start(SAMPLE)
 
 export default { id: 'harbour', name: 'the harbour', list: async () => toldAll(), read: async id => wordsOf(id, numbers(Date.now())) } satisfies System

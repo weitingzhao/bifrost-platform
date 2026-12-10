@@ -16,6 +16,8 @@ export type Domain = {
   about?: string | null
   /** Pages of its own that are of no class. */
   boards?: readonly { name: string; href: string }[]
+  /** What it is called in a question, as patterns. */
+  heard?: readonly string[]
 }
 
 /** Rows of several domains, and the widget any of them make. */
@@ -52,6 +54,8 @@ export type Host = {
   id: string
   domains: readonly Domain[]
   plugs: readonly Plug[]
+  /** The words a question of a class is heard in, as patterns: one that names no widget is pointed to the class's page. */
+  heard?: Partial<Record<BandKind, readonly string[]>>
   /** Whose page an address opens: a domain, null for all of them, undefined when it opens none of the lobby's. Left out,
    *  at= names the domain. */
   opens?: (hash: string, q: URLSearchParams) => string | null | undefined
