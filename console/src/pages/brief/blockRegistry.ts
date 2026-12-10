@@ -54,6 +54,8 @@ export type RegisteredBlock = {
   /** Its summary form (the card): what its one number, sentence, state and exceptions are, and the reads they come
    *  from; size is the card it asks for with nothing to watch. Absent: the block has no summary form yet. */
   summary?: BlockSummary
+  /** Which of its reads its number comes from, where some are of whole days that have ended and some of now. */
+  number_read?: string
   /** How many minutes old its reading may be and still be called read lately; left out, the frame's own (trust.ts). */
   fresh_min?: number
 }

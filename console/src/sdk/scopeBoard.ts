@@ -77,7 +77,7 @@ export const unreadIn = (all: Widgets, s: Scope): string[] => (s.every ? CLASS_I
 /** What an agent reads at a scope: the words the page shows, its widgets one a line. */
 export function scopeText(all: Widgets, s: Scope, view: PageView, at: number | null = null, now = Date.now()): string {
   const head = s.own ? view.what : [s.dom ? nameOf(s.dom) : 'All domains', s.every ? 'all classes' : CLASS_BY_ID[s.kind].name].join(', ')
-  const line = (w: Widget) => `- ${w.name}${w.domain && !s.dom ? ` (${nameOf(w.domain)})` : ''}: ${[w.value, w.unit].filter(Boolean).join(w.unit === '%' ? '' : ' ')}${countOf(w) || w.dark ? '' : ', not counted'}. ${(w.dark ? w.say : w.whole ?? w.say).replace(/([^.!?])$/, '$1.')}${w.trust ? ` ${w.trust.wrong ? 'Trust: wrong' : `Trust ${w.trust.score}%`}.` : ''}`
+  const line = (w: Widget) => `- ${w.name}${w.domain && !s.dom ? ` (${nameOf(w.domain)})` : ''}: ${[w.value, w.unit].filter(Boolean).join(w.unit === '%' ? '' : ' ')}${countOf(w) || w.dark ? '' : ', not counted'}. ${(w.dark || !w.whole?.startsWith(w.say.replace(/\.$/, '')) ? w.say : w.whole).replace(/([^.!?])$/, '$1.')}${w.trust ? ` ${w.trust.wrong ? 'Trust: wrong' : `Trust ${w.trust.score}%`}.` : ''}`
   const cls = (k: BandKind) => { const { ws, total: t } = numberOf(all, k, s.dom, s.only); return [`${CLASS_BY_ID[k].name}: ${t ? `${textOf(t)} ${t.what}` : ws.length ? 'not counted' : 'nothing yet'}`, ...ws.map(line)] }
   const gone = unreadIn(all, s), trust = trustIn(all, s)
   const rows = () => boardOf(all).map(r => `${r.name}: ${r.cells.map(c => `${CLASS_BY_ID[c.kind].name} ${textOf(c.total)}${c.red ? ' (in the red)' : ''}`).join(' | ')}`)

@@ -465,6 +465,7 @@
         "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
         "/api/v1/readings/evaluation?name=stg_deploys"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_success_ratio",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -512,6 +513,7 @@
         "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
         "/api/v1/readings/evaluation?name=stg_deploys"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_failures",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -561,6 +563,7 @@
         "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
         "/api/v1/readings/evaluation?name=stg_deploys"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_success_ratio",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -606,6 +609,7 @@
         "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
         "/api/v1/readings/evaluation?name=stg_deploys"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_success_ratio",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -659,6 +663,7 @@
         "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
         "/api/v1/readings/evaluation?name=stg_deploys"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ready_queue_length",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -711,6 +716,7 @@
         "/api/v1/readings/evaluation?name=ready_to_main_p50_seconds",
         "/api/v1/readings/evaluation?name=stg_deploys"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_failures",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -758,6 +764,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -813,6 +820,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -861,6 +869,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -909,6 +918,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/team-idle",
       "params": {
         "line": "required"
       },
@@ -956,6 +966,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/lineage",
       "params": {
         "line": "required"
       },
@@ -1002,6 +1013,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/approvals",
       "params": {
         "line": "required"
       },
@@ -1051,6 +1063,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1106,6 +1119,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/tasks",
       "params": {
         "line": "required"
       },
@@ -1151,6 +1165,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/debt",
       "params": {
         "line": "required"
       },
@@ -1196,6 +1211,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1241,6 +1257,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/lineage",
       "params": {
         "line": "required"
       },
@@ -1296,6 +1313,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1346,6 +1364,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1398,6 +1417,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1500,6 +1520,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1549,6 +1570,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/letters",
       "params": {
         "line": "required"
       },
@@ -1644,6 +1666,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1690,6 +1713,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1736,6 +1760,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1783,6 +1808,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1830,6 +1856,7 @@
         "/api/v1/lineage",
         "/api/v1/questions"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -1880,6 +1907,7 @@
         "/api/v1/readings/evaluation?name=mcp_tool_calls",
         "/api/v1/readings/evaluation?name=skill_calls"
       ],
+      "number_read": "/api/v1/mcp/tools",
       "params": {
         "days": 7
       },
@@ -2018,6 +2046,7 @@
         "/api/v1/readings/evaluation?name=mcp_tool_last_called",
         "/api/v1/readings/evaluation?name=mcp_tool_response_bytes"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=mcp_tool_calls",
       "params": {
         "days": 7
       },
@@ -2062,6 +2091,7 @@
         "/api/v1/governance/instruments",
         "/api/v1/readings/evaluation?name=skill_calls"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=skill_calls",
       "params": {
         "days": 7
       },
@@ -2402,6 +2432,7 @@
         "/api/v1/readings/evaluation?name=ci_success_ratio",
         "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_success_ratio",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -2442,6 +2473,7 @@
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation?name=ci_success_ratio"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_success_ratio",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -2484,6 +2516,7 @@
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -2526,6 +2559,7 @@
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -2675,6 +2709,7 @@
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/readings/evaluation?name=ci_failures"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_failures",
       "params": {
         "days": 7,
         "pipeline": "all"
@@ -2968,6 +3003,7 @@
         "/api/v1/readings/evaluation?name=mcp_tool_calls",
         "/api/v1/readings/evaluation?name=skill_calls"
       ],
+      "number_read": "/api/v1/agentrt/ledger/lines/<line>",
       "params": {
         "line": "required"
       },
@@ -3171,6 +3207,7 @@
         "/api/v1/readings/evaluation?name=skill_calls",
         "/api/v1/readings/law-scan/places"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
       "summary": {
         "goal": "Every place in the SDK's five layers keeps the design",
         "main": "layers connected of four: a layer is connected when every check of it reads 0 gaps (law_scan_ui_* readings)",
@@ -3295,6 +3332,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
       "summary": {
         "counted_in": "sdk-layer-blocks",
         "main": "misses: checks of the widget standard the blocks miss, of blocks x clauses",
@@ -3332,6 +3370,7 @@
         "/api/v1/catalog/status",
         "/api/v1/readings/evaluation?name=server_assembly_bypass"
       ],
+      "number_read": "/api/v1/catalog/status",
       "params": {
         "domains": "foundation,assembly",
         "repo": "bifrost-platform"
@@ -3539,6 +3578,7 @@
         "/api/v1/readings/evaluation",
         "/api/v1/readings/evaluation?name=law_scan_owner_law"
       ],
+      "number_read": "/api/v1/agentrt/tasks",
       "params": {
         "days": 7
       },
@@ -3662,6 +3702,7 @@
         "/api/v1/readings/evaluation?name=guard_blocks",
         "/api/v1/readings/evaluation?name=guard_hint_adoption_ratio"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=guard_blocks",
       "params": {
         "days": 7
       },
@@ -3702,6 +3743,7 @@
         "/api/v1/readings/evaluation?name=line_guard_blocks",
         "/api/v1/readings/evaluation?name=line_wall_blocks"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=line_guard_blocks",
       "params": {
         "days": 7
       },
@@ -4401,6 +4443,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
         "/api/v1/readings/evaluation?name=law_scan_words"
       ],
+      "number_read": "/api/v1/agentrt/ledger/debt",
       "params": {
         "line": "optional: without it every line"
       },
@@ -4455,6 +4498,7 @@
         "/api/v1/readings/evaluation?name=law_scan_words",
         "/api/v1/readings/law-scan/places"
       ],
+      "number_read": "/api/v1/agentrt/ledger/debt",
       "params": {
         "line": "optional: without it every line",
         "of": "optional: plan, debt or scan",
@@ -4582,6 +4626,7 @@
         "/api/v1/approvals",
         "/api/v1/readings/evaluation?name=audit_conclusions"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=audit_conclusions",
       "params": {
         "line": "optional: without it every line"
       },
@@ -4968,6 +5013,7 @@
         "/api/v1/readings/evaluation?name=ci_success_ratio",
         "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
       "summary": {
         "main": "commits a PROD deploy named in the window (main_to_prod_p50_seconds samples)",
         "say": "median main → PROD against the window before, with its target",
@@ -5009,6 +5055,7 @@
         "/api/v1/readings/evaluation?name=ci_success_ratio",
         "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=ci_success_ratio",
       "summary": {
         "goal": "Every CI pipeline with a target meets it",
         "goal_by": "8-5-ci-brief LANE-CIBRIEF-GOAL",
@@ -5343,6 +5390,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
       "summary": {
         "goal": "Every event is on a widget",
         "main": "the layer's first check, connected of all (the reading's value is the gaps, its label the total)",
@@ -5401,6 +5449,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
       "summary": {
         "goal": "Every route and reading is on a widget and a tool",
         "main": "the layer's first check, connected of all (the reading's value is the gaps, its label the total)",
@@ -5463,6 +5512,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
       "summary": {
         "goal": "Every widget is registered and keeps the standard",
         "main": "the layer's first check, connected of all (the reading's value is the gaps, its label the total)",
@@ -5529,6 +5579,7 @@
         "/api/v1/readings/evaluation?name=skill_calls",
         "/api/v1/readings/law-scan/places"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
       "summary": {
         "goal": "Every summary, tool and skill leads to a real widget",
         "main": "the layer's first check, connected of all (the reading's value is the gaps, its label the total)",
@@ -5588,6 +5639,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
       "summary": {
         "goal": "Everything is written once and worked out behind the API",
         "main": "the layer's first check, connected of all (the reading's value is the gaps, its label the total)",
@@ -5639,6 +5691,7 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_layer_unset",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated"
       ],
+      "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
       "summary": {
         "counted_in": "sdk-conclusion",
         "main": "measured rules that drift, of the rules a daily scan measures (law_scan_ui_* readings)",

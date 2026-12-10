@@ -5,7 +5,7 @@ import { READINGS, asked } from './numbers'
  * A system that is not there: a harbour, with domains, widgets and numbers made up. The engine runs on it with nothing
  * of any other system's. A widget goes on by its file in widgets/ and comes off with it, or by an agent's call.
  */
-const PLUGS = Object.values(import.meta.glob<{ default: Plug }>('./widgets/*.plug.ts', { eager: true })).map(m => m.default)
+const PLUGS = Object.values(import.meta.glob<{ default: Plug }>('./widgets/*.plug.{ts,tsx}', { eager: true })).map(m => m.default)
 export const SAMPLE: Host = {
   root: '#lobby', id: 'harbour', domains: [{ id: 'docks', name: 'Docks', heard: ['docks?'] }, { id: 'ferries', name: 'Ferries', heard: ['ferr(?:y|ies)'] }], plugs: PLUGS,
   heard: { now: ['what is (?:going on|happening)'], health: ['\\bhow (?:is|are)\\b'], debt: ['\\bowed?\\b'] },

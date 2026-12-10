@@ -128,9 +128,9 @@ const health: ClassRule = {
   reads: ({ n, of }, ws) => { const own = ws.filter(w => w.met != null), none = ws.filter(w => w.met === undefined && !w.dark).length; return { what: `${n} of ${of} at their goal${none ? `, ${none} ${none === 1 ? 'has' : 'have'} none` : ''}`, tone: graded(own.reduce((a, w) => a + voteOf(w), 0), own.length) } },
   share: ws => { const own = ws.filter(w => w.met != null); return own.length ? own.reduce((a, w) => a + voteOf(w), 0) / own.length : null },
   says: (ws, dom, _d, left) => {
-    const w = furthest(ws)[0]
-    if (w?.fault) return `${whose(w, dom)} is ${w.fault}.`
-    return w?.met === false ? (w.wrong ? `${whose(w, dom)} is the furthest off: ${w.wrong}` : w.share ? `${whose(w, dom)} is the furthest off, at ${w.share.good} of ${w.share.of}.` : `${whose(w, dom)} is off its goal; how far is not measured.`) : ws.some(x => x.met) ? (left ? `Everything that was read is at its goal; ${left}.` : ws.some(x => x.met === null) ? 'Everything measured is at its goal.' : 'Everything is at its goal.') : ws.some(x => x.met === null) ? 'Nothing here was read.' : 'Nothing here has a goal yet.'
+    const w = furthest(ws)[0], to = w?.to ? `, ${w.to}` : ''
+    if (w?.fault) return `${whose(w, dom)} is ${w.fault}${to}.`
+    return w?.met === false ? (w.wrong ? `${whose(w, dom)} is the furthest off${to}: ${w.wrong}` : w.share ? `${whose(w, dom)} is the furthest off, at ${w.share.good} of ${w.share.of}${to}.` : `${whose(w, dom)} is off its goal; how far is not measured.`) : ws.some(x => x.met) ? (left ? `Everything that was read is at its goal; ${left}.` : ws.some(x => x.met === null) ? 'Everything measured is at its goal.' : 'Everything is at its goal.') : ws.some(x => x.met === null) ? 'Nothing here was read.' : 'Nothing here has a goal yet.'
   },
   slots: (ws, dom, d) => {
     const agent = agentOf(dom, d)

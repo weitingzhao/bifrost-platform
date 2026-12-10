@@ -93,6 +93,8 @@ export type Widget = {
   count?: { n: number; of?: number } | null
   /** When its number was so, where that is well before it was read; the engine says it. */
   upTo?: number
+  /** The same in words, where it is not of now: the engine's own, "to last midnight". */
+  to?: string
   /** It is older than it may be: shown, and not counted. */
   old?: true
   /** Its reading did not answer: it is listed, and what it would count is not known. */

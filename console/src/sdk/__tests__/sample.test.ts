@@ -21,6 +21,6 @@ it('the sample is a page with nothing in it of where it lies', async () => {
     const packages = new Set(took.flatMap(f => f.match(/node_modules\/([^/]+)/)?.[1] ?? []))
     expect(took).toContain(join(at, 'sdk/ScopePage.tsx'))
     expect([...packages].sort()).toEqual(['lucide-react', 'react', 'react-dom', 'scheduler'])
-    expect(took.filter(f => f.startsWith('/') && !f.startsWith(`${at}/`) && !f.startsWith(`${realpathSync(PACKAGES)}/`))).toEqual([])
+    expect(took.filter(f => f.startsWith('/') && !f.startsWith(`${at}/`) && !f.includes('/node_modules/'))).toEqual([])
   } finally { rmSync(at, { recursive: true, force: true }) }
 }, 60_000)

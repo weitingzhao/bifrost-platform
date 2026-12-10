@@ -45,8 +45,8 @@ const OLD = 10 * 60_000
 /** A widget whose number is of before it was read, saying up to when. */
 function dated(w: Widget, now: number): Widget {
   if (w.upTo === undefined || now - w.upTo <= OLD) return w
-  const to = `To ${upTo(w.upTo, now)}: `
-  return { ...w, say: `${to}${w.say}`, ...(w.whole ? { whole: `${to}${w.whole}` } : {}) }
+  const at = upTo(w.upTo, now), to = `To ${at}: `
+  return { ...w, to: `to ${at}`, say: `${to}${w.say}`, ...(w.whole ? { whole: `${to}${w.whole}` } : {}) }
 }
 
 /** A widget a person put on a page, until it is read. */

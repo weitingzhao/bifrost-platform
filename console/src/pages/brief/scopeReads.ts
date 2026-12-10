@@ -47,10 +47,11 @@ export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', engine: { gro
 export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', engine: { group: 'agents', name: 'ledger-debt', params: { entries: 'true' } }, parse: lineDebtOf }
 /** Reads that are of whole days that have ended, and of nothing since. */
 const OF_DAYS = /^\/api\/v1\/(?:readings\/evaluation(?:\?|$)|lineage$)/
-/** A block's card, saying up to when its number is where all it reads is of such days; to: the end of the last of them. */
+export const ofDays = (read: string): boolean => OF_DAYS.test(read)
+/** A block's card, saying up to when its number is where what it comes from is of such days; to: the end of the last of them. */
 export function datedCard(c: CardSummary, to: string | undefined): CardSummary {
-  const reads = UI_BLOCKS.find(b => b.id === c.id)?.reads ?? []
-  return to && reads.length && reads.every(r => OF_DAYS.test(r)) ? { ...c, upTo: Date.parse(to) } : c
+  const b = UI_BLOCKS.find(x => x.id === c.id), from = b?.number_read ? [b.number_read] : b?.reads ?? []
+  return to && from.length && from.every(ofDays) ? { ...c, upTo: Date.parse(to) } : c
 }
 export const MAP_READ: ReadDef<ReturnType<typeof aliveMapOf>> = { label: 'workforce', engine: { group: 'catalog', name: 'workforce', params: {} }, parse: aliveMapOf }
 export const VERDICTS_READ: ReadDef<Evaluation> = evaluationRead(7, ['audit_conclusions'], true)

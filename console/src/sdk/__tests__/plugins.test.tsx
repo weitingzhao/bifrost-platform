@@ -21,7 +21,7 @@ const NOW = Date.parse('2026-12-10T12:00:00Z')
 const form = (name: string) => ({ id: 'waits', name, class: 'history' as const, domain: 'ferries', ask: ['How long is the queue'], answers: 'How long the queue is', reading: 'queue' })
 const PUT: Change = { n: 1, at: '2026-12-10T11:00:00Z', by: 'ann', words: 'show the queue', did: 'put in', id: 'waits', before: null, after: form('The queue'), checks: [] }
 const RENAMED: Change = { ...PUT, n: 2, by: 'bob', words: 'a better name', did: 'change', before: form('The queue'), after: form('The wait') }
-const data = (): Data => ({ now: NOW, people: new Map([['bob', { name: 'Bob', domain: null, heard: null }]]), readings: new Map(['boats', 'departures', 'repairs', 'queue'].map(id => [id, { ok: true as const, answer: asked(id, NOW) as Answer }])) })
+const data = (): Data => ({ now: NOW, people: new Map([['bob', { name: 'Bob', domain: null, heard: null }]]), readings: new Map(['boats', 'departures', 'repairs', 'wind', 'queue'].map(id => [id, { ok: true as const, answer: asked(id, NOW) as Answer }])) })
 const stand = (changes: readonly Change[]) => start(hostWith(SAMPLE, formsAfter(changes)))
 const at = (a: string) => scopeOf(a) as Scope
 
@@ -58,7 +58,7 @@ describe('the page', () => {
   it('is a row a domain and a column a class; an empty place is a free one; and each widget says whether it counts', () => {
     open('#lobby?settings=plugins', [PUT])
     const row = (d: string) => document.querySelector(`[data-row=${d}]`)!
-    expect([...row('docks').querySelectorAll('.pl-chip')].map(x => [x.textContent, x.getAttribute('data-state')])).toEqual([['Berths, on and counted', 'counted'], ['Repairs, on and counted', 'counted']])
+    expect([...row('docks').querySelectorAll('.pl-chip')].map(x => [x.textContent, x.getAttribute('data-state')])).toEqual([['Berths, on and counted', 'counted'], ['The wind, on and counted', 'counted'], ['Repairs, on and counted', 'counted']])
     expect([...row('ferries').querySelectorAll('.pl-chip')].map(x => x.getAttribute('data-state'))).toEqual(['counted', 'shown'])
     expect(row('ferries').querySelectorAll('.pl-sock')).toHaveLength(3)
     expect(screen.getByText('The queue', { selector: '.pl-chip span' }).closest('a')!.title).toContain('It does not say')
@@ -91,7 +91,7 @@ describe('the page', () => {
   it('an agent reads the same', () => {
     stand([PUT, RENAMED])
     const said = (a: string) => pluginsText(widgetsOf(data()), data(), [PUT, RENAMED], at(a))
-    expect(said('#lobby?settings=plugins')).toMatch(/4 widgets plugged in[^]*Docks: Now Berths \[berths\] \| Debt Repairs \[repairs\][^]*Not counted:\n- The wait: [^]*no person has said a word of it yet:\n- change 2, The wait: Changed by Bob/)
+    expect(said('#lobby?settings=plugins')).toMatch(/5 widgets plugged in[^]*Docks: Now Berths \[berths\], The wind \[wind\] \| Debt Repairs \[repairs\][^]*Not counted:\n- The wait: [^]*no person has said a word of it yet:\n- change 2, The wait: Changed by Bob/)
     expect(said('#lobby?settings=plugins&w=waits')).toMatch(/^The wait\. Bob says: “How long the queue is”[^]*Asked in these words: “a better name”\nname: was The queue; is The wait/)
     expect(said('#lobby?settings=plugins&w=gone')).toBe('No widget is called gone.')
   })

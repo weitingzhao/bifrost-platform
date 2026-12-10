@@ -1,4 +1,4 @@
-import { type Data, type Host, type Plug, start } from '../../sdk/agents/index'
+import { type Data, type Host, type Plug, type Widget, start } from '../../sdk/agents/index'
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
 import { isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
@@ -55,7 +55,10 @@ export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetMo
     const d = of as ScopeData, m = modules.get(b.id), card = d.cards.get(b.id)
     const made = !m ? (card ? cardWidget(card, b.class!, homeOf(b)) : undefined) : 'make' in m ? m.make(d, card) : m.rows(d, card)
     if (made === undefined) return d.dark.get(b.id)
-    return Array.isArray(made) && m && 'of' in m ? { rows: made as { domain: string | null }[], of: (rows, domain) => m.of(rows, d, domain) } : made as Exclude<typeof made, unknown[]>
+    // A module's own number is of the time its block's card says.
+    const timed = <W extends Omit<Widget, 'id' | 'domain'>>(w: W): W => (card?.upTo === undefined || w.dark ? w : { upTo: card.upTo, ...w })
+    if (Array.isArray(made)) return m && 'of' in m ? { rows: made as { domain: string | null }[], of: (rows, domain) => timed(m.of(rows, d, domain)) } : undefined
+    return typeof made === 'string' ? made : timed(made as Widget)
   },
 })
 const spareOf = (b: (typeof SPARE_BLOCKS)[number]): Plug => ({ ...plugOf(b, new Map()), spare: true, of_domain: b.plan })
