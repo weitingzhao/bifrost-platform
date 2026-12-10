@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, utimesSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LIST_CHANGED, MCP_CODE, Notices, Relay, buildServer, serverArgs, serverBundle, startCommit, wantedCommit, type Git } from './supervisor.js'
+import { LIST_CHANGED, MCP_CODE, Notices, Relay, buildServer, serverArgs, serverBundle, startCommit, wantedCommit, type Git, renews } from './supervisor.js'
 
 const A = 'a'.repeat(40)
 const B = 'b'.repeat(40)
@@ -148,4 +148,12 @@ test('Notices: an open GET stream is told list_changed; a stream without the key
     srv.closeAllConnections()
     srv.close()
   }
+})
+
+// 2026-12-10 (m_01M9BDBFEE): the supervisor ran its own code of 12-08 for a day after main and the checkout had newer.
+test('the shared supervisor renews itself when its own code changed and no call is open', () => {
+  assert.equal(renews('a', 'a', [{ n: 0 }]), false, 'the same code')
+  assert.equal(renews('a', 'b', [{ n: 0 }, { n: 1 }]), false, 'a call is open')
+  assert.equal(renews('a', '', []), false, 'a checkout halfway through a change of files')
+  assert.equal(renews('a', 'b', [{ n: 0 }]), true)
 })

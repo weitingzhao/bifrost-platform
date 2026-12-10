@@ -554,7 +554,18 @@ export class Notices {
   }
 }
 
+/**
+ * Whether this process should end for launchd to start it again (KeepAlive): its own file is not what it was at the
+ * start, and no call is open. 2026-12-10: the commit that made it move for the Console code too (1e0a41a0a) was on main
+ * and in the checkout, and did nothing for a day, for the process had been up since before it.
+ */
+export function renews(atStart: string, now: string, ups: { n: number }[]): boolean {
+  return now !== '' && now !== atStart && ups.every((u) => u.n === 0)
+}
+
 async function mainHttp(port: number): Promise<void> {
+  const ownCode = () => readFileSync(fileURLToPath(import.meta.url), 'utf8')
+  const codeAtStart = ownCode()
   const repo = repoOfThisFile()
   const git = gitIn(repo)
   const workspace = process.env.BIFROST_WORKSPACE?.trim() || join(repo, '..')
@@ -652,6 +663,11 @@ async function mainHttp(port: number): Promise<void> {
   setInterval(() => {
     if (preparing) return
     try {
+      if (renews(codeAtStart, ownCode(), [...(live ? [live] : []), ...retiring])) {
+        log('its own code changed; ending for launchd to start it again')
+        live?.child.kill()
+        process.exit(0)
+      }
       const now = new Date()
       utimesSync(join(cacheDir(), 'runtime', running.slice(0, 12)), now, now)
       if (!startAt) fetchMain(git)
