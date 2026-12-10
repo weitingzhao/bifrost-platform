@@ -12,7 +12,6 @@ import {
   SegmentControl,
 } from '@bifrost/ui'
 import {
-  fetchCoverageDbSummary,
   fetchCoverageWatchlist,
   isProxyError,
 } from '@/api/marketDataPlugin'
@@ -33,6 +32,7 @@ import { ReadinessPanel } from '@/components/market-data/quality/ReadinessPanel'
 import { SnapshotQualityTrend } from '@/components/market-data/quality/SnapshotQualityTrend'
 import { CoverageMatrixPanel } from '@/components/market-data/CoverageMatrixPanel'
 import { OpsSection, OpsSubsectionTitle } from '@/components/layout/OpsSection'
+import { dbSummaryQuery } from '@/components/market-data/slowReads'
 import {
   CAPABILITY_GROUP_LABELS,
   commonFeedChecklistRows,
@@ -104,17 +104,10 @@ export function MarketDataCoverageTab({
     writeMdSearchParams({ tab: 'coverage', panel })
   }, [panel])
 
-  // Both of these fired on mount, every minute, whichever panel was showing.
-  // Measured 2026-09-10 through the proxy: db-summary 16.4s, watchlist 7.5s —
+  // Asked only while their panel is open: db-summary takes about a minute (slowReads) and watchlist 7.5s —
   // and the reader's first question, "is Massive healthy", needs neither.
   const [depthActive, setDepthActive] = useState(false)
-  const summaryQ = useQuery({
-    queryKey: ['market-data', 'coverage', 'db-summary'],
-    queryFn: fetchCoverageDbSummary,
-    enabled: panel === 'db-summary',
-    refetchInterval: panel === 'db-summary' ? 60_000 : false,
-    retry: 1,
-  })
+  const summaryQ = useQuery({ ...dbSummaryQuery, enabled: panel === 'db-summary' })
   const watchlistQ = useQuery({
     queryKey: ['market-data', 'coverage', 'watchlist'],
     queryFn: fetchCoverageWatchlist,

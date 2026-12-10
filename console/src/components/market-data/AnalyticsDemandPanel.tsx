@@ -4,7 +4,6 @@ import { Button, DenseTag, cn } from '@bifrost/ui'
 import { fetchCoverageDimensions } from '@/api/marketDataDimensions'
 import {
   fetchCoverageInventory,
-  fetchReadinessFinancialsByType,
   isProxyError,
 } from '@/api/marketDataPlugin'
 import type { MarketDataFreshnessInfo } from '@/api/satelliteBusTypes'
@@ -24,6 +23,7 @@ import {
 import { fmtCount, toneByLevel } from '@/components/market-data/overviewDashModel'
 import { ageLabel, pollWhileComputing } from '@/lib/market-data/backgroundAnswer'
 import { OpsSection } from '@/components/layout/OpsSection'
+import { financialsByTypeQuery } from '@/components/market-data/slowReads'
 
 function levelVariant(level: DemandLevel): 'success' | 'warning' | 'danger' | 'neutral' {
   if (level === 'ready') return 'success'
@@ -167,12 +167,7 @@ export function AnalyticsDemandPanel({
     refetchInterval: pollWhileComputing(60_000),
     retry: 1,
   })
-  const financialsQ = useQuery({
-    queryKey: ['market-data', 'readiness', 'financials-by-type'],
-    queryFn: fetchReadinessFinancialsByType,
-    refetchInterval: 60_000,
-    retry: 1,
-  })
+  const financialsQ = useQuery(financialsByTypeQuery)
 
   // Same query key as the coverage panels: the contract table's denominators are
   // fetched once and shared, not re-derived per panel.

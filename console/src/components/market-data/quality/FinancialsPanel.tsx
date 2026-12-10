@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   enqueueIngestSlot,
-  fetchReadinessFinancialsByType,
   fetchReadinessFinancialsCoverage,
   fetchReadinessFinancialsFillRate,
   fetchReferenceOverviewCoverage,
@@ -16,6 +15,7 @@ import {
   type UniverseCountResponse,
 } from '@/api/marketDataPlugin'
 import { OpsSection } from '@/components/layout/OpsSection'
+import { financialsByTypeQuery } from '@/components/market-data/slowReads'
 import { FieldFillRateTable } from '@/components/market-data/quality/FieldFillRateTable'
 import {
   FinancialsOverviewStrip,
@@ -33,7 +33,7 @@ import { SepaGapsSection } from '@/components/market-data/quality/SepaGapsSectio
 
 const GAP_KEYS = [
   ['market-data', 'financials', 'sepa-gaps'],
-  ['market-data', 'financials', 'by-type'],
+  financialsByTypeQuery.queryKey,
   ['market-data', 'financials', 'coverage-symbols'],
 ] as const
 
@@ -79,12 +79,7 @@ export function FinancialsPanel() {
     refetchInterval: REFETCH_MS,
     retry: 1,
   })
-  const byTypeQ = useQuery({
-    queryKey: ['market-data', 'financials', 'by-type'],
-    queryFn: fetchReadinessFinancialsByType,
-    refetchInterval: REFETCH_MS,
-    retry: 1,
-  })
+  const byTypeQ = useQuery(financialsByTypeQuery)
   const coverageQ = useQuery({
     queryKey: ['market-data', 'financials', 'coverage-symbols'],
     queryFn: fetchReadinessFinancialsCoverage,

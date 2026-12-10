@@ -3,7 +3,6 @@ import { fetchCoverageDimensions } from '@/api/marketDataDimensions'
 import { DenseTag, Skeleton } from '@bifrost/ui'
 import {
   fetchCoverageContracts,
-  fetchCoverageDbSummary,
   fetchMarketStatus,
   fetchUniverseCount,
   isProxyError,
@@ -31,6 +30,7 @@ import {
 } from '@/components/market-data/overviewDash'
 import { fmtCount, toneByLevel } from '@/components/market-data/overviewDashModel'
 import { OpsSection } from '@/components/layout/OpsSection'
+import { dbSummaryQuery } from '@/components/market-data/slowReads'
 
 const REFETCH_MS = 60_000
 
@@ -117,12 +117,7 @@ export function DataVitalsStrip({
     refetchInterval: REFETCH_MS,
     retry: 1,
   })
-  const stockQ = useQuery({
-    queryKey: ['market-data', 'vitals', 'stock-daily'],
-    queryFn: fetchCoverageDbSummary,
-    refetchInterval: REFETCH_MS,
-    retry: 1,
-  })
+  const stockQ = useQuery(dbSummaryQuery)
   const contractsQ = useQuery({
     queryKey: ['market-data', 'vitals', 'contracts'],
     queryFn: () => fetchCoverageContracts(),
