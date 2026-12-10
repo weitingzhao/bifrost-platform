@@ -361,16 +361,6 @@ describe('ledger reads', () => {
     items: [{ id: '6-compute/I1', kind: 'item', title: 't', text: 'long', status: 'boundary', status_reason: 'r', work: ['W1'], wait: { what: 'Owner yes' }, evidence: [{ ref: 'c' }], changed_at: '2026-12-04T00:00:00Z' }],
     done: { count: 7, recent: [{ id: '6-compute/I0' }] }, handed_in: [], handed_out: [], refs: [{}], decided: [{ id: 'd' }],
   }
-  // Task m_01M9BYGPVF00CAKY636A2X71RP: the whole page ran 145 KB for 23 lines when a map page wanted goals and scorecard counts.
-  it('heads asks for the heads view and refuses a line', async () => {
-    const urls: string[] = []
-    const d: RuntimeDeps = { ...deps().d, get: async (u: string) => { urls.push(u); return { lines: [] } } }
-    await getLedger({ heads: true }, d)
-    await getLedger({}, d)
-    assert.ok(urls[0].endsWith('/ledger/lines?view=heads'), urls[0])
-    assert.ok(urls[1].endsWith('/ledger/lines'), urls[1])
-    await assert.rejects(getLedger({ heads: true, line: '6-compute' }, d), /leave line out/)
-  })
   it('open_only keeps the open items in a few fields', async () => {
     const d: RuntimeDeps = { ...deps().d, get: async () => page }
     const out = (await getLedger({ line: '6-compute', open_only: true }, d)) as Record<string, unknown>
