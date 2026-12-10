@@ -42,10 +42,6 @@ func diskWriteMs(q, window string) string {
 func Queries() []telemetry.QuerySpec {
 	w := computeWindow
 	fixed := func(q string) func(string) string { return func(string) string { return q } }
-	// Cluster nodes only: their node exporter runs as a pod, the exporters on
-	// the hosts outside the cluster do not.
-	clusterBusy := `sum(rate(node_cpu_seconds_total{mode!="idle",mode!="iowait",pod!=""}[5m]))`
-	clusterThreads := `count(node_cpu_seconds_total{mode="idle",pod!=""})`
 	// The database homes as a node set, and the CI guests running on them now.
 	databaseHomes := `max by (node) (label_replace(bifrost_node:home_info{home=~"database-.*"}` +
 		` * on (instance) group_left (nodename) node_uname_info, "node", "$1", "nodename", "(.*)"))`
@@ -61,9 +57,10 @@ func Queries() []telemetry.QuerySpec {
 			Unit:   "ratio",
 			Target: "a signal, no target",
 			Note:   "Share of the cluster's CPU threads busy, median. With the next two rows this is the signal for \"is compute getting tight\": it is not a goal to raise.",
-			// 15m steps: at 5m this ran past the 10s client timeout on PROD beside the other 7-day readings
-			// (2026-12-09); the p95 over the same 7 days read 38.2 cores at 5m and 38.5 at 15m.
-			Build: fixed(`quantile_over_time(0.5, ` + clusterBusy + `[` + w + `:15m]) / ` + clusterThreads),
+			// The CPU rows read recorded series (bifrost-compute-module-readout.yaml): rating node_cpu_seconds_total
+			// over 7 days ran past the 10s client timeout on PROD (2026-12-09). A recorded share is over the threads
+			// there were at the time, so a node going down does not skew the week.
+			Build: fixed(`quantile_over_time(0.5, bifrost_cluster:cpu_busy_ratio_5m[` + w + `])`),
 		},
 		{
 			ID:     "compute_cluster_cpu_used_p95",
@@ -71,7 +68,7 @@ func Queries() []telemetry.QuerySpec {
 			Unit:   "ratio",
 			Target: "a signal, no target",
 			Note:   "Same share at the 95th percentile: how full the cluster gets when it is busy.",
-			Build:  fixed(`quantile_over_time(0.95, ` + clusterBusy + `[` + w + `:15m]) / ` + clusterThreads),
+			Build:  fixed(`quantile_over_time(0.95, bifrost_cluster:cpu_busy_ratio_5m[` + w + `])`),
 		},
 		{
 			ID:     "compute_node_cpu_used_avg",
@@ -79,7 +76,7 @@ func Queries() []telemetry.QuerySpec {
 			Unit:   "ratio",
 			Target: "even across nodes",
 			Note:   "How evenly the work is spread. One node far above the rest means the work is pinned or the requests mislead the scheduler, not that the cluster is full.",
-			Build:  fixed(perHost(`avg_over_time((1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle",pod!=""}[5m])))[` + w + `:5m])`)),
+			Build:  fixed(perHost(`avg_over_time(bifrost_node:cpu_busy_ratio_5m[` + w + `])`)),
 		},
 		{
 			ID:     "compute_pods_pending_avg",
