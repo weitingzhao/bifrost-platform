@@ -2,6 +2,7 @@ import { cardWidget } from './card'
 import { ago, widget } from './widget'
 
 /** What is between the queue and PROD: the runs under way (ci-now) and the places behind main (ci-stuck), on one track.
+ *  What was not read is named, and while any is, nothing stopped is not said and not counted (LAW-8).
  *  A place behind for over a day is stopped; a Trade PROD release waits on the Owner, so it is shown and not counted. */
 export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: (d, card) => {
   const behind = d.cards.get('ci-stuck')
@@ -17,8 +18,13 @@ export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: 
   const [before, last] = (way?.points ?? []).filter(p => p.value != null).slice(-2)
   const worse = before && last ? last.value! > before.value! : false
   const moving = on?.runs.length ?? 0
+  const unread = [...(behind.notMeasured ?? []), ...(card.notMeasured ?? [])]
+  const missing = unread.length ? `${unread.length} not read: ${unread.map(u => u.split(': ')[0]).join(', ')}` : ''
   return {
-    ...w, name: 'On the way to PROD', stops: w.stops ?? [],
+    ...w, name: 'On the way to PROD', ...(missing
+      ? { say: n ? `${w.say} ${missing}.` : `Nothing that was read is stopped; ${missing}.`, rows: [...(w.rows ?? []), ...unread.map(text => ({ text, aside: 'not read' }))], ...(n ? {} : { tone: 'warn' as const, stops: undefined, count: null }),
+          ...(w.draw.as === 'track' ? { draw: { ...w.draw, none: `Not everything was read: ${missing}.` } } : {}) }
+      : { stops: w.stops ?? [] }),
     ...(n ? {} : { value: String(moving), unit: 'under way' }),
     ...(before && last ? { trend: { value: last.value === before.value ? 'Release as fast' : `Release is ${worse ? 'slower' : 'faster'}`, note: `main to PROD ${ago(last.value!)} on ${last.label}, ${ago(before.value!)} on ${before.label}`, worse } } : {}),
   }

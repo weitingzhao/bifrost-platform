@@ -42,6 +42,22 @@ describe('On the way to PROD', () => {
   })
 })
 
+// Letter m_01M9EY1FWRXXHYQE7XSVHF96ZP: failed reads stood as "0 stopped, nothing queued".
+describe('On the way to PROD, partly read', () => {
+  it('names what was not read and does not count none stopped', () => {
+    const w = make(now, card('ci-now', track([])), data([card('ci-stuck', { ...track([yours]), state: 'watch', notMeasured: ['trade-api on trade-stg: HTTP 502'] })]))
+    expect(w).toMatchObject({ count: null, tone: 'warn' })
+    expect(w.stops).toBeUndefined()
+    expect(w.say).toContain('1 not read: trade-api on trade-stg')
+    expect(JSON.stringify(w)).not.toMatch(/[Nn]othing is queued/)
+  })
+  it('keeps the stops it read', () => {
+    const w = make(now, card('ci-now', track([])), data([card('ci-stuck', { ...track([stopped]), notMeasured: ['x'] })]))
+    expect(w.stops).toHaveLength(1)
+    expect(w.say).toContain('1 not read: x')
+  })
+})
+
 describe('the goals', () => {
   const gauge = (good: number, of: number) => ({ gauge: { good, of, what: '', was: null } })
   it('CI pipelines is met by the pipelines alone, whatever its steps did', () => {

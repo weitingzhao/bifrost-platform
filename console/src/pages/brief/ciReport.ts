@@ -335,19 +335,31 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   }
   type Place = { repo: string; deliverable: string; env: string; behind: string; wait: number; owner: boolean }
   const places: Place[] = []
+  // A place whose read failed is not read, never one that runs main (LAW-8).
+  const unread: string[] = []
+  let read = 0, seen = 0
   for (const r of reach.data.released.running) {
-    if (r.environment === '' || r.reason || !r.commits) continue
+    if (r.environment === '') continue
+    if (r.reason || !r.commits) { unread.push(`${r.deliverable}: ${r.reason ?? 'what it runs names no commit'}`); continue }
     for (const [repo, commit] of Object.entries(r.commits)) {
       if (!shipsRepo(r.deliverable, repo)) continue
       const owner = r.deliverable.startsWith('trade-') && r.environment === 'prod'
       const u = reach.data.unreleased[repo]
-      if (!u?.ok || u.data.reason) continue
+      const dark = (why: string) => unread.push(`${repo.replace(/^bifrost-/, '')} on ${r.deliverable}: ${why}`)
+      if (!u?.ok) { dark(u ? plainReason(u.reason).text : 'not read yet'); continue }
+      if (u.data.reason) { dark(plainReason(u.data.reason).text); continue }
       const b = behindOf(commit, u.data)
-      if (!b) continue
+      if (!b) { dark(`its commit ${commit.slice(0, 9)} is not on the list of main's commits PROD lacks`); continue }
+      seen++
+      if (!owner) read++
       const wait = b.behind === 0 ? 0 : b.oldest?.entered_main_at ? b.oldest.waiting_seconds : -1
       if (b.behind === 0) continue
       places.push({ repo, deliverable: r.deliverable, env: r.environment, behind: `${b.behind}${b.atLeast ? '+' : ''}`, wait, owner })
     }
+  }
+  if (read === 0 && (unread.length || seen === 0)) {
+    const c = card('ci-stuck', spec, now, { main: { value: NOT_MEASURED, unit: '' }, say: unread.length ? `what runs where was not read: ${unread[0]}${unread.length > 1 ? `, and ${unread.length - 1} more` : ''}` : 'no place was named', state: 'unmeasured', href: '#brief?b=services-reach', ...(unread.length ? { notMeasured: unread } : {}) })
+    return blockOf('ci-stuck', c, sourceText)
   }
   const stuckOnes = places.filter(p => !p.owner).sort((a, b) => b.wait - a.wait)
   const owner = places.filter(p => p.owner)
@@ -370,8 +382,8 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   const any = places.length > 0
   const c = card('ci-stuck', spec, now, {
     main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck', tone: worstOf(groups.filter(x => x.id !== 'owner')), ...(stuckOnes[0] && stuckOnes[0].wait >= 0 ? { aside: `longest ${waitText(stuckOnes[0].wait)}` } : {}) },
-    say: `${stuckOnes.length ? `${stuckOnes.length} behind main, the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : 'every place but Trade PROD runs main'}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
-    state: stuckOnes.length ? 'watch' : 'clear', href: '#brief?b=services-reach',
+    say: `${stuckOnes.length ? `${stuckOnes.length} behind main, the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : unread.length ? 'no place that was read is behind' : 'every place but Trade PROD runs main'}${unread.length ? ` · ${unread.length} not read` : ''}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
+    state: stuckOnes.length || unread.length ? 'watch' : 'clear', ...(unread.length ? { notMeasured: unread } : {}), href: '#brief?b=services-reach',
     face: { kind: 'stations', at: new Date(now).toISOString(), stations: CI_STATIONS, runs: [
       // One release clears a deliverable's every repository, so they stand as one; the list names each.
       ...[...new Set(stuckOnes.filter(over).map(p => p.deliverable))].map(d => {
@@ -381,9 +393,9 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
       ...(owner.length ? [{ id: 'trade-prod', text: 'Trade, waits on you', title: owner.map(p => `${p.repo} ${p.behind} behind main`).join('; '), station: 3, seconds: Math.max(0, ...owner.map(p => p.wait)), state: 'waiting' as const }] : []),
     ] },
     flow: [{ label: 'Stuck over a day', bad: true, rows: stuckOnes.filter(over).map(p => ({ id: `${p.deliverable}-${p.repo}`, text: `${p.repo.replace(/^bifrost-/, '')} → ${p.env.toUpperCase()}`, aside: waitText(p.wait), title: `${p.behind} behind main on ${p.deliverable}` })) }],
-    ...(any ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Repository', 'Place', 'Behind'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
+    ...(any || unread.length ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Repository', 'Place', 'Behind'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
   })
-  return blockOf('ci-stuck', c, sourceText, stuckOnes.map(p => [{ text: `${p.repo} on ${p.deliverable}` }, { text: `${p.behind} behind` }]))
+  return blockOf('ci-stuck', c, sourceText, stuckOnes.map(p => [{ text: `${p.repo} on ${p.deliverable}` }, { text: `${p.behind} behind` }]).concat(unread.map(u => [{ text: u }, { text: 'not read' }])))
 }
 
 /** What the CI line waits on the Owner for: needs-owner narrowed to the line, none said as none. */

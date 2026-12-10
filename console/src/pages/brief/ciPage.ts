@@ -338,14 +338,17 @@ function flowOf(reach: Read<Reach> | undefined, details: string[], ev: Evaluatio
   const { released, unreleased } = reach.data
   const env = { stg: { places: 0, main: 0 }, prod: { places: 0, main: 0 } }
   const lines: (CiStopLine & { wait: number; owner: boolean })[] = []
+  // A place whose read failed is counted as not read, never as one that runs main (LAW-8).
+  let unread = 0, read = 0
   for (const r of released.running) {
-    if (r.environment === '' || r.reason || !r.commits) continue
+    if (r.environment === '') continue
+    if (r.reason || !r.commits) { unread++; continue }
     const e = r.environment === 'stg' ? env.stg : r.environment === 'prod' ? env.prod : null
     for (const [repo, commit] of Object.entries(r.commits)) {
       const u = unreleased[repo]
-      if (!u?.ok || u.data.reason) continue
-      const b = behindOf(commit, u.data)
-      if (!b) continue
+      const b = u?.ok && !u.data.reason ? behindOf(commit, u.data) : null
+      if (!b) { unread++; continue }
+      read++
       if (e) { e.places++; if (b.behind === 0) e.main++ }
       if (b.behind === 0) continue
       const wait = b.oldest?.entered_main_at ? b.oldest.waiting_seconds : -1
@@ -365,9 +368,10 @@ function flowOf(reach: Read<Reach> | undefined, details: string[], ev: Evaluatio
   const stuck = lines.filter(l => !l.owner)
   const owner = lines.length - stuck.length
   const longest = stuck.find(l => l.wait >= 0)
+  const dark = unread ? `${unread} place${unread === 1 ? '' : 's'} not read` : ''
   const meta = lines.length === 0
-    ? 'every place read runs main'
-    : [stuck.length ? `${stuck.length} place${stuck.length === 1 ? '' : 's'} behind main${longest ? ` · waiting longest: ${longest.name} on ${longest.at.replace('main → ', '')}, ${waitText(longest.wait)}` : ''}` : 'nothing stuck',
+    ? (read === 0 ? dark || 'no place was named' : ['every place read runs main', dark].filter(Boolean).join(' · '))
+    : [stuck.length ? `${stuck.length} place${stuck.length === 1 ? '' : 's'} behind main${longest ? ` · waiting longest: ${longest.name} on ${longest.at.replace('main → ', '')}, ${waitText(longest.wait)}` : ''}` : dark ? 'no place read is stuck' : 'nothing stuck', dark,
        owner ? `${owner} wait${owner === 1 ? 's' : ''} on the Owner's Trade PROD release` : ''].filter(Boolean).join(' · ')
   return { stops, lines: lines.slice(0, FLOW_LINES).map(({ wait: _w, owner: _o, ...l }) => l), more: Math.max(0, lines.length - FLOW_LINES), meta }
 }

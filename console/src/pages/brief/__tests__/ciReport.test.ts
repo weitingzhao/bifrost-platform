@@ -226,6 +226,25 @@ describe('CI report (preset=ci)', () => {
     expect((c.face as { runs: unknown[] }).runs).toMatchObject([{ text: 'Trade', state: 'stopped', seconds: 90000 }])
   })
 
+  // Letter m_01M9EY1FWRXXHYQE7XSVHF96ZP: a failed read stood as a place that runs main.
+  it('counts a place not read as not read, and has no number when none was read', () => {
+    const reach = src().reach as Extract<BriefSources['reach'], { ok: true }>
+    const at = (released: object[], bad: string[]) => cards(src({ reach: { ok: true, data: {
+      released: { ...reach.data.released, running: released as typeof reach.data.released.running },
+      unreleased: Object.fromEntries(Object.entries(reach.data.unreleased).map(([k, v]) => [k, bad.includes(k) ? { ok: false as const, reason: 'HTTP 502' } : v])),
+    } } }))['ci-stuck']
+    const main = [{ deliverable: 'platform-stg', environment: 'stg', commits: { 'bifrost-platform': 'p2' } }, { deliverable: 'trade-prod', environment: 'prod', commits: { 'bifrost-trade-api': 'a0' } }]
+    const one = at(main, ['bifrost-trade-api'])
+    expect(one).toMatchObject({ state: 'watch', main: { value: '0' } })
+    expect(one.notMeasured).toHaveLength(1)
+    expect(one.say).toContain('1 not read')
+    expect(at([main[0]!, { deliverable: 'x-prod', environment: 'prod', reason: 'no record' }], []).notMeasured).toEqual(['x-prod: no record'])
+    expect(at([{ ...main[0]!, commits: { 'bifrost-platform': 'gone' } }, main[0]!], []).state).toBe('watch')
+    const none = at(main, ['bifrost-platform', 'bifrost-trade-api'])
+    expect(none).toMatchObject({ state: 'unmeasured', main: { value: 'not measured' } })
+    expect(at(main.slice(0, 1), [])).toMatchObject({ state: 'clear', main: { value: '0' } })
+  })
+
   it('tones the Owner\'s card you when something waits on him, done when nothing does', () => {
     expect(cards(src())['ci-needs-owner'].main.tone).toBe('done')
   })
