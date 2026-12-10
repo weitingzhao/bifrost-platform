@@ -6,6 +6,7 @@ import { parseBriefHash } from '../briefSpec'
 import { briefPlan } from '../briefText'
 import { scopeAddress } from '../scope'
 import { useBriefSources } from '../useBriefSources'
+import { blocksOf } from '../scopeWidgets'
 import { type Bar, type Draw, type Heard, type Vital, type Widget, nameOf, pct, span } from './widget'
 import './widget.css'
 
@@ -39,7 +40,7 @@ function useRoom() {
 /* ---------- Now ---------- */
 const SHOWN = 5
 function Track({ w, d }: { w: Widget; d: Of<'track'> }) {
-  const n = Math.max(1, d.stations.length), RANK = { stopped: 0, moving: 1, waiting: 2 }, right = (s: number) => s / n > 0.6
+  const n = Math.max(1, d.stations.length), RANK = { stopped: 0, moving: 1, waiting: 2 }, right = (s: number) => s / n >= 0.6
   const runs = [...d.runs].sort((a, b) => RANK[a.state] - RANK[b.state] || (b.seconds ?? 0) - (a.seconds ?? 0))
   if (!runs.length) return null
   return (
@@ -194,7 +195,7 @@ export const DRAWINGS: { [K in As]: (p: { w: Widget; d: Of<K>; room: number }) =
 const MORE: { [K in As]?: (p: { w: Widget; d: Of<K> }) => ReactNode } = { round: Left, age: DebtList, verdicts: ({ w, d }) => <Judged w={w} rows={worstFirst(d).slice(6)} /> }
 const hasMore = (w: Widget) => (w.draw.as === 'round' ? w.draw.rounds.some(r => r.left.length) : w.draw.as === 'age' ? true : w.draw.as === 'verdicts' ? w.draw.verdicts.length > 6 : !w.split)
 
-/** Every row of the widget's block, read when it is opened. */
+/** Every row of a block, read when its widget is opened. */
 function Rows({ id }: { id: string }) {
   const line = UI_BLOCKS.find(b => b.id === id)?.line
   const spec = useMemo(() => parseBriefHash(`#brief?b=${id}${line ? `&line=${line}` : ''}`), [id, line])
@@ -224,7 +225,7 @@ export function WidgetView({ w, size }: { w: Widget; size: WidgetFamily }) {
       <p className="wd-say" title={w.say}>{w.say.charAt(0).toUpperCase() + w.say.slice(1)}</p>
       <div className="wd-draw" ref={box}><D w={w} d={w.draw} room={room} /></div>
       {hasMore(w) ? <button type="button" className="wd-open" aria-expanded={open} onClick={toggle}>{open ? 'Show less' : 'Show all'}</button> : null}
-      {open ? <div className="wd-detail">{M ? <M w={w} d={w.draw} /> : <Rows id={w.id} />}</div> : null}
+      {open ? <div className="wd-detail">{M ? <M w={w} d={w.draw} /> : blocksOf(w.id).map((b, i) => <div key={b}>{i ? <h4>{UI_BLOCKS.find(x => x.id === b)?.name}</h4> : null}<Rows id={b} /></div>)}</div> : null}
     </article>
   )
 }
