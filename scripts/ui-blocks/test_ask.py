@@ -24,6 +24,12 @@ SAID = {  # owner_said id: the classes it asks for, in the order it asks
     '11a4270a': '', '6af715ff': '', '7b2176c1': '', 'ceb09bc6': '', '7096061d': '', 'c3e74484': '', 'e16ec8b5': '',
     'bfa92251': '', '9b1d6b08': '', 'e586520c': '', '9275e218': '',
 }
+SEATS = {  # the thread a sentence was said to: its seat, and the domain its page is of (None: all of them)
+    'local_7de640c4': ('3-4-verify-release-ci', 'ci'), 'local_74255995': ('3-4-verify-release-ci', 'ci'),
+    'local_27485a24': ('11-station', 'station'), 'local_9f9e1202': ('sdk-map-ui', 'map'),
+    'local_51a4cfcc': ('0-foundation-decouple', 'foundation'), 'local_716b8924': ('ui-chief', 'ui'),
+}
+NAMED = {'19367bfb': 'metrics', '53dcf4cc': 'ui'}  # the sentence names another domain than its seat's
 
 
 class Said(unittest.TestCase):
@@ -34,6 +40,20 @@ class Said(unittest.TestCase):
             text = next(r['text'] for r in rows if r['message_id'].startswith(said))
             with self.subTest(said):
                 self.assertEqual(ask.classes_in(REG, text), want.split())
+
+    @unittest.skipUnless(os.environ.get('OWNER_SAID'), 'OWNER_SAID names no file')
+    def test_the_domain_each_of_them_opens(self):
+        rows = json.loads(pathlib.Path(os.environ['OWNER_SAID']).read_text(encoding='utf-8'))
+        asked = 0
+        for said, want in SAID.items():
+            row = next(r for r in rows if r['message_id'].startswith(said))
+            seat, own = SEATS.get(row['thread'].split('-')[0], ('', None))
+            if not want or not (seat or said in NAMED):
+                continue
+            asked += 1
+            with self.subTest(said):
+                self.assertEqual(ask.ask(REG, row['text'], seat)[1], NAMED.get(said, own))
+        self.assertGreaterEqual(asked, 20)
 
 
 class Five(unittest.TestCase):
