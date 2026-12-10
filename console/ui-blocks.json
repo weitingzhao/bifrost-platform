@@ -333,6 +333,7 @@
         "audit-desk",
         "audit-refused",
         "law-conclusion",
+        "law-cost",
         "law-standards",
         "law-maintenance",
         "owner-said",
@@ -4839,6 +4840,56 @@
       }
     },
     {
+      "id": "law-cost",
+      "class": "health",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Law cost and landing",
+      "tab": "Law cost",
+      "answers": "What the laws cost and whether they land: how far the clauses have landed and when at this pace, blocks by law, the Owner's wait by law, and the commits the law scans flag",
+      "ask": [
+        "法的代价是多少",
+        "法落地了多少",
+        "哪条法拦得最多"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=law-cost",
+      "owner": "plan",
+      "line": "1-plan",
+      "reads": [
+        "/api/v1/readings/evaluation?name=law_landing_ratio",
+        "/api/v1/readings/evaluation?name=law_landing_eta_days",
+        "/api/v1/readings/evaluation?name=law_landings_added",
+        "/api/v1/readings/evaluation?name=law_blocks",
+        "/api/v1/readings/evaluation?name=law_wait_minutes",
+        "/api/v1/readings/evaluation?name=law_scan_origin",
+        "/api/v1/readings/evaluation?name=law_scan_label"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "share of the clauses in force that have landed (law_landing_ratio; the readout's own count in its note)",
+        "say": "how many clauses landed in the window and the days left at that pace; no pace is said when none landed",
+        "state": "watch when no clause landed in the window (no pace); unmeasured when the ratio has no value or the readout is not read; clear otherwise",
+        "exceptions": "none: the full form lists the blocks and waits by law",
+        "reads": [
+          "/api/v1/readings/evaluation?name=law_landing_ratio",
+          "/api/v1/readings/evaluation?name=law_landing_eta_days",
+          "/api/v1/readings/evaluation?name=law_landings_added",
+          "/api/v1/readings/evaluation?name=law_blocks",
+          "/api/v1/readings/evaluation?name=law_wait_minutes",
+          "/api/v1/readings/evaluation?name=law_scan_origin",
+          "/api/v1/readings/evaluation?name=law_scan_label"
+        ],
+        "chart": "none",
+        "size": "s",
+        "goal": "Every clause of the laws in force has landed"
+      }
+    },
+    {
       "id": "law-issues",
       "class": "debt",
       "product": "brief",
@@ -6536,7 +6587,8 @@
         "law-standards",
         "law-maintenance",
         "owner-said",
-        "law-issues"
+        "law-issues",
+        "law-cost"
       ]
     },
     {

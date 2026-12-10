@@ -15,6 +15,7 @@ import { STATION } from './stationBlocks'
 import { OWED } from './owedBlocks'
 import { AUDIT } from './auditBlocks'
 import { LAW } from './lawBlocks'
+import { LAW_COST } from './lawCostBlock'
 import { LAW_STANDARDS } from './lawStandardsBlock'
 import { LAW_MAINTENANCE } from './lawMaintenanceBlock'
 import { OWNER_SAID } from './ownerSaidBlock'
@@ -68,6 +69,7 @@ export const MODULES = [
   OWED,
   AUDIT,
   LAW,
+  LAW_COST,
   LAW_STANDARDS,
   LAW_MAINTENANCE,
   OWNER_SAID,

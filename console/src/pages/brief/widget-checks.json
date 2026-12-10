@@ -24,6 +24,7 @@
   "data-husbandry": true,
   "foundation-walls": true,
   "ib-gateway": true,
+  "law-cost": true,
   "law-issues": true,
   "law-maintenance": true,
   "law-standards": true,
