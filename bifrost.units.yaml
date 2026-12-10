@@ -248,7 +248,8 @@ modules:
       api/internal/probe: ["api/internal/probe", "config/trade-api-domains.yaml"]
       api/internal/questions: ["api/internal/questions", "api/internal/server", "api/internal/owner/assembly"]
       api/internal/releasefreeze: ["api/internal/releasefreeze", "bifrost-trade-infra:scripts/release"]
-      api/internal/releasepolicy: ["api/internal/releasepolicy"]
+      # Its migration tests read real migrations of agentrt.
+      api/internal/releasepolicy: ["api/internal/releasepolicy", "api/internal/agentrt/migrations"]
       api/internal/releasepolicy/mustrefuse: ["api/internal/releasepolicy/mustrefuse"]
       # The guard that reads every file of the repository (moved from cluster).
       api/internal/repoguard: ["."]
