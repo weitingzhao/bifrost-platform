@@ -47,7 +47,7 @@ const MAP = '#brief?b=line-alive'
 describe('the page asks the engine for what briefReadList marks', () => {
   it('the CI page: its readings and the window before, the CI line ledger for the targets, what each environment runs', async () => {
     const reads = await pageReads(CI_PAGE)
-    expect(reads.filter(r => !r.startsWith('bus evaluation'))).toEqual([`agents ledger-line line=${CI_LINE} days=7 done=all`, 'delivery released'])
+    expect(reads.filter(r => !r.startsWith('bus evaluation'))).toEqual([`agents ledger-line line=${CI_LINE} days=7 done=all`, 'agents session-manifests', 'delivery released'])
     expect(reads.filter(r => r.startsWith('bus evaluation'))).toEqual([
       `bus evaluation days=7 name=${briefPlan(parseBriefHash(CI_PAGE)).names.join(',')} compare=1`,
     ])

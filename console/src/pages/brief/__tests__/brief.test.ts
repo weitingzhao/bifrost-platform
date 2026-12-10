@@ -5,7 +5,7 @@ import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shor
 import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
-import { reachBlock, waitText } from '../reachBlock'
+import { type CheckoutPlace, type HostCheckouts, hostCheckouts, reachBlock, readReach, waitText } from '../reachBlock'
 import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
 import { ledgerOf, ledgerPath, linePlanBlock } from '../lineBlocks'
@@ -736,6 +736,7 @@ describe('services-reach', () => {
       { deliverable: 'platform-prod', commit: 'c0', behind: 3, oldest: { commit: 'c1', entered_main_at: '2026-12-04T21:00:00Z', entered_main_source: 'committed', waiting_seconds: 7200 } },
     ],
   }
+  const held = (heads: HostCheckouts[], at: CheckoutPlace[]) => ({ ok: true as const, data: { released: { running: [] }, unreleased: { 'bifrost-platform': { ok: true as const, data: { ...list, at } } }, checkouts: { ok: true as const, data: heads } } })
   it('says a duration in its two biggest units, so five hours reads 5h, not 300m (sdk-widget-shell/I17 pilot)', () => {
     expect([45, 725, 5400, 18_000, 86_400 * 2 + 3 * 3600 + 59].map(secondsText)).toEqual(['45s', '12m 5s', '1h 30m', '5h', '2d 3h'])
   })
@@ -751,7 +752,7 @@ describe('services-reach', () => {
         { deliverable: 'platform-prod', environment: 'prod', pipeline: 'bifrost-deliver-platform-prod', commits: { 'bifrost-platform': 'c0' } },
         { deliverable: 'market-data-prod', environment: 'prod', reason: 'no workload runs an image a record built' },
       ] },
-      unreleased: { 'bifrost-platform': { ok: true as const, data: list } },
+      unreleased: { 'bifrost-platform': { ok: true as const, data: list } }, checkouts: { ok: true as const, data: [] },
     } }
     const b = reachBlock(reach, { ok: true, data: { sessions: { current: 3, behind: 1, unknown: 0 } } }, { ok: true, data: [] })
     const text = b.rows.map(r => r.map(c => c.text).join(' | '))
@@ -764,20 +765,30 @@ describe('services-reach', () => {
   })
   // 2026-12-04: a Skill fix sat on main ~40 min before the shared checkout had it, and a line answered from the old text.
   it('counts a host\'s shared checkout and the skill marks sessions hold', () => {
-    const reach = { ok: true as const, data: { released: { running: [] }, unreleased: { 'bifrost-platform': { ok: true as const, data: list } } } }
     const sessions = { ok: true as const, data: [
       { session: 'a', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'c2' }, checkouts_at: '2026-12-04T23:00:00Z', skill_versions: { 'progress-blocks': 'v6 12-04' } },
       { session: 'b', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'c3' }, checkouts_at: '2026-12-04T22:00:00Z', skill_versions: { 'progress-blocks': 'v7 12-04' } },
     ] }
+    const reach = held(hostCheckouts(sessions.data), [{ commit: 'c2', behind: 1, oldest: { commit: 'c3', entered_main_at: '2026-12-04T22:50:00Z', waiting_seconds: 600 } }])
     const text = reachBlock(reach, undefined, sessions).rows.map(r => r.map(c => c.text).join(' | '))
     expect(text).toContain('bifrost-platform | shared checkout · mac | 1 | 10m')
     expect(text).toContain('Skill text · progress-blocks | sessions | 1 of 2 | not measured')
   })
+  it('asks how far each checkout\'s own commit is behind, and nothing of a checkout that names none', async () => {
+    const asked: string[] = []
+    const r = await readReach(async (read, _params, path) => {
+      asked.push(path)
+      return read === 'released' ? { running: [{ deliverable: 'p', environment: 'prod', commits: { 'bifrost-platform': 'a', 'bifrost-ui': 'b' } }] }
+        : read === 'session-manifests' ? { sessions: [{ session: 's', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'c2c2c2c2', 'bifrost-ui': 'not a commit' }, checkouts_at: '2026-12-10T08:00:00Z' }] }
+        : { repo: 'x' }
+    })
+    expect(asked.filter(p => p.includes('unreleased'))).toEqual(['/api/v1/delivery/unreleased?repo=bifrost-platform&at=c2c2c2c2', '/api/v1/delivery/unreleased?repo=bifrost-ui'])
+    expect(r.checkouts).toMatchObject({ ok: true, data: [{ host: 'mac' }] })
+  })
   // 2026-12-04 PROD: three shared checkouts older than PROD read "not measured" though they were plainly behind.
   it('counts a checkout older than PROD as behind by at least PROD\'s lack and one', () => {
-    const reach = { ok: true as const, data: { released: { running: [] }, unreleased: { 'bifrost-platform': { ok: true as const, data: list } } } }
-    const sessions = { ok: true as const, data: [{ session: 'a', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'old9' }, checkouts_at: '2026-12-04T23:00:00Z' }] }
-    const row = reachBlock(reach, undefined, sessions).rows.find(r => r[1].text === 'shared checkout · mac')!
+    const reach = held([{ host: 'mac', session: 'a', at: '2026-12-04T23:00:00Z', heads: { 'bifrost-platform': 'old9' } }], [{ commit: 'old9', behind: 4, at_least: true, before_prod: true, oldest: { commit: 'c1', entered_main_at: '2026-12-04T21:00:00Z', waiting_seconds: 7200 } }])
+    const row = reachBlock(reach, undefined).rows.find(r => r[1].text === 'shared checkout · mac')!
     expect(row.map(c => c.text).join(' | ')).toBe('bifrost-platform | shared checkout · mac | 4+ | 2h+')
     expect(row[2].sub).toBe('older than PROD, or not on main')
   })

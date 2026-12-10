@@ -23,7 +23,7 @@ import { OWED_SCANS } from './owedBlocks'
 
 /** A run's getter: each face answers it its own way (the page through the engine, or the path itself for a read no
  *  engine read serves; the text face always the path). */
-export type RunGet = (read: string, params: Record<string, string>, path: string) => Promise<unknown>
+export type RunGet = (read: string, params: Record<string, string>, path: string, /** The engine's group, when not the read's own. */ group?: string) => Promise<unknown>
 import { isCiPage } from './ciPage'
 import { CI_LINE, ciTargetsOf } from './ciGlance'
 import type { BriefSources, Evaluation, Read, ServicesManifest, SessionManifest } from './briefModel'

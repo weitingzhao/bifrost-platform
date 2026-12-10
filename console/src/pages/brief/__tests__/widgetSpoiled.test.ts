@@ -24,14 +24,16 @@ const CHECKS = new URL('../widget-checks.json', import.meta.url)
 
 const reads = saved.reads as Record<string, unknown>
 const unsaved = new Set<string>()
+const asItIs = (b: unknown) => b
 const made = async (spoil: (b: unknown) => unknown): Promise<Map<string, Widget>> => {
-  const get = async (path: string) => { if (!(path in reads)) unsaved.add(path); if (reads[path] == null) throw new Error('HTTP 503'); return spoil(structuredClone(reads[path])) }
+  // A spoiled reading can ask for another that is not (a commit that is none).
+  const get = async (path: string) => { if (!(path in reads) && spoil === asItIs) unsaved.add(path); if (reads[path] == null) throw new Error('HTTP 503'); return spoil(structuredClone(reads[path])) }
   const { all } = await readScope(scopeOf('#brief?lead=all')!, get, saved.taken_at)
   return new Map(CLASS_IDS.flatMap(k => all[k].whole).map(w => [w.id, w]))
 }
 
 describe('every widget can go bad', async () => {
-  const real = await made(b => b)
+  const real = await made(asItIs)
   const broken = new Map(await Promise.all(Object.entries(SPOILS).map(async ([k, f]) => [k, await made(f)] as const)))
   const why = Object.fromEntries(WIDGET_BLOCKS.map(b => [b.id, canGoBad(real.get(b.id), Object.fromEntries([...broken].map(([k, ws]) => [k, ws.get(b.id)])), b.reads.length > 0)]))
   const now = Object.fromEntries(Object.entries(why).sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([id, x]) => (x.can == null ? [] : [[id, x.can]])))

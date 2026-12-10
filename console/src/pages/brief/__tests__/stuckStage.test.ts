@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PlanDrawing } from '../PlanDrawing'
 import { linePlanBlock, type LedgerLine } from '../lineBlocks'
-import type { Reach } from '../reachBlock'
+import { hostCheckouts, type Reach } from '../reachBlock'
 import { itemStage, stuckSummary, windowWords } from '../stuckStage'
 
 // 2026-12-04 PROD: the 10-cockpit G2 page did not move for 20 minutes while its fixes sat on main awaiting a release,
@@ -92,22 +92,22 @@ describe('stuck stage', () => {
   // as having no release step is placed by each host's shared checkout, never STG/PROD or the release window; one whose
   // release step was not read is not placed. Positive control: the same commit with the plain note still reads STG.
   it('places a commit no release carries by the shared checkouts, never on STG or PROD', () => {
-    const infra: Read<Reach> = { ok: true, data: { released: { running: [{ deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-infra': 'i2' } }] }, unreleased: {
+    const infra = (checkouts?: Reach['checkouts']): Read<Reach> => ({ ok: true, data: { ...(checkouts ? { checkouts } : {}), released: { running: [{ deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-infra': 'i2' } }] }, unreleased: {
       'bifrost-trade-infra': { ok: true, data: { repo: 'bifrost-trade-infra', main: 'i3full', complete: true, commits: [
         { commit: 'i3full', waiting_seconds: 600 }, { commit: 'i2full', waiting_seconds: 10800 }, { commit: 'i1full', waiting_seconds: 14400 },
-      ] } },
-    } } }
+      ], at: [{ commit: 'i1', behind: 2 }, { commit: 'i2', behind: 1 }, { commit: 'i3', behind: 0 }] } },
+    } } })
     const at = (host: string, head: string, when = '2026-12-05T03:00:00Z'): SessionManifest => ({ session: `s-${host}-${head}`, harness: 'claude', host, checkouts: { 'bifrost-trade-infra': head }, checkouts_at: when })
     const skill = [{ kind: 'commit', ref: 'bifrost-trade-infra@i2full', at: '2026-12-05T00:30:00Z', note: 'on main, no release step' }]
-    const behind: Read<SessionManifest[]> = { ok: true, data: [at('mac-trader', 'i1'), at('mac-trader', 'i3', '2026-12-05T01:00:00Z'), at('mini', 'i3')] }
-    const s = itemStage(skill, infra, held, now, behind)
+    const behind = infra({ ok: true, data: hostCheckouts([at('mac-trader', 'i1'), at('mac-trader', 'i3', '2026-12-05T01:00:00Z'), at('mini', 'i3')]) })
+    const s = itemStage(skill, behind, held, now)
     expect(s).toMatchObject({ stage: 'checkout', window: null, waitedSeconds: 10800, text: 'on main, not in the shared checkout · 1 commit · waiting 3h · behind on mac-trader' })
     expect(JSON.stringify(s)).not.toMatch(/STG|PROD|release window/)
-    expect(itemStage(skill, infra, held, now, { ok: true, data: [at('mac-trader', 'i2'), at('mini', 'i3')] })).toBeNull()
-    expect(itemStage(skill, infra, held, now)).toEqual({ unknown: 'shared checkouts not read' })
-    expect(itemStage(skill, infra, held, now, { ok: true, data: [] })).toEqual({ unknown: 'no session has reported its checkout of bifrost-trade-infra' })
-    expect(itemStage([{ ...skill[0], note: 'on main, release step not read' }], infra, held, now, behind)).toEqual({ unknown: 'bifrost-trade-infra@i2full: whether a release carries it was not read' })
-    expect(itemStage([{ ...skill[0], note: 'on main, not on PROD' }], infra, held, now, behind)).toMatchObject({ stage: 'stg' })
+    expect(itemStage(skill, infra({ ok: true, data: hostCheckouts([at('mac-trader', 'i2'), at('mini', 'i3')]) }), held, now)).toBeNull()
+    expect(itemStage(skill, infra(), held, now)).toEqual({ unknown: 'shared checkouts not read' })
+    expect(itemStage(skill, infra({ ok: true, data: [] }), held, now)).toEqual({ unknown: 'no session has reported its checkout of bifrost-trade-infra' })
+    expect(itemStage([{ ...skill[0], note: 'on main, release step not read' }], behind, held, now)).toEqual({ unknown: 'bifrost-trade-infra@i2full: whether a release carries it was not read' })
+    expect(itemStage([{ ...skill[0], note: 'on main, not on PROD' }], behind, held, now)).toMatchObject({ stage: 'stg' })
     const sum = stuckSummary([{ since: '2026-12-01T00:00:00Z' }], [s], held, now)
     expect(sum.text).toContain('1 on main not in the shared checkout')
   })

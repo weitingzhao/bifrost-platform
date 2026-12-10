@@ -21,7 +21,6 @@
   {"id": "ci-worse", "file": "console/src/pages/brief/ciPage.ts", "mark": "sd < -0.0005", "what": "whether CI got worse"},
   {"id": "ci-steps-worse", "file": "console/src/pages/brief/ciGlance.ts", "mark": "export function worseSteps(", "what": "which CI steps got worse or were fixed"},
   {"id": "owner-releases", "file": "console/src/pages/brief/ciPage.ts", "mark": "const ownerReleases =", "what": "which releases wait on the Owner"},
-  {"id": "behind-main", "file": "console/src/pages/brief/reachBlock.ts", "mark": "function behindOf(", "what": "how far a shared checkout is behind main", "api": "headrelease/behind.go: at"},
   {"id": "rhythm-worse", "file": "console/src/pages/brief/ciRhythm.ts", "mark": "export function rhythmWorse(", "what": "whether releases slowed"},
   {"id": "over-target", "file": "console/src/pages/brief/computeBlocks.ts", "mark": "function overTarget(", "what": "whether a compute number is over its target"}
  ]

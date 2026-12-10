@@ -33,10 +33,14 @@ export type Unreleased = {
   reason?: string
   /** Each environment that runs a commit of the repository, and how far that is behind main. */
   places?: ReachPlace[]
+  /** Each commit asked about with at=, in that order: the shared checkouts' own. */
+  at?: CheckoutPlace[]
 }
 
 /** behind: how many of main's commits it lacks, that many or more when at_least; null with the reason when not known. */
 export type ReachPlace = { deliverable: string; commit: string; behind: number | null; at_least?: boolean; oldest?: UnreleasedCommit; reason?: string }
+/** before_prod: older than PROD's commit, or not on main; it lacks at least behind. */
+export type CheckoutPlace = Omit<ReachPlace, 'deliverable'> & { before_prod?: boolean }
 type Behind = { behind: number; atLeast: boolean; oldest?: UnreleasedCommit }
 
 /** How far a deliverable is behind main in one repository, as the platform counts it; a text says why that is not known. */
@@ -46,30 +50,60 @@ export function behindAt(deliverable: string, u: Unreleased): Behind | string {
   return { behind: p.behind, atLeast: !!p.at_least, ...(p.oldest ? { oldest: p.oldest } : {}) }
 }
 
-export type Reach = { released: Released; unreleased: Record<string, Read<Unreleased>> }
+/** How far the commit a shared checkout holds is behind main; undefined when the read was not asked about it. */
+export const checkoutAt = (head: string, u: Unreleased): CheckoutPlace | undefined => u.at?.find(x => x.commit === head)
+
+/** One host's shared checkouts, by its newest report: the commit each repository is at. */
+export type HostCheckouts = { host: string; session: string; at: string; heads: Record<string, string> }
+
+export type Reach = { released: Released; unreleased: Record<string, Read<Unreleased>>; /** Absent in an answer kept from before they were read with it. */ checkouts?: Read<HostCheckouts[]> }
+
+/** The newest report of each host. */
+export function hostCheckouts(sessions: readonly SessionManifest[]): HostCheckouts[] {
+  const newest = new Map<string, HostCheckouts>()
+  for (const s of sessions) {
+    if (!s.checkouts || !s.checkouts_at) continue
+    const host = s.host || '?'
+    const had = newest.get(host)
+    if (!had || had.at < s.checkouts_at) newest.set(host, { host, session: s.session, at: s.checkouts_at, heads: s.checkouts })
+  }
+  return [...newest.values()].sort((a, b) => (a.host < b.host ? -1 : 1))
+}
+
+/** The most commits one read is asked about, and what a commit is (api/internal/headrelease askedHeads). */
+const ASKED_MAX = 20
+const HEAD = /^[0-9a-f]{7,40}$/
 
 /** A read of one platform answer: the engine's group read on the page, the platform path in get_brief. */
-export type ReachGet = (read: 'released' | 'unreleased', params: Record<string, string>, path: string) => Promise<unknown>
+export type ReachGet = (read: 'released' | 'unreleased' | 'session-manifests', params: Record<string, string>, path: string, group?: string) => Promise<unknown>
 
 /** The environments a reach row is about: STG and PROD, read (no reason) and naming commits. */
 const placed = (r: Released['running'][number]) => r.environment !== '' && !r.reason && r.commits != null
 
-/** Reads what each environment runs, then for each repository they run the commits main has that PROD lacks. */
+/** Reads what each environment runs and where each host's shared checkouts are, then for each repository the commits
+ *  main has that PROD lacks and how far those checkouts are behind. */
 export async function readReach(get: ReachGet): Promise<Reach> {
-  const body = await get('released', {}, '/api/v1/delivery/released')
+  const [body, checkouts] = await Promise.all([
+    get('released', {}, '/api/v1/delivery/released'),
+    get('session-manifests', {}, '/api/v1/agent/sessions/manifests', 'agents').then(
+      (b): Read<HostCheckouts[]> => (isObj(b) && Array.isArray(b.sessions) ? { ok: true, data: hostCheckouts(b.sessions as SessionManifest[]) } : { ok: false, reason: 'session manifests: unexpected answer' }),
+      (e: unknown): Read<HostCheckouts[]> => ({ ok: false, reason: e instanceof Error ? e.message : String(e) })),
+  ])
   if (!isObj(body) || !Array.isArray(body.running)) throw new Error('what each environment runs: unexpected answer')
   const released = body as Released
   const repos = [...new Set(released.running.filter(placed).flatMap(r => Object.keys(r.commits ?? {})))].sort()
   const lists = await Promise.all(repos.map(async (repo): Promise<[string, Read<Unreleased>]> => {
     try {
-      const u = await get('unreleased', { repo }, `/api/v1/delivery/unreleased?${new URLSearchParams({ repo })}`)
+      const heads = [...new Set((checkouts.ok ? checkouts.data : []).map(c => c.heads[repo] ?? ''))].filter(h => HEAD.test(h)).slice(0, ASKED_MAX)
+      const params: Record<string, string> = { repo, ...(heads.length ? { at: heads.join(',') } : {}) }
+      const u = await get('unreleased', params, `/api/v1/delivery/unreleased?${new URLSearchParams(params)}`)
       if (!isObj(u)) throw new Error('unexpected answer')
       return [repo, { ok: true, data: u as Unreleased }]
     } catch (e) {
       return [repo, { ok: false, reason: e instanceof Error ? e.message : String(e) }]
     }
   }))
-  return { released, unreleased: Object.fromEntries(lists) }
+  return { released, unreleased: Object.fromEntries(lists), checkouts }
 }
 
 /** A wait as people say it: minutes under an hour, hours and minutes under two days, else days. */
@@ -79,17 +113,6 @@ export function waitText(s: number): string {
   const h = Math.floor(m / 60)
   if (h < 48) return m % 60 === 0 ? `${h}h` : `${h}h ${m % 60}m`
   return `${Math.floor(h / 24)}d`
-}
-
-/** How far a checkout's commit of a repository is behind main, from main's commits that PROD lacks (newest first). The commits newer than its own on that list are the ones it lacks; at PROD's own commit it lacks them all.
- *  null when its commit is neither main, on the list, nor PROD's (it is older, or not on main). */
-function behindOf(commit: string, u: Unreleased): Behind | null {
-  if (u.main && commit === u.main) return { behind: 0, atLeast: false }
-  const list = u.commits ?? []
-  const i = list.findIndex(c => c.commit === commit)
-  if (i >= 0) return { behind: i, atLeast: false, ...(i > 0 ? { oldest: list[i - 1] } : {}) }
-  if (u.prod && commit === u.prod.commit) return { behind: u.count ?? list.length, atLeast: u.complete === false, ...(u.oldest ? { oldest: u.oldest } : {}) }
-  return null
 }
 
 // Records that do not exist yet for the other kinds of "not reached".
@@ -145,8 +168,9 @@ export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOve
     }
   }
   const ss = sessions?.ok ? sessions.data : null
-  const ck = checkoutRows(ss, reach?.ok ? reach.data.unreleased : null)
-  if (ck.rows.length === 0) rows.push({ cells: [{ text: 'Commits on main' }, { text: 'shared checkouts' }, ss ? notMeasured(REACH_MISSING.sharedCheckout) : muted('not read', sessions && !sessions.ok ? sessions.reason : 'not read'), muted('–')], wait: null, order: 4 })
+  const co = reach?.ok ? reach.data.checkouts : undefined
+  const ck = checkoutRows(reach?.ok ? reach.data : null)
+  if (ck.rows.length === 0) rows.push({ cells: [{ text: 'Commits on main' }, { text: 'shared checkouts' }, co?.ok ? notMeasured(co.data.length ? 'no read repository is among the checkouts' : REACH_MISSING.sharedCheckout) : muted('not read', co?.reason ?? 'not read'), muted('–')], wait: null, order: 4 })
   rows.push(...ck.rows)
   reached += ck.reached
   places += ck.places
@@ -179,50 +203,28 @@ export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOve
   }
 }
 
-/** Each host's shared checkouts against main: the newest report per host, a repository at a time, counted on main's
- *  list of commits PROD lacks (the same list the environments are counted on). A repository no environment runs is
- *  not on that list and is left out. */
-function checkoutRows(ss: SessionManifest[] | null, lists: Record<string, Read<Unreleased>> | null): { rows: Row[]; reached: number; places: number } {
+/** Each host's shared checkouts against main, a repository at a time, as the platform counts them. A repository no
+ *  environment runs is not read and is left out. */
+function checkoutRows(reach: Reach | null): { rows: Row[]; reached: number; places: number } {
   const out: Row[] = []
   let reached = 0
   let places = 0
-  if (!ss || !lists) return { rows: out, reached, places }
-  const newest = new Map<string, SessionManifest>()
-  for (const s of ss) {
-    if (!s.checkouts || !s.checkouts_at) continue
-    const host = s.host || '?'
-    const had = newest.get(host)
-    if (!had || (had.checkouts_at ?? '') < s.checkouts_at) newest.set(host, s)
-  }
-  for (const [host, s] of [...newest].sort()) {
-    for (const [repo, head] of Object.entries(s.checkouts ?? {}).sort()) {
-      const u = lists[repo]
+  for (const c of reach?.checkouts?.ok ? reach.checkouts.data : []) {
+    for (const [repo, head] of Object.entries(c.heads).sort()) {
+      const u = reach!.unreleased[repo]
       if (!u?.ok || u.data.reason || !u.data.main) continue
       places++
-      const where = { text: `shared checkout · ${host}`, title: `${repo} at ${head} · reported ${CT_TIME.format(new Date(s.checkouts_at as string))} CT by ${s.session}` }
-      const full = (u.data.commits ?? []).find(c => c.commit.startsWith(head))?.commit ?? (u.data.main.startsWith(head) ? u.data.main : u.data.prod?.commit.startsWith(head) ? u.data.prod.commit : null)
-      const b = full ? behindOf(full, u.data) : null
-      if (!b) {
-        // Not on the list of what PROD lacks, nor PROD or main: older than PROD (it lacks PROD's commit and all after
-        // it, so at least that many), or a commit that is not on main. 12-04 PROD: these read "not measured" though
-        // the checkout was plainly behind.
-        const p = u.data.prod ? behindOf(u.data.prod.commit, u.data) : null
-        if (!p) { out.push({ cells: [{ text: repo }, where, notMeasured(`its HEAD ${head} is not on the list of main's commits PROD lacks, and PROD's commit is not read`), muted('–')], wait: null, order: 3 }); continue }
-        const o = p.oldest
-        const wait = o?.entered_main_at ? o.waiting_seconds : null
-        out.push({
-          cells: [{ text: repo }, where, { text: `${p.behind + 1}+`, sub: 'older than PROD, or not on main', tone: 'down', title: `its HEAD ${head} is not among the commits main has after PROD's ${u.data.prod!.commit.slice(0, 9)}: it lacks PROD's commit and the ${p.behind} after it, and whatever came before` },
-            wait != null && o ? { text: `${waitText(wait)}+`, title: `at least as long as PROD's oldest missing commit: ${o.commit.slice(0, 9)} ${o.title ?? ''}`.trim(), sub: `since ${CT_TIME.format(new Date(o.entered_main_at as string))} or earlier` } : notMeasured('the oldest commit it lacks has no time it entered main')],
-          wait, order: 1,
-        })
-        continue
-      }
-      if (b.behind === 0) { reached++; out.push({ cells: [{ text: repo }, where, muted('0', 'it runs main'), muted('–')], wait: null, order: 5 }); continue }
-      const o = b.oldest
+      const where = { text: `shared checkout · ${c.host}`, title: `${repo} at ${head} · reported ${CT_TIME.format(new Date(c.at))} CT by ${c.session}` }
+      const p = checkoutAt(head, u.data)
+      if (p?.behind == null) { out.push({ cells: [{ text: repo }, where, notMeasured(p?.reason ?? `the platform does not say how far ${head} is behind main`), muted('–')], wait: null, order: 3 }); continue }
+      if (p.behind === 0) { reached++; out.push({ cells: [{ text: repo }, where, muted('0', 'it runs main'), muted('–')], wait: null, order: 5 }); continue }
+      const o = p.oldest
       const wait = o?.entered_main_at ? o.waiting_seconds : null
+      const orMore = p.before_prod ? '+' : ''
       out.push({
-        cells: [{ text: repo }, where, { text: `${b.behind}${b.atLeast ? '+' : ''}`, tone: 'down', title: `commits on main this checkout does not have (main ${u.data.main.slice(0, 9)})` },
-          wait != null && o ? { text: waitText(wait), title: `oldest: ${o.commit.slice(0, 9)} ${o.title ?? ''}`.trim(), sub: `since ${CT_TIME.format(new Date(o.entered_main_at as string))}` } : notMeasured('the oldest commit it lacks has no time it entered main')],
+        cells: [{ text: repo }, where,
+          { text: `${p.behind}${p.at_least ? '+' : ''}`, tone: 'down', title: `commits on main this checkout does not have (main ${u.data.main.slice(0, 9)})`, ...(p.before_prod ? { sub: 'older than PROD, or not on main' } : {}) },
+          wait != null && o ? { text: `${waitText(wait)}${orMore}`, title: `${p.before_prod ? 'at least as long as ' : 'oldest: '}${o.commit.slice(0, 9)} ${o.title ?? ''}`.trim(), sub: `since ${CT_TIME.format(new Date(o.entered_main_at as string))}${p.before_prod ? ' or earlier' : ''}` } : notMeasured('the oldest commit it lacks has no time it entered main')],
         wait, order: 1,
       })
     }

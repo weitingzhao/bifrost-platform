@@ -416,7 +416,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   }
   // Where an item's commits wait (ready / main / shared checkout / STG), from the delivery reads; only asked when they were read.
   const releaseRead = release.reach != null || release.window != null
-  const stageOfItem = (e: LedgerEntry) => (releaseRead ? itemStage(e.evidence, release.reach, release.window, now, release.sessions) : null)
+  const stageOfItem = (e: LedgerEntry) => (releaseRead ? itemStage(e.evidence, release.reach, release.window, now) : null)
   const lineTasks = tasks?.ok ? tasks.data.tasks : []
   const liveAsked = release.lineage != null
   // When each round of the line ended: the chip on an item carried out of it says so.

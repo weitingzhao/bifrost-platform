@@ -1,7 +1,7 @@
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import { shortActor } from '../../lib/delivery/releaseWindowWords'
-import type { Read, SessionManifest } from './briefCells'
-import type { Reach } from './reachBlock'
+import type { Read } from './briefCells'
+import { checkoutAt, type Reach } from './reachBlock'
 
 /*
  * Where an open item's work is stuck, by the system's records alone: each commit the ledger ties to the item (its
@@ -61,37 +61,23 @@ export function windowWords(read: Read<ReleaseWindowResponse> | undefined, now: 
 
 type Placed = { stage: Stage; waited: number | null; hosts?: string[] } | { stage: 'unknown'; why: string } | { stage: 'reached' }
 
-/** Where one commit no release carries is: in each host's shared checkout (the newest report per host, as the
- *  services-reach block counts them) when its HEAD is that commit or newer on main's list of commits PROD lacks. */
-function inCheckouts(repo: string, sha: string, at: number | null, reach: Read<Reach> | undefined, sessions: Read<SessionManifest[]> | undefined, now: number): Placed {
-  if (!sessions) return { stage: 'unknown', why: 'shared checkouts not read' }
-  if (!sessions.ok) return { stage: 'unknown', why: `shared checkouts not read: ${sessions.reason}` }
+/** Where one commit no release carries is: in each host's shared checkout, as the services-reach block counts them; a
+ *  checkout that lacks n commits of main lacks the newest n of main's list of commits PROD lacks. */
+function inCheckouts(repo: string, sha: string, at: number | null, reach: Read<Reach> | undefined, now: number): Placed {
   if (!reach?.ok) return { stage: 'unknown', why: reach ? `delivery not read: ${reach.reason}` : 'delivery not read' }
+  const { checkouts } = reach.data
+  if (!checkouts?.ok) return { stage: 'unknown', why: `shared checkouts not read${checkouts ? `: ${checkouts.reason}` : ''}` }
   const u = reach.data.unreleased[repo]
   if (!u?.ok || u.data.reason) return { stage: 'unknown', why: `${repo}'s commits on main not read${u && !u.ok ? `: ${u.reason}` : u?.ok ? `: ${u.data.reason}` : ''}` }
   const list = u.data.commits ?? []
   const i = list.findIndex(c => sameSha(c.commit, sha))
   if (i < 0) return { stage: 'unknown', why: `${sha.slice(0, 9)} not among ${repo}'s commits not on PROD${u.data.complete === false ? ' (list incomplete)' : ''}` }
-  const newest = new Map<string, SessionManifest>()
-  for (const m of sessions.data) {
-    if (!m.checkouts?.[repo] || !m.checkouts_at) continue
-    const host = m.host || '?'
-    const had = newest.get(host)
-    if (!had || (had.checkouts_at ?? '') < m.checkouts_at) newest.set(host, m)
-  }
-  if (newest.size === 0) return { stage: 'unknown', why: `no session has reported its checkout of ${repo}` }
-  const behind: string[] = []
-  let placed = 0
-  for (const [host, m] of [...newest].sort()) {
-    const head = m.checkouts![repo]
-    if (sameSha(head, sha) || (u.data.main && sameSha(head, u.data.main))) { placed++; continue }
-    const k = list.findIndex(c => sameSha(c.commit, head))
-    if (k >= 0) { placed++; if (k > i) behind.push(host); continue }
-    // PROD's commit lacks every commit on the list.
-    if (u.data.prod && sameSha(head, u.data.prod.commit)) { placed++; behind.push(host) }
-  }
+  const held = checkouts.data.filter(c => c.heads[repo]).map(c => ({ host: c.host, place: checkoutAt(c.heads[repo], u.data) }))
+  if (held.length === 0) return { stage: 'unknown', why: `no session has reported its checkout of ${repo}` }
+  const placed = held.filter(h => h.place?.behind != null && !h.place.before_prod)
+  const behind = placed.filter(h => h.place!.behind! > i).map(h => h.host)
   if (behind.length) return { stage: 'checkout', waited: list[i].waiting_seconds ?? (at == null ? null : Math.max(0, (now - at) / 1000)), hosts: behind }
-  return placed === newest.size ? { stage: 'reached' } : { stage: 'unknown', why: `a shared checkout of ${repo} is at a commit not on main's list` }
+  return placed.length === held.length ? { stage: 'reached' } : { stage: 'unknown', why: `a shared checkout of ${repo} is at a commit not on main's list` }
 }
 
 /** Where one commit on main but not on PROD is: on STG when an STG deliverable runs it or a newer commit of main. */
@@ -116,7 +102,7 @@ function onMain(repo: string, sha: string, at: number | null, reach: Read<Reach>
 }
 
 /** An item's stage from its commit evidence, or null when none of its commits waits (all live, or none). */
-export function itemStage(evidence: readonly CommitEvidence[] | undefined, reach: Read<Reach> | undefined, win: Read<ReleaseWindowResponse> | undefined, now: number, sessions?: Read<SessionManifest[]>): ItemStage | { unknown: string } | null {
+export function itemStage(evidence: readonly CommitEvidence[] | undefined, reach: Read<Reach> | undefined, win: Read<ReleaseWindowResponse> | undefined, now: number): ItemStage | { unknown: string } | null {
   const pending = (evidence ?? []).filter(e => e.kind === 'commit' && e.note !== 'on PROD' && !e.note?.startsWith('applied'))
   if (pending.length === 0) return null
   const placed: Placed[] = pending.map(e => {
@@ -125,7 +111,7 @@ export function itemStage(evidence: readonly CommitEvidence[] | undefined, reach
     const t = Number.isFinite(at) ? at : null
     if (e.note === 'not on main') return { stage: 'ready', waited: t == null ? null : Math.max(0, (now - t) / 1000) }
     if (e.note?.startsWith(NOTE_NAMED_NOT_FOUND)) return { stage: 'unknown', why: `${repo}@${sha.slice(0, 9)}: the lineage holds no such commit` }
-    if (e.note === NOTE_NO_RELEASE) return inCheckouts(repo, sha, t, reach, sessions, now)
+    if (e.note === NOTE_NO_RELEASE) return inCheckouts(repo, sha, t, reach, now)
     if (e.note === NOTE_STEP_NOT_READ) return { stage: 'unknown', why: `${repo}@${sha.slice(0, 9)}: whether a release carries it was not read` }
     return onMain(repo, sha, t, reach, now)
   })

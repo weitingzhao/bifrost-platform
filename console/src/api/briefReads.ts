@@ -43,7 +43,7 @@ export async function pageRead<C, D>(r: ReadDef<C, D>, signal?: AbortSignal, rea
     return parse(await fetchPath(r.path))
   }
   const { group, name, params, older, headers } = r.engine
-  if (r.run) return parse(await r.run((of, p) => readThroughEngine<unknown>(group, of, p, signal)))
+  if (r.run) return parse(await r.run((of, p, _path, g) => readThroughEngine<unknown>(g ?? group, of, p, signal)))
   const ask = (p: Record<string, string>) => readThroughEngine<unknown>(group, name, p, signal, headers)
   return parse(older?.length ? await askInTurn([params, ...older], ask) : await ask(params))
 }
