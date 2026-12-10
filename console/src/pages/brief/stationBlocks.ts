@@ -114,13 +114,16 @@ function deskOf(c: StationCtx): Desk {
   const asks = a?.ok ? a.data : null
   const asksReason = a?.ok ? null : a ? `asks not read: ${a.reason}` : 'asks not read'
   if (!t?.ok) return { tasks: [], open: [], late: [], counts, letters, lettersRead: Boolean(idle?.ok && st), reason: t ? `tasks not read: ${t.reason}` : 'tasks not read', asks, asksReason }
-  for (const x of t.data.tasks) {
+  // The read holds the tasks the seat's thread sent too: one handed to another line waits on that line, not on this desk.
+  const self = (w: string) => bare(w) === bare(t.data.for) || bare(w) === st
+  const tasks = t.data.tasks.filter(x => !self(x.from) || self(x.to))
+  for (const x of tasks) {
     const k = (DESK_COLUMNS as readonly string[]).includes(x.state) ? (x.state as (typeof DESK_COLUMNS)[number]) : x.state === 'read' ? 'claimed' : 'closed'
     counts[k]++
   }
-  const open = t.data.tasks.filter(x => OPEN.has(x.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const open = tasks.filter(x => OPEN.has(x.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   const late = open.filter(x => x.late)
-  return { tasks: t.data.tasks, open, late, counts, letters, lettersRead: Boolean(idle?.ok && st), reason: null, asks, asksReason }
+  return { tasks, open, late, counts, letters, lettersRead: Boolean(idle?.ok && st), reason: null, asks, asksReason }
 }
 
 /** The asks line: how often the station was asked this week, answered, unanswered, how fast it replied. */

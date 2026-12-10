@@ -72,6 +72,14 @@ describe('the station page', () => {
     expect(desk.exceptions).toEqual([])
   })
 
+  // 2026-12-10: PROD's desk said 2 open, one of them handed by the station to another line.
+  it('the desk leaves out a task the station handed to another line', () => {
+    const out = { ...task('m_9', 'claimed', 1800, 'thread:local_station'), to: 'thread:local_ci' }
+    const own = { ...task('m_8', 'claimed', 20), to: 'thread:local_station' }
+    const s = sources({ stationTasks: { ok: true, data: { for: 'thread:local_station', tasks: [out, own] } } })
+    expect(cardsOf('#brief?b=station-desk@s&line=11-station', s).cards!.cards[0]!.say).toBe('1 open, oldest 20 min')
+  })
+
   it('the doorbell counts sessions with mail and no sign of life; a seated one is the exception, named by the roster', () => {
     const bell = cardsOf('#brief?b=station-doorbell@s&line=11-station').cards!.cards[0]!
     // One sits nowhere: said beside, so that this is the number Who is here gives.
