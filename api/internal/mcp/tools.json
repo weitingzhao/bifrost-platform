@@ -63,8 +63,6 @@
     "get_owner_issues",
     "get_owner_said",
     "get_package_users",
-    "get_plan",
-    "get_plan_view",
     "get_pod_logs",
     "get_postgres_backup_status",
     "get_question",
@@ -673,22 +671,6 @@
    "level": "read",
    "method": "GET",
    "route": "/api/v1/catalog/users",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
-   "name": "get_plan",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/agentrt/plan",
-   "role": "viewer",
-   "phase": "Agent"
-  },
-  {
-   "name": "get_plan_view",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/agentrt/plan-view",
    "role": "viewer",
    "phase": "Agent"
   },

@@ -113,8 +113,6 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'ack_answer',
   'withdraw_question',
   'whoami',
-  'get_plan',
-  'get_plan_view',
   'get_laws',
   'maintain_law_text',
   'judge_law_text',

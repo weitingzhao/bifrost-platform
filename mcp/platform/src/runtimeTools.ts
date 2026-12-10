@@ -72,13 +72,6 @@ export async function whoami(d: RuntimeDeps = defaultRuntimeDeps(), seat: typeof
   return { ...(out as Record<string, unknown>), ...seat(typeof actor === 'string' ? actor : undefined) }
 }
 
-/** The roots; with root, that subtree; with node, one node in full. */
-export async function getPlan(input: { root?: string; node?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  if (input.node) return note(await d.get(`${BASE}/plan/${id(input.node)}`))
-  if (input.root) return note(await d.get(`${BASE}/plan?root=${id(input.root)}`))
-  return note(await d.get(`${BASE}/plan`))
-}
-
 const RFC3339 = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/
 
 /**
@@ -272,11 +265,6 @@ export async function ackMessages(input: { message_ids?: string[]; older_than_da
   return d.send('POST', `${BASE}/messages/ack`, ids.length > 0 ? { message_ids: ids } : { older_than_days: input.older_than_days })
 }
 
-/** The plan view as `{ note, body }`: body is the platform's /plan-view answer as it is, so it goes to the Console's
- *  closed parsePlanSnapshot unchanged; the note stays outside it (TD-500). */
-export async function getPlanView(input: { root: string; recent_cursor?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  return { note: RUNTIME_DATA_NOTE, body: await d.get(`${BASE}/plan-view?root=${id(input.root)}${input.recent_cursor ? `&recent_cursor=${id(input.recent_cursor)}` : ''}`) }
-}
 export async function getLaws(input: { clause?: string, domain?: string } = {}, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   if (!input.clause) return note(await d.get(input.domain ? `${BASE}/laws?domain=${encodeURIComponent(input.domain)}` : `${BASE}/laws`))
   return note(await lawClause(input.clause, d))

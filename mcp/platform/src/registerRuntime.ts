@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { jsonResult, platformGet } from './platformClient.js'
-import { RUNTIME_DATA_NOTE, getPlan, getPlanView, getLaws, getOwnerIssues, writeMemories, getMemories, getMemoryReadings, reportLocalMemoryCounts, getOwnerSaid, recordOwnerIssues, maintainLawText, judgeLawText, getLawMaintenance, whoami, getLedger, getLedgerEntry, getLedgerDebt, putLedgerEntry, moveLedgerItems, saveLedgerSnapshot } from './runtimeTools.js'
+import { RUNTIME_DATA_NOTE, getLaws, getOwnerIssues, writeMemories, getMemories, getMemoryReadings, reportLocalMemoryCounts, getOwnerSaid, recordOwnerIssues, maintainLawText, judgeLawText, getLawMaintenance, whoami, getLedger, getLedgerEntry, getLedgerDebt, putLedgerEntry, moveLedgerItems, saveLedgerSnapshot } from './runtimeTools.js'
 import { lawBrief } from './lawBrief.js'
 import { saveEngineReads } from './engineReads.js'
 import type { Reg } from './toolRegistry.js'
@@ -14,19 +14,6 @@ export function registerRuntimeTools(reg: Reg): void {
     { level: 'read', method: 'GET', route: '/api/v1/agentrt/whoami', role: 'viewer', phase: 'Agent' },
   )
 
-  reg(
-    'get_plan',
-    `Agent runtime plan: the roots; with root, that subtree (each step's state and the event it came from); with node, one node in full. ${RUNTIME_DATA_NOTE}`,
-    { root: z.string().optional(), node: z.string().optional() },
-    async (input) => jsonResult(await getPlan(input)),
-    { level: 'read', method: 'GET', route: '/api/v1/agentrt/plan', role: 'viewer', phase: 'Agent' },
-  )
-
-
-  reg('get_plan_view', `One read-only plan snapshot, including external work freshness. Answers { note, body }: body is the platform's plan-view answer as it is. ${RUNTIME_DATA_NOTE}`,
-    { root: z.string(), recent_cursor: z.string().optional() }, async (input) => jsonResult(await getPlanView(input)),
-    { level: 'read', method: 'GET', route: '/api/v1/agentrt/plan-view', role: 'viewer', phase: 'Agent' },
-  )
   reg('get_law_brief', `The register of laws in brief, the same text the full server sends as its instructions when a session starts: one line a law (道 DAO, 根本法 CORE, 基本法 LAW, 领域法 ZONE), CORE-1's classes and DAO-2's beliefs item by item, and where to read more. A harness that does not show a server's instructions reads it here; call it when you start work. Read live from the register; get_laws has every law whole. ${RUNTIME_DATA_NOTE}`,
     {}, async () => {
       const r = (await platformGet('/api/v1/agentrt/laws')) as { laws?: Parameters<typeof lawBrief>[0] }

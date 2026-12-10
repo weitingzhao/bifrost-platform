@@ -850,8 +850,6 @@
           {"type": "approval.card.decided", "version": 1, "guarantee": "ordered", "key": "card", "retention": "30d", "address": "ev.rocket.{env}.approval.card.decided", "consumers": ["console", "card-conclusions"]}
         ],
         "commands": [
-          {"kind": "mcp_tool", "name": "get_plan", "routes": ["/api/v1/agentrt/plan", "/api/v1/agentrt/plan/{id}"]},
-          {"kind": "mcp_tool", "name": "get_plan_view", "routes": ["/api/v1/agentrt/plan-view"]},
           {"kind": "action", "id": "plan_manifest", "tier": "B", "route": "POST /api/v1/actuation/manifests/plan"},
           {"kind": "action", "id": "apply_manifest", "tier": "C", "route": "POST /api/v1/actuation/manifests/apply"},
           {"kind": "action", "id": "create_job_from_cronjob", "tier": "B", "route": "POST /api/v1/actuation/jobs/from-cronjob"},

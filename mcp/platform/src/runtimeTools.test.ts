@@ -11,8 +11,7 @@ import {
   getArtifact,
   artifactResult,
   searchArtifacts,
-  getPlan,
-  getPlanView, registerExternalWork, recordExternalWorkEvent, COMMIT_SHA,
+  registerExternalWork, recordExternalWorkEvent, COMMIT_SHA,
   putArtifact,
   requestStop,
   whoami,
@@ -62,16 +61,10 @@ describe('agent runtime reads', () => {
   it('reads the routes it names and marks agent text as data', async () => {
     const { d, calls } = deps()
     await whoami(d)
-    assert.deepEqual(await getPlan({}, d), { ok: true, note: RUNTIME_DATA_NOTE })
-    await getPlan({ root: 'R2' }, d)
-    await getPlan({ node: 'R2:1-1', root: 'R2' }, d)
     assert.deepEqual(
       calls.map((c) => c.path),
       [
         '/api/v1/agentrt/whoami',
-        '/api/v1/agentrt/plan',
-        '/api/v1/agentrt/plan?root=R2',
-        '/api/v1/agentrt/plan/R2:1-1',
       ],
     )
     const art = await getArtifact('sha256:' + 'cd'.repeat(32), d)
@@ -166,7 +159,7 @@ describe('agent runtime tools are served', () => {
     assert.match(index, /registerMessageTools\(reg\)/)
     const served = registrationSource()
     const listed = new Set<string>(PLATFORM_STDIO_TOOL_NAMES)
-    for (const name of ['whoami', 'get_plan', 'put_artifact', 'search_artifacts', 'get_artifact', 'request_stop', 'send_message', 'wait_for_messages', 'ack_messages']) {
+    for (const name of ['whoami', 'put_artifact', 'search_artifacts', 'get_artifact', 'request_stop', 'send_message', 'wait_for_messages', 'ack_messages']) {
       assert.equal(listed.has(name), true, name)
       assert.match(served, new RegExp(`reg\\(\\s*'${name}'`), name)
     }
@@ -251,27 +244,15 @@ describe('wait_for_messages and a server that answers empty at once (review 264 
   })
 })
 
-describe('plan view and external work', () => {
-  it('reads a root snapshot and forwards bounded writes', async () => {
+describe('external work', () => {
+  it('forwards bounded writes', async () => {
     const { d, calls } = deps()
-    await getPlanView({ root: 'R4' }, d)
     const registration = { idempotency_key: 'run', root: 'R4', plan_node_id: 'R4:4.5', source_run_key: 'run', artifact_id: 'sha256:' + 'a'.repeat(64) }
     await registerExternalWork(registration, d)
     await recordExternalWorkEvent({ external_work_id: 'ew_1', idempotency_key: 'hb', seq: 2, type: 'heartbeat' }, d)
-    assert.equal(calls[0].path, '/api/v1/agentrt/plan-view?root=R4')
-    assert.deepEqual(calls[1].body, registration)
-    assert.equal(calls[2].path, '/api/v1/agentrt/external-work/ew_1/events')
-    assert.deepEqual(calls[2].body, { idempotency_key: 'hb', seq: 2, type: 'heartbeat' })
-  })
-  // 2026-12-06, TD-500: the note was merged into the answer's top level, and the Console's closed parsePlanSnapshot
-  // refused the unknown key. The stub answers with the Console's handler fixture; body must come back as it was sent.
-  it('answers { note, body } with the plan-view answer untouched in body', async () => {
-    const answer = JSON.parse(readFileSync(new URL('../../../console/src/api/__fixtures__/plan-view-handler.json', import.meta.url), 'utf8'))
-    const d: RuntimeDeps = { ...deps().d, get: async () => structuredClone(answer) }
-    const out = (await getPlanView({ root: 'R4' }, d)) as Record<string, unknown>
-    assert.deepEqual(Object.keys(out).sort(), ['body', 'note'])
-    assert.equal(out.note, RUNTIME_DATA_NOTE)
-    assert.deepEqual(out.body, answer)
+    assert.deepEqual(calls[0].body, registration)
+    assert.equal(calls[1].path, '/api/v1/agentrt/external-work/ew_1/events')
+    assert.deepEqual(calls[1].body, { idempotency_key: 'hb', seq: 2, type: 'heartbeat' })
   })
   it('an event without seq sends none, and without a key gets one it reports', async () => {
     const { d, calls } = deps()
@@ -335,8 +316,8 @@ describe('plan view and external work', () => {
       assert.equal(calls.length, 0)
     }
   })
-  it('lists the plan view and external work tools', () => {
-    for (const name of ['get_plan_view', 'register_external_work', 'record_external_work_event'] as const) assert(PLATFORM_STDIO_TOOL_NAMES.includes(name))
+  it('lists the external work tools', () => {
+    for (const name of ['register_external_work', 'record_external_work_event'] as const) assert(PLATFORM_STDIO_TOOL_NAMES.includes(name))
   })
 })
 

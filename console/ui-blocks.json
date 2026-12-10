@@ -5664,8 +5664,7 @@
           "progress-blocks"
         ],
         "tools": [
-          "get_brief",
-          "get_plan_view"
+          "get_brief"
         ],
         "hooks": [
           "progress-ask-hint"
