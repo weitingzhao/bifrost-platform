@@ -31,6 +31,16 @@ type ProgressPoint struct {
 	McpTools *GoodOf `json:"mcp_tools"`
 	// Inventory: the things on the map in every place measured, of all there.
 	Inventory *GoodOf `json:"inventory"`
+	// KeptUp: the day's longest wait of a new main commit to be on the map
+	// (DailyPoint.MaxLagSeconds); absent on the days before lag_rule 2.
+	KeptUp *KeptUp `json:"kept_up,omitempty"`
+}
+
+// KeptUp is a day's longest wait and how many new commits it is of: with
+// Seen 0 there was nothing to wait for.
+type KeptUp struct {
+	Seconds int64 `json:"seconds"`
+	Seen    int   `json:"seen"`
 }
 
 // score sets p's scores from this round's status.

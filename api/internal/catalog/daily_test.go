@@ -97,7 +97,7 @@ func TestAWaitLeavesOutTheTimeBeforeLanding(t *testing.T) {
 	}{{now.Add(-10 * time.Minute), 600}, {now.Add(-100 * time.Hour), 86 * 3600}, {time.Time{}, 86 * 3600}} {
 		s := &Scanner{Kept: memKept{}, CommitTime: func(context.Context, string, string) (time.Time, error) { return now.Add(-86 * time.Hour), nil }}
 		s.noteSighting(context.Background(), "p", "a", "b", c.read, now)
-		if p := s.keepDaily(context.Background(), StatusInputs{}, now, nil, nil, nil, nil, nil); p[0].MaxLagSeconds != c.want {
+		if p := s.keepDaily(context.Background(), StatusInputs{}, now, nil, nil, nil, nil, &ProgressPoint{}); p[0].MaxLagSeconds != c.want || *progressOf(p)[0].KeptUp != (KeptUp{c.want, 1}) {
 			t.Errorf("read %v: %d, want %d", c.read, p[0].MaxLagSeconds, c.want)
 		}
 	}

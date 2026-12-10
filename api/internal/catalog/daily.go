@@ -261,6 +261,9 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 			}
 		}
 	}
+	if score != nil {
+		score.KeptUp = &KeptUp{Seconds: p.MaxLagSeconds, Seen: p.Seen}
+	}
 	kept := days[:0:0]
 	for _, d := range days {
 		if d.Date != date {
