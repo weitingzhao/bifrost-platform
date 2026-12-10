@@ -22,10 +22,12 @@ const kept = (s: string): string => (/^D?U\d{5,}$/.test(s) || /@.*\.|mbp|macbook
 /** How many of a list are kept: all of a short one, else a few of each sort. */
 const SHORT = 40, EACH = 3, MOST = 120
 const SORTS = ['name', 'kind', 'type', 'scan', 'state', 'status', 'verdict', 'class', 'metric', 'node', 'domain']
-const sortOf = (x: unknown): string => {
+const sortOf = (x: unknown, used: ReadonlySet<string>, at: string): string => {
   if (!x || typeof x !== 'object') return ''
   const o = x as Record<string, unknown>
-  return SORTS.map(k => (typeof o[k] === 'string' ? o[k] : '')).join('|') + (o.labels ? sortOf(o.labels) : '')
+  // A row that has something a widget asks for is not of a sort with one that has none of it (a link with asks open).
+  const has = Object.keys(o).filter(k => used.has(`${at}.${k}`) && o[k] && typeof o[k] !== 'string').join(',')
+  return `${SORTS.map(k => (typeof o[k] === 'string' ? o[k] : '')).join('|')}|${has}${o.labels ? sortOf(o.labels, used, `${at}.labels`) : ''}`
 }
 /** A reading that remembers which of its fields were asked for; used: their paths, a list's rows alike. */
 export function watched<T>(v: T, used: Set<string>, at = ''): T {
@@ -41,7 +43,7 @@ export function saveReading(v: unknown, used: ReadonlySet<string>, at = ''): unk
   if (typeof v === 'string') return kept(v)
   if (Array.isArray(v)) {
     const had = new Map<string, number>()
-    const few = v.length <= SHORT ? v : v.filter(x => { const k = sortOf(x), n = had.get(k) ?? 0; had.set(k, n + 1); return n < EACH }).slice(0, MOST)
+    const few = v.length <= SHORT ? v : v.filter(x => { const k = sortOf(x, used, `${at}[]`), n = had.get(k) ?? 0; had.set(k, n + 1); return n < EACH }).slice(0, MOST)
     return few.map(x => saveReading(x, used, `${at}[]`))
   }
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => used.has(`${at}.${k}`) && !PRIVATE.test(k)).map(([k, x]) => [kept(k), saveReading(x, used, `${at}.${k}`)]))
@@ -72,6 +74,7 @@ export const SPOILS: Readonly<Record<string, (body: unknown) => unknown>> = {
   blank: () => ({}),
   hollow,
   down: b => walk(b, worse()),
+  nobodys: b => walk(b, (v, k) => (/^(?:to|owner|assignee)$/i.test(k) ? '' : v)),
   none: b => walk(walk(b, worse()), numbers(() => 0)),
   many: b => walk(walk(b, worse()), numbers(n => n * 10 + 1000)),
 }
@@ -92,4 +95,10 @@ export function canGoBad(real: Widget | undefined, broken: Broken, reads: boolea
   if (WORSE.some(k => moved(k) && !good(broken[k]))) return { can: true, why: '' }
   return !moved('hollow') ? { can: null, why: 'its saved reading is of nothing' } : no(`whatever its reading says, it says ${real.value} ${real.unit}`)
 }
-const WORSE = ['down', 'none', 'many', 'hollow']
+const WORSE = ['down', 'nobodys', 'none', 'many', 'hollow']
+
+/** A reading to save in place of the one saved before: where its list is empty now and was not then, the one before is kept, for nothing can be spoiled in an empty list. */
+export function keepFuller(now: unknown, before: unknown): unknown {
+  const list = (v: unknown) => (v && typeof v === 'object' ? Object.values(v).filter(Array.isArray) : [])
+  return list(before).some(l => l.length > 0) && list(now).every(l => l.length === 0) ? before : now
+}
