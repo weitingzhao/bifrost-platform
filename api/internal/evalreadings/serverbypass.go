@@ -60,7 +60,7 @@ func bypassPoints(raw []byte) ([]bypassPoint, error) {
 // point is from before the window (the map stopped keeping them), is
 // unmeasured, not 0 and not an older day's count.
 func (s ledgerSource) serverBypassReadings(w Window) []Reading {
-	const src = "the map's status document (GET /api/v1/catalog/status), daily[].server_bypass: one point per UTC day, the day's last round"
+	const src = "the map's status document (GET /api/v1/catalog/status), daily[].server_bypass: one point per Chicago day, the day's last round"
 	d := def(src, "at the last point taken inside the window (a window whose last point is older reads unmeasured): the row without labels is total, the server package's production imports that are neither the base domain's nor */assembly nor the server itself; each domain row is by_domain[domain], the imported package's domain (unknown: no row in the ownership table). Lower is better; the end is 0")
 	d.Version, d.Code = ServerBypassDefinitionVersion, "api/internal/evalreadings/serverbypass.go"
 	none := func(note string) []Reading {

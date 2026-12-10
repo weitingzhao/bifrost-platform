@@ -32,7 +32,7 @@ func progressDef(source, rule, file string) Definition {
 }
 
 // landingPoint is one day of the map's kept clause counts (catalog
-// DailyLanding inside DailyPoint): one per UTC day, the day's last round.
+// DailyLanding inside DailyPoint): one per Chicago day, the day's last round.
 type landingPoint struct {
 	Date     string
 	At       time.Time
@@ -107,7 +107,7 @@ func pointBefore(ps []landingPoint, t time.Time) (landingPoint, bool) {
 // before its start, for what was added), so a closed window reads the same
 // on any day while the map keeps its points (catalog.DailyDays).
 func (s ledgerSource) lawLandingReadings(w Window) []Reading {
-	const src = "the map's status document (GET /api/v1/catalog/status), daily[].landing: one point per UTC day, the day's last round"
+	const src = "the map's status document (GET /api/v1/catalog/status), daily[].landing: one point per Chicago day, the day's last round"
 	ratioDef := progressDef(src, "landed / (total_clauses - exempt) at the last point before the window's end", "progress.go")
 	etaDef := progressDef(src, "unlanded at the last point before the window's end / ((its landed - landed at the last point before 7 days earlier) / 7); unmeasured when that is not above 0 or the rule differs", "progress.go")
 	addDef := progressDef(src, "landed at the last point before the window's end - landed at the last point before its start; the note gives the change by day", "progress.go")

@@ -111,7 +111,7 @@ func lastPoint(ps []checkPoint, w Window) (*checkPoint, string) {
 // The counts are the map's as it kept them that day, never recounted here; a
 // point that did not measure the class (or no point) reads unmeasured.
 func (s ledgerSource) mapCheckReadings(w Window) []Reading {
-	const src = "the map's status document (GET /api/v1/catalog/status), daily[].checks: one point per UTC day, the day's last round"
+	const src = "the map's status document (GET /api/v1/catalog/status), daily[].checks: one point per Chicago day, the day's last round"
 	d := def(src, "state=not_registered: live things of the class the registry lacks; state=not_live: registered things not live; both counted by the map at the last point taken inside the window; none there reads unmeasured (catalog.ClassCheck)")
 	d.Version, d.Code = MapCheckDefinitionVersion, "api/internal/evalreadings/mapcheck.go"
 	rows := func(class, note string, p *checkPoint) []Reading {
@@ -171,7 +171,7 @@ func (s ledgerSource) mapCheckReadings(w Window) []Reading {
 // from the last daily point inside the window. No entry to review reads 0;
 // no file at all is a day not measured.
 func (s ledgerSource) mapScoreReadings(w Window) []Reading {
-	const src = "the map's status document (GET /api/v1/catalog/status), daily[].score: one point per UTC day, the day's last round"
+	const src = "the map's status document (GET /api/v1/catalog/status), daily[].score: one point per Chicago day, the day's last round"
 	row := func(name, rule string, note string, g *goodOf) Reading {
 		d := def(src, rule+", at the last point taken inside the window; none there reads unmeasured (catalog.ProgressPoint)")
 		d.Code = "api/internal/evalreadings/mapcheck.go"
