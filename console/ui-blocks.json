@@ -172,6 +172,16 @@
     {"route": "/engine/v1/units", "line": "sdk-widget-shell", "why": "the engine carries a read: a block names the platform route behind it"},
     {"route": "/metrics", "line": "sdk-widget-shell", "why": "a probe and a scrape, for machines"}
   ],
+  "readings_no_block": [
+    {"name": "ask_answer_max_seconds", "line": "8-2-comm-desk", "why": "how long answers took, a trend the Bus line reads; what waits now is mail-asks (m_01M9FJ5FQV)"},
+    {"name": "ask_answer_p50_seconds", "line": "8-2-comm-desk", "why": "how long answers took, a trend the Bus line reads; what waits now is mail-asks (m_01M9FJ5FQV)"},
+    {"name": "ask_open_over_4h", "line": "8-2-comm-desk", "why": "the same open asks as mail-asks, cut at 4 hours for the daily notice (m_01M9FJ5FQV)"},
+    {"name": "domain_edge_controller_letters", "line": "8-2-comm-desk", "why": "letters counted by pair of domains, for programs: the map's workforce answer carries it (m_01M9FJ5FQV)"},
+    {"name": "domain_edge_letters", "line": "8-2-comm-desk", "why": "letters counted by pair of domains, for programs: the map's workforce answer carries it (m_01M9FJ5FQV)"},
+    {"name": "domain_edge_open_ask_oldest_seconds", "line": "8-2-comm-desk", "why": "which pair of domains has asks open, for programs; by line it is mail-asks (m_01M9FJ5FQV)"},
+    {"name": "domain_edge_open_asks", "line": "8-2-comm-desk", "why": "which pair of domains has asks open, for programs; by line it is mail-asks (m_01M9FJ5FQV)"},
+    {"name": "domain_edge_work_orders", "line": "8-2-comm-desk", "why": "letters counted by pair of domains, for programs: the map's workforce answer carries it (m_01M9FJ5FQV)"}
+  ],
   "layers": {
     "ledger": {
       "source": "bifrost-platform api/internal/ledger: a standard, a round and an item hang under a goal (refsFit), an item sits in a round (roundFits), a task letter or card under an item; the line holds its goals",
