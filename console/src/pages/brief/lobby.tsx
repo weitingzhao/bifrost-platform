@@ -35,10 +35,12 @@ function Head({ open, dom, oldest = true, ...of }: HeadProps & { oldest?: boolea
 
 /** Every row of a block, read when its widget is opened. */
 function Rows({ id }: { id: string }) {
-  const line = UI_BLOCKS.find(b => b.id === id)?.line
+  const registered = UI_BLOCKS.find(b => b.id === id), line = registered?.line
   const spec = useMemo(() => parseBriefHash(`#brief?b=${id}${line ? `&line=${line}` : ''}`), [id, line])
   const plan = useMemo(() => briefPlan(spec), [spec])
   const { sources, waiting, pending } = useBriefSources(spec, plan)
+  // One put in by a call has no more rows than it shows.
+  if (!registered) return null
   if (waiting || pending.size || sources.evaluation === undefined) return <p className="wd-more">Reading every row</p>
   const block = buildBlocks(spec, { ...sources, evaluation: sources.evaluation, prodRecords: null } as BriefSources).find(b => b.id === id)
   return block ? <BlockView block={block} days={spec.days} named={false} /> : <p className="wd-more">Its rows were not read.</p>

@@ -1,0 +1,62 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { Change } from '../../../sdk/agents/calls'
+import type { Read } from '../../../sdk/reading'
+import { scopeTextFromPlatform } from '../agentText'
+import type { Evaluation } from '../briefCells'
+import { compare } from '../check/sourceCheck'
+import { answerIn, readingsIn } from '../systemReadings'
+import { CHANGES_PATH, shownBy, standWith } from '../widgetChanges'
+import { widgetSystem } from '../widgetSystem'
+
+// m_01M9GN494P (2026-12-10): an agent puts a widget on this Console by a call, and takes it off, with no release.
+const of = (name: string, unit: string, labels: Record<string, string>, value: number | null, more = {}) => ({ name, unit, labels, value, owner_domain: 'station', definition: { rule: `how ${name} is counted` }, ...more })
+const READOUT: Evaluation = {
+  window: { from: '2026-12-03T06:00:00Z', to: '2026-12-10T06:00:00Z', days: 7 },
+  readings: [of('guard_blocks', 'count', {}, 53), of('pass_ratio', 'ratio', { pipeline: 'all' }, 0.951), of('pass_ratio', 'ratio', { pipeline: 'infra' }, 0.9, { met: false }), of('pass_ratio', 'ratio', { pipeline: 'engine' }, 1), of('last_called', 'unix_seconds', { tool: 'a' }, 1_796_000_000), of('nobody_measures', 'days', {}, null, { note: 'nobody keeps it' })],
+}
+const FORM = { id: 'guard-blocks-week', name: 'Writes the guard refused', class: 'history', domain: 'station', ask: ['how many writes did the guard refuse this week'], answers: 'How many writes the guard refused in seven days', reading: 'guard_blocks', tools: ['get_wall_blocks'] }
+const rig = () => {
+  const changes: Change[] = []
+  const get = async (path: string) => { if (path === CHANGES_PATH) return { changes: structuredClone(changes) }; if (path.startsWith('/api/v1/readings/evaluation')) return structuredClone(READOUT); throw new Error('HTTP 503') }
+  return { changes, get, system: widgetSystem(get, async (_path, body) => { changes.push({ at: '2026-12-10T20:00:00Z', by: 'thread:x', ...(body as Omit<Change, 'at' | 'by'>) }) }) }
+}
+beforeAll(() => { standWith([]) })
+
+describe('a widget put on this Console by a call', () => {
+  it('is in what get_brief says, with what acts on it, and gone when it is undone', async () => {
+    const { get, system } = rig(), brief = () => scopeTextFromPlatform('#brief?w=guard-blocks-week', get, [])
+    expect(await brief()).toBe('No widget is called guard-blocks-week.')
+    const passed = await system.try!({ change: 'put in', widget: FORM }), id = /make_widget_change try=(t\w+)/.exec(passed)?.[1]
+    expect(passed).toMatch(/^Passed/)
+    expect(await system.do!({ try: id!, words: 'as asked', by: '' })).toMatch(/^Change 1 is made: .*get_brief w=guard-blocks-week/)
+    expect(await brief()).toMatch(/Writes the guard refused[^\n]*53[\s\S]*To act on it: get_wall_blocks\./)
+    await system.undo!({ change: 1, by: '' })
+    expect(await brief()).toBe('No widget is called guard-blocks-week.')
+  })
+  it('does not take the place of one in code, however it came to have its id', () => {
+    const form = { ...FORM, id: 'needs-owner' } as never
+    standWith([{ n: 1, id: 'needs-owner', after: form } as unknown as Change])
+    standWith([])
+    expect(shownBy([form], undefined).size).toBe(0)
+  })
+})
+
+describe('what this platform can be asked', () => {
+  it('is every number of its readout: whole, in its parts, or the times of them', () => {
+    expect(readingsIn(READOUT).map(r => [r.id, r.form, r.domain])).toEqual([['guard_blocks', 'number', 'station'], ['pass_ratio', 'number', 'station'], ['pass_ratio.rows', 'rows', 'station'], ['last_called', 'events', 'station'], ['nobody_measures', 'number', 'station']])
+    expect(answerIn('pass_ratio', READOUT)).toMatchObject({ form: 'number', value: 95.1, unit: '%' })
+    expect(answerIn('pass_ratio.rows', READOUT)).toMatchObject({ rows: [{ text: 'engine', aside: '100%' }, { text: 'infra', aside: '90%', bad: true }] })
+    expect(answerIn('last_called', READOUT)).toMatchObject({ events: [{ text: 'a', at: new Date(1_796_000_000_000).toISOString() }] })
+  })
+  it('says why where it does not answer, and never 0', () => {
+    expect(() => answerIn('nobody_measures', READOUT)).toThrow('nobody keeps it')
+    const none = shownBy([FORM as never], { ok: false, reason: 'HTTP 503' }).get('guard_blocks') as Read
+    expect(none).toEqual({ ok: false, why: 'HTTP 503' })
+  })
+})
+
+// m_01M9GQJQJY (2026-12-10): two numbers, and the source said one of them.
+it('a number its source did not say is not called right by the other', () => {
+  const way = { reads: [], pairs: (_b: unknown, line: string) => [{ what: 'online', said: /^(\d+)/.exec(line)?.[1] ?? null, source: null }, { what: 'in all', said: /of (\d+)/.exec(line)?.[1] ?? null, source: '6' }] }
+  expect(compare('5 of 6', way as never, [], 0)).toEqual({ agrees: null, say: 'online: its source did not say' })
+})

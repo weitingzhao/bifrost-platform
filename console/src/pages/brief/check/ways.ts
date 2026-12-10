@@ -283,7 +283,7 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'self-health': share(['/api/v1/self-health'], 'probes ok', ([s]) => [count(s.probes, (p: Body) => p.status === 'ok'), s.probes.length]),
   'data-husbandry': share(['/api/v1/data-husbandry'], 'lanes ok', ([d]) => [count(d.lanes, (l: Body) => ['healthy', 'due', 'draining'].includes(l.verdict)), d.lanes.length]),
   'market-data-freshness': share(['/api/v1/plugins/market-data/status'], 'kinds fresh', ([m]) => [count(m.freshness, (f: Body) => f.verdict === 'ok'), m.freshness.length]),
-  'network-status': share(['/api/v1/network/sla'], 'devices online', ([n]) => [Math.round(n.devices_up_fraction * n.devices_total), n.devices_total]),
+  'network-status': share(['/api/v1/network/sla'], 'devices online', ([n]) => [n.devices_up ?? Math.round(n.devices_up_fraction * n.devices_total), n.devices_total]),
   'ib-gateway': share(['/api/v1/plugins/ib-gateway/status'], 'host slot connected', ([g]) => { const own = g.slots.filter((s: Body) => s.slot === 'host'); return [count(own, (s: Body) => s.connected), own.length] }),
 
   // ---- law, audit and the ledger ----

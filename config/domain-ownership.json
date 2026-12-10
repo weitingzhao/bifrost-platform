@@ -1641,7 +1641,9 @@
           {"method": "GET", "path": "/api/v1/agentrt/brief/pages", "handler": "api/internal/briefpages.Handlers.Get", "consumers": ["console", "engine"]},
           {"method": "PUT", "path": "/api/v1/agentrt/brief/pages", "handler": "api/internal/briefpages.Handlers.Put", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/brief/checks", "handler": "api/internal/briefchecks.Handlers.Get", "consumers": ["console", "mcp"]},
-          {"method": "PUT", "path": "/api/v1/agentrt/brief/checks", "handler": "api/internal/briefchecks.Handlers.Put", "consumers": ["agent-scripts"]}
+          {"method": "PUT", "path": "/api/v1/agentrt/brief/checks", "handler": "api/internal/briefchecks.Handlers.Put", "consumers": ["agent-scripts"]},
+          {"method": "GET", "path": "/api/v1/agentrt/brief/widgets", "handler": "api/internal/briefwidgets.Handlers.Get", "consumers": ["console", "mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/brief/widgets", "handler": "api/internal/briefwidgets.Handlers.Post", "consumers": ["mcp"]}
         ],
         "events": [],
         "event_streams": [],
@@ -1649,13 +1651,20 @@
           {"kind": "mcp_tool", "name": "save_engine_reads", "routes": ["/api/v1/*"]},
           {"kind": "mcp_tool", "name": "get_brief"},
           {"kind": "mcp_tool", "name": "put_brief_note"},
+          {"kind": "mcp_tool", "name": "connect_widgets", "routes": ["/api/v1/agentrt/brief/widgets"]},
+          {"kind": "mcp_tool", "name": "find_widgets", "routes": ["/api/v1/agentrt/brief/widgets"]},
+          {"kind": "mcp_tool", "name": "read_reading", "routes": ["/api/v1/readings/evaluation"]},
+          {"kind": "mcp_tool", "name": "try_widget_change", "routes": ["/api/v1/agentrt/brief/widgets"]},
+          {"kind": "mcp_tool", "name": "make_widget_change", "routes": ["/api/v1/agentrt/brief/widgets"]},
+          {"kind": "mcp_tool", "name": "undo_widget_change", "routes": ["/api/v1/agentrt/brief/widgets"]},
           {"kind": "mcp_tool", "name": "put_summary_proposal", "routes": ["/api/v1/catalog/ui-blocks", "/api/v1/agentrt/artifacts/{id}"]}
         ],
         "shared_storage": [],
         "go_surface": [
           {"name": "api/internal/ui/assembly.BriefSizesHandlers", "users": ["api/internal/server"], "why": "each user's widget sizes on the brief (BRIEF-SPEC 5d): server mounts GET and PUT /brief/sizes through it"},
           {"name": "api/internal/ui/assembly.BriefPagesHandlers", "users": ["api/internal/server"], "why": "each user's own summaries on the brief (BRIEF-SPEC 5f): server mounts GET and PUT /brief/pages through it"},
-          {"name": "api/internal/ui/assembly.BriefChecksHandlers", "users": ["api/internal/server"], "why": "the hourly check of the brief's widgets against their sources: server mounts GET and PUT /brief/checks through it"}
+          {"name": "api/internal/ui/assembly.BriefChecksHandlers", "users": ["api/internal/server"], "why": "the hourly check of the brief's widgets against their sources: server mounts GET and PUT /brief/checks through it"},
+          {"name": "api/internal/ui/assembly.BriefWidgetsHandlers", "users": ["api/internal/server"], "why": "the widgets agents put in, change and take out by a call: server mounts GET and POST /brief/widgets through it"}
         ],
         "public_packages": ["api/internal/ui/assembly"],
         "package_exports": [
@@ -2194,6 +2203,13 @@
       ],
       "status": "assigned",
       "basis": "2026-12-10 the hourly check of the brief's widgets against their sources, its last answers; sdk-widget-shell line"
+    },
+    "api/internal/briefwidgets": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-10 m_01M9GN494P: the changes agents make to the brief's widgets by a call; sdk-widget-shell line"
     },
     "api/internal/homelayout": {
       "domains": [

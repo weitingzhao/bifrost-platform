@@ -24,6 +24,7 @@ import { registerClusterTools } from './registerCluster.js'
 import { registerEvidenceTools } from './registerEvidence.js'
 import { registerCatalogTools } from './registerCatalog.js'
 import { registerReadingsTools } from './registerReadings.js'
+import { registerWidgetTools } from './registerWidgets.js'
 import { registerCiTools } from './registerCi.js'
 import { registerWorkloadTools } from './registerWorkloads.js'
 import { registerApprovalTools } from './registerApprovals.js'
@@ -117,6 +118,7 @@ registerClusterTools(reg)
 registerEvidenceTools(reg)
 registerCatalogTools(reg)
 registerReadingsTools(reg)
+registerWidgetTools(reg)
 registerCiTools(reg)
 registerWorkloadTools(reg)
 registerApprovalTools(reg)

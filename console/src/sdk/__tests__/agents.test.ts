@@ -50,7 +50,7 @@ describe('what a widget carries', () => {
 /* m_01M9GN494P (2026-12-10): adding, changing and taking out is an agent's, by a call. */
 describe('a change by a call', () => {
   const FORM = { id: 'waits', name: 'Waiting for a ferry', class: 'health', domain: 'ferries', ask: ['How long do people wait for a ferry'], answers: 'How long people waited for a ferry, by day', reading: 'queue', goal: { at_most: 15, by: 'the harbour master' } }
-  const passed = (said: string) => /make_change try=(t\d+)/.exec(said)?.[1] ?? ''
+  const passed = (said: string) => /make_change try=(t\w+)/.exec(said)?.[1] ?? ''
   const make = async (s: ReturnType<typeof systemOf>, change: string, widget: string | object) => s.do!({ try: passed(await s.try!({ change, widget: widget as never })), words: 'as asked', by: 'a test' })
 
   it('is tried, made, changed, undone and taken out, and the system is then as it was', async () => {

@@ -300,3 +300,5 @@ deny	GET /api/v1/notify/webpush
 deny	POST /api/v1/notify/webpush/subscriptions
 deny	DELETE /api/v1/notify/webpush/subscriptions
 deny	POST /api/v1/notify/webpush/test
+deny	GET /api/v1/agentrt/brief/widgets
+deny	POST /api/v1/agentrt/brief/widgets

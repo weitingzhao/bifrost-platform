@@ -27,6 +27,8 @@ export const formsOf = (k: BandKind): readonly Answer['form'][] => FROM[k] ?? []
 /** A goal in words: at least 95%. */
 export const goalWords = (g: NonNullable<WidgetForm['goal']>, unit = ''): string => [g.at_least != null ? `at least ${g.at_least}${unit}` : '', g.at_most != null ? `at most ${g.at_most}${unit}` : ''].filter(Boolean).join(', ')
 const reached = (g: WidgetForm['goal'], v: number) => (g ? v >= (g.at_least ?? -Infinity) && v <= (g.at_most ?? Infinity) : undefined)
+/** A number's unit as it follows it. */
+const after = (unit: string | undefined) => (!unit ? '' : unit === '%' ? '%' : ` ${unit}`)
 const said = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
 
 type Made = Omit<Widget, 'id' | 'kind' | 'domain' | 'name'>
@@ -37,8 +39,8 @@ const voted = (met: boolean | undefined, value: string, say: string) => (met ===
 const MAKES: { [F in Answer['form']]: (f: WidgetForm, a: Extract<Answer, { form: F }>, now: number) => Made } = {
   number(f, a) {
     const { value, of } = a, at = of ? value / of * 100 : value, met = f.class === 'health' ? reached(f.goal, at) : undefined
-    const goal = f.goal && f.class === 'health' ? `; the goal is ${goalWords(f.goal, of ? '%' : a.unit ? ` ${a.unit}` : '')}` : ''
-    const plain = `${said(value)}${of ? ` of ${said(of)}` : ''}${a.unit ? ` ${a.unit}` : ''}`, say = `${plain}${goal}.`
+    const goal = f.goal && f.class === 'health' ? `; the goal is ${goalWords(f.goal, of ? '%' : after(a.unit))}` : ''
+    const plain = `${said(value)}${of ? ` of ${said(of)}` : ''}${after(a.unit)}`, say = `${plain}${goal}.`
     return {
       value: of ? pct(value, of) : said(value), unit: of ? `${said(value)} of ${said(of)}` : a.unit ?? '', say, ...(of ? {} : voted(met, plain, say)),
       ...(f.class === 'health' ? { met, ...(of && met !== undefined ? { share: { good: value, of } } : {}) } : f.class === 'build' || f.class === 'history' ? { count: of ? { n: value, of } : null } : f.class === 'debt' ? { count: { n: value } } : apart),
@@ -67,7 +69,7 @@ const MAKES: { [F in Answer['form']]: (f: WidgetForm, a: Extract<Answer, { form:
     }
   },
   series(f, a) {
-    const unit = a.unit ? ` ${a.unit}` : '', last = [...a.points].reverse().find(p => p.value != null), met = f.class === 'health' && last ? reached(f.goal, last.value!) : undefined
+    const unit = after(a.unit), last = [...a.points].reverse().find(p => p.value != null), met = f.class === 'health' && last ? reached(f.goal, last.value!) : undefined
     const limit = f.goal?.at_most ?? f.goal?.at_least ?? null
     const say = last ? `${said(last.value!)}${unit} on ${dayOf(last.at)}${f.goal && f.class === 'health' ? `; the goal is ${goalWords(f.goal, unit)}` : ''}.` : 'No day has a value yet.'
     const points = a.points.map(p => ({ label: dayOf(p.at), value: p.value }))
@@ -114,7 +116,7 @@ export function unfilled(x: unknown): string[] {
   if (x == null || typeof x !== 'object' || Array.isArray(x)) return ['it is no form: give an object with the fields connect lists']
   const f = x as Record<string, unknown>, bad: string[] = []
   const field = (name: string, ok: boolean, do_: string) => { if (!ok) bad.push(`${name}: ${f[name] === undefined ? 'not there' : `${JSON.stringify(f[name])} will not do`}; give ${do_}`) }
-  field('id', text(f.id) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id as string), 'lower-case words joined by hyphens')
+  field('id', text(f.id) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id as string) && (f.id as string).length <= 40, 'lower-case words joined by hyphens, at most 40 characters')
   field('name', text(f.name), 'what it is called')
   field('class', CLASS_IDS.includes(f.class as BandKind), `one of ${CLASS_IDS.join(', ')}`)
   field('domain', f.domain === null || DOMAINS.some(d => d.id === f.domain), `one of ${DOMAINS.map(d => d.id).join(', ')}, or null`)

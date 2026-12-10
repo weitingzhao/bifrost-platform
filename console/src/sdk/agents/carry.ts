@@ -76,12 +76,14 @@ function said(text: string): Said {
   for (const run of t.match(/[一-鿿]+/g) ?? []) { if (run.length === 1) of.add(run); for (let i = 0; i + 1 < run.length; i++) of.add(run.slice(i, i + 2)) }
   return { ways, of }
 }
+/** How long a line is to hear: a Latin word is as much as two characters. */
+const long = (t: string) => t.replace(/[a-z0-9][a-z0-9'’-]*/gi, 'xx').replace(/xx\s+(?=xx)/g, 'xx').length
 /** What of a line asks: its last clause, when that asks and only asks. */
 function question(line: string): string | null {
   const c = line.split(/[，,]\s*/).map(s => s.trim()).filter(Boolean)
   while (c.length > 1 && /^(?:看看|看一下|汇报一下|对吧|是吧|好吧|好吗|行吗|给我(?:看看|说说)?)[啊呀吧]?$/.test(c.at(-1)!)) c.pop()
   const last = c.at(-1) ?? ''
-  return last.length <= 40 && pieces(last).size <= 24 && ASKS.test(last) && !TALK.test(last) ? last : null
+  return long(last) <= 40 && pieces(last).size <= 24 && ASKS.test(last) && !TALK.test(last) ? last : null
 }
 const size = (xs: Iterable<string>) => [...xs].join('').length
 const hears = (words: readonly string[], s: string) => new RegExp(words.join('|'), 'i').test(s)
@@ -97,11 +99,11 @@ export function pointedBy(prompt: string, list: readonly Told[]): Told[] {
   const weigher = (by: ReadonlyMap<string, Set<string>>, none: number) => (xs: Iterable<string>) => [...xs].reduce((s, x) => s + Math.log(1 + n / (by.get(x)?.size ?? none)), 0)
   const whole = tally(x => x.p), weight = weigher(whole, n), weightOf = weigher(tally(x => x.of), n * 0.15), rare = Math.max(2, n * 0.08)
   const scored = new Map<Told, number>(), keep = (w: Told, s: number, least: number) => { if (s >= least) scored.set(w, Math.max(scored.get(w) ?? 0, s)) }
-  const lines = [...new Set([prompt, ...prompt.split(/[。！!\n；;]+|(?<=[？?])/)].map(s => s.trim()).filter(s => s && s.length <= 60))]
+  const lines = [...new Set([prompt, ...prompt.split(/[。！!\n；;]+|(?<=[？?])/)].map(s => s.trim()).filter(s => s && long(s) <= 60))]
   for (const line of lines) {
     // In its own words: how much of the widget's question was said, and how much of what was said is its question.
     const got = pieces(line), l = said(line)
-    if (line.length <= 40) for (const { w, p, of } of asks) {
+    if (long(line) <= 40) for (const { w, p, of } of asks) {
       const here = [...p].filter(x => got.has(x))
       if (here.length < 2 || !here.some(x => whole.get(x)!.size <= rare) || (of.size ? ![...of].some(x => l.of.has(x)) : size(l.of) > 4)) continue
       keep(w, weight(here) / weight(p) * 0.8 + here.length / got.size * 0.2, TALK.test(line) ? 0.85 : 0.62)
@@ -134,7 +136,7 @@ export function pointedBy(prompt: string, list: readonly Told[]): Told[] {
 }
 
 /** Whether a prompt asks something of the kind widgets answer: with nothing pointed to, it is one nothing answers. */
-export const isAsked = (prompt: string): boolean => prompt.length <= 60 && [...said(question(prompt) ?? '').ways].some(x => x !== 'which')
+export const isAsked = (prompt: string): boolean => long(prompt) <= 60 && [...said(question(prompt) ?? '').ways].some(x => x !== 'which')
 
 /** One widget in a line. */
 export const lineOf = (w: Told): string => (w.heard ? `${[w.domain, w.class].filter(Boolean).join(', ')}, a page of widgets: ${w.answers} Numbers: ${w.read}. Page: ${w.open}` : `\`${w.id}\` ${w.name} (${[w.domain, w.class].filter(Boolean).join(', ')}): ${w.answers.replace(/[.。]$/, '')}. Asked as: ${w.ask.join(' / ')}. Numbers: ${w.read}. Page: ${w.open}`).replace(/\s+/g, ' ')

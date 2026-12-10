@@ -49,7 +49,17 @@ type TextModule = {
   briefTextFromPlatform(spec: Spec, get: Get, now?: number, getText?: GetText): Promise<string>
   briefJsonFromPlatform(spec: Spec, get: Get, now?: number, getText?: GetText): Promise<unknown>
   scopeTextFromPlatform(address: string, get: Get, files: string[], now?: number): Promise<string | null>
+  widgetSystem(get: Get, post: (path: string, body: unknown) => Promise<unknown>): WidgetSystem
+  lineOf(w: WidgetTold): string
+  pointedBy(ask: string, list: readonly WidgetTold[]): WidgetTold[]
   engineAnswer(read: EngineRead, ask: (path: string, headers?: Record<string, string>) => Promise<unknown>): Promise<unknown>
+}
+
+type WidgetTold = { heard?: unknown }
+/** The Console's widgets as an agent changes them (console/src/sdk/agents/calls.ts, systemOf): each answers in words. */
+export type WidgetSystem = {
+  list(): Promise<readonly WidgetTold[]>; readings(ask?: string): Promise<string[]>; reading(id: string): Promise<string | null>; connect(): Promise<string>
+  try(a: { change: string; widget: unknown }): Promise<string>; do(a: { try: string; words: string; by: string }): Promise<string>; undo(a: { change: number; words?: string; by: string }): Promise<string>
 }
 
 /** Where the Console's brief modules are, from this file (mcp/platform/src → console/src/pages/brief). */
@@ -96,12 +106,24 @@ function briefModules(): Promise<SpecModule & TextModule> {
     const { tsImport } = await import('tsx/esm/api')
     const spec = (await tsImport(specUrl, import.meta.url)) as SpecModule
     const text = (await tsImport(textUrl, import.meta.url)) as TextModule
-    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform, briefJsonFromPlatform: text.briefJsonFromPlatform, scopeTextFromPlatform: text.scopeTextFromPlatform, engineAnswer: text.engineAnswer }
+    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform, briefJsonFromPlatform: text.briefJsonFromPlatform, scopeTextFromPlatform: text.scopeTextFromPlatform, engineAnswer: text.engineAnswer, widgetSystem: text.widgetSystem, lineOf: text.lineOf, pointedBy: text.pointedBy }
   })().catch((err) => {
     loaded = undefined
     throw err
   })
   return loaded
+}
+
+let widgets: Promise<WidgetSystem> | undefined
+/** The widgets as an agent changes them, and what of them answers a question, a line each. A try that passed is kept in this process. */
+export function widgetSystem(get: Get, post: (path: string, body: unknown) => Promise<unknown>): Promise<WidgetSystem> {
+  widgets ??= briefModules().then(m => m.widgetSystem(get, post)).catch((err) => { widgets = undefined; throw err })
+  return widgets
+}
+/** The widgets that answer a question, and the readings that do; with no question, every widget. */
+export async function findWidgets(s: WidgetSystem, ask?: string): Promise<string> {
+  const { lineOf, pointedBy } = await briefModules(), all = await s.list(), found = ask ? pointedBy(ask, all) : all.filter(w => !w.heard), more = ask ? await s.readings(ask) : []
+  return [...(found.length ? found.map(lineOf) : ['No widget answers that.']), ...(more.length ? ['What it can be asked:', ...more] : ask && !found.length ? ['No reading has those words either; say it another way, in English.'] : [])].join('\n')
 }
 
 /** The files of the summary pages' own widgets, as the page finds them. */

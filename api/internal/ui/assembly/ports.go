@@ -8,6 +8,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/briefchecks"
 	"github.com/weitingzhao/bifrost-platform/api/internal/briefpages"
 	"github.com/weitingzhao/bifrost-platform/api/internal/briefsizes"
+	"github.com/weitingzhao/bifrost-platform/api/internal/briefwidgets"
 )
 
 // BriefSizesHandlers (briefsizes) serves GET and PUT /agentrt/brief/sizes:
@@ -21,3 +22,7 @@ type BriefPagesHandlers = briefpages.Handlers
 // BriefChecksHandlers (briefchecks) serves GET and PUT /agentrt/brief/checks:
 // the hourly check of the brief's widgets against their sources.
 type BriefChecksHandlers = briefchecks.Handlers
+
+// BriefWidgetsHandlers (briefwidgets) serves GET and POST /agentrt/brief/widgets:
+// the changes agents make to the brief's widgets by a call.
+type BriefWidgetsHandlers = briefwidgets.Handlers

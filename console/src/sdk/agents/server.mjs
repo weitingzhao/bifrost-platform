@@ -22,7 +22,7 @@ const TOOLS = [
   ] : []),
 ]
 const CALLS = {
-  find_widgets: async ({ ask }) => { const all = await system.list(), found = ask ? pointedBy(ask, all) : all.filter(w => !w.heard), more = await system.readings?.(found.length ? ask : undefined) ?? []; return [...(found.length ? found.map(lineOf) : ask ? ['No widget answers that.'] : []), ...(more.length ? ['What it can be asked:', ...more] : [])].join('\n') || `No widget of ${system.name} answers that.` },
+  find_widgets: async ({ ask }) => { const all = await system.list(), found = ask ? pointedBy(ask, all) : all.filter(w => !w.heard), near = await system.readings?.(ask) ?? [], more = ask && !found.length && !near.length ? await system.readings?.() ?? [] : near; return [...(found.length ? found.map(lineOf) : ask ? ['No widget answers that.'] : []), ...(more.length ? ['What it can be asked:', ...more] : [])].join('\n') || `No widget of ${system.name} answers that.` },
   read_widget: async ({ id }) => (await system.read?.(id)) ?? `${system.name} has no widget called ${id}.`,
   read_reading: async ({ id }) => (await system.reading(id)) ?? `${system.name} has no reading called ${id}.`,
   connect: () => system.connect(),

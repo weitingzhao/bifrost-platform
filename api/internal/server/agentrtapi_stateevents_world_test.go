@@ -65,6 +65,7 @@ var routeExpect = map[string]string{
 	"PUT brief/sizes":            expectWrites,
 	"PUT brief/pages":            expectWrites,
 	"PUT brief/checks":           expectAnswers, // one state file, no event (briefchecks)
+	"POST brief/widgets":         expectAnswers, // one state file, no event (briefwidgets)
 	"POST memories/local-counts": expectWrites,
 	"POST memories/noted-counts": expectWrites,
 	"POST laws/{code}/text":      expectWrites, "POST laws/{code}/text/{version}/verdict": expectWrites,
@@ -221,6 +222,8 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	ok("PUT brief/pages", "operator", "PUT", "brief/pages", map[string]any{"page": "my-morning", "title": "Morning", "blocks": []any{"sdk-conclusion"}})
 	// The hourly check of the brief's widgets (2026-12-10).
 	ok("PUT brief/checks", "operator", "PUT", "brief/checks", map[string]any{"checked_at": "2026-12-10T06:00:00Z", "widgets": []any{map[string]any{"id": "ci-now", "agrees": true, "say": "2 stopped"}}})
+	// A widget put in by a call (2026-12-10).
+	ok("POST brief/widgets", "operator", "POST", "brief/widgets", map[string]any{"n": 1, "did": "put in", "id": "waits", "words": "as asked", "after": map[string]any{"id": "waits"}})
 	ok("POST memories", "operator", "POST", "memories", map[string]any{"memories": []any{map[string]any{"domain": "coordination", "layer": "domain", "title": "a lesson", "text": "fuzz"}}})
 	ok("POST memories/local-counts", "operator", "POST", "memories/local-counts", map[string]any{"counts": []any{map[string]any{"host": "mac-pro", "harness": "claude", "files": 3, "without_entry": 1}}})
 	ok("POST memories/noted-counts", "operator", "POST", "memories/noted-counts", map[string]any{"counts": []any{map[string]any{"session": "local_0123abcd", "turn": "t1", "said": 2, "unwritten": 1, "lexicon": "v1", "harness": "claude"}}})
@@ -559,6 +562,8 @@ func (f *stateFuzz) template(t *testing.T, rt fuzzRoute, caller, path string) ma
 			"blocks": f.pick([]string{"a", "a b", ""}), "reset": f.pick([]string{"true", ""}) == "true"}
 	case rt.pattern == "brief/checks":
 		return map[string]any{"checked_at": f.pick([]string{"2026-12-10T06:00:00Z", "x", ""}), "widgets": []any{map[string]any{"id": f.pick([]string{"ci-now", "A B"}), "say": "fuzz"}}}
+	case rt.pattern == "brief/widgets":
+		return map[string]any{"n": f.pick([]string{"1", "0"}), "did": f.pick([]string{"put in", "paint"}), "id": f.pick([]string{"waits", "A B"}), "words": "fuzz"}
 	case rt.pattern == "brief/sizes":
 		return map[string]any{"page": f.pick([]string{"sdk", "b:ci-flow", "", "A B"}), "block": f.pick([]string{"sdk-layers", "x", ""}),
 			"size": f.pick([]string{"S", "XL", "default", "huge"})}

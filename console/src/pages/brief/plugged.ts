@@ -1,4 +1,4 @@
-import { type Plug, start } from '../../sdk/host'
+import { type Host, type Plug, start } from '../../sdk/host'
 import type { Data } from '../../sdk/widget'
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
@@ -71,10 +71,11 @@ function opens(hash: string, q: URLSearchParams): string | null | undefined {
   return !preset && !parseBriefHash(hash).lobby ? undefined : dom
 }
 
-start({
+export const HOST_OF: Host = {
   root: '#brief', id: 'bifrost.lobby', zone: 'America/Chicago',
   domains: DOMAINS.map(d => ({ id: d.id, name: d.name, page: pageOf(d.preset), about: onMap(d.id), boards: boardsOf(d.id), ...(d.heard ? { heard: d.heard } : {}) })),
   plugs: [...WIDGET_BLOCKS.map(b => plugOf(b)), ...SPARE_BLOCKS.map(spareOf)],
   heard: Object.fromEntries(BLOCK_CLASSES.map(c => [c.id, c.heard])),
   opens, goesBad: CHECKS.can_go_bad, aside: { build: buildAside, history: historyAside },
-})
+}
+start(HOST_OF)

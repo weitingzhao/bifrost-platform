@@ -1,6 +1,6 @@
 import { addressOfRead } from './engineReads'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { pageRead } from '@/api/briefReads'
 import { ageOf, timeOf } from '@/api/readAges'
 import { briefCards } from './briefCards'
@@ -14,6 +14,8 @@ import type { CardSummary } from './cards/cardTypes'
 import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates } from './scopeReads'
 import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { domainLine } from './plugged'
+import { readoutOf } from './systemReadings'
+import { CHANGES_READ, shownBy, standWith } from './widgetChanges'
 import { domainOfSeat, peopleOf } from './scopeDomains'
 import type { NodeRow, RoundDates, ScopeData } from './widgets/widget'
 import { readOf, useBriefSources } from './useBriefSources'
@@ -52,14 +54,18 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const onRead = useCallback((of: string | null, d: Cards) => setRead(m => new Map(m).set(of, d)), [])
   const first = (r: { dom: string | null }) => r.dom == null || dom == null || r.dom === dom || more.includes(r.dom)
   const wide = dom == null || cardReads().filter(first).every(r => read.has(r.dom))
-  const [lines, debt, map, verdicts, nodes, checks] = useQueries({ queries: [
+  const [lines, debt, map, verdicts, nodes, checks, changes] = useQueries({ queries: [
     query(['brief', 'ledger-lines'], LINES_READ, 60_000),
     query(['scope', 'debt'], DEBT_READ, 300_000),
     query(['brief', 'workforce'], MAP_READ, 30_000),
     query(['scope', 'verdicts'], VERDICTS_READ, 300_000),
     query(['telemetry', 'compute'], NODES_READ, 60_000),
     query(['scope', 'widget-checks'], CHECKS_READ, 300_000),
+    query(['scope', 'widget-changes'], CHANGES_READ, 60_000),
   ] })
+  // Plugged in before anything below asks which widgets there are.
+  const forms = standWith(changes.data ?? []), readout = readoutOf(forms.map(f => f.reading))
+  const asked = useQuery({ ...query(['scope', 'readout', ...forms.map(f => f.reading).sort()], readout, 60_000), enabled: forms.length > 0 }), shown = forms.length ? asked : null
   const going = linesGoing(lines.data).filter(id => wide || domainOfSeat(id) === dom)
   const ledgers = useQueries({ queries: going.map(id => query(['brief', 'ledger', id], lineRead(id), 300_000)) })
   const nodeRows: Read<NodeRow[]> | undefined = nodes.data ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes.isError ? { ok: false, reason: String(nodes.error) } : undefined
@@ -69,15 +75,16 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
     rounds.set(going[i]!, roundDates(q.data))
     for (const [id, t] of itemTitles(q.data)) titles.set(id, t)
   })
-  const all = [lines, debt, map, verdicts, nodes, ...ledgers]
+  const all = [lines, debt, map, verdicts, nodes, ...ledgers, ...(shown ? [shown] : [])]
   // The page is as old as its oldest number: what it counts itself, and the cards of the domains it shows.
-  const own = [LINES_READ, DEBT_READ, MAP_READ, VERDICTS_READ, NODES_READ, ...going.map(lineRead)].map((r, i) => (all[i]!.dataUpdatedAt ? ageOf(addressOfRead(r), all[i]!.dataUpdatedAt) : null))
+  const own = [LINES_READ, DEBT_READ, MAP_READ, VERDICTS_READ, NODES_READ, ...going.map(lineRead), ...(shown ? [readout] : [])].map((r, i) => (all[i]!.dataUpdatedAt ? ageOf(addressOfRead(r), all[i]!.dataUpdatedAt) : null))
   const at = [...own, ...[...read].map(([of, x]) => (dom == null || of === dom || more.includes(of) ? x.oldest : null))].reduce<number | null>((t, x) => (x == null ? t : Math.min(t ?? x, x)), null)
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
   const reads = [...cardReads().filter(r => wide || first(r)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
   // The map answers whoever is signed in.
   const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)
-  const data: ScopeData = { now: Date.now(), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map(reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : []))), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  const formsAt = shown?.dataUpdatedAt ? ageOf(addressOfRead(readout), shown.dataUpdatedAt) : null
+  const data: ScopeData = { now: Date.now(), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
   return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

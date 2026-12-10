@@ -30,6 +30,9 @@ export function compare(line: string, way: Way, bodies: readonly unknown[], now:
   const told = both(pairs), off = [...told, ...(w ? ownPairs(w) : [])].filter(p => !same(p))
   if (off.length) return { agrees: false, say: off.map(p => `${p.what}: ${p.said} here, ${p.source} at its source`).join('; ') }
   if (!told.length) { const p = pairs[0]; return { agrees: null, say: !p ? 'nothing to compare' : p.source == null ? `${p.what}: its source did not say` : `${p.what}: the widget does not say it` } }
+  // A number the widget says and its source did not is not known to be right, whatever else agrees.
+  const unsaid = pairs.filter(p => p.said != null && p.source == null)
+  if (unsaid.length) return { agrees: null, say: `${unsaid.map(p => p.what).join(', ')}: its source did not say` }
   // A pair nothing is wrong with whatever the widget says would pass a wrong number too.
   if (both(spoiled).every(same)) return { agrees: null, say: 'its check cannot tell a wrong number' }
   return { agrees: true, say: told.map(p => `${p.what} ${p.said}`).join(', ') }

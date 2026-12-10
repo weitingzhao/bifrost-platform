@@ -8,6 +8,7 @@
     {"route": "/api/v1/agentrt/brief/checks", "line": "sdk-widget-shell", "why": "every widget's own trust draws it"},
     {"route": "/api/v1/agentrt/brief/pages", "line": "sdk-widget-shell", "why": "what a reader arranged on the page, the page itself draws it"},
     {"route": "/api/v1/agentrt/brief/sizes", "line": "sdk-widget-shell", "why": "what a reader arranged on the page, the page itself draws it"},
+    {"route": "/api/v1/agentrt/brief/widgets", "line": "sdk-widget-shell", "why": "the widgets put in by a call, the page itself draws them"},
     {"route": "/api/v1/agentrt/delivery", "line": "3-4-verify-release-ci", "why": "fetched by commit or task (get_delivery); a line's own is on its plan (m_01M9FEE4HM)"},
     {"route": "/api/v1/agentrt/events", "line": "8-2-comm-desk", "why": "for programs, by stream or type; whether the bus moves is bus-traffic (m_01M9FEE6ZM)"},
     {"route": "/api/v1/agentrt/external-work/{id}", "line": "2-lineage", "why": "fetched by id: one work order, no whole to ask about (m_01M9DZC1HE)"},

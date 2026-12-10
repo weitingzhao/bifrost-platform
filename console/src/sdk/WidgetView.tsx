@@ -195,7 +195,7 @@ function Checks({ d: { prod: p } }: { d: Of<'checks'> }) {
 export const DRAWINGS: { [K in As]: (p: { w: Widget; d: Of<K>; room: number }) => ReactNode } = { track: Track, pulse: Pulse, sheet: Sheet, trend: Trend, share: Share, bars: Bars, word: Wants, round: Schedule, age: Age, verdicts: Verdicts, checks: Checks, own: ({ d }) => d.view() }
 /** What a shape has more of, for one whose rows the widget holds already. */
 const MORE: { [K in As]?: (p: { w: Widget; d: Of<K> }) => ReactNode } = { round: Left, age: DebtList, verdicts: ({ w, d }) => <Judged w={w} rows={worstFirst(d).slice(6)} /> }
-const hasMore = (w: Widget) => (w.draw.as === 'round' ? w.draw.rounds.some(r => r.left.length) : w.draw.as === 'age' ? true : w.draw.as === 'verdicts' ? w.draw.verdicts.length > 6 : !w.split && !!PAGE?.Rows)
+const hasMore = (w: Widget) => (w.draw.as === 'round' ? w.draw.rounds.some(r => r.left.length) : w.draw.as === 'age' ? true : w.draw.as === 'verdicts' ? w.draw.verdicts.length > 6 : !w.split && !!PAGE?.Rows && !PLUG_BY_ID.get(w.id)?.formed)
 
 /** The widgets opened to every row: they stay so while a person walks from page to page. */
 const opened = new Set<string>()

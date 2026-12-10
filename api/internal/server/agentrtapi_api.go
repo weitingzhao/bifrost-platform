@@ -321,6 +321,10 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		}
 		r.With(read).Get("/brief/checks", checks.Get)
 		r.With(external).Put("/brief/checks", checks.Put)
+		// The widgets agents put in, change and take out by a call. No database: a state file.
+		widgets := uiassembly.BriefWidgetsHandlers{Dir: checks.Dir, Who: actorOf}
+		r.With(read).Get("/brief/widgets", widgets.Get)
+		r.With(propose).Post("/brief/widgets", widgets.Post)
 		r.With(read, cfg).Get("/artifacts", records.HandleSearchArtifacts)
 		r.With(read, cfg).Get("/artifacts/{id}", records.HandleGetArtifact)
 		r.With(propose, cfg).Post("/messages", coordination.HandleSendMessage)

@@ -76,6 +76,9 @@ var intendedRouteAdditions = map[string][]string{
 	// a reporter token; every reader reads.
 	"GET /api/v1/agentrt/brief/checks": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	"PUT /api/v1/agentrt/brief/checks": {"reporter", "operator", "admin", "trade-satellite"},
+	// 2026-12-10 (task m_01M9GN494PP2CXKREF5M4DBRSP): the widgets agents put in by a call; every reader reads, a writer changes.
+	"GET /api/v1/agentrt/brief/widgets":  {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	"POST /api/v1/agentrt/brief/widgets": {"operator", "admin", "trade-satellite"},
 	// 2026-12-06 (5-approvals/I38): the ledger's reads of one computation, read as the ledger is.
 	"GET /api/v1/agentrt/ledger/snapshot": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	// 2026-12-03 (ledger 8-2-comm-desk/I27): a seat's reports' last status and hand-over, summaries only; every reader reads.
