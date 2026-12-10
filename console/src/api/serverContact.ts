@@ -17,9 +17,14 @@ export function useServerContact(): number | null {
   return useSyncExternalStore(subscribeServerContact, getServerContact, getServerContact)
 }
 
+/** Where this application's own server passes the platform's API on: an application served under a path of the host
+ *  (the Lobby's /lobby/) asks under it, so that it works with no other application's server answering. */
+const BASE = (import.meta.env?.BASE_URL ?? '/').replace(/\/$/, '')
+export const underBase = (input: RequestInfo | URL, base = BASE): RequestInfo | URL => (base && typeof input === 'string' && /^\/(?:api\/|health(?:$|\?))/.test(input) ? base + input : input)
+
 /** Records response headers, including errors; never records a failed/aborted fetch. */
 export async function serverFetch(input: RequestInfo | URL, init?: RequestInit, options: { observe?: boolean } = {}): Promise<Response> {
-  const response = await fetch(input, init)
+  const response = await fetch(underBase(input), init)
   if (options.observe !== false && !init?.signal?.aborted) recordServerContact()
   return response
 }

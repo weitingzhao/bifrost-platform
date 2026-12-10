@@ -1,0 +1,16 @@
+{
+  "name": "Lobby",
+  "short_name": "Lobby",
+  "description": "What is happening, how well it runs, what is being built, what is owed and whether it worked.",
+  "id": "/lobby/",
+  "start_url": "/lobby/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111720",
+  "theme_color": "#111720",
+  "icons": [
+    { "src": "/lobby/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/lobby/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/lobby/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

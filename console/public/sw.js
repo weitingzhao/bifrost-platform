@@ -43,6 +43,8 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/') || url.pathname === '/health') return
+  // The Lobby is another application on this host: its pages are its own server's, never this one's shell.
+  if (url.pathname === '/lobby' || url.pathname.startsWith('/lobby/')) return
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstShell(request, event))
     return

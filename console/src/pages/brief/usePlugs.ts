@@ -4,6 +4,7 @@ import { pageRead } from '@/api/briefReads'
 import { serverFetch } from '@/api/serverContact'
 import type { Change, PageHost } from 'bifrost-sdk'
 import { HOOKS_READ } from './briefReadList'
+import { here } from './here'
 import { CHANGES_PATH, CHANGES_READ } from './widgetChanges'
 
 /** The query the widgets' changes are read under, the Lobby's own. */
@@ -17,7 +18,7 @@ export function usePlugs(): ReturnType<NonNullable<PageHost['usePlugs']>> {
   const q = useQuery({ queryKey: CHANGES_KEY, queryFn: ({ signal }) => pageRead(CHANGES_READ, signal), staleTime: 60_000, retry: false })
   // The list the widgets' skill and hook read (agents.mjs), made with this build (told.ts), and whether a session has them.
   const list = useQuery({ queryKey: ['scope', 'widgets-told'], queryFn: async ({ signal }) => {
-    const r = await serverFetch('/widgets.json', { signal })
+    const r = await serverFetch(`${here()}widgets.json`, { signal })
     if (!r.ok) throw new Error(`HTTP ${r.status}`)
     return new Set((await r.json() as { id: string }[]).map(w => w.id))
   }, staleTime: Infinity, retry: false })

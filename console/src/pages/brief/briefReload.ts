@@ -1,4 +1,5 @@
 import { buildsDiffer, moduleScriptSrc, ownModuleScriptSrc } from '@/pwa/consoleBuild'
+import { here } from './here'
 
 /*
  * A brief address that arrives in a tab still running an older Console reloads it at once (UI chief of staff on PROD,
@@ -12,7 +13,7 @@ export async function newerBuild(fetcher: typeof fetch = fetch, doc: Document = 
   const own = ownModuleScriptSrc(doc)
   if (!own) return null
   try {
-    const index = await fetcher('/index.html', { cache: 'no-store' })
+    const index = await fetcher(`${here()}index.html`, { cache: 'no-store' })
     if (!index.ok) return null
     const server = moduleScriptSrc(await index.text())
     if (!server || !buildsDiffer(own, server)) return null
