@@ -183,6 +183,18 @@ const debt: ClassRule = {
   },
 }
 
+/** Fewer judged than this in either week and the two shares say nothing about each other. */
+const ENOUGH = 5
+/** The audit's verdicts of this week beside those of the week before. */
+function weekOnWeek(dom: string | null, d: ScopeData): Slot {
+  const rows = (read(d.verdicts)?.readings ?? []).filter(r => r.name === 'audit_conclusions' && (dom == null || domainOfSeat(r.labels?.line ?? '') === dom))
+  const week = (of: 'value' | 'prev') => { const n = (...said: string[]) => rows.filter(r => said.includes((of === 'prev' ? r.prev_labels ?? r.labels : r.labels)?.verdict ?? '')).reduce((a, r) => a + (r[of] ?? 0), 0); return { met: n('达到'), of: n('达到', '部分', '没达到') } }
+  const now = week('value'), was = week('prev'), few = (n: number) => (n ? `only ${n}` : 'nothing was')
+  if (was.of < ENOUGH || now.of < ENOUGH) return slot('Better or worse', null, was.of < ENOUGH ? `${few(was.of)} judged the week before` : `${few(now.of)} judged this week`)
+  const a = now.met * was.of, b = was.met * now.of
+  return slot('Better or worse', a === b ? 'The same' : a > b ? 'Better' : 'Worse', `${now.met} of ${now.of} came true, ${was.met} of ${was.of} the week before`)
+}
+
 const history: ClassRule = {
   asks: 'how many came true, of how many judged',
   counts: w => (w.draw.as === 'verdicts' ? { n: w.draw.verdicts.filter(v => v.verdict === 'met').length, of: w.draw.verdicts.length } : null),
@@ -196,7 +208,7 @@ const history: ClassRule = {
     const over = lines.reduce((n, a) => n + (a?.verify_overdue ?? 0), 0), next = lines.map(a => a?.next_verify_due).filter((x): x is string => !!x).sort()[0]
     return [
       look(ws, w => (w.draw.as === 'verdicts' && miss ? [miss.text, 'did not come true'] : worstRow(w)), p.unchecked ? `${p.unchecked} of ${on} on PROD were never checked` : on ? `${on} on PROD` : ''),
-      slot('Better or worse', null, 'weeks are not set side by side yet'),
+      weekOnWeek(dom, d),
       slot('Who moves it', 'Audit', over ? `${plural(over, 'check')} overdue${next ? `, the next due ${dayOf(next)}` : ''}` : next ? `next check due ${dayOf(next)}` : 'no check is booked'),
     ]},
 }

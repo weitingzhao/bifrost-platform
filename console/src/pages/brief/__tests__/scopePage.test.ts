@@ -8,9 +8,9 @@ import { scopeAddress, scopeOf, stepOf } from '../scope'
 import { boardOf, everyView, scopeText } from '../scopeBoard'
 import { laidOut, putOn, takenOff } from '../scopeArrange'
 import { inRed, pct } from '../widgets/widget'
-import { refusal, stood, totalOf } from '../scopeClasses'
+import { refusal, ruleOf, stood, totalOf } from '../scopeClasses'
 import { cardReads } from '../scopeReads'
-import { DOMAINS } from '../scopeDomains'
+import { DOMAINS, domainOfSeat } from '../scopeDomains'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, chosen, homeOf, numberOf, pageOf, pick, widgetsOf } from '../scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
 import agentsWidget from '../widgets/agents.widget'
@@ -239,4 +239,23 @@ describe('a read that failed', () => {
     expect(now()).toMatchObject({ reading: [{ id: 'lines-now' }], dark: [] })
     expect(now({ ok: false, reason: 'catalog workforce (engine): sign in to read (HTTP 401)' })).toMatchObject({ reading: [], dark: [{ id: 'lines-now' }] })
   })
+})
+
+// 2026-12-10: History said its weeks were not set side by side while the read already gave the week before.
+describe('History beside the week before', () => {
+  const rows = (line: string, xs: [string, number, number | null][]) => xs.map(([verdict, value, prev]) => ({ name: 'audit_conclusions', value, prev, labels: { line, verdict } }))
+  const said = (readings: ReturnType<typeof rows>, dom: string | null = null) => ruleOf('history').slots([], dom, { ...data(), verdicts: { ok: true, data: { readings } } }).find(s => s.head === 'Better or worse')!
+  const plan = (xs: [string, number, number | null][]) => rows('1-plan', xs)
+  it('says which way the share that came true went, with both counts', () => {
+    expect(said(plan([['达到', 9, 3], ['没达到', 1, 3]]))).toMatchObject({ value: 'Better', note: '9 of 10 came true, 3 of 6 the week before' })
+    expect(said(plan([['达到', 3, 6], ['部分', 3, null]]))).toMatchObject({ value: 'Worse' })
+    expect(said(plan([['达到', 5, 5]]))).toMatchObject({ value: 'The same' })
+  })
+  it('counts a verdict of not checked in neither week', () => expect(said(plan([['达到', 5, 5], ['没核', 4, 9]]))).toMatchObject({ note: '5 of 5 came true, 5 of 5 the week before' }))
+  it('does not compare a handful', () => {
+    expect(said(plan([['达到', 20, 2], ['没达到', 1, 1]]))).toMatchObject({ unmeasured: true, note: 'only 3 judged the week before' })
+    expect(said(plan([['达到', 2, 9]]))).toMatchObject({ unmeasured: true, note: 'only 2 judged this week' })
+  })
+  it('says so when the week before had none', () => expect(said(plan([['达到', 9, null]]))).toMatchObject({ unmeasured: true, note: 'nothing was judged the week before' }))
+  it("leaves another domain's out of a domain's page", () => expect(said([...plan([['达到', 5, 5]]), ...rows('3-4-verify-release-ci', [['没达到', 5, 5]])], domainOfSeat('1-plan'))).toMatchObject({ note: '5 of 5 came true, 5 of 5 the week before' }))
 })

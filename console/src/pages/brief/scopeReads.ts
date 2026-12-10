@@ -43,7 +43,7 @@ export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', path: LINES_P
 /** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */
 export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', path: `${DEBT_ALL_PATH}?entries=true`, parse: lineDebtOf }
 export const MAP_READ: ReadDef<ReturnType<typeof aliveMapOf>> = { label: 'workforce', path: WORKFORCE_PATH, engine: { group: 'catalog', name: 'workforce', params: {} }, parse: aliveMapOf }
-export const VERDICTS_READ: ReadDef<Evaluation> = evaluationRead(7, ['audit_conclusions'], false)
+export const VERDICTS_READ: ReadDef<Evaluation> = evaluationRead(7, ['audit_conclusions'], true)
 export const NODES_READ: ReadDef<ReturnType<typeof computeReadingsOf>> = { label: 'compute readings', path: computeReadingsPath(), engine: { group: 'infra', name: 'telemetry.overview', params: { group: 'compute' } }, parse: computeReadingsOf }
 export const lineRead = (line: string): ReadDef<LedgerLine> => { const [params, ...older] = LEDGER_LINE_ENGINE_ASKS(line); return { label: 'ledger', path: ledgerPath(line), engine: { group: 'agents', name: 'ledger-line', params: params!, older }, parse: ledgerOf } }
 
