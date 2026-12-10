@@ -70,8 +70,11 @@ type Overlap struct {
 	Sessions []OverlapSession `json:"sessions"`
 	Domains  []OverlapDomain  `json:"domains"`
 	Totals   OverlapTotals    `json:"totals"`
-	Notes    []string         `json:"notes,omitempty"`
-	partial  bool
+	// Days are the window's Chicago days, oldest first; the first and last
+	// are cut by the window.
+	Days    []OverlapDay `json:"days"`
+	Notes   []string     `json:"notes,omitempty"`
+	partial bool
 }
 
 // OverlapWindow is the commits' time span read.
@@ -79,6 +82,18 @@ type OverlapWindow struct {
 	From time.Time `json:"from"`
 	To   time.Time `json:"to"`
 	Days int       `json:"days"`
+}
+
+// OverlapDay is what the seated sessions' commits of one Chicago day changed;
+// the files columns add up to the totals', by today's ownership table.
+type OverlapDay struct {
+	Day              string `json:"day"`
+	Files            int    `json:"files"`
+	OutOfDomainFiles int    `json:"out_of_domain_files"`
+	EveryonesFiles   int    `json:"everyones_files"`
+	UnperceivedFiles int    `json:"unperceived_files"`
+	Sessions         int    `json:"sessions"`
+	SessionsCrossing int    `json:"sessions_crossing"`
 }
 
 // OverlapTotals sum the window.
@@ -91,6 +106,10 @@ type OverlapTotals struct {
 	SessionsUnseated int `json:"sessions_unseated"`
 	Sessions         int `json:"sessions"`
 	SessionsCrossing int `json:"sessions_crossing"`
+	// Files are the files the seated sessions changed, the crossings among
+	// them; a file changed in two commits counts twice.
+	Files            int `json:"files"`
+	UnperceivedFiles int `json:"unperceived_files"`
 	OutOfDomainFiles int `json:"out_of_domain_files"`
 	// EveryonesFiles are crossings into a file every line edits
 	// (everyonesFile), counted apart.
@@ -158,7 +177,7 @@ type OverlapPair struct {
 
 const overlapRule = "Agent commits (Claude-Session trailer) of the window, each changed path's owner by the map's newest scan. " +
 	"A session's domains are its seat's domain and also_domains (a thread that sat a seat before reads as that seat's). " +
-	"out_of_domain_files: paths whose owners include none of them; a file every line edits (the wiring and the registers) counts in everyones_files instead; a path no row covers is unperceived, not a crossing; an unseated session crosses nothing. " +
+	"out_of_domain_files: paths whose owners include none of them; a file every line edits (the wiring, the registers, the notes every seat reads) counts in everyones_files instead; a line's own block (by ui-blocks.json line, with its test) and its seat's own card are its own; a path no row covers is unperceived, not a crossing; an unseated session crosses nothing. " +
 	"A domain's sessions overlap when the spans between their first and last change of it intersect. Record only: nothing reads it as a gate."
 
 // overlapFiles keeps the paths of the commits read: a commit never changes.
@@ -205,7 +224,7 @@ func (f *overlapFiles) keep(live map[string]bool) {
 func (s *Scanner) overlap(ctx context.Context, in OverlapInputs, days int, files *overlapFiles, budget int) Overlap {
 	now := s.now().UTC()
 	out := Overlap{ReadAt: now, Window: OverlapWindow{From: now.Add(-time.Duration(days) * 24 * time.Hour), To: now, Days: days}, Rule: overlapRule,
-		Sessions: []OverlapSession{}, Domains: []OverlapDomain{}}
+		Sessions: []OverlapSession{}, Domains: []OverlapDomain{}, Days: []OverlapDay{}}
 	if in.Commits == nil || in.Files == nil {
 		out.Notes = append(out.Notes, "the commits or their files are not lent to the map: nothing to read")
 		out.partial = true
@@ -252,6 +271,12 @@ func (s *Scanner) overlap(ctx context.Context, in OverlapInputs, days int, files
 	type domAcc struct {
 		users map[string]*OverlapDomainUser
 	}
+	blockLines := s.blockFiles()
+	type dayAcc struct {
+		OverlapDay
+		sessions, crossing map[string]bool
+	}
+	byDay := map[string]*dayAcc{}
 	sess := map[string]*sessAcc{}
 	doms := map[string]*domAcc{}
 	unreadRepos := map[string]bool{}
@@ -298,14 +323,25 @@ func (s *Scanner) overlap(ctx context.Context, in OverlapInputs, days int, files
 			unreadRepos[c.Repo] = true
 			continue
 		}
+		d := &dayAcc{} // an unseated session's files count on no day
+		if a.Seat != "" {
+			day := dayOf(c.At)
+			if d = byDay[day]; d == nil {
+				d = &dayAcc{OverlapDay: OverlapDay{Day: day}, sessions: map[string]bool{}, crossing: map[string]bool{}}
+				byDay[day] = d
+			}
+			d.sessions[c.Session] = true
+		}
 		for _, p := range paths {
 			a.Files++
+			d.Files++
 			o := of(p)
 			if !o.Perceived || len(o.Domains) == 0 {
 				a.Unperceived++
+				d.UnperceivedFiles++
 				continue
 			}
-			own := len(a.Domains) == 0
+			own := len(a.Domains) == 0 || ownPart(a.Seat, c.Repo, p, blockLines)
 			for _, d := range o.Domains {
 				for _, m := range a.Domains {
 					if d == m {
@@ -332,9 +368,12 @@ func (s *Scanner) overlap(ctx context.Context, in OverlapInputs, days int, files
 			}
 			if everyonesFile(p) {
 				a.Everyones++
+				d.EveryonesFiles++
 				continue
 			}
 			a.OutOfDomain++
+			d.OutOfDomainFiles++
+			d.crossing[c.Session] = true
 			t := a.touched[o.Domains[0]]
 			if t == nil {
 				t = &OverlapTouch{Domain: o.Domains[0]}
@@ -374,6 +413,14 @@ func (s *Scanner) overlap(ctx context.Context, in OverlapInputs, days int, files
 		}
 		return out.Sessions[i].Session < out.Sessions[j].Session
 	})
+
+	for _, d := range byDay {
+		d.Sessions, d.SessionsCrossing = len(d.sessions), len(d.crossing)
+		out.Days = append(out.Days, d.OverlapDay)
+		out.Totals.Files += d.Files
+		out.Totals.UnperceivedFiles += d.UnperceivedFiles
+	}
+	sort.Slice(out.Days, func(i, j int) bool { return out.Days[i].Day < out.Days[j].Day })
 
 	for d, da := range doms {
 		od := OverlapDomain{Domain: d}

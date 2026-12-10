@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -194,9 +195,51 @@ func TestOverlapKeepsThePathsAcrossARestart(t *testing.T) {
 		t.Fatalf("reads %d totals %+v", f.reads, doc.Totals)
 	}
 	for p, want := range map[string]bool{"api/internal/server/mount_x.go": true, "api/internal/server/testdata/route_y.json": true,
-		"config/domain-ownership.json": true, "api/internal/server/server.go": false, "api/internal/a/a.go": false} {
+		"config/domain-ownership.json": true, "api/internal/owner/assembly/ports.go": true, "mcp/platform/src/registerCi.ts": true,
+		"api/internal/server/server.go": false, "api/internal/a/a.go": false} {
 		if everyonesFile(p) != want {
 			t.Errorf("%s: %v", p, !want)
 		}
+	}
+}
+
+// m_01M9F9F9WT: the card shows whether the lines keep to their domains day by
+// day; a line's own block in ui's directory read as a crossing.
+func TestOverlapCountsByDayAndLeavesOutALinesOwnPart(t *testing.T) {
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	s := overlapScanner(t, t0.Add(48*time.Hour))
+	f := newOverlapFixture(t0)
+	f.commits = append(f.commits, OverlapCommit{Repo: "r", SHA: "c5", Session: "s1", At: t0.Add(19 * time.Hour)}) // 23:00 in Chicago
+	f.files["c5"] = []string{"api/internal/a/a.go"}
+	f.commits = append(f.commits, OverlapCommit{Repo: "r", SHA: "c6", Session: "s2", At: t0.Add(21 * time.Hour)}) // past midnight
+	f.files["c6"] = []string{"api/internal/a/a.go"}
+	doc := s.overlap(context.Background(), f.inputs(), OverlapDays, &overlapFiles{}, 100)
+	want := []OverlapDay{{Day: "2026-12-07", Files: 6, OutOfDomainFiles: 1, UnperceivedFiles: 1, Sessions: 2, SessionsCrossing: 1},
+		{Day: "2026-12-08", Files: 1, OutOfDomainFiles: 1, Sessions: 1, SessionsCrossing: 1}}
+	if !reflect.DeepEqual(doc.Days, want) || doc.Totals.Files != 7 || doc.Totals.OutOfDomainFiles != 2 || doc.Totals.UnperceivedFiles != 1 {
+		t.Errorf("days %+v totals %+v", doc.Days, doc.Totals)
+	}
+
+	files := map[string]string{
+		briefDir + "pgBlock.ts":    "export const PG = defineBlocks(\n  'pg',\n)",
+		briefDir + "mailBlocks.ts": "defineBlocks('mail', 'gone')",
+		briefDir + "helper.ts":     "export const x = 'pg'",
+	}
+	tr := Tree{Read: func(p string) ([]byte, bool, error) { b, ok := files[p]; return []byte(b), ok, nil }}
+	for p := range files {
+		tr.Files = append(tr.Files, p)
+	}
+	_ = s.kept().Write(keptUIBlocks, []byte(`{"repo":"r"}`))
+	s.keepBlockFiles(tr, []UIBlock{{ID: "pg", Line: "1-plan"}, {ID: "mail", Line: "8-2"}})
+	lines := s.blockFiles()
+	for p, want := range map[string]bool{briefDir + "pgBlock.ts": true, briefDir + "__tests__/pgBlock.test.ts": true, briefDir + "__tests__/pg.test.ts": true,
+		briefDir + "mailBlocks.ts": false, briefDir + "helper.ts": false,
+		"agent-config/charters/cards/1-plan.yaml": true, "agent-config/charters/cards/2-lineage.yaml": false} {
+		if got := ownPart("1-plan", "r", p, lines); got != want {
+			t.Errorf("%s: %v", p, got)
+		}
+	}
+	if ownPart("1-plan", "other", briefDir+"pgBlock.ts", lines) || !ownPart("8-2", "r", briefDir+"mailBlocks.ts", lines) {
+		t.Errorf("the repository and the line count: %v", lines)
 	}
 }

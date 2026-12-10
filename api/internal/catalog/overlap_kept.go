@@ -6,6 +6,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -89,15 +90,106 @@ func (f *overlapFiles) store(k Kept) {
 func everyonesFile(p string) bool {
 	switch p {
 	case "config/domain-ownership.json", "console/domain-ownership.json", "config/catalog-index.json", "config/actions-catalog.json",
-		"console/ui-blocks.json", "console/page-logic.json", "api/internal/mcp/tools.json", "agent-config/TECH_DEBT.md", "agent-config/charters/seats.yaml":
+		"console/ui-blocks.json", "console/page-logic.json", "api/internal/mcp/tools.json", "agent-config/TECH_DEBT.md", "agent-config/charters/seats.yaml",
+		"console/src/pages/brief/blockModules.ts", "mcp/platform/src/stdioToolNames.ts", "mcp/platform/naming.json",
+		"agent-config/CAPABILITIES.md", "agent-config/RATCHETS.md", "agent-config/charters/README.md", "docs/AGENT_FLOWS.md":
 		return true
 	}
 	dir, base := path.Split(p)
+	if base == "ports.go" && strings.HasSuffix(dir, "/assembly/") {
+		return true
+	}
 	switch dir {
+	case "mcp/platform/src/":
+		return strings.HasPrefix(base, "register")
 	case "api/internal/server/":
-		return strings.HasPrefix(base, "mount_") || strings.HasSuffix(base, "_wire.go")
+		return strings.HasPrefix(base, "mount_") || strings.HasPrefix(base, "agentrtapi_") || strings.HasPrefix(base, "routes_unregistered_") ||
+			strings.HasSuffix(base, "_wire.go") || base == "route_reach_check_test.go"
 	case "api/internal/server/testdata/":
-		return strings.HasPrefix(base, "route_")
+		return strings.HasPrefix(base, "route_") || base == "collector_route_surface.txt"
+	}
+	return false
+}
+
+const keptBlockFiles = "ui-block-files"
+
+const briefDir = "console/src/pages/brief/"
+
+var defineBlocks = regexp.MustCompile(`defineBlocks\(([^)]*)\)`)
+var quotedID = regexp.MustCompile(`'([a-z0-9-]+)'`)
+
+// keepBlockFiles keeps which lines' blocks each file of the brief's pages
+// defines (defineBlocks), with the file's test, by the registry's line.
+func (s *Scanner) keepBlockFiles(t Tree, blocks []UIBlock) {
+	lineOf := map[string]string{}
+	for _, b := range blocks {
+		lineOf[b.ID] = b.Line
+	}
+	out := map[string][]string{}
+	for _, f := range t.Files {
+		dir, base := path.Split(f)
+		stem, ts := strings.CutSuffix(base, ".ts")
+		if dir != briefDir || !ts || stem == "blockRegistry" {
+			continue
+		}
+		raw, ok, err := t.Read(f)
+		if err != nil || !ok {
+			return
+		}
+		seen := map[string]bool{}
+		var lines []string
+		for _, m := range defineBlocks.FindAllSubmatch(raw, -1) {
+			for _, id := range quotedID.FindAllSubmatch(m[1], -1) {
+				if l := lineOf[string(id[1])]; l != "" && !seen[l] {
+					seen[l] = true
+					lines = append(lines, l)
+				}
+			}
+		}
+		if len(lines) == 0 {
+			continue
+		}
+		short := strings.TrimSuffix(strings.TrimSuffix(stem, "s"), "Block")
+		for _, p := range []string{f, dir + "__tests__/" + stem + ".test.ts", dir + "__tests__/" + short + ".test.ts"} {
+			out[p] = lines
+		}
+	}
+	if raw, err := json.Marshal(out); err == nil {
+		if err := s.kept().Write(keptBlockFiles, raw); err != nil {
+			slog.Warn("catalog: keep the blocks' files", "err", err)
+		}
+	}
+}
+
+// blockFiles are the kept files (repo:path) and the lines whose blocks they
+// define; empty before a scan kept them.
+func (s *Scanner) blockFiles() map[string][]string {
+	k, ok := s.UIBlocks()
+	raw, err := s.kept().Read(keptBlockFiles)
+	var files map[string][]string
+	if !ok || err != nil || raw == nil || json.Unmarshal(raw, &files) != nil {
+		return nil
+	}
+	out := make(map[string][]string, len(files))
+	for p, l := range files {
+		out[k.Repo+":"+p] = l
+	}
+	return out
+}
+
+// ownPart is whether a path in another domain is the seat's own part of it:
+// a block of its line, or its own card.
+func ownPart(seat, repo, p string, blockLines map[string][]string) bool {
+	if seat == "" {
+		return false
+	}
+	if p == "agent-config/charters/cards/"+seat+".yaml" {
+		return true
+	}
+	for _, l := range blockLines[repo+":"+p] {
+		if l == seat {
+			return true
+		}
 	}
 	return false
 }
