@@ -9,6 +9,7 @@ import { briefText } from '../briefText'
 import { ciGlance } from '../ciGlance'
 import { summaryGoal } from '../summaryGoal'
 import { MERGE_GRAPH_ROWS, ctDayStart, noteOn, shipsRepo } from '../ciReport'
+import type { ReachPlace } from '../reachBlock'
 
 // The CI report (preset=ci), task m_01M979QGHS in the shape the CI line sent on 12-06 (m_01M97D3T4H): the Owner asked
 // CI "how are you" and wants a department manager's report, one card a question. The numbers are PROD's evaluation
@@ -81,8 +82,8 @@ const src = (over: Partial<BriefSources> = {}): BriefSources => ({
         { deliverable: 'platform-stg', environment: 'stg', commits: { 'bifrost-platform': 'p1' } },
       ] },
       unreleased: {
-        'bifrost-trade-api': { ok: true, data: { repo: 'bifrost-trade-api', main: 'a2', prod: { deliverable: 'trade-prod', commit: 'a0' }, count: 2, oldest: { commit: 'a1', waiting_seconds: 9000, entered_main_at: '2026-12-03T00:00:00Z' }, commits: [{ commit: 'a2', waiting_seconds: 60, entered_main_at: '2026-12-04T00:00:00Z' }, { commit: 'a1', waiting_seconds: 9000, entered_main_at: '2026-12-03T00:00:00Z' }] } },
-        'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', main: 'p2', count: 2, commits: [{ commit: 'p2', waiting_seconds: 7200, entered_main_at: '2026-12-06T00:00:00Z' }, { commit: 'p1', waiting_seconds: 9000, entered_main_at: '2026-12-05T22:00:00Z' }] } },
+        'bifrost-trade-api': { ok: true, data: { repo: 'bifrost-trade-api', main: 'a2', prod: { deliverable: 'trade-prod', commit: 'a0' }, count: 2, places: ['trade-prod', 'trade-stg'].map(deliverable => ({ deliverable, commit: 'a0', behind: 2, oldest: { commit: 'a1', waiting_seconds: 9000, entered_main_at: '2026-12-03T00:00:00Z' } })), oldest: { commit: 'a1', waiting_seconds: 9000, entered_main_at: '2026-12-03T00:00:00Z' }, commits: [{ commit: 'a2', waiting_seconds: 60, entered_main_at: '2026-12-04T00:00:00Z' }, { commit: 'a1', waiting_seconds: 9000, entered_main_at: '2026-12-03T00:00:00Z' }] } },
+        'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', main: 'p2', count: 2, places: ['platform-stg', 'platform-prod'].map(deliverable => ({ deliverable, commit: 'p1', behind: 1, oldest: { commit: 'p2', waiting_seconds: 7200, entered_main_at: '2026-12-06T00:00:00Z' } })), commits: [{ commit: 'p2', waiting_seconds: 7200, entered_main_at: '2026-12-06T00:00:00Z' }, { commit: 'p1', waiting_seconds: 9000, entered_main_at: '2026-12-05T22:00:00Z' }] } },
       },
     },
   },
@@ -234,12 +235,13 @@ describe('CI report (preset=ci)', () => {
     expect(at(['platform-stg', 'platform-prod']).runs.find(r => r.id === 'stuck-platform-prod')?.station).toBe(3)
   })
 
-  // Letter m_01M9EY1FWRXXHYQE7XSVHF96ZP: a failed read stood as a place that runs main.
+  // Letters m_01M9EY1FWRXXHYQE7XSVHF96ZP: a failed read stood as a place that runs main; m_01M9EH4TBWWBWT801APV1H4WHW:
+  // how far a place is behind is the platform's to say, and one it does not name is not read.
   it('counts a place not read as not read, and has no number when none was read', () => {
     const reach = src().reach as Extract<BriefSources['reach'], { ok: true }>
-    const at = (released: object[], bad: string[]) => cards(src({ reach: { ok: true, data: {
+    const at = (released: object[], bad: string[], places?: ReachPlace[]) => cards(src({ reach: { ok: true, data: {
       released: { ...reach.data.released, running: released as typeof reach.data.released.running },
-      unreleased: Object.fromEntries(Object.entries(reach.data.unreleased).map(([k, v]) => [k, bad.includes(k) ? { ok: false as const, reason: 'HTTP 502' } : v])),
+      unreleased: Object.fromEntries(Object.entries(reach.data.unreleased).map(([k, v]) => [k, bad.includes(k) || !v.ok ? { ok: false as const, reason: 'HTTP 502' } : { ...v, data: { ...v.data, places: places ?? v.data.places?.map(p => ({ ...p, behind: 0 })) } }])),
     } } }))['ci-stuck']
     const main = [{ deliverable: 'platform-stg', environment: 'stg', commits: { 'bifrost-platform': 'p2' } }, { deliverable: 'trade-prod', environment: 'prod', commits: { 'bifrost-trade-api': 'a0' } }]
     const one = at(main, ['bifrost-trade-api'])
@@ -247,7 +249,8 @@ describe('CI report (preset=ci)', () => {
     expect(one.notMeasured).toHaveLength(1)
     expect(one.say).toContain('1 not read')
     expect(at([main[0]!, { deliverable: 'x-prod', environment: 'prod', reason: 'no record' }], []).notMeasured).toEqual(['x-prod: no record'])
-    expect(at([{ ...main[0]!, commits: { 'bifrost-platform': 'gone' } }, main[0]!], []).state).toBe('watch')
+    expect(at(main.slice(0, 1), [], []).notMeasured).toEqual(['platform on platform-stg: the platform does not say how far it is behind main'])
+    expect(at(main.slice(0, 1), [], [{ deliverable: 'platform-stg', commit: 'gone', behind: null, reason: 'not on main' }]).notMeasured).toEqual(['platform on platform-stg: not on main'])
     const none = at(main, ['bifrost-platform', 'bifrost-trade-api'])
     expect(none).toMatchObject({ state: 'unmeasured', main: { value: 'not measured' } })
     expect(at(main.slice(0, 1), [])).toMatchObject({ state: 'clear', main: { value: '0' } })

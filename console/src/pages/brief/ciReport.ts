@@ -12,7 +12,7 @@ import { CI_LINE, type CiGlance, type FixedStep, type WorseStep, before, ciGlanc
 import { BY_DAY_OF, CI_RELEASES_SOURCE, CI_REPORT_BLOCKS, CI_REPORT_READINGS, type CiReportBlockId, type ReleaseReads, ciMergesModel, ciReportBlock, ciRhythmModel, ctDayStart, spanText } from './ciRhythm'
 import type { LineageResponse } from '@/api/lineage'
 import { needsOwnerBlock } from './ownerBlocks'
-import { behindOf, waitText } from './reachBlock'
+import { behindAt, waitText } from './reachBlock'
 import { type BoardGroup, boardChart, boardRows } from './planCards'
 import { interfaceLine } from './capabilityBlocks'
 import { blockModule } from './blockModule'
@@ -338,15 +338,15 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   for (const r of reach.data.released.running) {
     if (r.environment === '') continue
     if (r.reason || !r.commits) { unread.push(`${r.deliverable}: ${r.reason ?? 'what it runs names no commit'}`); continue }
-    for (const [repo, commit] of Object.entries(r.commits)) {
+    for (const repo of Object.keys(r.commits)) {
       if (!shipsRepo(r.deliverable, repo)) continue
       const owner = r.deliverable.startsWith('trade-') && r.environment === 'prod'
       const u = reach.data.unreleased[repo]
       const dark = (why: string) => unread.push(`${repo.replace(/^bifrost-/, '')} on ${r.deliverable}: ${why}`)
       if (!u?.ok) { dark(u ? plainReason(u.reason).text : 'not read yet'); continue }
       if (u.data.reason) { dark(plainReason(u.data.reason).text); continue }
-      const b = behindOf(commit, u.data)
-      if (!b) { dark(`its commit ${commit.slice(0, 9)} is not on the list of main's commits PROD lacks`); continue }
+      const b = behindAt(r.deliverable, u.data)
+      if (typeof b === 'string') { dark(b); continue }
       seen++
       if (!owner) read++
       const wait = b.behind === 0 ? 0 : b.oldest?.entered_main_at ? b.oldest.waiting_seconds : -1

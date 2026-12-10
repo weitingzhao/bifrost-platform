@@ -31,6 +31,19 @@ export type Unreleased = {
   commits?: UnreleasedCommit[]
   oldest?: UnreleasedCommit
   reason?: string
+  /** Each environment that runs a commit of the repository, and how far that is behind main. */
+  places?: ReachPlace[]
+}
+
+/** behind: how many of main's commits it lacks, that many or more when at_least; null with the reason when not known. */
+export type ReachPlace = { deliverable: string; commit: string; behind: number | null; at_least?: boolean; oldest?: UnreleasedCommit; reason?: string }
+type Behind = { behind: number; atLeast: boolean; oldest?: UnreleasedCommit }
+
+/** How far a deliverable is behind main in one repository, as the platform counts it; a text says why that is not known. */
+export function behindAt(deliverable: string, u: Unreleased): Behind | string {
+  const p = u.places?.find(x => x.deliverable === deliverable)
+  if (p?.behind == null) return p?.reason ?? 'the platform does not say how far it is behind main'
+  return { behind: p.behind, atLeast: !!p.at_least, ...(p.oldest ? { oldest: p.oldest } : {}) }
 }
 
 export type Reach = { released: Released; unreleased: Record<string, Read<Unreleased>> }
@@ -68,10 +81,9 @@ export function waitText(s: number): string {
   return `${Math.floor(h / 24)}d`
 }
 
-/** How far one environment's commit of a repository is behind main, from main's commits that PROD lacks (newest
- *  first). The commits newer than its own on that list are the ones it lacks; at PROD's own commit it lacks them all.
+/** How far a checkout's commit of a repository is behind main, from main's commits that PROD lacks (newest first). The commits newer than its own on that list are the ones it lacks; at PROD's own commit it lacks them all.
  *  null when its commit is neither main, on the list, nor PROD's (it is older, or not on main). */
-export function behindOf(commit: string, u: Unreleased): { behind: number; atLeast: boolean; oldest?: UnreleasedCommit } | null {
+function behindOf(commit: string, u: Unreleased): Behind | null {
   if (u.main && commit === u.main) return { behind: 0, atLeast: false }
   const list = u.commits ?? []
   const i = list.findIndex(c => c.commit === commit)
@@ -113,8 +125,8 @@ export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOve
         const where = { text: r.deliverable, title: `${r.pipeline ?? ''} runs ${commit.slice(0, 9)}${r.since ? ` since ${CT_TIME.format(new Date(r.since))} CT` : ''}` }
         if (!u?.ok) { rows.push({ cells: [{ text: repo }, where, muted('not read', u?.reason ?? 'not read'), muted('–')], wait: null, order: 2 }); continue }
         if (u.data.reason) { rows.push({ cells: [{ text: repo }, where, notMeasured(u.data.reason), muted('–')], wait: null, order: 3 }); continue }
-        const b = behindOf(commit, u.data)
-        if (b == null) { rows.push({ cells: [{ text: repo }, where, notMeasured(`its commit ${commit.slice(0, 9)} is not on the list of main's commits PROD lacks`), muted('–')], wait: null, order: 3 }); continue }
+        const b = behindAt(r.deliverable, u.data)
+        if (typeof b === 'string') { rows.push({ cells: [{ text: repo }, where, notMeasured(b), muted('–')], wait: null, order: 3 }); continue }
         if (b.behind === 0) { reached++; continue }
         const o = b.oldest
         const wait = o && o.entered_main_at ? o.waiting_seconds : null

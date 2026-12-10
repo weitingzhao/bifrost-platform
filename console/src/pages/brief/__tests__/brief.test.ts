@@ -5,7 +5,7 @@ import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shor
 import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
-import { behindOf, reachBlock, waitText } from '../reachBlock'
+import { reachBlock, waitText } from '../reachBlock'
 import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
 import { ledgerOf, ledgerPath, linePlanBlock } from '../lineBlocks'
@@ -731,13 +731,11 @@ describe('services-reach', () => {
       { commit: 'c1', entered_main_at: '2026-12-04T21:00:00Z', entered_main_source: 'committed', waiting_seconds: 7200 },
     ],
     oldest: { commit: 'c1', entered_main_at: '2026-12-04T21:00:00Z', entered_main_source: 'committed', waiting_seconds: 7200 },
+    places: [
+      { deliverable: 'platform-stg', commit: 'c2', behind: 1, oldest: { commit: 'c3', entered_main_at: '2026-12-04T22:50:00Z', entered_main_source: 'landing', waiting_seconds: 600 } },
+      { deliverable: 'platform-prod', commit: 'c0', behind: 3, oldest: { commit: 'c1', entered_main_at: '2026-12-04T21:00:00Z', entered_main_source: 'committed', waiting_seconds: 7200 } },
+    ],
   }
-  it('counts what an environment lacks from main\'s list of what PROD lacks', () => {
-    expect(behindOf('c3', list)).toEqual({ behind: 0, atLeast: false })
-    expect(behindOf('c2', list)).toMatchObject({ behind: 1, oldest: { commit: 'c3' } })
-    expect(behindOf('c0', list)).toMatchObject({ behind: 3, oldest: { commit: 'c1' } })
-    expect(behindOf('zz', list)).toBeNull()
-  })
   it('says a duration in its two biggest units, so five hours reads 5h, not 300m (sdk-widget-shell/I17 pilot)', () => {
     expect([45, 725, 5400, 18_000, 86_400 * 2 + 3 * 3600 + 59].map(secondsText)).toEqual(['45s', '12m 5s', '1h 30m', '5h', '2d 3h'])
   })

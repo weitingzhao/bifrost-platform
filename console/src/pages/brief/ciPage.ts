@@ -2,7 +2,7 @@ import { type Evaluation, type Read, type Reading, NOT_MEASURED, pct, plainReaso
 import { type CiTarget, type GlanceMeasure, WORSE_ROWS, before, changeLine, ciGlance, pts, shortPipeline, signedSeconds as signed, span, stepName } from './ciGlance'
 import type { BriefSpec, CiSectionId } from './briefSpec'
 import { CI_BLOCKS } from './ciBlocks'
-import { type Reach, behindOf, waitText } from './reachBlock'
+import { type Reach, behindAt, waitText } from './reachBlock'
 import { CT_DAY } from './briefKit'
 
 /*
@@ -344,10 +344,10 @@ function flowOf(reach: Read<Reach> | undefined, details: string[], ev: Evaluatio
     if (r.environment === '') continue
     if (r.reason || !r.commits) { unread++; continue }
     const e = r.environment === 'stg' ? env.stg : r.environment === 'prod' ? env.prod : null
-    for (const [repo, commit] of Object.entries(r.commits)) {
+    for (const repo of Object.keys(r.commits)) {
       const u = unreleased[repo]
-      const b = u?.ok && !u.data.reason ? behindOf(commit, u.data) : null
-      if (!b) { unread++; continue }
+      const b = u?.ok && !u.data.reason ? behindAt(r.deliverable, u.data) : ''
+      if (typeof b === 'string') { unread++; continue }
       read++
       if (e) { e.places++; if (b.behind === 0) e.main++ }
       if (b.behind === 0) continue

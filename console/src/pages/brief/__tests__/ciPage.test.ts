@@ -98,8 +98,8 @@ describe('CI page', () => {
         { deliverable: 'trade-stg', environment: 'stg', commits: { api: 'a2', ui: 'u0' } },
       ] },
       unreleased: {
-        api: { ok: true, data: { repo: 'api', main: 'a2', prod: { deliverable: 'trade-prod', commit: 'a0' }, count: 2, oldest: { commit: 'a1', waiting_seconds: 7200, entered_main_at: '2026-12-03T00:00:00Z' }, commits: [{ commit: 'a2', waiting_seconds: 60, entered_main_at: '2026-12-04T00:00:00Z' }, { commit: 'a1', waiting_seconds: 7200, entered_main_at: '2026-12-03T00:00:00Z' }] } },
-        ui: { ok: true, data: { repo: 'ui', main: 'u0', count: 0, commits: [] } },
+        api: { ok: true, data: { repo: 'api', main: 'a2', prod: { deliverable: 'trade-prod', commit: 'a0' }, count: 2, places: [{ deliverable: 'trade-prod', commit: 'a0', behind: 2, oldest: { commit: 'a1', waiting_seconds: 7200, entered_main_at: '2026-12-03T00:00:00Z' } }, { deliverable: 'trade-stg', commit: 'a2', behind: 0 }], commits: [{ commit: 'a2', waiting_seconds: 60, entered_main_at: '2026-12-04T00:00:00Z' }, { commit: 'a1', waiting_seconds: 7200, entered_main_at: '2026-12-03T00:00:00Z' }] } },
+        ui: { ok: true, data: { repo: 'ui', main: 'u0', count: 0, places: [{ deliverable: 'trade-stg', commit: 'u0', behind: 0 }], commits: [] } },
       },
     }
     const f = ciPage(parseBriefHash(ALL), { ok: true, data: ev }, undefined, { ok: true, data: reach }).flow
