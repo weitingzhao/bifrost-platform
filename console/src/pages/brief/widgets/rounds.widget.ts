@@ -24,7 +24,7 @@ export default splitWidget<Round>({
     return {
       kind: 'build', name: rounds.length === 1 ? rounds[0]!.name : 'Rounds under way', value: pct(done, all), unit: `${done} of ${all} delivered`, ...(late.lateMs ? { late: true } : {}),
       say: late.lateMs ? `${late.label} is ${ago(late.lateMs / 1000)} past its date.` : full === rounds.length ? 'All delivered, it only needs closing.' : undated ? `${plural(undated, 'round')} ${undated === 1 ? 'has' : 'have'} no finish date.` : next ? `The next is due ${dayOf(next)}.` : `${all - done} left.`,
-      draw: { as: 'round', now: d.now, rounds },
+      rounds, draw: { as: 'round', now: d.now, rounds },
     }
   },
 })

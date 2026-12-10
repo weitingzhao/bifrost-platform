@@ -89,17 +89,26 @@ export type Widget = {
   /** Its sentence whole, where say is the start of it: what an agent reads. */
   whole?: string
   /** What its class adds up: so many, or so many of so many (the classes' rules, scopeClasses.ts). Left out, it is taken
-   *  from the drawing's rows; null: it is listed and not counted. */
+   *  from what its class counts of it: stops, met, rounds, debts, verdicts; null: it is listed and not counted. How it is
+   *  drawn counts for nothing. */
   count?: { n: number; of?: number } | null
   /** Its reading did not answer: it is listed, and what it would count is not known. */
   dark?: true
   /** Past its date (Build). */
   late?: boolean
   /** Health only: at its goal, short of it, or not read (null); left out, it has none and is not counted. share: how much of the goal it meets, where that is
-   *  a share of something. */
+   *  a share of something; a widget of another class says here how much of a whole it shows. */
   met?: boolean | null
   share?: { good: number; of: number }
+  /** Now: what has stopped. */
   stops?: Stop[]
+  /** Build: the rounds it is of. */
+  rounds?: readonly Round[]
+  /** Debt: what is owed. */
+  debts?: readonly Debt[]
+  /** History: what was judged, and what reached PROD by how it was checked. */
+  verdicts?: readonly Verdict[]
+  prod?: OnProd
   /** Something of it is broken now: what it is, in a word that follows "is" (degraded, failing). */
   fault?: string
   /** Short of its goal: what is wrong, in a sentence its line wrote for that (Health); without one the page says how far it is. */
@@ -140,8 +149,11 @@ export type WidgetModule = OneModule | SplitModule<any>
 export const widget = (m: OneModule): OneModule => m
 export const splitWidget = <R extends { domain: string | null }>(m: SplitModule<R>): SplitModule<R> => m
 
-/** The shapes there are; a widget in none of them has no drawing. */
-export const SHAPES: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'share', 'bars', 'round', 'age', 'verdicts', 'checks', 'word', 'own']
+const SHAPES: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'share', 'bars', 'round', 'age', 'verdicts', 'checks', 'word', 'own']
+/** A widget with its number and sentence alone, and no drawing. */
+export const inWords = <T extends object>(w: T): T & { draw: Draw } => ({ ...w, draw: { as: 'word' } })
+/** Whether it has a drawing: one of the shapes there are, or one of its own. */
+export const drawable = (w: Widget): boolean => SHAPES.includes(w.draw?.as) && (w.draw.as !== 'own' || typeof w.draw.view === 'function')
 const WIDE: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'bars', 'round', 'age']
 /** The size it starts at: the whole row or half of it, by its shape or its own word, the same on every page. */
 export const sizeOf = (w: Widget): WidgetFamily => w.size ?? (WIDE.includes(w.draw.as) ? 'XL' : 'L')

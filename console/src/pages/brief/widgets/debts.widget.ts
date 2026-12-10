@@ -14,5 +14,5 @@ export default splitWidget<Debt>({ block: 'owed-list', rows: d => {
   return entries.map(e => { const at = Date.parse(e.first_seen?.at ?? ''); return { id: e.id, domain: debtDomain(e.domain, (e as { line?: string }).line), days: Number.isNaN(at) ? null : Math.floor((d.now - at) / DAY), urgent: e.priority === 'P1', title: e.title, state: e.state ?? '' } })
 }, of: own => {
   const old = own.filter(r => (r.days ?? 0) > 30).length, urgent = own.filter(r => r.urgent).length
-  return { kind: 'debt', name: 'Tech debt', value: String(own.length), unit: own.length === 1 ? 'debt open' : 'debts open', say: `${old ? `${old} older than a month` : 'None older than a month'}${urgent ? `, ${urgent} of the most urgent kind` : ''}.`, draw: { as: 'age', debts: own } }
+  return { kind: 'debt', name: 'Tech debt', value: String(own.length), unit: own.length === 1 ? 'debt open' : 'debts open', say: `${old ? `${old} older than a month` : 'None older than a month'}${urgent ? `, ${urgent} of the most urgent kind` : ''}.`, debts: own, draw: { as: 'age', debts: own } }
 } })

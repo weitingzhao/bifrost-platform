@@ -32,8 +32,8 @@ const firstOf = (slots: readonly Slot[]) => slots.find(s => !s.unmeasured) ?? sl
 /** What is in the red, a few words a thing: so many stopped, what is broken, whose round is late. */
 function redSaid(ws: readonly Widget[], dom: string | null): string[] {
   const stops = ws.reduce((n, w) => n + (w.stops?.length ?? 0), 0), late = ws.filter(w => w.late)
-  const rounds = late.flatMap(w => (w.draw.as === 'round' ? w.draw.rounds.filter(r => r.lateMs > 0) : [])).sort((a, b) => b.lateMs - a.lateMs)
-  const named = [...ws.filter(w => w.fault).map(w => `${whose(w, dom)} ${w.fault}`), ...late.filter(w => w.draw.as !== 'round').map(w => `${whose(w, dom)} late`)]
+  const rounds = late.flatMap(w => w.rounds?.filter(r => r.lateMs > 0) ?? []).sort((a, b) => b.lateMs - a.lateMs)
+  const named = [...ws.filter(w => w.fault).map(w => `${whose(w, dom)} ${w.fault}`), ...late.filter(w => !w.rounds).map(w => `${whose(w, dom)} late`)]
   return [
     ...(stops ? [`${stops} stopped`] : []), ...(named.length > 3 ? [...named.slice(0, 2), `${named.length - 2} more`] : named),
     ...(rounds.length > 2 ? [`${rounds.length} rounds late, ${rounds[0]!.label}'s the longest`] : rounds.map(r => `${r.label}'s round late`)),

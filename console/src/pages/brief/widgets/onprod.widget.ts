@@ -11,6 +11,6 @@ export default splitWidget<OnProd & { domain: string | null }>({
   }),
   of: own => {
     const all = (k: keyof OnProd) => own.reduce((n, l) => n + l[k], 0), p: OnProd = { met: all('met'), partly: all('partly'), booked: all('booked'), unchecked: all('unchecked'), unread: all('unread') }
-    return { kind: 'history', count: null, name: 'Everything on PROD', value: String(p.unchecked), unit: 'never checked', say: neverChecked(p), draw: { as: 'checks', prod: p } }
+    return { kind: 'history', count: null, name: 'Everything on PROD', value: String(p.unchecked), unit: 'never checked', say: neverChecked(p), prod: p, draw: { as: 'checks', prod: p } }
   },
 })

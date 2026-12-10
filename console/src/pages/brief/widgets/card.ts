@@ -22,7 +22,7 @@ export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null
   return {
     id: c.id, kind, domain, name: c.tab ?? c.name,
     value: dark ? '–' : g?.of ? pct(g.good, g.of) : c.main.value, unit: dark ? 'not read' : g?.of ? `${g.good} of ${g.of}` : c.main.unit, say: dark ? (!c.say || /HTTP \d{3}|\(engine\)/.test(c.say) ? 'Its reading did not answer.' : c.say) : firstSay(c.say), ...(c.say && !dark ? { whole: c.say } : {}),
-    ...(kind === 'health' ? { met, ...(s && !dark ? { share: { good: s.good, of: s.of } } : {}), ...(c.fault ? { fault: c.fault } : {}), ...(met === false ? { tone: 'warn' as const } : {}) } : {}),
+    ...(kind === 'health' ? { met, ...(s && !dark ? { share: { good: s.good, of: s.of } } : {}), ...(c.fault ? { fault: c.fault } : {}), ...(met === false ? { tone: 'warn' as const } : {}) } : g?.of && !dark ? { share: { good: g.good, of: g.of } } : {}),
     ...(stuck && kind === 'now' && !dark ? {
       value: String(stuck.length || (draw.as === 'track' ? draw.runs.length : 0)), unit: stuck.length ? 'stopped' : 'under way', ...(stuck.length ? { tone: 'bad' as const } : {}),
       ...(stuck[0] ? { say: `${stuck[0].text} has been stuck at ${at(stuck[0])} for ${ago(stuck[0].seconds ?? 0)}.` } : {}),

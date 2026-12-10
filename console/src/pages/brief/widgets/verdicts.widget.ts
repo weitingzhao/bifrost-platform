@@ -18,5 +18,5 @@ export default splitWidget<Verdict>({ block: 'audit-verdicts', rows: d => {
   }).filter(v => v.verdict !== 'unread')
 }, of: own => {
   const n = (k: Verdict['verdict']) => own.filter(v => v.verdict === k).length, met = n('met'), partly = n('partly'), missed = n('missed')
-  return { kind: 'history', name: 'Report card', value: pct(met, own.length), unit: `${met} of ${own.length} this week came true`, say: missed ? `${missed} did not work out${partly ? `, ${partly} only partly` : ''}.` : partly ? `${partly} only partly worked.` : 'All of it worked.', ...(met < own.length ? { tone: met / own.length >= 0.8 ? 'warn' as const : 'bad' as const } : {}), draw: { as: 'verdicts', verdicts: own } }
+  return { kind: 'history', name: 'Report card', value: pct(met, own.length), unit: `${met} of ${own.length} this week came true`, say: missed ? `${missed} did not work out${partly ? `, ${partly} only partly` : ''}.` : partly ? `${partly} only partly worked.` : 'All of it worked.', ...(met < own.length ? { tone: met / own.length >= 0.8 ? 'warn' as const : 'bad' as const } : {}), verdicts: own, draw: { as: 'verdicts', verdicts: own } }
 } })

@@ -1,14 +1,14 @@
 /*
  * The classes, each a socket with rules of its own: what one widget counts for, the one number and the sentence for any
- * number of widgets, and the three words beside the page. A rule fixes the counts and not the
- * drawing, reads widgets, and never asks which they are. A count goes up the pyramid; a percentage is worked out where
+ * number of widgets, and the three words beside the page. A rule reads what widgets say of themselves, never how they are
+ * drawn, and never asks which they are. A count goes up the pyramid; a percentage is worked out where
  * it is shown. A class the registry gains works at once by the plain rule; a rule of its own is one more entry here.
  */
 
 import type { BandKind } from './blockRegistry'
 import { CLASS_BY_ID, type RegisteredBlock } from './blockRegistry'
 import { domainOfSeat } from './scopeDomains'
-import { type Debt, type Draw, type OnProd, type ScopeData, type Tone, type Trend, type Widget, SHAPES, ago, byDomain, inRed, dayOf, nameOf, neverChecked, plural, read, trendOf } from './widgets/widget'
+import { type Debt, type OnProd, type ScopeData, type Tone, type Trend, type Widget, ago, byDomain, drawable, inRed, inWords, dayOf, nameOf, neverChecked, plural, read, trendOf } from './widgets/widget'
 
 /** So many, or so many of so many. */
 export type Count = { n: number; of?: number }
@@ -17,7 +17,7 @@ export type Slot = { head: string; value: string; note: string; unmeasured?: boo
 export type ClassRule = {
   /** What a widget of it must say it counts, in words. */
   asks: string
-  /** What one widget's drawing counts for, when the widget does not say it itself. */
+  /** What one widget counts for by what it says of itself, when it does not give the count. */
   counts: (w: Widget) => Count | null
   /** What is wrong with a widget that says it is of this class; null: nothing. */
   wants?: (w: Widget) => string | null
@@ -34,13 +34,12 @@ export type ClassRule = {
 
 const NM = 'Not measured'
 export const slot = (head: string, value: string | null | undefined, note: string): Slot => (value == null ? { head, value: NM, note, unmeasured: true } : { head, value, note })
-const sumOf = (ws: readonly Widget[], as: Draw['as']) => ws.filter(w => w.draw.as === as)
-const debtsOf = (ws: readonly Widget[]) => ws.flatMap(w => (w.draw.as === 'age' ? w.draw.debts : []))
+const debtsOf = (ws: readonly Widget[]) => ws.flatMap(w => w.debts ?? [])
 /** The domain that owes the most of them. */
 const mostOf = (xs: readonly Debt[]) => byDomain(xs).filter(([dom]) => dom).map(([domain, own]) => ({ domain, own })).sort((a, b) => b.own.length - a.own.length)[0]
-const roundsOf = (ws: readonly Widget[]) => ws.flatMap(w => (w.draw.as === 'round' ? w.draw.rounds : []))
-const prodOf = (ws: readonly Widget[]): OnProd => sumOf(ws, 'checks').reduce((a, w) => { const p = (w.draw as { prod: OnProd }).prod; return { met: a.met + p.met, partly: a.partly + p.partly, booked: a.booked + p.booked, unchecked: a.unchecked + p.unchecked, unread: a.unread + p.unread } }, { met: 0, partly: 0, booked: 0, unchecked: 0, unread: 0 })
-
+const roundsOf = (ws: readonly Widget[]) => ws.flatMap(w => w.rounds ?? [])
+const verdictsOf = (ws: readonly Widget[]) => ws.flatMap(w => w.verdicts ?? [])
+const prodOf = (ws: readonly Widget[]): OnProd => ws.flatMap(w => w.prod ?? []).reduce((a, p) => ({ met: a.met + p.met, partly: a.partly + p.partly, booked: a.booked + p.booked, unchecked: a.unchecked + p.unchecked, unread: a.unread + p.unread }), { met: 0, partly: 0, booked: 0, unchecked: 0, unread: 0 })
 
 /** The widgets to look at: those in the red, else those short of their goal. */
 export const lookAt = (ws: readonly Widget[]): Widget[] => { const red = ws.filter(inRed); return red.length ? red : ws.filter(w => w.tone === 'warn' || w.met === false) }
@@ -72,8 +71,8 @@ export function ruled(w: Widget, b: Pick<RegisteredBlock, 'summary' | 'sum_of'>)
   if (b.sum_of?.length) return { ...w, count: null, met: undefined } as Widget
   if (w.kind !== 'health') return w
   // What it would be a share of is nobody's goal: the number stands, not the share.
-  const plainly = w.share && w.value.endsWith('%') ? { value: String(w.share.good), unit: `of ${w.share.of}`, draw: { as: 'word' as const } } : {}
-  if (w.met === undefined || !b.summary?.goal) return { ...w, ...plainly, count: null, met: undefined, share: undefined, tone: undefined } as Widget
+  const plainly = w.share && w.value.endsWith('%') ? { value: String(w.share.good), unit: `of ${w.share.of}` } : null
+  if (w.met === undefined || !b.summary?.goal) { const own = { ...w, ...plainly, count: null, met: undefined, share: undefined, tone: undefined } as Widget; return plainly ? inWords(own) : own }
   return w.met === null ? { ...w, dark: true, count: null } : w
 }
 /** A widget as every page shows it: red only when it is in the red, amber when it is short of its goal, and Health as its vote. */
@@ -147,8 +146,8 @@ const health: ClassRule = {
 
 const build: ClassRule = {
   asks: 'how many are delivered, of how many',
-  counts: w => (w.draw.as === 'round' ? { n: w.draw.rounds.reduce((n, r) => n + r.delivered, 0), of: w.draw.rounds.reduce((n, r) => n + r.total, 0) } : null),
-  wants: w => { const r = w.draw.as === 'round' ? w.draw.rounds.find(x => !(x.delivered >= 0 && x.delivered <= x.total)) : undefined; return r ? `it says ${r.delivered} of ${r.total} are delivered` : null },
+  counts: w => (w.rounds ? { n: w.rounds.reduce((n, r) => n + r.delivered, 0), of: w.rounds.reduce((n, r) => n + r.total, 0) } : null),
+  wants: w => { const r = w.rounds?.find(x => !(x.delivered >= 0 && x.delivered <= x.total)); return r ? `it says ${r.delivered} of ${r.total} are delivered` : null },
   reads: ({ n, of }, ws) => { const rs = roundsOf(ws), r = rs.length; return { what: `${n} of ${of} delivered${r ? ` in ${r === 1 ? 'the open round' : `${r} open rounds`}` : ''}` } },
   says: (ws, _dom, d) => {
     const rs = roundsOf(ws)
@@ -177,7 +176,7 @@ const build: ClassRule = {
 
 const debt: ClassRule = {
   asks: 'how many are owed',
-  counts: w => (w.draw.as === 'age' ? { n: w.draw.debts.length } : null),
+  counts: w => (w.debts ? { n: w.debts.length } : null),
   reads: ({ n }) => ({ what: n === 1 ? 'debt open' : 'debts open' }),
   says: (ws, dom) => {
     const xs = debtsOf(ws), old = xs.filter(x => (x.days ?? 0) > 30).length, oldest = Math.max(0, ...xs.map(x => x.days ?? 0))
@@ -213,18 +212,18 @@ function weekOnWeek(dom: string | null, d: ScopeData): Slot {
 
 const history: ClassRule = {
   asks: 'how many came true, of how many judged',
-  counts: w => (w.draw.as === 'verdicts' ? { n: w.draw.verdicts.filter(v => v.verdict === 'met').length, of: w.draw.verdicts.length } : null),
+  counts: w => (w.verdicts ? { n: w.verdicts.filter(v => v.verdict === 'met').length, of: w.verdicts.length } : null),
   reads: ({ n, of }) => ({ what: `${n} of ${of} judged this week came true`, tone: graded(n, of) }),
   says: ws => {
-    const p = prodOf(ws), judged = sumOf(ws, 'verdicts').length
+    const p = prodOf(ws), judged = ws.some(w => w.verdicts)
     const said = neverChecked(p)
     return p.unchecked ? (judged ? `The bigger hole: ${said.replace(/^At least/, 'at least')}` : said) : ws.find(w => w.tone)?.say ?? ws[0]!.say},
   slots: (ws, dom, d) => {
-    const p = prodOf(ws), on = p.met + p.partly + p.booked + p.unchecked, miss = ws.flatMap(w => (w.draw.as === 'verdicts' ? w.draw.verdicts : [])).find(v => v.verdict === 'missed')
+    const p = prodOf(ws), on = p.met + p.partly + p.booked + p.unchecked, miss = verdictsOf(ws).find(v => v.verdict === 'missed')
     const lines = (read(d.lines)?.lines ?? []).filter(l => dom == null || domainOfSeat(l.id) === dom).map(l => l.acceptance as { verify_overdue?: number; next_verify_due?: string | null } | undefined)
     const over = lines.reduce((n, a) => n + (a?.verify_overdue ?? 0), 0), next = lines.map(a => a?.next_verify_due).filter((x): x is string => !!x).sort()[0]
     return [
-      look(ws, w => (w.draw.as === 'verdicts' && miss ? [miss.text, 'did not come true'] : worstRow(w)), p.unchecked ? `${p.unchecked} of ${on} on PROD were never checked` : on ? `${on} on PROD` : ''),
+      look(ws, w => (w.verdicts && miss ? [miss.text, 'did not come true'] : worstRow(w)), p.unchecked ? `${p.unchecked} of ${on} on PROD were never checked` : on ? `${on} on PROD` : ''),
       weekOnWeek(dom, d),
       slot('Who moves it', 'Audit', over ? `${plural(over, 'check')} overdue${next ? `, the next due ${dayOf(next)}` : ''}` : next ? `next check due ${dayOf(next)}` : 'no check is booked'),
     ]},
@@ -247,12 +246,12 @@ export function refusal(w: Widget): string | null {
   const rule = CLASS_BY_ID[w.kind] ? ruleOf(w.kind) : null
   if (!rule) return `no class is called ${String(w.kind)}`
   if (!w.id || !w.name || !w.say) return `it has no ${!w.id ? 'id' : !w.name ? 'name' : 'sentence'}`
-  if (!SHAPES.includes(w.draw?.as) || (w.draw.as === 'own' && typeof w.draw.view !== 'function')) return 'it has no drawing'
+  if (!drawable(w)) return 'it has no drawing'
   if (w.count === undefined && !rule.counts(w)) return `it does not say ${rule.asks}`
   return rule.wants?.(w) ?? null
 }
 
-/** What one widget counts for in its class: its own word, else its drawing's rows. */
+/** What one widget counts for in its class: its own word, else what its class counts of it. */
 export const countOf = (w: Widget): Count | null => (w.count !== undefined ? w.count : ruleOf(w.kind).counts(w))
 
 /* ---------- how a page may be sorted ---------- */
@@ -260,7 +259,7 @@ export const countOf = (w: Widget): Count | null => (w.count !== undefined ? w.c
 export type Sort = 'domain' | 'urgent' | 'goal'
 export const SORTS: readonly { id: Sort; name: string }[] = [{ id: 'domain', name: 'The domain’s order' }, { id: 'urgent', name: 'Most urgent first' }, { id: 'goal', name: 'Furthest from goal first' }]
 const tier = (w: Widget) => (w.stops?.length ? 0 : w.late ? 1 : w.fault ? 2 : w.tone === 'warn' ? 3 : w.met === null ? 5 : 4)
-const near = (w: Widget) => { const c = countOf(w); return w.met === null ? 5 : w.draw.as === 'share' ? w.draw.good / w.draw.of : w.met != null ? shareAt(w) : c?.of ? c.n / c.of : 4 }
+const near = (w: Widget) => { const c = countOf(w); return w.met === null ? 5 : w.share?.of ? w.share.good / w.share.of : w.met != null ? shareAt(w) : c?.of ? c.n / c.of : 4 }
 /** Where a widget goes under a sort, the lowest first; alike ones keep the domains' order. */
 export const sortBy = (sort: Sort): ((w: Widget) => number) => (sort === 'urgent' ? tier : sort === 'goal' ? near : () => 0)
 /** The one number of a class over any widgets of it: their counts added up; null: none of them is counted. */

@@ -12,7 +12,7 @@ import { DOMAINS, DOMAIN_BY_ID, domainOfSeat } from './scopeDomains'
 import { cardWidget } from './widgets/card'
 import { type Slot, type Total, ruled, stood as shown, countOf, refusal, ruleOf, slot, slotsOf, totalOf } from './scopeClasses'
 import { trustOf, trusted } from './trust'
-import { type ScopeData, type Tone, type Widget, type WidgetModule, byDomain, inRed, nameOf } from './widgets/widget'
+import { type ScopeData, type Tone, type Widget, type WidgetModule, byDomain, inRed, inWords, nameOf } from './widgets/widget'
 
 /** A block's home domain: the one it is counted in; null: none, so it counts in the lobby alone. */
 export const homeOf = (b: RegisteredBlock): string | null => (b.home !== undefined ? b.home : domainOfSeat(b.line))
@@ -78,7 +78,7 @@ export function widgetsOf(d: ScopeData, blocks: readonly RegisteredBlock[] = WID
 }
 
 /** A widget a person put on a page, until its block is read. */
-export const waiting = (b: RegisteredBlock): Widget => ({ id: b.id, kind: b.class!, domain: homeOf(b), name: b.tab ?? b.name, value: '–', unit: '', say: 'Reading it now.', count: null, draw: { as: 'word' } })
+export const waiting = (b: RegisteredBlock): Widget => inWords({ id: b.id, kind: b.class!, domain: homeOf(b), name: b.tab ?? b.name, value: '–', unit: '', say: 'Reading it now.', count: null })
 
 const PLACE = new Map(DOMAINS.map((d, i) => [d.id, i]))
 const place = (w: Widget) => (w.split ? -1 : w.domain == null ? DOMAINS.length : PLACE.get(w.domain) ?? DOMAINS.length)
