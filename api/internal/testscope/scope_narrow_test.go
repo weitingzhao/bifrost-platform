@@ -147,7 +147,7 @@ func TestGuardOnlySelection(t *testing.T) {
 func TestFullWritesEmptyGuards(t *testing.T) {
 	var out strings.Builder
 	Full("reason").Write(&out)
-	if out.String() != "scope=full\npackages=\nstore_run=\nguard_packages=\nguard_run=\nwhy=reason\n" {
+	if out.String() != "scope=full\npackages=\nstore_run=\nguard_packages=\nguard_run=\nfresh=\nwhy=reason\n" {
 		t.Fatal(out.String())
 	}
 }

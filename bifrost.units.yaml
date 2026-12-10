@@ -264,7 +264,8 @@ modules:
       api/internal/server: ["api", "config/agent-tasks.yaml", "config/domain-ownership.json", "console/src/api/agentRuntime.ts", "console/src/pages/brief/liveActivity.ts"]
       api/internal/statefile: ["api/internal/statefile"]
       api/internal/storedurability: ["api"]
-      api/internal/testscope: ["api"]
+      # TestTheOwnershipTableSelectsTheServerPackage selects by the real declaration.
+      api/internal/testscope: ["api", "bifrost.units.yaml"]
       api/internal/unitscript: ["api", "scripts", "bifrost.units.yaml", "console"]
       # Reads only its own testdata (four real TaskRuns) and the test database.
       api/internal/unitexec: ["api/internal/unitexec/testdata"]

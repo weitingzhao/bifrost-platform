@@ -17,15 +17,19 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/unitplan"
 )
 
-type Result struct{ Scope, Packages, StoreRun, GuardPackages, GuardRun, Why string }
+// Result is the selection. Fresh are the packages of Packages whose tests read a changed file outside
+// the module: Go's test cache does not look at those files, so they run with -count=1.
+type Result struct{ Scope, Packages, StoreRun, GuardPackages, GuardRun, Fresh, Why string }
 
 func Full(why string) Result {
 	return Result{Scope: "full", Why: strings.Join(strings.Fields(why), " ")}
 }
 func (r Result) Write(w io.Writer) {
-	fmt.Fprintf(w, "scope=%s\npackages=%s\nstore_run=%s\nguard_packages=%s\nguard_run=%s\nwhy=%s\n", r.Scope, r.Packages, r.StoreRun, r.GuardPackages, r.GuardRun, r.Why)
+	fmt.Fprintf(w, "scope=%s\npackages=%s\nstore_run=%s\nguard_packages=%s\nguard_run=%s\nfresh=%s\nwhy=%s\n", r.Scope, r.Packages, r.StoreRun, r.GuardPackages, r.GuardRun, r.Fresh, r.Why)
 }
 
 type Change struct {
@@ -439,6 +443,47 @@ func appendNew(list []string, more ...string) []string {
 	}
 	return list
 }
+
+// outsideReaders returns the packages whose tests read one of the changed files outside api/,
+// as bifrost.units.yaml declares what each package reads (a unit run that reads more is red).
+// 2026-12-10: c0c499b21 changed config/domain-ownership.json alone; the landing's run selected
+// no package for it, and main's unit run was red in api/internal/server, which reads that file.
+func outsideReaders(g *graph, changed []string) ([]string, error) {
+	doc, e := os.ReadFile(filepath.Join(g.module, "..", "bifrost.units.yaml"))
+	if e != nil {
+		return nil, e
+	}
+	m, e := unitplan.ParseManifest(doc)
+	if e != nil {
+		return nil, e
+	}
+	out := []string{}
+	for _, mod := range m.Modules {
+		if mod.Root != "api" {
+			continue
+		}
+		for dir, inputs := range mod.Inputs {
+			name := g.prefix + strings.TrimPrefix(dir, "api")
+			if g.packages[name] != nil && covers(inputs, changed) {
+				out = append(out, name)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// covers reports whether one of the paths is one of the inputs or under it; "." is every path.
+func covers(inputs, paths []string) bool {
+	for _, in := range inputs {
+		for _, p := range paths {
+			if in == "." || p == in || strings.HasPrefix(p, strings.TrimSuffix(in, "/")+"/") {
+				return true
+			}
+		}
+	}
+	return false
+}
 func SelectChanges(module string, r io.Reader) (result Result) {
 	defer func() {
 		if recover() != nil {
@@ -463,9 +508,11 @@ func SelectChanges(module string, r io.Reader) (result Result) {
 	changed := map[string]bool{}
 	files := map[string][]string{}
 	data := map[string][]string{}
+	var outside []string
 	for _, c := range changes {
 		for _, p := range c.Paths {
 			if !strings.HasPrefix(p, "api/") {
+				outside = append(outside, p)
 				continue
 			}
 			rel := strings.TrimPrefix(p, "api/")
@@ -514,12 +561,26 @@ func SelectChanges(module string, r io.Reader) (result Result) {
 			}
 		}
 	}
+	why := "changed packages, test dependents, and guards"
+	fresh := ""
+	if len(outside) > 0 {
+		readers, e := outsideReaders(g, outside)
+		if e != nil {
+			return Full("declared inputs error: " + e.Error())
+		}
+		for _, p := range readers {
+			selected[p] = true
+		}
+		if len(readers) > 0 {
+			fresh = strings.Join(readers, " ")
+			why += "; readers of files outside api/: " + fresh
+		}
+	}
 	store := g.prefix + "/internal/agentrt/store"
 	if guardTests[store] != nil {
 		selected[store] = true
 	}
 	code := selected[store]
-	why := "changed packages, test dependents, and guards"
 	readers := map[string]map[string]bool{}
 	if len(data) > 0 {
 		readers, e = testdataReaders(g, data)
@@ -574,5 +635,5 @@ func SelectChanges(module string, r io.Reader) (result Result) {
 		}
 	}
 	sort.Strings(names)
-	return Result{Scope: "incremental", Packages: strings.Join(names, " "), StoreRun: run, GuardPackages: strings.Join(guardPackages, " "), GuardRun: guardRun, Why: why}
+	return Result{Scope: "incremental", Packages: strings.Join(names, " "), StoreRun: run, GuardPackages: strings.Join(guardPackages, " "), GuardRun: guardRun, Fresh: fresh, Why: why}
 }

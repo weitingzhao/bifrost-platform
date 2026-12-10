@@ -15,11 +15,12 @@ packages=
 store_run=
 guard_packages=
 guard_run=
+fresh=
 why='API_SCOPE_REQUEST=full'
 if [[ ${API_SCOPE_REQUEST:-} != full ]]; then
   if go run ./cmd/testscope -module . "${1:-}" "${2:-}" > "$tmp/scope"; then
     while IFS='=' read -r key value; do
-      case "$key" in scope) scope=$value ;; packages) packages=$value ;; store_run) store_run=$value ;; guard_packages) guard_packages=$value ;; guard_run) guard_run=$value ;; why) why=$value ;; esac
+      case "$key" in scope) scope=$value ;; packages) packages=$value ;; store_run) store_run=$value ;; guard_packages) guard_packages=$value ;; guard_run) guard_run=$value ;; fresh) fresh=$value ;; why) why=$value ;; esac
     done < "$tmp/scope"
   else
     why='testscope command failed'
@@ -27,7 +28,7 @@ if [[ ${API_SCOPE_REQUEST:-} != full ]]; then
 fi
 [[ $scope == incremental ]] || scope=full
 if [[ -n ${API_SCOPE_RESULT:-} ]]; then printf '%s' "$scope" > "$API_SCOPE_RESULT"; fi
-printf 'scope=%s\npackages=%s\nstore_run=%s\nguard_packages=%s\nguard_run=%s\nwhy=%s\n' "$scope" "$packages" "$store_run" "$guard_packages" "$guard_run" "$why"
+printf 'scope=%s\npackages=%s\nstore_run=%s\nguard_packages=%s\nguard_run=%s\nfresh=%s\nwhy=%s\n' "$scope" "$packages" "$store_run" "$guard_packages" "$guard_run" "$fresh" "$why"
 status=0
 run_tests() {
   go test -json -timeout="$test_timeout" "$@" > "$tmp/part" 2>&1 || status=1
@@ -51,12 +52,16 @@ if [[ $scope == full ]]; then
   esac
 else
   read -r -a selected <<< "$packages"
+  read -r -a anew <<< "$fresh"
   rest=()
   store=
   for p in "${selected[@]}"; do
-    if [[ $p == */internal/agentrt/store ]]; then store=$p; else rest+=("$p"); fi
+    if [[ $p == */internal/agentrt/store ]]; then store=$p
+    elif [[ " $fresh " != *" $p "* ]]; then rest+=("$p"); fi
   done
   if [[ $part != store ]] && (( ${#rest[@]} )); then run_tests "${rest[@]}"; fi
+  # Their tests read a changed file outside the module, which Go's test cache does not look at.
+  if [[ $part != store ]] && (( ${#anew[@]} )); then run_tests -count=1 "${anew[@]}"; fi
   if [[ $part != store && -n $guard_packages ]]; then
     read -r -a guards <<< "$guard_packages"
     run_tests "${guards[@]}" -run "$guard_run"

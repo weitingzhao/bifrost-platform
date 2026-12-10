@@ -297,3 +297,49 @@ func TestOne(t *testing.T) { parser.ParseFile(token.NewFileSet(), "x.go", nil, 0
 		t.Fatal("a test that only lists testdata or parses one named file was taken for a walk")
 	}
 }
+
+// Origin: 2026-12-10. c0c499b21 changed only config/domain-ownership.json; its landing run selected no
+// package for it, and main's unit run was red in api/internal/server, whose tests read that file.
+func TestAChangedFileOutsideTheModuleSelectsThePackagesThatDeclareIt(t *testing.T) {
+	repo := t.TempDir()
+	root := filepath.Join(repo, "api")
+	put(t, root, "go.mod", "module example.org/api\n\ngo 1.25.0\n")
+	for _, p := range []string{"file", "tree", "all", "plain"} {
+		put(t, root, p+"/p.go", "package "+p+"\n")
+	}
+	if r := SelectChanges(root, strings.NewReader("M\tconfig/a.json")); r.Scope != "full" || !strings.Contains(r.Why, "declared inputs error") {
+		t.Fatalf("no bifrost.units.yaml: %+v", r)
+	}
+	put(t, repo, "bifrost.units.yaml", `version: 1
+modules:
+  - name: api
+    kind: go
+    root: api
+    tasks: {test: {per: package}}
+    inputs:
+      api/file: ["api/file", "config/a.json"]
+      api/tree: ["scripts", "api"]
+      api/all: ["."]
+      api/gone: ["config"]
+`)
+	for line, want := range map[string]string{
+		"M\tconfig/a.json":                    "example.org/api/all example.org/api/file",
+		"D\tscripts/ci/x.sh":                  "example.org/api/all example.org/api/tree",
+		"R100\tconfig/a.json\tscripts/a.json": "example.org/api/all example.org/api/file example.org/api/tree",
+		"M\tconfig/a.json.bak":                "example.org/api/all",
+		"M\tapi/plain/p.go":                   "example.org/api/plain",
+	} {
+		if r := SelectChanges(root, strings.NewReader(line)); r.Scope != "incremental" || r.Packages != want || (r.Fresh != want) != strings.HasPrefix(line, "M\tapi/") {
+			t.Errorf("%s: %+v, want %s", line, r, want)
+		}
+	}
+}
+
+// The same change on the real tree: positive control, without outsideReaders server is only a guard.
+func TestTheOwnershipTableSelectsTheServerPackage(t *testing.T) {
+	r := SelectChanges("../..", strings.NewReader("M\tconfig/domain-ownership.json"))
+	const server = "github.com/weitingzhao/bifrost-platform/api/internal/server"
+	if r.Scope != "incremental" || !strings.Contains(" "+r.Packages+" ", " "+server+" ") {
+		t.Fatalf("%+v", r)
+	}
+}
