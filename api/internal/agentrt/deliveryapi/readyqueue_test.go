@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -370,6 +371,66 @@ func TestReadyQueueCacheAnswersAnOldReadWhileGiteaIsSlow(t *testing.T) {
 	}
 	if _, again := c.answer(context.Background(), rt, ""); !again || len(c.reading) != 1 {
 		t.Errorf("one read at a time: %d under way", len(c.reading))
+	}
+}
+
+// 2026-12-10, PROD: each release answered 503 for the 75 s of its cold read,
+// 7% of an hour's requests. A process that starts answers the read the one
+// before it kept, with that read's as_of, and reads anew behind it.
+// Controls: Keep off, and one that does not parse, answer 503.
+func TestReadyQueueAnswersTheLastReadAfterARestart(t *testing.T) {
+	defer func(w time.Duration) { readyWait = w }(readyWait)
+	readyWait = 2 * time.Second
+	t.Setenv("PLATFORM_DATA_DIR", t.TempDir())
+	file := readyStateFile()
+	slow := make(chan struct{})
+	defer close(slow)
+	get := func(gate bool) deliveryview.GiteaGet {
+		return func(_ context.Context, path string, _ int64) ([]byte, error) {
+			if gate {
+				<-slow
+			}
+			if path == "p/branches/main" {
+				return []byte(`{"commit":{"id":"M"}}`), nil
+			}
+			return []byte(`[]`), nil
+		}
+	}
+	route := func(keep, gate bool) ReadyQueueRoute {
+		return ReadyQueueRoute{Get: get(gate), Cache: &ReadyCache{Keep: keep},
+			Repos: func(context.Context) ([]deliveryview.LandingRepo, error) {
+				return []deliveryview.LandingRepo{{Name: "p"}}, nil
+			}}
+	}
+	rt := route(true, false)
+	first, ok := rt.Cache.answer(context.Background(), rt, "")
+	if !ok {
+		t.Fatal("the first read did not end")
+	}
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if _, err := os.Stat(file); err == nil {
+			break
+		}
+	}
+	readyWait = 50 * time.Millisecond
+	rt = route(true, true)
+	out, ok := rt.Cache.answer(context.Background(), rt, "")
+	if !ok || out["as_of"] != first["as_of"] || out["repos"] == nil {
+		t.Errorf("after a restart: %v %v", ok, out)
+	}
+	if len(rt.Cache.reading) != 1 {
+		t.Errorf("no read started behind it: %d", len(rt.Cache.reading))
+	}
+	rt = route(false, true)
+	if _, ok = rt.Cache.answer(context.Background(), rt, ""); ok {
+		t.Error("Keep off: answered")
+	}
+	if err := os.WriteFile(file, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rt = route(true, true)
+	if _, ok = rt.Cache.answer(context.Background(), rt, ""); ok {
+		t.Error("a broken state file: answered")
 	}
 }
 

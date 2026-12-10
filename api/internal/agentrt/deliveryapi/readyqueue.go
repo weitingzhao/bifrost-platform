@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -16,6 +19,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
+	"github.com/weitingzhao/bifrost-platform/api/internal/statefile"
 )
 
 // ReadyQueueRoute is GET /api/v1/delivery/ready-queue?repo=…: for each
@@ -53,7 +57,16 @@ type ReadyQueueRoute struct {
 // whenever main moves; so a request no longer waits on Gitea for more than
 // reachTimeout, and the queue it answers says when it was read (as_of).
 type ReadyCache struct {
+	// Keep keeps the last read of the whole queue (no repo=) across
+	// restarts, in the platform's state store (statefile), at most one write
+	// in readySaveEvery: the first request after a restart answers it, as_of and
+	// all. 2026-12-10, PROD: a cold read took 75 s, every request until it
+	// ended got a 503, and four releases an hour made that 7% of them.
+	Keep bool
+
 	mu      sync.Mutex
+	loaded  bool
+	savedAt time.Time
 	kept    map[string]readyKept
 	reading map[string]chan struct{}
 }
@@ -96,6 +109,10 @@ const (
 	// one; an older one starts a read, and is answered when that read does
 	// not end within reachTimeout.
 	readyFresh = 30 * time.Second
+	// readySaveEvery is the least time between two writes of the state file,
+	// and readyStateWait bounds the one read of it.
+	readySaveEvery = 5 * time.Minute
+	readyStateWait = 3 * time.Second
 )
 
 // ReadyRepo is one repository of the queue.
@@ -151,6 +168,7 @@ func (c *ReadyCache) answer(ctx context.Context, rt ReadyQueueRoute, repo string
 		now = time.Now
 	}
 	c.mu.Lock()
+	c.load()
 	k, have := c.kept[repo]
 	if have && now().Sub(k.at) < readyFresh {
 		c.mu.Unlock()
@@ -173,8 +191,13 @@ func (c *ReadyCache) answer(ctx context.Context, rt ReadyQueueRoute, repo string
 			if c.kept == nil {
 				c.kept = map[string]readyKept{}
 			}
-			c.kept[repo] = readyKept{out: out, at: now()}
+			at := now()
+			c.kept[repo] = readyKept{out: out, at: at}
 			delete(c.reading, repo)
+			if c.Keep && repo == "" && at.Sub(c.savedAt) >= readySaveEvery {
+				c.savedAt = at
+				safego.Go("deliveryapi.readySave", func() { saveReady(out) })
+			}
 		})
 	}
 	if have {
@@ -193,6 +216,59 @@ func (c *ReadyCache) answer(ctx context.Context, rt ReadyQueueRoute, repo string
 	defer c.mu.Unlock()
 	k, have = c.kept[repo]
 	return k.out, have
+}
+
+// load puts the read the state file keeps into kept, once, as a read too old
+// not to be renewed; a file that is missing or not read leaves kept empty.
+// The caller holds mu.
+func (c *ReadyCache) load() {
+	if c.loaded || !c.Keep {
+		return
+	}
+	c.loaded = true
+	file := readyStateFile()
+	if _, have := c.kept[""]; have || file == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), readyStateWait)
+	defer cancel()
+	raw, err := statefile.ReadFileContext(ctx, file)
+	if err != nil {
+		return
+	}
+	var out map[string]any
+	if json.Unmarshal(raw, &out) != nil || out["as_of"] == nil {
+		return
+	}
+	if c.kept == nil {
+		c.kept = map[string]readyKept{}
+	}
+	c.kept[""] = readyKept{out: out}
+}
+
+// readyStateFile is where the read is kept; "" with no data directory, and
+// nothing is kept then.
+func readyStateFile() string {
+	if dir := strings.TrimSpace(os.Getenv("PLATFORM_DATA_DIR")); dir != "" {
+		return filepath.Join(dir, "delivery", "ready-queue.json")
+	}
+	return ""
+}
+
+// saveReady writes a read of the queue to the state file; a write that fails
+// costs the next restart a cold read.
+func saveReady(out map[string]any) {
+	file := readyStateFile()
+	if file == "" {
+		return
+	}
+	raw, err := json.Marshal(out)
+	if err == nil {
+		err = statefile.WriteFile(file, raw, 0o600)
+	}
+	if err != nil {
+		slog.Warn("the ready queue was not kept for a restart", "err", err)
+	}
 }
 
 // read is one read of the queue: the repositories that land (repo, when

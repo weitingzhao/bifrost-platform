@@ -134,6 +134,8 @@ modules:
       api/internal/agentrt/actionrecord: ["api/internal/agentrt/actionrecord", "api/internal/bus/registry/ledger"]
       # 2026-11-17: TestPolicyAlertIsRegisteredUnderCoordination reads the event register.
       api/internal/agentrt/coord: ["api/internal/agentrt/coord", "api/internal/bus/registry/ledger"]
+      # 2026-12-10: the ready queue test keeps its state file in a temporary directory.
+      api/internal/agentrt/deliveryapi: ["api/internal/agentrt/deliveryapi"]
       api/internal/agentrt/deliveryview: ["api/internal/agentrt/deliveryview"]
       # 2026-11-18: the branch-head tests run the git on the machine in a temporary directory.
       api/internal/agentrt/gitread: ["api/internal/agentrt/gitread"]

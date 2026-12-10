@@ -95,7 +95,7 @@ func (s *Server) mountDelivery(r chi.Router) {
 			}, func() string { return s.delivery.PipelinesNamespace() }, time.Now),
 			Get:   queueGet,
 			Runs:  ledgerRuns,
-			Cache: &deliveryassembly.APIReadyCache{},
+			Cache: &deliveryassembly.APIReadyCache{Keep: true},
 			Live: func(ctx context.Context, pipeline string) ([]deliveryassembly.ViewLiveRun, error) {
 				w := s.headWorldOf()
 				if w == nil {
