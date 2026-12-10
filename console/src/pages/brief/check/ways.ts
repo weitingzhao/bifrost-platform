@@ -276,6 +276,8 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'approvals-wall-cards': way(['/api/v1/readings/wall-blocks'],
     ['cards', first('cards?'), ([w]) => sum(w.walls, (x: Body) => sum(Object.values<number>(x.by_seat), n => n))],
     ['walls', /from (\d+) walls?/, ([w]) => w.walls.length]),
+  'repositories-list': share(['/api/v1/catalog/repositories'], 'repositories in place', ([r]) => { const n = (s: string) => count(r.rows, (x: Body) => x.state === s); return [n('in_use'), n('in_use') + n('not_registered')] },
+    ['public', /(\d+) public/, ([r]) => count(r.rows, (x: Body) => ['in_use', 'not_registered'].includes(x.state) && x.public === true)]),
   'agent-runners': share(['/api/v1/agent/bridge'], 'runners up', ([b]) => [count(b.runners, (r: Body) => r.status === 'ok'), b.runners.length]),
   'memory-store': share([`${A}memories/readings`], 'entries with a home', ([m]) => { const all = sum(Object.values<number>(m.by_domain), n => n); return [all - m.no_home.length, all] },
     ['domains', /in (\d+) domains/, ([m]) => Object.keys(m.by_domain).length]),

@@ -1,0 +1,10 @@
+/* Repositories: a group a row, with the names in it. Its colours are the widget's (widget.css). */
+.rl { margin: 0; }
+.rl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 2px 14px; padding: 10px 0; border-top: 1px solid var(--th-line); }
+.rl dt { font-weight: 560; }
+.rl dd { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--th-sub); overflow-wrap: anywhere; min-width: 0; }
+.rl dd span { min-width: 0; }
+.rl i { margin-left: 6px; font-style: normal; color: var(--th-dim); }
+.rl .rl-n { color: var(--th-dim); }
+.rl [data-off] dt, .rl [data-off] dd { color: var(--th-warn); }
+@container wd (max-width: 520px) { .rl > div { grid-template-columns: minmax(0, 1fr) auto; } .rl dd:not(.rl-n) { grid-column: 1 / -1; grid-row: 2; } }

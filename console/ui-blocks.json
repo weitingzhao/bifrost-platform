@@ -381,6 +381,7 @@
         "market-data-freshness",
         "network-status",
         "ib-gateway",
+        "repositories-list",
         "line-background",
         "lines-now",
         "map-scan",
@@ -6268,6 +6269,44 @@
       }
     },
     {
+      "id": "repositories-list",
+      "class": "health",
+      "product": "brief",
+      "kind": "block",
+      "families": [
+        "S",
+        "XL"
+      ],
+      "name": "Repositories",
+      "answers": "Which repositories we manage, what each is for, and whether each is in place",
+      "ask": [
+        "有多少 repo",
+        "管着哪些仓库",
+        "which repositories do we manage"
+      ],
+      "ask_source": "said",
+      "url": "#brief?b=repositories-list",
+      "owner": "foundation",
+      "line": "0-foundation-decouple",
+      "reads": [
+        "/api/v1/catalog/repositories"
+      ],
+      "own_card": true,
+      "summary": {
+        "main": "repositories in place (in the list and in Gitea) of all in use",
+        "say": "how many, how many public and private, how many retired and being made; the ones not in the list by name",
+        "state": "watch while one in Gitea is not in the list; clear otherwise; unmeasured when the Map has not measured them",
+        "exceptions": "those in Gitea and not in the list, at most 3",
+        "reads": [
+          "/api/v1/catalog/repositories"
+        ],
+        "chart": "none",
+        "size": "s",
+        "goal": "Every repository is in the list and in Gitea",
+        "goal_by": "sdk-audit m_01M9GKNVDANCCH8SQGZTV46D9J"
+      }
+    },
+    {
       "id": "line-background",
       "class": "now",
       "product": "brief",
@@ -6576,7 +6615,8 @@
         "data-husbandry",
         "market-data-freshness",
         "network-status",
-        "ib-gateway"
+        "ib-gateway",
+        "repositories-list"
       ]
     },
     {
