@@ -86,7 +86,21 @@
     {"route": "/metrics", "line": "sdk-widget-shell", "why": "a probe and a scrape, for machines"},
     {"route": "/api/v1/agentrt/brief/sizes", "line": "sdk-widget-shell", "why": "what a reader arranged on the page, the page itself draws it"},
     {"route": "/api/v1/agentrt/brief/pages", "line": "sdk-widget-shell", "why": "what a reader arranged on the page, the page itself draws it"},
-    {"route": "/api/v1/agentrt/brief/checks", "line": "sdk-widget-shell", "why": "every widget's own trust draws it"}
+    {"route": "/api/v1/agentrt/brief/checks", "line": "sdk-widget-shell", "why": "every widget's own trust draws it"},
+    {"route": "/api/v1/agentrt/plan", "line": "5-approvals", "why": "the plan tree, being retired: plans and progress are the ledger's, on its blocks (5-approvals/I5) (m_01M9FEE3X4)"},
+    {"route": "/api/v1/agentrt/plan-pace", "line": "5-approvals", "why": "the plan tree, being retired: plans and progress are the ledger's, on its blocks (5-approvals/I5) (m_01M9FEE3X4)"},
+    {"route": "/api/v1/agentrt/plan-view", "line": "5-approvals", "why": "the plan tree, being retired: plans and progress are the ledger's, on its blocks (5-approvals/I5) (m_01M9FEE3X4)"},
+    {"route": "/api/v1/agentrt/plan/{id}", "line": "5-approvals", "why": "the plan tree, being retired: plans and progress are the ledger's, on its blocks (5-approvals/I5) (m_01M9FEE3X4)"},
+    {"route": "/api/v1/agentrt/progress", "line": "5-approvals", "why": "the plan tree, being retired: plans and progress are the ledger's, on its blocks (5-approvals/I5) (m_01M9FEE3X4)"},
+    {"route": "/api/v1/actuation/manifests/plans/{id}", "line": "5-approvals", "why": "fetched by id: the manifest one approval card shows (m_01M9FEE3X4)"},
+    {"route": "/api/v1/alerts/relay", "line": "5-approvals", "why": "for programs: the bus's alert watch reads it and writes when the phone relay stops (m_01M9FEE3X4)"},
+    {"route": "/api/v1/notify/webpush", "line": "5-approvals", "why": "for programs: what the Console needs to sign this browser up for notifications (m_01M9FEE3X4)"},
+    {"route": "/api/v1/readings/record-rows", "line": "5-approvals", "why": "for programs: the check of a table move, gone when its ConfigMap copies are (TD-602) (m_01M9FEE3X4)"},
+    {"route": "/api/v1/agent/governance/trust-matrix", "line": "5-approvals", "why": "nobody asked it yet: each agent skill's trust level, read with get_trust_matrix (m_01M9FEE3X4)"},
+    {"route": "/api/v1/agentrt/ledger/entry", "line": "5-approvals", "why": "fetched by id: one ledger entry (m_01M9FEE3X4)"},
+    {"route": "/api/v1/agentrt/ledger/snapshot", "line": "5-approvals", "why": "for programs: the ledger saved whole to compare a change's counts (ledgerdiff) (m_01M9FEE3X4)"},
+    {"route": "/api/v1/approvals/{id}", "line": "5-approvals", "why": "fetched by id: one approval request (m_01M9FEE3X4)"},
+    {"route": "/api/v1/questions/{id}", "line": "5-approvals", "why": "fetched by id: one question (m_01M9FEE3X4)"}
   ],
   "layers": {
     "ledger": {
