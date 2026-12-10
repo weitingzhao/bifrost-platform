@@ -5,6 +5,8 @@ import { repoUsersPath, GET_REPO_USERS_DESCRIPTION } from './catalogTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath } from './busTools.js'
 import { GET_BRIEF_DESCRIPTION, PUT_BRIEF_NOTE_DESCRIPTION, NOTE_LINE, briefText, putBriefNote } from './briefTool.js'
 import { PROPOSE_SUMMARY_DESCRIPTION, proposeSummary } from './summaryProposal.js'
+import { CHECK_REPOSITORY_DESCRIPTION, REQUEST_REPOSITORY_DESCRIPTION, repository } from './repositoryTools.js'
+import { bifrostSessionId } from './sessionId.js'
 import type { Reg } from './toolRegistry.js'
 
 /** Readings and the bus: repository users, records, approval and evaluation readings, the brief, events. Registered by index.ts on the full server. */
@@ -15,6 +17,29 @@ export function registerReadingsTools(reg: Reg): void {
     { repo: z.string().min(1).max(100).optional().describe('A repository name as Gitea has it; leave out for every repository') },
     async ({ repo }) => jsonResult(await platformGet(repoUsersPath(repo))),
     { level: 'read', method: 'GET', route: '/api/v1/catalog/repo-users', role: 'viewer', phase: 'Agent' },
+  )
+
+  const repoFields = {
+    tier: z.enum(['experiment', 'payload', 'shared']).optional().describe('add: default experiment (temporary); payload is a business application or plugin, shared is what several repositories depend on'),
+    domain: z.string().max(40).optional().describe('Whose it is, a domain id, e.g. ui'),
+    purpose: z.string().max(400).optional().describe('What it is for, one line of 10 to 200 characters; people read it as written'),
+  }
+  const repoName = z.string().min(1).max(100).describe('bifrost- and lower case letters, digits, dashes, e.g. bifrost-price-charts')
+
+  reg(
+    'check_repository',
+    CHECK_REPOSITORY_DESCRIPTION,
+    { name: repoName, op: z.enum(['add', 'change', 'retire']).optional().describe('Leave out to ask only where it is'), ...repoFields },
+    async (ask) => jsonResult(await repository(ask, false, { get: platformGet, who: bifrostSessionId() })),
+    { level: 'read', role: 'viewer', phase: 'Agent', no_route: "runs infra's repo_factory.py from its main on this machine" },
+  )
+
+  reg(
+    'request_repository',
+    REQUEST_REPOSITORY_DESCRIPTION,
+    { op: z.enum(['add', 'change', 'retire']), name: repoName, ...repoFields, reason: z.string().max(300).optional().describe('Who asked for it and why, one line; it goes into a commit others read') },
+    async (ask) => jsonResult(await repository(ask, true, { get: platformGet, who: bifrostSessionId() })),
+    { level: 'routine', role: 'operator', phase: 'Agent', no_route: "pushes a request to infra's ready/ by its repo_factory.py, with this machine's Git access" },
   )
 
   reg(

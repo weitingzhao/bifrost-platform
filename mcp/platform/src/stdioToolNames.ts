@@ -66,6 +66,8 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'get_workforce',
   'get_agent_threads',
   'get_repo_users',
+  'check_repository',
+  'request_repository',
   'wait_for_event',
   'report_regression',
   'record_privilege_use',

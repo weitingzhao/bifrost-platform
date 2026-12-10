@@ -133,6 +133,8 @@
           {"kind": "mcp_tool", "name": "get_workforce", "routes": ["/api/v1/catalog/workforce"]},
           {"kind": "mcp_tool", "name": "get_overlap", "routes": ["/api/v1/catalog/overlap"]},
           {"kind": "mcp_tool", "name": "get_repo_users", "routes": ["/api/v1/catalog/repo-users"]},
+          {"kind": "mcp_tool", "name": "check_repository"},
+          {"kind": "mcp_tool", "name": "request_repository"},
           {"kind": "mcp_tool", "name": "get_telemetry_alerts", "routes": ["/api/v1/telemetry/alerts"]},
           {"kind": "mcp_tool", "name": "list_environments", "routes": ["/api/v1/environments"]},
           {"kind": "mcp_tool", "name": "query_prometheus", "routes": ["/api/v1/telemetry/promql"]},

@@ -10,6 +10,7 @@
     "apply_manifest",
     "ask_owner",
     "check_release_policy",
+    "check_repository",
     "classify_action",
     "cordon_node",
     "create_job_from_cronjob",
@@ -110,6 +111,7 @@
     "report_regression",
     "report_status",
     "request_action",
+    "request_repository",
     "request_stop",
     "request_unit_evidence",
     "request_work",
@@ -220,6 +222,15 @@
    "route": "/api/v1/delivery/pipelines/{name}/policy-check",
    "role": "viewer",
    "phase": "Agent"
+  },
+  {
+   "name": "check_repository",
+   "level": "read",
+   "method": null,
+   "route": null,
+   "role": "viewer",
+   "phase": "Agent",
+   "no_route": "runs infra's repo_factory.py from its main on this machine"
   },
   {
    "name": "classify_action",
@@ -1072,6 +1083,15 @@
    "phase": "Agent"
   },
   {
+   "name": "request_repository",
+   "level": "routine",
+   "method": null,
+   "route": null,
+   "role": "operator",
+   "phase": "Agent",
+   "no_route": "pushes a request to infra's ready/ by its repo_factory.py, with this machine's Git access"
+  },
+  {
    "name": "request_stop",
    "level": "confirm",
    "method": "POST",
@@ -1307,11 +1327,13 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 141,
+  "judged_tools": 143,
   "unjudged": {
    "noun_route": [
+    "check_repository",
     "get_brief",
     "platform_mcp_health",
+    "request_repository",
     "save_engine_reads"
    ]
   },
