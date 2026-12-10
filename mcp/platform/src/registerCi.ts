@@ -72,23 +72,6 @@ export function registerCiTools(reg: Reg): void {
   )
 
   reg(
-    'get_telemetry_overview',
-    'Prometheus telemetry overview snapshot (preset metrics). group=compute returns the compute domain readings (the same as the Console Infrastructure page)',
-    {
-      namespace: z.string().optional().describe('Optional K8s namespace filter'),
-      group: z.string().optional().describe('Optional reading group, e.g. compute'),
-    },
-    async ({ namespace, group }) => {
-      const q = new URLSearchParams()
-      if (namespace != null && namespace !== '') q.set('ns', namespace)
-      if (group != null && group !== '') q.set('group', group)
-      const qs = q.toString() ? `?${q.toString()}` : ''
-      return jsonResult(await platformGet(`/api/v1/telemetry/overview${qs}`))
-    },
-    { level: 'read', method: 'GET', route: '/api/v1/telemetry/overview', role: 'viewer', phase: 'P4' },
-  )
-
-  reg(
     'get_telemetry_alerts',
     'Prometheus firing and pending alerts',
     {},

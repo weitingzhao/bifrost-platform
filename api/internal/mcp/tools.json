@@ -71,7 +71,6 @@
     "get_stg_smoke",
     "get_team_idle",
     "get_telemetry_alerts",
-    "get_telemetry_overview",
     "get_ui_blocks",
     "get_unit_plan",
     "get_unit_runs",
@@ -728,14 +727,6 @@
    "phase": "P4"
   },
   {
-   "name": "get_telemetry_overview",
-   "level": "read",
-   "method": "GET",
-   "route": "/api/v1/telemetry/overview",
-   "role": "viewer",
-   "phase": "P4"
-  },
-  {
    "name": "get_ui_blocks",
    "level": "read",
    "method": "GET",
@@ -1316,7 +1307,7 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 142,
+  "judged_tools": 141,
   "unjudged": {
    "noun_route": [
     "get_brief",

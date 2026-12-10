@@ -84,7 +84,6 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'get_ci_scorecard',
   'request_unit_evidence',
   'run_agentrt_migration',
-  'get_telemetry_overview',
   'get_telemetry_alerts',
   'plan_manifest',
   'apply_manifest',
