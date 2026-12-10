@@ -42,7 +42,8 @@ describe('the scan (Now)', () => {
 
 describe('kept up (Health)', () => {
   it('no day kept yet is not measured, and not met', () => {
-    const c = card('map-kept-up', src(status({ progress: [{ date: '2026-12-09' }] })))
+    // The day the reading shipped counts commits from before it (read 32 min on PROD, 2026-12-10 UTC): not a day of it.
+    const c = card('map-kept-up', src(status({ progress: [{ date: '2026-12-09' }, { date: '2026-12-10', kept_up: { seconds: 1937, seen: 24 } }] })))
     expect(drawn([c]).health.whole[0]).toMatchObject({ value: '–', unit: 'not measured', met: null, say: 'not measured: the map keeps no day of it yet.' })
   })
   it('days over twenty minutes are short; a day with no commit is no day', () => {

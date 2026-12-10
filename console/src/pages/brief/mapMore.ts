@@ -55,12 +55,14 @@ export function scanBlock(base: MoreBase, src: BriefSources, now: number): Block
 
 /** A commit is on the map within this many seconds: two scan rounds of ten minutes. */
 const KEPT_UP = 1200
+/** The map's first whole day of it (UTC, as it cuts days): the day it shipped also counts commits from before. */
+const KEPT_UP_FROM = '2026-12-11'
 /** How soon a new commit on main is on the map: the day's longest wait, each day. A day with no commit has none. */
 export function keptUpBlock(base: MoreBase, src: BriefSources): Block {
   const b0: Block = { ...base.head, columns: ['Day', 'Longest wait', 'Commits'], rows: [], source: 'each day\'s longest wait from landing on main to the map (GET /api/v1/catalog/status, progress kept_up)', lead: 'How long the slowest commit of each day waited, from landing on main until the map had read it.' }
   const s = src.mapStatus
   if (!s?.ok) return base.unread({ ...b0, empty: reasonOf(src) }, 'days kept up', reasonOf(src))
-  const days = ((s.data as Status).progress ?? []).flatMap(d => (d.kept_up?.seen ? [{ date: d.date, ...d.kept_up }] : []))
+  const days = ((s.data as Status).progress ?? []).flatMap(d => (d.kept_up?.seen && d.date >= KEPT_UP_FROM ? [{ date: d.date, ...d.kept_up }] : []))
   if (!days.length) { const why = 'the map keeps no day of it yet'; return base.unread({ ...b0, empty: `not measured: ${why}` }, 'days kept up', why) }
   const min = (n: number) => Math.round(n / 60), bad = days.filter(d => d.seconds > KEPT_UP), last = days.at(-1)!
   const day = (d: string) => CT_DAY.format(new Date(`${d}T18:00:00Z`)), gauge = { good: days.length - bad.length, of: days.length, what: 'days kept up', was: null }
