@@ -14,7 +14,7 @@
 /* The four sizes of the one drawing: S its number, M its sentence too, L and XL all of it with the room it has. */
 .wd[data-size=S] :is(.wd-say, .wd-draw, .wd-open, .wd-detail) { display: none; } .wd[data-size=S] > header { flex-wrap: wrap; row-gap: 2px; } .wd[data-size=S] .wd-num { width: 100%; margin-left: 0 !important; } .wd[data-size=S] .wd-num small { overflow: hidden; text-overflow: ellipsis; }
 /* A tile: its name, its number, its sentence. */
-.wd[data-size=tile] .wd-say { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; } .wd[data-size=tile] .wd-num small { display: none; }
+.wd[data-size=tile] h3 { white-space: normal; line-height: 1.25; } .wd[data-size=tile] .wd-say { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; } .wd[data-size=tile] .wd-num small { display: none; }
 .wd[data-size=M] > header { flex-wrap: wrap; } .wd[data-size=M] .wd-vital { grid-template-columns: 96px minmax(0, 1fr) auto; gap: 10px; } .wd[data-size=M] .wd-vital small { display: none; } .wd[data-size=M] .wd-vital strong { font-size: 17px; } .wd[data-size=M][data-shape=sheet] .wd-draw { overflow-x: auto; }
 /* Now */
 .wd-stops { display: grid; margin-bottom: 6px; font-size: 13px; color: var(--wd-dim); } .wd-run { position: relative; height: 46px; border-top: 1px solid var(--wd-ln); } .wd-run:last-of-type { border-bottom: 1px solid var(--wd-ln); } .wd-run::before { content: ''; position: absolute; inset: 22px 0 auto; border-top: 2px dotted color-mix(in srgb, var(--foreground) 18%, transparent); }

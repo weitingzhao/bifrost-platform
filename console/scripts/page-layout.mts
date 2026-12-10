@@ -39,7 +39,7 @@ function wrong(): string[] {
     for (let p: Element | null = e; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (s.overflowX !== 'visible') box = meet(box, boxOf(p)); if (s.position === 'fixed') break }
     return box
   }
-  const shown = (e: Element) => { const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0 && !e.closest('.sr-only, details:not([open]) > :not(summary)') }
+  const shown = (e: Element) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('.sr-only, details:not([open]) > :not(summary)')
   const drawn = (e: Element) => e.matches('svg, input, .lf-dot, .kind-dot, .tr') || (!e.closest('svg, .tr') && words(e).length > 0)
   const name = (e: Element) => `${e.tagName.toLowerCase()}${e.classList.length ? `.${[...e.classList].join('.')}` : ''} "${(e.textContent ?? '').trim().slice(0, 20)}"`
   const out: string[] = []
