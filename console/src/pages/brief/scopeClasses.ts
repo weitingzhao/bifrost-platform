@@ -56,7 +56,7 @@ const agentOf = (dom: string | null, d: ScopeData) => {
 }
 
 /** How far a widget is from its goal: a missed goal by its share, then a met one, then what was not read. */
-const shareAt = (w: Widget) => (w.met == null ? 3 : w.met ? 2 : w.draw.as === 'share' ? w.draw.good / w.draw.of : Number.parseFloat(w.value) / 100 || 0.5)
+const shareAt = (w: Widget) => (w.met == null ? 3 : w.met ? 2 : w.draw.as === 'share' ? w.draw.good / w.draw.of : w.value.endsWith('%') ? Math.min(1, Number.parseFloat(w.value) / 100) : 0.5)
 export const furthest = (ws: readonly Widget[]) => [...ws].sort((a, b) => shareAt(a) - shareAt(b))
 
 const graded = (n: number, of: number): Tone => (of && n >= of ? 'ok' : of && n / of >= 0.8 ? 'warn' : 'bad')
@@ -93,7 +93,7 @@ const health: ClassRule = {
       if (none.length) return `${none.length > 4 ? `${plural(none.length, 'domain')} have` : `${none.length > 1 ? `${none.slice(0, -1).join(', ')} and ` : ''}${none.at(-1)} ${none.length > 1 ? 'have' : 'has'}`} nothing at its goal.`
     }
     const w = furthest(ws)[0]
-    return w?.met === false ? `${dom ? w.name : nameOf(w.domain) || w.name} is the furthest off${w.say.includes(':') ? `, at ${w.value}.` : `: ${w.say}`}` : 'Everything measured is at its goal.'
+    return w?.met === false ? `${dom ? w.name : nameOf(w.domain) || w.name} is the furthest off${w.say.includes(':') ? `, at ${w.value}.` : `: ${w.say}`}` : ws.some(x => x.met) ? (ws.some(x => x.met === null) ? 'Everything measured is at its goal.' : 'Everything is at its goal.') : 'Nothing here is measured yet.'
   },
   slots: (ws, dom, d) => {
     const agent = agentOf(dom, d)
@@ -139,7 +139,7 @@ const debt: ClassRule = {
   reads: ({ n }) => ({ what: n === 1 ? 'debt open' : 'debts open', wrong: false }),
   says: (ws, dom) => {
     const xs = debtsOf(ws), old = xs.filter(x => (x.days ?? 0) > 30).length, oldest = Math.max(0, ...xs.map(x => x.days ?? 0))
-    if (dom || !xs.length) return xs.length ? (old ? `${old === xs.length ? 'All' : `${old} of them`} ${old === 1 ? 'has' : 'have'} waited more than a month; the oldest ${oldest} days.` : `None has waited more than a month; the oldest ${oldest} days.`) : ws[0]!.say
+    if (dom || !xs.length) return xs.length ? (old ? `${old === xs.length ? 'All' : `${old} of them`} ${old === 1 ? 'has' : 'have'} waited more than a month; the oldest ${oldest} days.` : `None has waited more than a month; the oldest ${oldest} days.`) : `${ws[0]!.value} ${ws[0]!.unit}; ${ws[0]!.say}`
     const top = mostOf(xs)
     return `${old} have waited more than a month${top ? `, and ${nameOf(top.domain)} owes ${top.own.length} of all` : ''}.`
   },
@@ -203,7 +203,7 @@ export const countOf = (w: Widget): Count | null => (w.count !== undefined ? w.c
 export type Sort = 'domain' | 'urgent' | 'goal'
 export const SORTS: readonly { id: Sort; name: string }[] = [{ id: 'domain', name: 'The domain’s order' }, { id: 'urgent', name: 'Most urgent first' }, { id: 'goal', name: 'Furthest from goal first' }]
 const tier = (w: Widget) => (w.stops?.length ? 0 : w.late ? 1 : w.tone === 'bad' ? 2 : w.tone === 'warn' ? 3 : w.met === null ? 5 : 4)
-const near = (w: Widget) => { const c = countOf(w); return w.draw.as === 'share' ? w.draw.good / w.draw.of : w.met != null ? shareAt(w) : c?.of ? c.n / c.of : 4 }
+const near = (w: Widget) => { const c = countOf(w); return w.met === null ? 5 : w.draw.as === 'share' ? w.draw.good / w.draw.of : w.met != null ? shareAt(w) : c?.of ? c.n / c.of : 4 }
 /** Where a widget goes under a sort, the lowest first; alike ones keep the domains' order. */
 export const sortBy = (sort: Sort): ((w: Widget) => number) => (sort === 'urgent' ? tier : sort === 'goal' ? near : () => 0)
 /** The one number of a class over any widgets of it: their counts added up; null: none of them is counted. */

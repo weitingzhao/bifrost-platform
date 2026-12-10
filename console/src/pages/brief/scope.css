@@ -43,7 +43,8 @@
   .lf-body { display: flex; flex-direction: column; } .lf-rail { order: -1; }
   .lf-cell[data-family=S], .lf-cell[data-family=M] { grid-column: span 6; } .lf-cell:is([data-family=L], [data-family=XL]) { grid-column: span 12; }
 }
-@media (max-width: 600px) { .lf .lf-tab { height: 72px; padding: 8px 2px; grid-template-columns: 1fr; justify-items: center; row-gap: 1px; border-radius: 12px 12px 0 0; } .lf-tab .kind-icon { width: 18px; height: 18px; } .lf-tab .kind-dot { margin: 4px; } .lf-tab b { font-size: 13px; } .lf-tab i { grid-column: 1; font-size: 13px; font-weight: 500; } .lf-dot { position: absolute; right: 10px; top: 8px; margin: 0; } .lf-verdict { height: 156px; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: center; } .lf-big { font-size: 46px; } .lf-big sup { font-size: 24px; vertical-align: 14px; } .lf-say em { font-size: 13px; } .lf-say p { font-size: 16px; line-height: 1.25; } }
+@media (max-width: 600px) { .lf .lf-tab { height: 72px; padding: 8px 2px; grid-template-columns: 1fr; justify-items: center; row-gap: 1px; border-radius: 12px 12px 0 0; } .lf-tab .kind-icon { width: 18px; height: 18px; } .lf-tab .kind-dot { margin: 4px; } .lf-tab b { font-size: 13px; } .lf-tab i { grid-column: 1; font-size: 13px; font-weight: 500; } .lf-dot { position: absolute; right: 10px; top: 8px; margin: 0; } .lf-verdict { height: 156px; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: center; } .lf-big { font-size: 46px; } .lf-big sup { font-size: 24px; vertical-align: 14px; } .lf-say em { font-size: 13px; } .lf-say p { font-size: 15px; line-height: 1.25; -webkit-line-clamp: 3; text-wrap: pretty; } }
+@media (hover: none) { .lf-widgets:not([data-editing]) .lf-cell > .card-size { display: none; } }
 @media (prefers-reduced-motion: reduce) { .lf * { animation: none !important; } }
 .lf-refused { margin: 18px 0 0; font-size: 14px; color: var(--lf-warn); }
 @media (max-width: 600px) {

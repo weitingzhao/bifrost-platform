@@ -11,7 +11,7 @@ export default widget({
     const cards = LAYERS.map(id => d.cards.get(id))
     const dark = LAYERS.map(id => d.dark.get(id)).find(x => x != null)
     if (cards.some(c => c == null || c.reading)) return dark
-    const rows = cards.map((c): Bar => ({ name: c!.name, href: c!.href ?? '', good: c!.gauge?.good ?? null, of: c!.gauge?.of ?? 0, was: c!.gauge?.was?.of ? c!.gauge.was.good / c!.gauge.was.of : null, note: c!.main.aside ?? '' }))
+    const rows = cards.map((c): Bar => ({ name: c!.name, good: c!.gauge?.good ?? null, of: c!.gauge?.of ?? 0, was: c!.gauge?.was?.of ? c!.gauge.was.good / c!.gauge.was.of : null, note: c!.main.aside ?? '' }))
     const seen = rows.filter((r): r is Bar & { good: number } => r.good != null && r.of > 0)
     const good = seen.reduce((n, r) => n + r.good, 0), of = seen.reduce((n, r) => n + r.of, 0)
     const low = [...seen].sort((a, b) => a.good / a.of - b.good / b.of)[0]

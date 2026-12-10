@@ -127,7 +127,7 @@ export function PageTools({ on }: { on: ToolsOn }) {
               b.kind && b.kind !== can[i - 1]?.kind ? <li key={b.kind} role="presentation" className="sum-kind"><KindIcon kind={b.kind} />{CLASS_BY_ID[b.kind].name}</li> : null,
               <li key={b.id} role="option" aria-selected={i === sel} {...(i === sel ? { 'data-sel': '' } : {})}><button type="button" tabIndex={-1} onClick={() => add(b.id)} title={b.answers}><b>{b.name}</b>{b.domain ? <em>{b.domain}</em> : null}{b.does ? <i>{b.does}</i> : null}<span>{b.answers}</span></button></li>,
             ])}
-            {!can.length ? <li className="sum-none">{find.trim() ? 'No widget answers that.' : 'Type a name or a question.'}</li> : null}
+            {!can.length ? <li className="sum-none">{find.trim() ? 'No widget answers that.' : 'Everything is on the page already.'}</li> : null}
           </ul>
         ) : null}
       </div>

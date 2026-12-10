@@ -114,7 +114,9 @@ export function useScopeArrange(scope: Scope, all: Widgets, user: UserPages, hex
   const find = (words: string) => {
     // By the name it is drawn under, where that is not the registry's.
     const called = FINDABLE.filter(b => scope.dom != null || !isSpare.get(b.id)?.plan).map(b => ({ ...b, name: all[b.class!].whole.find(w => w.id === b.id)?.name ?? b.name, ask: [...b.ask, b.name] }))
-    const hits = findIn(words ? called : called.filter(b => stands(b) === 'off'), words, CLASS_IDS, domainName)
+    // Nothing typed: what could be put on, this domain's own first.
+    const near = (b: RegisteredBlock) => (stands(b) === 'off' ? 0 : homeOf(b) === scope.dom ? 1 : 2)
+    const hits = findIn(words ? called : called.filter(b => stands(b) !== 'on').sort((a, b) => near(a) - near(b)), words, CLASS_IDS, domainName)
     const top = Math.max(...hits.map(b => matchOf(b, words, domainName(b))))
     return hits.map(b => ({ id: b.id, name: b.name, answers: b.answers, kind: b.class, domain: domainName(b) || 'Several domains', does: { on: 'Go to', off: 'Put back', away: 'Add' }[stands(b)], best: matchOf(b, words, domainName(b)) === top }))
   }
@@ -123,7 +125,7 @@ export function useScopeArrange(scope: Scope, all: Widgets, user: UserPages, hex
     if (!b) return
     const to = pageOfBlock(b), k = pageKey(to), d = user.pages[k]
     if (stands(b) !== 'on') {
-      step(`${b.name} added under ${CLASS_BY_ID[to.kind].name}`, { key: k, def: d, sizes: {} })
+      step(`${all[b.class!].whole.find(w => w.id === id)?.name ?? b.tab ?? b.name} added under ${CLASS_BY_ID[to.kind].name}`, { key: k, def: d, sizes: {} })
       user.save(k, putOn(laidOut(unsorted(d), pick(all, to).map(w => w.id), () => null), d, id))
     }
     setSpot(x => ({ key: k, id, n: (x?.n ?? 0) + 1 }))

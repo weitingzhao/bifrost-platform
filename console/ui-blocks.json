@@ -2751,6 +2751,8 @@
       "own_card": true,
       "answers": "Every line's goal, progress, what waits on the Owner and what is overdue",
       "ask": [
+        "做到哪了",
+        "活儿做了多少",
         "整个项目进展",
         "各线做了多少",
         "目前项目有没有进展啊？"
@@ -4415,6 +4417,8 @@
       "own_card": true,
       "answers": "What the audit concluded in the last days, each subject's newest conclusion: met, partly, not met; across lines from the reading (whole days), one line from its page",
       "ask": [
+        "成没成",
+        "做的事成了吗",
         "审计判了什么",
         "达到几件",
         "审计结论"

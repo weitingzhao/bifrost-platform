@@ -14,6 +14,9 @@ export function piecesOf(words: string): string[] {
   return [...new Set([...(t.match(/[a-z0-9]{2,}/g) ?? []), ...pairs])]
 }
 
+/** Whether the text says it: a short word of letters (ci, go, pr) as a word of its own, anything else anywhere. */
+const says = (text: string, p: string) => (/^[a-z0-9]{1,3}$/.test(p) ? new RegExp(`(^|[^a-z0-9])${p}([^a-z0-9]|$)`).test(text) : text.includes(p))
+
 /** How well a block answers what was typed, 0 when it does not: its name, then a question it is asked by, then anything
  *  it says of itself, then most of the words. domain: its domain's name. */
 export function matchOf(b: Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answers' | 'class'>, words: string, domain = ''): number {
@@ -21,12 +24,12 @@ export function matchOf(b: Pick<RegisteredBlock, 'id' | 'name' | 'ask' | 'answer
   if (!t) return 1
   const name = b.name.toLowerCase(), asks = b.ask.map(a => a.toLowerCase())
   if (name.startsWith(t)) return 6
-  if (name.includes(t) || b.id.includes(t)) return 5
-  if (asks.some(a => a.includes(t) || (a.length > 3 && t.includes(a)))) return 4
+  if (says(name, t) || says(b.id, t)) return 5
+  if (asks.some(a => says(a, t) || (a.length > 3 && t.includes(a)))) return 4
   const c = b.class ? CLASS_BY_ID[b.class] : undefined
   const hay = [name, b.id, ...asks, b.answers, c?.name ?? '', domain].join(' ').toLowerCase()
-  if (hay.includes(t)) return 3
-  const pieces = piecesOf(t), hit = pieces.filter(p => hay.includes(p)).length
+  if (says(hay, t)) return 3
+  const pieces = piecesOf(t), hit = pieces.filter(p => says(hay, p)).length
   return pieces.length && hit / pieces.length >= 0.5 ? 1 + hit / pieces.length : 0
 }
 
