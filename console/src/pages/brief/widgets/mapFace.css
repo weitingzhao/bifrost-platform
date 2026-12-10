@@ -1,17 +1,17 @@
 /* The map's widgets: a row for each thing short of its goal, the rest by name. Its colours are the widget's (widget.css). */
 .mf ul { padding: 0; list-style: none; }
-.mf li { display: grid; grid-template-columns: minmax(96px, 168px) minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; min-height: 38px; padding: 6px 0; border-top: 1px solid var(--wd-ln); }
+.mf li { display: grid; grid-template-columns: minmax(96px, 168px) minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; min-height: 38px; padding: 6px 0; border-top: 1px solid var(--th-line); }
 .mf li b { overflow: hidden; text-overflow: ellipsis; font-weight: 560; }
-.mf li u { text-decoration: none; text-align: right; color: var(--wd-sub); white-space: nowrap; }
-.mf li[data-bad] u { color: var(--wd-warn); }
-.mf li small { grid-column: 1 / -1; font-size: 13px; color: var(--wd-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mf li u { text-decoration: none; text-align: right; color: var(--th-sub); white-space: nowrap; }
+.mf li[data-bad] u { color: var(--th-warn); }
+.mf li small { grid-column: 1 / -1; font-size: 13px; color: var(--th-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mf .mf-mid { min-width: 0; }
 .mf-marks, .mf-bricks { display: flex; flex-wrap: wrap; gap: 3px; }
-.mf-marks i { width: 13px; height: 13px; border-radius: 3px; background: var(--wd-grey); }
-.mf-marks i[data-met=false] { background: var(--wd-warn); }
-.mf-marks i[data-met=null] { background: none; border: 1.5px dashed var(--wd-grey); }
-.mf-bricks i { width: 8px; height: 13px; border-radius: 2px; background: var(--wd-grey); }
-.mf-bar { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--foreground) 9%, transparent); }
-.mf-bar i { display: block; height: 100%; border-radius: 4px; background: var(--wd-grey); }
-.mf > p { padding-top: 8px; border-top: 1px solid var(--wd-ln); font-size: 13px; color: var(--wd-dim); } .mf > p b { font-weight: 560; color: var(--wd-sub); } .mf > p:first-child { border-top: 0; padding-top: 0; }
+.mf-marks i { width: 13px; height: 13px; border-radius: calc(3px * var(--th-corner)); background: var(--th-mark); }
+.mf-marks i[data-met=false] { background: var(--th-warn); }
+.mf-marks i[data-met=null] { background: none; border: 1.5px dashed var(--th-mark); }
+.mf-bricks i { width: 8px; height: 13px; border-radius: calc(2px * var(--th-corner)); background: var(--th-mark); }
+.mf-bar { display: block; height: 8px; border-radius: calc(4px * var(--th-corner)); background: color-mix(in srgb, var(--th-text) 9%, transparent); }
+.mf-bar i { display: block; height: 100%; border-radius: calc(4px * var(--th-corner)); background: var(--th-mark); }
+.mf > p { padding-top: 8px; border-top: 1px solid var(--th-line); font-size: 13px; color: var(--th-dim); } .mf > p b { font-weight: 560; color: var(--th-sub); } .mf > p:first-child { border-top: 0; padding-top: 0; }
 @container wd (max-width: 520px) { .mf li { grid-template-columns: minmax(0, 1fr) auto; } .mf li .mf-mid:not(:empty) { grid-column: 1 / -1; grid-row: 2; } .mf li .mf-mid:empty { display: none; } }

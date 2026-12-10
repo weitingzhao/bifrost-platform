@@ -3,6 +3,7 @@ import { BarMore } from '../../sdk/barMore'
 import { ArrowDownWideNarrow, Ellipsis, House, Pencil, Search, User } from 'lucide-react'
 import type { SeatCard } from '@/api/seatCard'
 import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveBlocks'
+import { ThemeMenu } from '../../sdk/ThemeMenu'
 import { openerOf } from './opener'
 import type { BriefHeadOf } from './useBriefHead'
 import './topBar.css'
@@ -116,7 +117,7 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
     document.addEventListener('click', shut); window.addEventListener('hashchange', shut)
     return () => { document.removeEventListener('click', shut); window.removeEventListener('hashchange', shut) }
   }, [])
-  const account = isLocalSample() ? <span className="tb-local" title="Saved numbers on this computer, no sign-in needed"><User aria-hidden="true" /><u>Local</u></span> : of.account
+  const account = isLocalSample() ? <details className="tb-pop"><summary className="tb-local" title="Saved numbers on this computer, no sign-in needed"><User aria-hidden="true" /><u>Local</u></summary><div className="tb-card"><ThemeMenu /></div></details> : of.account
   const more = (
     <>
       <div className="tb-under" data-under="1180"><Who of={of} line={line} /></div>

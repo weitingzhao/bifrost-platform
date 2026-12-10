@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Button, StatusLamp, cn } from '@bifrost/ui'
 import { RefreshCw, User } from 'lucide-react'
 import {
@@ -28,6 +28,8 @@ export type UserMenuProps = {
    * in is on the bar, not inside a menu, ISSUE-117). The state word stays in the title and the menu.
    */
   signIn?: boolean
+  /** How the page looks, where it has a choice of its own (the Lobby's themes). */
+  look?: ReactNode
 }
 
 /** Shell User menu — session and shell health. */
@@ -36,6 +38,7 @@ export function UserMenu({
   onRefresh,
   className,
   signIn = false,
+  look,
 }: UserMenuProps) {
   const [open, setOpen] = useState(false)
   const [showTokenForm, setShowTokenForm] = useState(false)
@@ -209,6 +212,7 @@ export function UserMenu({
         <DropdownMenuGroup>
           <PhoneNotifications signedIn={isAuthenticated} />
         </DropdownMenuGroup>
+        {look ? <><DropdownMenuSeparator /><DropdownMenuLabel>Look</DropdownMenuLabel><DropdownMenuGroup>{look}</DropdownMenuGroup></> : null}
 
         <DropdownMenuSeparator />
 

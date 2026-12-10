@@ -148,21 +148,21 @@ const WidgetsFirst = ({ signIn, children }: Inner) => (
   </>
 )
 
-/** What the first row has left of the switch. On a phone Balanced's classes have no room in it. */
-function RowLeft({ phone, ...of }: Inner & { phone: boolean }) {
-  return of.way === 'widgets' ? <Line {...of} phone={phone} /> : <><Domain {...of} />{phone ? null : <Classes tabs={of.tabs} />}</>
+/** What the first row has left of the switch. Under 1000 px Balanced's classes have no room in it. */
+function RowLeft({ phone, narrow, ...of }: Inner & { phone: boolean; narrow: boolean }) {
+  return of.way === 'widgets' ? <Line {...of} phone={phone} /> : <><Domain {...of} />{narrow ? null : <Classes tabs={of.tabs} />}</>
 }
 
 /** The frame, and in the middle of it what stands there. text: what an agent reads, which is the same in every way. */
 export function ScopeFrame({ text, ...of }: Of & { text: boolean }) {
-  const { scope, all, user, choose, children } = of, way = text ? 'summary' : of.way, phone = useNarrow(700)
+  const { scope, all, user, choose, children } = of, way = text ? 'summary' : of.way, phone = useNarrow(700), narrow = useNarrow(1000)
   const red = useMemo(() => redIn(boardOf(all)), [all]), tabs = useMemo(() => tabsOf(all, scope, text), [all, scope, text])
   const list = { scope, red, user, text }
   const inner: Inner = { ...of, way, tabs, elsewhere: [...red].some(x => x != null && x !== scope.dom), list: <WhoseList {...list} /> }
   return (
     <section className="lf" data-way={way} {...(scope.dom ? { 'data-dom': '' } : {})} style={{ '--tabs': CLASS_IDS.length } as CSSProperties}>
-      <div className="lf-row" data-testid="lf-row">{way === 'summary' ? <WhoseRow {...list} /> : <RowLeft {...inner} phone={phone} />}{text ? null : <WaySwitch way={way} choose={choose} />}</div>
-      {way === 'balanced' ? <>{phone ? <Classes tabs={tabs} /> : null}<Balanced {...inner} /></> : way === 'widgets' ? <WidgetsFirst {...inner} /> : <><Tabs tabs={tabs} />{text ? children : <Summary {...inner} />}</>}
+      <div className="lf-row" data-testid="lf-row">{way === 'summary' ? <WhoseRow {...list} /> : <RowLeft {...inner} phone={phone} narrow={narrow} />}{text ? null : <WaySwitch way={way} choose={choose} />}</div>
+      {way === 'balanced' ? <>{narrow ? <Classes tabs={tabs} /> : null}<Balanced {...inner} /></> : way === 'widgets' ? <WidgetsFirst {...inner} /> : <><Tabs tabs={tabs} />{text ? children : <Summary {...inner} />}</>}
     </section>
   )
 }

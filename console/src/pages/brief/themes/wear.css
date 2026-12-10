@@ -1,0 +1,20 @@
+/* A theme that is none of the Console's looks gives the Console's own tokens its colours, while a page of the Lobby wears
+   it: what the shared parts (a menu, a dialog, a block's rows) are drawn in. One token, one role. */
+:root[data-theme][data-ops-theme][data-ops-style] {
+  --background: var(--th-ground); --foreground: var(--th-text); --card: var(--th-panel); --card-foreground: var(--th-text); --popover: var(--th-raised); --popover-foreground: var(--th-text);
+  --muted: color-mix(in srgb, var(--th-text) 8%, var(--th-panel)); --muted-foreground: var(--th-sub); --border: var(--th-line); --input: var(--th-line); --card-border: var(--th-line); --card-fill: color-mix(in srgb, var(--th-text) 5%, var(--th-panel)); --card-fill-hover: color-mix(in srgb, var(--th-text) 9%, var(--th-panel)); --table-rule: var(--th-line);
+  --primary: var(--th-accent); --primary-foreground: var(--th-ground); --ring: var(--th-accent); --secondary: color-mix(in srgb, var(--th-text) 8%, var(--th-panel)); --secondary-foreground: var(--th-text); --accent: color-mix(in srgb, var(--th-accent) 16%, var(--th-panel)); --accent-foreground: var(--th-text); --destructive: var(--th-bad);
+  --control-fill: color-mix(in srgb, var(--th-text) 9%, transparent); --control-fill-hover: color-mix(in srgb, var(--th-text) 15%, transparent); --field-fill: color-mix(in srgb, var(--th-ground) 60%, transparent); --color-surface-elevated: var(--th-raised); --color-border-strong: color-mix(in srgb, var(--th-text) 24%, transparent);
+  --color-lamp-green: var(--th-good); --color-lamp-yellow: var(--th-warn); --color-lamp-red: var(--th-bad); --color-lamp-gray: var(--th-mark); --color-info: var(--th-accent); --look-fill-ok: var(--th-good); --look-fill-warn: var(--th-warn); --look-fill-fail: var(--th-bad); --look-solid: var(--th-accent); --look-quiet: color-mix(in srgb, var(--th-text) 12%, transparent); --look-quiet-hover: color-mix(in srgb, var(--th-text) 18%, transparent); --look-track: color-mix(in srgb, var(--th-text) 20%, transparent); --look-box: color-mix(in srgb, var(--th-text) 16%, transparent); --look-popper-solid: var(--th-raised);
+  --glass-base: var(--th-raised); --glass-base-float: var(--th-raised); --popper-bg: var(--th-raised); --popper-border: var(--th-line); --popper-shadow: 0 24px 64px -20px var(--th-shadow);
+  --state-you: var(--th-bad); --state-idle: var(--th-warn); --state-done: var(--th-good); --state-doing: var(--th-doing); --state-waiting: var(--th-waiting); --state-todo: var(--th-mark);
+  --chart-1: var(--th-one); --chart-2: var(--th-two); --chart-3: var(--th-three);
+  --ops-canvas: radial-gradient(60rem 36rem at 0% 0%, var(--th-glow), transparent 70%) var(--th-ground);
+}
+:root[data-theme] body { font-family: var(--th-font); }
+
+/* The light behind the page (topBar.css): the Console's looks have their own, a theme its one. */
+:root { --tb-light: rgb(52 104 184 / .26); --tb-glow: rgb(133 96 232 / .1); }
+:root[data-ops-theme='light'] { --tb-light: rgb(70 150 255 / .18); --tb-glow: rgb(150 115 240 / .1); }
+:root[data-ops-style='grayscale'] { --tb-light: rgb(148 158 180 / .14); --tb-glow: transparent; }
+:root[data-theme][data-ops-theme] { --tb-light: var(--th-glow); --tb-glow: transparent; }

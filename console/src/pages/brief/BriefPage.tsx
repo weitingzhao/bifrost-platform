@@ -44,6 +44,7 @@ import { useBriefHead } from './useBriefHead'
 import { CI_LINE } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
 import { briefPlan, briefText, headLine, pageItems, windowShort } from './briefText'
+import { useWearTheme } from '../../sdk/themes'
 import './bands.css'
 import './brief.css'
 
@@ -261,6 +262,7 @@ export function BlockView({ block, days, named = true, fullHead }: { block: Bloc
 }
 
 export function BriefPage() {
+  useWearTheme()
   // The user's own list for this summary, or a summary of their own (BRIEF-SPEC 5f), laid over what the address says.
   const user = useBriefPages()
   const asked = useSpec()

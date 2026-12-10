@@ -4,6 +4,7 @@ import { fetchAliveMap } from '@/api/briefReads'
 import { fetchSeatCard, type SeatCard } from '@/api/seatCard'
 import { fetchAgentThreads } from '@/api/agentThreads'
 import { UserMenu } from '@/components/UserMenu'
+import { ThemeMenu } from '../../sdk/ThemeMenu'
 import type { HeadKind } from './BriefHead'
 import { type HeadAgent, type HeadSeat, headAgentOf, headSeatOf } from './aliveBlocks'
 import type { HeadWhere } from './headWhere'
@@ -27,6 +28,6 @@ export function useBriefHead(where: HeadWhere): BriefHeadOf {
     seat,
     card: line == null ? undefined : card.isPending ? undefined : card.data ?? null,
     agent: line == null ? undefined : threads.isPending ? undefined : headAgentOf(seat, threads.data?.threads),
-    account: <UserMenu opsApiHealthy={undefined} onRefresh={() => { void client.invalidateQueries() }} signIn className="brief-account" />,
+    account: <UserMenu opsApiHealthy={undefined} onRefresh={() => { void client.invalidateQueries() }} signIn className="brief-account" look={<ThemeMenu />} />,
   }
 }

@@ -2,7 +2,7 @@
  * The summary pages drawn in a real browser, at every width a window is given: nothing in the bar, a tab or a card's
  * head lies on another thing, no name is cut, nothing runs out of the window, and Trust moves nothing. And every widget,
  * at five widths of its own on one window, at a glance, as a card and whole: nothing leaves its box, lies on another
- * thing, is smaller than 13 px or scrolls sideways but a table.
+ * thing, is smaller than 13 px or scrolls sideways but a table. And every widget in two themes far apart: no colour stays.
  *   npx tsx scripts/page-layout.mts http://127.0.0.1:5180      a Console that is running
  *   npx tsx scripts/page-layout.mts ../../bifrost-engine       the built one with its saved readings, through this engine
  * It exits 0 when nothing is wrong, 1 when something is, and 2 when it could not look (no browser, no page, too long).
@@ -153,6 +153,38 @@ for (const says of ['glance', 'card', 'whole']) {
     await run(`document.getElementById('room')?.remove()`)
   }
 }
+/** Two themes of one mode, so that a colour of the Console's own that nothing maps stays: in each, every role is a colour
+ *  no other has. */
+const theme = (n: number) => `:root{${['ground', 'panel', 'text', 'accent', 'good', 'warn', 'bad', 'sub', 'dim', 'line', 'fill', 'mark', 'raised', 'doing', 'waiting', 'one', 'two', 'three', 'shadow', 'glow'].map((r, i) => `--th-${r}:hsl(${(i * 17 + n * 160) % 360} 80% ${n ? 70 : 30}%)`).join(';')};--th-corner:1;--th-font:inherit}`
+/** In the page: each thing drawn, and the colours it is drawn in. */
+function drawnIn(): [string, Record<string, string>][] {
+  return [...document.querySelectorAll<HTMLElement | SVGElement>('.lf, .lf *, .tb, .tb *')].map(e => {
+    const s = getComputedStyle(e), svg = e instanceof SVGElement, c: Record<string, string> = {}
+    const put = (k: string, v: string, on = true) => { if (on && v && v !== 'none' && !v.startsWith('url(') && !/^rgba?\(.*, 0\)$|\/ 0\)$|^transparent$/.test(v)) c[k] = v }
+    const words = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()), box = e.getBoundingClientRect()
+    if (box.width < 1 || box.height < 1 || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('defs, mask, clipPath, .sr-only')) return ['', c]
+    put('color', s.color, words && !(svg && e.closest('svg')))
+    put('background', s.backgroundColor); if (/gradient/.test(s.backgroundImage)) put('gradient', s.backgroundImage)
+    for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) put(`border${side}`, s[`border${side}Color`], parseFloat(s[`border${side}Width`]) > 0 && s[`border${side}Style`] !== 'none')
+    if (svg && e.matches('path, rect, circle, ellipse, line, polyline, polygon, text, tspan')) { put('fill', s.fill, parseFloat(s.fillOpacity) > 0 && (e.tagName !== 'line')); put('stroke', s.stroke, parseFloat(s.strokeWidth) > 0) }
+    put('shadow', s.boxShadow)
+    const wd = e.closest('[data-widget]')?.getAttribute('data-widget')
+    return [`${wd ? `${wd}: ` : ''}${e.tagName.toLowerCase()}${e.getAttribute('class') ? `.${e.getAttribute('class')!.split(' ').join('.')}` : ''} "${(e.textContent ?? '').trim().slice(0, 16)}"`, c]
+  })
+}
+const root = `document.documentElement`
+await run(`${root}.dataset.theme = 'test'; document.head.insertAdjacentHTML('beforeend', '<style id=still>*,*::before,*::after{transition:none!important;animation:none!important}</style><style id=hue></style>')`)
+for (const way of WAYS) {
+  for (const kind of ['now', 'health', 'build', 'debt', 'history', 'all']) {
+    await open(`brief?lead=${kind}`, 900); await run(`document.querySelector('.lf-way [data-way=${way}]').click()`); await sleep(300)
+    await run(`document.querySelector('.lf-rest')?.click(); ${way === 'widgets' && kind !== 'all' ? `for (const b of document.querySelectorAll('.wd-open[aria-expanded=false]')) b.click()` : ''}`); await sleep(1500)
+    // The page puts its own theme on as it opens (sdk/themes.ts).
+    const look = async (n: number) => { await run(`${root}.dataset.theme = 'test'; document.getElementById('hue').textContent = ${JSON.stringify(theme(n))}`); await sleep(150); return ask(drawnIn) }
+    const a = await look(0), b = await look(1)
+    a.forEach(([who, c], i) => { const [same, d] = b[i] ?? ['', {}]; if (who && who === same) for (const k of Object.keys(c)) if (c[k] === d[k]) found.push(`colour  ${way} ${kind}  ${who} ${k} ${c[k]} stays in two themes`) })
+  }
+}
+await run(`delete ${root}.dataset.theme; document.getElementById('hue').remove(); document.getElementById('still').remove()`)
 ws.close(); chrome.kill('SIGTERM'); saved?.end(); await sleep(500); rmSync(home, { recursive: true, force: true, maxRetries: 3 })
-console.log(found.length ? found.join('\n') : `${PAGES.length} pages, ${WAYS.length} ways, ${WIDTHS.length} widths, and every widget at ${ROOMS.length}: nothing lies on another, is cut or moves`)
+console.log(found.length ? found.join('\n') : `${PAGES.length} pages, ${WAYS.length} ways, ${WIDTHS.length} widths, and every widget at ${ROOMS.length}: nothing lies on another, is cut or moves, and no colour stays in two themes`)
 process.exit(found.length ? 1 : 0)

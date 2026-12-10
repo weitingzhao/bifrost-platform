@@ -32,6 +32,15 @@ function applyAppearance(appearance: Appearance, style: VisualStyle): boolean {
   return dark
 }
 
+/** The Console's look put on: the one kept, or in this mode while a page wears a theme of its own (the Lobby). */
+export function wearConsoleLook(mode: Appearance = readAppearance()): void { applyAppearance(mode, readVisualStyle()) }
+/** One of the four looks chosen where this file's hook is not (the Lobby's menu); a hook in use elsewhere follows. */
+export function chooseConsoleLook(mode: 'light' | 'dark', style: VisualStyle): void {
+  save(APPEARANCE_KEY, mode); save(STYLE_KEY, style)
+  applyAppearance(mode, style)
+  window.dispatchEvent(new StorageEvent('storage', { key: null }))
+}
+
 /** Preferences are independent of routes, query caches, auth and unsent drafts. */
 export function useConsoleAppearance() {
   const [appearance, setAppearance] = useState(readAppearance)

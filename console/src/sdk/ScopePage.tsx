@@ -15,6 +15,7 @@ import type { Data } from './widget'
 import { ScopeFrame } from './ScopeFrame'
 import { type Way, useWay } from './ways'
 import { PickRow } from './PickRow'
+import { useWearTheme } from './themes'
 import { TrustTop } from './TrustMark'
 import { trustIn } from './trustPage'
 import { guestHomes, inOrder, keptOrder, sparesOn, useKeptPage, useScopeArrange } from './useScopeArrange'
@@ -69,6 +70,7 @@ const pagesOf = (s: Scope): Scope[] => (s.every ? CLASS_IDS.map(kind => ({ kind,
 
 export function ScopePage({ scope }: { scope: Scope }) {
   const { kind, dom, only, every } = scope
+  useWearTheme()
   const user = PAGE.usePages()
   const on = pagesOf(scope)
   const { data, readers, at, refresh } = PAGE.useData(dom, [...new Set(on.flatMap(s => guestHomes(user, s)))], on.flatMap(s => sparesOn(user, s)))

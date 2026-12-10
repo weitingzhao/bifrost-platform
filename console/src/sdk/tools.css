@@ -8,28 +8,28 @@
  * head: the head keeps its whole width, so its time and refresh stay at the right (Owner 12-08: a padded head pushed
  * them left). Shown on hover or focus; always on a touch screen. */
 .card-size { position: absolute; top: calc(var(--gap) / -2 - 1px); right: calc(var(--gap) / 2 + 14px); z-index: 3;
-  display: flex; gap: 1px; padding: 1px; border-radius: 999px; border: 1px solid var(--table-rule);
-  background: var(--card-fill-solid, var(--card)); box-shadow: var(--brief-lift);
+  display: flex; gap: 1px; padding: 1px; border-radius: 999px; border: 1px solid var(--th-line);
+  background: var(--th-raised); box-shadow: 0 2px 10px var(--th-shadow);
   opacity: 0; transform: translateY(2px); pointer-events: none; transition: opacity .12s, transform .12s; }
 .cards-cell:hover > .card-size, .card-size:focus-within { opacity: 1; transform: none; pointer-events: auto; }
 @media (hover: none) { .card-size { opacity: .9; transform: none; pointer-events: auto; } }
-.card-size button { all: unset; box-sizing: border-box; min-width: 20px; padding: 0 5px; border-radius: 999px; font-size: 10px; line-height: 14px; font-weight: 500; text-align: center; color: var(--muted-foreground); cursor: pointer; }
-.card-size button:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, transparent); }
-.card-size button[aria-pressed=true] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 18%, var(--card)); }
-.card-size button[data-auto] { background: color-mix(in srgb, var(--foreground) 9%, var(--card)); }
-.card-size button:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: 0; }
+.card-size button { all: unset; box-sizing: border-box; min-width: 20px; padding: 0 5px; border-radius: 999px; font-size: 10px; line-height: 14px; font-weight: 500; text-align: center; color: var(--th-sub); cursor: pointer; }
+.card-size button:hover { color: var(--th-text); background: color-mix(in srgb, var(--th-text) 10%, transparent); }
+.card-size button[aria-pressed=true] { color: var(--th-text); background: color-mix(in srgb, var(--th-text) 18%, var(--th-panel)); }
+.card-size button[data-auto] { background: color-mix(in srgb, var(--th-text) 9%, var(--th-panel)); }
+.card-size button:focus-visible { outline: 2px solid var(--th-accent); outline-offset: 0; }
 @media (hover: none) { .card-size button { min-width: 26px; padding: 2px 6px; font-size: 11.5px; } }
 
 /* A summary being edited: each card it holds is dragged to move it. A layer over the card takes the
  * pointer, so a press starts a drag rather than opening the card; the size control stays above it and stays shown. */
-:is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable]::after { content: ''; position: absolute; inset: 0; z-index: 2; cursor: grab; border-radius: 18px; }
-:is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable] > .card { outline: 1px dashed color-mix(in srgb, var(--foreground) 30%, transparent); outline-offset: 2px; }
+:is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable]::after { content: ''; position: absolute; inset: 0; z-index: 2; cursor: grab; border-radius: calc(18px * var(--th-corner)); }
+:is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable] > .card { outline: 1px dashed color-mix(in srgb, var(--th-text) 30%, transparent); outline-offset: 2px; }
 :is(.cards, .lf-widgets)[data-editing] .card-size { opacity: 1; transform: none; pointer-events: auto; }
 .cards-cell[data-dragging] { z-index: 20; cursor: grabbing; transition: none; }
-.cards-cell[data-dragging] > .card { box-shadow: var(--brief-lift-drag); opacity: .92; }
+.cards-cell[data-dragging] > .card { box-shadow: 0 12px 32px var(--th-shadow); opacity: .92; }
 .cards-cell[data-dragging] > .card-size { opacity: 0; }
 /* Where the card lands: a bar on the side it goes to. */
-.cards-cell[data-drop]::before { content: ''; position: absolute; z-index: 4; border-radius: 2px; background: var(--color-info); }
+.cards-cell[data-drop]::before { content: ''; position: absolute; z-index: 4; border-radius: calc(2px * var(--th-corner)); background: var(--th-accent); }
 .cards-cell[data-drop][data-axis=x]::before { top: 8px; bottom: 8px; width: 3px; }
 .cards-cell[data-drop=before][data-axis=x]::before { left: calc(var(--gap) / -2 - 1px); }
 .cards-cell[data-drop=after][data-axis=x]::before { right: calc(var(--gap) / -2 - 1px); }
@@ -39,10 +39,10 @@
 @media (prefers-reduced-motion: no-preference) { :is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable] > .card { transition: transform .15s; } }
 /* Taking a card off (editing): a round × on its top left corner, as a phone's home screen does. */
 .card-remove { all: unset; position: absolute; z-index: 3; top: calc(var(--gap) / -2 - 2px); left: calc(var(--gap) / 2 - 6px); width: 20px; height: 20px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 14px; line-height: 1; cursor: pointer; color: var(--foreground);
-  background: var(--card-fill-solid, var(--card)); border: 1px solid var(--table-rule); box-shadow: var(--brief-lift); }
-.card-remove:hover { background: color-mix(in srgb, var(--state-you) 30%, var(--card)); }
-.card-remove:focus-visible { outline: 2px solid var(--ring, var(--primary)); }
+  display: grid; place-items: center; font-size: 14px; line-height: 1; cursor: pointer; color: var(--th-text);
+  background: var(--th-raised); border: 1px solid var(--th-line); box-shadow: 0 2px 10px var(--th-shadow); }
+.card-remove:hover { background: color-mix(in srgb, var(--th-bad) 30%, var(--th-panel)); }
+.card-remove:focus-visible { outline: 2px solid var(--th-accent); }
 .cards-cell[data-dragging] > .card-remove { display: none; }
 
 /* A group: one place, L or XL, holding cards in the page's own cells and rows. Its name sits on its own
@@ -50,78 +50,78 @@
  * cards never touch its edge (12-08: the name floating on the edge over the cards read as crowded). */
 .cards-group { display: block; }
 .cards-group-box { position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px;
-  border-radius: 20px; border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); background: color-mix(in srgb, var(--foreground) 2.5%, transparent); }
+  border-radius: calc(20px * var(--th-corner)); border: 1px solid color-mix(in srgb, var(--th-text) 9%, transparent); background: color-mix(in srgb, var(--th-text) 2.5%, transparent); }
 .cards-group-h { display: flex; align-items: center; gap: 10px; min-height: 22px; padding: 0 2px;
-  font-size: 12.5px; font-weight: 650; letter-spacing: .01em; color: var(--foreground); }
+  font-size: 12.5px; font-weight: 650; letter-spacing: .01em; color: var(--th-text); }
 .cards-group-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.cards-group-title { all: unset; box-sizing: border-box; padding: 1px 4px; border-bottom: 1px dashed var(--table-rule); min-width: 6ch; max-width: 60%; font: inherit; }
+.cards-group-title { all: unset; box-sizing: border-box; padding: 1px 4px; border-bottom: 1px dashed var(--th-line); min-width: 6ch; max-width: 60%; font: inherit; }
 .cards-group-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; font-weight: 400; }
 .cards-group-tools .card-size { position: static; opacity: 1; transform: none; pointer-events: auto; box-shadow: none; }
-.cards-group-off { all: unset; cursor: pointer; font-size: 10.5px; color: var(--muted-foreground); padding: 0 8px; line-height: 16px; border-radius: 999px; border: 1px solid var(--table-rule); background: var(--background); }
-.cards-group-off:hover { color: var(--foreground); }
-.cards-group-empty { grid-column: 1 / -1; margin: 0; display: grid; place-items: center; font-size: 12px; color: var(--muted-foreground);
-  border: 1px dashed var(--table-rule); border-radius: 16px; margin-inline: calc(var(--gap) / 2); }
+.cards-group-off { all: unset; cursor: pointer; font-size: 10.5px; color: var(--th-sub); padding: 0 8px; line-height: 16px; border-radius: 999px; border: 1px solid var(--th-line); background: var(--th-ground); }
+.cards-group-off:hover { color: var(--th-text); }
+.cards-group-empty { grid-column: 1 / -1; margin: 0; display: grid; place-items: center; font-size: 12px; color: var(--th-sub);
+  border: 1px dashed var(--th-line); border-radius: calc(16px * var(--th-corner)); margin-inline: calc(var(--gap) / 2); }
 /* Editing: a group is dragged by its frame, not through its cards; a card dragged over it lights it. */
 :is(.cards, .lf-widgets)[data-editing] .cards-group[data-movable]::after { content: none; }
 :is(.cards, .lf-widgets)[data-editing] .cards-group[data-movable] > .cards-group-box { cursor: grab; border-style: dashed; }
 :is(.cards, .lf-widgets)[data-editing] .cards-group > .card-size { display: none; }
-.cards-group[data-into] > .cards-group-box { border-color: var(--color-info); background: color-mix(in srgb, var(--color-info) 10%, transparent); }
-.cards-group[data-dragging] > .cards-group-box { box-shadow: var(--brief-lift-drag); }
+.cards-group[data-into] > .cards-group-box { border-color: var(--th-accent); background: color-mix(in srgb, var(--th-accent) 10%, transparent); }
+.cards-group[data-dragging] > .cards-group-box { box-shadow: 0 12px 32px var(--th-shadow); }
 
 /* An agent's proposed arrangement: a bar over the page while it is previewed. */
-.proposal-bar { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--color-info) 45%, transparent); background: color-mix(in srgb, var(--color-info) 9%, transparent); }
-.proposal-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-info); }
+.proposal-bar { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border-radius: calc(16px * var(--th-corner));
+  border: 1px solid color-mix(in srgb, var(--th-accent) 45%, transparent); background: color-mix(in srgb, var(--th-accent) 9%, transparent); }
+.proposal-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--th-accent); }
 .proposal-text { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 12.5px; }
 .proposal-text p { margin: 0; }
 .proposal-head { font-weight: 600; }
-.proposal-why { color: var(--muted-foreground); }
-.proposal-reasons summary { cursor: pointer; color: var(--muted-foreground); font-size: 12px; }
-.proposal-reasons ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; color: var(--muted-foreground); }
-.proposal-reasons b { color: var(--foreground); font-weight: 600; margin-right: 4px; }
+.proposal-why { color: var(--th-sub); }
+.proposal-reasons summary { cursor: pointer; color: var(--th-sub); font-size: 12px; }
+.proposal-reasons ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; color: var(--th-sub); }
+.proposal-reasons b { color: var(--th-text); font-weight: 600; margin-right: 4px; }
 .proposal-actions { flex: none; display: flex; gap: 8px; }
-.proposal-actions button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--table-rule); }
-.proposal-keep { background: var(--color-info); color: var(--background); border-color: transparent !important; }
-.proposal-off:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+.proposal-actions button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--th-line); }
+.proposal-keep { background: var(--th-accent); color: var(--th-ground); border-color: transparent !important; }
+.proposal-off:hover { background: color-mix(in srgb, var(--th-text) 6%, transparent); }
 
 /* The summary's tools in the head: a search field that adds a widget, Edit, and ⋯. They take the
  * head's middle, as a dashboard's search does; on a narrow screen they take a row of their own. */
 .sum-tools { flex: 1 1 260px; max-width: 460px; min-width: 0; display: flex; align-items: center; gap: 6px; margin-inline: auto; font-size: 12px; }
 .sum-find { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; height: 28px; padding: 0 10px; gap: 6px;
-  border-radius: 999px; border: 1px solid var(--table-rule); background: color-mix(in srgb, var(--foreground) 4%, var(--card)); color: var(--muted-foreground); }
-.sum-find:focus-within { border-color: color-mix(in srgb, var(--foreground) 35%, transparent); }
+  border-radius: 999px; border: 1px solid var(--th-line); background: color-mix(in srgb, var(--th-text) 4%, var(--th-panel)); color: var(--th-sub); }
+.sum-find:focus-within { border-color: color-mix(in srgb, var(--th-text) 35%, transparent); }
 .sum-find > svg { width: 14px; height: 14px; flex: none; }
-.sum-find input { all: unset; flex: 1; min-width: 0; color: var(--foreground); font-size: 12px; }
-.sum-find input::placeholder { color: var(--muted-foreground); }
+.sum-find input { all: unset; flex: 1; min-width: 0; color: var(--th-text); font-size: 12px; }
+.sum-find input::placeholder { color: var(--th-sub); }
 .sum-find input::-webkit-search-cancel-button { display: none; }
 .sum-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; cursor: pointer;
-  border: 1px solid var(--table-rule); color: var(--foreground); white-space: nowrap; }
+  border: 1px solid var(--th-line); color: var(--th-text); white-space: nowrap; }
 .sum-btn > svg { width: 13px; height: 13px; }
-.sum-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
-.sum-btn[aria-pressed=true] { background: var(--color-info); border-color: transparent; color: var(--background); font-weight: 600; }
+.sum-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--th-text) 8%, transparent); }
+.sum-btn[aria-pressed=true] { background: var(--th-accent); border-color: transparent; color: var(--th-ground); font-weight: 600; }
 .sum-btn:disabled { opacity: .4; cursor: default; }
-.sum-btn:focus-visible { outline: 2px solid var(--ring, var(--primary)); }
+.sum-btn:focus-visible { outline: 2px solid var(--th-accent); }
 .sum-icon { width: 28px; padding: 0; justify-content: center; }
 .sum-more { position: relative; }
-.sum-dot { position: absolute; top: 1px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--state-waiting); pointer-events: none; }
-.sum-pop { position: absolute; z-index: 30; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; border-radius: 12px; border: 1px solid var(--table-rule);
-  background: var(--card-fill-solid, var(--card)); box-shadow: var(--brief-lift-drag); }
+.sum-dot { position: absolute; top: 1px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--th-waiting); pointer-events: none; }
+.sum-pop { position: absolute; z-index: 30; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; border-radius: calc(12px * var(--th-corner)); border: 1px solid var(--th-line);
+  background: var(--th-raised); box-shadow: 0 12px 32px var(--th-shadow); }
 .sum-found { left: 0; right: 0; min-width: 300px; max-height: 360px; overflow: auto; }
-.sum-kind { display: flex; align-items: center; gap: 7px; padding: 8px 8px 3px; font-size: 12px; color: var(--muted-foreground); } .sum-kind .kind-icon { width: 14px; height: 14px; }
-.sum-found button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; width: 100%; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
-.sum-found button > em, .sum-found button > i { font-style: normal; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sum-found button > i { grid-column: 3; } .sum-found button > b { white-space: nowrap; } .sum-found button > span { grid-column: 1 / -1; }
-.sum-found button:hover, .sum-found [data-sel] > button { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
-.sum-found b { font-weight: 600; color: var(--foreground); }
-.sum-found span { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sum-none { padding: 6px 8px; color: var(--muted-foreground); }
-.sum-narrow { display: none; } .sum-sort { width: 220px; gap: 2px; } .sum-item[role=menuitemradio]::before { content: '○'; margin-right: 8px; color: var(--muted-foreground); } .sum-item[aria-checked=true]::before { content: '●'; color: var(--foreground); }
+.sum-kind { display: flex; align-items: center; gap: 7px; padding: 8px 8px 3px; font-size: 12px; color: var(--th-sub); } .sum-kind .kind-icon { width: 14px; height: 14px; }
+.sum-found button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; width: 100%; padding: 6px 8px; border-radius: calc(8px * var(--th-corner)); cursor: pointer; }
+.sum-found button > em, .sum-found button > i { font-style: normal; font-size: 12px; color: var(--th-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sum-found button > i { grid-column: 3; } .sum-found button > b { white-space: nowrap; } .sum-found button > span { grid-column: 1 / -1; }
+.sum-found button:hover, .sum-found [data-sel] > button { background: color-mix(in srgb, var(--th-text) 8%, transparent); }
+.sum-found b { font-weight: 600; color: var(--th-text); }
+.sum-found span { font-size: 11px; color: var(--th-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum-none { padding: 6px 8px; color: var(--th-sub); }
+.sum-narrow { display: none; } .sum-sort { width: 220px; gap: 2px; } .sum-item[role=menuitemradio]::before { content: '○'; margin-right: 8px; color: var(--th-sub); } .sum-item[aria-checked=true]::before { content: '●'; color: var(--th-text); }
 .sum-menu { right: 0; width: 280px; grid-template-columns: minmax(0, 1fr); white-space: normal; display: grid; gap: 8px; }
 .sum-own { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 2px 4px; }
-.sum-own > span { width: 100%; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+.sum-own > span { width: 100%; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--th-sub); }
 .sum-own a[aria-current] { font-weight: 600; text-decoration: none; }
 .sum-new { display: flex; gap: 6px; }
-.sum-new input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; border: 1px solid var(--table-rule); background: var(--card); color: var(--foreground); font: inherit; }
-.sum-item { all: unset; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; cursor: pointer; color: var(--foreground); }
-.sum-item:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
-.sum-note { margin: 0; padding: 0 4px; font-size: 11px; color: var(--muted-foreground); }
+.sum-new input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; border: 1px solid var(--th-line); background: var(--th-panel); color: var(--th-text); font: inherit; }
+.sum-item { all: unset; box-sizing: border-box; padding: 6px 8px; border-radius: calc(8px * var(--th-corner)); cursor: pointer; color: var(--th-text); }
+.sum-item:hover { background: color-mix(in srgb, var(--th-text) 8%, transparent); }
+.sum-note { margin: 0; padding: 0 4px; font-size: 11px; color: var(--th-sub); }
 @media (max-width: 767px) { .sum-tools { order: 5; flex-basis: 100%; max-width: none; } }
