@@ -16,6 +16,9 @@ RUN npm run build:lobby
 FROM nginx:1.27-alpine
 COPY --from=builder /build/bifrost-platform/console/dist-lobby /usr/share/nginx/html/lobby
 COPY bifrost-platform/console/lobby/nginx.conf /etc/nginx/conf.d/default.conf
+# It runs as the image's own user nginx (101), not root: its pid and its temporary files are where that user may write.
+RUN sed -i -e '/^user /d' -e 's#^pid .*#pid /tmp/nginx.pid;#' /etc/nginx/nginx.conf && chown -R nginx:nginx /var/cache/nginx
+USER 101
 
-EXPOSE 80
+EXPOSE 8080
 CMD ["nginx", "-g", "daemon off;"]
