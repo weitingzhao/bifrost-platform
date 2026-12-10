@@ -4820,8 +4820,8 @@
         "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds"
       ],
       "summary": {
-        "goal": "Every CI pipeline meets its target, or where it has none, does no worse than before",
-        "main": "CI pipelines that meet their target, or with none do no worse than before",
+        "goal": "Every CI pipeline with a target meets it",
+        "main": "CI pipelines with a target that meet it",
         "say": "the one added most",
         "state": "watch with any",
         "exceptions": "the top three, each with the CI line's note on it or that it has not said why",

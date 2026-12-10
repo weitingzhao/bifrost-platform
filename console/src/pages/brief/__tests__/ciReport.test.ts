@@ -148,9 +148,10 @@ describe('CI report (preset=ci)', () => {
   it('groups the steps that rose into worse and new, each with the CI line\'s note on it or that it has said nothing', () => {
     const c = cards(src())['ci-issues']
     // BRIEF-SPEC 5q: the number is the goal's, the pipelines at the success target, against the window before.
-    // The platform's target is its own and comes with its reading (m_01M9EGX2Y): infra has none, so it is judged against the week before.
-    expect(c.gauge).toMatchObject({ good: 0, of: 2, was: null })
-    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['platform 93.8% | target 95.0%', 'infra 94.6% | 98.8% the week before'])
+    // The platform's target is its own and comes with its reading (m_01M9EGX2Y); infra has none, so no vote (letter m_01M9F1TE0EWV7CFYQXX2GK7CHR).
+    expect(c.gauge).toMatchObject({ good: 0, of: 1, was: null })
+    expect(c.face).toMatchObject({ rows: [{ name: 'platform', normal: '95.0%+', out: true }, { name: 'infra', normal: null, out: false }] })
+    expect(c.exceptions.map(e => `${e.text} | ${e.aside}`)).toEqual(['platform 93.8% | target 95.0%'])
     expect(c.wide).toBeUndefined()
     // The note speaks of test-console and the infra check: the Why column carries its sentence there, blank elsewhere.
     expect(c.table?.columns).toEqual(['Step', 'Why', 'Added'])
@@ -224,6 +225,15 @@ describe('CI report (preset=ci)', () => {
     const c = cards(src({ reach: { ok: true, data: { released: { ...reach.data.released, running }, unreleased: { 'bifrost-trade-api': day, 'bifrost-trade-core': day } } } }))['ci-stuck']
     expect(c.main.value).toBe('2')
     expect((c.face as { runs: unknown[] }).runs).toMatchObject([{ text: 'Trade', state: 'stopped', seconds: 90000 }])
+  })
+
+  // Letter m_01M9F1TE0EWV7CFYQXX2GK7CHR: research has no STG and stood as stuck at it.
+  it('stands a stop at main where the deliverable has no STG', () => {
+    const reach = src().reach as Extract<BriefSources['reach'], { ok: true }>
+    const day = JSON.parse(JSON.stringify(reach.data.unreleased['bifrost-platform']).replace(/"waiting_seconds":\d+/g, '"waiting_seconds":90000')) as (typeof reach.data.unreleased)[string]
+    const at = (names: string[]) => cards(src({ reach: { ok: true, data: { released: { ...reach.data.released, running: names.map(n => ({ deliverable: n, environment: n.endsWith('stg') ? 'stg' : 'prod', commits: { 'bifrost-platform': 'p1' } })) }, unreleased: { 'bifrost-platform': day } } } }))['ci-stuck'].face as { runs: { id: string; station: number }[] }
+    expect(at(['platform-prod']).runs.map(r => r.station)).toEqual([2])
+    expect(at(['platform-stg', 'platform-prod']).runs.find(r => r.id === 'stuck-platform-prod')?.station).toBe(3)
   })
 
   // Letter m_01M9EY1FWRXXHYQE7XSVHF96ZP: a failed read stood as a place that runs main.

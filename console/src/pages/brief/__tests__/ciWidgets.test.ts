@@ -64,6 +64,9 @@ describe('the goals', () => {
     expect(make(issues, card('ci-issues', { ...gauge(5, 5), state: 'watch' }))).toMatchObject({ met: true, value: '100%' })
     expect(make(issues, card('ci-issues', { ...gauge(3, 5), state: 'watch' }))).toMatchObject({ met: false, unit: '3 of 5' })
     expect(make(issues, card('ci-issues', { state: 'unmeasured' })).met).toBeNull()
+    expect(make(issues, card('ci-issues', { state: 'watch' }))).toMatchObject({ met: undefined, unit: 'no target set' })
+    const rows = [{ id: 'a', name: 'a', normal: null, points: [], value: '98%', out: false }]
+    expect(make(issues, card('ci-issues', { ...gauge(0, 1), face: { kind: 'vitals', rows } as never })).say).toContain('1 more has no target')
   })
   it('a day with too few releases is said and is not in time', () => {
     const face = { face: { kind: 'vitals', rows: [{ id: 'main-to-prod', value: '12m', points: [{ label: 'Dec 1', value: 700 }, { label: 'Dec 2', value: null }] }] } as never }
@@ -73,8 +76,8 @@ describe('the goals', () => {
     expect(make(rhythm, card('ci-rhythm', face)).met).toBeNull()
   })
   it('Old branches counts branches and says how far back it sees', () => {
-    const w = make(branches, card('ci-branches', { ...gauge(1, 2), state: 'watch', face: { kind: 'ageing', what: 'Branch', rows: [{ id: 'x', text: 'platform · a', seconds: 1, age: '9 d' }] } as never }))
-    expect([w.count, w.say.includes('30 days')]).toEqual([{ n: 1 }, true])
+    const w = make(branches, card('ci-branches', { ...gauge(1, 2), state: 'watch', scope: '15 days read', face: { kind: 'ageing', what: 'Branch', rows: [{ id: 'x', text: 'platform · a', seconds: 1, age: '9 d' }] } as never }))
+    expect([w.count, w.say.includes('15 days read')]).toEqual([{ n: 1 }, true])
     expect(make(branches, card('ci-branches', gauge(2, 2))).count).toEqual({ n: 0 })
     expect(make(branches, card('ci-branches', { state: 'unmeasured', say: 'lineage not read' }))).toBe('lineage not read')
   })

@@ -2,7 +2,7 @@ import { FULL_CI_DAILY } from './fullCiDailyBlock'
 import { RELEASE_HISTORY } from './releaseHistoryBlock'
 import { STG_SMOKE } from './stgSmokeBlock'
 import { defineBlocks, BLOCK_NAME } from './blockRegistry'
-import { type Block, type BriefSources, type Evaluation, type Read, type Reading, NOT_MEASURED, pct, plainReason, rowsOf, secondsText } from './briefCells'
+import { type Block, type BriefSources, type Evaluation, type Read, NOT_MEASURED, pct, plainReason, rowsOf, secondsText } from './briefCells'
 import type { BriefNote } from './briefNotes'
 import type { BriefSpec } from './briefSpec'
 import { CARD_STATES, type CardChart, type CardException, type CardGauge, type CardState, type CardSummary, gaugeMain, type KindFace } from './cards/cardTypes'
@@ -72,36 +72,34 @@ export function ciCardBlock(id: CiCardBlockId, spec: BriefSpec, src: BriefSource
   if (id === 'ci-conclusion') return conclusion(spec, glance, ev, evWhy, now, interfaceLine(src.capabilities, CONCLUSION_SEAT))
   // Fixed needs the two-window read; unread or failed, the group is left out rather than shown empty.
   const two = src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null
-  if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev && two ? fixedSteps(ev, two, spec) : null, ev ? passing(ev, spec) : null, ev ? vitals(ev, CI_SERIES_SOURCE.of(src), spec.days) : undefined)
+  if (id === 'ci-issues') return issues(spec, glance, evWhy, src.ciNote, now, ev && two ? fixedSteps(ev, two, spec) : null, ev ? passing(ev) : null, ev ? vitals(ev, CI_SERIES_SOURCE.of(src)) : undefined)
   if (id === 'ci-stuck') return stuck(spec, src, now)
   return needsOwner(spec, src, now)
 }
 
-/** ci-issues' goal: a CI pipeline a standard sets a target on meets it (the reading says met); one with none passes at
- *  least last window's share. Not measured now, or with nothing to judge it by, is not at it. */
-function passing(ev: Evaluation, spec: Pick<BriefSpec, 'days'>): { gauge: CardGauge; under: { name: string; text: string; target: string }[] } | null {
-  const all = rowsOf(ev, 'ci_success_ratio').filter(r => r.labels?.pipeline && r.labels.pipeline !== 'all')
-    .map(r => ({ r, met: r.standard ? r.met === true : r.delta != null && r.delta >= 0 }))
+/** ci-issues' goal: each CI pipeline a standard sets a target on meets it (the reading says met). Not measured now is
+ *  not at it; one with no target is drawn and not judged. Null: none has a target. */
+function passing(ev: Evaluation): { gauge: CardGauge; under: { name: string; text: string; target: string }[] } | null {
+  const all = rowsOf(ev, 'ci_success_ratio').filter(r => r.labels?.pipeline && r.labels.pipeline !== 'all' && r.target != null)
+    .map(r => ({ r, met: r.met === true }))
   if (!all.length) return null
-  const bar = (r: Reading) => (r.target != null ? `target ${pct(r.target)}` : r.prev != null ? `${pct(r.prev)} ${before(spec.days)}` : `${before(spec.days)} not measured`)
   return {
-    gauge: { good: all.filter(x => x.met).length, of: all.length, what: 'CI pipelines pass their target, or where they have none, no less than before', was: null },
-    // One short of a standard's target comes before one that only slipped.
-    under: all.filter(x => !x.met).sort((a, b) => Number(b.r.target != null) - Number(a.r.target != null)).map(({ r }) => ({ name: shortPipeline(r.labels!.pipeline), text: r.value == null ? 'too few runs' : pct(r.value), target: bar(r) })),
+    gauge: { good: all.filter(x => x.met).length, of: all.length, what: 'CI pipelines with a target meet it', was: null },
+    under: all.filter(x => !x.met).map(({ r }) => ({ name: shortPipeline(r.labels!.pipeline), text: r.value == null ? 'too few runs' : pct(r.value), target: `target ${pct(r.target!)}` })),
   }
 }
 
-/** Each CI pipeline's success by day against its normal range: the standard's target, else what it passed the window
- *  before (passing's own bar); the ones out of it first. */
-function vitals(ev: Evaluation, series: Read<Evaluation> | undefined, days: number): KindFace {
+/** Each CI pipeline's success by day against the standard's target; one with none has no range. The ones out of it
+ *  first. */
+function vitals(ev: Evaluation, series: Read<Evaluation> | undefined): KindFace {
   const read = (series?.ok ? rowsOf(series.data, 'ci_success_ratio') : []).filter(x => x.window?.from)
   // One axis for all: every day the read serves, a pipeline with no row that day a gap.
   const axis = [...new Set(read.map(x => x.window!.from))].sort((a, b) => Date.parse(a) - Date.parse(b))
   const out = rowsOf(ev, 'ci_success_ratio').filter(r => r.labels?.pipeline && r.labels.pipeline !== 'all').map(r => {
-    const limit = r.target ?? r.prev ?? null
+    const limit = r.target ?? null
     const own = new Map(read.filter(x => x.labels?.pipeline === r.labels!.pipeline).map(x => [x.window!.from, x.value ?? null]))
     const points = axis.map(d => { const v = own.get(d) ?? null; return { label: DAY.format(new Date(d)), value: v, text: v == null ? 'too few runs' : pct(v) } })
-    return { id: r.labels!.pipeline, name: shortPipeline(r.labels!.pipeline), normal: limit == null ? null : `${pct(limit)}+${r.target == null ? `, ${days === 7 ? 'last week' : 'before'}` : ''}`, limit, side: 'above' as const, points, value: r.value == null ? NOT_MEASURED : pct(r.value), out: limit != null && (r.value == null || r.value < limit) }
+    return { id: r.labels!.pipeline, name: shortPipeline(r.labels!.pipeline), normal: limit == null ? null : `${pct(limit)}+`, limit, side: 'above' as const, points, value: r.value == null ? NOT_MEASURED : pct(r.value), out: limit != null && (r.value == null || r.value < limit) }
   })
   return { kind: 'vitals', rows: out.sort((a, b) => Number(b.out) - Number(a.out)) }
 }
@@ -326,6 +324,9 @@ export function shipsRepo(deliverable: string, repo: string): boolean {
 /** A place waiting this long on its next step is past the stuck threshold. */
 const STUCK_SECONDS = 86_400
 
+/** A deliverable's name without its environment. */
+const stemOf = (deliverable: string) => deliverable.replace(/-(dev|stg|prod)$/, '')
+
 function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   const sourceText = 'what each environment runs against main (GET /api/v1/delivery/released, /unreleased)'
   const reach = src.reach
@@ -373,9 +374,13 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   ] })
   // A segment past the threshold (a place waiting a day or more) is idle, under it doing (8-4-cadence, m_01M97MH7K7).
   const segment = (id: string, label: string, xs: typeof places): BoardGroup => ({ id, label, mark: xs.some(over) ? 'idle' : 'doing', rows: xs.map(rowOf) })
+  // A deliverable with no STG of its own goes from main to PROD (research, 2026-12-09).
+  const viaStg = new Set(reach.data.released.running.filter(r => r.environment === 'stg').map(r => stemOf(r.deliverable)))
+  const passesStg = (p: (typeof places)[number]) => viaStg.has(stemOf(p.deliverable))
   const groups: BoardGroup[] = byState([
     segment('stg', 'main → STG', stuckOnes.filter(p => p.env !== 'prod')),
-    segment('prod', 'STG → PROD', stuckOnes.filter(p => p.env === 'prod')),
+    segment('prod', 'STG → PROD', stuckOnes.filter(p => p.env === 'prod' && passesStg(p))),
+    segment('direct', 'main → PROD', stuckOnes.filter(p => p.env === 'prod' && !passesStg(p))),
     { id: 'owner', label: "Waiting on the Owner's Trade release", mark: 'waiting', rows: [...owner].sort((x, y) => y.wait - x.wait).map(rowOf) },
   ])
   // The number counts the stuck places only, so its colour is theirs: Trade's waiting on the Owner is not stuck.
@@ -387,8 +392,8 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
     face: { kind: 'stations', at: new Date(now).toISOString(), stations: CI_STATIONS, runs: [
       // One release clears a deliverable's every repository, so they stand as one; the list names each.
       ...[...new Set(stuckOnes.filter(over).map(p => p.deliverable))].map(d => {
-        const own = stuckOnes.filter(p => p.deliverable === d), stem = d.replace(/-(dev|stg|prod)$/, '')
-        return { id: `stuck-${d}`, text: stem === 'trade' ? 'Trade' : stem, title: own.map(p => `${p.repo} ${p.behind} behind main on ${d}`).join('; '), station: own[0].env === 'prod' ? 3 : 2, seconds: own[0].wait, state: 'stopped' as const }
+        const own = stuckOnes.filter(p => p.deliverable === d), stem = stemOf(d)
+        return { id: `stuck-${d}`, text: stem === 'trade' ? 'Trade' : stem, title: own.map(p => `${p.repo} ${p.behind} behind main on ${d}`).join('; '), station: own[0].env === 'prod' && passesStg(own[0]) ? 3 : 2, seconds: own[0].wait, state: 'stopped' as const }
       }),
       ...(owner.length ? [{ id: 'trade-prod', text: 'Trade, waits on you', title: owner.map(p => `${p.repo} ${p.behind} behind main`).join('; '), station: 3, seconds: Math.max(0, ...owner.map(p => p.wait)), state: 'waiting' as const }] : []),
     ] },
