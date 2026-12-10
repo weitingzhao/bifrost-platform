@@ -75,6 +75,31 @@ describe('map-division', () => {
     expect(() => overlapOf({})).toThrow('no totals')
   })
 
+  // m_01M9F9BPVBXGY3EWXJCJVM7F2X: how the domains are cut and whether the lines keep to them are two things, two numbers.
+  it('the files kept to their own domain are a row of their own, first, with the aim, and leave the tests\' share alone', () => {
+    const overlap = { ok: true, data: overlapOf({ totals: { commits: 9, commits_unread: 0, sessions: 3, sessions_unseated: 1, sessions_crossing: 1, out_of_domain_files: 65, domains_shared: 1 }, days: [{ day: '2026-12-07', files: 0, out_of_domain_files: 0 }, { day: '2026-12-08', files: 100, out_of_domain_files: 60 }, { day: '2026-12-09', files: 50, out_of_domain_files: 5 }] }) }
+    const at = (s: unknown[], more: object = { overlap }) => mapBlock('map-division', spec, { ...src(s, [], [judged('plan'), judged('bus')]), ...more } as unknown as BriefSources, NOW)
+    const b = at([std('S21', 18, 5, { of: 1162 })]), first = (x: ReturnType<typeof at>) => (x.card as MapCard).mapFace!.rows[0]!
+    expect(b.card!.main.value).toBe('100%')
+    expect(b.card!.say).toBe('2 of 2 domains as designed · agents kept to their domain for 82% of the files changed in 7 days, aim 95%')
+    expect((b.card as MapCard).mapFace!.rows).toHaveLength(7)
+    expect(first(b)).toMatchObject({ text: 'Agents keep to it', aside: '82%', bad: true, note: "Files changed in the agent's own domain, 7 days, aim 95% · 12-09 90% · 12-08 40%. Not counted above" })
+    expect(b.rows.filter(r => /^2026/.test(r[0]!.text)).map(r => [r[0]!.text, r[1]!.text])).toEqual([['2026-12-09', '90%'], ['2026-12-08', '40%']])
+    expect(first(at([std('S21', 4, 5)]))).toMatchObject({ aside: '96%', bad: false })
+    // Not measured is said, never a number; a map that does not serve it shows no row.
+    expect(first(at([std('S21', null, 5, { why: 'not read whole' })]))).toMatchObject({ aside: '–', note: 'Not measured: not read whole' })
+    expect((at([std('S1', 0)], {}).card as MapCard).mapFace!.rows).toHaveLength(6)
+  })
+
+  it('several domains on one domain\'s tables read as one cause', () => {
+    const use = (domain: string, table: string, owner: string) => ({ domain, table, owner, reads: ['x'] })
+    const base = src([std('S1', 0)], [], [judged('bus', { tables: 'x' }), judged('ci', { tables: 'x' }), judged('approvals', { tables: 'x' })])
+    const caps = base.capabilities as { ok: true; data: object }
+    const b = mapBlock('map-division', spec, { ...base, capabilities: { ok: true, data: { ...caps.data, table_uses: [use('approvals', 'agentrt.control', 'coordination'), use('bus', 'agentrt.mission', 'approvals'), use('ci', 'agentrt.mission', 'approvals'), use('ci', 'agentrt.plan_node', 'approvals')] } } } as unknown as BriefSources, NOW)
+    expect((b.card as MapCard).mapFace!.rows[0]).toMatchObject({ text: 'On its own tables', note: "2 domains read approvals' mission and plan_node · approvals reads coordination's control" })
+    expect(b.card!.say).toContain("(2 on approvals')")
+  })
+
   // 2026-12-09, the Owner: a standard to judge each domain by, so the gap from the plan shows.
   it('each domain against the map\'s tests: the gaps named, what was not read not counted as met, furthest first', () => {
     const gaps = { about: 'says nothing of what it is', line: '2 lines hold the same part: a, b', links: 'links outside contracts to plan', tables: 'uses other domains\' tables: t (plan, written)' }

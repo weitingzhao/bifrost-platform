@@ -11,19 +11,21 @@ import { type CardGauge, gaugeMain } from './cards/cardTypes'
 import type { FaceRow, MapCard, MapFace } from './mapFace'
 import { type ProgressDay, wasOf } from './mapProgress'
 import { CT_DAY } from './briefKit'
-import { UI_BLOCKS } from './blockRegistry'
+import { REGISTERED_DOMAINS, UI_BLOCKS } from './blockRegistry'
 import type { HandedTask, TaskList } from './handedOut'
 import type { OverlapTotals } from '@/domains/foundation/catalog/api/domainStatus'
 
-/** Whether the borders are kept: how many sessions changed another domain's files in the last 7 days. */
+/** Whether the borders are kept: what the sessions of the last 7 days changed in other domains. */
 export const OVERLAP_PATH = '/api/v1/catalog/overlap'
 /** A session that changed files of a domain not its seat's, and which domains. */
 export type Crossing = { session: string; seat?: string; domains?: string[]; out_of_domain_files: number; touched?: { domain: string; files: number; samples?: string[] }[] }
-export type Overlap = OverlapTotals & { crossings: Crossing[] }
+/** A Chicago day of the window, the first and the last not whole: the files the lines changed, and those in other domains. */
+export type OverlapDay = { day: string; files: number; out_of_domain_files: number }
+export type Overlap = OverlapTotals & { crossings: Crossing[]; days: OverlapDay[] }
 export function overlapOf(body: unknown): Overlap {
-  const b = body as { totals?: OverlapTotals; sessions?: Crossing[] } | null
+  const b = body as { totals?: OverlapTotals; sessions?: Crossing[]; days?: OverlapDay[] } | null
   if (!b?.totals || b.totals.sessions == null) throw new Error('session overlap: the answer has no totals')
-  return { ...b.totals, crossings: (b.sessions ?? []).filter(x => x.out_of_domain_files > 0).sort((p, q) => q.out_of_domain_files - p.out_of_domain_files) }
+  return { ...b.totals, days: b.days ?? [], crossings: (b.sessions ?? []).filter(x => x.out_of_domain_files > 0).sort((p, q) => q.out_of_domain_files - p.out_of_domain_files) }
 }
 const stillCounting = (o: OverlapTotals) => (o.commits_unread > 0 ? `${o.commits_unread} of ${o.commits} commits not read yet` : '')
 
@@ -177,11 +179,16 @@ function handedOn(x: TestedDomain, tasks: Read<TaskList> | undefined): Cell {
   if (!ls.length) return { text: 'not handed out', tone: 'down' }
   return { text: [`${ls.filter(isBack).length} of ${ls.length} back`, ...(none.length ? [`not out: ${none.join(', ')}`] : [])].join(' · '), ...(none.length ? { tone: 'down' as const } : {}), title: ls.map(l => `${l.state}: ${l.summary}`).join('\n') }
 }
+/** Where the lobby shows one of the map's domains: under its own name, under another's, or nowhere. */
+function lobbyOf(id: string): string {
+  const d = REGISTERED_DOMAINS.find(x => x.map?.includes(id))
+  return !d ? 'not in the Lobby' : d.name.toLowerCase() === id ? '' : `${d.name} in the Lobby`
+}
 function testedRow(x: TestedDomain, now: number, tasks: Read<TaskList> | undefined): Cell[] {
   const s = movedFrom(x.shape?.steps, now)
   const unknown = x.unknown.length ? `not known: ${x.unknown.join(', ')}` : ''
   return [
-    { text: x.id, href: '#brief?b=line-capabilities&scope=domains' },
+    { text: x.id, href: '#brief?b=line-capabilities&scope=domains', ...(lobbyOf(x.id) ? { sub: lobbyOf(x.id) } : {}) },
     { text: `${x.met} of ${x.of}`, tone: asPlanned(x) ? 'up' : x.gaps.length ? 'down' : 'muted', ...(x.shape ? { sub: pkgs(x.shape.packages, percent(x.shape.package_share)) } : {}) },
     s ? { text: pkgs(s.from.packages, s.from.package_share), sub: `until ${day(s.at)}` } : muted('–', x.shape?.steps === undefined ? 'the map keeps no earlier size yet' : `has not changed in ${MOVED_DAYS} days`),
     { text: `${x.of} of ${x.of}` },
@@ -200,14 +207,42 @@ export function changedRows(src: BriefSources, now: number, days: number): Cell[
 }
 /** The six tests in words, for the widget's rows. */
 const TEST_SAYS: Record<string, string> = { about: 'Says what it is', line: 'Held by one line', size: 'The right size', links: 'Linked by contract', tables: 'On its own tables', files: 'On its own files' }
+const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
+/** Whose tables the domains on others' tables are on, the owner with the most first: a few causes, and not a fault a domain. */
+export function tableCauses(uses: Capabilities['table_uses']): { owner: string; domains: string[]; tables: string[] }[] {
+  const by = new Map<string, { owner: string; domains: string[]; tables: string[] }>()
+  for (const u of uses ?? []) {
+    const c = by.get(u.owner) ?? { owner: u.owner, domains: [], tables: [] }, table = u.table.replace(/^.*\./, '')
+    if (!c.domains.includes(u.domain)) c.domains.push(u.domain)
+    if (!c.tables.includes(table)) c.tables.push(table)
+    by.set(u.owner, c)
+  }
+  return [...by.values()].sort((a, b) => b.domains.length - a.domains.length)
+}
+const causeSays = (c: ReturnType<typeof tableCauses>[number]) => `${c.domains.length > 1 ? `${c.domains.length} domains read` : `${c.domains[0]} reads`} ${c.owner}${c.owner.endsWith('s') ? "'" : "'s"} ${list(c.tables)}`
+/** Do the lines keep to the domains: the map's S21 turned round (it counts the files changed in another domain, in
+ *  percent, and its aim), and the last two days. Not one of the six tests, which say how the domains are cut. */
+export const KEPT = 'S21'
+const inOwn = (d: OverlapDay) => `${Math.floor(((d.files - d.out_of_domain_files) / d.files) * 100)}%`
+const keptSays = (x: Measured) => `${100 - x.value}% of the files changed in 7 days, aim ${100 - x.target}%`
+function keptFace(x: CapStandard | undefined, days: OverlapDay[]): FaceRow[] {
+  if (!x) return []
+  const of = { text: 'Agents keep to it', title: 'The files agents changed that belong to their own line\'s domain. Files that many lines have to edit are not counted as outside.' }
+  if (!isRead(x)) return [{ ...of, aside: '–', note: ['Not measured', x.why].filter(t => t).join(': ') }]
+  const last = days.filter(d => d.files > 0).slice(-2).reverse().map(d => `${d.day.slice(5)} ${inOwn(d)}`)
+  return [{
+    ...of, aside: `${100 - x.value}%`, share: (100 - x.value) / 100, bad: x.value > x.target,
+    note: [`Files changed in the agent's own domain, 7 days, aim ${100 - x.target}%`, ...last].join(' · ') + '. Not counted above',
+  }]
+}
 /** A row a test, a mark a domain, the test most fail first. */
-function divisionFace(tested: TestedDomain[]): MapFace {
+function divisionFace(tested: TestedDomain[], uses: Capabilities['table_uses'], kept: FaceRow[]): MapFace {
   const rows = DOMAIN_TESTS.map((x): FaceRow & { fails: number } => {
     const marks = tested.flatMap(t => { const q = t.tests.find(y => y.key === x.key); return q ? [{ name: t.id, met: q.met }] : [] })
     const fails = marks.filter(m => m.met === false), good = marks.filter(m => m.met).length
-    return { text: TEST_SAYS[x.key] ?? x.key, aside: `${good} of ${marks.length}`, marks: [...fails, ...marks.filter(m => m.met == null), ...marks.filter(m => m.met)], title: x.rule, fails: fails.length, ...(fails.length ? { bad: true, note: fails.map(m => m.name).join(', ') } : {}) }
+    return { text: TEST_SAYS[x.key] ?? x.key, aside: `${good} of ${marks.length}`, marks: [...fails, ...marks.filter(m => m.met == null), ...marks.filter(m => m.met)], title: x.rule, fails: fails.length, ...(fails.length ? { bad: true, note: x.key === 'tables' && uses?.length ? tableCauses(uses).map(causeSays).join(' · ') : fails.map(m => m.name).join(', ') } : {}) }
   })
-  return { rows: rows.sort((a, b) => b.fails - a.fails).map(({ fails: _, ...r }) => r) }
+  return { rows: [...kept, ...rows.sort((a, b) => b.fails - a.fails).map(({ fails: _, ...r }) => r)] }
 }
 
 export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string; scope: string }, src: BriefSources, now: number, unread: (b: Block, reason: string) => Block): Block {
@@ -230,9 +265,10 @@ export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string
   if (!tested.length) return unread({ ...b0, empty: 'the map serves no test of any domain' }, 'the map serves no test of any domain')
   const good = tested.filter(asPlanned)
   const shapeWhy = !shape ? 'sizes not read' : !shape.ok ? `sizes not read: ${shape.reason}` : !shape.data.measured ? `sizes not measured: ${shape.data.why ?? 'no reason served'}` : ''
-  const kept = src.overlap
+  const kept = src.overlap, days = kept?.ok ? kept.data.days : [], s21 = d.standards.find(x => x.id === KEPT), kept21 = s21 && isRead(s21) ? s21 : null
   const keptRows: Cell[][] = kept?.ok
     ? [
+      ...[...days].reverse().filter(x => x.files > 0).map((x): Cell[] => [{ text: x.day, sub: 'files changed in the line\'s own domain' }, { text: inOwn(x) }, muted('–'), muted('–'), muted('–'), muted(`${x.out_of_domain_files} of ${x.files} files in other domains`)]),
       [{ text: 'sessions that changed another domain\'s files' }, { text: `${kept.data.sessions_crossing} of ${kept.data.sessions}`, sub: 'sessions, 7 days' }, muted('–'), muted('–', 'recorded only: the map sets no aim for it'), muted('–'), muted([`${kept.data.out_of_domain_files} files`, stillCounting(kept.data), kept.data.sessions_unseated ? `${kept.data.sessions_unseated} with no seat not judged` : ''].filter(t => t).join(' · '))],
       ...kept.data.crossings.map((x): Cell[] => [
         { text: x.seat ?? x.session, ...(x.domains?.length ? { sub: `its own: ${x.domains.join(', ')}` } : {}) },
@@ -244,7 +280,7 @@ export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string
   const rows: Cell[][] = [
     [{ text: 'Each domain against the design', head: true, sub: [`${good.length} of ${tested.length} as designed`, shapeWhy].filter(x => x).join(' · ') }],
     ...tested.flatMap(x => [testedRow(x, now, src.divisionTasks), ...parts.filter(p => p.domain === x.id).map(partRow)]),
-    [{ text: 'Whether the borders are kept', head: true, sub: 'who worked outside their own domain' }],
+    [{ text: 'Whether the borders are kept', head: true, sub: kept21 ? keptSays(kept21) : 'who worked outside their own domain' }],
     ...keptRows,
     [{ text: 'Over all domains, falls short', head: true, sub: `${d.short.length} of ${d.standards.length} standards` }],
     ...d.short.map(x => standardRow(x, now, src.divisionTasks, c.data.table_uses)),
@@ -261,9 +297,11 @@ export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string
   const bar = by.filter(x => x.of.length).map(x => ({ key: x.key, label: x.label, value: x.of.length, title: x.of.map(t => t.id).join(', '), href }))
   const gauge: CardGauge = { good: tested.reduce((n, x) => n + x.met, 0), of: tested.reduce((n, x) => n + x.of, 0), what: 'tests passed' }
   gauge.was = wasOf(src.mapStatus?.ok ? (src.mapStatus.data as { progress?: ProgressDay[] }).progress : undefined, 'domain_tests', gauge, true)
+  const top = tableCauses(c.data.table_uses)[0]
   const say = [
     `${good.length} of ${tested.length} domains as designed`,
-    ...DOMAIN_TESTS.flatMap(x => { const n = tested.filter(q => q.tests.some(y => y.key === x.key && y.met === false)).length; return n ? [`${n} ${x.word}`] : [] }),
+    ...DOMAIN_TESTS.flatMap(x => { const n = tested.filter(q => q.tests.some(y => y.key === x.key && y.met === false)).length; return n ? [`${n} ${x.word}${x.key === 'tables' && top && top.domains.length > 1 ? ` (${top.domains.length} on ${top.owner}${top.owner.endsWith('s') ? "'" : "'s"})` : ''}`] : [] }),
+    ...(kept21 ? [`agents kept to their domain for ${keptSays(kept21)}`] : []),
   ].join(' · ') || 'every domain as designed'
   const card: MapCard = {
     id: head.id, name: head.title, scope, at: new Date(now).toISOString(), every: '60 s', href, source: 'system', size: 'm', fit: true,
@@ -271,7 +309,7 @@ export function divisionBlock(base: Pick<Block, 'id' | 'title'> & { href: string
     say, ...(kept?.ok ? { side: [`${kept.data.sessions_crossing} of ${kept.data.sessions} sessions changed another domain's files in 7 days${kept.data.commits_unread ? ', still counting' : ''}`] } : {}), chart: bar.length ? { kind: 'segments', parts: bar } : null,
     state: good.length < tested.length || d.short.length ? 'watch' : 'clear',
     exceptions: tested.filter(x => x.gaps.length).slice(0, 3).map(x => ({ key: 'waiting' as const, text: `${x.id}: ${x.met} of ${x.of}`, aside: x.gaps.join(' · '), href })),
-    ...(d.domains.length ? {} : { notMeasured: ['each domain\'s size'] }), mapFace: divisionFace(tested),
+    ...(d.domains.length ? {} : { notMeasured: ['each domain\'s size'] }), mapFace: divisionFace(tested, c.data.table_uses, keptFace(s21, days)),
   }
   return { ...b0, rows, notes: ['A domain outside the platform\'s Go packages (pages, other repositories) shows as 0 packages: its size is not counted here.', ...(inside?.ok ? [] : [`The applications inside payload: not read${inside && !inside.ok ? ` (${inside.reason})` : ''}.`])], card }
 }

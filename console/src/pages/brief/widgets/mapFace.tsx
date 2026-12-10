@@ -2,7 +2,7 @@ import type { FaceRow, MapFace } from '../mapFace'
 import { drawMapFaces } from './mapWidget'
 
 /** So many rows show; the block's own rows say the rest (Show all). */
-const SHOWN = 6
+const SHOWN = 7
 const Row = ({ r }: { r: FaceRow }) => (
   <li data-bad={r.bad ? '' : undefined} title={r.title}>
     <b>{r.text}</b>
