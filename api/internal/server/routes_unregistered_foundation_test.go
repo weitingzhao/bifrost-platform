@@ -4,18 +4,6 @@ package server
 // have no contract row yet (routes_registered_test.go). The list only
 // shrinks: a route leaves when its domain registers it.
 var _ = heldUnregistered(
-	"GET /api/v1/cluster/events",
-	"GET /api/v1/cluster/governance",
-	"GET /api/v1/cluster/metrics",
-	"GET /api/v1/cluster/namespaces",
-	"GET /api/v1/cluster/nodes/{name}/power",
-	"GET /api/v1/cluster/observability",
-	"GET /api/v1/cluster/placement",
-	"GET /api/v1/cluster/postgres",
-	"GET /api/v1/cluster/redis",
-	"GET /api/v1/cluster/service-readiness",
-	"GET /api/v1/cluster/workloads",
-	"GET /api/v1/delivery/prod-judgements",
 	"GET /api/v1/network/clients/{mac}",
 	"POST /api/v1/bus/hooks/gitea",
 )
