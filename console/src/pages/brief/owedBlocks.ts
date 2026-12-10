@@ -4,7 +4,7 @@
  *   plan  a standard the line's rounds name, dated (expected_by or an item's verify_due) and not met: the same rule
  *         and count as the plan page's Owed card (owedObservations);
  *   debt  an entry of TECH_DEBT.md (the ledger debt read): with a line its entries, without one the count per domain;
- *   scan  a law scan that counts a stock (its definition says "A stock") and reads above 0. A flow (hits on the
+ *   scan  a law scan that counts a stock (definition.counts) and reads above 0. A flow (hits on the
  *         commits of a window) is no standing debt and is left out.
  * Every number is a count of a list the platform served or a reading's own value (LAW-8). What the reads do not serve
  * (which line a scan or a domain's debt belongs to) is said, never guessed. A scan row lists the places behind it, as
@@ -113,7 +113,7 @@ export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView 
     // domain claims sits on the every-line page (CoS m_01M95ENXB6).
     const domains = debt?.ok ? (line ? debt.data.domains ?? [] : Object.keys(debt.data.by_domain ?? {})) : []
     const domainOf = (name: string) => domains.find(d => name.startsWith(`law_scan_${d}_`)) ?? null
-    const read = (ev.data.readings ?? []).filter(r => OWED_SCANS.includes(r.name) && !/A flow/.test(r.definition?.rule ?? '') && (!line || domainOf(r.name)))
+    const read = (ev.data.readings ?? []).filter(r => OWED_SCANS.includes(r.name) && r.definition?.counts !== 'flow' && (!line || domainOf(r.name)))
     const unread = read.filter(r => r.status !== 'ok' || r.value == null).map(r => r.name)
     // The places behind each row, when the page asked for them (owed-list): a scan not read says why, never none.
     const pl = src.scanPlaces

@@ -12,8 +12,8 @@ const std = (id: string, over: Partial<PlanCondition> = {}): PlanCondition & { r
   ...over,
 })
 const planOf = (obs: (PlanCondition & { round: string })[] | null) => ({ observations: obs }) as unknown as LinePlanView
-const scan = (name: string, value: number | null, rule = 'A stock: days do not add up.'): Reading =>
-  ({ name, value, status: value == null ? 'unmeasured' : 'ok', unit: 'count', labels: { by_repo: `bifrost-platform ${value ?? 0}, bifrost-ui 0` }, definition: { version: '3', rule } })
+const scan = (name: string, value: number | null, counts: 'stock' | 'flow' = 'stock'): Reading =>
+  ({ name, value, status: value == null ? 'unmeasured' : 'ok', unit: 'count', labels: { by_repo: `bifrost-platform ${value ?? 0}, bifrost-ui 0` }, definition: { version: '3', counts } })
 const src = (over: Partial<BriefSources> = {}): BriefSources => ({
   evaluation: { ok: true, data: { readings: [scan('law_scan_ui_hardcoded_ids', 3), scan('law_scan_ui_layer_order', null), scan('law_scan_words', 4), scan('law_scan_debt', 0)] } },
   debt: { ok: true, data: { measured: true, domains: ['ui'], entries: [{ id: 'TD-9', title: 'old debt', priority: 'P1', domain: 'ui', first_seen: { at: '2026-11-01T00:00:00Z' } }, { id: 'TD-12', title: 'new debt', priority: 'P2', first_seen: { at: '2026-12-01T00:00:00Z' } }] } },
@@ -45,7 +45,7 @@ describe('owed page: one list of three sources', () => {
   })
   // Negative control: a scan whose definition says it counts a flow is no standing debt; one with no reading is said, not 0.
   it('leaves out flow scans and says which scans have no reading', () => {
-    const v = owedView(spec('#brief?preset=owed&line=10-cockpit'), src({ evaluation: { ok: true, data: { readings: [scan('law_scan_ui_api_direct', 4, 'A flow: days add up.'), scan('law_scan_ui_layer_order', null)] } } }), PLAN, NOW)
+    const v = owedView(spec('#brief?preset=owed&line=10-cockpit'), src({ evaluation: { ok: true, data: { readings: [scan('law_scan_ui_api_direct', 4, 'flow'), scan('law_scan_ui_layer_order', null)] } } }), PLAN, NOW)
     expect(v.rows.filter(r => r.source === 'scan')).toEqual([])
     expect(v.missing).toContainEqual({ source: 'scan', why: 'no reading in the window: ui_layer_order', short: 'scan: 1 without a reading' })
   })

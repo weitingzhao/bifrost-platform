@@ -54,7 +54,7 @@ export type Reading = {
   better?: 'higher' | 'lower'
   met?: boolean | null
   prev_met?: boolean | null
-  definition?: { code?: string; version?: string; /** How it is counted, in words; a stock or a flow says so. */ rule?: string }
+  definition?: { code?: string; version?: string; /** How it is counted, in words. */ rule?: string; /** Of a law scan: what main holds, or hits on the window's commits. */ counts?: 'stock' | 'flow' }
   /** The reading's own window (a per-day series gives each day its own). */
   window?: { from: string; to: string; days?: number }
 }

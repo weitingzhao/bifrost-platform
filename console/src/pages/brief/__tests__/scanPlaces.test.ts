@@ -9,7 +9,7 @@ import { readScanPlaces, scanPlacesOneOf, scanPlacesPath } from '../scanPlaces'
 
 const NOW = Date.parse('2026-12-08T12:00:00Z')
 const scan = (name: string, value: number): Reading =>
-  ({ name, value, status: 'ok', unit: 'count', labels: { by_repo: `bifrost-platform ${value}` }, definition: { version: '3', rule: 'A stock: days do not add up.' } })
+  ({ name, value, status: 'ok', unit: 'count', labels: { by_repo: `bifrost-platform ${value}` }, definition: { version: '3', counts: 'stock' } })
 const place = (i: number) => ({ repo: 'bifrost-platform', file: `console/src/a${i}.ts`, line: 10 + i, target: 'hardcoded-id', owner: 'ui', commit: 'abcdef1234567' })
 const src = (over: Partial<BriefSources>): BriefSources => ({
   evaluation: { ok: true, data: { readings: [scan('law_scan_ui_hardcoded_ids', 7)] } },
