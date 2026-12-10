@@ -10,8 +10,8 @@ import { engineServes, type EngineLive } from '@/api/engineLive'
  * (agents?read=brief-pages, the viewer's own sign-in passed on); written to the platform.
  */
 
-import { type BriefGroup, type BriefPageDef, GROUP_KEY, isGroupKey } from '../sdk/pageShape'
-export { type BriefGroup, type BriefPageDef, GROUP_KEY, isGroupKey }
+import { type BriefGroup, type BriefPageDef, isGroupKey } from '../sdk/agents/index'
+export { type BriefGroup, type BriefPageDef, isGroupKey }
 export type PageMap = Record<string, BriefPageDef>
 export type BriefPages = { pages: PageMap; version: number }
 
@@ -33,7 +33,7 @@ export function pagesOf(body: unknown): BriefPages {
     const blocks = ids(p.blocks)
     const groups: Record<string, BriefGroup> = {}
     for (const [g, v] of Object.entries((p.groups ?? {}) as Record<string, { title?: unknown; size?: unknown; blocks?: unknown }>)) {
-      if (!GROUP_KEY.test(g) || v == null || (v.size !== 'L' && v.size !== 'XL')) continue
+      if (!isGroupKey(g) || v == null || (v.size !== 'L' && v.size !== 'XL')) continue
       groups[g] = { ...(typeof v.title === 'string' && v.title ? { title: v.title } : {}), size: v.size, blocks: ids(v.blocks) }
     }
     const off = ids(p.off)

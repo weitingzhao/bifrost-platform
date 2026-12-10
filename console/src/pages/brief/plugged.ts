@@ -1,5 +1,4 @@
-import { type Host, type Plug, start } from '../../sdk/host'
-import type { Data } from '../../sdk/widget'
+import { type Data, type Host, type Plug, start } from '../../sdk/agents/index'
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
 import { isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'

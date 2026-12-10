@@ -6,8 +6,7 @@
  * another summary, is said, not drawn.
  */
 
-import { type BriefGroup, isGroupKey } from '../../sdk/pageShape'
-import { type Proposal, isDrawable } from '../../sdk/proposal'
+import { type BriefGroup, isDrawable, isGroupKey, type Proposal } from '../../sdk/agents/index'
 import { isSummaryWidget } from './briefSpec'
 import { isObj } from './briefKit'
 

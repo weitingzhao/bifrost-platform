@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ENGINE_PAGES_PATH, ENGINE_PAGES_READ, OWN_PREFIX, type BriefPages, type PageMap, fetchBriefPages, ownKey, pagesOnEngine, putBriefPage } from '@/api/briefPages'
 import { engineQueryKey } from '@/api/engine'
 import { useEngineLive } from '@/api/engineLive'
-import type { UserPages } from '../../sdk/page'
+import type { UserPages } from '../../sdk'
 
 export type { UserPages }
 

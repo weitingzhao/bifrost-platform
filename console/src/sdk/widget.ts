@@ -55,9 +55,9 @@ export type Bar = { name: string; good: number | null; of: number; was?: number 
 /** state: not begun, being paid, or paid and waiting to be signed off; left out where nobody says. */
 export type Debt = { id: string; domain: string | null; days: number | null; urgent: boolean; title: string; state?: 'todo' | 'doing' | 'sign' }
 export type Verdict = { id: string; text: string; domain: string | null; verdict: 'met' | 'partly' | 'missed' | 'unread' }
-/** What reached PROD by how it was checked; unread: items the ledger has not read whole yet (the minutes after a
- *  release), in none of the others. */
-export type OnProd = { met: number; partly: number; booked: number; unchecked: number; unread: number }
+/** Things by how they were checked: booked is to be checked, unchecked is of nobody; unread: what was not read yet, so that the
+ *  others are the least they can be. */
+export type Checked = { met: number; partly: number; booked: number; unchecked: number; unread: number }
 /** Where a widget stands beside an earlier day. */
 export type Trend = { way: 'better' | 'worse' | 'same'; value: string; note: string }
 /** The shapes a widget hands its rows over in; any class may use any of them, and each has one
@@ -75,7 +75,7 @@ export type Draw =
   | { as: 'round'; now: number; rounds: Round[] }
   | { as: 'age'; debts: Debt[] }
   | { as: 'verdicts'; verdicts: Verdict[] }
-  | { as: 'checks'; prod: OnProd }
+  | { as: 'checks'; of: Checked }
   | { as: 'word' }
   /** A drawing of the widget's own, for rows no shape fits. Like every other, it is not told which page it is on. */
   | { as: 'own'; view: () => ReactNode }
@@ -105,17 +105,17 @@ export type Widget = {
   rounds?: readonly Round[]
   /** Debt: what is owed. */
   debts?: readonly Debt[]
-  /** History: what was judged, and what reached PROD by how it was checked. */
+  /** History: what was judged, and what is there by how it was checked. */
   verdicts?: readonly Verdict[]
-  prod?: OnProd
+  checked?: Checked
   /** Something of it is broken now: what it is, in a word that follows "is" (degraded, failing). */
   fault?: string
   /** Short of its goal: what is wrong, in a sentence its line wrote for that (Health); without one the page says how far it is. */
   wrong?: string
   /** What it was before, in words. */
   trend?: Trend
-  /** Cards that wait on the Owner: how many, the oldest's seconds. */
-  asks?: { n: number; oldest: number }
+  /** What waits on the reader, in a sentence without its stop. */
+  asks?: string
   worst?: { value: string; note: string }
   /** The rows that want someone, in words, for a shape with no rows of its own. */
   rows?: { text: string; aside: string; title?: string | undefined }[]
@@ -148,15 +148,9 @@ const WIDE: readonly Draw['as'][] = ['track', 'pulse', 'sheet', 'trend', 'bars',
 export const sizeOf = (w: Widget): WidgetFamily => w.size ?? (WIDE.includes(w.draw.as) ? 'XL' : 'L')
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-/** How much reached PROD and nobody checked, in a sentence; with items unread the number is the least it can be. */
-export const neverChecked = (p: OnProd) => p.unchecked
-  ? `${p.unread ? 'At least ' : ''}${plural(p.unchecked, 'thing')} reached PROD and nobody ever checked ${p.unchecked === 1 ? 'it' : 'them'}${p.unread ? `; ${plural(p.unread, 'more thing')} not read yet` : ''}.`
-  : p.unread ? `${plural(p.unread, 'thing')} not read yet.` : 'Everything has been checked or is booked.'
 export const nameOf = (id: string | null) => (id ? DOMAIN_BY_ID.get(id)?.name ?? id : '')
 export const ago = (s: number) => { const t = span(s); return t.endsWith(' d') ? plural(parseInt(t), 'day') : t.endsWith('h') ? plural(parseInt(t), 'hour') : `${parseInt(t)} min` }
 export const dayOf = (t: number | string) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: HOST.zone })
-export const bare = (id: string) => id.replace(/^(?:mail-)?(?:thread:)?/, '')
-export const firstSay = (s: string) => `${s.split(/[;·]/)[0]!.trim()}.`.replace(/\.\.$/, '.')
 export const pct = (good: number, of: number) => shareText({ good, of })
 /** Better or worse as it is shown: by the count of the same whole, by the percent when the whole itself changed. */
 export function trendOf(name: string, now: { good: number; of: number }, was: Earlier): Trend {

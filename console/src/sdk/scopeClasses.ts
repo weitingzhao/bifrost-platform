@@ -7,7 +7,7 @@
 
 import { type BandKind, CLASS_BY_ID } from './classes'
 import { HOST, type Plug } from './host'
-import { type Data, type Debt, type OnProd, type Slot, type Tone, type Trend, type Widget, ago, byDomain, drawable, inRed, inWords, nameOf, neverChecked, plural, trendOf } from './widget'
+import { type Data, type Debt, type Checked, type Slot, type Tone, type Trend, type Widget, ago, byDomain, drawable, inRed, inWords, nameOf, plural, trendOf } from './widget'
 
 /** So many, or so many of so many. */
 export type Count = { n: number; of?: number }
@@ -38,7 +38,7 @@ const debtsOf = (ws: readonly Widget[]) => ws.flatMap(w => w.debts ?? [])
 const mostOf = (xs: readonly Debt[]) => byDomain(xs).filter(([dom]) => dom).map(([domain, own]) => ({ domain, own })).sort((a, b) => b.own.length - a.own.length)[0]
 const roundsOf = (ws: readonly Widget[]) => ws.flatMap(w => w.rounds ?? [])
 const verdictsOf = (ws: readonly Widget[]) => ws.flatMap(w => w.verdicts ?? [])
-const prodOf = (ws: readonly Widget[]): OnProd => ws.flatMap(w => w.prod ?? []).reduce((a, p) => ({ met: a.met + p.met, partly: a.partly + p.partly, booked: a.booked + p.booked, unchecked: a.unchecked + p.unchecked, unread: a.unread + p.unread }), { met: 0, partly: 0, booked: 0, unchecked: 0, unread: 0 })
+const checkedOf = (ws: readonly Widget[]): Checked => ws.flatMap(w => w.checked ?? []).reduce((a, p) => ({ met: a.met + p.met, partly: a.partly + p.partly, booked: a.booked + p.booked, unchecked: a.unchecked + p.unchecked, unread: a.unread + p.unread }), { met: 0, partly: 0, booked: 0, unchecked: 0, unread: 0 })
 
 /** The widgets to look at: those in the red, else those short of their goal. */
 export const lookAt = (ws: readonly Widget[]): Widget[] => { const red = ws.filter(inRed); return red.length ? red : ws.filter(w => w.tone === 'warn' || w.met === false) }
@@ -98,11 +98,11 @@ const now: ClassRule = {
   slots: (ws, dom, d) => {
     const agent = agentOf(dom, d)
     const s = ws.flatMap(w => w.stops ?? []).sort((a, b) => b.seconds - a.seconds)[0]
-    const t = ws.find(w => w.trend)?.trend, asks = ws.find(w => w.asks?.n)?.asks
+    const t = ws.find(w => w.trend)?.trend, asks = ws.find(w => w.asks)?.asks
     return [
       look(ws, w => { const x = [...(w.stops ?? [])].sort((a, b) => b.seconds - a.seconds)[0]; return x ? [`${x.text}, ${ago(x.seconds)}`, x.note] : worstRow(w) }, ws.some(w => w.dark) ? `not read: ${ws.filter(w => w.dark).map(w => w.name).join(', ')}` : 'everything here is moving or at rest'),
       t ? slot('Better or worse', t.value, t.note) : slot('Better or worse', null, 'no earlier count of stops is kept'),
-      asks ? slot('Who moves it', 'You', `${plural(asks.n, 'card')} ${asks.n === 1 ? 'waits' : 'wait'} on you, the oldest ${ago(asks.oldest)}`) : s ? slot('Who moves it', s.who || 'Nobody named', dom == null ? 'no card waits on you' : s.note) : agent('nothing is stopped'),
+      asks ? slot('Who moves it', 'You', asks) : s ? slot('Who moves it', s.who || 'Nobody named', dom == null ? 'nothing waits on you' : s.note) : agent('nothing is stopped'),
     ]
   },
 }
@@ -193,13 +193,13 @@ const history: ClassRule = {
   counts: w => (w.verdicts ? { n: w.verdicts.filter(v => v.verdict === 'met').length, of: w.verdicts.length } : null),
   reads: ({ n, of }) => ({ what: `${n} of ${of} judged this week came true`, tone: graded(n, of) }),
   says: ws => {
-    const p = prodOf(ws), judged = ws.some(w => w.verdicts)
-    const said = neverChecked(p)
-    return p.unchecked ? (judged ? `The bigger hole: ${said.replace(/^At least/, 'at least')}` : said) : ws.find(w => w.tone)?.say ?? ws[0]!.say},
+    const hole = ws.find(w => w.checked?.unchecked)
+    return hole ? (ws.some(w => w.verdicts) ? `The bigger hole: ${hole.say.replace(/^At/, 'at')}` : hole.say) : ws.find(w => w.tone)?.say ?? ws[0]!.say
+  },
   slots: (ws, dom, d) => {
-    const p = prodOf(ws), on = p.met + p.partly + p.booked + p.unchecked, miss = verdictsOf(ws).find(v => v.verdict === 'missed')
+    const p = checkedOf(ws), on = p.met + p.partly + p.booked + p.unchecked, miss = verdictsOf(ws).find(v => v.verdict === 'missed')
     return [
-      look(ws, w => (w.verdicts && miss ? [miss.text, 'did not come true'] : worstRow(w)), p.unchecked ? `${p.unchecked} of ${on} on PROD were never checked` : on ? `${on} on PROD` : ''),
+      look(ws, w => (w.verdicts && miss ? [miss.text, 'did not come true'] : worstRow(w)), p.unchecked ? `${p.unchecked} of ${on} were never checked` : on ? `${on} checked or booked to be` : ''),
       slot('Better or worse', null, 'no earlier judgement is kept'),
       agentOf(dom, d)(),
     ]},

@@ -4,11 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import '../widgetModules'
 import { readScope } from '../agentText'
 import { CLASS_IDS, UI_BLOCKS } from '../blockRegistry'
-import { scopeOf } from '../../../sdk/scope'
-import { boardOf, everyView } from '../../../sdk/scopeBoard'
+import { boardOf, type Draw, everyView, numberOf, pageOf, scopeOf, type Widget, type Widgets } from '../../../sdk/agents/index'
 import { DOMAINS } from '../scopeDomains'
-import { type Widgets, numberOf, pageOf } from '../../../sdk/scopeWidgets'
-import type { Draw, Widget } from '../../../sdk/widget'
 import saved from './saved/widget-readings.json'
 
 /*
@@ -24,15 +21,13 @@ const BRIEF = join(__dirname, '..'), SDK = join(BRIEF, '../../sdk')
 /** A file of the engine as sdk/<name>; of this Console's lobby by its own name. */
 const src = (f: string) => readFileSync(f.startsWith('sdk/') ? join(SDK, f.slice(4)) : join(BRIEF, f), 'utf8')
 const ENGINE = readdirSync(SDK).filter(f => /\.(tsx?|css)$/.test(f)).map(f => `sdk/${f}`)
-/** A widget and its drawing, and the form one is plugged in by: the rest of the engine is the frame. */
-const OF_WIDGET = ['sdk/form.ts', 'sdk/widget.ts', 'sdk/WidgetView.tsx', 'sdk/widget.css']
-const frame = [...ENGINE.filter(f => !OF_WIDGET.includes(f)), 'TopBar.tsx', 'topBar.css', 'agentText.ts', 'scopeData.tsx', 'scopeReads.ts', 'asides.ts', 'lobby.tsx', 'plugged.ts']
-const CODE = frame.filter(f => /\.tsx?$/.test(f)).sort(), STYLES = frame.filter(f => f.endsWith('.css')).sort()
+const own = ['TopBar.tsx', 'topBar.css', 'agentText.ts', 'scopeData.tsx', 'scopeReads.ts', 'asides.ts', 'lobby.tsx', 'plugged.ts']
+const CODE = own.filter(f => /\.tsx?$/.test(f)).sort(), STYLES = own.filter(f => f.endsWith('.css')).sort()
 const bare = (t: string) => t.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '$1')
 
 describe('the files of the frame', () => {
   it.each(CODE)('%s does not read how a widget is drawn', f => expect(bare(src(f)).match(/\.draw\b|\bdraw\s*[:}]/g) ?? []).toEqual([]))
-  it.each([...CODE, 'sdk/widget.ts', 'sdk/WidgetView.tsx'])('%s names no widget and no domain', f => {
+  it.each([...CODE, ...ENGINE.filter(f => !f.endsWith('.css'))])('%s names no widget and no domain', f => {
     const said = new Set([...bare(src(f)).replace(/\{ group: '[^']*' \}|queryKey.*|query\(\[[^\]]*\]/g, '').matchAll(/'([a-z][a-z0-9-]*)'/g)].map(m => m[1]!)), classes = new Set<string>(CLASS_IDS)
     expect([...UI_BLOCKS.map(b => b.id), ...DOMAINS.map(d => d.id)].filter(id => said.has(id) && !classes.has(id))).toEqual([])
   })
@@ -41,7 +36,7 @@ describe('the files of the frame', () => {
 // m_01M9GCJDSY (2026-12-10): a widget lays itself out by its own width and by how much it may say, and the frame that
 // gives it a place does not reach inside it.
 describe('what a widget knows of its place', () => {
-  const WIDGET = readdirSync(join(BRIEF, 'widgets')).filter(f => /\.(tsx?|css)$/.test(f)).map(f => `widgets/${f}`).concat(OF_WIDGET)
+  const WIDGET = readdirSync(join(BRIEF, 'widgets')).filter(f => /\.(tsx?|css)$/.test(f)).map(f => `widgets/${f}`)
   it.each(WIDGET)('%s does not ask the window\'s width', f => expect(bare(src(f)).match(/innerWidth|outerWidth|matchMedia|useNarrow|visualViewport|documentElement|@media[^{]*(width|orientation)|[\d.](d|s|l)?v(w|h|i|b|min|max)\b/g) ?? []).toEqual([]))
   it.each(WIDGET)('%s names none of the three ways', f => expect(bare(src(f)).match(/data-way|dataset\.way|\bWAYS?\b|\/ways'|'(summary|balanced|widgets)'|\.lf-(?!pulse)[\w-]+/g) ?? []).toEqual([]))
   it.each(STYLES)('%s names no part inside a widget', f => expect(bare(src(f)).match(/\.wd\b[^,{]*|\.map-[\w-]+|\.brief-(block|cell|figure|source)[\w-]*/g) ?? []).toEqual([]))

@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Change } from '../../../sdk/agents/calls'
-import type { Read } from '../../../sdk/reading'
+import type { Change, Read } from '../../../sdk/agents/index'
 import { scopeTextFromPlatform } from '../agentText'
 import type { Evaluation } from '../briefCells'
 import { compare } from '../check/sourceCheck'

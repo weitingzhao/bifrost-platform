@@ -3,11 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import '../widgetModules'
 import { readScope } from '../agentText'
 import { CLASS_IDS } from '../blockRegistry'
-import { scopeOf } from '../../../sdk/scope'
-import { WIDGET_BLOCKS, plugOf } from '../plugged'
+import { scopeOf, type Widget } from '../../../sdk/agents/index'
+import { WIDGET_BLOCKS } from '../plugged'
 import { SPOILS, canGoBad } from '../spoil'
-import { trustOf } from '../../../sdk/trust'
-import type { Widget } from '../../../sdk/widget'
 import saved from './saved/widget-readings.json'
 
 /*
@@ -42,9 +40,4 @@ describe('every widget can go bad', async () => {
 
   it('its saved reading, spoiled, is what widget-checks.json says', () => expect(JSON.parse(readFileSync(CHECKS, 'utf8'))).toEqual({ can_go_bad: now }))
   it('every reading a widget is drawn from is saved: npx tsx scripts/save-widget-readings.mts <console>', () => expect([...unsaved]).toEqual([]))
-  it('a reading a day old is not read lately', () => {
-    const b = WIDGET_BLOCKS.find(x => real.has(x.id))!, at = saved.taken_at
-    const d = (now: number) => trustOf(real.get(b.id)!, plugOf(b), { now, readAt: new Map([[b.id, at]]) }).answers[0]!.yes
-    expect([d(at), d(at + 86_400_000)]).toEqual([true, false])
-  })
 })

@@ -1,7 +1,7 @@
 import { type BriefGroup, type BriefPageDef, isGroupKey } from './pageShape'
 
 /*
- * A summary's arrangement (BRIEF-SPEC 5f, 5i): its places in order, each a widget or a group, and the groups' widgets.
+ * A summary's arrangement: its places in order, each a widget or a group, and the groups' widgets.
  * A widget is in one place only. Moving, taking off, grouping and ungrouping are worked out here, apart from the page,
  * so they are tested without a browser.
  */

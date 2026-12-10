@@ -1,7 +1,6 @@
 import { chooseConsoleLook, wearConsoleLook } from '@/lib/shell/useConsoleAppearance'
-import { HOST } from '../../../sdk/host'
-import type { Theme } from '../../../sdk/theme'
-import { followRest, startThemes } from '../../../sdk/themes'
+import { followRest, startThemes, type Theme } from '../../../sdk'
+import { HOST_OF } from '../plugged'
 import type { Look } from './tokens'
 import './wear.css'
 
@@ -10,7 +9,7 @@ import './wear.css'
  * whole Console; any other by the Lobby's pages alone, for as long as one of them is open.
  */
 
-const KEY = `${HOST.id}.theme`
+const KEY = `${HOST_OF.id}.theme`
 const isLook = (t: Theme): t is Look => !!t.own && 'style' in t
 const kept = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 /** The look the Console wears now. */

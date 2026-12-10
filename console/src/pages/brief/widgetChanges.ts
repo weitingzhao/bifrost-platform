@@ -1,7 +1,4 @@
-import { type Change, formsAfter, hostWith } from '../../sdk/agents/calls'
-import type { WidgetForm } from '../../sdk/form'
-import { start } from '../../sdk/host'
-import type { Read, Reading } from '../../sdk/reading'
+import { type Change, formsAfter, hostWith, type Read, type Reading, start, type WidgetForm } from '../../sdk/agents/index'
 import type { Evaluation, Read as Answered } from './briefCells'
 import type { ReadDef } from './briefReadList'
 import { HOST_OF } from './plugged'

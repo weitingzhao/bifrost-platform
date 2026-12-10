@@ -1,19 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CLASS_IDS } from '../blockRegistry'
-import type { Scope } from '../../../sdk/scope'
-import { saveReading, watched } from '../spoil'
-import { type Kept, type Widgets, numberOf } from '../../../sdk/scopeWidgets'
-import { ruled } from '../../../sdk/scopeClasses'
-import { trustOf, trusted } from '../../../sdk/trust'
-import { trustIn, trustText } from '../../../sdk/trustPage'
-import { everyView } from '../../../sdk/scopeBoard'
-import type { ScopeData, Widget } from '../widgets/widget'
+import { CLASS_IDS } from '../classes'
+import type { Scope } from '../scope'
+import { everyView } from '../scopeBoard'
+import { ruled } from '../scopeClasses'
+import { type Kept, type Widgets, numberOf } from '../scopeWidgets'
+import { trustOf, trusted } from '../trust'
+import { trustIn, trustText } from '../trustPage'
+import type { Data, Widget } from '../widget'
 
 const w = (id: string, over: Partial<Widget> = {}): Widget => ({ id, kind: 'health', domain: 'ci', name: id, value: '1', unit: '', say: 'x', met: true, share: { good: 2, of: 2 }, draw: { as: 'word' }, ...over })
 const B = { id: 'a', goal: 'g', goal_by: 'ci m_1' } as Parameters<typeof trustOf>[1]
 const all = (ws: Widget[], reading: Kept['reading'] = []): Widgets => Object.fromEntries(CLASS_IDS.map(k => { const own = ws.filter(x => x.kind === k); return [k, { whole: own, parts: own, reading: k === 'now' ? reading : [], dark: [], why: null, refused: [], spare: [] }] })) as unknown as Widgets
-const NOW = 100 * 60_000, D = { now: NOW } as ScopeData
+const NOW = 100 * 60_000, D = { now: NOW } as Data
 
 describe('trust', () => {
   it('is four questions, a quarter each; what nobody asked is not a yes', () => {
@@ -43,7 +42,7 @@ describe('trust', () => {
     expect(trustText(trustIn(ws, { kind: 'health', dom: null })!)).toBe('Wrong')
   })
   it('is out of the layout\'s flow: nothing moves for it', () => {
-    const css = readFileSync(new URL('../../../sdk/trust.css', import.meta.url), 'utf8')
+    const css = readFileSync(new URL('../trust.css', import.meta.url), 'utf8')
     expect(css).toMatch(/\.tr-card \{ position: absolute; z-index: 1; top: 2px; right: 13px; \}/)
     expect(css).toMatch(/\.tr-pop \{ position: fixed;/)
   })
@@ -54,15 +53,7 @@ describe('a class still being read does not look whole', () => {
   it('says how many are to come, and nothing of all of it', () => {
     const ws = all([w('a', stop)], [{ id: 'x', home: 'ci', split: false }])
     expect(numberOf(ws, 'now', null)).toMatchObject({ reading: 1, left: '1 still being read', total: { what: 'stopped, 1 still being read' } })
-    const v = everyView(ws, null, { ...D, people: new Map(), rounds: new Map(), titles: new Map(), cards: new Map(), dark: new Map() } as ScopeData)
+    const v = everyView(ws, null, { ...D, people: new Map(), rounds: new Map(), titles: new Map(), cards: new Map(), dark: new Map() } as Data)
     expect([v.partial, v.what, v.say]).toEqual([true, 'All domains, all five classes, 1 still being read', 'Nothing that was read is in the red.'])
-  })
-})
-
-describe('a reading that is saved', () => {
-  it('keeps the fields a widget asked for, and nothing of an account nor anybody\'s words', () => {
-    const used = new Set<string>(), body = { slots: [{ connected: true, note: 'somebody said this', size: 3 }], account_snapshot: { cash: 1 }, other: 1 }
-    const b = watched(body, used); void b.slots[0]!.connected; void b.slots.map(x => x.note); void b.account_snapshot.cash
-    expect(saveReading(body, used)).toEqual({ slots: [{ connected: true, note: 'Words' }] })
   })
 })

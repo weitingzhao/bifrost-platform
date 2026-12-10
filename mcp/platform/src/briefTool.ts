@@ -1,7 +1,7 @@
 /**
  * get_brief: the Console's #brief blocks as compact text, for an agent to judge from (UI pilot, 2026-12-04). It runs
- * the Console's own pure brief modules (console/src/pages/brief, and the engine they run on, console/src/sdk: briefSpec, briefModel, briefCells, servicesBlocks,
- * briefText), so the page a person opens and the text an agent reads decide the same reads and draw the same blocks.
+ * the Console's own pure brief modules (console/src/pages/brief: briefSpec, briefModel, briefCells, servicesBlocks,
+ * briefText) and the engine they run on, by its door for agents (console/src/sdk/agents/index.ts, no React), so the page a person opens and the text an agent reads decide the same reads and draw the same blocks.
  *
  * The modules are imported when the tool is called, never at the top: every session's MCP server starts from the
  * same checkout, and a Console change that stopped them resolving must break this one tool, not the server's start.

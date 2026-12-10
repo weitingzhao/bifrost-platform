@@ -4,12 +4,11 @@ import '../widgetModules'
 import { UI_BLOCKS } from '../blockRegistry'
 import { CHECKS_HOLD_MS, agreementsOf, reportOf } from '../check/checks'
 import { checkOnce, compare, lineOf, spoiledLine } from '../check/sourceCheck'
-import type { Widget } from '../../../sdk/widget'
+import { trustOf, type Widget } from '../../../sdk/agents/index'
 import type { Way } from '../check/way'
 import { WAYS } from '../check/ways'
 import { seatByThread } from '../briefCells'
 import { needsOwnerBlock } from '../ownerBlocks'
-import { trustOf } from '../../../sdk/trust'
 import saved from './saved/widget-readings.json'
 
 // Asked 2026-12-10 (task m_01M9F7A070114YYS5KY566QTTF): every widget's number against its source by the hour, worked

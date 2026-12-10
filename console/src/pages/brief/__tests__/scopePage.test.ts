@@ -3,24 +3,17 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CLASS_IDS, UI_BLOCKS, type RegisteredBlock } from '../blockRegistry'
 import { parseBriefHash } from '../briefSpec'
-import { findIn } from '../../../sdk/findWidget'
-import { scopeAddress, scopeOf, stepOf } from '../../../sdk/scope'
-import { boardOf, everyView, ownView, scopeText } from '../../../sdk/scopeBoard'
-import { laidOut, pageKey, putOn, takenOff } from '../../../sdk/scopeArrange'
-import { inRed, pct } from '../../../sdk/widget'
-import { refusal, ruleOf, stood, totalOf } from '../../../sdk/scopeClasses'
+import { everyView, findIn, pick, scopeAddress, scopeOf, scopeText, totalOf, widgetsOf as madeOf } from '../../../sdk/agents/index'
 import { historyAside } from '../asides'
 import { cardReads } from '../scopeReads'
 import { DOMAINS, domainOfSeat } from '../scopeDomains'
 import { SPARE_BLOCKS, WIDGET_BLOCKS, homeOf, plugOf } from '../plugged'
-import { chosen, numberOf, pageOf, pick, widgetsOf as madeOf, within } from '../../../sdk/scopeWidgets'
 import type { CardSummary } from '../cards/cardTypes'
 import { earlierOf, reportOf } from '../check/checks'
 import verdictsWidget from '../widgets/verdicts.widget'
 import agentsWidget from '../widgets/agents.widget'
-import { cardWidget } from '../widgets/card'
 import onprodWidget from '../widgets/onprod.widget'
-import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
+import type { ScopeData, WidgetModule } from '../widgets/widget'
 
 /*
  * m_01M9ER1SX6 (2026-12-09): one page for every scope, a widget a plugin, a number the same wherever it is counted.
@@ -28,7 +21,6 @@ import type { ScopeData, Widget, WidgetModule } from '../widgets/widget'
 const BRIEF = join(__dirname, '..')
 const data = (cards: CardSummary[] = []): ScopeData => ({ now: 0, cards: new Map(cards.map(c => [c.id, c])), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() })
 const card = (id: string, good: number, of: number): CardSummary => ({ id, name: id, scope: '', at: null, every: '', main: { value: String(good), unit: '' }, say: `${id} says.`, state: good === of ? 'clear' : 'watch', exceptions: [], chart: null, href: '', source: 'system', size: 's', gauge: { good, of, what: 'x', was: null } }) as CardSummary
-const block = (id: string, kind: string, home: string | null): RegisteredBlock => ({ ...UI_BLOCKS.find(b => b.kind === 'block')!, id, name: id, class: kind as never, home, product: 'brief', no_widget: undefined, no_summary: undefined, sum_of: undefined, summary: kind === 'health' ? { goal: 'All of it' } : undefined }) as unknown as RegisteredBlock
 const none: ReadonlyMap<string, WidgetModule> = new Map()
 const widgetsOf = (d: ScopeData, blocks?: readonly RegisteredBlock[], modules: ReadonlyMap<string, WidgetModule> = none) => madeOf(d, blocks?.map(b => plugOf(b, modules)))
 
@@ -59,45 +51,6 @@ describe('the page', () => {
   })
 })
 
-describe('a widget plugged in', () => {
-  const blocks = DOMAINS.slice(0, 3).flatMap((d, i) => [block(`a${i}`, 'health', d.id), block(`b${i}`, 'health', d.id)])
-  const cards = blocks.map((b, i) => card(b.id, i % 2 ? 4 : 3, 4))
-  const all = widgetsOf(data(cards), blocks, none)
-  const count = (ws: readonly Widget[]) => totalOf('health', ws)?.count ?? { n: 0, of: 0 }
-
-  it('counts once on its domain and once in the lobby: the domains add up to it', () => {
-    const top = count(pick(all, { kind: 'health', dom: null }))
-    const own = DOMAINS.map(d => count(pick(all, { kind: 'health', dom: d.id })))
-    expect(top).toEqual({ n: 3, of: 6 })
-    expect(own.reduce((a, c) => ({ n: a.n + c.n, of: a.of + (c.of ?? 0) }), { n: 0, of: 0 })).toEqual(top)
-  })
-  it('is the same widget in its summary and the lobby, and picked out of either', () => {
-    const at = DOMAINS[0]!.id
-    const [lobby, own, alone] = [{ dom: null }, { dom: at }, { dom: at, only: ['a0'] }].map(s => pageOf(all, { kind: 'health', ...s }, data(cards)))
-    expect(own!.widgets.find(w => w.id === 'a0')).toEqual(lobby!.widgets.find(w => w.id === 'a0'))
-    // The number is of those picked, and what it is a part of stands beside it.
-    expect(alone!.widgets.map(w => w.id)).toEqual(['a0'])
-    expect(numberOf(all, 'health', at, ['a0']).total!.count.of).toBe(1)
-    expect(alone!.wide).toContain(`all ${lobby!.big}${lobby!.unit ?? ''}`)
-    expect(lobby!.wide).toBeUndefined()
-    expect(chosen(own!.widgets, ['a0']).map(w => w.id)).toEqual(['a0'])
-    expect(chosen(own!.widgets, ['gone'])).toEqual(own!.widgets)
-    const a = scopeAddress({ kind: 'health', dom: at, only: ['a0', 'b0'] })
-    expect(a).toContain('w=a0,b0')
-    expect(scopeOf(a)).toEqual({ kind: 'health', dom: at, only: ['a0', 'b0'] })
-  })
-  it('one that does not say what its class adds up is refused', () => {
-    const m: WidgetModule = { block: 'bad', make: () => ({ id: 'bad', kind: 'now', domain: null, name: 'Bad', value: '1', unit: '', say: 'x', draw: { as: 'word' } }) }
-    expect(widgetsOf(data(), [block('bad', 'now', DOMAINS[0]!.id)], new Map([['bad', m]])).now.refused[0]!.why).toBe('it does not say what is stopped')
-  })
-  it('one not read is out of the sum, and said', () => {
-    const lab = [block('x', 'health', DOMAINS[0]!.id), block('y', 'health', DOMAINS[0]!.id)]
-    const got = widgetsOf(data([card('x', 4, 4), { ...card('y', 4, 4), state: 'unmeasured' } as CardSummary]), lab, none)
-    expect(count(got.health.whole)).toEqual({ n: 1, of: 1 })
-    expect(numberOf(got, 'health', null).total!.what).toContain('1 not read')
-  })
-})
-
 // owner_said be17a8c1, 40ce39aa and the ones after (2026-12-09): one lobby, two rows, whose and what.
 describe('the two rows', () => {
   const d = data(WIDGET_BLOCKS.map(b => card(b.id, 1, 2))), all = widgetsOf(d)
@@ -123,27 +76,6 @@ describe('the two rows', () => {
       expect(scopeOf(`#brief${q}`), q).toEqual({ kind: 'now', dom: null, every: true })
     }
     expect(scopeOf('#brief?lead=health&at=nowhere')).toEqual({ kind: 'health', dom: null })
-  })
-  it('a summary of one’s own stands at its own address, of every class, and says what is on it alone', () => {
-    const mine = scopeOf('#brief?own=my-morning')!
-    expect([mine, scopeAddress(mine), pageKey(mine)]).toEqual([{ kind: CLASS_IDS[0], dom: null, every: true, own: 'my-morning' }, '#brief?own=my-morning', 'my-morning'])
-    expect(scopeOf('#brief?own=not mine')?.own).toBeUndefined()
-    expect(ownView(all, d, 'Morning', [])).toMatchObject({ what: 'Morning', big: '', widgets: [] })
-    const on = [pick(all, { kind: 'health', dom: null })[0]!, pick(all, { kind: 'debt', dom: null })[0]!]
-    const text = scopeText(all, mine, ownView(within(all, on.map(w => w.id)), d, 'Morning', on))
-    expect(text).toContain('Morning (#brief?own=my-morning)')
-    expect(text.split('\n').filter(l => l.startsWith('- '))).toHaveLength(2)
-    // A widget that is not on it says nothing there.
-    expect(ownView(within(all, ['map-inventory']), d, 'Morning', on).say).not.toContain('stopped')
-  })
-  it('the classes step round, all of them among them', () => {
-    expect(stepOf(every('ci'), 1)).toMatchObject({ kind: CLASS_IDS[0], dom: 'ci' })
-    expect(stepOf({ kind: CLASS_IDS[0]!, dom: 'ci' }, -1)).toMatchObject({ every: true, dom: 'ci' })
-  })
-  it('the table is a row a domain, each number the one its own page shows', () => {
-    const rows = boardOf(all)
-    expect(rows.filter(r => r.dom).map(r => r.dom)).toEqual(DOMAINS.map(x => x.id))
-    for (const r of rows.filter(x => x.dom)) for (const c of r.cells) expect(c.total).toEqual(numberOf(all, c.kind, r.dom).total)
   })
   it('an agent reads the same choice: every domain by name, a domain’s widgets class by class', () => {
     const text = (dom: string | null) => scopeText(all, every(dom), everyView(all, dom, d))
@@ -173,60 +105,6 @@ describe('the numbers agree', () => {
     const b = health.find(x => x.summary?.goal && !x.sum_of)!, { gauge: _, ...c } = card(b.id, 1, 1)
     const w = alone(b, { ...c, main: { value: '23.0 h', unit: 'old' }, met: { good: 1, of: 4 } } as CardSummary)
     expect([w.value, w.unit, totalOf('health', [w])?.text]).toEqual(['25%', '1 of 4', '25'])
-  })
-  it('every widget of a page is at its goal, short of it, without one, or not read: none is said twice', () => {
-    const cs = health.map((b, i) => (i % 3 === 0 ? card(b.id, i % 2, 1) : i % 3 === 1 ? { ...card(b.id, 1, 1), gauge: undefined } : { ...card(b.id, 1, 1), state: 'unmeasured' as const }) as CardSummary)
-    const all = widgetsOf(data(cs), health, none), n = numberOf(all, 'health', null), say = n.total!.what
-    const said = [/of (\d+) at/, /, (\d+) ha/, /(\d+) not read/].map(re => Number(re.exec(say)?.[1] ?? 0))
-    expect(said.reduce((a, x) => a + x, 0)).toBe(all.health.whole.length)
-  })
-  it('the agent reads how old the oldest number is, what was not read, and which do not count', () => {
-    const b = health.find(x => x.summary?.goal && !x.sum_of)!, bare = health.find(x => !x.summary?.goal)!, gone = health.find(x => x.id !== b.id && x.id !== bare.id)!
-    const all = widgetsOf(data([card(b.id, 1, 4), { ...card(bare.id, 1, 1), gauge: undefined } as CardSummary, { ...card(gone.id, 1, 1), state: 'unmeasured' }]), [b, bare, gone], none), s = { kind: 'health' as const, dom: null }
-    const text = scopeText(all, s, pageOf(all, s, data()), 0, 120_000).split('\n')
-    expect(text[0]).toMatch(/the oldest read 2 min old, 1 not read: ./)
-    expect(text.filter(l => l.startsWith('- ')).map(l => /not counted/.test(l))).toHaveLength(3)
-    expect(text.filter(l => /, not counted\./.test(l))).toHaveLength(1)
-    expect(text.some(l => /: 25% 1 of 4\./.test(l))).toBe(true)
-  })
-  it('one rounding: the card, the chip and the verdict say the same of any share, and 100 is all of it', () => {
-    const b = health.find(x => x.summary?.goal && !x.sum_of)!
-    for (let of = 1; of <= 60; of++) for (let g = 0; g <= of; g++) {
-      const w = alone(b, card(b.id, g, of)), t = totalOf('health', [w])!, v = pageOf(widgetsOf(data([card(b.id, g, of)]), [b], none), { kind: 'health', dom: null }, data())
-      if (new Set([w.value, `${t.text}%`, `${v.big}%`, pct(g, of)]).size > 1 || (t.text === '100') !== (g === of)) throw new Error(`${g} of ${of}: ${w.value} ${t.text} ${v.big} ${pct(g, of)}`)
-    }
-  })
-  it('one that adds others up is shown and not counted', () => {
-    const b = { ...block('sum', 'health', DOMAINS[0]!.id), sum_of: ['a', 'b'] }, w = alone(b, card('sum', 1, 2))
-    expect([refusal(w), totalOf('health', [w])]).toEqual([null, null])
-    expect(UI_BLOCKS.flatMap(x => x.sum_of ?? []).filter(id => !UI_BLOCKS.some(x => x.id === id))).toEqual([])
-  })
-})
-
-// m_01M9EZTQ4J (2026-12-09): red is for what somebody is to act on today.
-describe('red', () => {
-  const w = (x: Partial<Widget>): Widget => stood({ id: 'x', kind: 'health', domain: 'ci', name: 'X', value: '', unit: '', say: 'x', draw: { as: 'word' }, ...x })
-  it('is for stopped, late or broken; short of a goal is amber, however far', () => {
-    expect(w({ met: false, share: { good: 0, of: 9 }, tone: 'bad' }).tone).toBe('warn')
-    expect(w({ met: false, fault: 'degraded' }).tone).toBe('bad')
-    expect([w({ late: true }), w({ fault: 'failing' }), w({ stops: [{ text: 'a', say: 'a', seconds: 1, who: '', note: '' }] }), w({ tone: 'bad' })].map(inRed)).toEqual([true, true, true, false])
-  })
-  it('the table’s sentence says what', () => {
-    const b = block('gate', 'health', DOMAINS[0]!.id), all = widgetsOf(data([{ ...card('gate', 1, 2), fault: 'degraded' } as CardSummary]), [b], none)
-    expect(everyView(all, null, data()).say).toBe(`${DOMAINS[0]!.name}'s gate degraded.`)
-  })
-})
-
-describe('the reader’s order', () => {
-  const none = () => null
-  it('a widget that comes later stands last; one taken off stays off until it is put back', () => {
-    const kept = putOn(laidOut(undefined, ['a', 'b'], none), undefined, 'a')
-    const off = takenOff(laidOut(kept, ['a', 'b'], none), kept, 'a')
-    const l = laidOut(off, ['a', 'b', 'c'], none)
-    expect(l.a.order).toEqual(['b', 'c'])
-    expect(l.off).toEqual(['a'])
-    const back = putOn(l, off, 'a')
-    expect(laidOut(back, ['a', 'b', 'c'], none).a.order).toEqual(['b', 'c', 'a'])
   })
 })
 
@@ -280,43 +158,21 @@ describe('History beside the week before', () => {
 describe('what reached PROD, while the ledger is not read whole', () => {
   const say = (unchecked: number, left: number) => {
     const d = { ...data(), lines: { ok: true, data: { lines: [{ id: '11-station', acceptance: { shipped_unrequested: unchecked }, rollup: { items_unread: 0, items_counts_unread: left } }] } } } as never
-    const own = onprodWidget.rows(d) as never[]
-    const w = onprodWidget.of(own, d, null as never) as Widget
-    return [w.say, ruleOf('history').says([w])]
+    const w = onprodWidget.of(onprodWidget.rows(d) as never[], d, null as never)
+    return w.say
   }
   it('says the number is the least it can be, and how many are not read', () => {
-    expect(say(300, 142)).toEqual(Array(2).fill('At least 300 things reached PROD and nobody ever checked them; 142 more things not read yet.'))
-    expect(say(0, 5)[0]).toBe('5 things not read yet.')
+    expect(say(300, 142)).toBe('At least 300 things reached PROD and nobody ever checked them; 142 more things not read yet.')
+    expect(say(0, 5)).toBe('5 things not read yet.')
   })
   it('says the number alone once everything is read', () => {
-    expect(say(442, 0)).toEqual(Array(2).fill('442 things reached PROD and nobody ever checked them.'))
+    expect(say(442, 0)).toBe('442 things reached PROD and nobody ever checked them.')
   })
 })
 
-// Local, 2026-12-10: Health read "Worse" for one card that went from 97.07% to 97.07% of a larger whole.
-describe('Health beside what it was', () => {
-  const at = (good: number, of: number, wasGood?: number, wasOf?: number) => cardWidget({ id: 'coverage', name: 'Coverage', say: 'x', main: { value: '', unit: '' }, state: 'watch', exceptions: [], chart: null,
-    gauge: { good, of, what: 'places', was: wasGood == null ? null : { good: wasGood, of: wasOf!, since: '12-09' } } } as unknown as CardSummary, 'health')
-  const said = (...ws: Widget[]) => ruleOf('health').slots(ws, null, data()).find(s => s.head === 'Better or worse')!
-  it('a share that shows the same percent of another whole is the same', () => {
-    expect(said(at(11476, 11823, 11459, 11805))).toMatchObject({ value: 'The same', note: 'Coverage, 11459 of 11805 → 11476 of 11823 since 12-09' })
-    expect(said(at(90, 100, 95, 99)).value).toBe('Worse')
-  })
-  it('of the same whole, one more is better and none more is the same', () => {
-    expect([said(at(14, 16, 13, 16)).value, said(at(13, 16, 14, 16)).value, said(at(14, 16, 14, 16)).value]).toEqual(['Better', 'Worse', 'The same'])
-  })
-  it('counts every widget that keeps an earlier value', () => {
-    expect(said(at(14, 16, 13, 16), at(13, 16, 14, 16), at(12, 16, 14, 16), at(1, 2))).toMatchObject({ value: 'Worse', note: '2 worse, 1 better; Coverage, 14 → 13 since 12-09' })
-    expect(said(at(14, 16, 13, 16), at(13, 16, 14, 16)).value).toBe('Mixed')
-    expect(said(at(1, 2))).toMatchObject({ unmeasured: true })
-  })
-  it('takes the last day before today the hourly check kept, where the card keeps none', () => {
-    const now = Date.parse('2026-12-11T18:00:00Z')
-    const earlier = earlierOf(reportOf({ checked_at: '', widgets: [], days: [{ date: '2026-12-09', shares: { coverage: [10, 16] } }, { date: '2026-12-10', shares: { coverage: [13, 16] } }, { date: '2026-12-11', shares: { coverage: [15, 16] } }] }), now)
-    expect(ruleOf('health').slots([at(14, 16)], null, { ...data(), earlier })[1]).toMatchObject({ value: 'Better', note: 'Coverage, 13 → 14 since 12-10' })
-    expect(earlierOf(reportOf({ widgets: [] }), now).size).toBe(0)
-  })
-  it('is not measured when fewer than half keep one', () => {
-    expect(said(at(14, 16, 13, 16), at(1, 2), at(1, 2))).toMatchObject({ unmeasured: true, note: 'only 1 of 3 keeps an earlier value; Coverage, 13 → 14 since 12-09' })
-  })
+it('the day before today the hourly check kept is what a share is set beside', () => {
+  const now = Date.parse('2026-12-11T18:00:00Z'), days = [{ date: '2026-12-09', shares: { coverage: [10, 16] } }, { date: '2026-12-10', shares: { coverage: [13, 16] } }, { date: '2026-12-11', shares: { coverage: [15, 16] } }]
+  expect(earlierOf(reportOf({ checked_at: '', widgets: [], days }), now).get('coverage')).toEqual({ good: 13, of: 16, since: '12-10' })
+  expect(earlierOf(reportOf({ widgets: [] }), now).size).toBe(0)
 })
+it('a block that adds others up names blocks there are', () => expect(UI_BLOCKS.flatMap(x => x.sum_of ?? []).filter(id => !UI_BLOCKS.some(x => x.id === id))).toEqual([]))

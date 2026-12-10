@@ -6,7 +6,7 @@ import { fracText, gradeOf, notJudged, isGraded, shareText } from './cards/cardT
 import { agoText, leftText, useNow } from './ticker'
 import { NotebookPen, RotateCw } from 'lucide-react'
 import { UI_BLOCKS, type BandKind } from './blockRegistry'
-import { KindName } from '../../sdk/KindMark'
+import { KindName } from '../../sdk'
 import { TopBar, type Trail } from './TopBar'
 
 /*

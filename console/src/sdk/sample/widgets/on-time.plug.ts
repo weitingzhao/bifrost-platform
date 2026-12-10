@@ -1,6 +1,5 @@
-import type { Plug } from '../../host'
+import { type Plug, pct } from '../../agents/index'
 import type { Harbour } from '../numbers'
-import { pct } from '../../widget'
 
 const GOAL = 95
 export default {

@@ -1,6 +1,5 @@
-import { type Place, systemOf } from '../agents/calls'
 import { keepInFiles } from '../agents/keepFile.mjs'
-import { type Host, type Plug, start } from '../host'
+import { type Host, type Place, type Plug, start, systemOf } from '../agents/index'
 import { READINGS, asked, numbers } from './numbers'
 
 /*

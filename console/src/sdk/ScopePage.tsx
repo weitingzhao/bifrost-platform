@@ -110,7 +110,7 @@ export function ScopePage({ scope }: { scope: Scope }) {
   const { Head, Undo } = PAGE
   const leaf = one ? { name: one.name, back: scopeAddress({ ...scope, only: [] }) } : own ? { name: title, back: scopeAddress({ kind, dom, every: true }) } : null
   return (
-    <main className={['lf-page', PAGE.className].filter(Boolean).join(' ')} data-testid="brief-scope" data-wide="">
+    <main className={['lf-page', PAGE.className].filter(Boolean).join(' ')} data-testid="brief-scope" data-wide="" data-alone={PAGE.housed ? undefined : ''}>
       <Head open={leaf} dom={dom} trust={trust ? <TrustTop trust={trust} /> : null} tools={<PageTools on={page.tools} />} read={at} onRefresh={refresh} as={text ? 'text' : 'page'} page={scopeAddress(scope)} text={textAddress(scope)} />
       {readers}
       {page.undo ? <Undo key={page.undo.n} message={page.undo.said} onAction={page.undo.run} onClose={page.undo.forget} /> : null}

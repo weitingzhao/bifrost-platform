@@ -1,5 +1,4 @@
-import type { Answer, Goal, Reading } from '../../sdk/reading'
-import { inAmount } from '../../sdk/words'
+import { type Answer, type Goal, inAmount, type Reading } from '../../sdk/agents/index'
 import type { Evaluation, Reading as Row } from './briefCells'
 import { type ReadDef, evaluationRead } from './briefReadList'
 import { wordsFor } from './readingWords'

@@ -181,11 +181,11 @@ function Verdicts({ w, d }: { w: Widget; d: Of<'verdicts'> }) {
     </>
   )
 }
-function Checks({ d: { prod: p } }: { d: Of<'checks'> }) {
+function Checks({ w, d: { of: p } }: { w: Widget; d: Of<'checks'> }) {
   const total = p.met + p.partly + p.booked + p.unchecked, many = total > 200, C = many ? 22 : 14, step = 440 / C, rowH = many ? 17 : 26
   return (
     <>
-      <svg className="wd-dots" viewBox={`0 0 440 ${Math.ceil(total / C) * rowH + 6}`} width="100%" role="img" aria-label="Everything on PROD, a dot each">{Array.from({ length: total }, (_, i) => <circle key={i} cx={step / 2 + (i % C) * step} cy={rowH / 2 + 2 + Math.floor(i / C) * rowH} r={many ? 5.3 : 8} data-v={i < p.met ? 'met' : i < p.met + p.partly ? 'partly' : i < p.met + p.partly + p.booked ? 'booked' : 'never'} />)}</svg>
+      <svg className="wd-dots" viewBox={`0 0 440 ${Math.ceil(total / C) * rowH + 6}`} width="100%" role="img" aria-label={`${w.name}, a dot each`}>{Array.from({ length: total }, (_, i) => <circle key={i} cx={step / 2 + (i % C) * step} cy={rowH / 2 + 2 + Math.floor(i / C) * rowH} r={many ? 5.3 : 8} data-v={i < p.met ? 'met' : i < p.met + p.partly ? 'partly' : i < p.met + p.partly + p.booked ? 'booked' : 'never'} />)}</svg>
       <p className="wd-more">{p.met ? <><b data-v="met">{p.met}</b> came true, </> : null}{p.partly ? <><b data-v="partly">{p.partly}</b> partly, </> : null}{p.booked ? <><b>{p.booked}</b> booked to be checked, </> : null}<b>{p.unchecked}</b> never checked</p>
     </>
   )

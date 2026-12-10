@@ -1,5 +1,4 @@
-import type { Reading } from '../reading'
-import type { Data, Debt, Run } from '../widget'
+import type { Data, Debt, Reading, Run } from '../agents/index'
 
 /* The sample's numbers, all made up. */
 export type Harbour = Data & { berths: Run[]; left: number; onTime: number; repairs: Debt[] }

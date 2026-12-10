@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BLOCK_GOAL, KIND_OF } from '../blockRegistry'
-import { KindName, KindTexture } from '../../../sdk/KindMark'
+import { KindName, KindTexture } from '../../../sdk'
 import { type CardChart, type CardSide, type CardSummary, type ChartPart, type Family, fracText, GRADE_RULE, gradeOf, isGraded, movedBy, notJudged, shareText, sideText, sizeOf } from './cardTypes'
 import { type Columns, type LayoutItem, type Place, columnsAt, familyOf, layout } from './cardLayout'
 import type { Arrangement } from '../briefSpec'

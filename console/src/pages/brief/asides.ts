@@ -1,5 +1,4 @@
-import { type Data, type Slot, type Widget, dayOf, plural } from '../../sdk/widget'
-import { slot } from '../../sdk/scopeClasses'
+import { type Data, dayOf, plural, type Slot, slot, type Widget } from '../../sdk/agents/index'
 import { domainOfSeat } from './scopeDomains'
 import { type ScopeData, read } from './widgets/widget'
 

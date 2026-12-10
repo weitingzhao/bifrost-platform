@@ -1,6 +1,6 @@
-import { scopeAddress } from '../../../sdk/scope'
 import type { FaceRow, MapFace, RepoFace, ReposFace } from '../mapFace'
 import { drawMapFaces } from './mapWidget'
+import { scopeAddress } from './widget'
 
 /** So many rows show; the block's own rows say the rest (Show all). */
 const SHOWN = 7

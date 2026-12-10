@@ -1,18 +1,21 @@
 /*
  * What this Console hands its widgets, and the two ways a block of its own is one. What a widget is, and the words for
- * saying so, are the engine's (sdk/widget.ts). A block becomes a widget by its registry entry alone (card.ts makes it
+ * saying so, are the engine's (sdk/). A block becomes a widget by its registry entry alone (card.ts makes it
  * from the block's card); a block whose rows belong to several domains, or that has a shape of its own, has a module
  * here (<name>.widget.ts), found by its file name.
  */
 
-import type { Data, Unread, Widget } from '../../../sdk/widget'
+import type { Data, Unread, Widget } from '../../../sdk/agents/index'
 import type { CardSummary } from '../cards/cardTypes'
 import type { Evaluation, Read } from '../briefCells'
 import type { LedgerLines } from '../linesBlocks'
 import type { LineDebt } from '../lineDebt'
 import type { Person } from '../scopeDomains'
 
-export * from '../../../sdk/widget'
+export {
+  type Bar, type Checked, type Debt, type Draw, type Heard, type Node, type Round, type Run, type Slot, type Stop, type Trend, type Unread, type Verdict, type Vital, type Widget,
+  DAY, ago, dayOf, nameOf, pct, plural, scopeAddress, span, trendOf,
+} from '../../../sdk/agents/index'
 
 /** The telemetry rows the check-up of the nodes is drawn from. */
 export type NodeRow = { metric: string; node: string; value: number }
@@ -46,3 +49,6 @@ export const splitWidget = <R extends { domain: string | null }>(m: SplitModule<
 /** A read as a module answers for it: not yet, or why not. */
 export const unread = (...rs: (Read<unknown> | undefined)[]): undefined | string | null => { const bad = rs.find(r => r && !r.ok) as { reason: string } | undefined; return bad ? bad.reason : rs.some(r => r === undefined) ? undefined : null }
 export const read = <T>(r: Read<T> | undefined): T | null => (r?.ok ? r.data : null)
+/** A session's thread, without what a letter or an actor has in front of it. */
+export const bare = (id: string) => id.replace(/^(?:mail-)?(?:thread:)?/, '')
+export const firstSay = (s: string) => `${s.split(/[;·]/)[0]!.trim()}.`.replace(/\.\.$/, '.')

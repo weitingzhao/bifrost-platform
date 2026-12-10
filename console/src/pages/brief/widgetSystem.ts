@@ -1,5 +1,4 @@
-import { type Change, type Place, systemOf } from '../../sdk/agents/calls'
-import type { System } from '../../sdk/agents/carry'
+import { type Change, type Place, type System, systemOf } from '../../sdk/agents/index'
 import { type PlatformGet, readFromPlatform } from './briefText'
 import type { Evaluation } from './briefCells'
 import { HOST_OF, domainLine } from './plugged'

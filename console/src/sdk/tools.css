@@ -5,8 +5,7 @@
    never covers the head's scope while reading; always shown, small, on a touch screen. */
 .cards-cell { position: relative; }
 /* The size control floats on the card's top edge, over the gap between rows, and takes no room from the
- * head: the head keeps its whole width, so its time and refresh stay at the right (Owner 12-08: a padded head pushed
- * them left). Shown on hover or focus; always on a touch screen. */
+ * head: the head keeps its whole width, so its time and refresh stay at the right. Shown on hover or focus; always on a touch screen. */
 .card-size { position: absolute; top: calc(var(--gap) / -2 - 1px); right: calc(var(--gap) / 2 + 14px); z-index: 3;
   display: flex; gap: 1px; padding: 1px; border-radius: 999px; border: 1px solid var(--th-line);
   background: var(--th-raised); box-shadow: 0 2px 10px var(--th-shadow);
@@ -22,9 +21,9 @@
 
 /* A summary being edited: each card it holds is dragged to move it. A layer over the card takes the
  * pointer, so a press starts a drag rather than opening the card; the size control stays above it and stays shown. */
-:is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable]::after { content: ''; position: absolute; inset: 0; z-index: 2; cursor: grab; border-radius: calc(18px * var(--th-corner)); }
-:is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable] > .card { outline: 1px dashed color-mix(in srgb, var(--th-text) 30%, transparent); outline-offset: 2px; }
-:is(.cards, .lf-widgets)[data-editing] .card-size { opacity: 1; transform: none; pointer-events: auto; }
+.lf-widgets[data-editing] .cards-cell[data-movable]::after { content: ''; position: absolute; inset: 0; z-index: 2; cursor: grab; border-radius: calc(18px * var(--th-corner)); }
+.lf-widgets[data-editing] .cards-cell[data-movable] > .card { outline: 1px dashed color-mix(in srgb, var(--th-text) 30%, transparent); outline-offset: 2px; }
+.lf-widgets[data-editing] .card-size { opacity: 1; transform: none; pointer-events: auto; }
 .cards-cell[data-dragging] { z-index: 20; cursor: grabbing; transition: none; }
 .cards-cell[data-dragging] > .card { box-shadow: 0 12px 32px var(--th-shadow); opacity: .92; }
 .cards-cell[data-dragging] > .card-size { opacity: 0; }
@@ -36,7 +35,7 @@
 .cards-cell[data-drop][data-axis=y]::before { left: 8px; right: 8px; height: 3px; }
 .cards-cell[data-drop=before][data-axis=y]::before { top: calc(var(--gap) / -2 - 1px); }
 .cards-cell[data-drop=after][data-axis=y]::before { bottom: calc(var(--gap) / -2 - 1px); }
-@media (prefers-reduced-motion: no-preference) { :is(.cards, .lf-widgets)[data-editing] .cards-cell[data-movable] > .card { transition: transform .15s; } }
+@media (prefers-reduced-motion: no-preference) { .lf-widgets[data-editing] .cards-cell[data-movable] > .card { transition: transform .15s; } }
 /* Taking a card off (editing): a round × on its top left corner, as a phone's home screen does. */
 .card-remove { all: unset; position: absolute; z-index: 3; top: calc(var(--gap) / -2 - 2px); left: calc(var(--gap) / 2 - 6px); width: 20px; height: 20px; border-radius: 50%;
   display: grid; place-items: center; font-size: 14px; line-height: 1; cursor: pointer; color: var(--th-text);
@@ -62,9 +61,9 @@
 .cards-group-empty { grid-column: 1 / -1; margin: 0; display: grid; place-items: center; font-size: 12px; color: var(--th-sub);
   border: 1px dashed var(--th-line); border-radius: calc(16px * var(--th-corner)); margin-inline: calc(var(--gap) / 2); }
 /* Editing: a group is dragged by its frame, not through its cards; a card dragged over it lights it. */
-:is(.cards, .lf-widgets)[data-editing] .cards-group[data-movable]::after { content: none; }
-:is(.cards, .lf-widgets)[data-editing] .cards-group[data-movable] > .cards-group-box { cursor: grab; border-style: dashed; }
-:is(.cards, .lf-widgets)[data-editing] .cards-group > .card-size { display: none; }
+.lf-widgets[data-editing] .cards-group[data-movable]::after { content: none; }
+.lf-widgets[data-editing] .cards-group[data-movable] > .cards-group-box { cursor: grab; border-style: dashed; }
+.lf-widgets[data-editing] .cards-group > .card-size { display: none; }
 .cards-group[data-into] > .cards-group-box { border-color: var(--th-accent); background: color-mix(in srgb, var(--th-accent) 10%, transparent); }
 .cards-group[data-dragging] > .cards-group-box { box-shadow: 0 12px 32px var(--th-shadow); }
 
@@ -116,11 +115,6 @@
 .sum-none { padding: 6px 8px; color: var(--th-sub); }
 .sum-narrow { display: none; } .sum-sort { width: 220px; gap: 2px; } .sum-item[role=menuitemradio]::before { content: '○'; margin-right: 8px; color: var(--th-sub); } .sum-item[aria-checked=true]::before { content: '●'; color: var(--th-text); }
 .sum-menu { right: 0; width: 280px; grid-template-columns: minmax(0, 1fr); white-space: normal; display: grid; gap: 8px; }
-.sum-own { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 2px 4px; }
-.sum-own > span { width: 100%; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--th-sub); }
-.sum-own a[aria-current] { font-weight: 600; text-decoration: none; }
-.sum-new { display: flex; gap: 6px; }
-.sum-new input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; border: 1px solid var(--th-line); background: var(--th-panel); color: var(--th-text); font: inherit; }
 .sum-item { all: unset; box-sizing: border-box; padding: 6px 8px; border-radius: calc(8px * var(--th-corner)); cursor: pointer; color: var(--th-text); }
 .sum-item:hover { background: color-mix(in srgb, var(--th-text) 8%, transparent); }
 .sum-note { margin: 0; padding: 0 4px; font-size: 11px; color: var(--th-sub); }

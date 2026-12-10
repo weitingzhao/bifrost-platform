@@ -4,7 +4,7 @@ import { parseBriefHash } from '../briefSpec'
 import { MAP_LINE, mapBlock, mapStatusPath } from '../mapBlocks'
 import type { MapCard } from '../mapFace'
 import { WIDGET_BLOCKS, homeOf, plugOf } from '../plugged'
-import { widgetsOf } from '../../../sdk/scopeWidgets'
+import { widgetsOf } from '../../../sdk/agents/index'
 import type { ScopeData } from '../widgets/widget'
 import '../widgetModules'
 

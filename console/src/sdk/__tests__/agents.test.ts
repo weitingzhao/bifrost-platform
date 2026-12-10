@@ -33,7 +33,7 @@ describe('what a widget carries', () => {
     const page = (id: string, ...heard: string[][]) => ({ ...told(id), ask: [], heard })
     const all = [told('copies', '备份跑了没有', '最新的备份多久以前'), told('idle', '各条线现在在干什么', '谁闲着'), told('card', '4090 用了多少', '4090 开着吗'), page('health', ['怎么样', '正常']), page('net.health', ['怎么样', '正常'], ['网络', '网'])] // m_01M9GTX57H: the weather is of no page.
     const at = (s: string) => pointedBy(s, all).map(w => w.id)
-    expect([at('备份正常吗'), at('谁在闲着？'), at('那台 4090 关了没有'), at('网络怎么样了'), at('现在怎么样')]).toEqual([['copies'], ['idle'], ['card'], ['net.health'], ['health']])
+    expect([at('备份正常吗'), at('谁在闲着？'), at('那台 4090 关了没有'), at('网络怎么样了'), at('现在怎么样'), at('系统怎么样')]).toEqual([['copies'], ['idle'], ['card'], ['net.health'], ['health'], ['health']])
     // What one thinks, why, how to; and what no page here is of.
     for (const s of ['今天天气怎么样', '天气怎么样', '你觉得怎么样', '为什么备份要跑两次', '这个按钮的颜色怎么样', '备份先别动', '谁说的', '还有多少没改完', '继续']) expect([s, at(s)]).toEqual([s, []])
     expect(['天气怎么样', '做完了没有', '好的', '先把它改了'].map(isAsked)).toEqual([true, true, false, false])

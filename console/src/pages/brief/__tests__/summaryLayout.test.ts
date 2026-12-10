@@ -21,17 +21,8 @@ describe('the user\'s own summaries', () => {
   })
 })
 
-// 2026-12-08, BRIEF-SPEC 5h (Owner): a summary's cards are dragged to move them while it is edited; the head says its
-// window short.
-describe('moving cards and the short window', () => {
-  it('puts a dragged card before or after the one it was dropped on, and leaves a list it is not in alone', async () => {
-    const { moveIn } = await import('../../../sdk/drag')
-    expect(moveIn(['a', 'b', 'c', 'd'], 'd', 'b', false)).toEqual(['a', 'd', 'b', 'c'])
-    expect(moveIn(['a', 'b', 'c', 'd'], 'a', 'c', true)).toEqual(['b', 'c', 'a', 'd'])
-    expect(moveIn(['a', 'b'], 'x', 'a', false)).toEqual(['a', 'b'])
-    expect(moveIn(['a', 'b'], 'a', 'a', true)).toEqual(['a', 'b'])
-  })
-
+// 2026-12-08, BRIEF-SPEC 5h (Owner): the head says its window short.
+describe('the short window', () => {
   it('says the window in a few words, the whole sentence on hover', async () => {
     const { windowShort } = await import('../briefText')
     const spec = parseBriefHash('#brief?preset=sdk')

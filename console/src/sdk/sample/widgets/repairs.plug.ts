@@ -1,4 +1,4 @@
-import type { Plug } from '../../host'
+import type { Plug } from '../../agents/index'
 import type { Harbour } from '../numbers'
 
 export default {

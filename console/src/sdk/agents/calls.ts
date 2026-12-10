@@ -117,7 +117,7 @@ function answered(a: Answer): string {
   return `${JSON.stringify({ ...a, [key]: a.form === 'series' ? all.slice(-FEW) : all.slice(0, FEW) })}\nThese are ${FEW} of ${all.length}, the ${a.form === 'series' ? 'last' : 'first'}.`
 }
 /** Words that say nothing of what is asked. */
-const PLAIN = /^(?:the|and|are|is|of|in|how|what|which|who|when|many|much|long|any|for|has|have|been|its|this|that|from|with|per|each|now|it|to|on|by|do|we|last|not|a|an|怎么|么样|什么|有没|没有|哪个|现在|多少)$/
+const PLAIN = /^(?:the|and|are|is|of|in|how|what|which|who|when|many|much|long|any|for|has|have|been|its|this|that|from|with|per|each|now|it|to|on|by|do|we|last|not|a|an|system|everything|系统|怎么|么样|什么|有没|没有|哪个|现在|多少)$/
 /** What has a question's words, the rarest first, what it is called and asked in before what it says of itself; nothing
  *  that has less than this much of them, but what is named in it. */
 function nearest(ask: string, told: readonly Told[], least: number): Told[] {

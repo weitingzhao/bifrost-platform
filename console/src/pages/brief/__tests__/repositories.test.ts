@@ -4,7 +4,7 @@ import { parseBriefHash } from '../briefSpec'
 import { mapBlock } from '../mapBlocks'
 import type { MapCard } from '../mapFace'
 import { REPOSITORIES, groupsOf, lastChange, repositoriesOf } from '../repositories'
-import { scopeOf } from '../../../sdk/scope'
+import { scopeOf } from '../../../sdk/agents/index'
 import '../plugged'
 
 // 2026-12-10, m_01M9GKNVDANCCH8SQGZTV46D9J, and m_01M9GNVXXZTJVG4FCACCYZ4SF0 the same day: the repositories we keep are in

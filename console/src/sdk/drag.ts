@@ -2,7 +2,7 @@ import { type PointerEvent as ReactPointerEvent, type RefObject, useState } from
 import type { Target } from './arrangement'
 
 /*
- * Moving a summary's cards by hand (BRIEF-SPEC 5h, Owner 2026-12-08): while the summary is being edited, a card is
+ * Moving a summary's cards by hand: while the summary is being edited, a card is
  * dragged onto another and goes before or after it; the order is the summary's order, which the grid packs and the
  * text version reads. A mouse drags after 6 px; a finger holds 280 ms first, so a swipe still scrolls the page.
  */
@@ -11,7 +11,7 @@ import type { Target } from './arrangement'
 export type CardArrange = {
   /** Places the user's arrangement holds (widgets and groups); others (named by the address only) stay where they are. */
   movable: (id: string) => boolean
-  /** Put a widget or a group before or after a place, or a widget into a group (BRIEF-SPEC 5i). */
+  /** Put a widget or a group before or after a place, or a widget into a group. */
   move: (id: string, t: Target) => void
   /** Take a widget off the summary; a group: ungroup it, its widgets stay where it stood. */
   remove: (id: string) => void

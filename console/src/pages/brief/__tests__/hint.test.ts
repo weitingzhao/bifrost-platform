@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { pointedBy } from '../../../sdk/agents/carry'
+import { pointedBy } from '../../../sdk/agents/index'
 import told from '../told'
 
 /*

@@ -5,7 +5,7 @@
  * own reads; the page only lays the cards out (card standard, plan-page-story step 3).
  */
 
-import { movedText, shareText } from '../../../sdk/words'
+import { movedText, shareText } from '../../../sdk/agents/index'
 import { BLOCK_GOAL } from '../blockRegistry'
 
 /** The six state words, the only colours a card uses (card standard 4). */

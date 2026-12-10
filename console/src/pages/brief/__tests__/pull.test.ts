@@ -30,7 +30,7 @@ async function world(without: string | null) {
   const reg = structuredClone(REGISTRY) as unknown as { blocks: Entry[] }
   if (without) reg.blocks = reg.blocks.filter(b => b.id !== without)
   vi.doMock('../../../../ui-blocks.json', () => ({ default: reg, ...reg }))
-  const [{ readScope, scopeTextFromPlatform }, { scopeOf }, { CLASS_IDS }, { toldAll }, carry] = await Promise.all([import('../agentText'), import('../../../sdk/scope'), import('../../../sdk/classes'), import('../../../sdk/told'), import('../../../sdk/agents/carry')])
+  const [{ readScope, scopeTextFromPlatform }, { CLASS_IDS, catalogOf, pointedBy, scopeOf, toldAll, wrongWithTold }] = await Promise.all([import('../agentText'), import('../../../sdk/agents/index')])
   await import('../widgetModules')
   const get = async (p: string) => { const b = reads[p] ?? merged(p); if (b == null) throw new Error('HTTP 503'); return structuredClone(b) }
   const { all } = await readScope(scopeOf('#brief?lead=all')!, get as never, NOW)
@@ -39,11 +39,11 @@ async function world(without: string | null) {
     told: told.filter(w => !w.heard), drawn: new Map(CLASS_IDS.flatMap(k => all[k].whole.map(w => [w.id, JSON.stringify({ ...w, trust: undefined })] as const))),
     /** What names a widget: the page, the skill, the hook, the tool. */
     names: async (w: { id: string; ask: readonly string[] }) => ({
-      page: CLASS_IDS.some(k => all[k].whole.some(x => x.id === w.id)), skill: carry.catalogOf(told).includes(`\`${w.id}\``),
-      hook: w.ask.every(a => carry.pointedBy(a, told).some(x => x.id === w.id)), hint: w.ask.some(a => carry.pointedBy(a, told).some(x => x.id === w.id)),
+      page: CLASS_IDS.some(k => all[k].whole.some(x => x.id === w.id)), skill: catalogOf(told).includes(`\`${w.id}\``),
+      hook: w.ask.every(a => pointedBy(a, told).some(x => x.id === w.id)), hint: w.ask.some(a => pointedBy(a, told).some(x => x.id === w.id)),
       tool: !/^No widget is called/.test((await scopeTextFromPlatform(`#brief?w=${w.id}`, get as never, [], NOW))!),
     }),
-    wrong: told.flatMap(w => carry.wrongWith(w).map(x => `${w.id}: ${x}`)),
+    wrong: told.flatMap(w => wrongWithTold(w).map(x => `${w.id}: ${x}`)),
   }
 }
 /** It counts the widgets there are. */

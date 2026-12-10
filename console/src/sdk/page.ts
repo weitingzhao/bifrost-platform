@@ -47,6 +47,8 @@ export type PageHost = {
   signIn?: () => void
   /** An address is open. */
   useSeen?: (hash: string) => void
+  /** It stands in a house that paints its own ground and sets its own type; left out, the page does. */
+  housed?: true
   /** The classes of the page's own element. */
   className?: string
 }

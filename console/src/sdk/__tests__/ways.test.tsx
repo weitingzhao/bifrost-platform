@@ -1,13 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { standing } from '../../../sdk/PickRow'
-import { ScopeFrame } from '../../../sdk/ScopeFrame'
-import { ThinLine } from '../../../sdk/ThinLine'
-import { TopBar } from '../TopBar'
-import { WaySwitch, useWay, wayKey } from '../../../sdk/ways'
-import { pageOf, widgetsOf } from '../../../sdk/scopeWidgets'
-import { redFirst } from '../../../sdk/widget'
-import type { ScopeData, Widget } from '../widgets/widget'
+import { start } from '../host'
+import { standing } from '../PickRow'
+import { ScopeFrame } from '../ScopeFrame'
+import { pageOf, widgetsOf } from '../scopeWidgets'
+import { ThinLine } from '../ThinLine'
+import { WaySwitch, useWay, wayKey } from '../ways'
+import { type Data, type Widget, redFirst } from '../widget'
 
 /*
  * m_01M9FBHBT6 (2026-12-10): the lobby seen three ways, one kept by the person, and the thin line's menus.
@@ -91,7 +90,8 @@ it('what is in the red stands first, then what is short, each in the order kept'
 
 /* m_01M9GC4324 (2026-12-10): the switch moved when it was pressed, and so did all that stood under it. */
 describe('the first row', () => {
-  const d: ScopeData = { now: 0, cards: new Map(), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() }
+  start({ root: '#lobby', id: 'harbour', domains: [{ id: 'docks', name: 'Docks' }], plugs: [] })
+  const d: Data = { now: 0 }
   const all = widgetsOf(d, []), user = { pages: {}, save: () => undefined } as never
   const draw = (w: 'summary' | 'balanced' | 'widgets', dom: string | null = null) => {
     const scope = { kind: 'now' as const, dom }
@@ -99,7 +99,7 @@ describe('the first row', () => {
   }
   it('is the first thing in all three, with the switch at its end, and the switch pressed is the same one after', () => {
     const { container, rerender } = render(draw('summary')), pressed = screen.getByRole('button', { name: 'Balanced' })
-    for (const w of ['balanced', 'widgets', 'summary'] as const) for (const dom of [null, 'ci']) {
+    for (const w of ['balanced', 'widgets', 'summary'] as const) for (const dom of [null, 'docks']) {
       rerender(draw(w, dom))
       const row = container.querySelector('.lf')!.firstElementChild!
       expect([row.className, row.lastElementChild!.className], w).toEqual(['lf-row', 'lf-way'])
@@ -109,12 +109,6 @@ describe('the first row', () => {
   })
   it('Balanced says what its number counts', () => {
     render(draw('balanced')); expect(screen.getByTestId('lf-verdict').querySelector('em')!.textContent).toBe('nothing yet')
-  })
-  it('the glass behind it comes up as the page is scrolled', () => {
-    const { container } = render(<TopBar of={{ seat: null } as never} trail={{}} />), glass = container.querySelector<HTMLElement>('.tb-glass')!
-    const at = (y: number) => { Object.defineProperty(window, 'scrollY', { value: y, configurable: true }); fireEvent.scroll(window); return Number(glass.style.opacity) }
-    expect([at(0), at(28), at(400)]).toEqual([0, 0.5, 1])
-    at(0)
   })
 })
 

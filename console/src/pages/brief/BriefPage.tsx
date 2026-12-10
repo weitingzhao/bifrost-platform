@@ -38,7 +38,7 @@ import { useBriefHead } from './useBriefHead'
 import { CI_LINE } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
 import { briefPlan, briefText, headLine, pageItems, windowShort } from './briefText'
-import { useWearTheme } from '../../sdk/themes'
+import { useWearTheme } from '../../sdk'
 import './bands.css'
 import './brief.css'
 
