@@ -146,6 +146,33 @@ func OwnerSaidLatest(ctx context.Context, db eventlog.DB, since time.Time, limit
 	return ownerSaid(ctx, db, since, limit, true)
 }
 
+// OwnerSaidTimes answers when each of the messages named was said, for the
+// ones said since a time (the first record of a message wins): the read that
+// needs only times by id, so the words themselves are not carried.
+func OwnerSaidTimes(ctx context.Context, db eventlog.DB, since time.Time, ids []string) (map[string]time.Time, error) {
+	out := map[string]time.Time{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		pairs, err := eventlog.OfTypeFields(ctx, tx, "owner_said", since, time.Now().Add(time.Hour), "message_id", "said_at", ids)
+		if err != nil {
+			return err
+		}
+		for _, p := range pairs {
+			at, err := time.Parse(time.RFC3339Nano, p[1])
+			if err != nil || at.Before(since) {
+				continue
+			}
+			if _, seen := out[p[0]]; !seen {
+				out[p[0]] = at
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
 func ownerSaid(ctx context.Context, db eventlog.DB, since time.Time, limit int, newest bool) ([]OwnerSaid, error) {
 	if limit < 1 || limit > 1000 {
 		limit = 1000

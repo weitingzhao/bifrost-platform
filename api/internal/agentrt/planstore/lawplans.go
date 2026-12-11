@@ -4,8 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
@@ -55,20 +53,20 @@ type StandardGrade struct {
 // force had a plan item).
 func LawStandardGrades(ctx context.Context, db eventlog.DB, standards []string) (map[string]StandardGrade, error) {
 	out := map[string]StandardGrade{}
-	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
-		for _, id := range standards {
-			if id == "" {
-				continue
-			}
-			c, ok, err := newestConclusion(ctx, tx, LawStandardSubject, id)
-			if err != nil {
-				return err
-			}
-			if ok {
-				out[id] = StandardGrade{Grade: c.Verdict, By: c.By, At: c.At, Ref: c.Artifact, Attribution: attributionOf(c)}
-			}
+	if len(standards) == 0 {
+		return out, nil
+	}
+	// One read of every law_standard conclusion, then the names picked: a
+	// read per standard scanned the verify bodies once each, over a hundred
+	// scans for the register (1-plan/I38: GET /laws p90 6.5 s).
+	all, err := NewestConclusions(ctx, db, LawStandardSubject)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range standards {
+		if c, ok := all[id]; ok && id != "" {
+			out[id] = StandardGrade{Grade: c.Verdict, By: c.By, At: c.At, Ref: c.Artifact, Attribution: attributionOf(c)}
 		}
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }

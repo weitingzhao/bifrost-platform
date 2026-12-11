@@ -194,7 +194,8 @@ func NewestConclusionsBy(ctx context.Context, db eventlog.DB, kind string, who [
 		rows, err := tx.Query(ctx, `SELECT a.artifact_id, a.created_at, a.created_by_actor_id, b.body FROM agentrt.artifact a JOIN agentrt.artifact_blob b USING (artifact_id)
 		  WHERE a.artifact_kind = 'verify' AND a.created_by_actor_id = ANY($1)
 		    AND position(convert_to($2, 'UTF8') IN b.body) > 0
-		  ORDER BY a.created_at DESC, a.artifact_id DESC`, who, AuditSchema)
+		    AND position(convert_to($3, 'UTF8') IN b.body) > 0
+		  ORDER BY a.created_at DESC, a.artifact_id DESC`, who, AuditSchema, strconv.Quote(kind))
 		if err != nil {
 			return err
 		}

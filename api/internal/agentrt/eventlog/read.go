@@ -233,6 +233,31 @@ func MarkOf(ctx context.Context, tx pgx.Tx, eventType string) (Mark, error) {
 	return m, err
 }
 
+// OfTypeFields answers, for the events of one type in [from, to), oldest
+// first, the pair of two body fields (idField, valueField) for each whose
+// idField is one of ids: a read that needs two small fields by id and not the
+// events' bodies (the Owner's words are long).
+func OfTypeFields(ctx context.Context, tx pgx.Tx, eventType string, from, to time.Time, idField, valueField string, ids []string) ([][2]string, error) {
+	rows, err := tx.Query(ctx, `SELECT body_json->>$4, body_json->>$5 FROM agentrt.event
+	  WHERE event_type = $1 AND at >= $2 AND at < $3 AND body_json->>$4 = ANY($6) ORDER BY event_id`,
+		eventType, from, to, idField, valueField, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out [][2]string
+	for rows.Next() {
+		var id, v *string
+		if err := rows.Scan(&id, &v); err != nil {
+			return nil, err
+		}
+		if id != nil && v != nil {
+			out = append(out, [2]string{*id, *v})
+		}
+	}
+	return out, rows.Err()
+}
+
 // PlanStateChange is a plan_node_state_changed event: the node, the state it
 // went to, and when.
 type PlanStateChange struct {

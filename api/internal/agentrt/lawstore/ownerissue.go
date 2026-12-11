@@ -108,8 +108,8 @@ const (
 const IssueArchiveDays = 30
 
 // stageIssues sets Stage, StageSince and Archived from the issue's fields and
-// the times of what the Owner said (said: message id to time; it holds every
-// message said since the earliest law or lower fix).
+// the times of what the Owner said (said: message id to time; it holds the cited
+// messages said since the earliest law or lower fix).
 func stageIssues(issues []OwnerIssueRead, said map[string]time.Time, now time.Time) {
 	day := 24 * time.Hour
 	for i := range issues {
@@ -343,15 +343,15 @@ func issueFromBody(b map[string]any) OwnerIssue {
 func OwnerIssues(ctx context.Context, db eventlog.DB) ([]OwnerIssueRead, error) {
 	var out []OwnerIssueRead
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
-		rows, err := eventlog.OfType(ctx, tx, "owner_issue", time.Time{}, time.Now().Add(time.Hour))
+		// The newest record of each issue only: every version of every issue
+		// came across before (1-plan/I38: GET /owner-issues p90 3.5 s).
+		rows, err := eventlog.LatestOfStreams(ctx, tx, "owner_issue", "owner-issue:", time.Time{})
 		if err != nil {
 			return err
 		}
 		last := map[string]eventlog.Row{}
 		for _, r := range rows {
-			if l, ok := last[r.Stream]; !ok || r.Seq > l.Seq {
-				last[r.Stream] = r
-			}
+			last[r.Stream] = r
 		}
 		for _, r := range last {
 			v, _ := strconv.Atoi(fmt.Sprint(r.Body["version"]))
@@ -396,24 +396,17 @@ func countSaidAfterLaw(ctx context.Context, db eventlog.DB, issues []OwnerIssueR
 	if since == nil {
 		return nil, nil
 	}
-	said := map[string]time.Time{}
-	from := *since
-	for {
-		page, err := OwnerSaidSince(ctx, db, from, 1000)
-		if err != nil {
-			return nil, err
+	// Only the messages the issues cite are read, not every word he said
+	// since: a page of them was read in full for each 1000 (1-plan/I38).
+	var ids []string
+	for _, m := range issues {
+		if m.LawInForceAt != nil || m.LowerFixedAt != nil {
+			ids = append(ids, m.Evidence...)
 		}
-		fresh := 0
-		for _, s := range page {
-			if _, ok := said[s.MessageID]; !ok {
-				said[s.MessageID] = s.SaidAt
-				fresh++
-			}
-		}
-		if len(page) < 1000 || fresh == 0 {
-			break
-		}
-		from = page[len(page)-1].SaidAt
+	}
+	said, err := OwnerSaidTimes(ctx, db, *since, ids)
+	if err != nil {
+		return nil, err
 	}
 	after := func(m OwnerIssueRead, from time.Time) *int {
 		n := 0
