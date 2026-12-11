@@ -537,7 +537,7 @@ SDK 页的 Code 一层（积木 `sdk-layer-code`）量三件事，各有读数�
 2. 一类、一个领域、一页的分，是眼前这些块的平均，往下取整，跟着三排选择走。框架自己的账对不上（各领域加起来不等于全部、百分比不是它自己的分数），页面写 Wrong，不给分。
 3. 卡右上角四条灰杠，顶栏一个数，点开是小窗；文字版第一行和每块那一行也有。都不占版面：加了它，原来的东西一个像素都不动。窄到宽 15 种宽度由 `npx tsx scripts/page-layout.mts <本机大厅的地址，到 /lobby>` 查：顶栏、页签、卡头里没有两样东西压在一起，没有名字被截断，没有东西跑出窗口。改了这几处先跑一遍。
 4. **弄坏一次**：真读数存在 `__tests__/saved/widget-readings.json`（只存块用到的字段，没有人说的话、没有账户内容），一条一条弄坏：不回答、空的、列表空的、全坏、数全是零、数特别大。
-   数或状态要变，而且不能变好。新块先存读数（`npx tsx scripts/save-widget-readings.mts <本机大厅的地址，到 /lobby>`），再 `UPDATE_CHECKS=1` 跑一遍写进 `widget-checks.json`；没存的测试不过。
+   数或状态要变，而且不能变好。新块先存读数（`npx tsx scripts/save-widget-readings.mts <本机大厅的地址，到 /lobby>`），没存的测试不过。页面计分用的不是存下的读数：每小时的 lobby-check 拿它刚读到的读数同样弄坏一遍（`check/goesBad.ts`），结果随报告存下；算不成的写原因，旧结果过了期限照旧不计分。没有要人手跑的步骤（sdk-audit m_01M9KKVPKT 2）。
 
 ### 5q. 每个 Summary 的开头：目标、现状、差距、进展（v2.5，2026-12-09；owner_said ef4a30cd、3afec6df、3938a775）
 

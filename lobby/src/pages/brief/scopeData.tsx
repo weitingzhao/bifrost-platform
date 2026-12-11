@@ -8,7 +8,7 @@ import { briefCards } from './briefCards'
 import type { Read } from './briefCells'
 import { type BriefSources, buildBlocks } from './briefModel'
 import { parseBriefHash } from './briefSpec'
-import { CHECKS_READ, agreementsOf, earlierOf } from './check/checks'
+import { CHECKS_READ, agreementsOf, earlierOf, goesBadIn } from './check/checks'
 import { briefPlan } from './briefText'
 import type { ReadDef } from './briefReadList'
 import type { CardSummary } from './cards/cardTypes'
@@ -95,6 +95,6 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   // The map answers whoever is signed in.
   const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)
   const formsAt = shown?.dataUpdatedAt ? ageOf(addressOfRead(readout), shown.dataUpdatedAt) : null
-  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(sources.data?.length ? { away: sources.data } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined, gone), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows, asked: askedIn(ASKED, { cards: reads, going, formed: forms, readout, ...(Object.keys(gone).length ? { sourced: { path: numbersRead(Object.keys(gone)).path!, read: gone } } : {}) }) }
+  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(sources.data?.length ? { away: sources.data } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined, gone), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), ...(goesBadIn(checks.data) ? { goesBad: goesBadIn(checks.data)! } : {}), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows, asked: askedIn(ASKED, { cards: reads, going, formed: forms, readout, ...(Object.keys(gone).length ? { sourced: { path: numbersRead(Object.keys(gone)).path!, read: gone } } : {}) }) }
   return { data, at, refresh: () => { void client.refetchQueries({ type: 'active' }) }, readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

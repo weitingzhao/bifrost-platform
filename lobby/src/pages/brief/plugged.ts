@@ -6,7 +6,6 @@ import { GOALS } from './domainGoals'
 import { DOMAINS, DOMAIN_BY_ID, domainOfSeat, onMap } from './scopeDomains'
 import { cardWidget } from './widgets/card'
 import type { ScopeData, WidgetModule } from './widgets/widget'
-import CHECKS from './widget-checks.json'
 
 /*
  * What this Console plugs into the engine (sdk/): its domains, its blocks that are widgets, and how its addresses are
@@ -94,6 +93,7 @@ export const HOST_OF: Host = {
   connects: ['*.bifrost.lan'],
   // One domain's Sources as cards first, whole; the rest once the Owner has seen it (row 10, sdk-audit m_01M9JXNK0B).
   cards: DOMAINS.filter(d => d.cards).map(d => d.id),
-  opens, goesBad: { at: Date.parse(CHECKS.at), by: CHECKS.can_go_bad }, aside: { build: buildAside, history: historyAside },
+  // Whether each widget can go bad is the hourly check's, kept with its report (check/goesBad.ts): nothing of it is in code.
+  opens, aside: { build: buildAside, history: historyAside },
 }
 start(HOST_OF)

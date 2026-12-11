@@ -3,12 +3,15 @@ import type { WidgetModule } from '../src/pages/brief/widgets/widget'
 import { CHECKS_PATH, type CheckReport } from '../src/pages/brief/check/checks'
 import { type EngineRead, engineAnswer } from '../src/pages/brief/engineReads'
 import { checkSources } from '../src/pages/brief/check/sourceCheck'
+import { goesBadFrom, keeping } from '../src/pages/brief/check/goesBad'
 
 /*
  * The hourly check as a program (lobby-check.mjs beside the Lobby's page, built by vite.check.config.ts; the CronJob
  * lobby-check runs the one of the Lobby it checks): reads a widget through the UI engine as the page does, and its
  * source from the platform, with a reporter's token; posts each widget's answer to the Lobby, has the Lobby score what it stands on, prints what is wrong or could not be
- * told. PLATFORM_API, UI_ENGINE, LOBBY, PLATFORM_TOKEN, BIFROST_SESSION; DRY=1 posts nothing.
+ * told. With it, whether each widget can go bad, worked out from what this run read (check/goesBad.ts): so it is never
+ * older than the last run that could read, and one that could not says why. PLATFORM_API, UI_ENGINE, LOBBY, PLATFORM_TOKEN,
+ * BIFROST_SESSION; DRY=1 posts nothing.
  */
 
 plugIn(Object.values(import.meta.glob<{ default: WidgetModule }>('../src/pages/brief/widgets/*.widget.ts', { eager: true })).map(m => m.default))
@@ -37,13 +40,19 @@ const get = async (path: string, read?: EngineRead) => {
   try { return await (read ? engineAnswer(read, askEngine) : ask(path)) } finally { going--; line.shift()?.() }
 }
 
-const rows = await checkSources(get, Date.now, () => new Promise(r => setTimeout(r, 90_000)))
+const kept = keeping(get), started = Date.now()
+const rows = await checkSources(kept.get, Date.now, () => new Promise(r => setTimeout(r, 90_000)))
 for (const r of rows) if (r.agrees !== true) say(`${r.agrees === false ? 'WRONG' : 'not checked'} ${r.id} - ${r.say}`)
 const n = (x: boolean | null) => rows.filter(r => r.agrees === x).length
 say(`${rows.length} widgets: ${n(true)} agree, ${n(false)} wrong, ${n(null)} not checked; ${rows.filter(r => r.of).length} with a share of a goal`)
 // Nothing read at all is the platform's fault, not the widgets': the answers kept stand until they are too old.
 if (n(true) === 0) { say('no widget could be checked; nothing posted'); env.exit(1) }
-const report: CheckReport = { checked_at: new Date().toISOString(), widgets: rows }
+// Spoiled in memory and let go: of a reading only true or false is kept. One that cannot be worked out keeps the last, and says why.
+const goes_bad: CheckReport['goes_bad'] = await goesBadFrom(kept.reads, started).then(
+  x => { say(`can go bad: ${Object.values(x.by).filter(Boolean).length} of ${Object.keys(x.by).length}; ${Object.entries(x.why).map(([id, w]) => `${id} (${w})`).join(', ') || 'none that cannot'}`); return { at: new Date(started).toISOString(), by: x.by } },
+  (e: unknown) => { const why = `not worked out: ${e instanceof Error ? e.message : String(e)}`.slice(0, 400); say(`can go bad ${why}`); return { why } },
+)
+const report: CheckReport = { checked_at: new Date().toISOString(), widgets: rows, goes_bad }
 if (!env.env.DRY) say(JSON.stringify(await ask(CHECKS_PATH, { method: 'PUT', body: JSON.stringify(report) }, LOBBY)))
 // What the sources are worth now; a day keeps its last. The check of the widgets stands without it.
 if (!env.env.DRY) await ask('/own/scores', { method: 'POST' }, LOBBY).then(x => say(`sources: ${JSON.stringify(x)}`), (e: unknown) => say(`the sources were not scored: ${e instanceof Error ? e.message : String(e)}`))

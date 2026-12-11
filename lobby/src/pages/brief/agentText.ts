@@ -8,7 +8,7 @@ import type { Read } from './briefCells'
 import { briefCards } from './briefCards'
 import { buildBlocks } from './briefModel'
 import { parseBriefHash } from './briefSpec'
-import { CHECKS_READ, type CheckReport, agreementsOf, earlierOf } from './check/checks'
+import { CHECKS_READ, type CheckReport, agreementsOf, earlierOf, goesBadIn } from './check/checks'
 import { type PlatformGet, readBriefSources, readFromPlatform } from './briefText'
 import type { CardSummary } from './cards/cardTypes'
 import { WIDGET_BLOCKS, blocksOf, plugIn } from './plugged'
@@ -111,7 +111,7 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
   const stamped = put.length ? times.get(addressOfRead(readoutOf(put.map(f => f.reading)))) : undefined
   // What a source put in here brings, the Lobby's server reads; the platform does not keep it.
   const mine = sourced(changes, put), numbers = { ...takenOut(changes, put), ...(mine.length ? dataOf(await readFromPlatform(numbersRead(mine), once, came, book)) : undefined) }
-  const data: ScopeData = { now, readings: shownBy(put, readout, numbers), ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now) } : {}), readAt: new Map([...reads.flatMap(r => readTimes(r, p => times.get(p) ?? null)), ...(stamped != null ? put.map(f => [f.id, stamped] as [string, number]) : [])]), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes, asked: askedIn(book, { cards: reads, going, formed: put, ...(put.length ? { readout: readoutOf(put.map(f => f.reading)) } : {}), ...(Object.keys(numbers).length ? { sourced: { path: numbersRead(Object.keys(numbers)).path!, read: numbers } } : {}) }) }
+  const data: ScopeData = { now, readings: shownBy(put, readout, numbers), ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now), ...(goesBadIn(checks) ? { goesBad: goesBadIn(checks)! } : {}) } : {}), readAt: new Map([...reads.flatMap(r => readTimes(r, p => times.get(p) ?? null)), ...(stamped != null ? put.map(f => [f.id, stamped] as [string, number]) : [])]), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes, asked: askedIn(book, { cards: reads, going, formed: put, ...(put.length ? { readout: readoutOf(put.map(f => f.reading)) } : {}), ...(Object.keys(numbers).length ? { sourced: { path: numbersRead(Object.keys(numbers)).path!, read: numbers } } : {}) }) }
   stand?.()
   const own = new Set(held.map(b => b.id)), plugs = PLUGS.filter((b: Plug) => b.formed ? put.some(f => f.id === b.id) : own.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
   return { all: widgetsOf(data, plugs), data, at }
