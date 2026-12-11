@@ -255,6 +255,9 @@ type CapEvent struct {
 	Type      string   `json:"type"`
 	Guarantee string   `json:"guarantee,omitempty"`
 	Consumers []string `json:"consumers"`
+	// Stream is true for one kept to be read back in order (the contract's
+	// event_streams).
+	Stream bool `json:"stream,omitempty"`
 	// Means and Category: see CapRoute.
 	Means    string `json:"means,omitempty"`
 	Category string `json:"category,omitempty"`
@@ -427,6 +430,16 @@ type CapCount struct {
 	Note     string `json:"note,omitempty"`
 }
 
+// capEventRow is a contract's events or event_streams row.
+type capEventRow struct {
+	Type      string   `json:"type"`
+	Guarantee string   `json:"guarantee"`
+	Consumers []string `json:"consumers"`
+	// Means and Category: see capDomain's RequestResponse.
+	Means    string `json:"means"`
+	Category string `json:"category"`
+}
+
 // capDomain is the contract fields this read needs.
 type capDomain struct {
 	ID   string `json:"id"`
@@ -467,14 +480,9 @@ type capDomain struct {
 			// Category: see RequestResponse.
 			Category string `json:"category"`
 		} `json:"commands"`
-		Events []struct {
-			Type      string   `json:"type"`
-			Guarantee string   `json:"guarantee"`
-			Consumers []string `json:"consumers"`
-			// Means and Category: see RequestResponse.
-			Means    string `json:"means"`
-			Category string `json:"category"`
-		} `json:"events"`
+		Events []capEventRow `json:"events"`
+		// EventStreams are the events kept to be read back in order.
+		EventStreams  []capEventRow `json:"event_streams"`
 		SharedStorage []struct {
 			Table            string `json:"table"`
 			Owner            string `json:"owner"`
@@ -963,8 +971,9 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				}
 			}
 			if rest {
-				for _, e := range d.Contracts.Events {
-					cl.Events = append(cl.Events, CapEvent{Domain: dID, Type: e.Type, Guarantee: e.Guarantee, Consumers: nonNil(e.Consumers), Means: e.Means, Category: e.Category})
+				for i, e := range slices.Concat(d.Contracts.Events, d.Contracts.EventStreams) {
+					cl.Events = append(cl.Events, CapEvent{Domain: dID, Type: e.Type, Guarantee: e.Guarantee, Consumers: nonNil(e.Consumers),
+						Stream: i >= len(d.Contracts.Events), Means: e.Means, Category: e.Category})
 				}
 				for _, s := range d.Contracts.SharedStorage {
 					cl.Storage = append(cl.Storage, CapStorage{Domain: dID, Table: s.Table, Owner: s.Owner})
@@ -980,7 +989,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 						}
 					}
 				}
-				c.Totals.Events += len(d.Contracts.Events)
+				c.Totals.Events += len(d.Contracts.Events) + len(d.Contracts.EventStreams)
 				c.Totals.Storage += len(d.Contracts.SharedStorage)
 				for _, cmd := range d.Contracts.Commands {
 					switch {

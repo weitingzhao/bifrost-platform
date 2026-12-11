@@ -525,12 +525,18 @@ func TestCapabilitiesServeMeansAndCategory(t *testing.T) {
 	if err := json.Unmarshal([]byte(`[{"id":"verification","contracts":{
 	  "request_response":[{"method":"GET","path":"/api/v1/a","means":"Whether main is green.","category":"Verdicts"},{"method":"GET","path":"/api/v1/b"}],
 	  "commands":[{"kind":"mcp_tool","name":"get_a","category":"Verdicts"},{"kind":"mcp_tool","name":"get_b"}],
-	  "events":[{"type":"ci.a","means":"A run ended.","category":"Runs"},{"type":"ci.b"}]}}]`), &domains); err != nil {
+	  "events":[{"type":"ci.a","means":"A run ended.","category":"Runs"},{"type":"ci.b"}],
+	  "event_streams":[{"type":"ci.c","guarantee":"ordered","means":"Main turned."}]}}]`), &domains); err != nil {
 		t.Fatal(err)
 	}
-	l := buildCapabilities(capInputs{Domains: domains, Seats: []Seat{{Seat: "ci", Domain: "verification", Kind: "owner"}}}, time.Unix(0, 0)).Lines[0]
-	if len(l.Routes) != 2 || len(l.Tools) != 2 || len(l.Events) != 2 {
+	c := buildCapabilities(capInputs{Domains: domains, Seats: []Seat{{Seat: "ci", Domain: "verification", Kind: "owner"}}}, time.Unix(0, 0))
+	l := c.Lines[0]
+	if len(l.Routes) != 2 || len(l.Tools) != 2 || len(l.Events) != 3 {
 		t.Fatalf("%+v", l)
+	}
+	// m_01M9JXZZM0: an event stream is an event too, and says it is a stream.
+	if l.Events[0].Stream || l.Events[1].Stream || !l.Events[2].Stream || l.Counts.Events != 3 || c.Totals.Events != 3 {
+		t.Errorf("events %+v, count %d, total %d", l.Events, l.Counts.Events, c.Totals.Events)
 	}
 	for _, tc := range []struct {
 		row  any
@@ -542,6 +548,7 @@ func TestCapabilitiesServeMeansAndCategory(t *testing.T) {
 		{l.Tools[1], map[string]any{}},
 		{l.Events[0], map[string]any{"means": "A run ended.", "category": "Runs"}},
 		{l.Events[1], map[string]any{}},
+		{l.Events[2], map[string]any{"means": "Main turned."}},
 	} {
 		raw, _ := json.Marshal(tc.row)
 		var got map[string]any
