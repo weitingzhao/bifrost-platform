@@ -31,6 +31,12 @@ var CoordReadLetters = coord.ReadLetters
 var CoordLettersAbout = coord.LettersAbout
 var CoordReadRecipientMail = coord.ReadRecipientMail
 
+// CoordReadAllMail reads every mailbox's counts at once, for the ledger's
+// all-lines page.
+var CoordReadAllMail = coord.ReadAllMail
+
+type CoordRecipientMail = coord.RecipientMail
+
 type CoordRoster = coord.Roster
 type CoordRosterAt = coord.RosterAt
 type CoordRosterRef = coord.RosterRef

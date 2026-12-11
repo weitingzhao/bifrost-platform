@@ -40,6 +40,13 @@ func TestASendTellsTheSenderTheReceiverIsIdlePG(t *testing.T) {
 	ok2(t, eventlog.InTx(ctx, pool, func(tx pgx.Tx) error { return coord.AckMessage(ctx, tx, "owner", first) }))
 	read, err := coord.ReadRecipientMail(ctx, pool, "owner", just, later)
 	ok2(t, err)
+	all, err := coord.ReadAllMail(ctx, pool)
+	ok2(t, err)
+	whole, err := coord.ReadRecipientMail(ctx, pool, "owner", "", later)
+	ok2(t, err)
+	if got := all["owner"]; got.Unread != 1 || got.Unread != whole.Unread || got.LastReadAt == nil || !got.LastReadAt.Equal(*whole.LastReadAt) {
+		t.Fatalf("all mailboxes at once: %+v, one by one %+v", got, whole)
+	}
 	if read.Unread != 0 || read.LastReadAt == nil || read.Note != "" {
 		t.Fatalf("after a read: %+v, want nothing unread and no note (positive control for the note above)", read)
 	}

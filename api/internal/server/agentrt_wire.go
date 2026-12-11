@@ -456,6 +456,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return th
 	}
+	conclusions := &ownerassembly.PlanConclusionCache{}
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		// The task letters to or from the line's thread that name a Work id
 		// (request_work writes it as a context entry "work: <id>").
@@ -630,8 +631,17 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				return l, nil
 			}
 			now := time.Now()
-			if mail, err := coordassembly.CoordReadRecipientMail(ctx, db, l.Thread, "", now); err == nil {
+			// A page with many lines reads every mailbox in one query: a
+			// mailbox's read times have no index, so each is a scan of the
+			// letters.
+			mails, paged, err := ownerassembly.LedgerPageMemo(ctx, "mail", func() (any, error) { return coordassembly.CoordReadAllMail(ctx, db) })
+			if paged && err == nil {
+				mail := mails.(map[string]coordassembly.CoordRecipientMail)[l.Thread]
 				l.Unread, l.LastMailReadAt = mail.Unread, mail.LastReadAt
+			} else if !paged {
+				if mail, err := coordassembly.CoordReadRecipientMail(ctx, db, l.Thread, "", now); err == nil {
+					l.Unread, l.LastMailReadAt = mail.Unread, mail.LastReadAt
+				}
 			}
 			statuses := func() (any, error) {
 				sts, err := coordassembly.CoordSeatStatuses(ctx, db, now.AddDate(0, 0, -30))
@@ -710,9 +720,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			// item up (ledger PageMemo); a read outside a page asks per item.
 			if v, paged, err := ownerassembly.LedgerPageMemo(ctx, "audit:"+judge, func() (any, error) {
 				if judge == "" {
-					return ownerassembly.PlanNewestConclusions(ctx, db, "ledger_item")
+					return conclusions.Newest(ctx, db, "ledger_item")
 				}
-				return ownerassembly.PlanNewestConclusionsBy(ctx, db, "ledger_item", who)
+				return conclusions.NewestBy(ctx, db, "ledger_item", who)
 			}); paged {
 				if err != nil {
 					return ownerassembly.LedgerVerdict{}, false, err

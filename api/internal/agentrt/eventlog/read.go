@@ -221,6 +221,18 @@ func OfType(ctx context.Context, tx pgx.Tx, eventType string, from, to time.Time
 	  FROM agentrt.event WHERE event_type = $1 AND at >= $2 AND at < $3 ORDER BY event_id`, eventType, from, to))
 }
 
+// Mark tells two states of one event type apart: events are only appended,
+// so the same newest id and count are the same events (the count alone moves
+// when an event with a lower id commits later).
+type Mark struct{ NewestID, Count int64 }
+
+// MarkOf is the mark of one event type now.
+func MarkOf(ctx context.Context, tx pgx.Tx, eventType string) (Mark, error) {
+	var m Mark
+	err := tx.QueryRow(ctx, `SELECT coalesce(max(event_id), 0), count(*) FROM agentrt.event WHERE event_type = $1`, eventType).Scan(&m.NewestID, &m.Count)
+	return m, err
+}
+
 // PlanStateChange is a plan_node_state_changed event: the node, the state it
 // went to, and when.
 type PlanStateChange struct {

@@ -14,6 +14,7 @@ import (
 // the approvals domain lends a standard.
 type (
 	LedgerRoutes       = lineledger.Routes
+	LedgerRowsCache    = lineledger.RowsCache
 	PlanConclusion     = planstore.Conclusion
 	LedgerEvidence     = lineledger.Evidence
 	LedgerCommit       = lineledger.Commit
@@ -101,21 +102,21 @@ const PlanAuditDomain = planstore.AuditDomain
 type (
 	PlanSources     = planstore.PlanSources
 	PlanRecorderLog = planstore.RecorderLog
+	// PlanConclusionCache keeps the audit's conclusions between reads.
+	PlanConclusionCache = planstore.ConclusionCache
 )
 
 var (
-	PlanLawStandardGrades   = planstore.LawStandardGrades
-	PlanNewestConclusion    = planstore.NewestConclusion
-	PlanNewestConclusionBy  = planstore.NewestConclusionBy
-	PlanNewestConclusions   = planstore.NewestConclusions
-	PlanNewestConclusionsBy = planstore.NewestConclusionsBy
-	LedgerPageMemo          = lineledger.PageMemo
-	PlanSetAuditors         = planstore.SetAuditors
-	PlanSetReadings         = planstore.SetReadings
-	PlanBindExternalWork    = planstore.BindPlanExternalWork
-	ErrPlanAsk              = planstore.ErrAsk
-	ErrPlanBusy             = planstore.ErrBusy
-	ErrPlanNotOwner         = planstore.ErrNotOwner
+	PlanLawStandardGrades  = planstore.LawStandardGrades
+	PlanNewestConclusion   = planstore.NewestConclusion
+	PlanNewestConclusionBy = planstore.NewestConclusionBy
+	LedgerPageMemo         = lineledger.PageMemo
+	PlanSetAuditors        = planstore.SetAuditors
+	PlanSetReadings        = planstore.SetReadings
+	PlanBindExternalWork   = planstore.BindPlanExternalWork
+	ErrPlanAsk             = planstore.ErrAsk
+	ErrPlanBusy            = planstore.ErrBusy
+	ErrPlanNotOwner        = planstore.ErrNotOwner
 )
 
 // The approvals domain's actions catalog and approval service (api/internal/actions,

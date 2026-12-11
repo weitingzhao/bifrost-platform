@@ -42,6 +42,8 @@ type Routes struct {
 	Evidence Evidence
 	// Debt reads the lines' technical debt (debt.go).
 	Debt Debt
+	// Rows keeps the ledger's rows between reads (nil: each page reads them).
+	Rows *RowsCache
 	// recorded stands in for agentrt.ledger_delivery and rows for the
 	// ledger's events when set (a snapshot's replay, snapshot.go).
 	recorded map[string]recordedRow
@@ -600,6 +602,12 @@ func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Ver
 	var all map[string][]Version
 	if rt.rows != nil {
 		latest, all = fold(rt.rows)
+	} else if rt.Rows != nil {
+		rows, err := rt.Rows.read(ctx, rt.Host.DB())
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		latest, all = fold(rows)
 	} else if err := eventlog.InTx(ctx, rt.Host.DB(), func(tx pgx.Tx) error {
 		var err error
 		latest, all, err = readAll(ctx, tx)

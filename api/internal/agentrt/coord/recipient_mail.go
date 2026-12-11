@@ -51,6 +51,31 @@ func ReadRecipientMail(ctx context.Context, db eventlog.DB, to, except string, n
 	return r, nil
 }
 
+// ReadAllMail is every mailbox's counts by receiver, in one query; Note is
+// left out.
+func ReadAllMail(ctx context.Context, db eventlog.DB) (map[string]RecipientMail, error) {
+	out := map[string]RecipientMail{}
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT to_actor_id, count(*) FILTER (WHERE acked_at IS NULL),
+		    min(created_at) FILTER (WHERE acked_at IS NULL), max(acked_at)
+		  FROM agentrt.message GROUP BY to_actor_id`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var to string
+			var r RecipientMail
+			if err := rows.Scan(&to, &r.Unread, &r.OldestUnreadAt, &r.LastReadAt); err != nil {
+				return err
+			}
+			out[to] = r
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
 func idleNote(r RecipientMail, now time.Time) string {
 	if r.OldestUnreadAt == nil || now.Sub(*r.OldestUnreadAt) <= RecipientIdleAfter {
 		return ""

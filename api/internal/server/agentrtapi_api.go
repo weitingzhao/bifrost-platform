@@ -200,7 +200,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	lineage := lineageassembly.APIRoutes{Host: host{a}}
 	// The lines' ledgers; their seats and evidence are read when a route runs
 	// (a is nil while the runtime is not wired).
-	ledgers := ownerassembly.LedgerRoutes{Host: host{a}, Seats: func(actorID string) []string {
+	ledgers := ownerassembly.LedgerRoutes{Host: host{a}, Rows: &ownerassembly.LedgerRowsCache{}, Seats: func(actorID string) []string {
 		if a == nil || a.LedgerSeats == nil {
 			return nil
 		}

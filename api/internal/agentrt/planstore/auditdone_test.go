@@ -130,6 +130,19 @@ func TestNewestConclusionsMatchesThePerSubjectRead(t *testing.T) {
 	if all["9-x/I1"].Verdict != "没达到" || all["9-x/I10"].Verdict != "部分" || len(all) != 2 {
 		t.Fatalf("batch read %+v", all)
 	}
+	// Kept between reads, and read again once a conclusion is stored.
+	var kept planstore.ConclusionCache
+	first, err := kept.Newest(ctxOf(t), w.rt, "ledger_item")
+	ok(t, err)
+	if len(first) != 2 || first["9-x/I1"].Artifact != all["9-x/I1"].Artifact {
+		t.Fatalf("kept read %+v", first)
+	}
+	put("controller", "ledger_item", "9-x/I4", planstore.AuditReached)
+	again, err := kept.Newest(ctxOf(t), w.rt, "ledger_item")
+	ok(t, err)
+	if len(again) != 3 || again["9-x/I4"].Verdict != planstore.AuditReached {
+		t.Fatalf("after a new conclusion the kept read is %+v", again)
+	}
 	// The named writers alone, as NewestConclusionBy.
 	by, err := planstore.NewestConclusionsBy(ctxOf(t), w.rt, "ledger_item", []string{"owner"})
 	ok(t, err)
