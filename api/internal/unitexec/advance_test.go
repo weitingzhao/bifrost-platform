@@ -554,14 +554,14 @@ func TestUnitEvidenceRequestRefusesWhatIsNotACommit(t *testing.T) {
 // left, the unit loop failed every pass and the controller alerted, though waiting
 // is what it is meant to do. Positive control: a node gives a config and no error.
 func TestNoNodeForTheUnitsIsAWait(t *testing.T) {
-	place := func(node string) func(context.Context) (string, string, bool) {
-		return func(context.Context) (string, string, bool) { return node, "all full", true }
+	place := func(hosts ...string) func(context.Context) ([]string, string, bool) {
+		return func(context.Context) ([]string, string, bool) { return hosts, "all full", true }
 	}
-	if _, err := PlacedConfig(context.Background(), "cicd", "host", place("")); !errors.Is(err, ErrNoNode) {
+	if _, err := PlacedConfig(context.Background(), "cicd", "host", place()); !errors.Is(err, ErrNoNode) {
 		t.Fatalf("no node: %v", err)
 	}
-	cfg, err := PlacedConfig(context.Background(), "cicd", "host", place("n"))
-	if err != nil || cfg.NodeSelector["host"] != "n" {
+	cfg, err := PlacedConfig(context.Background(), "cicd", "host", place("n", "o"))
+	if err != nil || cfg.HostLabel != "host" || strings.Join(cfg.Hosts, " ") != "n o" || cfg.NodeSelector != nil {
 		t.Fatalf("%v %+v", err, cfg)
 	}
 }

@@ -55,9 +55,12 @@ const (
 type Config struct {
 	Mode         string
 	NodeSelector map[string]string
-	MaxRunning   int
-	GiteaBase    string
-	Namespace    string
+	// Hosts are the values of HostLabel a unit's node may have; none asks nothing.
+	HostLabel  string
+	Hosts      []string
+	MaxRunning int
+	GiteaBase  string
+	Namespace  string
 	// RerunRed runs the tasks whose verdict is red too. A red task is not run
 	// again otherwise: a failure that was chance stays red until its inputs change.
 	RerunRed bool
@@ -187,7 +190,7 @@ func Advance(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, c
 		u, first, parts := p.u, p.first, p.parts
 		for i := 0; i < parts; i++ {
 			job := Job{Plan: plan, Task: u, ShardIndex: i, ShardTotal: parts, Attempt: 1, Seq: first + i, Tier: tier,
-				GiteaBase: cfg.GiteaBase, NodeSelector: cfg.NodeSelector, Namespace: cfg.Namespace}
+				GiteaBase: cfg.GiteaBase, NodeSelector: cfg.NodeSelector, HostLabel: cfg.HostLabel, Hosts: cfg.Hosts, Namespace: cfg.Namespace}
 			retry := false
 			if tr, ok := byName[RunName(out.Plan, job.Seq, 1)]; ok {
 				row, done, rerr := Receive(tr)
@@ -514,22 +517,23 @@ func (d FuncCluster) Create(ctx context.Context, obj map[string]any) (bool, erro
 // such passes in a row).
 var ErrNoNode = errors.New("no node for the units")
 
-// PlacedConfig is the dispatch configuration with the node the units go to
-// now, read from the node profiles; a slow disk is refused, not fallen back to
+// PlacedConfig is the dispatch configuration with the nodes the units may
+// go to now, read from the node profiles; a slow disk is refused, not fallen back to
 // (two tasks timed out on ubt-k3s-05 on 2026-11-18). A platform without node
-// metrics keeps what its environment says. place says where the units go
-// (node, why when there is none, whether the profiles measured it); hostLabel
-// is the node label the selector names.
-func PlacedConfig(ctx context.Context, namespace, hostLabel string, place func(ctx context.Context) (node, why string, measured bool)) (Config, error) {
+// metrics keeps what its environment says. place says where the units may
+// go (the hosts, why when there are none, whether the profiles measured them);
+// hostLabel is the node label that names a host. The scheduler spreads them: one
+// node for a whole batch ran it out of memory on 2026-12-10, two others idle.
+func PlacedConfig(ctx context.Context, namespace, hostLabel string, place func(ctx context.Context) (hosts []string, why string, measured bool)) (Config, error) {
 	cfg := ConfigFromEnv(namespace)
-	node, why, measured := place(ctx)
+	hosts, why, measured := place(ctx)
 	if !measured {
 		return cfg, nil
 	}
-	if node == "" {
+	if len(hosts) == 0 {
 		return cfg, fmt.Errorf("%w: %s", ErrNoNode, why)
 	}
-	cfg.NodeSelector = map[string]string{hostLabel: node}
+	cfg.NodeSelector, cfg.HostLabel, cfg.Hosts = nil, hostLabel, hosts
 	return cfg, nil
 }
 
@@ -541,7 +545,7 @@ type RunsDeps struct {
 	Trees     func() TreesFunc
 	Cluster   func() Cluster
 	Namespace func() string
-	// Placed is the dispatch configuration with the node the units go to now.
+	// Placed is the dispatch configuration with the nodes the units may go to now.
 	Placed func(ctx context.Context) (Config, error)
 }
 

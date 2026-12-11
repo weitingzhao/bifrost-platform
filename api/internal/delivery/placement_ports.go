@@ -80,6 +80,10 @@ type PlacementReadings struct {
 	// Place chooses the node for the task now (staying on current when close
 	// enough); false when metrics is nil.
 	Place func(ctx context.Context, clientset func() (kubernetes.Interface, error), metrics NodeMetricsReader, task TaskProfile, current string) (BuildPlacement, bool)
+	// Fit names every node that can take the task now, for work the scheduler
+	// spreads among them; none with a reason when nothing fits or nothing could
+	// be read; false when metrics is nil.
+	Fit func(ctx context.Context, clientset func() (kubernetes.Interface, error), metrics NodeMetricsReader, task TaskProfile) (hosts []string, why string, placed bool)
 	// CIPreflightReason is why the amd64 build pool cannot take a kaniko
 	// build, "" when it can.
 	CIPreflightReason func(nodes []NodeInput) string

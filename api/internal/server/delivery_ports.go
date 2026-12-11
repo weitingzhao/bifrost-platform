@@ -4,16 +4,16 @@ import (
 	"context"
 	"fmt"
 	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
-	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
 // The delivery domain reaches verification's readings of CI runs (cirunview)
@@ -137,6 +137,16 @@ func bindDeliveryPlacement() {
 			}
 			p, placed := computeassembly.PlacementPlacer{Clientset: clientset, Metrics: read}.Place(ctx, t, current)
 			return deliveryassembly.DeliveryBuildPlacement(p), placed
+		},
+		Fit: func(ctx context.Context, clientset func() (kubernetes.Interface, error), metrics deliveryassembly.DeliveryNodeMetricsReader, task deliveryassembly.DeliveryTaskProfile) ([]string, string, bool) {
+			if metrics == nil {
+				return nil, "", false
+			}
+			t, err := placementTask(task)
+			if err != nil {
+				return nil, "not placed: " + err.Error(), true
+			}
+			return computeassembly.PlacementPlacer{Clientset: clientset, Metrics: placementNodeMetrics(metrics)}.Fit(ctx, t)
 		},
 		CIPreflightReason: func(nodes []deliveryassembly.DeliveryNodeInput) string {
 			in := make([]computeassembly.PlacementNodeInput, len(nodes))

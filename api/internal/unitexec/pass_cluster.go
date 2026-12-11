@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"sync"
 )
 
@@ -72,7 +73,7 @@ func (p *passPlacement) get(ctx context.Context) (Config, error) {
 		p.read = p.err == nil || errors.Is(p.err, ErrNoNode)
 	}
 	cfg := p.cfg
-	cfg.NodeSelector = maps.Clone(p.cfg.NodeSelector)
+	cfg.NodeSelector, cfg.Hosts = maps.Clone(p.cfg.NodeSelector), slices.Clone(p.cfg.Hosts)
 	return cfg, p.err
 }
 

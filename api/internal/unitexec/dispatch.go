@@ -48,7 +48,11 @@ type Job struct {
 	GiteaBase string
 	// NodeSelector places the pod; empty leaves it to the scheduler.
 	NodeSelector map[string]string
-	Namespace    string
+	// Hosts are the values of the node label HostLabel the pod may go to, the
+	// scheduler choosing among them; none asks nothing.
+	HostLabel string
+	Hosts     []string
+	Namespace string
 }
 
 var plainToken = regexp.MustCompile(`^([\p{L}\p{N}._/:@+=][\p{L}\p{N}._/:@+=-]{0,255})?$`)
@@ -169,12 +173,25 @@ func TaskRunFor(j Job) (map[string]any, error) {
 		"params":  list,
 		"timeout": defaultTimeout,
 	}
+	pod := map[string]any{}
 	if len(j.NodeSelector) > 0 {
 		selector := make(map[string]any, len(j.NodeSelector))
 		for k, v := range j.NodeSelector {
 			selector[k] = v
 		}
-		spec["podTemplate"] = map[string]any{"nodeSelector": selector}
+		pod["nodeSelector"] = selector
+	}
+	if len(j.Hosts) > 0 {
+		hosts := make([]any, 0, len(j.Hosts))
+		for _, h := range j.Hosts {
+			hosts = append(hosts, h)
+		}
+		pod["affinity"] = map[string]any{"nodeAffinity": map[string]any{"requiredDuringSchedulingIgnoredDuringExecution": map[string]any{
+			"nodeSelectorTerms": []any{map[string]any{"matchExpressions": []any{
+				map[string]any{"key": j.HostLabel, "operator": "In", "values": hosts}}}}}}}
+	}
+	if len(pod) > 0 {
+		spec["podTemplate"] = pod
 	}
 	// The packages a Node unit installs are in memory (task-unit-run.yaml, src): it
 	// takes 1.7 to 1.9 GiB where the template asks for 1, and nine on one node were

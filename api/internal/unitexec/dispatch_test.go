@@ -66,6 +66,20 @@ func TestANodeUnitAsksForTheMemoryItTakes(t *testing.T) {
 	}
 }
 
+// 2026-12-10: nine parts of one unit, all pinned to one node, ran it out of memory while two stood idle.
+func TestAUnitMayGoToAnyNodeThatFits(t *testing.T) {
+	job := testJob()
+	job.NodeSelector, job.HostLabel, job.Hosts = nil, "bifrost.io/host-id", []string{"a", "b"}
+	obj, err := TaskRunFor(job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(obj["spec"].(map[string]any)["podTemplate"])
+	if want := `{"affinity":{"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"bifrost.io/host-id","operator":"In","values":["a","b"]}]}]}}}}`; string(raw) != want {
+		t.Errorf("podTemplate %s, want %s", raw, want)
+	}
+}
+
 // What is dispatched is what Receive reads back: the run names its plan, its
 // unit and its whole key, and passes only what the platform identity may.
 func TestTaskRunForIsWhatReceiveReads(t *testing.T) {

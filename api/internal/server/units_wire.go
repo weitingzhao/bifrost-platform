@@ -42,13 +42,12 @@ func (s *Server) unitTreesOf() unitTreesFunc {
 	return verificationassembly.UnitExecGiteaTrees(s.unitTrees)
 }
 
-// placedUnitConfig is the dispatch configuration with the node the units go to
-// now, read from the node profiles.
+// placedUnitConfig is the dispatch configuration with the nodes the units may
+// go to now, read from the node profiles.
 func (s *Server) placedUnitConfig(ctx context.Context) (verificationassembly.UnitExecConfig, error) {
 	return verificationassembly.UnitExecPlacedConfig(ctx, s.delivery.PipelinesNamespace(), computeassembly.PlacementHostIDLabel,
-		func(ctx context.Context) (string, string, bool) {
-			p, measured := s.delivery.PlaceTask(ctx, deliveryassembly.DeliveryUnitTask)
-			return p.Node, p.Why, measured
+		func(ctx context.Context) ([]string, string, bool) {
+			return s.delivery.FitTask(ctx, deliveryassembly.DeliveryUnitTask)
 		})
 }
 

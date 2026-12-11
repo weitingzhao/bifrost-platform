@@ -80,9 +80,14 @@ func (s *Service) kubernetesClient() (kubernetes.Interface, error) {
 	return cs, err
 }
 
-// PlaceTask passes to the service.
-func (h *Handler) PlaceTask(ctx context.Context, task TaskProfile) (BuildPlacement, bool) {
-	return h.svc.PlaceTask(ctx, task)
+// FitTask names every node that can take the task now; false when this platform
+// reads no node metrics. No hosts with a reason: nothing fits or nothing could be read.
+func (h *Handler) FitTask(ctx context.Context, task TaskProfile) (hosts []string, why string, placed bool) {
+	fit := placements().Fit
+	if fit == nil {
+		return nil, "", false
+	}
+	return fit(ctx, h.svc.kubernetesClient, h.svc.nodeMetrics, task)
 }
 
 // pinBuildNode adds the host to the nodeSelector of the run's podTemplate,
