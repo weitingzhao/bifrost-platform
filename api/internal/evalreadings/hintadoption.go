@@ -94,7 +94,11 @@ func (s ledgerSource) hintAdoptionReadings(w Window) ([]Reading, error) {
 	if s.agentCommits == nil {
 		note = "the agent commits (lineage) are not lent to the readout on this platform: only ledger writes adopt"
 	} else {
-		for _, c := range s.agentCommits(90) {
+		commits, ok := s.readCommits()
+		if !ok {
+			return unmeasured(commitsUnread), nil
+		}
+		for _, c := range commits {
 			if c.Session != "" && len(c.Work) > 0 {
 				commitsBy[c.Session] = append(commitsBy[c.Session], c)
 			}

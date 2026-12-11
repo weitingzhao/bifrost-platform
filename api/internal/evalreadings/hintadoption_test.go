@@ -1,6 +1,7 @@
 package evalreadings
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -49,11 +50,11 @@ func TestHintAdoptionReadings(t *testing.T) {
 			t.Fatalf("read %s", typ)
 			return nil, nil
 		},
-		agentCommits: func(int) []AgentCommit {
+		agentCommits: func(int) ([]AgentCommit, bool) {
 			return []AgentCommit{
 				{Repo: "r", SHA: "1", Session: "b", At: t0.Add(30 * time.Minute), Work: []string{"LANE-B"}},
 				{Repo: "r", SHA: "2", Session: "c", At: t0.Add(30 * time.Minute), Work: []string{"LANE-B"}},
-			}
+			}, true
 		},
 	}
 	rs, err := src.hintAdoptionReadings(day)
@@ -72,6 +73,16 @@ func TestHintAdoptionReadings(t *testing.T) {
 	}
 	if r := by["ledger-wait-overdue"]; r.Note != "0 of 1 hints adopted within 60 minutes" || r.Samples != 1 {
 		t.Fatalf("overdue, acted on after 60 minutes: %+v", r)
+	}
+
+	// 2026-12-10 17:57 CT: after a start the readout waited 20 s here for the agents' commits. They are not waited for:
+	// no value while they are not read, and the readout is partial so it is computed again soon.
+	src.agentCommits = func(int) ([]AgentCommit, bool) { return nil, false }
+	st := &readoutStats{}
+	src.ctx = context.WithValue(context.Background(), statsKey{}, st)
+	rs, err = src.hintAdoptionReadings(day)
+	if err != nil || len(rs) != 1 || rs[0].Value != nil || rs[0].Note != commitsUnread || !st.commitsUnread.Load() {
+		t.Fatalf("commits not read: %+v %v, partial %v", rs, err, st.commitsUnread.Load())
 	}
 }
 
@@ -111,7 +122,7 @@ func TestHintAdoptionByLine(t *testing.T) {
 			return hints, nil
 		},
 		domainOf:     func(s string) string { return map[string]string{"a": "metrics", "b": "metrics"}[s] },
-		agentCommits: func(int) []AgentCommit { return nil },
+		agentCommits: func(int) ([]AgentCommit, bool) { return nil, true },
 	}
 	rs, err := src.hintAdoptionReadings(day)
 	if err != nil {

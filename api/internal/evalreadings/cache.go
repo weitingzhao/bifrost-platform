@@ -370,9 +370,11 @@ func (c *resultCache) store(key string, e cacheEntry) {
 // read in time (trailersOf adds to it when the context carries one) and how
 // long the ledger and Prometheus parts took.
 type readoutStats struct {
-	unread       atomic.Int64
-	seatsUnread  atomic.Bool  // the readings by seat have no value (withoutSeats)
-	ledger, prom atomic.Int64 // nanoseconds each part took
+	unread      atomic.Int64
+	seatsUnread atomic.Bool // the readings by seat have no value (withoutSeats)
+	// commitsUnread: the readings by agent commit have no value (readCommits).
+	commitsUnread atomic.Bool
+	ledger, prom  atomic.Int64 // nanoseconds each part took
 }
 
 type statsKey struct{}
@@ -394,7 +396,7 @@ func computeTracked(ctx context.Context, d eventlog.DB, p Prom, lk Lookups, win 
 	slog.Info("evalreadings: computed", "from", win.From, "to", win.To, "readings", len(list),
 		"unread_commits", unread, "prom_failed", failed, "seconds", time.Since(start).Seconds(),
 		"ledger_seconds", time.Duration(st.ledger.Load()).Seconds(), "prom_seconds", time.Duration(st.prom.Load()).Seconds(), "err", err)
-	return list, unread == 0 && failed == 0 && !st.seatsUnread.Load(), err
+	return list, unread == 0 && failed == 0 && !st.seatsUnread.Load() && !st.commitsUnread.Load(), err
 }
 
 // queryFailures counts readings left unmeasured because a Prometheus query

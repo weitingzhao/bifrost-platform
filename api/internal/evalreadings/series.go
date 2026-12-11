@@ -111,5 +111,5 @@ func seriesTracked(ctx context.Context, d eventlog.DB, p Prom, lk Lookups, win W
 	failed := queryFailures(list)
 	slog.Info("evalreadings: series computed", "from", win.From, "to", win.To, "readings", len(list),
 		"unread_commits", unread, "prom_failed", failed, "seconds", time.Since(start).Seconds(), "err", err)
-	return list, unread == 0 && failed == 0 && !st.seatsUnread.Load(), err
+	return list, unread == 0 && failed == 0 && !st.seatsUnread.Load() && !st.commitsUnread.Load(), err
 }

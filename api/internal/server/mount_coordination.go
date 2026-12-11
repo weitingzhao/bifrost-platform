@@ -103,13 +103,13 @@ func (s *Server) mountCoordination(r chi.Router) {
 	}
 	var agentCommits coordassembly.EvalAgentCommits
 	if s.lineage != nil {
-		agentCommits = func(days int) []coordassembly.EvalAgentCommit {
-			cs := s.lineage.Commits(days)
+		agentCommits = func(days int) ([]coordassembly.EvalAgentCommit, bool) {
+			cs, ok := s.lineage.CachedCommits(days)
 			out := make([]coordassembly.EvalAgentCommit, 0, len(cs))
 			for _, c := range cs {
 				out = append(out, coordassembly.EvalAgentCommit{Repo: c.Repo, SHA: c.SHA, Session: c.Session, Ref: c.Ref, At: c.At, Work: c.Work})
 			}
-			return out
+			return out, ok
 		}
 	}
 	pathOwner := coordassembly.EvalMemoPathOwner(func(repo string) (func(string) ([]string, bool), error) {

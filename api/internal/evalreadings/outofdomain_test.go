@@ -55,7 +55,7 @@ func TestOutOfDomainReadings(t *testing.T) {
 	var reads atomic.Int32
 	src := ledgerSource{
 		ctx:          context.Background(),
-		agentCommits: func(int) []AgentCommit { return commits },
+		agentCommits: func(int) ([]AgentCommit, bool) { return commits, true },
 		commitFiles: func(_ context.Context, repo, sha string) ([]string, bool, bool, error) {
 			reads.Add(1)
 			p, ok := files[sha]
@@ -157,8 +157,8 @@ func TestOutOfDomainPartialWindowIsNotAValue(t *testing.T) {
 	release := make(chan struct{})
 	var reads atomic.Int32
 	src := ledgerSource{
-		agentCommits: func(int) []AgentCommit {
-			return []AgentCommit{{Repo: "p", SHA: "slow", Session: "s-coord", At: at}, {Repo: "p", SHA: "x", Session: "s-stranger", At: at}}
+		agentCommits: func(int) ([]AgentCommit, bool) {
+			return []AgentCommit{{Repo: "p", SHA: "slow", Session: "s-coord", At: at}, {Repo: "p", SHA: "x", Session: "s-stranger", At: at}}, true
 		},
 		commitFiles: func(context.Context, string, string) ([]string, bool, bool, error) {
 			reads.Add(1)

@@ -24,8 +24,31 @@ type AgentCommit struct {
 	Work []string
 }
 
-// AgentCommits are the agent threads' commits of the last days.
-type AgentCommits func(days int) []AgentCommit
+// AgentCommits are the agent threads' commits of the last days; ok is false
+// while they are not read yet (a process just started), and it does not wait.
+type AgentCommits func(days int) (commits []AgentCommit, ok bool)
+
+// commitsUnread is the note of a reading left without a value while the
+// agent commits are not read. A cold lineage build takes about 30 seconds,
+// a readout's whole budget, and a readout that waited for it took 27 of them
+// (2026-12-10 17:57 CT).
+const commitsUnread = "the agents' commits are still being read after a start: no value until they are"
+
+// readCommits is the agent commits of the last 90 days: one look-back for
+// every reading, since lineage caches a build per days value and the ledger's
+// evidence keeps that one warm. When they are not read the readout is partial,
+// so it is computed again soon.
+func (s ledgerSource) readCommits() ([]AgentCommit, bool) {
+	cs, ok := s.agentCommits(commitDays)
+	if !ok && s.ctx != nil {
+		if st := statsOf(s.ctx); st != nil {
+			st.commitsUnread.Store(true)
+		}
+	}
+	return cs, ok
+}
+
+const commitDays = 90
 
 // CommitFiles are the paths one commit changes (a rename gives both); ok is
 // false when the commit is not there, truncated true when the list may be
@@ -229,9 +252,7 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 	case s.seatDomains == nil:
 		return none("the seat roster is not lent to the readout on this platform")
 	}
-	// One look-back for every window: lineage caches a build per days value,
-	// and the ledger's evidence already keeps the 90-day one warm.
-	const days = 90
+	const days = commitDays
 	if time.Since(w.From) > days*24*time.Hour {
 		return none("the window starts more than 90 days back; the look-back of agent commits is 90 days")
 	}
@@ -239,13 +260,17 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 		key     [2]string
 		domains []string
 	}
+	commits, ok := s.readCommits()
+	if !ok {
+		return none(commitsUnread)
+	}
 	var list []commit
 	strangers := 0
 	seen := map[[2]string]bool{}
 	// Each session once: the roster is read and parsed whole for every ask
 	// (2026-12-09, PROD: 21 seconds of a 7-day readout, an ask a commit).
 	seats := map[string][]string{}
-	for _, c := range s.agentCommits(days) {
+	for _, c := range commits {
 		if c.At.IsZero() || !in(c.At, w) || c.Repo == "" || c.SHA == "" {
 			continue
 		}
