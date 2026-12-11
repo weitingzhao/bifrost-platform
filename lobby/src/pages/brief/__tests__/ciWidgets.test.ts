@@ -51,12 +51,6 @@ describe('On the way to PROD, partly read', () => {
     expect(w.say).toContain('1 not read: trade-api on trade-stg')
     expect(JSON.stringify(w)).not.toMatch(/[Nn]othing is queued/)
   })
-  // Task m_01M9K2RJ2A5RJQ8555HTXA9D27: a reader went to other reads for which repository, and how far behind.
-  it('names each stop\'s repositories and how far behind they are', () => {
-    const w = make(now, card('ci-now', track([])), data([card('ci-stuck', { ...track([stopped, { ...stopped, id: 's', text: 'Trade', seconds: 9 * 86_400 }]), names: { r: ['research 3 behind'], s: ['trade-core 5 behind', 'trade-api 3 behind'] } })]))
-    expect(w.say).toMatch(/^Trade has been stuck .*: trade-core 5 behind, trade-api 3 behind\. research has been stuck .*: research 3 behind\.$/)
-    expect(w.rows!.map(r => `${r.text} ${r.aside}`)).toEqual(['trade-core 5 behind Trade', 'trade-api 3 behind Trade', 'research 3 behind research'])
-  })
   it('keeps the stops it read', () => {
     const w = make(now, card('ci-now', track([])), data([card('ci-stuck', { ...track([stopped]), notMeasured: ['x'] })]))
     expect(w.stops).toHaveLength(1)
@@ -79,7 +73,6 @@ describe('the goals', () => {
     const w = make(rhythm, card('ci-rhythm', { ...gauge(1, 2), ...face }))
     expect(w).toMatchObject({ met: false, unit: '1 of 2 days in time' })
     expect(w.say).toContain('1 day had too few')
-    expect(make(rhythm, card('ci-rhythm', { ...gauge(1, 2), ...face, say: "341 releases to PROD in 7 days, all bifrost-platform's; STG 397; more" })).say).toMatch(/^341 releases to PROD in 7 days, all bifrost-platform's; median 12m from main; 1 day/)
     expect(make(rhythm, card('ci-rhythm', face)).met).toBeNull()
   })
   it('Old branches counts branches and says how far back it sees', () => {

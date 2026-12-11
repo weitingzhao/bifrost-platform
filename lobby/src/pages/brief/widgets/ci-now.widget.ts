@@ -12,11 +12,6 @@ export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: 
   const both = on ?? off
   const w = cardWidget({ ...card, ...(both ? { face: { ...both, runs: [...(off?.runs ?? []), ...(on?.runs ?? [])] } } : {}) }, 'now', 'ci')
   const n = w.stops?.length ?? 0
-  // Each stop with its repositories and how far behind each is. w.stops is the stopped runs, the longest first.
-  const halted = (both ? [...(off?.runs ?? []), ...(on?.runs ?? [])] : []).filter(r => r.state === 'stopped').sort((a, b) => (b.seconds ?? 0) - (a.seconds ?? 0))
-  const repos = (i: number) => behind.names?.[halted[i]?.id ?? ''] ?? []
-  const said = w.stops?.length ? w.stops.map((s, i) => `${s.say}${repos(i).length ? `: ${repos(i).join(', ')}` : ''}.`).join(' ') : w.say
-  const lagging = (w.stops ?? []).flatMap((s, i) => repos(i).map(text => ({ text, aside: s.text })))
   // How long the way took, the last two days it was travelled.
   const rhythm = d.cards.get('ci-rhythm')?.face
   const way = rhythm?.kind === 'vitals' ? rhythm.rows.find(r => r.id === 'main-to-prod') : undefined
@@ -27,9 +22,9 @@ export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: 
   const missing = unread.length ? `${unread.length} not read: ${unread.map(u => u.split(': ')[0]).join(', ')}` : ''
   return {
     ...w, name: 'On the way to PROD', ...(missing
-      ? { say: n ? `${said} ${missing}.` : `Nothing that was read is stopped; ${missing}.`, rows: [...lagging, ...(w.rows ?? []), ...unread.map(text => ({ text, aside: 'not read' }))], dark: true as const, ...(n ? {} : { tone: 'warn' as const, stops: undefined, count: null }),
+      ? { say: n ? `${w.say} ${missing}.` : `Nothing that was read is stopped; ${missing}.`, rows: [...(w.rows ?? []), ...unread.map(text => ({ text, aside: 'not read' }))], dark: true as const, ...(n ? {} : { tone: 'warn' as const, stops: undefined, count: null }),
           ...(w.draw.as === 'track' ? { draw: { ...w.draw, none: `Not everything was read: ${missing}.` } } : {}) }
-      : { say: said, rows: [...lagging, ...(w.rows ?? [])], stops: w.stops ?? [] }),
+      : { stops: w.stops ?? [] }),
     ...(n ? {} : { value: String(moving), unit: 'under way' }),
     ...(before && last ? { trend: { value: last.value === before.value ? 'Release as fast' : `Release is ${worse ? 'slower' : 'faster'}`, note: `main to PROD ${ago(last.value!)} on ${last.label}, ${ago(before.value!)} on ${before.label}`, way: last.value === before.value ? 'same' as const : worse ? 'worse' as const : 'better' as const } } : {}),
   }
