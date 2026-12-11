@@ -32,6 +32,8 @@ export function sourced(changes: readonly Change[], forms: readonly WidgetForm[]
   const src = sourcesAfter(changes)
   return [...new Set(forms.map(f => f.reading).filter(id => src.some(s => (s.source === 'number' && s.id === id) || ((s.source === 'openapi' || s.source === 'system') && id.startsWith(`${s.id}/`)))))]
 }
+/** The last change of a source: what they bring is another thing after it. */
+export const sourcedAt = (changes: readonly Change[]): number => changes.filter(c => c.did !== 'right' && [c.before, c.after].some(f => f && 'source' in f)).at(-1)?.n ?? 0
 /** The readings these forms show that a source brought and a change took out: dark, saying which change, until it is put back. */
 export function takenOut(changes: readonly Change[], forms: readonly WidgetForm[]): Record<string, Read> {
   const now = new Set(sourced(changes, forms)), out: Record<string, Read> = {}

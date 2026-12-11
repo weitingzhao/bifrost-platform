@@ -17,7 +17,7 @@ import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { UI_BLOCKS } from './blockRegistry'
 import { blocksOf, domainLine } from './plugged'
 import { readoutOf } from './systemReadings'
-import { CHANGES_READ, numbersRead, shownBy, sourced, standWith, takenOut } from './widgetChanges'
+import { CHANGES_READ, numbersRead, shownBy, sourced, sourcedAt, standWith, takenOut } from './widgetChanges'
 import { domainOfSeat, peopleOf } from './scopeDomains'
 import type { NodeRow, RoundDates, ScopeData } from './widgets/widget'
 import { readOf, useBriefSources } from './useBriefSources'
@@ -71,8 +71,9 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   // Plugged in before anything below asks which widgets there are.
   const forms = standWith(changes.data ?? []), readout = readoutOf(forms.map(f => f.reading))
   const asked = useQuery({ ...query(['scope', 'readout', ...forms.map(f => f.reading).sort()], readout, 60_000), enabled: forms.length > 0 }), shown = forms.length ? asked : null
-  // What a source put in here brings, the Lobby's server reads (own/gives/read); the platform does not keep it.
-  const mine = sourced(changes.data ?? [], forms), numbers = useQuery({ ...query(['scope', 'numbers', ...mine], numbersRead(mine), 60_000), enabled: mine.length > 0 })
+  // What a source put in here brings, the Lobby's server reads (own/gives/read); the platform does not keep it. Read
+  // anew as a source changes: Gitea, put back, stayed unread until the page was loaded again (PROD 12-11).
+  const mine = sourced(changes.data ?? [], forms), numbers = useQuery({ ...query(['scope', 'numbers', String(sourcedAt(changes.data ?? [])), ...mine], numbersRead(mine), 60_000), refetchInterval: 60_000, enabled: mine.length > 0 })
   const gone = { ...takenOut(changes.data ?? [], forms), ...numbers.data }
   const client = useQueryClient()
   const going = linesGoing(lines.data).filter(id => wide || domainOfSeat(id) === dom)

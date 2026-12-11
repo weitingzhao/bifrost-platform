@@ -26,7 +26,12 @@ export function askedIn(book: Book, { cards, going, formed, readout, sourced }: 
   const parts = (read: string): Part[] => { const ps = book.of(read); return ps.length ? ps : [{ as: read } as Part] }
   return id => {
     const form = formed.find(f => f.id === id), mine = form && sourced?.read[form.reading]
-    if (form && mine) return [{ as: sourced!.path, of: [`number:${form.reading}`, ...((mine as { of?: { from?: string[] } }).of?.from ?? [])], ...(mine.asked ? { at: mine.asked.at, took: mine.asked.took } : {}), ...(mine.ok ? {} : { why: mine.why }) }]
+    if (form && mine) {
+      const when = mine.asked ? { at: mine.asked.at, took: mine.asked.took } : {}
+      // What the number is made of is asked as it is, and not as the number is: its answer is its own (sdk-audit m_01M9J9928G, 4).
+      return [{ as: sourced!.path, of: [`number:${form.reading}`], ...when, ...(mine.ok ? {} : { why: mine.why }) },
+        ...(mine.of?.from ?? []).map(x => ({ as: mine.of?.as ?? x.slice(x.indexOf(':') + 1), of: [x], for: form.reading, ...(mine.ok ? when : {}) }))]
+    }
     if (form && readout) return parts(addressOfRead(readout)).map(p => ({ ...p, of: [`number:${form.reading}`, `interface:GET ${p.as}`] }))
     if (!UI_BLOCKS.some(b => b.id === id)) return undefined
     const own = blocksOf(id).flatMap(b => {

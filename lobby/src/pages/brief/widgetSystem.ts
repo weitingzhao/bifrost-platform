@@ -45,6 +45,9 @@ const PLATFORM_CALLS: Place['calls'] = { find: 'find_widgets', widget: id => `ge
 /** The hosts another system may be read from, put in as a source. */
 export const REACH = ['gitea.cicd.svc.cluster.local:3000', '192.168.10.73:30300'] as const
 
+/** What the Lobby's server remembers of the systems put in, whoever asked: each reader has a system made for them. */
+const RECALL: NonNullable<Place['recall']> = { heard: new Map(), lists: new Map() }
+
 /** keep: where the changes are. calls: in the names of the platform's MCP tools, for who asks through them. */
 export function widgetSystem(get: PlatformGet, keep: Keep, { tries, away, asks, calls, host = HOST_OF, now = Date.now }: { tries?: Place['tries']; away?: Place['away']; asks?: Place['asks']; calls?: 'platform'; host?: Host; now?: () => number } = {}): System {
   let held: { at: number; all: Promise<Evaluation> } | undefined
@@ -79,7 +82,7 @@ export function widgetSystem(get: PlatformGet, keep: Keep, { tries, away, asks, 
     ...(calls ? { calls: PLATFORM_CALLS } : {}),
     // Another system is read, put in as a source, only at Bifrost's own Gitea: in the cluster, and at its node address
     // for a Lobby run on a desk. Nothing is written into it (bifrost-sdk sourceForm.ts).
-    reach: REACH,
+    reach: REACH, recall: RECALL,
   }
   return systemOf(place)
 }

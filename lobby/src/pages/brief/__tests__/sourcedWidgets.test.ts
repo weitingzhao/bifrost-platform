@@ -27,7 +27,8 @@ describe('a widget on what a source put in here brings', () => {
   })
   it('is said to stand on the interface it was made of, asked here', () => {
     const asked = askedIn(bookOf(), { cards: [], going: [], formed: [{ id: 'w-gitea-users', reading: 'gitea-users' }], sourced: { path: numbersRead(['gitea-users']).path!, read: { 'gitea-users': READ as never } } })
-    expect(asked('w-gitea-users')).toEqual([{ as: `${NUMBERS_PATH}?id=gitea-users`, of: ['number:gitea-users', NUMBER.from], at: 1, took: 17 }])
+    // The interface asked as it is, and not at the number's address: what it last said was the number's (sdk-audit m_01M9J9928G, 4).
+    expect(asked('w-gitea-users')).toEqual([{ as: `${NUMBERS_PATH}?id=gitea-users`, of: ['number:gitea-users'], at: 1, took: 17 }, { as: NUMBER.from.replace('interface:', ''), of: [NUMBER.from], for: 'gitea-users', at: 1, took: 17 }])
   })
 })
 
