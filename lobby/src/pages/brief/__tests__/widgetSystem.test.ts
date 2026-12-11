@@ -21,6 +21,12 @@ const rig = () => {
 }
 beforeAll(() => { standWith([]) })
 
+// 2026-12-11: a page of widgets was told as `get_brief w=ci.health`, which get_brief refuses.
+it('a page is told by the call get_brief takes for one', async () => {
+  const read = Object.fromEntries((await rig().system.list()).map(w => [w.id, w.read]))
+  expect([read['ci.health'], read.debt, read['needs-owner']]).toEqual(['get_brief lead=health at=ci', 'get_brief lead=debt', 'get_brief w=needs-owner'])
+})
+
 describe('a widget put on this Console by a call', () => {
   it('is in what get_brief says, with what acts on it, and gone when it is undone', async () => {
     const { get, system } = rig(), brief = () => scopeTextFromPlatform('#brief?w=guard-blocks-week', get, [])

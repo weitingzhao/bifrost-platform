@@ -40,7 +40,7 @@ async function lookAt(get: PlatformGet, as: string): Promise<{ ok: boolean; said
 const bare = (now: number): ScopeData => ({ now, cards: new Map(), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() })
 
 /** What the calls are named on the platform's MCP server (mcp/platform src/registerWidgets.ts). */
-const PLATFORM_CALLS: Place['calls'] = { find: 'find_widgets', widget: id => `get_brief w=${id}`, reading: id => `read_reading id=${id}`, try: 'try_widget_change', make: 'make_widget_change', undo: 'undo_widget_change' }
+const PLATFORM_CALLS: Place['calls'] = { find: 'find_widgets', widget: id => `get_brief w=${id}`, page: s => `get_brief lead=${s.kind}${s.dom ? ` at=${s.dom}` : ''}`, reading: id => `read_reading id=${id}`, try: 'try_widget_change', make: 'make_widget_change', undo: 'undo_widget_change' }
 
 /** The hosts another system may be read from, put in as a source. */
 export const REACH = ['gitea.cicd.svc.cluster.local:3000', '192.168.10.73:30300'] as const
