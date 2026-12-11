@@ -153,7 +153,7 @@ function flow(id: CiSectionBlockId, spec: BriefSpec, p: CiPage, end?: string): {
   // The queue now: its length and its oldest wait are what the page's ready stop says (the readout's all row, end of
   // the window's last whole day). 0 is the answer, not nothing to say: no zero, so the card stays when opened alone.
   const queued = Number(ready.value.replace(/,/g, ''))
-  const stuck = f.lines.filter(l => !/waits on the Owner/.test(l.reading))
+  const stuck = f.lines.filter(l => !/waits for the next Trade release/.test(l.reading))
   const ex: CardException[] = stuck.slice(0, 3).map(l => ({ key: 'idle', text: `${l.name} · ${l.at.replace('main → ', '')}`, aside: l.reading, href: hrefOf(id) }))
   return {
     block,

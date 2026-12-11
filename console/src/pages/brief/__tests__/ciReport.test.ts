@@ -196,19 +196,19 @@ describe('CI report (preset=ci)', () => {
     expect(c.legend?.map(p => `${p.key} ${p.label} ${p.value}`)).toEqual(['doing Worse 3', 'todo New 1', 'done Fixed 2'])
   })
 
-  // Task m_01M97MF04N and CI line m_01M9ET1NZF: Trade PROD waits on the Owner's release, its own group (waiting), never
+  // Task m_01M97MF04N and CI line m_01M9ET1NZF: Trade PROD waits for its next release, its own group (waiting), never
   // stuck; Trade STG is an agent's to release and counts. The stuck ones by segment, doing under a day, idle past it.
   // Groups in the board's state order (rule 2, m_01M97Q8Y15); the number's colour is the stuck groups' only.
-  it('groups the stuck places by segment and Trade PROD apart as waiting on the Owner', () => {
+  it('groups the stuck places by segment and Trade PROD apart as waiting for its next release, which nobody is told waits on them', () => {
     const trade = src().reach as Extract<BriefSources['reach'], { ok: true }>
     const withStg = { ...trade.data, released: { running: [...trade.data.released.running, { deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-api': 'a0' } }] } }
     const c = cards(src({ reach: { ok: true, data: withStg } }))['ci-stuck']
     expect(c.main).toMatchObject({ value: '2', aside: 'longest 2h 30m' })
     expect(c.flow![0]!.rows).toEqual([])
-    expect(c.face).toMatchObject({ runs: [{ text: 'Trade, waits on you', state: 'waiting' }] })
-    expect(c.say).toBe('2 behind main, the longest 2h 30m · 1 wait on the Owner\'s Trade release, not stuck')
+    expect(c.face).toMatchObject({ runs: [{ text: 'Trade, not released', state: 'waiting' }] })
+    expect(c.say).toBe('2 behind main, the longest 2h 30m · 1 wait for the next Trade release, not stuck')
     expect(rowsOf(c)).toEqual([
-      '[waiting Waiting on the Owner\'s Trade release · 1]',
+      '[waiting Waiting for the next Trade release · 1]',
       'trade-api | trade-prod | 2 behind · 2h 30m',
       '[doing main → STG · 2]',
       'trade-api | trade-stg | 2 behind · 2h 30m',

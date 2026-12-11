@@ -409,7 +409,7 @@ export function releasesAnswer(verdict: ReleasesVerdict, runs: readonly Attentio
   const answer = failed.length > 0 ? `${plural(failed.length, 'release run failed', 'release runs failed')} with no later success`
     : pending.length > 0 ? `${plural(pending.length, 'release request waits', 'release requests wait')} for approval`
       : window.state === 'held' ? window.text
-        : verdict.word === 'ok' ? 'Nothing failed and the release window is free'
+        : verdict.word === 'ok' ? 'No release run failed and the release window is free'
           : 'What is releasing is not fully read'
   return {
     status: VERDICT_STATUS[verdict.word],

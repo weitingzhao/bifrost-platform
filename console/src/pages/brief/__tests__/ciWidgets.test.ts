@@ -12,7 +12,7 @@ const card = (id: string, rest: Partial<CardSummary>): CardSummary => ({ id, nam
 const data = (cards: CardSummary[] = [], dark: [string, string][] = []) => ({ now: 0, cards: new Map(cards.map(c => [c.id, c])), dark: new Map(dark), people: new Map(), rounds: new Map(), titles: new Map() }) as unknown as ScopeData
 const make = (m: unknown, c: CardSummary | undefined, d = data()) => (m as OneModule).make(d, c) as Widget
 const track = (runs: object[]) => ({ face: { kind: 'stations', at: '', stations: ['Queue', 'CI', 'main', 'STG', 'PROD'], runs } as never })
-const stopped = { id: 'r', text: 'research', station: 3, seconds: 5 * 86_400, state: 'stopped' }, yours = { id: 't', text: 'Trade, waits on you', station: 3, seconds: 13 * 86_400, state: 'waiting' }
+const stopped = { id: 'r', text: 'research', station: 3, seconds: 5 * 86_400, state: 'stopped' }, yours = { id: 't', text: 'Trade, not released', station: 3, seconds: 13 * 86_400, state: 'waiting' }
 
 describe('the CI/CD page', () => {
   it('counts four blocks of its own line', () => {

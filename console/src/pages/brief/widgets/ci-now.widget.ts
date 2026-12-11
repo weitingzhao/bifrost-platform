@@ -3,7 +3,7 @@ import { ago, widget } from './widget'
 
 /** What is between the queue and PROD: the runs under way (ci-now) and the places behind main (ci-stuck), on one track.
  *  What was not read is named, and while any is, nothing stopped is not said and not counted (LAW-8).
- *  A place behind for over a day is stopped; a Trade PROD release waits on the Owner, so it is shown and not counted. */
+ *  A place behind for over a day is stopped; Trade PROD ships in releases of its own, so it is shown and not counted. */
 export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: (d, card) => {
   const behind = d.cards.get('ci-stuck')
   if (!card || !behind) return d.dark.get('ci-now') ?? d.dark.get('ci-stuck')

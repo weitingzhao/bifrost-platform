@@ -31,7 +31,7 @@ const worstOf = (gs: BoardGroup[]): CardState => byState(gs).find(g => g.rows.le
  *   ci-rhythm       STG and PROD releases each day, a day with no PROD release marked (ciRhythm.ts builds the block
  *                   from the release readings and the lineage graph; this is its card, which carries no second main → PROD time)
  *   ci-issues       the steps whose failed runs rose most, each with the CI line's brief note on it, or that it has none
- *   ci-stuck        places behind main that are stuck (Trade PROD waits on the Owner and is not stuck)
+ *   ci-stuck        places behind main that are stuck (Trade PROD waits for its next release and is not stuck)
  *   ci-needs-owner  what the CI line waits on the Owner for
  *   ci-merges       commits merged to main in the last 24 hours, the oldest open branch the exception (ciRhythm.ts)
  * The page and get_brief as=text draw these same cards (cardText), so both say the same numbers.
@@ -360,7 +360,7 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
   }
   const stuckOnes = places.filter(p => !p.owner).sort((a, b) => b.wait - a.wait)
   const owner = places.filter(p => p.owner)
-  // The board's rules (task m_01M97MF04N): grouped by the segment a place is stuck at, Trade's waiting on the Owner as
+  // The board's rules (task m_01M97MF04N): grouped by the segment a place is stuck at, Trade's waiting for its next release as
   // its own group; three rows a group, the rest under +N more.
   const over = (p: (typeof places)[number]) => p.wait >= STUCK_SECONDS
   const rowOf = (p: (typeof places)[number]) => ({ id: `stuck-${p.deliverable}-${p.repo}`, cells: [
@@ -377,13 +377,13 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
     segment('stg', 'main → STG', stuckOnes.filter(p => p.env !== 'prod')),
     segment('prod', 'STG → PROD', stuckOnes.filter(p => p.env === 'prod' && passesStg(p))),
     segment('direct', 'main → PROD', stuckOnes.filter(p => p.env === 'prod' && !passesStg(p))),
-    { id: 'owner', label: "Waiting on the Owner's Trade release", mark: 'waiting', rows: [...owner].sort((x, y) => y.wait - x.wait).map(rowOf) },
+    { id: 'owner', label: 'Waiting for the next Trade release', mark: 'waiting', rows: [...owner].sort((x, y) => y.wait - x.wait).map(rowOf) },
   ])
-  // The number counts the stuck places only, so its colour is theirs: Trade's waiting on the Owner is not stuck.
+  // The number counts the stuck places only, so its colour is theirs: Trade's waiting for its next release is not stuck, nor is it on the Owner (only a card or a question is).
   const any = places.length > 0
   const c = card('ci-stuck', spec, now, {
     main: { value: count(stuckOnes.length), unit: stuckOnes.length === 1 ? 'place stuck' : 'places stuck', tone: worstOf(groups.filter(x => x.id !== 'owner')), ...(stuckOnes[0] && stuckOnes[0].wait >= 0 ? { aside: `longest ${waitText(stuckOnes[0].wait)}` } : {}) },
-    say: `${stuckOnes.length ? `${stuckOnes.length} behind main, the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : unread.length ? 'no place that was read is behind' : 'every place but Trade PROD runs main'}${unread.length ? ` · ${unread.length} not read` : ''}${owner.length ? ` · ${owner.length} wait on the Owner's Trade release, not stuck` : ''}`,
+    say: `${stuckOnes.length ? `${stuckOnes.length} behind main, the longest ${stuckOnes[0].wait >= 0 ? waitText(stuckOnes[0].wait) : 'not dated'}` : unread.length ? 'no place that was read is behind' : 'every place but Trade PROD runs main'}${unread.length ? ` · ${unread.length} not read` : ''}${owner.length ? ` · ${owner.length} wait for the next Trade release, not stuck` : ''}`,
     state: stuckOnes.length || unread.length ? 'watch' : 'clear', ...(unread.length ? { notMeasured: unread } : {}), href: '#brief?b=services-reach',
     face: { kind: 'stations', at: new Date(now).toISOString(), stations: CI_STATIONS, runs: [
       // One release clears a deliverable's every repository, so they stand as one; the list names each.
@@ -391,7 +391,7 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
         const own = stuckOnes.filter(p => p.deliverable === d), stem = stemOf(d)
         return { id: `stuck-${d}`, text: stem === 'trade' ? 'Trade' : stem, title: own.map(p => `${p.repo} ${p.behind} behind main on ${d}`).join('; '), station: own[0].env === 'prod' && passesStg(own[0]) ? 3 : 2, seconds: own[0].wait, state: 'stopped' as const }
       }),
-      ...(owner.length ? [{ id: 'trade-prod', text: 'Trade, waits on you', title: owner.map(p => `${p.repo} ${p.behind} behind main`).join('; '), station: 3, seconds: Math.max(0, ...owner.map(p => p.wait)), state: 'waiting' as const }] : []),
+      ...(owner.length ? [{ id: 'trade-prod', text: 'Trade, not released', title: owner.map(p => `${p.repo} ${p.behind} behind main`).join('; '), station: 3, seconds: Math.max(0, ...owner.map(p => p.wait)), state: 'waiting' as const }] : []),
     ] },
     flow: [{ label: 'Stuck over a day', bad: true, rows: stuckOnes.filter(over).map(p => ({ id: `${p.deliverable}-${p.repo}`, text: `${p.repo.replace(/^bifrost-/, '')} → ${p.env.toUpperCase()}`, aside: waitText(p.wait), title: `${p.behind} behind main on ${p.deliverable}` })) }],
     ...(any || unread.length ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Repository', 'Place', 'Behind'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),

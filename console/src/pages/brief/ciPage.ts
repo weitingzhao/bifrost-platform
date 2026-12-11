@@ -353,7 +353,7 @@ function flowOf(reach: Read<Reach> | undefined, details: string[], ev: Evaluatio
       if (b.behind === 0) continue
       const wait = b.oldest?.entered_main_at ? b.oldest.waiting_seconds : -1
       const owner = ownerReleases(r.deliverable, r.environment)
-      lines.push({ key: `${repo}@${r.deliverable}`, name: repo, at: `main → ${r.deliverable}`, reading: `${b.behind}${b.atLeast ? '+' : ''} behind${wait >= 0 ? ` · ${waitText(wait)}` : ''}${owner ? ' · waits on the Owner\'s release' : ''}`, wait, owner })
+      lines.push({ key: `${repo}@${r.deliverable}`, name: repo, at: `main → ${r.deliverable}`, reading: `${b.behind}${b.atLeast ? '+' : ''} behind${wait >= 0 ? ` · ${waitText(wait)}` : ''}${owner ? ' · waits for the next Trade release' : ''}`, wait, owner })
     }
   }
   lines.sort((a, b) => Number(a.owner) - Number(b.owner) || b.wait - a.wait)
@@ -372,7 +372,7 @@ function flowOf(reach: Read<Reach> | undefined, details: string[], ev: Evaluatio
   const meta = lines.length === 0
     ? (read === 0 ? dark || 'no place was named' : ['every place read runs main', dark].filter(Boolean).join(' · '))
     : [stuck.length ? `${stuck.length} place${stuck.length === 1 ? '' : 's'} behind main${longest ? ` · waiting longest: ${longest.name} on ${longest.at.replace('main → ', '')}, ${waitText(longest.wait)}` : ''}` : dark ? 'no place read is stuck' : 'nothing stuck', dark,
-       owner ? `${owner} wait${owner === 1 ? 's' : ''} on the Owner's Trade PROD release` : ''].filter(Boolean).join(' · ')
+       owner ? `${owner} wait${owner === 1 ? 's' : ''} for the next Trade release` : ''].filter(Boolean).join(' · ')
   return { stops, lines: lines.slice(0, FLOW_LINES).map(({ wait: _w, owner: _o, ...l }) => l), more: Math.max(0, lines.length - FLOW_LINES), meta }
 }
 

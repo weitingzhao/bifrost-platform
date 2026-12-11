@@ -105,8 +105,8 @@ describe('CI page', () => {
     const f = ciPage(parseBriefHash(ALL), { ok: true, data: ev }, undefined, { ok: true, data: reach }).flow
     expect(f.stops.map(s => s.value)).toEqual([null, '2', '2 of 2', '0 of 1'])
     // Point 5: Trade PROD is the Owner's release; waiting on it is not stuck.
-    expect(f.lines).toEqual([{ key: 'api@trade-prod', name: 'api', at: 'main → trade-prod', reading: '2 behind · 2h · waits on the Owner\'s release' }])
-    expect(f.meta).toBe('nothing stuck · 1 waits on the Owner\'s Trade PROD release')
+    expect(f.lines).toEqual([{ key: 'api@trade-prod', name: 'api', at: 'main → trade-prod', reading: '2 behind · 2h · waits for the next Trade release' }])
+    expect(f.meta).toBe('nothing stuck · 1 waits for the next Trade release')
   })
 
   // Point 5: the ready stop reads the landing readings (I39), and the medians sit by STG and PROD.
