@@ -1,7 +1,8 @@
 import { type IncomingHttpHeaders } from 'node:http'
 import { unplugged } from 'bifrost-sdk/agents'
 import type { Asked, Caller, Own, Pack, Serving } from 'bifrost-sdk/serve'
-import { engineAnswer, scopeTextFromPlatform, widgetSystem } from './src/pages/brief/agentText'
+import { WIDE, engineAnswer, readScope, scopeTextFromPlatform, widgetSystem } from './src/pages/brief/agentText'
+import { LIVE_PATH } from './src/pages/brief/gives'
 import { CHECKS_PATH } from './src/pages/brief/check/checks'
 import { HOST_OF, plugIn } from './src/pages/brief/plugged'
 import { CHANGES_PATH } from './src/pages/brief/widgetChanges'
@@ -64,12 +65,16 @@ const system: Serving['system'] = own => {
       if (path === CHECKS_PATH) return await own.checks() ?? { widgets: [] }
       if (path === SOURCES_PATH) return { sources: await h.away() }
       if (!API) throw new Error('no system is plugged in')
-      if (read) return engineAnswer(read, async (at, more) => { if (!ENGINE) throw new Error('nobody said where the UI engine is'); return (await asking(h.headers, ENGINE)(at, more)).is })
+      const engine = async (at: string, more?: Record<string, string>) => { if (!ENGINE) throw new Error('nobody said where the UI engine is'); return (await asking(h.headers, ENGINE)(at, more)).is }
+      if (read) return engineAnswer(read, engine)
+      if (path === LIVE_PATH) return engine(path)
       const { code, is } = await asking(h.headers)(path)
       if (code !== 200) throw new Error(`HTTP ${code}`)
       return is
     }
-    const s = widgetSystem(get, own.changes, { tries: own.tries, away: () => h.away(), ...(platform ? { calls: 'platform' as const } : {}), ...(API ? {} : { host: unplugged(HOST_OF) }) })
+    // What the widgets of its own code ask, as their pages read them.
+    const asks = async () => (await readScope(WIDE, get, Date.now())).data.asked
+    const s = widgetSystem(get, own.changes, { tries: own.tries, away: () => h.away(), ...(API ? { asks } : {}), ...(platform ? { calls: 'platform' as const } : {}), ...(API ? {} : { host: unplugged(HOST_OF) }) })
     return { ...s, read: async (id: string) => (API ? scopeTextFromPlatform(`#brief?w=${encodeURIComponent(id)}`, get, []) : null) }
   }
   return by => {

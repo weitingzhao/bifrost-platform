@@ -1,7 +1,7 @@
 import { type Data, type Host, type Plug, type Widget, start } from 'bifrost-sdk/agents'
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
-import { isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
+import { LOBBY_KEYS, isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
 import { DOMAINS, DOMAIN_BY_ID, domainOfSeat, onMap } from './scopeDomains'
 import { cardWidget } from './widgets/card'
 import type { ScopeData, WidgetModule } from './widgets/widget'
@@ -45,6 +45,11 @@ export const blocksOf = (id: string): string[] => [id, ...(MODULES.get(id)?.with
 /** The blocks whose cards a domain's widgets are drawn from. */
 export const cardIdsOf = (dom: string | null): string[] => [...new Set(WIDGET_BLOCKS.filter(b => homeOf(b) === dom).flatMap(b => blocksOf(b.id)))]
 
+/** Which of what every widget is handed a block's module looked at. */
+const touched = new Map<string, Set<string>>()
+export const touchedBy = (id: string): ReadonlySet<string> => touched.get(id) ?? new Set()
+const watched = (d: ScopeData, id: string): ScopeData => { const s = touched.get(id) ?? new Set<string>(); touched.set(id, s); return new Proxy(d, { get: (t, k) => { if (typeof k === 'string') s.add(k); return t[k as keyof ScopeData] } }) }
+
 const formOf = (b: RegisteredBlock) => ({ id: b.id, was: b.was, name: b.name, tab: b.tab, class: b.class!, home: homeOf(b), ask: b.ask, answers: b.answers, goal: b.summary?.goal, goal_by: b.summary?.goal_by, keeper: b.line, reads: b.reads, fresh_min: b.fresh_min, goes_with: b.goes_with, sum_of: b.sum_of })
 /** A block as the engine takes a widget: by its module where it has one, else by its card. */
 export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetModule> = MODULES): Plug => ({
@@ -53,19 +58,19 @@ export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetMo
   get asks() { const m = modules.get(b.id); return !!m && 'asks' in m },
   parts: () => [b.id, ...(modules.get(b.id)?.with ?? [])].map(id => ({ id, name: UI_BLOCKS.find(x => x.id === id)?.name ?? id })),
   make(of: Data) {
-    const d = of as ScopeData, m = modules.get(b.id), card = d.cards.get(b.id)
-    const made = !m ? (card ? cardWidget(card, b.class!, homeOf(b)) : undefined) : 'make' in m ? m.make(d, card) : m.rows(d, card)
+    const d = of as ScopeData, m = modules.get(b.id), card = d.cards.get(b.id), w = watched(d, b.id)
+    const made = !m ? (card ? cardWidget(card, b.class!, homeOf(b)) : undefined) : 'make' in m ? m.make(w, card) : m.rows(w, card)
     if (made === undefined) return d.dark.get(b.id)
     // Up to when it is and what of it was not read are its cards' to say, its own block's first.
     const unread = [card, ...(m?.with ?? []).map(id => d.cards.get(id))].flatMap(c => c?.unread ?? [])
     const timed = <W extends Omit<Widget, 'id' | 'domain'>>(w: W): W => (w.dark ? w : { ...(card?.upTo === undefined ? {} : { upTo: card.upTo }), ...(unread.length ? { unread } : {}), ...w })
-    if (Array.isArray(made)) return m && 'of' in m ? { rows: made as { domain: string | null }[], of: (rows, domain) => timed(m.of(rows, d, domain)) } : undefined
+    if (Array.isArray(made)) return m && 'of' in m ? { rows: made as { domain: string | null }[], of: (rows, domain) => timed(m.of(rows, w, domain)) } : undefined
     return typeof made === 'string' ? made : timed(made as Widget)
   },
 })
 const spareOf = (b: (typeof SPARE_BLOCKS)[number]): Plug => ({ ...plugOf(b, new Map()), spare: true, of_domain: b.plan })
 
-const KEYS = new Set(['lead', 'at', 'w', 'by', 'line', 'preset', 'as', 'days', 'proposal', 'own'])
+const KEYS: ReadonlySet<string> = new Set([...LOBBY_KEYS, 'preset', 'days'])
 /** The domain an address opens the lobby at; undefined: it opens a page with its own blocks named, or a Board. */
 function opens(hash: string, q: URLSearchParams): string | null | undefined {
   const preset = q.get('preset') === 'lobby' ? null : q.get('preset')

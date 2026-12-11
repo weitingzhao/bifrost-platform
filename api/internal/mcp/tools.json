@@ -20,6 +20,7 @@
     "delete_pod",
     "drain_node",
     "find_capability",
+    "find_sources",
     "find_widgets",
     "get_agent_bridge",
     "get_agent_threads",
@@ -107,6 +108,7 @@
     "put_summary_proposal",
     "read_message",
     "read_reading",
+    "read_source",
     "record_owner_issues",
     "record_privilege_use",
     "release_release_window",
@@ -310,6 +312,15 @@
    "route": "/api/v1/agentrt/capability-misses",
    "role": "viewer",
    "phase": "P0"
+  },
+  {
+   "name": "find_sources",
+   "level": "read",
+   "method": null,
+   "route": null,
+   "role": "viewer",
+   "phase": "Agent",
+   "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
   },
   {
    "name": "find_widgets",
@@ -1053,6 +1064,15 @@
    "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
   },
   {
+   "name": "read_source",
+   "level": "read",
+   "method": null,
+   "route": null,
+   "role": "viewer",
+   "phase": "Agent",
+   "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
+  },
+  {
    "name": "record_owner_issues",
    "level": "routine",
    "method": "POST",
@@ -1387,16 +1407,18 @@
  "naming": {
   "rules": "mcp/platform/naming.json",
   "version": 3,
-  "judged_tools": 149,
+  "judged_tools": 151,
   "unjudged": {
    "noun_route": [
     "check_repository",
     "connect_widgets",
+    "find_sources",
     "find_widgets",
     "get_brief",
     "make_widget_change",
     "platform_mcp_health",
     "read_reading",
+    "read_source",
     "request_repository",
     "save_engine_reads",
     "try_widget_change",

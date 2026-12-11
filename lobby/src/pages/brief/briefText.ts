@@ -1,4 +1,5 @@
 import { summaryGoal, summaryGoalText } from './summaryGoal'
+import { type Book, noted } from './askedBook'
 import { readLineTasks, tasksOf } from './handedOut'
 import { type EngineRead, addressOf, addressOfRead } from './engineReads'
 import { type Block, type BriefSources, type Evaluation, type Read, DIGEST_ROWS, briefDigest, digestRows, rulesText, buildBlocks, knownPipeline, readingNames } from './briefModel'
@@ -352,8 +353,9 @@ async function readOne<T>(what: string, run: () => Promise<unknown>, check: (bod
 export type Came = (address: string, body: unknown) => void
 
 /** One read of the list from the platform directly: its path, or its requests' paths (reach). */
-export function readFromPlatform<C, D>(r: ReadDef<C, D>, get: PlatformGet, came?: Came): Promise<Read<D>> {
-  const run = async () => { const body = await (r.unavailable ? Promise.reject(new Error(r.unavailable)) : r.run ? r.run(e => (typeof e === 'string' ? get(e) : ofEngine(get, e))) : get(addressOfRead(r), r.engine)); came?.(addressOfRead(r), body); return body }
+export function readFromPlatform<C, D>(r: ReadDef<C, D>, get: PlatformGet, came?: Came, book?: Book): Promise<Read<D>> {
+  const ask: PlatformGet = (path, read) => noted(book, addressOfRead(r), path, () => get(path, read))
+  const run = async () => { const body = await (r.unavailable ? Promise.reject(new Error(r.unavailable)) : r.run ? r.run(e => (typeof e === 'string' ? ask(e) : ofEngine(ask, e))) : ask(addressOfRead(r), r.engine)); came?.(addressOfRead(r), body); return body }
   return readOne(r.label, run, b => (r.derive ? r.derive(r.parse(b)) : (r.parse(b) as unknown as D)))
 }
 
@@ -362,11 +364,11 @@ export function readFromPlatform<C, D>(r: ReadDef<C, D>, get: PlatformGet, came?
  * every read of briefReadList the plan marks, then /health, then the line's task letters once the roster names its
  * session (the test briefSourcesPlan holds each mark to its field). A read that fails is that source's reason, never a 0.
  */
-export async function readBriefSources(spec: BriefSpec, get: PlatformGet, came?: Came): Promise<{ sources: BriefSources; evaluation?: Evaluation }> {
+export async function readBriefSources(spec: BriefSpec, get: PlatformGet, came?: Came, book?: Book): Promise<{ sources: BriefSources; evaluation?: Evaluation }> {
   const plan = briefPlan(spec)
   const list = briefReadList(spec, plan)
   const [reads, health] = await Promise.all([
-    Promise.all(list.map(r => (r.on ? readFromPlatform(r, get, came) : Promise.resolve(r.off)))),
+    Promise.all(list.map(r => (r.on ? readFromPlatform(r, get, came, book) : Promise.resolve(r.off)))),
     readOne('health', () => get('/health'), b => (isObj(b) && typeof b.namespace === 'string' ? b.namespace : null)),
   ])
   const read: Partial<Record<string, Read<unknown>>> = {}

@@ -37,6 +37,23 @@ export function registerWidgetTools(reg: Reg): void {
     { level: 'read', role: 'viewer', phase: 'Agent', no_route },
   )
   reg(
+    'find_sources',
+    'What the platform has to make a widget of, by its own map: its numbers, interfaces, services and events, by domain and category, which answer, and the widgets on each (从哪来、还有什么没用上). ask: what the widget is to be about; the ones no widget stands on come first, each with the form ready to try. domain, kind (number, interface, service, event), category, step (there, placed, answers, stopped, untried, whole, used, free, writes): only those. All left out: how many there are of each, a row a domain.',
+    {
+      ask: z.string().min(1).max(200).optional().describe('What the widget is to be about, in the words it was asked in'),
+      domain: z.string().min(1).max(40).optional(), kind: z.string().min(1).max(20).optional(), category: z.string().min(1).max(80).optional(), step: z.string().min(1).max(20).optional(),
+    },
+    (a: Record<string, string | undefined>) => told('find_sources', Object.fromEntries(Object.entries(a).filter(([, v]) => v))),
+    { level: 'read', role: 'viewer', phase: 'Agent', no_route },
+  )
+  reg(
+    'read_source',
+    'One of what the platform gives, asked now with your sign-in when it only reads: what it is, what it takes and gives, what it last said and when, in how long, the widgets on it, and what it does not say of itself. id: as find_sources gives it (number:…, interface:GET /api/…, service:…, event:…).',
+    { id: z.string().min(1).max(300) },
+    ({ id }: { id: string }) => told('read_source', { id }),
+    { level: 'read', role: 'viewer', phase: 'Agent', no_route },
+  )
+  reg(
     'try_widget_change',
     'Try a change to the Lobby\'s widgets, or to the applications connected to it. It changes nothing: each check is answered yes, or with what was found and what to do. What passes, make_widget_change makes.',
     {

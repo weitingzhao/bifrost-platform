@@ -1,0 +1,19 @@
+import { useQuery } from '@tanstack/react-query'
+import { authedFetch } from '@/api/client'
+import type { PageHost } from 'bifrost-sdk'
+import type { Answered, Given } from 'bifrost-sdk/agents'
+
+/** What the platform has to give, as the Lobby's server reads it from the platform with the reader's own sign-in
+ *  (gives.ts); asked for only once a page is turned over. One thing asked again: by its key, as it is asked. */
+export function useSources(on: boolean): ReturnType<NonNullable<PageHost['useSources']>> {
+  const q = useQuery({
+    queryKey: ['scope', 'gives'], enabled: on, staleTime: 60_000, retry: false,
+    queryFn: async () => (await (await authedFetch('Sources', '/own/gives')).json()) as Given,
+  })
+  const given: Given | null = q.data ?? (q.isError ? { things: [], whole: false, why: q.error instanceof Error ? q.error.message : String(q.error) } : null)
+  const look = async (key: string, as?: string): Promise<Answered> => {
+    try { return (await (await authedFetch('Sources', `/own/gives/look?src=${encodeURIComponent(key)}${as ? `&as=${encodeURIComponent(as)}` : ''}`)).json()) as Answered }
+    catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) } }
+  }
+  return { given, look }
+}

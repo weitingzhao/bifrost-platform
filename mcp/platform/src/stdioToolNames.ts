@@ -82,6 +82,8 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'connect_widgets',
   'find_widgets',
   'read_reading',
+  'find_sources',
+  'read_source',
   'try_widget_change',
   'make_widget_change',
   'undo_widget_change',

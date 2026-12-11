@@ -1,5 +1,7 @@
 import { ownTime } from '../../api/readAges'
-import { awaySaid, everyView, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
+import { askedIn } from './asked'
+import { bookOf } from './askedBook'
+import { awaySaid, everyView, standsSaid, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
 import { addressOfRead } from './engineReads'
 import type { Read } from './briefCells'
 import { briefCards } from './briefCards'
@@ -13,6 +15,7 @@ import { domainOfSeat, peopleOf } from './scopeDomains'
 import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, SOURCES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates, withUnread } from './scopeReads'
 import { readoutOf } from './systemReadings'
 import { CHANGES_READ, shownBy, standWith } from './widgetChanges'
+import { widgetSystem } from './widgetSystem'
 import type { RoundDates, ScopeData, WidgetModule } from './widgets/widget'
 
 /*
@@ -31,6 +34,8 @@ let plugged: Promise<void> | undefined
 export const plug = (files: readonly string[]) => (plugged ??= Promise.all(files.map(async f => ((await import(/* @vite-ignore */ f)) as { default: WidgetModule }).default)).then(plugIn))
 
 const dataOf = <T,>(r: Read<T>): T | undefined => (r.ok ? r.data : undefined)
+/** Every widget of every domain. */
+export const WIDE: Scope = { ...scopeOf('#lobby')!, every: true, dom: null }
 
 /** The words of the page an address opens; null when it opens none of the lobby's. */
 export async function scopeTextFromPlatform(address: string, get: PlatformGet, files: readonly string[], now = Date.now()): Promise<string | null> {
@@ -40,20 +45,27 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
   const scope = scopeOf(address)!
   if (scope.only && !scope.only.some(id => PLUG_BY_ID.has(id))) return `No widget is called ${scope.only.join(' or ')}.`
   await plug(files)
+  // Turned over: what it stands on, of every widget, as the page's back says it.
+  if (scope.side) {
+    const keep = { all: async () => changes, add: async () => { throw new Error('nothing is changed from here') } }
+    return widgetSystem(get, keep, { asks: async () => (await readScope(WIDE, get, now, undefined, forms)).data.asked }).turned!(address)
+  }
   // Not one of the page's numbers, so its hour does not make the page an hour old.
   const [checks, away] = await Promise.all([readFromPlatform(CHECKS_READ, get), readFromPlatform(SOURCES_READ, get)])
   const { all, data, at } = await readScope(scope, get, now, dataOf(checks), forms, () => standWith(changes))
   if (scope.plugs) return pluginsText(all, data, changes, scope)
   const act = (scope.only ?? []).flatMap(id => { const tools = PLUG_BY_ID.get(id)?.tools; return tools?.length ? [`To act on it: ${tools.join(', ')}.`] : [] })
   const gone = dataOf(away) ?? []
-  return [...(gone.length ? [awaySaid(gone)] : []), scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now), ...act].join('\n\n')
+  // One widget: what it is made of, as it was asked just now.
+  const one = scope.only?.length === 1 ? PLUG_BY_ID.get(scope.only[0]!) : undefined, made = one ? standsSaid(one, data) : null
+  return [...(gone.length ? [awaySaid(gone)] : []), scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now), ...(made ? [`Made of:\n${made}`] : []), ...act].join('\n\n')
 }
 
 /** A page's widgets, read from the platform by its paths; at: when the oldest of its answers is of. checks: the hourly
  *  check's answers, for the widgets' trust. forms: the widgets put in by a call. stand: what the engine stands on, again:
  *  while this read, another call may have stood it elsewhere. */
 export async function readScope(scope: Scope, get: PlatformGet, now: number, checks?: CheckReport, forms: readonly WidgetForm[] = [], stand?: () => void): Promise<{ all: Widgets; data: ScopeData; at: number }> {
-  const asked = new Map<string, Promise<unknown>>()
+  const asked = new Map<string, Promise<unknown>>(), book = bookOf()
   // As the page: the oldest of the answers' own times, where an answer says none, now.
   let at = now
   const times = new Map<string, number>()
@@ -71,26 +83,27 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
     const spec = parseBriefHash(r.address)
     let why = 'it draws no card'
     try {
-      const { sources } = await readBriefSources(spec, once, came)
+      const { sources } = await readBriefSources(spec, once, came, book)
       for (const c of withUnread(briefCards(spec, buildBlocks(spec, sources), now)?.cards ?? [], sources)) cards.set(c.id, datedCard(c, sources.evaluation.ok ? sources.evaluation.data.window?.to : undefined))
     } catch (e) { why = e instanceof Error ? e.message : String(e) }
     for (const id of r.ids) if (!cards.has(id)) dark.set(id, why)
   }
   const has = (...kinds: string[]) => held.some(b => kinds.includes(b.class!))
   const [lines, debt, map, verdicts, nodes, readout] = await Promise.all([
-    readFromPlatform(LINES_READ, once, came), readFromPlatform(DEBT_READ, once, came), readFromPlatform(MAP_READ, once, came), readFromPlatform(VERDICTS_READ, once, came), readFromPlatform(NODES_READ, once, came), put.length ? readFromPlatform(readoutOf(put.map(f => f.reading)), once, came) : undefined,
+    readFromPlatform(LINES_READ, once, came, book), readFromPlatform(DEBT_READ, once, came, book), readFromPlatform(MAP_READ, once, came, book), readFromPlatform(VERDICTS_READ, once, came, book), readFromPlatform(NODES_READ, once, came, book), put.length ? readFromPlatform(readoutOf(put.map(f => f.reading)), once, came, book) : undefined,
     ...reads.map(readCards),
   ])
   const rounds = new Map<string, RoundDates>(), titles = new Map<string, string>()
-  if (has('build')) await Promise.all(linesGoing(dataOf(lines)).filter(id => scope.dom == null || domainOfSeat(id) === scope.dom).map(async id => {
-    const d = dataOf(await readFromPlatform(lineRead(id), once, came))
+  const going = linesGoing(dataOf(lines)).filter(id => scope.dom == null || domainOfSeat(id) === scope.dom)
+  if (has('build')) await Promise.all(going.map(async id => {
+    const d = dataOf(await readFromPlatform(lineRead(id), once, came, book))
     if (!d) return
     rounds.set(id, roundDates(d))
     for (const [i, t] of itemTitles(d)) titles.set(i, t)
   }))
   const m = dataOf(map)
   const stamped = put.length ? times.get(addressOfRead(readoutOf(put.map(f => f.reading)))) : undefined
-  const data: ScopeData = { now, readings: shownBy(put, readout), ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now) } : {}), readAt: new Map([...reads.flatMap(r => readTimes(r, p => times.get(p) ?? null)), ...(stamped != null ? put.map(f => [f.id, stamped] as [string, number]) : [])]), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes }
+  const data: ScopeData = { now, readings: shownBy(put, readout), ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now) } : {}), readAt: new Map([...reads.flatMap(r => readTimes(r, p => times.get(p) ?? null)), ...(stamped != null ? put.map(f => [f.id, stamped] as [string, number]) : [])]), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes, asked: askedIn(book, { cards: reads, going, formed: put, ...(put.length ? { readout: readoutOf(put.map(f => f.reading)) } : {}) }) }
   stand?.()
   const own = new Set(held.map(b => b.id)), plugs = PLUGS.filter((b: Plug) => b.formed ? put.some(f => f.id === b.id) : own.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
   return { all: widgetsOf(data, plugs), data, at }

@@ -36,6 +36,8 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
+/** What an address of the Lobby's own pages may say (bifrost-sdk scope.ts). */
+export const LOBBY_KEYS: ReadonlySet<string> = new Set(['lead', 'at', 'w', 'by', 'line', 'as', 'proposal', 'own', 'side', 'of', 'cat', 'step', 'stray', 'src'])
 const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'lead', 'only', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
 export const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = isOwnCard
@@ -350,7 +352,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   }
   const rules = q.get('rules') === '1'
   const whole = q.get('whole') === '1'
-  const lobby = [...q.keys()].every(k => k === 'line' || k === 'as' || k === 'lead' || k === 'at' || k === 'w' || k === 'by' || k === 'proposal' || k === 'own')
+  const lobby = [...q.keys()].every(k => LOBBY_KEYS.has(k))
   let words = false
   const w = q.get('words')
   if (w === '1') words = true

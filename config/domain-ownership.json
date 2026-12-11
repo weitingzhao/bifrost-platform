@@ -1654,6 +1654,8 @@
           {"kind": "mcp_tool", "name": "connect_widgets"},
           {"kind": "mcp_tool", "name": "find_widgets"},
           {"kind": "mcp_tool", "name": "read_reading"},
+          {"kind": "mcp_tool", "name": "find_sources"},
+          {"kind": "mcp_tool", "name": "read_source"},
           {"kind": "mcp_tool", "name": "try_widget_change"},
           {"kind": "mcp_tool", "name": "make_widget_change"},
           {"kind": "mcp_tool", "name": "undo_widget_change"},

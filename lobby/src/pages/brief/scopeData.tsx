@@ -1,7 +1,8 @@
 import { addressOfRead } from './engineReads'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { pageRead } from '@/api/briefReads'
+import { ASKED, pageRead } from '@/api/briefReads'
+import { askedIn } from './asked'
 import { ageOf, timeOf } from '@/api/readAges'
 import { briefCards } from './briefCards'
 import type { Read } from './briefCells'
@@ -90,6 +91,6 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   // The map answers whoever is signed in.
   const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)
   const formsAt = shown?.dataUpdatedAt ? ageOf(addressOfRead(readout), shown.dataUpdatedAt) : null
-  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(sources.data?.length ? { away: sources.data } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(sources.data?.length ? { away: sources.data } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows, asked: askedIn(ASKED, { cards: reads, going, formed: forms, readout }) }
   return { data, at, refresh: () => { void client.refetchQueries({ type: 'active' }) }, readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

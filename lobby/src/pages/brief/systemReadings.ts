@@ -2,6 +2,7 @@ import { type Answer, type Goal, inAmount, type Reading } from 'bifrost-sdk/agen
 import type { Evaluation, Reading as Row } from './briefCells'
 import { type ReadDef, evaluationRead } from './briefReadList'
 import { addressOfRead } from './engineReads'
+import { proposedFor } from './gives'
 import { wordsFor } from './readingWords'
 import { DOMAINS } from './scopeDomains'
 
@@ -31,6 +32,10 @@ function shapeOf(rows: readonly Row[]): { whole?: Row; parts: readonly Row[] } {
 }
 
 const domainOf = (map: string | undefined) => DOMAINS.find(d => (d.map ?? [d.id]).includes(map ?? ''))?.id ?? null
+/** Where a number is: its map domain's, which its widgets count in; the proposal's category for it (gives.ts) where
+ *  the proposal has it in that domain too; and what it is worked out from. */
+const FROM = ['GET /api/v1/readings/evaluation'] as const
+const placeOf = (name: string, map: string | undefined) => { const domain = domainOf(map), p = proposedFor('number', name); return { domain, ...(p?.category && p.domain === domain ? { category: p.category, proposed: p.proposed } : {}), from: FROM } }
 const UNIT: Record<string, string> = { count: '', ratio: '%' }
 const unitOf = (r: Row) => UNIT[r.unit ?? ''] ?? r.unit ?? ''
 const valueOf = (r: Row) => (r.unit === 'ratio' ? Math.round(r.value! * 1000) / 10 : r.value!)
@@ -49,9 +54,9 @@ export function readingsIn(e: Evaluation): Reading[] {
   const by = new Map<string, Row[]>()
   for (const r of e.readings ?? []) by.set(r.name, [...(by.get(r.name) ?? []), r])
   return [...by].flatMap(([name, rows]): Reading[] => {
-    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), domain = domainOf(one.owner_domain)
-    const list = { means: whole ? `${means} (each)` : means, form: isTime(one) ? 'events' as const : 'rows' as const, domain, within: WITHIN }
-    return [...(whole ? [{ id: name, ...said, means, form: 'number' as const, domain, within: WITHIN }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list }] : [])]
+    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), at = placeOf(name, one.owner_domain)
+    const list = { means: whole ? `${means} (each)` : means, form: isTime(one) ? 'events' as const : 'rows' as const, ...at, within: WITHIN }
+    return [...(whole ? [{ id: name, ...said, means, form: 'number' as const, ...at, within: WITHIN }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list }] : [])]
   })
 }
 

@@ -1,0 +1,47 @@
+import type { Data } from 'bifrost-sdk/agents'
+import type { Book, Part } from './askedBook'
+import { UI_BLOCKS } from './blockRegistry'
+import type { ReadDef } from './briefReadList'
+import { addressOfRead } from './engineReads'
+import { blocksOf, touchedBy } from './plugged'
+import { type CardRead, DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, lineRead, readsOf } from './scopeReads'
+
+/*
+ * What each widget stands on (bifrost-sdk sources.ts), from what was asked (askedBook.ts): its block's own reads, and of
+ * those every widget shares the ones its module looked at.
+ */
+
+const namesIn = (path: string): string[] => (path.startsWith(`${READOUT}?`) ? new URLSearchParams(path.slice(READOUT.length)).get('name')?.split(',').filter(Boolean) ?? [] : [])
+const READOUT = '/api/v1/readings/evaluation'
+/** What the reads every widget shares are called where a module looks at them. */
+const SHARED = (going: readonly string[]): Record<string, ReadDef<never>[]> => {
+  const lines = going.map(lineRead)
+  return { lines: [LINES_READ], debt: [DEBT_READ], map: [MAP_READ], people: [MAP_READ], verdicts: [VERDICTS_READ], nodes: [NODES_READ], rounds: lines, titles: lines } as unknown as Record<string, ReadDef<never>[]>
+}
+
+/** Each widget's own, by its id. cards: how the blocks were read, each with the others of its domain; going: the lines
+ *  whose ledgers were read; formed: the widgets put in by a call, each with its reading, and the read they came by. */
+export function askedIn(book: Book, { cards, going, formed, readout }: { cards: readonly CardRead[]; going: readonly string[]; formed: readonly { id: string; reading: string }[]; readout?: Parameters<typeof addressOfRead>[0] }): Data['asked'] {
+  const parts = (read: string): Part[] => { const ps = book.of(read); return ps.length ? ps : [{ as: read } as Part] }
+  return id => {
+    const form = formed.find(f => f.id === id)
+    if (form && readout) return parts(addressOfRead(readout)).map(p => ({ ...p, of: [`number:${form.reading}`, `interface:GET ${p.as}`] }))
+    if (!UI_BLOCKS.some(b => b.id === id)) return undefined
+    const own = blocksOf(id).flatMap(b => {
+      const read = cards.find(c => c.ids.includes(b)), among = new Map(read ? readsOf(read.address).map(r => [r.key as string, r]) : [])
+      return readsOf(`#brief?b=${b}@s`).filter(r => !r.unavailable).flatMap(r => {
+        const names = namesIn(addressOfRead(r))
+        return parts(addressOfRead(among.get(r.key as string) ?? r)).flatMap(p => {
+          const of = namesIn(p.as).filter(n => names.includes(n))
+          return names.length && !of.length ? [] : [{ ...p, of: [`interface:GET ${p.as}`, ...of.map(n => `number:${n}`)] }]
+        })
+      })
+    })
+    const shared = SHARED(going), more = [...new Set([...touchedBy(id)].flatMap(k => shared[k] ?? []))].flatMap(r => {
+      const names = namesIn(addressOfRead(r))
+      return parts(addressOfRead(r)).map(p => ({ ...p, of: [`interface:GET ${p.as}`, ...namesIn(p.as).filter(n => names.includes(n)).map(n => `number:${n}`)] }))
+    })
+    const all = [...own, ...more]
+    return all.filter((a, i) => all.findIndex(x => x.as === a.as) === i)
+  }
+}

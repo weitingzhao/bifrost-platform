@@ -34,20 +34,21 @@ export const cardReads = (): CardRead[] => (reads ??= [null, ...DOMAINS.map(d =>
 
 const SPEC = (address: string) => { const spec = parseBriefHash(address); return briefReadList(spec, briefPlan(spec)).filter(r => r.page.on ?? r.on) }
 const lists = new Map<string, ReturnType<typeof SPEC>>()
-const listOf = (address: string) => { const had = lists.get(address); if (had) return had; const l = SPEC(address); lists.set(address, l); return l }
+/** What the blocks of an address are read from. */
+export const readsOf = (address: string) => { const had = lists.get(address); if (had) return had; const l = SPEC(address); lists.set(address, l); return l }
 /** When the oldest reading behind each block's card is of, the cards of an address read together; a block none of whose
  *  reads has come in is not in it. */
 export function readTimes({ address, ids }: Pick<CardRead, 'address' | 'ids'>, timeOf: (path: string) => number | null): [string, number][] {
-  const all = new Map(listOf(address).map(r => [r.key as string, addressOfRead(r)]))
+  const all = new Map(readsOf(address).map(r => [r.key as string, addressOfRead(r)]))
   return ids.flatMap(id => {
-    const ts = listOf(`#brief?b=${id}@s`).flatMap(r => { const p = all.get(r.key as string), t = p == null ? null : timeOf(p); return t == null ? [] : [t] })
+    const ts = readsOf(`#brief?b=${id}@s`).flatMap(r => { const p = all.get(r.key as string), t = p == null ? null : timeOf(p); return t == null ? [] : [t] })
     return ts.length ? [[id, Math.min(...ts)] as [string, number]] : []
   })
 }
 
 /** The cards of an address, each saying which of its block's own reads did not answer. */
 export const withUnread = (cards: CardSummary[], sources: object): CardSummary[] => cards.map(c => {
-  const bad = listOf(`#brief?b=${c.id}@s`).filter(r => !r.unavailable && (sources as Record<string, { ok?: boolean } | undefined>)[r.key]?.ok === false).map(r => r.label)
+  const bad = readsOf(`#brief?b=${c.id}@s`).filter(r => !r.unavailable && (sources as Record<string, { ok?: boolean } | undefined>)[r.key]?.ok === false).map(r => r.label)
   return bad.length ? { ...c, unread: [...(c.unread ?? []), ...bad] } : c
 })
 

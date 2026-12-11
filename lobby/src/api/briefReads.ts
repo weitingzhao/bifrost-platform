@@ -2,6 +2,7 @@ import { authedFetch, parseError } from '@/api/client'
 import { type TaskList, tasksOf } from '@/pages/brief/handedOut'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { noteAge } from '@/api/readAges'
+import { bookOf, noted } from '@/pages/brief/askedBook'
 import type { AliveMap } from '@/pages/brief/aliveBlocks'
 import type { TeamIdleRead } from '@/pages/brief/teamIdle'
 import { type LettersRead, lettersPath } from '@/pages/brief/noReply'
@@ -17,25 +18,29 @@ import { addressOf, addressOfRead, askInTurn } from '@/pages/brief/engineReads'
 
 export { LEDGER_LINE_ENGINE_ASKS, LEDGER_LINES_ENGINE_ASKS }
 
+/** What was asked since the page was opened. */
+export const ASKED = bookOf()
+
 /** One read of briefReadList through the engine: its engine read (the older asks in turn), or its requests (reach),
  *  checked by its parser or by `parse` when the page holds a stricter one. What it returns is what the page caches. */
 export async function pageRead<C, D>(r: ReadDef<C, D>, signal?: AbortSignal, read: (body: unknown) => C = r.parse): Promise<C> {
-  const parse = (body: unknown) => { noteAge(addressOfRead(r), body); return read(body) }
   if (r.unavailable) throw new Error(r.unavailable)
+  const own = addressOfRead(r), asking = <T>(as: string, ask: () => Promise<T>) => noted(ASKED, own, as, ask, () => signal?.aborted === true)
+  const parse = (body: unknown) => { noteAge(own, body); try { return read(body) } catch (e) { for (const p of r.run ? [] : ASKED.of(own)) ASKED.note(own, { as: p.as, at: p.at, ...(p.took === undefined ? {} : { took: p.took }), why: String(e) }); throw e } }
   if (!r.engine) {
-    const fetchPath = async (path: string) => {
+    const fetchPath = (path: string) => asking(path, async () => {
       const res = await authedFetch(r.label, path, { signal })
       if (!res.ok) throw await parseError(r.label, res)
-      return res.json() as Promise<unknown>
-    }
+      return await (res.json() as Promise<unknown>)
+    })
     // A read of several requests that no engine read serves: each request goes to the platform by its path.
     if (r.run) return parse(await r.run(e => fetchPath(typeof e === 'string' ? e : addressOf(e))))
     return parse(await fetchPath(r.path!))
   }
   const { group, name, params, older, headers } = r.engine
-  if (r.run) return parse(await r.run(e => (typeof e === 'string' ? Promise.reject(new Error(`${r.label}: not an engine read`)) : readThroughEngine<unknown>(e.group, e.name, e.params, signal))))
+  if (r.run) return parse(await r.run(e => (typeof e === 'string' ? Promise.reject(new Error(`${r.label}: not an engine read`)) : asking(addressOf(e), () => readThroughEngine<unknown>(e.group, e.name, e.params, signal)))))
   const ask = (p: Record<string, string>) => readThroughEngine<unknown>(group, name, p, signal, headers)
-  return parse(older?.length ? await askInTurn([params, ...older], ask) : await ask(params))
+  return parse(await asking(own, () => (older?.length ? askInTurn([params, ...older], ask) : ask(params))))
 }
 
 /** The evaluation readout (bus · evaluation); compare adds the window before. */

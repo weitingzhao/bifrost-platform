@@ -14,6 +14,7 @@ import { briefPlan } from './briefText'
 import { useCardSizes } from './useCardSizes'
 import { domainLine } from './plugged'
 import { usePlugs } from './usePlugs'
+import { useSources } from './useSources'
 import { useScopeData } from './scopeData'
 import { rowsAddress } from './scopeReads'
 import { proposalOf, proposalId } from './summaryProposal'
@@ -59,4 +60,4 @@ function useSeen(hash: string) {
   useEffect(() => { serverFetch('/health', { cache: 'no-store', headers: { 'X-Bifrost-View': seen } }).catch(() => undefined) }, [seen])
 }
 
-export const PAGE: PageHost = { useData: useScopeData, usePages: useBriefPages, useSizes: useCardSizes, useProposal, useSeen, usePlugs, Head, Rows, Undo: ({ message, onAction, onClose }) => <UndoToast open message={message} onAction={onAction} onClose={onClose} />, signIn: askToSignIn, housed: true, className: 'brief brief-scope' }
+export const PAGE: PageHost = { useData: useScopeData, usePages: useBriefPages, useSizes: useCardSizes, useProposal, useSeen, usePlugs, useSources, Head, Rows, Undo: ({ message, onAction, onClose }) => <UndoToast open message={message} onAction={onAction} onClose={onClose} />, signIn: askToSignIn, housed: true, className: 'brief brief-scope' }
