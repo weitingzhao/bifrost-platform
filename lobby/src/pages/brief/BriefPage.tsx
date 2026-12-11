@@ -39,7 +39,7 @@ import { useBriefHead } from './useBriefHead'
 import { CI_LINE } from './ciGlance'
 import { CiDrawing } from './CiDrawing'
 import { briefPlan, briefText, headLine, pageItems, windowShort } from './briefText'
-import { useWearTheme } from 'bifrost-sdk'
+import { leave, useWays, useWearTheme } from 'bifrost-sdk'
 import './bands.css'
 import './brief.css'
 
@@ -258,6 +258,7 @@ export function BlockView({ block, days, named = true, fullHead }: { block: Bloc
 
 export function BriefPage() {
   useWearTheme()
+  useWays()
   const asked = useSpec(), spec = useMemo(() => grouped(asked), [asked])
   const plan = briefPlan(spec)
   // One read per opening says the brief was viewed, on which face and with which blocks (brief-use). A failure costs
@@ -350,7 +351,7 @@ export function BriefPage() {
   // The widget the board's summary strip shows alone; another address starts again from All.
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => { setPicked(null) }, [spec.line, spec.preset])
-  useEscCloses(spec.as === 'page' && opensInPlace(spec) ? spec.open ?? [] : [], id => { window.location.hash = briefHash({ ...spec, open: (spec.open ?? []).filter(x => x !== id) }) })
+  useEscCloses(spec.as === 'page' && opensInPlace(spec) ? spec.open ?? [] : [], id => leave(briefHash({ ...spec, open: (spec.open ?? []).filter(x => x !== id) })))
   const readAt = Math.max(ev.dataUpdatedAt, ledger.dataUpdatedAt) || null
   const planCardsValue = built ? briefCards(spec, built, readAt ?? undefined) : null
   const blocks = built ? blocksBesideCards(spec, built) : null
@@ -418,7 +419,8 @@ export function BriefPage() {
   const cardsValue = goal && planCardsValue && !picked ? { ...planCardsValue, cards: cardsUnderOpening(planCardsValue.cards) } : planCardsValue
   const strip = tiled && planCardsValue ? (goal ? tilesUnderOpening(planCardsValue.cards) : planCardsValue.cards) : null
   const canOpen = opensInPlace(spec)
-  const setOpen = (open: CardId[]) => { window.location.hash = briefHash({ ...spec, open }) }
+  // Closing is the way out (bifrost-sdk leave): never a step that the browser's back opens again.
+  const setOpen = (open: CardId[]) => { const to = briefHash({ ...spec, open }); if (open.length < (spec.open ?? []).length) leave(to); else window.location.hash = to }
   const opening: CardOpening | null = canOpen && built ? {
     open: spec.open ?? [],
     toggle: id => setOpen(toggleOpen(spec.open ?? [], id as CardId)),
