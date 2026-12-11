@@ -217,6 +217,8 @@ a.brief-as:hover { text-decoration: underline; }
    on the left eight, Needs you, the line's note and the rest on the right four. 768–1199: one column, the right side
    above the items with Needs you and the note side by side. Under 768: Needs you right after the big numbers. */
 .brief[data-wide] { max-width: 1440px; }
+/* The lobby is as wide as the window (sdk-audit row 11); its bar with it. */
+.brief.brief-scope { max-width: 2560px; } body:has(.brief-scope) .tb-in { max-width: 2560px; }
 .brief[data-wide] .brief-lead, .brief[data-wide] .brief-block > .brief-note { max-width: 880px; }
 .brief-method { margin-top: 10px; }
 .brief-method summary { font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
