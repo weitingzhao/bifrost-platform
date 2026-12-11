@@ -127,6 +127,14 @@ describe('preset=compute', () => {
     expect(card.exceptions.map(e => e.text)).toEqual(['Load per CPU p99 · 1', 'OOM kills · 1'])
   })
 
+  // m_01M9HZMJPA, 12-11: 16 of 25 stood over rows of 5 + 2 + 1, the fourth reading over left out.
+  it('pressure rows add up to the values its number leaves out', () => {
+    const four = withTargets([...DETAIL, ...(['compute_pods_evicted', 'compute_schedule_p99'] as const).map(id => ({ ...metric(id, 's', [{ value: 95 }]) }))]).map(m => m.id === 'compute_pods_evicted' || m.id === 'compute_schedule_p99' ? { ...m, target: '<= 30' } : m)
+    const card = computeBlock('compute-pressure', page, src(four), 0).card!
+    expect(card.exceptions).toHaveLength(4)
+    expect(card.exceptions.reduce((n, e) => n + Number(e.text.split(' · ')[1]), 0)).toBe(card.met!.of - card.met!.good)
+  })
+
   // local 5195, 12-07: OOM kills over on five nodes showed the first three by node name (2, 10, 130) and hid 26 and 39.
   it('pressure names a reading once, with how many are over and the worst', () => {
     const many = withTargets([...DETAIL.filter(m => m.id !== 'compute_oom_kills'), metric('compute_oom_kills', 'kills', ['n1', 'n2', 'n3', 'n4', 'n5'].map((n, i) => ({ labels: { nodename: n }, value: [2, 10, 130, 26, 39][i]! })))])

@@ -384,7 +384,8 @@ function meanText(src: Read<TelemetryOverviewResponse>, rid: string, low?: boole
 function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Over[], missing: string[], unread: number, nodes: number): Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions' | 'notMeasured' | 'zero' | 'side'> {
   const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
   const groups = groupOvers(over)
-  const exceptions: CardException[] = groups.slice(0, 3).map(g => overException(g, href))
+  // Every reading over, not the first three: the rows add up to the values the number leaves out.
+  const exceptions: CardException[] = groups.map(g => overException(g, href))
   const state = over.length ? 'watch' as const : 'clear' as const
   const nm = missing.length ? { notMeasured: missing } : {}
   const pick = (rid: string, low: boolean) => { const g = got(src, rid); const e = has(g) ? extreme(g, low) : null; return e && has(g) ? { ...e, unit: g.m.unit } : null }
