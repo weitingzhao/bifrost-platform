@@ -173,14 +173,20 @@ export function SummaryStrip({ cards, picked, onPick }: { cards: CardSummary[]; 
 
 /** The head's times as they move (Owner 12-07): how long ago the line wrote its ledger, how long ago this page read the
  *  system, and the seconds to its next read; a click on the read reads everything again now. Exact times on hover. */
+/** How long ago, to the nearest unit, for the bar: 40s, 12m, 3h, 2d; the minutes are in its words on hover (Owner 12-11 about 15:40 CT). */
+function nearAgo(ms: number, at: number): string {
+  const s = Math.max(0, (at - ms) / 1000)
+  return s < 60 ? `${Math.round(s)}s` : s < 3600 ? `${Math.round(s / 60)}m` : s < 86400 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d`
+}
+/** When the page read the system and the ledger was written: an icon each, how long ago beside it, all of it in words on hover. */
 function HeadClock({ written, read, oldest, every, onRefresh }: { written: number | null; read: number | null; oldest: boolean; every: number | null; onRefresh?: () => void }) {
   const now = useNow()
   return (
     <>
-      {written != null ? <span className="brief-clock" data-ledger="" title={`Ledger: the line last wrote it ${agoText(written, now)} ago (${headTime(written, now)})`}><NotebookPen aria-hidden="true" />{agoText(written, now)}</span> : null}
+      {written != null ? <span className="brief-clock" data-ledger="" title={`Ledger: the line last wrote it ${agoText(written, now)} ago (${headTime(written, now)})`}><NotebookPen aria-hidden="true" /><small>{nearAgo(written, now)}</small></span> : null}
       {read != null ? (
-        <button type="button" className="brief-clock brief-read" onClick={onRefresh} disabled={!onRefresh} title={`${oldest ? `The oldest number here is ${agoText(read, now)} old` : `Read: this page read the system ${agoText(read, now)} ago`} (${headTime(read, now)})${every ? `; next read in ${leftText(read + every, now)}` : ''}. Click to read again now.`}>
-          Read {agoText(read, now)}<RotateCw aria-hidden="true" />
+        <button type="button" className="brief-clock brief-read" onClick={onRefresh} disabled={!onRefresh} aria-label={`Read ${agoText(read, now)} ago: read again`} title={`${oldest ? `The oldest number here is ${agoText(read, now)} old` : `Read: this page read the system ${agoText(read, now)} ago`} (${headTime(read, now)})${every ? `; next read in ${leftText(read + every, now)}` : ''}. Click to read again now.`}>
+          <RotateCw aria-hidden="true" /><small>{nearAgo(read, now)}</small>
         </button>
       ) : null}
     </>

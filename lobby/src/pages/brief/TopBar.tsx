@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { BarMore, ThemeMenu, useReach } from 'bifrost-sdk'
-import { ArrowDownWideNarrow, Ellipsis, House, Pencil, Search, User } from 'lucide-react'
+import { ArrowDownWideNarrow, Bot, Ellipsis, House, PanelsTopLeft, Pencil, Search, User } from 'lucide-react'
 import type { SeatCard } from '@/api/seatCard'
 import { type HeadAgent, type HeadSeat, modelName, seatHeadName } from './aliveBlocks'
 import { openerOf } from './opener'
@@ -60,9 +60,17 @@ function Who({ of, line }: { of: BriefHeadOf; line?: string | null }) {
     <div className="tb-who" data-testid="brief-seat" title={`${openerOf() ? 'The agent that opened this page' : 'The agent that keeps this page'}${seat.session ? `: ${seat.session}` : ''}`}>
       {a ? <span className="tb-mark" data-vendor={a.vendor} title={maker} aria-label={maker}>{a.vendor === 'claude' ? <ClaudeMark /> : <i>{a.vendor[0]?.toUpperCase() ?? '?'}</i>}</span> : null}
       {card !== undefined ? <Seat seat={seat} card={card} /> : <b>{seat.name}</b>}
+      {a || seat.awake ? (
+        // Model, effort and awake: one dot, coloured as awake is, the three in words on hover, focus or a long press.
+        <span className="tb-state" tabIndex={0} data-awake={seat.awake ?? ''} aria-label={[a ? `${a.model ? modelName(a.model) : 'model ?'}${a.effort ? `, effort ${a.effort}` : ''}` : '', seat.awake ? `${seat.awake}${seat.awakeAgo ? ` ${seat.awakeAgo}` : ''}` : ''].filter(Boolean).join(' · ')}>
+          <i aria-hidden="true" />
+          <span className="tb-state-pop" role="tooltip">
       {a ? <span className="tb-model" data-testid="brief-agent" title={`${maker}${a.version ? ` · client ${a.version}` : ''} · as its heartbeats last reported`}>{a.model ? modelName(a.model) : 'model ?'}</span> : agent === null ? <span className="tb-none" data-testid="brief-agent">agent not heard from</span> : null}
       {a ? <span className="tb-effort" title={a.effort ? `effort ${a.effort}` : 'effort not reported by its heartbeats'} aria-label={a.effort ? `effort ${a.effort}` : 'effort not reported'}>{[1, 2, 3, 4].map(n => <i key={n} {...(n <= lit ? { 'data-on': '' } : {})} />)}</span> : null}
       {seat.awake ? <span className="tb-awake" data-awake={seat.awake} title="awake when the newest of heartbeat, mail read and commit is recent"><i aria-hidden="true" />{seat.awake}{seat.awakeAgo ? ` ${seat.awakeAgo}` : ''}</span> : null}
+          </span>
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -71,7 +79,7 @@ function Who({ of, line }: { of: BriefHeadOf; line?: string | null }) {
 function Where({ trail }: { trail: Trail }) {
   return (
     <nav className="tb-where" aria-label="Where you are" data-testid="tb-where">
-      <a className="tb-home" href={trail.home ?? '#brief'} title="The lobby: every domain, every class"><House aria-hidden="true" />Lobby</a>
+      <a className="tb-home" href={trail.home ?? '#brief'} title="Lobby: every domain, every class" aria-label="Lobby"><House aria-hidden="true" /><u>Lobby</u></a>
       {trail.leaf ? <><em aria-hidden="true">›</em><h1 title={trail.leaf}>{trail.leaf}</h1></> : <h1 className="sr-only">Lobby</h1>}
     </nav>
   )
@@ -100,6 +108,30 @@ function Elsewhere({ className }: { className: string }) {
   return on.map(({ of, reached }) => <a key={of.id} className={className} href={of.at} title={reached === false ? `${of.name} does not answer now` : `Open ${of.name}`} data-testid={`to-${of.id}`} {...(reached === false ? { 'data-no': '' } : {})}>{of.name} {reached === false ? <small>not reached</small> : <i aria-hidden="true">↗</i>}</a>)
 }
 
+/** On a phone, a long press on anything in the bar says its name, as the pointer's hover does (Owner 12-11 about 15:40 CT). */
+function useLongPress(bar: { current: HTMLElement | null }): { text: string; x: number; y: number } | null {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
+  useEffect(() => {
+    const el = bar.current
+    if (!el) return
+    let timer = 0, hide = 0
+    const start = (e: TouchEvent) => {
+      const t = (e.target as Element).closest<HTMLElement>('[title], [aria-label]')
+      if (!t || t.closest('.tb-state')) return
+      const text = t.getAttribute('title') || t.getAttribute('aria-label') || '', r = t.getBoundingClientRect()
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        setTip({ text, x: Math.max(8, Math.min(r.left, window.innerWidth - 248)), y: r.bottom + 6 })
+        window.clearTimeout(hide); hide = window.setTimeout(() => setTip(null), 2400)
+      }, 450)
+    }
+    const stop = () => window.clearTimeout(timer)
+    el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchend', stop); el.addEventListener('touchmove', stop, { passive: true })
+    return () => { stop(); window.clearTimeout(hide); el.removeEventListener('touchstart', start); el.removeEventListener('touchend', stop); el.removeEventListener('touchmove', stop) }
+  }, [bar])
+  return tip
+}
+
 const off = (what: string) => `${what}: this page is no arrangement of widgets`
 export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page', pageHref, textHref }: {
   of: BriefHeadOf
@@ -116,14 +148,14 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
   pageHref?: string | null
   textHref?: string | null
 }) {
-  const bar = useRef<HTMLDivElement>(null), [moreOpen, setMoreOpen] = useState(false)
+  const bar = useRef<HTMLDivElement>(null), [moreOpen, setMoreOpen] = useState(false), tip = useLongPress(bar)
   // An open list closes on a click anywhere else and on the way to another page.
   useEffect(() => {
     const shut = (e: Event) => { for (const d of bar.current?.querySelectorAll('details[open]') ?? []) if (e.type === 'hashchange' || !d.contains(e.target as globalThis.Node)) d.removeAttribute('open') }
     document.addEventListener('click', shut); window.addEventListener('hashchange', shut)
     return () => { document.removeEventListener('click', shut); window.removeEventListener('hashchange', shut) }
   }, [])
-  const account = isLocalSample() ? <details className="tb-pop"><summary className="tb-local" title="Saved numbers on this computer, no sign-in needed"><User aria-hidden="true" /><u>Local</u></summary><div className="tb-card"><ThemeMenu /></div></details> : of.account
+  const account = isLocalSample() ? <details className="tb-pop"><summary className="tb-local" title="Local: saved numbers on this computer, no sign-in needed" aria-label="Local"><User aria-hidden="true" /><u>Local</u></summary><div className="tb-card"><ThemeMenu /></div></details> : of.account
   const more = (
     <>
       <div className="tb-under" data-under="1180"><Who of={of} line={line} /></div>
@@ -131,7 +163,13 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
       <div className="tb-under" data-under="600"><Elsewhere className="sum-item" /><div className="tb-under-account">{account}</div></div>
     </>
   )
-  const face = (on: 'page' | 'text', word: string, href: string | null | undefined, why: string) => as === on ? <span aria-current="page">{word}</span> : href ? <a href={href}>{word}</a> : <span aria-disabled="true" title={why}>{word}</span>
+  // Page or Agent view: one icon, that goes to the other; which one it is now, and where it goes, on hover.
+  const other = as === 'page'
+    ? { word: 'Agent view', href: textHref, said: 'Agent view: this page in words, as get_brief gives it to an agent', why: 'This page has no text for an agent yet', icon: <Bot aria-hidden="true" /> }
+    : { word: 'Page', href: pageHref, said: 'Page: back to this page drawn for a person', why: 'Already drawn for a person', icon: <PanelsTopLeft aria-hidden="true" /> }
+  const face = other.href
+    ? <a className="tb-face" href={other.href} aria-label={other.word} title={`Seen as ${as === 'page' ? 'a page' : 'text'}. ${other.said}`} data-as={as}>{other.icon}</a>
+    : <span className="tb-face" role="img" aria-disabled="true" aria-label={other.word} title={`${other.word}: ${other.why}`} data-as={as}>{other.icon}</span>
   return (
     <>
       <Glass />
@@ -142,12 +180,13 @@ export function TopBar({ of, trail, line = null, trust, tools, clock, as = 'page
             {trust}
             <div className="tb-tools" data-testid="tb-tools"><BarMore.Provider value={more}>{tools ?? <div className="sum-tools"><button type="button" className="sum-btn" disabled title={off('Find')}><Search aria-hidden="true" /><u>Find a widget</u></button><button type="button" className="sum-btn" disabled title={off('Edit')}><Pencil aria-hidden="true" /><u>Edit</u></button><button type="button" className="sum-btn" disabled title={off('Sort')}><ArrowDownWideNarrow aria-hidden="true" /><u>Sort</u></button><button type="button" className="sum-btn sum-icon tb-over" disabled title={off('More')} aria-label="More"><Ellipsis aria-hidden="true" /></button><details className="tb-pop tb-under" data-under="1180" onToggle={e => setMoreOpen(e.currentTarget.open)}><summary className="sum-btn sum-icon" aria-label="More"><Ellipsis aria-hidden="true" /></summary><div className="tb-card tb-list">{moreOpen ? more : null}</div></details></div>}</BarMore.Provider></div>
             <div className="tb-clock" data-testid="tb-clock">{clock ?? <span className="tb-none" title="This page has not read the system yet">not read</span>}</div>
-            <span className="tb-face" role="group" aria-label="View">{face('page', 'Page', pageHref, 'Already drawn for a person')}{face('text', 'Agent view', textHref, 'This page has no text for an agent yet')}</span>
+            {face}
             <Elsewhere className="tb-console" />
             <span className="tb-account" data-testid="tb-account">{account}</span>
           </div>
         </div>
       </div>
+      {tip ? <div className="tb-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div> : null}
       <div className="tb-room" aria-hidden="true" />
     </>
   )

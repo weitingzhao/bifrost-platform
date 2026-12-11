@@ -37,7 +37,7 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
 /** What an address of the Lobby's own pages may say (bifrost-sdk scope.ts). */
-export const LOBBY_KEYS: ReadonlySet<string> = new Set(['lead', 'at', 'w', 'by', 'line', 'as', 'proposal', 'own', 'side', 'of', 'cat', 'step', 'stray', 'src'])
+export const LOBBY_KEYS: ReadonlySet<string> = new Set(['lead', 'at', 'w', 'by', 'line', 'as', 'proposal', 'own', 'side', 'of', 'cat', 'step', 'stray', 'src', 'list'])
 const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'lead', 'only', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
 export const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = isOwnCard
