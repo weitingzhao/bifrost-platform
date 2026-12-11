@@ -3786,7 +3786,6 @@
     {
       "id": "station-law-text",
       "class": "health",
-      "not_counted": "Its scan says how many landed rules are not where they say, and not of how many",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -3808,9 +3807,10 @@
         "days": 7
       },
       "summary": {
+        "goal": "Every landed rule is where it says",
         "main": "rows of OWNER_LAW.md marked landed whose file or section is gone",
         "say": "what the count means",
-        "state": "done at 0, idle above; not measured until law_scan_owner_law is posted",
+        "state": "done at 0, idle above; not measured until law_scan_owner_law is posted and says of how many (its label of)",
         "exceptions": "the rows that are off",
         "reads": [
           "/api/v1/readings/evaluation"
@@ -4678,7 +4678,7 @@
     {
       "id": "audit-unasked",
       "home": null,
-      "class": "history",
+      "class": "debt",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4702,7 +4702,7 @@
         "line": "optional: without it every line"
       },
       "summary": {
-        "main": "items on PROD judged (met or partly), of all on PROD: those, the ones still to be judged and the ones nobody asked about (acceptance.shipped_unrequested)",
+        "main": "items on PROD that nobody asked the audit to check and no reading measures (acceptance.shipped_unrequested)",
         "say": "the three lines with the most",
         "state": "watch above 0",
         "exceptions": "the three lines with the most",
@@ -4863,7 +4863,7 @@
     {
       "id": "owner-said",
       "class": "now",
-      "not_counted": "No reading says which of the words have no destination",
+      "not_counted": "A word can lead to work and to no issue, and the reading tells the second alone",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5896,7 +5896,7 @@
     },
     {
       "id": "bus-problems",
-      "class": "now",
+      "class": "debt",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5918,8 +5918,8 @@
       ],
       "own_card": true,
       "summary": {
-        "main": "problems of the last 7 days still open: each once, by the newest of its letters (bus/problems cases)",
-        "say": "how many of the letters raised have no verdict, and the route's own judged, real, false and closed counts",
+        "main": "problems of the last 7 days not closed: each once, by the newest of its letters (bus/problems cases)",
+        "say": "the oldest one's first letter, how many of the letters raised have no verdict, and the route's own judged, real, false and closed counts",
         "state": "watch while a letter has no verdict, clear when none; unmeasured when the source is not read or answers an error",
         "exceptions": "the three oldest letters with no verdict: subject, receiver, how long ago",
         "reads": [
@@ -6151,7 +6151,7 @@
       ],
       "own_card": true,
       "summary": {
-        "main": "alerts of level critical or warning firing now, that Alertmanager does not inhibit (GET /api/v1/telemetry/alerts)",
+        "main": "alerts of level critical or warning firing now, that Alertmanager does not inhibit and the rule does not mark as left so on purpose (owner_notice) (GET /api/v1/telemetry/alerts)",
         "say": "how many are critical, warning, info or none by the rule's own severity, how many are pending or inhibited, and which node is on standby",
         "state": "watch while an alert with severity critical or warning is firing; clear when only info, none or pending are left, or nothing; unmeasured when the source is not read or answers an error",
         "exceptions": "the firing alerts at critical, then warning, with what they are about and how long each has been active; at most 3",

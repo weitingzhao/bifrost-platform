@@ -71,7 +71,7 @@ describe('north-star', () => {
   it('the file alone, nothing audited and nothing linked: unmeasured, never 0 rungs reached', () => {
     const c = northStarBlock('north-star', spec, sources(FILE_ONLY), now).card!
     expect(c).toMatchObject({ state: 'unmeasured', main: { value: '–', unit: 'of 5 rungs reached' } })
-    expect(c.say).toMatch(/^No rung audited or linked to a ledger item yet\. Next: R1 See clearly\./)
+    expect(c.say).toBe('No rung of it has been audited or linked to a ledger item yet.')
     expect(c.exceptions.map(e => [e.key, e.aside])).toEqual([['todo', 'next · unmeasured']])
   })
 

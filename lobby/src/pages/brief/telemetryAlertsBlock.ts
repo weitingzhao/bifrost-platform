@@ -6,7 +6,8 @@
  * telemetry.alerts, ZONE-2), get_brief from the platform (/api/v1/telemetry/alerts). The route answers one object: the
  * alerts Prometheus holds, each with its labels (alertname, severity), annotations (summary, description), its state
  * (firing or pending) and when it became active. Severity is the alert rule's own label; this file only picks the rows
- * and orders them (critical, then warning, then the rest, firing before pending), it works nothing out.
+ * and orders them (critical, then warning, then the rest, firing before pending), it works nothing out. One the rule
+ * marks owner_notice is left so on purpose: listed, and not among what has stopped (sdk-audit m_01M9JDV1SC).
  *
  * "info" and "none" are not for a person to act on (an elastic-standby marker, a watchdog): they are listed but do not
  * make the card watch. An alert the platform marks inhibited (Alertmanager holds it back while a node is off on purpose)
@@ -57,11 +58,18 @@ const sev = (a: PromAlert): string => a.labels.severity ?? 'none'
 const isFiring = (a: PromAlert): boolean => a.state === 'firing' && !a.inhibited
 /** Firing at critical or warning; info and none are listed only (a standby marker, a watchdog). */
 const serious = (a: PromAlert): boolean => isFiring(a) && sev(a) !== 'info' && sev(a) !== 'none'
+/** Shown to the Owner, and nothing waits: the rule says it is left so on purpose (owner_notice). */
+const leftSo = (a: PromAlert): boolean => a.labels.owner_notice === 'true'
+/** What has stopped: serious, and not left so. */
+const stopped = (a: PromAlert): boolean => serious(a) && !leftSo(a)
+const sinceMs = (a: PromAlert): number => { const t = a.active_at ? Date.parse(a.active_at) : NaN; return Number.isNaN(t) ? Infinity : t }
 const RANK: Record<string, number> = { critical: 0, warning: 1, info: 2, none: 3 }
-/** Order: firing first (critical, then warning), then the rest, then pending, then inhibited; ties by name. */
+/** Order: firing first (critical, then warning, what is left so on purpose after the rest of its kind), then pending,
+ *  then inhibited; of alike ones the longest first. */
 const order = (a: PromAlert, b: PromAlert): number =>
   (isFiring(a) ? 0 : a.inhibited ? 2 : 1) - (isFiring(b) ? 0 : b.inhibited ? 2 : 1)
   || (RANK[sev(a)] ?? 4) - (RANK[sev(b)] ?? 4)
+  || Number(leftSo(a)) - Number(leftSo(b)) || (sinceMs(a) === sinceMs(b) ? 0 : sinceMs(a) - sinceMs(b))
   || (a.labels.alertname ?? '').localeCompare(b.labels.alertname ?? '')
 
 const sinceText = (a: PromAlert, now: number): string => {
@@ -87,9 +95,9 @@ function table(answer: TelemetryAlertsAnswer, now: number): Face {
   return { rows, empty: 'no alert is firing or pending' }
 }
 
-/** The serious ones: critical first, then warning. At most 3. */
+/** The ones that have stopped: critical first, then warning. At most 3. */
 function exceptionsOf(alerts: PromAlert[], now: number): CardException[] {
-  return [...alerts].sort(order).filter(a => serious(a)).slice(0, 3).map(a => ({
+  return [...alerts].sort(order).filter(stopped).slice(0, 3).map(a => ({
     key: sev(a) === 'critical' ? 'you' as const : 'idle' as const,
     text: [a.labels.alertname ?? 'alert', whereText(a)].filter(Boolean).join(' · '),
     aside: `${sev(a)} · ${sinceText(a, now)}`,
@@ -104,16 +112,16 @@ function card(answer: TelemetryAlertsAnswer, now: number): CardFace {
   const firing = alerts.filter(isFiring)
   const inhibited = alerts.filter(a => a.inhibited).length
   const pending = alerts.length - firing.length - inhibited
-  const bad = alerts.filter(serious)
+  const bad = alerts.filter(stopped), left = alerts.filter(a => serious(a) && leftSo(a)).length
   const crit = bad.filter(a => sev(a) === 'critical').length
   const standby = standbyNodes(alerts)
   const exceptions = exceptionsOf(alerts, now)
   const say = alerts.length === 0
     ? 'no alert is firing or pending'
-    : `${crit} critical, ${bad.length - crit} warning, ${firing.length - bad.length} info or none; ${pending} pending${inhibited ? `; ${inhibited} inhibited` : ''}${standby.length ? `; ${standby.join(', ')} on standby` : ''}${answer.inhibition_error ? '; inhibition not read, so all are counted' : ''}`
+    : `${crit} critical, ${bad.length - crit} warning, ${left ? `${left} left so on purpose, ` : ''}${firing.length - bad.length - left} info or none; ${pending} pending${inhibited ? `; ${inhibited} inhibited` : ''}${standby.length ? `; ${standby.join(', ')} on standby` : ''}${answer.inhibition_error ? '; inhibition not read, so all are counted' : ''}`
   return {
     at: answer.generated_at,
-    counted: { stops: bad.map(a => { const s = a.active_at ? Math.max(0, (now - Date.parse(a.active_at)) / 1000) : 0, name = [a.labels.alertname ?? 'alert', whereText(a)].filter(Boolean).join(' · '); return { text: name, seconds: s, who: 'Foundation', say: `${name} has fired for ${sinceText(a, now)}`, note: sev(a) } }), called: 'critical or warning' },
+    counted: { stops: bad.map(a => { const s = a.active_at ? Math.max(0, (now - Date.parse(a.active_at)) / 1000) : 0, name = [a.labels.alertname ?? 'alert', whereText(a)].filter(Boolean).join(' · '); return { text: name, seconds: s, who: 'Foundation', say: `${name} has fired for ${sinceText(a, now)}`, note: sev(a), ...(sev(a) === 'critical' ? { grave: true as const } : {}) } }), called: 'critical or warning' },
     names: { standby },
     main: { value: String(firing.length), unit: 'firing', tone: bad.length === 0 ? 'done' : crit > 0 ? 'you' : 'idle' },
     say, state: bad.length === 0 ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),

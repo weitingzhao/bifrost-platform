@@ -65,8 +65,9 @@ function table(answer: BusProblemsAnswer, now: number): Face {
   }
 }
 
-/** The problems still open: one letter each, though it was raised many times; the newest of its letters says whether it
- *  is closed, the oldest one that is not, since when. */
+/** The problems not closed: one letter each, though it was raised many times; the newest of its letters says whether it
+ *  is closed, the oldest one that is not, since when. A letter waits for a verdict whether or not what it told of still
+ *  goes on, so it is owed and has not stopped (sdk-audit m_01M9JDV1SC). */
 export function openOf(cases: readonly ProblemCase[]): ProblemCase[] {
   const by = new Map<string, ProblemCase[]>()
   for (const c of [...cases].sort((a, b) => Date.parse(b.letter_at) - Date.parse(a.letter_at))) { const k = `${c.kind} ${c.subject}`; by.set(k, [...(by.get(k) ?? []), c]) }
@@ -76,13 +77,14 @@ export function openOf(cases: readonly ProblemCase[]): ProblemCase[] {
 /** The card (S): how many letters still wait for a verdict; the counts are the route's own. */
 function card(answer: BusProblemsAnswer, now: number): CardFace {
   const { counts, cases, since } = answer
-  const waiting = ordered(cases.filter(unjudged))
+  const waiting = ordered(cases.filter(unjudged)), open = openOf(cases)
+  const oldest = [...open].sort((a, b) => Date.parse(a.letter_at) - Date.parse(b.letter_at))[0]
   const exceptions: CardException[] = waiting.slice(0, 3).map(c => ({ key: 'you', text: clip(c.subject, 48), aside: `${who(c.receiver)}, ${agoText(c.letter_at, now)}`, href: HREF, title: `${c.subject} (${c.event}, ${c.row})` }))
   return {
     exceptions,
-    counted: { stops: openOf(cases).map(c => ({ text: c.subject, seconds: (now - Date.parse(c.letter_at)) / 1000, who: who(c.receiver), say: `${c.subject} has been open for ${agoText(c.letter_at, now)}`, note: c.verdict ? `judged ${c.verdict}, not closed` : 'no verdict' })), called: 'open' },
+    counted: { n: open.length, called: 'problems not closed' },
     main: { value: String(waiting.length), unit: 'unjudged', tone: waiting.length ? 'you' : 'done' },
-    say: `${waiting.length} of ${counts.raised} problem letters since ${day(since)} have no verdict; ${counts.judged} judged (${counts.real} real, ${counts.false} false), ${counts.closed} closed.`,
+    say: `${oldest ? `The oldest, ${clip(oldest.subject, 48)}: first letter ${agoText(oldest.letter_at, now)} ago. ` : ''}${waiting.length} of ${counts.raised} problem letters since ${day(since)} have no verdict; ${counts.judged} judged (${counts.real} real, ${counts.false} false), ${counts.closed} closed.`,
     state: waiting.length ? 'watch' : 'clear',
   }
 }

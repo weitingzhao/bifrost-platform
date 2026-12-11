@@ -114,7 +114,7 @@ describe('bus-problems', () => {
   it('counts the letters with no verdict, oldest first as exceptions, and says the route\'s own counts', () => {
     const b = busProblemsBlock('bus-problems', spec, sources(ANSWER), now)
     expect(b.card).toMatchObject({ state: 'watch', main: { value: '3', unit: 'unjudged', tone: 'you' } })
-    expect(b.card!.say).toBe('3 of 325 problem letters since Dec 2 have no verdict; 205 judged (172 real, 33 false), 86 closed.')
+    expect(b.card!.say).toBe('The oldest, KubeJobFailed@bifrost-platform-prod: first letter 7d ago. 3 of 325 problem letters since Dec 2 have no verdict; 205 judged (172 real, 33 false), 86 closed.')
     expect(b.card!.exceptions.map(e => [e.key, e.text, e.aside])).toEqual([
       ['you', 'BifrostCIPodStuckPending@cicd', 'local_accccb4e, 6d'],
       ['you', 'TargetDown@bifrost-prod', 'local_accccb4e, 6d'],

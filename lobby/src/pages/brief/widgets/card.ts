@@ -1,6 +1,6 @@
 import type { CardSummary } from '../cards/cardTypes'
 import type { BandKind } from '../blockRegistry'
-import { type Draw, type Run, type Widget, ago, firstSay, nameOf, pct, trendOf } from './widget'
+import { type Draw, type Run, type Widget, ago, firstSay, nameOf, pct, trendOf, worstFirst } from './widget'
 
 /** A registered block's card as a widget: what every block is drawn from unless it has a module of its own. met: at its
  *  goal, which its gauge or its met says; null: not read; undefined: it gives no share of a goal, and no row to complain of is none. */
@@ -20,7 +20,7 @@ function drawOf(c: CardSummary, kind: BandKind): Draw {
 export function cardWidget(c: CardSummary, kind: BandKind, domain: string | null = null): Widget {
   const met = metOf(c), dark = met === null, none = unmeasuredOf(c), g = c.gauge, s = shareOf(c)
   const ex = c.exceptions[0]
-  const k = dark || none ? undefined : c.counted, off = k && 'stops' in k && kind === 'now' ? [...k.stops].sort((a, b) => b.seconds - a.seconds) : undefined, sum = k && 'n' in k ? k : undefined
+  const k = dark || none ? undefined : c.counted, off = k && 'stops' in k && kind === 'now' ? [...k.stops].sort(worstFirst) : undefined, sum = k && 'n' in k ? k : undefined
   const draw = drawOf(c, kind)
   const stuck = draw.as === 'track' ? draw.runs.filter(r => r.state === 'stopped').sort((a, b) => (b.seconds ?? 0) - (a.seconds ?? 0)) : null
   const at = (r: Run) => (draw.as === 'track' ? draw.stations[r.station] ?? '' : '')

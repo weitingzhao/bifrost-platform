@@ -150,7 +150,8 @@ function bellOf(c: StationCtx): Bell {
 
 const threadName = (r: { thread: string; seat: SeatEntry | null }) => r.seat ? (r.seat.title ?? r.seat.seat) : unnamed(r.thread)
 
-type Law = { drift: number | null; rows: { text: string }[]; reason: string }
+/** of: how many landed rules the scan checked (the reading's label); null: it does not say. */
+type Law = { drift: number | null; of: number | null; rows: { text: string }[]; reason: string }
 
 function lawOf(c: StationCtx): Law {
   const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
@@ -158,8 +159,9 @@ function lawOf(c: StationCtx): Law {
   const v = rs.find(r => r.value != null)
   // The daily laws-checkup posts the record; the readout serves closed CT days only, so a record reads the day after it
   // was posted. Said as that rule, not as a date guessed here.
-  if (!v) return { drift: null, rows: [], reason: `${rs.find(r => r.note)?.note ?? 'the owner_law drift residual_scan works out is not posted as a reading yet (law_scan_owner_law)'} · the daily laws-checkup (00:30 CT) posts one; it reads once that CT day has ended` }
-  return { drift: v.value ?? 0, rows: rs.filter(r => r.labels?.row).map(r => ({ text: r.labels!.row! })), reason: '' }
+  if (!v) return { drift: null, of: null, rows: [], reason: `${rs.find(r => r.note)?.note ?? 'the owner_law drift residual_scan works out is not posted as a reading yet (law_scan_owner_law)'} · the daily laws-checkup (00:30 CT) posts one; it reads once that CT day has ended` }
+  const of = Number(v.labels?.of)
+  return { drift: v.value ?? 0, of: of > 0 ? of : null, rows: rs.filter(r => r.labels?.row).map(r => ({ text: r.labels!.row! })), reason: '' }
 }
 
 type Hints = { refusals: Map<string, number> | null; before: Map<string, number> | null; total: number | null; hints: GuardHints | null; hintsReason: string | null; hintsSince: string | null; refusalsReason: string | null }
@@ -453,7 +455,9 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
   if (id === 'station-law-text') {
     const l = lawOf(c)
     if (l.drift == null) return base(id, c, { size: 's', main: { value: 'not measured', unit: '' }, say: l.reason, state: 'unmeasured', notMeasured: [l.reason] })
-    return base(id, c, { size: 's', main: { value: String(l.drift), unit: 'rows off the law' }, say: l.drift ? 'rules marked landed whose file or section is gone' : 'every landed rule is where it says', exceptions: l.rows.slice(0, 3).map(r => ({ key: 'idle' as const, text: clip(r.text, 50), aside: '', href: c.href(id) })), zero: l.drift === 0 })
+    // So many off, and not of how many, is not yet a share of its goal.
+    const of = l.of == null ? { state: 'unmeasured' as const, notMeasured: ['of how many landed rules: its scan does not say yet'] } : { state: l.drift ? 'watch' as const : 'clear' as const, gauge: { good: Math.max(0, l.of - l.drift), of: l.of, what: 'landed rules are where they say', was: null } }
+    return base(id, c, { size: 's', ...of, main: { value: String(l.drift), unit: 'rows off the law' }, say: l.of == null ? 'its scan does not say yet of how many landed rules' : l.drift ? 'rules marked landed whose file or section is gone' : 'every landed rule is where it says', exceptions: l.rows.slice(0, 3).map(r => ({ key: 'idle' as const, text: clip(r.text, 50), aside: '', href: c.href(id) })), zero: l.drift === 0 })
   }
   // station-conclusion
   const d = deskOf(c), b = bellOf(c), l = lawOf(c)

@@ -4,6 +4,7 @@ import { buildBlocks, type BriefSources } from '../briefModel'
 import { briefCards, blocksBesideCards } from '../briefCards'
 import type { HandedTask } from '../handedOut'
 import { headParts } from '../headParts'
+import { cardWidget } from '../widgets/card'
 
 // 2026-12-05, task m_01M942Z29H (the station's page, station-page-spec v1): five blocks of the station's own and four
 // services blocks, each as a card, read from the desk's tasks, every thread's unread mail, the roster and the hints.
@@ -170,7 +171,10 @@ describe('the station page', () => {
     expect(none.state).toBe('unmeasured')
     const src = sources({ evaluation: { ok: true, data: { readings: [{ name: 'law_scan_owner_law', value: 2 }] } } })
     const two = cardsOf('#brief?b=station-law-text@s&line=11-station', src).cards!.cards[0]!
-    expect(two.main).toEqual({ value: '2', unit: 'rows off the law' })
+    expect(two).toMatchObject({ main: { value: '2', unit: 'rows off the law' }, state: 'unmeasured' })
+    // sdk-audit m_01M9JE1XN7: the scan says of how many, and the share of its goal is known.
+    const of = cardsOf('#brief?b=station-law-text@s&line=11-station', sources({ evaluation: { ok: true, data: { readings: [{ name: 'law_scan_owner_law', value: 2, labels: { of: '50' } }] } } })).cards!.cards[0]!
+    expect(cardWidget(of, 'health')).toMatchObject({ met: false, share: { good: 48, of: 50 } })
   })
 
   it('hints and refusals: refusals by rule from guard_blocks, hints from the hints read', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { telemetryAlertsBlock, telemetryAlertsOf, TELEMETRY_ALERTS_SOURCE } from '../telemetryAlertsBlock'
 import { parseBriefHash } from '../briefSpec'
+import { cardWidget } from '../widgets/card'
 import type { BriefSources } from '../briefCells'
 
 // 2026-12-09, 0-foundation-decouple: telemetry-alerts. ANSWER is five of the 32 alerts GET /api/v1/telemetry/alerts gave
@@ -100,16 +101,16 @@ const withSeverity = (a: Alert, severity: string, state = 'firing'): Alert => ({
 describe('telemetry-alerts', () => {
   it('counts what is firing, by severity, names the standby node, and is watch while a warning fires', () => {
     const b = telemetryAlertsBlock('telemetry-alerts', spec, sources(ANSWER), now)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '4', unit: 'firing', tone: 'idle' }, say: '0 critical, 2 warning, 2 info or none; 1 pending; gpu-server on standby' })
-    expect(b.card?.exceptions.map(e => e.text)).toEqual(['BifrostIBGatewaySecondaryDisconnected · secondary', 'BifrostPluginDegraded · ib-gateway'])
-    expect(b.card?.exceptions[0]).toMatchObject({ key: 'idle', aside: 'warning · 7d 19h' })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '4', unit: 'firing', tone: 'idle' }, say: '0 critical, 1 warning, 1 left so on purpose, 2 info or none; 1 pending; gpu-server on standby' })
+    expect(b.card?.exceptions.map(e => e.text)).toEqual(['BifrostPluginDegraded · ib-gateway'])
+    expect(b.card?.exceptions[0]).toMatchObject({ key: 'idle', aside: expect.stringMatching(/^warning · /) })
   })
 
   it('lists every alert, firing before pending, warnings before info, the standby marker and the Watchdog not marked', () => {
     const b = telemetryAlertsBlock('telemetry-alerts', spec, sources(ANSWER), now)
     expect(b.rows.map(r => [r[0]!.text, r[2]!.text, r[3]!.text])).toEqual([
-      ['BifrostIBGatewaySecondaryDisconnected', 'firing', 'warning'],
       ['BifrostPluginDegraded', 'firing', 'warning'],
+      ['BifrostIBGatewaySecondaryDisconnected', 'firing', 'warning'],
       ['BifrostElasticStandbyMarker', 'firing', 'info'],
       ['Watchdog', 'firing', 'none'],
       ['BifrostAPIHighLatency', 'pending', 'warning'],
@@ -125,6 +126,16 @@ describe('telemetry-alerts', () => {
     expect(b.card?.main.tone).toBe('you')
     expect(b.card?.exceptions[0]).toMatchObject({ key: 'you', text: 'NodeDown · ib-gateway' })
     expect(b.rows[0]![0]!.text).toBe('NodeDown')
+  })
+
+  // sdk-audit m_01M9JDV1SC (2026-12-11): what had fired longest was said first, and it was one left down on purpose.
+  it('what has stopped is the critical and warning ones not left so on purpose, a critical one before one that fired longer', () => {
+    const at = (a: Alert, alertname: string, severity: string, active_at: string): Alert => ({ ...withSeverity(a, severity), active_at, labels: { ...withSeverity(a, severity).labels, alertname } })
+    const plain = ANSWER.alerts[1]!, alerts = [ANSWER.alerts[0]!, at(plain, 'Old', 'warning', '2026-12-05T00:00:00Z'), at(plain, 'New', 'critical', '2026-12-09T17:00:00Z')]
+    const c = telemetryAlertsBlock('telemetry-alerts', spec, sources({ ...ANSWER, alerts }), now).card!
+    expect((c.counted as { stops: { text: string }[] }).stops.map(s => s.text)).toEqual(['Old · ib-gateway', 'New · ib-gateway'])
+    expect(cardWidget(c, 'now')).toMatchObject({ value: '2', say: 'New · ib-gateway has fired for 30m.' })
+    expect(c.exceptions.map(e => e.text)).toEqual(['New · ib-gateway', 'Old · ib-gateway'])
   })
 
   it('only info, none and pending left: clear, though they are listed', () => {

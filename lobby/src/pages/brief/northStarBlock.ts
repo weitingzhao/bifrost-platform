@@ -110,7 +110,7 @@ function card(answer: NorthStarAnswer, now: number): CardFace {
     at: a.computed_at || new Date(now).toISOString(),
     main: { value: measured ? String(reached) : '–', unit: `of ${n} rung${n === 1 ? '' : 's'} reached` },
     ...(n ? { counted: { n: reached, of: n, called: 'rungs reached' } } : {}),
-    say: measured ? say : `No rung audited or linked to a ledger item yet. ${say}`,
+    say: measured ? say : 'No rung of it has been audited or linked to a ledger item yet.',
     state: !measured ? 'unmeasured' : flagged.length ? 'watch' : 'clear',
     exceptions,
     side: [clip(a.statement, 160)],

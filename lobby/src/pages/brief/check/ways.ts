@@ -159,17 +159,17 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'mail-asks': way([OBSERVE], ['pairs past 4 hours', l => num(l, first('pairs past 4 hours')) ?? (first('asks?').test(l) ? 0 : null), ([o], now) => count(o.links, (l: Body) => l.kind === 'letter' && l.open_asks > 0 && now - Date.parse(l.oldest_ask) > 4 * 3_600_000)],
     ['asks open', first('asks?'), ([o]) => sum(o.links, (l: Body) => (l.kind === 'letter' ? l.open_asks : 0))]),
   'bus-problems': way(['/api/v1/bus/problems'],
-    ['problems open', l => num(l, first('open')) ?? (first('unjudged').test(l) ? 0 : null), ([p]) => count(Object.values<Body>(Object.fromEntries([...p.cases].sort((a: Body, b: Body) => Date.parse(a.letter_at) - Date.parse(b.letter_at)).map((c: Body) => [`${c.kind} ${c.subject}`, c]))), (c: Body) => !c.closed)],
-    ['letters with no verdict', first('unjudged'), ([p]) => count(p.cases, (c: Body) => !c.verdict)],
+    ['problems not closed', first('problems not closed'), ([p]) => count(Object.values<Body>(Object.fromEntries([...p.cases].sort((a: Body, b: Body) => Date.parse(a.letter_at) - Date.parse(b.letter_at)).map((c: Body) => [`${c.kind} ${c.subject}`, c]))), (c: Body) => !c.closed)],
+    ['letters with no verdict', /(\d+) of \d+ problem/, ([p]) => count(p.cases, (c: Body) => !c.verdict)],
     ['letters in all', /of (\d+) problem/, ([p]) => p.cases.length]),
   'approvals-waits': way(['/api/v1/readings/waits'],
     ['waits', first('waits?'), ([w]) => w.waits.length],
     ['past their until', /(\d+) past their until/, ([w], now) => count(w.waits, (x: Body) => x.max_until && Date.parse(x.max_until) < now)]),
   // Prometheus counts every alert firing; the ones Alertmanager holds down are not the widget's.
   'telemetry-alerts': way([promql('count(ALERTS{alertstate="firing"})'), '/api/v1/telemetry/alerts'],
-    ['critical or warning', l => num(l, first('critical or warning')) ?? (first('firing').test(l) ? 0 : null), ([, a]) => count(a.alerts, (x: Body) => x.state === 'firing' && !x.inhibited && ['critical', 'warning'].includes(x.labels.severity))],
+    ['critical or warning', l => num(l, first('critical or warning')) ?? (first('firing').test(l) ? 0 : null), ([, a]) => count(a.alerts, (x: Body) => x.state === 'firing' && !x.inhibited && x.labels.owner_notice !== 'true' && ['critical', 'warning'].includes(x.labels.severity))],
     ['alerts firing', first('firing'), ([p, a]) => (p.points[0]?.value ?? 0) - count(a.alerts, (x: Body) => x.state === 'firing' && x.inhibited)],
-    ['warnings', /(\d+) warning/, ([, a]) => count(a.alerts, (x: Body) => x.state === 'firing' && !x.inhibited && x.labels.severity === 'warning')]),
+    ['warnings', /(\d+) warning/, ([, a]) => count(a.alerts, (x: Body) => x.state === 'firing' && !x.inhibited && x.labels.owner_notice !== 'true' && x.labels.severity === 'warning')]),
   // Each roster seat's newest session, once: one session sitting three seats runs its jobs once.
   'line-background': way([THREADS, WORKFORCE], ['jobs', first('jobs?'), ([t, w]) => {
     const ours = uniq(members(w).map(m => m.sessions?.[0]?.thread))

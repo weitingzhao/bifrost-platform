@@ -14,7 +14,7 @@ import type { Person } from '../scopeDomains'
 
 export {
   type Bar, type Checked, type Debt, type Draw, type Heard, type Node, type Round, type Run, type Slot, type Stop, type Trend, type Unread, type Verdict, type Vital, type Widget,
-  DAY, ago, dayOf, nameOf, pct, plural, scopeAddress, span, trendOf,
+  DAY, ago, dayOf, nameOf, pct, plural, scopeAddress, span, trendOf, worstFirst,
 } from 'bifrost-sdk/agents'
 
 /** The telemetry rows the check-up of the nodes is drawn from. */
