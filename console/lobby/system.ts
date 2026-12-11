@@ -34,8 +34,8 @@ async function who(headers: IncomingHttpHeaders): Promise<Caller | null> {
   const p = is as { name?: string; role?: string; actor?: string; actor_error?: string; may?: string[] } | null
   if (code !== 200 || !p?.name) throw new Error(`the platform answers HTTP ${code}`)
   // As the platform's own gates (api/internal/server agentrtapi_reporter.go): a reporter that is no seat reports, and changes nothing.
-  const may = p.may?.includes('propose') === true, actor = p.actor_error ? undefined : p.actor
-  return { id: actor ?? `token:${p.name}`, check: may, write: may && !!actor && !(p.role === 'reporter' && !p.name.startsWith('seat:')) }
+  const may = p.may?.includes('propose') === true, reports = p.role === 'reporter' && p.may?.includes('external_work') === true && !p.may.includes('read_own'), actor = p.actor_error ? undefined : p.actor
+  return { id: actor ?? `token:${p.name}`, check: may || reports, write: may && !!actor && !(p.role === 'reporter' && !p.name.startsWith('seat:')) }
 }
 
 /** What the platform kept until the Lobby did, brought over as each reader first asks for theirs; nothing of it is taken away there. */
