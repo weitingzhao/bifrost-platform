@@ -259,6 +259,9 @@ func New(cfg *config.Config) (*Server, error) {
 		}}
 	// The compute domain's readings, served on /telemetry/overview?group=compute.
 	srv.telemetry.SetGroup(computeassembly.ReadingsGroup, computeassembly.ReadingsQueries)
+	if role == config.RoleAPI {
+		srv.telemetry.Warm(computeassembly.ReadingsGroup)
+	}
 	srv.checklist.BindHusbandry(tenantassembly.ChecklistSource(tenantA.Husbandry.Service()))
 	// One producer of maintenance signals: only the PROD workers overlay sets
 	// CHECKLIST_PROBER=on (TD-253).

@@ -39,7 +39,16 @@ type cachedOverview struct {
 // overviewTTL is how long one overview answer is served again. The readings
 // are 7-day windows and minute-level gauges; a page polling every few seconds
 // gains nothing from asking Prometheus again inside a minute.
-const overviewTTL = 60 * time.Second
+//
+// Past it and up to overviewStaleMax the kept answer is still served, at once,
+// while one run in the background replaces it (GeneratedAt says how old the
+// answer is); past that the request waits for the run. On 2026-12-11 PROD ran
+// 22% of 460 reads a day past 2.5 s: each first read after the minute waited
+// out the group's 7-day queries.
+const (
+	overviewTTL      = 60 * time.Second
+	overviewStaleMax = 15 * time.Minute
+)
 
 // SetGroup registers a named group of readings; an empty or unknown group
 // asked for is the default presets. Called once at assembly, before serving.
@@ -48,6 +57,16 @@ func (s *Service) SetGroup(name string, queries func() []QuerySpec) {
 		s.groups = map[string]func() []QuerySpec{}
 	}
 	s.groups[name] = queries
+}
+
+// Warm reads a group in the background so the first request of a new process
+// finds an answer. A process starts about 48 times a day on PROD (2026-12-11),
+// and each start cost the first reader the whole run.
+func (s *Service) Warm(group string) {
+	go func() {
+		defer safego.Recover("telemetry.warm")
+		_, _ = s.Overview(context.Background(), "", group)
+	}()
 }
 
 // maxInFlight is how many of one overview's queries are at Prometheus at
@@ -75,9 +94,9 @@ func (s *Service) prometheusURL() string {
 
 // Overview runs one group of preset queries: the default presets, or a group
 // a domain registered (SetGroup). An unknown group is the default. The same
-// namespace and group asked again within overviewTTL gets the kept answer
-// (GeneratedAt says when it was read); requests that miss together share one
-// run of the queries.
+// namespace and group asked again gets the kept answer (overviewTTL,
+// overviewStaleMax; GeneratedAt says when it was read); requests that miss
+// together share one run of the queries.
 func (s *Service) Overview(ctx context.Context, namespace, group string) (OverviewResponse, error) {
 	ns := ResolveNamespace(namespace)
 	promURL := s.prometheusURL()
@@ -88,7 +107,8 @@ func (s *Service) Overview(ctx context.Context, namespace, group string) (Overvi
 		group = ""
 	}
 	key := ns + "\x00" + group
-	if resp, ok := s.cachedOverview(key); ok {
+	resp, age, kept := s.cachedOverview(key)
+	if kept && age < overviewTTL {
 		return resp, nil
 	}
 	ch := s.flight.DoChan(key, func() (any, error) {
@@ -104,6 +124,9 @@ func (s *Service) Overview(ctx context.Context, namespace, group string) (Overvi
 		s.overviewMu.Unlock()
 		return resp, nil
 	})
+	if kept && age < overviewStaleMax {
+		return resp, nil
+	}
 	select {
 	case r := <-ch:
 		return r.Val.(OverviewResponse), r.Err
@@ -119,14 +142,15 @@ func (s *Service) clock() time.Time {
 	return time.Now()
 }
 
-func (s *Service) cachedOverview(key string) (OverviewResponse, bool) {
+// cachedOverview is the kept answer and its age; false when there is none.
+func (s *Service) cachedOverview(key string) (OverviewResponse, time.Duration, bool) {
 	s.overviewMu.Lock()
 	defer s.overviewMu.Unlock()
 	c, ok := s.overviews[key]
-	if !ok || s.clock().Sub(c.at) >= overviewTTL {
-		return OverviewResponse{}, false
+	if !ok {
+		return OverviewResponse{}, 0, false
 	}
-	return c.resp, true
+	return c.resp, s.clock().Sub(c.at), true
 }
 
 // overviewFresh asks Prometheus every query of the group.
