@@ -260,6 +260,23 @@ func Queries() []telemetry.QuerySpec {
 			Note:   "Allocatable memory minus the highest container working set over the window, from the recording rule bifrost_node:container_memory_working_set_bytes.",
 			Build:  fixed(`(max by (node) (kube_node_status_allocatable{resource="memory"}) - max_over_time(bifrost_node:container_memory_working_set_bytes[` + w + `])) / 2^30`),
 		},
+		// The same peaks as shares, so that nodes of different sizes are ranked by one measure.
+		{
+			ID:     "compute_cpu_peak_share",
+			Title:  "CPU in use per node at its busiest, share",
+			Unit:   "ratio",
+			Target: "a signal, no target",
+			Note:   "Highest container CPU use over the window as a share of the node's allocatable CPU. The node with the highest share of CPU or memory is the fullest.",
+			Build:  fixed(`max_over_time(bifrost_node:container_cpu_used_cores[` + w + `]) / max by (node) (kube_node_status_allocatable{resource="cpu"})`),
+		},
+		{
+			ID:     "compute_memory_peak_share",
+			Title:  "Memory in use per node at its busiest, share",
+			Unit:   "ratio",
+			Target: "a signal, no target",
+			Note:   "Highest container working set over the window as a share of the node's allocatable memory.",
+			Build:  fixed(`max_over_time(bifrost_node:container_memory_working_set_bytes[` + w + `]) / max by (node) (kube_node_status_allocatable{resource="memory"})`),
+		},
 		{
 			ID:     "compute_root_disk_used_now",
 			Title:  "Root disk in use per cluster node, now",
@@ -288,6 +305,22 @@ func Queries() []telemetry.QuerySpec {
 		},
 		// The 4090 (gpu-server) is on only while there is work: bifrost-gpu-metrics on :9835
 		// (card #870, 6-compute/I21) answers per scrape, and the series are absent while it is off.
+		{
+			ID:     "compute_gpu_on_now",
+			Title:  "4090 powered on now",
+			Unit:   "0 or 1",
+			Target: "a signal: on only while there is work",
+			Note:   "1 when the GPU readings answer, 0 when they do not: the machine is off, or cannot be reached.",
+			Build:  fixed(`max(up{job="node-exporter-gpu"})`),
+		},
+		{
+			ID:     "compute_gpu_busy_now",
+			Title:  "4090 GPU busy now",
+			Unit:   "ratio",
+			Target: "a signal, no target",
+			Note:   "Share of time the GPU computed over the last 5 minutes. No value while it is off.",
+			Build:  fixed(`max(avg_over_time(bifrost_gpu_utilization_percent[5m])) / 100`),
+		},
 		{
 			ID:     "compute_gpu_hours_on",
 			Title:  "4090 hours powered on",

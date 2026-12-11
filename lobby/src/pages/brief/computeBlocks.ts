@@ -315,7 +315,7 @@ function detailBlock(id: DetailId, src: Read<TelemetryOverviewResponse> | undefi
     columns: d.cols.length ? [d.perDisk ? 'Node, disk' : 'Node', ...d.cols.map(c => c.head)] : ['Reading', 'Value', 'Target'],
     rows: d.cols.length ? [...rows, ...wideRows.map(r => [r[0]!, r[1]!, ...d.cols.slice(1).map(() => muted(''))])] : wideRows,
     ...(rows.length === 0 && d.cols.length && wideRows.length === 0 ? { empty: 'no node in these readings' } : {}),
-    lead: over.length ? `${over.length} over the reading's own target` : 'nothing over a target a reading states',
+    lead: (id === 'compute-room' && fullestText(src) ? `${fullestText(src)}; ` : id === 'compute-gpu' ? `the 4090 is now: ${gpuNowText(gpuNow(src))}; ` : '') + (over.length ? `${over.length} over the reading's own target` : 'nothing over a target a reading states'),
     source,
     notes: [
       ...over.map(o => `${o.who}: ${o.what} ${o.value} (${o.rid})`),
@@ -379,6 +379,28 @@ function meanText(src: Read<TelemetryOverviewResponse>, rid: string, low?: boole
   return withUnit(sum(g) / Math.max(1, g.points.length), g.m.unit)
 }
 
+/** The fullest machine: the one that used the highest share of its CPU or its memory at its 7-day peak. Null until both
+ *  shares are read: one alone could name the wrong machine. */
+function fullestText(src: Read<TelemetryOverviewResponse>): string | null {
+  const ends = [['CPU', 'compute_cpu_peak_share'], ['memory', 'compute_memory_peak_share']].map(([what, rid]) => {
+    const g = got(src, rid!), e = has(g) ? extreme(g, false) : null
+    return e ? { ...e, what: what! } : null
+  })
+  const [a, b] = ends
+  if (!a || !b) return null
+  const top = b.value > a.value ? b : a
+  return `${top.who} is the fullest: ${formatReading(top.value, 'ratio')} of its ${top.what} in use at its 7-day peak`
+}
+
+/** Whether the 4090 is on now, and how busy; off needs no second reading (its busy share has no value then). */
+function gpuNow(src: Read<TelemetryOverviewResponse>): { on: boolean; busy: string } | null {
+  const g = got(src, 'compute_gpu_on_now')
+  if (!has(g)) return null
+  return { on: sum(g) > 0, busy: meanText(src, 'compute_gpu_busy_now') }
+}
+/** The share stands before "busy": the hourly check reads "busy n%" as the 7-day average. */
+const gpuNowText = (n: ReturnType<typeof gpuNow>) => (!n ? 'not measured' : n.on ? `on, ${n.busy} busy` : 'off')
+
 /** Each detail card's number: what the block is about, from its readings, and the overs as exceptions, one per reading
  *  (its count and its worst). The sentence under the number says what the exceptions do not. */
 function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Over[], missing: string[], unread: number, nodes: number): Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions' | 'notMeasured' | 'zero' | 'side' | 'names'> {
@@ -395,7 +417,7 @@ function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Ov
   }
   if (id === 'compute-room') {
     const cpu = pick('compute_cpu_headroom_cores', true)
-    return { main: cpu ? { value: formatReading(cpu.value, cpu.unit), unit: `CPU headroom, least · ${cpu.who}` } : { value: '–', unit: 'CPU headroom not measured' }, say: `memory least ${meanText(src, 'compute_memory_headroom_gib', true)} · root fastest ${meanText(src, 'compute_root_disk_growth_gb_per_day', false)}`, state: cpu ? state : 'unmeasured', exceptions, ...nm }
+    return { main: cpu ? { value: formatReading(cpu.value, cpu.unit), unit: `CPU headroom, least · ${cpu.who}` } : { value: '–', unit: 'CPU headroom not measured' }, say: `${fullestText(src) ?? 'the fullest machine is not measured'} · memory least ${meanText(src, 'compute_memory_headroom_gib', true)} · root fastest ${meanText(src, 'compute_root_disk_growth_gb_per_day', false)}`, state: cpu ? state : 'unmeasured', exceptions, ...nm }
   }
   if (id === 'compute-disks') {
     const w = pick('compute_disk_write_ms_p99', false)
@@ -415,7 +437,10 @@ function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Ov
   }
   const h = got(src, 'compute_gpu_hours_on')
   const off = has(h) && sum(h) === 0
-  return { main: has(h) ? { value: `${sum(h).toFixed(1)} h`, unit: '4090 on in 7 d' } : { value: '–', unit: '4090 hours not measured' }, say: off ? 'the 4090 was off the whole window' : `while on: busy ${meanText(src, 'compute_gpu_utilization_avg')} · VRAM p95 ${meanText(src, 'compute_gpu_memory_used_p95')} · ${meanText(src, 'compute_gpu_power_avg')} · hottest ${meanText(src, 'compute_gpu_temperature_max')}`, state: has(h) ? state : 'unmeasured', exceptions, ...nm }
+  const n = gpuNow(src)
+  const main = !n ? { value: '–', unit: '4090 now: not measured' } : n.on ? { value: 'On', unit: `4090 now, ${n.busy} busy` } : { value: 'Off', unit: '4090 now' }
+  const week = has(h) ? `${sum(h).toFixed(1)} h on in 7 d` : `hours on ${missOf(h)}`
+  return { main, say: off ? `${week}` : `${week} · while on: busy ${meanText(src, 'compute_gpu_utilization_avg')} · VRAM p95 ${meanText(src, 'compute_gpu_memory_used_p95')} · ${meanText(src, 'compute_gpu_power_avg')} · hottest ${meanText(src, 'compute_gpu_temperature_max')}`, state: n || has(h) ? state : 'unmeasured', exceptions, ...nm }
 }
 
 /** The compute blocks (Brief spec 3b). */

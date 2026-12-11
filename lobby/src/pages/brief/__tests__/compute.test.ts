@@ -160,6 +160,25 @@ describe('preset=compute', () => {
     expect(card.state).toBe('clear')
   })
 
+  // m_01M9K2RJD3, 12-11: which machine is the fullest, and is the 4090 on now, each from the card alone.
+  it('room names one fullest machine and by what; not measured while a share is missing', () => {
+    const cpu = metric('compute_cpu_peak_share', 'ratio', [{ labels: { node: 'n2' }, value: 0.93 }, { labels: { node: 'n1' }, value: 0.4 }])
+    const mem = (v: number) => metric('compute_memory_peak_share', 'ratio', [{ labels: { node: 'n5' }, value: v }])
+    const say = (ms: TelemetryMetricResult[]) => computeBlock('compute-room', page, src([...DETAIL, ...ms]), 0).card!.say
+    expect(say([cpu, mem(0.87)])).toMatch(/^n2 is the fullest: 93\.0% of its CPU/)
+    expect(say([cpu, mem(0.97)])).toMatch(/^n5 is the fullest: 97\.0% of its memory/)
+    expect(say([cpu])).toMatch(/^the fullest machine is not measured/)
+  })
+
+  it('the 4090 says first whether it is on now, and how busy', () => {
+    const card = (ms: TelemetryMetricResult[]) => computeBlock('compute-gpu', page, src([...DETAIL, ...ms]), 0).card!
+    const on = (v: number) => metric('compute_gpu_on_now', '0 or 1', [{ value: v }])
+    expect(card([on(0), metric('compute_gpu_busy_now', 'ratio', [], 'empty')]).main).toEqual({ value: 'Off', unit: '4090 now' })
+    expect(card([on(1), metric('compute_gpu_busy_now', 'ratio', [{ value: 0.34 }])]).main).toEqual({ value: 'On', unit: '4090 now, 34.0% busy' })
+    expect(card([]).main).toEqual({ value: '–', unit: '4090 now: not measured' })
+    expect(card([on(0)]).say).toContain('0.0 h on in 7 d')
+  })
+
   it('GuestLoad minutes are information only: the homes card does not watch on them', () => {
     const b = computeBlock('compute-homes', page, src(DETAIL.filter(m => m.id !== 'compute_nodes_without_home_now')), 0)
     expect(b.card!.exceptions.some(e => /GuestLoad/.test(e.text))).toBe(false)

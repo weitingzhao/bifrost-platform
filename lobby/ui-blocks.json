@@ -3899,7 +3899,7 @@
       "families": ["S", "M", "L"],
       "name": "Room per node",
       "own_card": true,
-      "answers": "How much CPU, memory and root disk each node has left against its 7-day peak, and how the cluster's CPU is used",
+      "answers": "Which machine is the fullest; how much CPU, memory and root disk each node has left against its 7-day peak, and how the cluster's CPU is used",
       "ask": [
         "还剩多少",
         "哪台快满了",
@@ -3914,7 +3914,7 @@
       ],
       "summary": {
         "main": "the least CPU headroom, and on which node",
-        "say": "the least memory headroom and the fastest root disk growth",
+        "say": "the fullest machine (the highest share of its CPU or memory used at its 7-day peak), then the least memory headroom and the fastest root disk growth",
         "state": "watch with any over a stated target",
         "exceptions": "one per reading over: how many, and the worst",
         "reads": [
@@ -4003,7 +4003,7 @@
       "families": ["S", "M", "L"],
       "name": "The 4090",
       "own_card": true,
-      "answers": "The 4090's hours on, and while on: busy, VRAM, temperature and power",
+      "answers": "Whether the 4090 is on now and how busy; its hours on, and while on: busy, VRAM, temperature and power",
       "ask": [
         "4090 用了多少",
         "4090 开着吗"
@@ -4016,8 +4016,8 @@
         "/api/v1/telemetry/overview"
       ],
       "summary": {
-        "main": "hours the 4090 was on in 7 days",
-        "say": "busy, VRAM p95, power and the hottest while on",
+        "main": "whether the 4090 is on now, and how busy",
+        "say": "hours on in 7 days; busy, VRAM p95, power and the hottest while on",
         "state": "watch with any over a stated target",
         "exceptions": "one per reading over: how many, and the worst",
         "reads": [

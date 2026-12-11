@@ -280,7 +280,7 @@ export const WAYS: Readonly<Record<string, Way>> = {
     return [home, home + count(points(b, 'compute_nodes_without_home_now'), p => !away.has(p.labels.node))]
   }, ['guests', /(\d+) CI guests/, ([b]) => sum(points(b, 'compute_guests_on_protected_now'), p => p.value)]),
   'compute-gpu': way([COMPUTE],
-    ['hours on', /^([\d.]+) h/, ([b]) => Number(sum(points(b, 'compute_gpu_hours_on'), p => p.value).toFixed(1))],
+    ['hours on', /([\d.]+) h on in/, ([b]) => Number(sum(points(b, 'compute_gpu_hours_on'), p => p.value).toFixed(1))],
     ['busy, %', /busy ([\d.]+)%/, ([b]) => Number((points(b, 'compute_gpu_utilization_avg')[0].value * 100).toFixed(1))]),
   'bus-traffic': share([OBSERVE], 'topics heard', ([o]) => { const own = o.listening.topics.filter((t: Body) => t.published > 0 && !t.display_only); return [count(own, (t: Body) => t.heard > 0), own.length] }),
   'approvals-readings': share(['/api/v1/readings/approvals'], 'requests done', ([r]) => {
