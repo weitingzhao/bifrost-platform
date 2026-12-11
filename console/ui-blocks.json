@@ -2749,6 +2749,7 @@
       "url": "#brief?b=ci-rhythm",
       "owner": "coordination",
       "line": "8-5-ci-brief",
+      "goes_with": "ops/lineage",
       "reads": [
         "/api/v1/lineage",
         "/api/v1/readings/evaluation?name=main_to_prod_p50_seconds",
@@ -2822,6 +2823,7 @@
       "url": "#brief?b=ci-branches",
       "owner": "coordination",
       "line": "8-5-ci-brief",
+      "goes_with": "ops/lineage",
       "reads": [
         "/api/v1/lineage"
       ],
@@ -2857,6 +2859,7 @@
       "url": "#brief?b=ci-now",
       "owner": "ui",
       "line": "8-5-ci-brief",
+      "goes_with": "ops/releases",
       "reads": [
         "/api/v1/delivery/pipelines/bifrost-ci-engine/runs",
         "/api/v1/delivery/pipelines/bifrost-ci-frontend/runs",
@@ -3948,6 +3951,7 @@
       "url": "#brief?b=compute-homes&line=6-compute",
       "owner": "compute",
       "line": "6-compute",
+      "goes_with": "ops/hosts",
       "reads": [
         "/api/v1/telemetry/overview"
       ],
@@ -6195,6 +6199,7 @@
       "url": "#brief?b=data-husbandry",
       "owner": "payload",
       "line": "7-payload",
+      "goes_with": "ops/data",
       "reads": [
         "/api/v1/data-husbandry"
       ],
@@ -6232,6 +6237,7 @@
       "url": "#brief?b=market-data-freshness",
       "owner": "payload",
       "line": "7-payload",
+      "goes_with": "ops/data",
       "reads": [
         "/api/v1/plugins/market-data/status"
       ],
@@ -6270,6 +6276,7 @@
       "url": "#brief?b=network-status",
       "owner": "foundation",
       "line": "0-foundation-decouple",
+      "goes_with": "ops/network",
       "reads": [
         "/api/v1/network/sla",
         "/api/v1/network/anomalies"
@@ -6309,6 +6316,7 @@
       "url": "#brief?b=ib-gateway",
       "owner": "foundation",
       "line": "0-foundation-decouple",
+      "goes_with": "ops/ib",
       "reads": [
         "/api/v1/plugins/ib-gateway/status"
       ],

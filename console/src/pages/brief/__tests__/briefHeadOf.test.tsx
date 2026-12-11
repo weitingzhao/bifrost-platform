@@ -60,7 +60,7 @@ describe('every brief head names its seat and agent', () => {
   // 2026-12-09, STANDARD 1 (m_01M9ER1SX6): the bar stands at one place with the same tools on every page, whatever it shows.
   it('draws the same bar for the lobby, a summary and a widget', () => {
     const bars = (['lobby', 'summary', 'widget'] as const).map(level => {
-      const { container, unmount } = render(<BriefHead title="t" of={{ kind: { level, name: level }, seat: null, card: undefined, agent: undefined, account: null }} />)
+      const { container, unmount } = render(<QueryClientProvider client={new QueryClient()}><BriefHead title="t" of={{ kind: { level, name: level }, seat: null, card: undefined, agent: undefined, account: null }} /></QueryClientProvider>)
       const tools = [...container.querySelectorAll('.tb-right > *')].map(x => x.getAttribute('data-testid') ?? x.className)
       const home = container.querySelector('.tb-home')?.textContent
       unmount()

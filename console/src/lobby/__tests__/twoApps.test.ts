@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { lobbyAddress } from '@/lib/lobby'
-import { elsewhere } from '../where'
+import { ours } from '../where'
 
 /*
  * The Lobby and the Console are two applications (sdk-audit m_01M9H1VK8D, sign 3): no file of either takes in one of
@@ -55,7 +55,7 @@ describe('an address of either, opened at the other', () => {
     expect(['#you', '', '#briefing'].map(h => lobbyAddress(h, at('/')))).toEqual([null, null, null])
   })
   it('never goes round: what one sends on, the other keeps', () => {
-    for (const h of ['#brief', '#brief?lead=now', '#you', '#delivery/runs?x=1']) expect(lobbyAddress(h, at('/')) != null).toBe(elsewhere(h) == null)
+    for (const h of ['#brief', '#brief?lead=now', '#you', '#delivery/runs?x=1']) expect(lobbyAddress(h, at('/')) != null).toBe(ours(h))
     expect(lobbyAddress('#brief', at('/lobby/'))).toBeNull()
   })
 })

@@ -4,7 +4,8 @@ import { useLoadPlatformIdentity } from '@/api/platformIdentity'
 import { BriefPage } from '@/pages/brief/BriefPage'
 import { ScopePage, useScope } from '@/pages/brief/lobby'
 import { keepOpener } from '@/pages/brief/opener'
-import { elsewhere } from './where'
+import { useConnections } from '@/pages/brief/usePlugs'
+import { elsewhere, ours } from './where'
 
 /** The Lobby's pages: a class over every domain, one domain or one widget (ScopePage), or a run of blocks. */
 export function LobbyApp() {
@@ -15,8 +16,9 @@ export function LobbyApp() {
   const at = useAddress(), scope = useScope()
   // The agent that opened the page stays in the address from page to page.
   useEffect(() => { keepOpener(); window.addEventListener('hashchange', keepOpener); return () => window.removeEventListener('hashchange', keepOpener) }, [])
-  useEffect(() => { const to = elsewhere(at); if (to) window.location.replace(to) }, [at])
-  if (elsewhere(at)) return null
+  const on = useConnections(), own = ours(at)
+  useEffect(() => { if (!own && on) window.location.replace(elsewhere(at, on) ?? '#brief') }, [at, own, on])
+  if (!own) return null
   return scope ? <ScopePage scope={scope} /> : <BriefPage />
 }
 

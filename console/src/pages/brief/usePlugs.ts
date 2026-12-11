@@ -3,6 +3,7 @@ import { authedFetch } from '@/api/client'
 import { pageRead } from '@/api/briefReads'
 import { serverFetch } from '@/api/serverContact'
 import type { Change, PageHost } from 'bifrost-sdk'
+import { type Connection, connectionsAfter } from 'bifrost-sdk/agents'
 import { HOOKS_READ } from './briefReadList'
 import { here } from './here'
 import { CHANGES_PATH, CHANGES_READ } from './widgetChanges'
@@ -32,4 +33,9 @@ export function usePlugs(): ReturnType<NonNullable<PageHost['usePlugs']>> {
     return null
   }
   return { changes: q.data ?? [], put, told: { skill: told('skill', 'widgets'), hook: told('hook', 'widget-hint') } }
+}
+
+/** The other applications connected here; null until they are read. */
+export function useConnections(): readonly Connection[] | null {
+  return useQuery({ queryKey: CHANGES_KEY, queryFn: ({ signal }) => pageRead(CHANGES_READ, signal), staleTime: 60_000, retry: false, select: connectionsAfter }).data ?? null
 }

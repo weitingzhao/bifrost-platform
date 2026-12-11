@@ -58,6 +58,8 @@ export type RegisteredBlock = {
   number_read?: string
   /** How many minutes old its reading may be and still be called read lately; left out, the frame's own (trust.ts). */
   fresh_min?: number
+  /** The page of another application that goes with it, <connection>/<page>; which it is and where, the connection says. */
+  goes_with?: string
 }
 
 export type WidgetFamily = 'S' | 'M' | 'L' | 'XL'
