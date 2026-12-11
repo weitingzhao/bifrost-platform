@@ -31,7 +31,7 @@ export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: 
   // What is stopped and what was not read come first: a small card shows two lines.
   const said = !n ? w.say : `Stuck: ${stops!.map((s, i) => `${s.text} ${ago(s.seconds)}${before(i) ? ` ${before(i)}` : ''}`).join(', ')}.${missing ? ` ${unread.length === 1 ? `${unread[0]!.split(': ')[0]} not read` : missing}.` : ''}${detail.length ? ` Commits behind main: ${detail.join(', ')}.` : ''}`
   return {
-    ...w, name: 'On the way to PROD', ...(missing
+    ...w, name: 'On the way to PROD', ...(behind.facts ? { facts: behind.facts } : {}), ...(missing
       ? { say: n ? said : `Nothing that was read is stopped; ${missing}.`, rows: [...lagging, ...(w.rows ?? []), ...unread.map(text => ({ text, aside: 'not read' }))], dark: true as const, ...(n ? { stops } : { tone: 'warn' as const, stops: undefined, count: null }),
           ...(w.draw.as === 'track' ? { draw: { ...w.draw, none: `Not everything was read: ${missing}.` } } : {}) }
       : { say: said, rows: [...lagging, ...(w.rows ?? [])], stops: stops ?? [] }),

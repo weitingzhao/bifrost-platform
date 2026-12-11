@@ -1,11 +1,18 @@
 import type { Purpose } from 'bifrost-sdk/agents'
 
-/** Changes on main that have waited longer than a release may take and are on no PROD yet, as CI right now lists them
- *  ("trade-core 5 behind"): what Release rhythm does not count. */
-const waitingBehind = (rows: readonly { text: string; aside: string }[] | undefined) => {
-  const each = (rows ?? []).flatMap(r => { const m = /^(\S+) (\d+) behind$/.exec(r.text); return m ? [{ repo: m[1]!, n: Number(m[2]) }] : [] })
-  const n = each.reduce((a, x) => a + x.n, 0)
-  return { n, says: n ? `${n} changes are on main and on no PROD yet (${each.map(x => `${x.repo} ${x.n}`).join(', ')}); Release rhythm does not count them` : 'every change that waits is counted' }
+/** How far a place is behind main, as delivery/unreleased counts it (CI right now's facts, ciReport.ts). waited: seconds,
+ *  -1 when not dated; release: Trade PROD, which waits for a release of its own and is not counted as stuck. */
+type Behind = { repo: string; deliverable: string; env: string; n: number; at_least: boolean; waited: number; release: boolean }
+const DAY = 86_400
+/** Changes on main that have waited a day and more and are on no PROD yet: what Release rhythm does not count. A
+ *  repository counts once, where it is furthest behind. undefined: CI right now gave no such facts, so it is not known. */
+const waitingBehind = (facts: Readonly<Record<string, unknown>> | undefined) => {
+  const all = facts?.behind as readonly Behind[] | undefined
+  if (!Array.isArray(all)) return undefined
+  const most = new Map<string, number>()
+  for (const p of all) if (!p.release && p.waited >= DAY && p.n > 0) most.set(p.repo, Math.max(most.get(p.repo) ?? 0, p.n))
+  const each = [...most].sort((a, b) => b[1] - a[1]), n = each.reduce((a, [, x]) => a + x, 0)
+  return { n, says: n ? `${n} changes are on main and on no PROD yet (${each.map(([r, x]) => `${r.replace(/^bifrost-/, '')} ${x}`).join(', ')}); Release rhythm does not count them` : 'every change that waits is counted' }
 }
 
 /** What each domain is for, in its keeper's words, and what must be so for that (bifrost-sdk proof.ts). */
@@ -18,12 +25,12 @@ export const GOALS: Readonly<Record<string, Purpose>> = {
       {
         says: 'Fast, every change',
         number: { widget: 'ci-rhythm', bad: 'a day whose median from main to PROD is over its target', target: { n: 'all', better: 'up', unit: 'days in time' } },
-        counts_not: 'it counts the days whose median from main to PROD is in time, not each change',
+        counts_not: { says: 'it counts the days whose median from main to PROD is in time, not each change', by: 'sdk-audit, as a sample' },
         // Read in part, what it lists waiting is the least there is: none of it proves nothing.
-        takes_in: widget => { const w = widget('ci-now'), x = w ? waitingBehind(w.rows) : undefined; return x && (x.n || !w!.dark) ? x : undefined },
+        takes_in: widget => { const w = widget('ci-now'), x = w ? waitingBehind(w.facts) : undefined; return x && (x.n || !w!.dark) ? x : undefined },
       },
       { says: 'Safely', why: 'it has no number; “Fixes after a release” is there, and serves no claim' },
-      { says: 'Nothing gets stuck', number: { widget: 'ci-now', bad: 'any place where a change has stopped', target: { n: 0, better: 'down', unit: 'stopped' } }, takes_in: true },
+      { says: 'Nothing gets stuck', number: { widget: 'ci-now', bad: 'any place where a change has stopped', target: { n: 0, better: 'down', unit: 'stopped' } } },
     ],
   },
 }

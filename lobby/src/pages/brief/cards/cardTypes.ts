@@ -147,6 +147,8 @@ export type CardSummary = {
   counted?: { stops: Stop[]; called: string } | { n: number; of?: number; called: string }
   /** What it read, by name, for a widget drawn from more cards than its own. */
   names?: Readonly<Record<string, readonly string[]>>
+  /** What it read, as its source gave it: what a goal's claims count from (bifrost-sdk proof.ts), never from its words. */
+  facts?: Readonly<Record<string, unknown>>
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
   link?: { text: string; href: string; title?: string }
   /** clear: nothing to watch; watch: has exceptions; unmeasured: the number could not be read. */
