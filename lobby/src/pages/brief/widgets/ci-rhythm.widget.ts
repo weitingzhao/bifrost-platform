@@ -11,6 +11,6 @@ export default widget({ block: 'ci-rhythm', make: (_d, card) => {
   return {
     ...w, name, met, ...(met ? { tone: undefined } : {}),
     unit: `${card.gauge.good} of ${card.gauge.of} days in time`,
-    say: `Half the released changes are live within ${row.value}${dark ? `; ${plural(dark, 'day')} had too few to say` : ''}.`,
+    say: `${w.say.replace(/\.$/, '')}; median ${row.value} from main${dark ? `; ${plural(dark, 'day')} had too few to say` : ''}.`,
   }
 } })
