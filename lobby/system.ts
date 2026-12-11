@@ -69,10 +69,11 @@ const system: Serving['system'] = own => {
   type By = Pick<Asked, 'headers' | 'away'>
   const held = new Map<string, By & { is: ReturnType<typeof make> }>()
   function make(h: By, platform: boolean) {
-    let numbers: ((ids: readonly string[]) => Promise<Record<string, unknown>>) | undefined
+    // The system made below reads them; it is made after the get it is handed.
+    const late: { numbers?: (ids: readonly string[]) => Promise<Record<string, unknown>> } = {}
     const get: PlatformGet = async (path, read) => {
       // What a source put in here brings is read here, as the page reads it of this server.
-      if (path.startsWith(`${NUMBERS_PATH}?`)) return await numbers?.((new URLSearchParams(path.slice(NUMBERS_PATH.length + 1)).get('id') ?? '').split(',').filter(Boolean)) ?? {}
+      if (path.startsWith(`${NUMBERS_PATH}?`)) return await late.numbers?.((new URLSearchParams(path.slice(NUMBERS_PATH.length + 1)).get('id') ?? '').split(',').filter(Boolean)) ?? {}
       if (path === CHANGES_PATH) return { changes: await own.changes.all() }
       if (path === CHECKS_PATH) return await own.checks() ?? { widgets: [] }
       if (path === SOURCES_PATH) return { sources: await h.away() }
@@ -87,7 +88,7 @@ const system: Serving['system'] = own => {
     // What the widgets of its own code ask, as their pages read them.
     const asks = async () => (await readScope(WIDE, get, Date.now())).data.asked
     const s = widgetSystem(get, own.changes, { tries: own.tries, away: () => h.away(), ...(API ? { asks } : {}), ...(platform ? { calls: 'platform' as const } : {}), ...(API ? {} : { host: unplugged(HOST_OF) }) })
-    numbers = s.numbers
+    late.numbers = s.numbers
     return { ...s, read: async (id: string) => (API ? scopeTextFromPlatform(`#brief?w=${encodeURIComponent(id)}`, get, []) : null) }
   }
   return by => {
