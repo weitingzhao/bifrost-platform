@@ -47,7 +47,7 @@ describe('the saved readings', async () => {
       expect([id, now.find(r => r.id === id)?.agrees]).toEqual([id, false])
     }
     const id = yes[0]!.id, report = reportOf({ checked_at: new Date(NOW).toISOString(), widgets: rows.map(r => (r.id === id ? { ...r, agrees: false, say: '2 here, 1 at its source' } : r)) })
-    const t = trustOf({ id, value: '1' } as never, UI_BLOCKS.find(b => b.id === id)!, { now: NOW, agrees: agreementsOf(report, NOW + 60_000) }, {})
+    const t = trustOf({ id, value: '1' } as never, UI_BLOCKS.find(b => b.id === id)!, { now: NOW, agrees: agreementsOf(report, NOW + 60_000) }, undefined)
     expect([t.wrong, t.score, t.answers[2]!.yes]).toEqual([true, 0, false])
   })
   // 2026-12-10, task m_01M9GMBBAXH0VEMCD4RB1B9T1E: spoiled one at a time, 21 headlines of 43 went by.

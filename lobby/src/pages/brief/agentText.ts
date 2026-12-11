@@ -1,7 +1,7 @@
 import { ownTime } from '../../api/readAges'
 import { askedIn } from './asked'
 import { bookOf } from './askedBook'
-import { awaySaid, backSaid, type Change, everyView, HOST, standsSaid, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
+import { awaySaid, backSaid, type Change, everyView, HOST, standsSaid, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, pageText, type Stand, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
 import { UI_BLOCKS } from './blockRegistry'
 import { addressOfRead } from './engineReads'
 import type { Read } from './briefCells'
@@ -49,13 +49,13 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
   if (scope.only && !scope.only.some(id => PLUG_BY_ID.has(id))) return `No widget is called ${scope.only.join(' or ')}.`
   await plug(files)
   // Turned over: what it stands on, of every widget, as the page's back says it.
-  if (scope.side) {
-    const keep = { all: async () => changes, add: async () => { throw new Error('nothing is changed from here') } }
-    return widgetSystem(get, keep, { asks: async () => (await readScope(WIDE, get, now, undefined, forms, undefined, changes)).data.asked }).turned!(address)
-  }
+  // Its Goal side as well; and of every page, what the widgets stand on, for its head: the page's words (sdk-audit audit-1211 2a).
+  const keep = { all: async () => changes, add: async () => { throw new Error('nothing is changed from here') } }
+  const system = widgetSystem(get, keep, { asks: async () => (await readScope(WIDE, get, now, undefined, forms, undefined, changes)).data.asked })
+  if (scope.side || scope.goal) return system.turned!(address)
   // Not one of the page's numbers, so its hour does not make the page an hour old.
   const [checks, away] = await Promise.all([readFromPlatform(CHECKS_READ, get), readFromPlatform(SOURCES_READ, get)])
-  const { all, data, at } = await readScope(scope, get, now, dataOf(checks), forms, () => standWith(changes), changes)
+  const [{ all, data, at }, stand] = await Promise.all([readScope(scope, get, now, dataOf(checks), forms, () => standWith(changes), changes), system.standing!().then(x => x as Stand, () => null)])
   if (scope.plugs) return pluginsText(all, data, changes, scope)
   const act = (scope.only ?? []).flatMap(id => { const tools = PLUG_BY_ID.get(id)?.tools; return tools?.length ? [`To act on it: ${tools.join(', ')}.`] : [] })
   // What a widget leaves out of itself is on its block's own table (a first reader, sdk-audit 12-11, did not find it).
@@ -64,7 +64,7 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
   // One widget: what it is made of, as it was asked just now.
   // How it is counted and its goal, as its back says them (sdk-audit m_01M9J4H5D3, A).
   const one = scope.only?.length === 1 ? PLUG_BY_ID.get(scope.only[0]!) : undefined, made = one ? standsSaid(one, data) : null, back = one ? backSaid(one, data).join('\n') : ''
-  return [...(gone.length ? [awaySaid(gone)] : []), scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now), ...(back ? [back] : []), ...(made ? [`Made of:\n${made}`] : []), ...(tables.length ? [`All its rows: get_brief b=${tables.join(',')}.`] : []), ...act].join('\n\n')
+  return [...(gone.length ? [awaySaid(gone)] : []), pageText({ all, stand, scope, view: scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), data, at, now }), ...(back ? [back] : []), ...(made ? [`Made of:\n${made}`] : []), ...(tables.length ? [`All its rows: get_brief b=${tables.join(',')}.`] : []), ...act].join('\n\n')
 }
 
 /** A page's widgets, read from the platform by its paths; at: when the oldest of its answers is of. checks: the hourly

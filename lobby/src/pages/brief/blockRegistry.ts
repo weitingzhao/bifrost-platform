@@ -10,6 +10,7 @@
  */
 
 import REGISTRY from '../../../ui-blocks.json'
+import { CLASS_IDS, type BandKind } from 'bifrost-sdk/agents'
 
 export type RegisteredBlock = {
   id: string
@@ -81,10 +82,9 @@ export type RegisteredProduct = { id: string; name: string; answers: string; ask
 /** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
  *  agent may put its own run together the same way with b=<block>@s,…. */
 export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[]; /** What its theme is to reach, one sentence (BRIEF-SPEC 5q): the page opens with it and with how far its blocks are. */ goal?: string; /** Its group (Brief spec S6): one business domain's page, an interface line's, a cross-cutting one, or the whole project's. */ group: PresetGroup; /** The questions the preset page answers, when they are not each block's first (headParts.presetAsk). */ ask?: string[]; /** The line the preset reports on, when it is one line's report (ci: the CI line, whose standards hold the targets). */ about_line?: string; serves?: Serves; /** S: its blocks with no summary of their own are drawn in the frame's default S face (preset=architecture). */ plain?: 'S'; /** Its layout is its line's own (the Board): drawn by class only when the address names a lead. */ own_layout?: boolean }
-/** A block's class, the kind of question it answers. Now: what is going on; Health: how well it runs; Build: what is
- *  being built; Debt: what should only fall; History: whether what was done did what was said. */
-export const CLASS_IDS = ['now', 'health', 'build', 'debt', 'history'] as const
-export type BandKind = (typeof CLASS_IDS)[number]
+/** A block's class, the kind of question it answers: which five, and how each counts, are the SDK's (classes.ts); their
+ *  words are ui-blocks.json's, handed to it once (plugged.ts HOST_OF; sdk-audit audit-1211 3c). */
+export { CLASS_IDS, type BandKind }
 /** One class: what it asks, the words a question of it is heard in (scripts/ui-blocks/ask.py, the one place that
  *  matches them), the blocks that stand in on a page with none of its own, and what the lobby has beside the pages'. */
 export type BlockClass = { id: BandKind; name: string; asks: string; heard: string[]; stand_in: string[]; lobby?: string[] }

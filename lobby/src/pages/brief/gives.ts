@@ -88,7 +88,8 @@ export function proposedFor(kind: Thing['kind'], id: string): { domain: string |
 function placedIn(kind: Thing['kind'], id: string, x: Of, domain: string | null): Pick<Thing, 'domain' | 'category' | 'proposed'> {
   if (x.category) return { domain, category: x.category }
   const p = proposedFor(kind, id)
-  return p ? (p.category ? p : { domain: p.domain }) : { domain }
+  // A domain proposed with no category is a proposal too, and says so (sdk-audit audit-1211 3d).
+  return p ? (p.category ? p : { domain: p.domain, proposed: true }) : { domain }
 }
 
 const held = (x: Held | undefined) => (x ? { held: x } : {})
