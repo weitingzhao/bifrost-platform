@@ -16,7 +16,7 @@
     "@bifrost/ui": "file:../../bifrost-ui",
     "@fontsource-variable/geist": "^5.2.8",
     "@tanstack/react-query": "^5.100.14",
-    "bifrost-sdk": "http://192.168.10.73:30300/api/packages/bifrost-packages/generic/bifrost-sdk/0.6.26/bifrost-sdk.tgz",
+    "bifrost-sdk": "http://192.168.10.73:30300/api/packages/bifrost-packages/generic/bifrost-sdk/0.6.28/bifrost-sdk.tgz",
     "lucide-react": "^1.18.0",
     "radix-ui": "^1.5.0",
     "react": "^19.2.0",

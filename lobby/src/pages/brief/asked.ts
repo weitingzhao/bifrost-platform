@@ -33,7 +33,8 @@ export function askedIn(book: Book, { cards, going, formed, readout, sourced }: 
         ...(mine.of?.from ?? []).map(x => ({ as: mine.of?.as ?? x.slice(x.indexOf(':') + 1), of: [x], for: form.reading, ...(mine.ok ? when : {}) }))]
     }
     if (form && readout) return parts(addressOfRead(readout)).map(p => ({ ...p, of: [`number:${form.reading}`, `interface:GET ${p.as}`] }))
-    if (!UI_BLOCKS.some(b => b.id === id)) return undefined
+    const block = UI_BLOCKS.find(b => b.id === id)
+    if (!block) return undefined
     const own = blocksOf(id).flatMap(b => {
       const read = cards.find(c => c.ids.includes(b)), among = new Map(read ? readsOf(read.address).map(r => [r.key as string, r]) : [])
       return readsOf(`#brief?b=${b}@s`).filter(r => !r.unavailable).flatMap(r => {
@@ -49,6 +50,8 @@ export function askedIn(book: Book, { cards, going, formed, readout, sourced }: 
       return parts(addressOfRead(r)).map(p => ({ ...p, of: [`interface:GET ${p.as}`, ...namesIn(p.as).filter(n => names.includes(n)).map(n => `number:${n}`)] }))
     })
     const all = [...own, ...more]
+    // One that says it reads something and was seen to ask nothing was not read here: what it asks is not known.
+    if (!all.length && block.reads?.length) return undefined
     return all.filter((a, i) => all.findIndex(x => x.as === a.as) === i)
   }
 }

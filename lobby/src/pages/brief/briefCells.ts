@@ -56,7 +56,7 @@ export type Reading = {
   prev_met?: boolean | null
   /** The map's domain it is of. */
   owner_domain?: string
-  definition?: { code?: string; version?: string; /** How it is counted, in words. */ rule?: string; /** Of a law scan: what main holds, or hits on the window's commits. */ counts?: 'stock' | 'flow' }
+  definition?: { code?: string; version?: string; /** How it is counted, in words. */ rule?: string; /** What it says, and what it is sorted under, in its domain's own words. */ means?: string; category?: string; /** Of a law scan: what main holds, or hits on the window's commits. */ counts?: 'stock' | 'flow' }
   /** The reading's own window (a per-day series gives each day its own). */
   window?: { from: string; to: string; days?: number }
 }

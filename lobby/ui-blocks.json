@@ -430,7 +430,7 @@
   ],
   "whole": ["company-coordinator"],
   "domains": [
-    {"id": "ci", "name": "CI/CD", "heard": ["(?<![A-Za-z])C ?I(?![A-Za-z])", "流水线", "成功率"], "seats": ["3-4-verify-release-ci", "8-5-ci-brief"], "map": ["verification", "delivery"], "preset": "ci"},
+    {"id": "ci", "name": "CI/CD", "heard": ["(?<![A-Za-z])C ?I(?![A-Za-z])", "流水线", "成功率"], "seats": ["3-4-verify-release-ci", "8-5-ci-brief"], "map": ["verification", "delivery"], "preset": "ci", "cards": true},
     {"id": "compute", "name": "Compute", "heard": ["compute", "算力", "(?<![A-Za-z])GPU(?![A-Za-z])"], "seats": ["6-compute", "sdk-compute-ui"], "map": ["compute"], "preset": "compute"},
     {"id": "map", "name": "Map", "heard": ["(?<![A-Za-z])map(?![A-Za-z])", "地图"], "seats": ["0-2-catalog", "sdk-map-ui"], "preset": "map"},
     {"id": "foundation", "name": "Foundation", "heard": ["foundation", "(?<!发布)底座"], "seats": ["0-foundation-decouple", "sdk-foundation-ui", "2-lineage"], "map": ["foundation", "assembly", "lineage"], "preset": "foundation"},

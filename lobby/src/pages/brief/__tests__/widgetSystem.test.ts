@@ -87,6 +87,12 @@ describe('what this platform can be asked', () => {
     expect(answerIn('pass_ratio.rows', READOUT)).toMatchObject({ rows: [{ text: 'engine', aside: '100%' }, { text: 'infra', aside: '90%', bad: true }] })
     expect(answerIn('last_called', READOUT)).toMatchObject({ events: [{ text: 'a', at: new Date(1_796_000_000_000).toISOString() }] })
   })
+  // Row 10 (sdk-audit m_01M9JXNK0B): a number's words are its domain's, written where it is counted.
+  it('says what its domain says it is, and is sorted as its domain sorts it', () => {
+    const r = of('guard_blocks', 'count', {}, 53), [one] = readingsIn({ ...READOUT, readings: [{ ...r, definition: { ...r.definition, means: 'Writes the guard refused', category: 'Guards' } }] })
+    expect(one).toMatchObject({ means: 'Writes the guard refused', category: 'Guards', domain: 'station', about: expect.stringContaining('how guard_blocks is counted') })
+    expect(one).not.toHaveProperty('proposed')
+  })
   it('says why where it does not answer, and never 0', () => {
     expect(() => answerIn('nobody_measures', READOUT)).toThrow('nobody keeps it')
     const none = shownBy([FORM as never], { ok: false, reason: 'HTTP 503' }).get('guard_blocks') as Read

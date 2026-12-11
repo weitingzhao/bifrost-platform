@@ -38,13 +38,15 @@ const domainOf = (map: string | undefined) => DOMAINS.find(d => (d.map ?? [d.id]
  *  map keeps under Foundation). */
 const FROM = ['GET /api/v1/readings/evaluation'] as const
 const ownOnly = (id: string | null) => DOMAINS.some(d => d.id === id && d.map === undefined)
-const placeOf = (name: string, map: string | undefined) => { const p = proposedFor('number', name), domain = p?.category && ownOnly(p.domain) ? p.domain : domainOf(map); return { domain, ...(p?.category && p.domain === domain ? { category: p.category, proposed: p.proposed } : {}), from: FROM } }
+const placeOf = (name: string, map: string | undefined, own?: string) => { if (own) return { domain: domainOf(map), category: own, from: FROM }; const p = proposedFor('number', name), domain = p?.category && ownOnly(p.domain) ? p.domain : domainOf(map); return { domain, ...(p?.category && p.domain === domain ? { category: p.category, proposed: p.proposed } : {}), from: FROM } }
 const UNIT: Record<string, string> = { count: '', ratio: '%' }
 const unitOf = (r: Row) => UNIT[r.unit ?? ''] ?? r.unit ?? ''
 const valueOf = (r: Row) => (r.unit === 'ratio' ? Math.round(r.value! * 1000) / 10 : r.value!)
 const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n))} …`)
 /** A name in words, then how it is counted. */
 function meansOf(name: string, r: Row, n = 160): string {
+  // Its domain's own words for it, before how it is worked out.
+  if (r.definition?.means && n !== Infinity) return r.definition.means
   const rule = (r.definition?.rule ?? '').replace(/\s+/g, ' ').replace(/[.。]$/, '')
   return `${wordsFor(name) ? '' : `${name.replace(/_/g, ' ')}, `}${DAYS} days${rule ? `: ${clip(rule, n)}` : ''}`
 }
@@ -57,7 +59,7 @@ export function readingsIn(e: Evaluation): Reading[] {
   const by = new Map<string, Row[]>()
   for (const r of e.readings ?? []) by.set(r.name, [...(by.get(r.name) ?? []), r])
   return [...by].flatMap(([name, rows]): Reading[] => {
-    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), full = meansOf(name, one, Infinity), about = full === means ? {} : { about: full }, at = placeOf(name, one.owner_domain)
+    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), full = meansOf(name, one, Infinity), about = full === means ? {} : { about: full }, at = placeOf(name, one.owner_domain, one.definition?.category)
     const list = { means: whole ? `${means} (each)` : means, form: isTime(one) ? 'events' as const : 'rows' as const, ...at, within: WITHIN }
     return [...(whole ? [{ id: name, ...said, means, ...about, form: 'number' as const, ...at, within: WITHIN }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list, ...about }] : [])]
   })

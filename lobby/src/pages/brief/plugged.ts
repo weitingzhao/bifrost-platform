@@ -89,6 +89,8 @@ export const HOST_OF: Host = {
   heard: Object.fromEntries(BLOCK_CLASSES.map(c => [c.id, c.heard])),
   // Another application is connected at a host of Bifrost's alone.
   connects: ['*.bifrost.lan'],
+  // One domain's Sources as cards first, whole; the rest once the Owner has seen it (row 10, sdk-audit m_01M9JXNK0B).
+  cards: DOMAINS.filter(d => d.cards).map(d => d.id),
   opens, goesBad: CHECKS.can_go_bad, aside: { build: buildAside, history: historyAside },
 }
 start(HOST_OF)

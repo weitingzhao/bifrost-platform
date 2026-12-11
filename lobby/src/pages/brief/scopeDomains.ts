@@ -7,7 +7,7 @@ import { REGISTERED_DOMAINS, UI_BLOCKS } from './blockRegistry'
  * and its summary page. A seat no domain names is its inviter's; what still has none is counted under All only.
  */
 
-export type Domain = { id: string; name: string; seats: string[]; map?: string[]; preset?: string; /** What it is called in a question (ui-blocks.json). */ heard?: string[] }
+export type Domain = { id: string; name: string; seats: string[]; map?: string[]; preset?: string; /** What it is called in a question (ui-blocks.json). */ heard?: string[]; /** Its Sources are drawn as cards. */ cards?: boolean }
 
 /** The listed domains, then the homes blocks name that are not listed, by the order the registry names them in. */
 export function domainsOf(listed: readonly Domain[], blocks: readonly { home?: string | null; class?: string }[]): Domain[] {
