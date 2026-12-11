@@ -616,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
     made = a.made or date.today().isoformat()
     last = line_last(reg, a.line, a.product)
     new_reg = insert_block(reg_text, entry(a, readings), last)
-    # Its product lists it, or the catalog draws it under none (test_gen_catalog, 12-06).
+    # Its product lists it, or it is listed under none.
     new_reg = insert_listed(new_reg, 'products', a.product, a.id, last)
     if a.preset:
         new_reg = insert_listed(new_reg, 'presets', a.preset, a.id)
