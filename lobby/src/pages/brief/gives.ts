@@ -37,8 +37,7 @@ type Counts = Awaited<ReturnType<typeof counted>>
 const answerOf = ({ good, refused, failed }: ReturnType<Counts>, when: string): Pick<Thing, 'answer' | 'untried'> =>
   good ? { answer: { ok: true, when } } : failed ? { answer: { ok: false, when, why: 'it failed each time it was asked (HTTP 5xx)' } } : refused ? { untried: `each time it was asked ${when} it refused (HTTP 4xx)` } : {}
 
-/** How each did over the week, as Prometheus counted it: what answered (2xx, 3xx) of what answered or failed (5xx), less
- *  what took over 2.5 s; a refusal (4xx) is the asker's. */
+/** How each did over the week, as Prometheus counted it: what answered (2xx, 3xx) in 2.5 s, of what answered or failed (5xx); a refusal (4xx) is the asker's. */
 async function weekOf(get: PlatformGet, ns: string, total: string, seconds: string, by: string): Promise<(key: string) => Held | undefined> {
   const ask = async (metric: string, labels = '', also = '') => ((await get(`/api/v1/telemetry/promql?q=${encodeURIComponent(`sum by (${by}${also}) (increase(${metric}{namespace="${ns}"${labels}}[7d]))`)}`)) as { points?: Point[] } | null)?.points ?? []
   const key = (p: Point) => by.split(', ').map(l => p.labels?.[l] ?? '').join(' '), value = (ps: Point[]) => new Map(ps.map(p => [key(p), p.value ?? 0]))
@@ -46,8 +45,9 @@ async function weekOf(get: PlatformGet, ns: string, total: string, seconds: stri
   const good = new Map<string, number>(), failed = new Map<string, number>()
   for (const p of said) { const to = /^[23]/.test(p.labels?.status ?? '') ? good : /^5/.test(p.labels?.status ?? '') ? failed : null; to?.set(key(p), (to.get(key(p)) ?? 0) + (p.value ?? 0)) }
   return k => {
-    const ok = good.get(k) ?? 0, asked = Math.round(ok + (failed.get(k) ?? 0)), slow = Math.max(0, (all.get(k) ?? 0) - (quick.get(k) ?? 0))
-    return asked ? { days: 7, asked, passed: Math.min(asked, Math.max(0, Math.round(ok - slow))), ...(all.has(k) ? { quick: Math.min(asked, Math.max(0, Math.round(asked - slow))) } : {}) } : undefined
+    // How many of those that answered were in time is as of all: what failed and was slow is counted once.
+    const ok = good.get(k) ?? 0, asked = Math.round(ok + (failed.get(k) ?? 0)), n = all.get(k), share = n ? Math.min(1, (quick.get(k) ?? 0) / n) : 1
+    return asked ? { days: 7, asked, passed: Math.min(asked, Math.round(ok * share)), ...(n ? { quick: Math.round(asked * share) } : {}) } : undefined
   }
 }
 

@@ -7,7 +7,7 @@ import { checkSources } from '../src/pages/brief/check/sourceCheck'
 /*
  * The hourly check as a program (lobby-check.mjs beside the Lobby's page, built by vite.check.config.ts; the CronJob
  * lobby-check runs the one of the Lobby it checks): reads a widget through the UI engine as the page does, and its
- * source from the platform, with a reporter's token; posts each widget's answer to the Lobby, prints what is wrong or could not be
+ * source from the platform, with a reporter's token; posts each widget's answer to the Lobby, has the Lobby score what it stands on, prints what is wrong or could not be
  * told. PLATFORM_API, UI_ENGINE, LOBBY, PLATFORM_TOKEN, BIFROST_SESSION; DRY=1 posts nothing.
  */
 
@@ -45,4 +45,6 @@ say(`${rows.length} widgets: ${n(true)} agree, ${n(false)} wrong, ${n(null)} not
 if (n(true) === 0) { say('no widget could be checked; nothing posted'); env.exit(1) }
 const report: CheckReport = { checked_at: new Date().toISOString(), widgets: rows }
 if (!env.env.DRY) say(JSON.stringify(await ask(CHECKS_PATH, { method: 'PUT', body: JSON.stringify(report) }, LOBBY)))
+// What the sources are worth now; a day keeps its last. The check of the widgets stands without it.
+if (!env.env.DRY) await ask('/own/scores', { method: 'POST' }, LOBBY).then(x => say(`sources: ${JSON.stringify(x)}`), (e: unknown) => say(`the sources were not scored: ${e instanceof Error ? e.message : String(e)}`))
 env.stdout.write('', () => env.exit(0))

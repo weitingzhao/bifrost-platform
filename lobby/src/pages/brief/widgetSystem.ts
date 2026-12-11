@@ -49,7 +49,7 @@ export const REACH = ['gitea.cicd.svc.cluster.local:3000', '192.168.10.73:30300'
 const RECALL: NonNullable<Place['recall']> = { heard: new Map(), lists: new Map() }
 
 /** keep: where the changes are. calls: in the names of the platform's MCP tools, for who asks through them. */
-export function widgetSystem(get: PlatformGet, keep: Keep, { tries, away, asks, calls, host = HOST_OF, now = Date.now }: { tries?: Place['tries']; away?: Place['away']; asks?: Place['asks']; calls?: 'platform'; host?: Host; now?: () => number } = {}): System {
+export function widgetSystem(get: PlatformGet, keep: Keep, { tries, away, asks, scored, calls, host = HOST_OF, now = Date.now }: { tries?: Place['tries']; scored?: Place['scored']; away?: Place['away']; asks?: Place['asks']; calls?: 'platform'; host?: Host; now?: () => number } = {}): System {
   let held: { at: number; all: Promise<Evaluation> } | undefined
   const readout = async () => {
     const gone = (await away?.().catch(() => []))?.length
@@ -75,7 +75,7 @@ export function widgetSystem(get: PlatformGet, keep: Keep, { tries, away, asks, 
     people: async () => { const r = await readFromPlatform(MAP_READ, get); return r.ok ? peopleOf(r.data) : undefined },
     // Who made one, as the map calls everyone.
     keep: { all: async () => CHANGES_READ.parse({ changes: await keep.all() }), add: c => keep.add(c) },
-    ...(tries ? { tries } : {}), ...(away ? { away } : {}), ...(asks ? { asks } : {}),
+    ...(tries ? { tries } : {}), ...(away ? { away } : {}), ...(asks ? { asks } : {}), ...(scored ? { scored } : {}),
     ...(host.unplugged ? {} : { gives, look: (_t, as) => lookAt(get, as) }),
     goals: 'A goal is a standard of a line’s ledger that names the reading, its target and which way is better (put_ledger_entry, kind standard); the widget has it by itself then',
     keeper: dom => { const line = dom ? domainLine(dom) : null; return line ? `It is ${line}’s: write to roster:${line} (send_message), saying what it should be` : 'Write to roster:sdk-widget-shell (send_message), saying what it should be' },

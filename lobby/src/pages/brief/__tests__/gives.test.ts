@@ -48,7 +48,7 @@ describe('what the platform gives', () => {
     for (const t of g.things.filter(t => t.category === 'Nodes')) expect(t.proposed).toBeUndefined()
   })
   // sdk-audit's grades.md, the Owner's of 2026-12-11 (m_01M9K39E52): how each did over a week, for its score.
-  it('how each did in the week: what answered, less what was slow; a refusal is the asker’s', async () => {
+  it('how each did in the week: what answered in time, what failed counted once; a refusal is the asker’s', async () => {
     const L = { handler: '/api/v1/cluster/nodes', method: 'GET' }
     const g = await givenFrom(async p => {
       const q = p.includes('promql') ? decodeURIComponent(p.split('q=')[1]!) : ''
@@ -58,7 +58,7 @@ describe('what the platform gives', () => {
       if (q.includes('http_request_duration_seconds_bucket')) return { points: [point(L, 145)] }
       return { points: [] }
     })
-    expect(g.things.find(t => t.id === 'GET /api/v1/cluster/nodes')!.held).toEqual({ days: 7, asked: 100, passed: 85, quick: 95 })
+    expect(g.things.find(t => t.id === 'GET /api/v1/cluster/nodes')!.held).toEqual({ days: 7, asked: 100, passed: 87, quick: 97 })
     expect(g.things.find(t => t.id === 'GET /api/v1/cluster/odd')!.held).toBeUndefined()
   })
   it('what was not read is said, and the rest is there', async () => {

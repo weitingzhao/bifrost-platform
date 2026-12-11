@@ -88,7 +88,7 @@ const system: Serving['system'] = own => {
     // What the widgets of its own code ask, as their pages read them.
     // As the page counts them: with the widgets put in here and the numbers sources bring (sdk-audit m_01M9J4H5D3, 3).
     const asks = async () => { const changes = await own.changes.all(); return (await readScope(WIDE, get, Date.now(), undefined, standWith(changes), undefined, changes)).data.asked }
-    const s = widgetSystem(get, own.changes, { tries: own.tries, away: () => h.away(), ...(API ? { asks } : {}), ...(platform ? { calls: 'platform' as const } : {}), ...(API ? {} : { host: unplugged(HOST_OF) }) })
+    const s = widgetSystem(get, own.changes, { tries: own.tries, scored: own.scores, away: () => h.away(), ...(API ? { asks } : {}), ...(platform ? { calls: 'platform' as const } : {}), ...(API ? {} : { host: unplugged(HOST_OF) }) })
     late.numbers = s.numbers
     return { ...s, read: async (id: string) => (API ? scopeTextFromPlatform(`#brief?w=${encodeURIComponent(id)}`, get, []) : null) }
   }
