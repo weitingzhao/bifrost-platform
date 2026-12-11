@@ -308,9 +308,12 @@ export const WAYS: Readonly<Record<string, Way>> = {
     const n = (k: string) => sum(rows(g, 'guard_hints').filter(r => r.labels.hint === k), r => r.value)
     return [n('progress-reply-brief'), n('progress-reply-brief') + n('progress-reply-no-brief')]
   }),
-  // The scan's count against the register PROD serves, counted again.
-  'widget-inventory': share(['/api/v1/catalog/ui-blocks', readings('law_scan_ui_block_lacks')], 'widgets with every part', ([r, t]) =>
-    [count(r.blocks, (b: Body) => b.families?.includes('S') && (b.summary || b.kind === 'scene') && b.ask?.length && b.line), Number(rows(t, 'law_scan_ui_block_lacks')[0]!.labels.of)]),
+  // The daily scan's count against the register PROD serves, counted again; one that changed since the scan says nothing.
+  'widget-inventory': share(['/api/v1/catalog/ui-blocks', readings('law_scan_ui_block_lacks')], 'widgets with every part', ([r, t]) => {
+    const of = Number(rows(t, 'law_scan_ui_block_lacks')[0]!.labels.of)
+    if (r.blocks.length !== of) throw new Error('the register changed since the scan')
+    return [count(r.blocks, (b: Body) => b.families?.includes('S') && (b.summary || b.kind === 'scene') && b.ask?.length && b.line), of]
+  }),
   'audit-refused': way([WEEK],
     ['refused', first('refused'), ([w]) => total(w, 'guard_blocks') + total(w, 'wall_blocks')],
     ['by the hooks', /hooks (\d+)/, ([w]) => total(w, 'line_guard_blocks')]),
