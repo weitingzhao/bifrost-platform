@@ -94,7 +94,7 @@ describe('plan cards', () => {
     expect(c.state).toBe('watch')
     expect(c.owed).toEqual(['1 not among the open items read (I99)'])
     const rows = c.table!.rows
-    expect(rows.filter(r => r.group).map(r => r.group!.text)).toEqual(['Waits on someone · 1', 'Ready to pull · 1'])
+    expect(rows.filter(r => r.group).map(r => r.group!.text)).toEqual(['Waits on someone · 1', `${rows.find(r => r.id === 'backlog-I5')!.cells[1]!.text} · 1`])
     expect(rows.find(r => r.id === 'backlog-I9')!.cells[1]!.text).toMatch(/^waits on /)
     const none = linePlanBlock('5-approvals', { ok: true, data: ledger }, at)
     if (none.plan?.kind !== 'line') throw new Error('no line plan')

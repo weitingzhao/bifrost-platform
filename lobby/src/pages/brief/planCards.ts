@@ -822,9 +822,10 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const groups: BoardGroup[] = [
         { id: 'you', label: 'Waits on you', mark: 'you', rows: b.items.filter(i => i.blocked && i.red).map(i => rowOf(i, 'you')) },
         { id: 'waiting', label: 'Waits on someone', mark: 'waiting', rows: b.items.filter(i => i.blocked && !i.red).map(i => rowOf(i, 'waiting')) },
-        { id: 'ready', label: 'Ready to pull', mark: 'todo', rows: b.items.filter(i => !i.blocked).map(i => rowOf(i, 'todo')) },
+        // What waits on nobody, by the state the ledger gives it, in its words: none of them is named here (code-health facts).
+        ...[...new Set(b.items.filter(i => !i.blocked).map(i => i.state))].map((s): BoardGroup => ({ id: `free-${s}`, label: s, mark: 'todo', rows: b.items.filter(i => !i.blocked && i.state === s).map(i => rowOf(i, 'todo')) })),
       ]
-      const [you, waiting, ready] = groups.map(g => g.rows.length)
+      const [you, waiting] = groups.map(g => g.rows.length), ready = b.items.filter(i => !i.blocked).length
       return card('plan-backlog', {
         size: b.count ? 'hero' : 's', scope: 'whole line',
         main: { value: String(b.count), unit: 'in Backlog', tone: you ? 'you' : b.count ? 'todo' : 'done' },
@@ -976,6 +977,11 @@ export function boardRows(groups: BoardGroup[]): NonNullable<CardSummary['table'
 
 /** The groups' counts as one bar and its legend, in the state colours. */
 export function boardChart(groups: BoardGroup[]): Pick<CardSummary, 'chart' | 'legend' | 'keyFirst'> {
-  const parts: ChartPart[] = groups.map(g => ({ key: g.mark, label: g.label.split(':')[0]!, value: g.rows.length, title: `${g.label}: ${g.rows.length}` }))
+  // Groups of one mark are one part of the bar, their names together: the bar is by state colour.
+  const parts: ChartPart[] = []
+  for (const g of groups) {
+    const was = parts.find(p => p.key === g.mark), name = g.label.split(':')[0]!
+    if (was) { was.label = `${was.label}, ${name}`; was.value += g.rows.length; was.title = `${was.label}: ${was.value}` } else parts.push({ key: g.mark, label: name, value: g.rows.length, title: `${g.label}: ${g.rows.length}` })
+  }
   return parts.some(p => p.value) ? { chart: { kind: 'segments', parts: parts.filter(p => p.value) }, legend: parts, keyFirst: true } : { chart: null }
 }

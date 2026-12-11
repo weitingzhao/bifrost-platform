@@ -3,7 +3,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { COLOURS, type Theme, wrongWith } from 'bifrost-sdk'
 import { THEMES } from '../themes'
-import type { Look } from '../tokens'
+import { type Look, coloursOf } from '../tokens'
+import tron from '../tron.theme'
 
 /* A look's colours are bifrost-ui's, so the menu cannot judge them; they are judged here, as the page would have them. */
 
@@ -33,4 +34,15 @@ describe('the Console’s four looks', () => {
 })
 describe('every other theme', () => {
   it.each(THEMES.filter(t => !t.own).map(t => [t.name, t] as const))('%s can be read', (_, t) => { expect(wrongWith(t)).toEqual([]) })
+})
+
+// A theme says its colours as CSS custom properties, the tokens it defines (sdk-audit m_01M9KPTFYD, code-health colours).
+describe('a theme’s colours said as custom properties', () => {
+  it('are read as the roles they name, every one of them', () => {
+    expect(Object.keys(tron.colours).sort()).toEqual(Object.keys(THEMES.find(t => t.own)!.colours).sort())
+    expect(tron.colours.ground).toMatch(/^#[0-9a-f]{6}$/)
+  })
+  it('say which role is not said, and which name is none', () => {
+    expect(() => coloursOf('--ground: #000;\n--glow: #fff;')).toThrow(/--panel not said.*--glow is no role/)
+  })
 })
