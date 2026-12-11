@@ -3,6 +3,7 @@ package placement
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -183,30 +184,96 @@ type Placer struct {
 // finds it close enough; false when this platform reads no node metrics. Node ""
 // with a reason: nothing fits or nothing could be read.
 func (pl Placer) Place(ctx context.Context, task TaskProfile, current string) (BuildPlacement, bool) {
-	if pl.Metrics == nil {
+	nodes, why, ok := pl.read(ctx, task)
+	if !ok {
 		return BuildPlacement{}, false
+	}
+	p := BuildPlacement{Why: why}
+	if why == "" {
+		p = chooseFrom(task, nodes, current)
+		if p.Node == "" {
+			p = chooseFrom(task, withoutPinned(nodes), current)
+		}
+	}
+	p.Why = shortWhy(p.Why)
+	return p, true
+}
+
+// Fit is every host that can take the task now, sorted, for work the scheduler
+// then spreads among them (2026-12-10: nine parts of one unit, all sent to the one
+// node Place named, ran 05 out of memory). It judges as Place does; false when this
+// platform reads no node metrics, no hosts with a reason when nothing fits or
+// nothing could be read.
+func (pl Placer) Fit(ctx context.Context, task TaskProfile) (hosts []string, why string, placed bool) {
+	nodes, why, ok := pl.read(ctx, task)
+	if !ok {
+		return nil, "", false
+	}
+	if why == "" {
+		hosts, why = fitHosts(task, nodes)
+		if len(hosts) == 0 {
+			hosts, why = fitHosts(task, withoutPinned(nodes))
+		}
+	}
+	return hosts, shortWhy(why), true
+}
+
+// read is the candidates; why says what could not be read. False when this
+// platform reads no node metrics.
+func (pl Placer) read(ctx context.Context, task TaskProfile) (nodes []NodeProfile, why string, ok bool) {
+	if pl.Metrics == nil {
+		return nil, "", false
 	}
 	ctx, cancel := context.WithTimeout(kubemetrics.WithSite(ctx, "delivery.build-placement"), placeTimeout)
 	defer cancel()
-	var p BuildPlacement
-	if nodes, err := pl.nodeProfiles(ctx, task); err != nil {
-		p.Why = "not placed: " + err.Error()
-	} else {
-		p = chooseFrom(task, nodes, current)
-		if p.Node == "" {
-			// The pinned runs' share only orders the nodes. With no room left for
-			// it anywhere, choose as if it were not held: the scheduler would also
-			// consider nodes past their limits.
-			for i := range nodes {
-				nodes[i].PinnedCPU = 0
+	nodes, err := pl.nodeProfiles(ctx, task)
+	if err != nil {
+		return nil, "not placed: " + err.Error(), true
+	}
+	return nodes, "", true
+}
+
+// withoutPinned is the nodes with nothing held for the runs already pinned: their
+// share only orders the nodes. With no room left for it anywhere, choose as if it
+// were not held: the scheduler would also consider nodes past their limits.
+func withoutPinned(nodes []NodeProfile) []NodeProfile {
+	out := slices.Clone(nodes)
+	for i := range out {
+		out[i].PinnedCPU = 0
+	}
+	return out
+}
+
+func shortWhy(why string) string {
+	if len(why) > placementWhyLimit {
+		return why[:placementWhyLimit]
+	}
+	return why
+}
+
+// fitHosts is the hosts that can take the task: for spread work those off the slow
+// disk, and only with none of them the ones chooseNode would rank.
+func fitHosts(task TaskProfile, nodes []NodeProfile) ([]string, string) {
+	var hosts []string
+	if task.Spread {
+		for _, n := range nodes {
+			if n.Problem == "" && nodeFull(task, n) == "" && diskTier(n.Metrics.WriteLatencySeconds) < 2 {
+				hosts = append(hosts, n.Host)
 			}
-			p = chooseFrom(task, nodes, current)
 		}
 	}
-	if len(p.Why) > placementWhyLimit {
-		p.Why = p.Why[:placementWhyLimit]
+	fit, passed := rankNodes(task, nodes)
+	if len(hosts) == 0 {
+		for _, n := range fit {
+			hosts = append(hosts, n.Host)
+		}
 	}
-	return p, true
+	sort.Strings(hosts)
+	first := "no node fits"
+	if len(hosts) > 0 {
+		first = "fits " + strings.Join(hosts, ", ")
+	}
+	return hosts, strings.Join(append([]string{first}, passed...), "; ")
 }
 
 func chooseFrom(task TaskProfile, nodes []NodeProfile, current string) BuildPlacement {
@@ -262,8 +329,28 @@ func nodeFull(task TaskProfile, n NodeProfile) string {
 // took ubt-k3s-07 from 6.8 to 14.8 ms, and two nodes in one tier would otherwise
 // fall to name order, the slow disk first), and says why of the first and of each node passed over.
 func chooseNode(task TaskProfile, nodes []NodeProfile) BuildPlacement {
-	var fit []NodeProfile
-	var passed []string
+	fit, passed := rankNodes(task, nodes)
+	var p BuildPlacement
+	var why []string
+	for i, n := range fit {
+		line := fmt.Sprintf("%s disk tier %d (%.1f ms write)", n.Host, diskTier(n.Metrics.WriteLatencySeconds), n.Metrics.WriteLatencySeconds*1000)
+		if i == 0 {
+			p.Node = n.Host
+		} else {
+			line = "then " + line
+		}
+		why = append(why, line)
+	}
+	if p.Node == "" {
+		why = append(why, "no node fits")
+	}
+	p.Why = strings.Join(append(why, passed...), "; ")
+	return p
+}
+
+// rankNodes is the nodes that can take the task, in chooseNode's order, and why
+// each of the others cannot.
+func rankNodes(task TaskProfile, nodes []NodeProfile) (fit []NodeProfile, passed []string) {
 	for _, n := range nodes {
 		problem := n.Problem
 		if problem == "" && task.DiskHeavy && diskTier(n.Metrics.WriteLatencySeconds) > task.MaxDiskTier {
@@ -288,22 +375,7 @@ func chooseNode(task TaskProfile, nodes []NodeProfile) BuildPlacement {
 		}
 		return fit[i].Host < fit[j].Host
 	})
-	var p BuildPlacement
-	var why []string
-	for i, n := range fit {
-		line := fmt.Sprintf("%s disk tier %d (%.1f ms write)", n.Host, diskTier(n.Metrics.WriteLatencySeconds), n.Metrics.WriteLatencySeconds*1000)
-		if i == 0 {
-			p.Node = n.Host
-		} else {
-			line = "then " + line
-		}
-		why = append(why, line)
-	}
-	if p.Node == "" {
-		why = append(why, "no node fits")
-	}
-	p.Why = strings.Join(append(why, passed...), "; ")
-	return p
+	return fit, passed
 }
 
 // spreadNode keeps many runs from piling onto the fastest disk (2026-11-18: with

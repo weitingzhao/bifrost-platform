@@ -362,3 +362,55 @@ func TestRunsAlreadyPinnedToANodeTakeItsRoom(t *testing.T) {
 		t.Fatalf("every node held: %+v", p)
 	}
 }
+
+// 2026-12-10 19:23 CT: nine parts of one unit went to the one node Place named and
+// ran its memory out while two nodes stood idle (6-compute/I72). Positive control:
+// with diskTier left out of fitHosts, "slow" is answered beside the others.
+func TestFitNamesEveryNodeThatCanTakeTheWork(t *testing.T) {
+	objects := []runtime.Object{
+		placementNode("b", true, false, "16"), placementNode("a", true, false, "16"),
+		placementNode("slow", true, false, "16"), placementNode("full", true, false, "16"),
+		placementNode("cordoned", true, true, "16"),
+	}
+	reading := func(latency, cpu float64) NodeMetrics {
+		return NodeMetrics{WriteLatencySeconds: latency, CPUBusy: cpu, DiskBusy: 0.1, MemoryAvailable: 0.6}
+	}
+	readings := map[string]NodeMetrics{"ip-a": reading(0.004, 0.6), "ip-b": reading(0.010, 0.1),
+		"ip-slow": reading(0.09, 0.1), "ip-full": reading(0.004, 0.95), "ip-cordoned": reading(0.004, 0.1)}
+	metrics := func(context.Context) (map[string]NodeMetrics, error) { return readings, nil }
+
+	hosts, why, placed := fakePlacer(objects, metrics).Fit(context.Background(), ciTask)
+	if !placed || strings.Join(hosts, ",") != "a,b" || !strings.Contains(why, "full full: CPU 95% busy") {
+		t.Errorf("Fit = %v %q %v, want a and b, and why full is not", hosts, why, placed)
+	}
+	// None off the slow disk: the slow one, as Place answers.
+	readings["ip-a"], readings["ip-b"] = reading(0.004, 0.95), reading(0.010, 0.95)
+	if hosts, _, _ := fakePlacer(objects, metrics).Fit(context.Background(), ciTask); strings.Join(hosts, ",") != "slow" {
+		t.Errorf("Fit with the fast nodes full = %v, want slow", hosts)
+	}
+	if hosts, why, placed := fakePlacer(objects, metrics).Fit(context.Background(), unitTask); !placed || len(hosts) != 0 || !strings.HasPrefix(why, "no node fits") {
+		t.Errorf("Fit for work that refuses the slow disk = %v %q %v, want none with a reason", hosts, why, placed)
+	}
+	if _, _, placed := fakePlacer(objects, nil).Fit(context.Background(), ciTask); placed {
+		t.Error("Fit without node readings says it placed the work")
+	}
+}
+
+// Runs pinned to a node but not yet requesting hold its room only while another
+// node has some, as in Place (6-compute/I72).
+func TestFitLetsGoOfThePinnedShareWhenNothingElseFits(t *testing.T) {
+	pinned := placementPod("run", "", "0", corev1.PodPending)
+	pinned.Spec.NodeSelector = map[string]string{HostIDLabel: "a"}
+	pinned.Labels = map[string]string{pipelineRunLabel: "run"}
+	metrics := func(context.Context) (map[string]NodeMetrics, error) {
+		m := NodeMetrics{WriteLatencySeconds: 0.004, CPUBusy: 0.1, DiskBusy: 0.1, MemoryAvailable: 0.6}
+		return map[string]NodeMetrics{"ip-a": m, "ip-b": m}, nil
+	}
+	a, b := placementNode("a", true, false, "6"), placementNode("b", true, false, "6")
+	if hosts, _, _ := fakePlacer([]runtime.Object{a, b, pinned}, metrics).Fit(context.Background(), ciTask); strings.Join(hosts, ",") != "b" {
+		t.Errorf("Fit = %v, want only b", hosts)
+	}
+	if hosts, _, _ := fakePlacer([]runtime.Object{a, pinned}, metrics).Fit(context.Background(), ciTask); strings.Join(hosts, ",") != "a" {
+		t.Errorf("Fit with one node = %v, want a", hosts)
+	}
+}
