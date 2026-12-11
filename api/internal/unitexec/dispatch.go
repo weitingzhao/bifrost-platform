@@ -29,6 +29,7 @@ const (
 	purposeCIUnit  = "ci-unit"
 	sourceRoot     = "/unit/src"
 	defaultTimeout = "30m0s"
+	nodeUnitMemory = "2Gi"
 )
 
 // Job is one TaskRun to create.
@@ -174,6 +175,13 @@ func TaskRunFor(j Job) (map[string]any, error) {
 			selector[k] = v
 		}
 		spec["podTemplate"] = map[string]any{"nodeSelector": selector}
+	}
+	// The packages a Node unit installs are in memory (task-unit-run.yaml, src): it
+	// takes 1.7 to 1.9 GiB where the template asks for 1, and nine on one node were
+	// past its memory (2026-12-10, one evicted). The template's other figures stay.
+	if strings.Contains(image, "/node:") {
+		spec["stepSpecs"] = []any{map[string]any{"name": "run", "computeResources": map[string]any{
+			"requests": map[string]any{"cpu": "1", "memory": nodeUnitMemory}, "limits": map[string]any{"memory": "4Gi"}}}}
 	}
 	return map[string]any{
 		"apiVersion": "tekton.dev/v1",

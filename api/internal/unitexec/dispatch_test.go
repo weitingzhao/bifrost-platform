@@ -52,6 +52,20 @@ func TestRunNamesOfPlansSharingAPrefixDiffer(t *testing.T) {
 	}
 }
 
+// 2026-12-10: nine Node units on one node took more memory than they asked for and one was evicted.
+func TestANodeUnitAsksForTheMemoryItTakes(t *testing.T) {
+	job := testJob()
+	job.Task.Inputs["image"] = "docker.io/library/node:20-slim@sha256:" + strings.Repeat("2c", 32)
+	obj, err := TaskRunFor(job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(obj["spec"].(map[string]any)["stepSpecs"])
+	if want := `[{"computeResources":{"limits":{"memory":"4Gi"},"requests":{"cpu":"1","memory":"2Gi"}},"name":"run"}]`; string(raw) != want {
+		t.Errorf("stepSpecs %s, want %s", raw, want)
+	}
+}
+
 // What is dispatched is what Receive reads back: the run names its plan, its
 // unit and its whole key, and passes only what the platform identity may.
 func TestTaskRunForIsWhatReceiveReads(t *testing.T) {
@@ -98,6 +112,10 @@ func TestTaskRunForIsWhatReceiveReads(t *testing.T) {
 	}
 	if spec["taskRef"].(map[string]any)["name"] != "bifrost-unit-run-db" || len(spec["taskRef"].(map[string]any)) != 1 {
 		t.Errorf("taskRef %v", spec["taskRef"])
+	}
+
+	if _, has := spec["stepSpecs"]; has {
+		t.Error("a Go unit asks for more than its template")
 	}
 
 	// Round trip: give the object the cluster's own fields of a finished run.
