@@ -23,7 +23,7 @@ version: 1
 # which and why.
 pins:
   bifrost-ui: {commit: ff8b8a464b4f4953d9924a0dfceef016d2847ad1, advance: stg}
-  bifrost-trade-infra: {commit: 976ad353244b3dd3cefcf44f2f00673eefb563a5, advance: manual}
+  bifrost-trade-infra: {commit: c2eaade829e1ccace3ac57d4898ccd9465e5fe6f, advance: manual}
 
 modules:
   - name: api

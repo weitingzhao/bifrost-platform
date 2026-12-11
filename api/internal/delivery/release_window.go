@@ -37,6 +37,7 @@ var windowPipelines = map[string]windowPipeline{
 	"bifrost-deliver-prod":           {setOf("bifrost-trade-core", "bifrost-trade-api", "bifrost-trade-worker", "bifrost-trade-frontend", "bifrost-trade-infra"), false},
 	"bifrost-deliver-platform":       {setOf("bifrost-platform", "bifrost-ui"), false},
 	"bifrost-deliver-platform-prod":  {setOf("bifrost-platform", "bifrost-ui"), false},
+	"bifrost-build-lobby":            {setOf("bifrost-platform", "bifrost-ui"), false},
 }
 
 // Revisions that must be a full git SHA (TD-95, TD-122).
