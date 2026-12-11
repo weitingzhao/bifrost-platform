@@ -2,6 +2,7 @@ import { ownTime } from '../../api/readAges'
 import { askedIn } from './asked'
 import { bookOf } from './askedBook'
 import { awaySaid, backSaid, type Change, everyView, HOST, standsSaid, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
+import { UI_BLOCKS } from './blockRegistry'
 import { addressOfRead } from './engineReads'
 import type { Read } from './briefCells'
 import { briefCards } from './briefCards'
@@ -57,11 +58,13 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
   const { all, data, at } = await readScope(scope, get, now, dataOf(checks), forms, () => standWith(changes), changes)
   if (scope.plugs) return pluginsText(all, data, changes, scope)
   const act = (scope.only ?? []).flatMap(id => { const tools = PLUG_BY_ID.get(id)?.tools; return tools?.length ? [`To act on it: ${tools.join(', ')}.`] : [] })
+  // What a widget leaves out of itself is on its block's own table (a first reader, sdk-audit 12-11, did not find it).
+  const tables = scope.only?.length === 1 ? blocksOf(scope.only[0]!).filter(b => UI_BLOCKS.some(x => x.id === b)) : []
   const gone = dataOf(away) ?? []
   // One widget: what it is made of, as it was asked just now.
   // How it is counted and its goal, as its back says them (sdk-audit m_01M9J4H5D3, A).
   const one = scope.only?.length === 1 ? PLUG_BY_ID.get(scope.only[0]!) : undefined, made = one ? standsSaid(one, data) : null, back = one ? backSaid(one, data).join('\n') : ''
-  return [...(gone.length ? [awaySaid(gone)] : []), scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now), ...(back ? [back] : []), ...(made ? [`Made of:\n${made}`] : []), ...act].join('\n\n')
+  return [...(gone.length ? [awaySaid(gone)] : []), scopeText(all, scope, scope.every ? everyView(all, scope.dom, data, scope.only) : pageOf(all, scope, data), at, now), ...(back ? [back] : []), ...(made ? [`Made of:\n${made}`] : []), ...(tables.length ? [`All its rows: get_brief b=${tables.join(',')}.`] : []), ...act].join('\n\n')
 }
 
 /** A page's widgets, read from the platform by its paths; at: when the oldest of its answers is of. checks: the hourly
