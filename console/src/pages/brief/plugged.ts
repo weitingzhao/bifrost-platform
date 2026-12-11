@@ -79,6 +79,8 @@ export const HOST_OF: Host = {
   domains: DOMAINS.map(d => ({ id: d.id, name: d.name, page: pageOf(d.preset), about: onMap(d.id), boards: boardsOf(d.id), ...(d.heard ? { heard: d.heard } : {}) })),
   plugs: [...WIDGET_BLOCKS.map(b => plugOf(b)), ...SPARE_BLOCKS.map(spareOf)],
   heard: Object.fromEntries(BLOCK_CLASSES.map(c => [c.id, c.heard])),
+  // Another application is connected at a host of Bifrost's alone.
+  connects: ['*.bifrost.lan'],
   opens, goesBad: CHECKS.can_go_bad, aside: { build: buildAside, history: historyAside },
 }
 start(HOST_OF)
