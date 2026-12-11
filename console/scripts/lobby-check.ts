@@ -7,8 +7,8 @@ import { checkSources } from '../src/pages/brief/check/sourceCheck'
 /*
  * The hourly check as a program (lobby-check.mjs beside the Lobby's page, built by vite.check.config.ts; the CronJob
  * lobby-check runs the one of the Lobby it checks): reads a widget through the UI engine as the page does, and its
- * source from the platform, with a reporter's token; posts each widget's answer, prints what is wrong or could not be
- * told. PLATFORM_API, UI_ENGINE, PLATFORM_TOKEN, BIFROST_SESSION; DRY=1 posts nothing.
+ * source from the platform, with a reporter's token; posts each widget's answer to the Lobby, prints what is wrong or could not be
+ * told. PLATFORM_API, UI_ENGINE, LOBBY, PLATFORM_TOKEN, BIFROST_SESSION; DRY=1 posts nothing.
  */
 
 plugIn(Object.values(import.meta.glob<{ default: WidgetModule }>('../src/pages/brief/widgets/*.widget.ts', { eager: true })).map(m => m.default))
@@ -17,13 +17,14 @@ const env = (globalThis as unknown as { process: { env: Record<string, string | 
 const say = (line: string) => env.stdout.write(`${line}\n`)
 const API = env.env.PLATFORM_API ?? 'http://platform-api:8780'
 const ENGINE = env.env.UI_ENGINE ?? 'http://ui-engine:8796'
+const LOBBY = env.env.LOBBY ?? 'http://lobby/lobby'
 const headers = { Authorization: `Bearer ${env.env.PLATFORM_TOKEN ?? ''}`, 'Content-Type': 'application/json', 'X-Bifrost-Session': env.env.BIFROST_SESSION ?? 'cronjob:lobby-check' }
 const askEngine = async (path: string, more: Record<string, string> = {}) => {
   const r = await fetch(ENGINE + path, { headers: { ...headers, ...more }, signal: AbortSignal.timeout(60_000) })
   try { return await r.json() as unknown } catch { throw new Error(`engine: HTTP ${r.status}`) }
 }
-const ask = async (path: string, init: RequestInit = {}) => {
-  const r = await fetch(API + path, { ...init, headers, signal: AbortSignal.timeout(60_000) })
+const ask = async (path: string, init: RequestInit = {}, at = API) => {
+  const r = await fetch(at + path, { ...init, headers, signal: AbortSignal.timeout(60_000) })
   if (!r.ok) throw new Error(`${path.split('?')[0]} HTTP ${r.status}`)
   return r.json() as Promise<unknown>
 }
@@ -43,5 +44,5 @@ say(`${rows.length} widgets: ${n(true)} agree, ${n(false)} wrong, ${n(null)} not
 // Nothing read at all is the platform's fault, not the widgets': the answers kept stand until they are too old.
 if (n(true) === 0) { say('no widget could be checked; nothing posted'); env.exit(1) }
 const report: CheckReport = { checked_at: new Date().toISOString(), widgets: rows }
-if (!env.env.DRY) say(JSON.stringify(await ask(CHECKS_PATH, { method: 'PUT', body: JSON.stringify(report) })))
+if (!env.env.DRY) say(JSON.stringify(await ask(CHECKS_PATH, { method: 'PUT', body: JSON.stringify(report) }, LOBBY)))
 env.stdout.write('', () => env.exit(0))

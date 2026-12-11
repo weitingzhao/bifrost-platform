@@ -1,13 +1,9 @@
 import { authedFetch } from '@/api/client'
-import { engineUnreachableText, readEngine } from '@/api/engine'
-import { notServedText } from '@/api/engineGroupRead'
-import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /*
- * Each user's own summaries (BRIEF-SPEC 5f; platform briefpages): which widgets a summary shows, in order, kept on the
- * platform so another device signed in as the same user shows the same. A page is a preset id (the user's list for that
- * summary; the registry's list is its default) or my-<name> (a summary the user made). Read through the engine
- * (agents?read=brief-pages, the viewer's own sign-in passed on); written to the platform.
+ * Each user's own summaries (BRIEF-SPEC 5f): which widgets a summary shows, in order, kept by the Lobby itself
+ * (bifrost-sdk/serve) so another device signed in as the same user shows the same. A page is a preset id (the user's list for that
+ * summary; the registry's list is its default) or my-<name> (a summary the user made).
  */
 
 import { type BriefGroup, type BriefPageDef, isGroupKey } from 'bifrost-sdk/agents'
@@ -15,11 +11,8 @@ export { type BriefGroup, type BriefPageDef, isGroupKey }
 export type PageMap = Record<string, BriefPageDef>
 export type BriefPages = { pages: PageMap; version: number }
 
-export const PAGES_PATH = '/api/v1/agentrt/brief/pages'
-export const ENGINE_PAGES_PATH = '/engine/v1/agents'
-export const ENGINE_PAGES_READ = 'brief-pages'
+export const PAGES_PATH = '/own/pages'
 export const OWN_PREFIX = 'my-'
-export const pagesOnEngine = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_PAGES_PATH, ENGINE_PAGES_READ)
 
 const KEY = /^[a-z0-9][a-z0-9-]{0,63}$/
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && KEY.test(x)) : [])
@@ -42,13 +35,9 @@ export function pagesOf(body: unknown): BriefPages {
   return { pages, version: typeof b.version === 'number' ? b.version : 0 }
 }
 
-/** The viewer's pages through the engine; `viaEngine` false fails as not served (never a quiet read of the platform). */
-export async function fetchBriefPages(viaEngine: boolean, signal?: AbortSignal): Promise<BriefPages> {
-  if (!viaEngine) throw new Error(notServedText(ENGINE_PAGES_READ))
-  const a = await readEngine<unknown>(ENGINE_PAGES_PATH, { query: { read: ENGINE_PAGES_READ }, ...(signal ? { signal } : {}) })
-  if (!a.reached) throw new Error(engineUnreachableText(a))
-  if (a.data == null) throw new Error('brief pages (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
-  return pagesOf(a.data)
+/** The viewer's pages. */
+export async function fetchBriefPages(signal?: AbortSignal): Promise<BriefPages> {
+  return pagesOf(await (await authedFetch('Summary', PAGES_PATH, signal ? { signal } : {})).json())
 }
 
 /** Keep one page's whole list (title for a page of the user's own); reset takes the page back. Answers the map after it. */

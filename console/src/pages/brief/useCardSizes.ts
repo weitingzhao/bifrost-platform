@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ENGINE_SIZES_PATH, ENGINE_SIZES_READ, type BriefSizes, fetchBriefSizes, putBriefSize, sizesOnEngine } from '@/api/briefSizes'
-import { engineQueryKey } from '@/api/engine'
-import { useEngineLive } from '@/api/engineLive'
+import { type BriefSizes, fetchBriefSizes, putBriefSize } from '@/api/briefSizes'
 import type { CardSizes } from 'bifrost-sdk'
 import type { Family } from './cards/cardTypes'
 
@@ -16,18 +14,14 @@ const loadHere = (): HereSizes => { try { return JSON.parse(sessionStorage.getIt
 const keepHere = (m: HereSizes) => { try { sessionStorage.setItem(HERE, JSON.stringify(m)) } catch { /* a full or closed storage keeps nothing */ } }
 
 /**
- * The user's sizes for one page: read through the engine, changed on the platform. A change draws at once (kept in this
- * page while the write goes); a failed write still draws in this page and the note says it was not kept. Where the engine does not serve the read yet, a change
- * still goes to the platform and draws in this page, and the note says the kept sizes are not read back.
+ * The user's sizes for one page, kept by the Lobby. A change draws at once (kept in this page while the write goes); a
+ * failed write still draws in this page and the note says it was not kept.
  */
 export function useCardSizes(page: string): CardSizes {
-  const live = useEngineLive()
-  const viaEngine = sizesOnEngine(live.data)
-  const key = engineQueryKey(ENGINE_SIZES_PATH, { read: ENGINE_SIZES_READ })
+  const key = ['own', 'sizes']
   const client = useQueryClient()
   const q = useQuery({
-    queryKey: key, queryFn: ({ signal }) => fetchBriefSizes(viaEngine, signal),
-    enabled: !live.isLoading && viaEngine, retry: false, staleTime: 60_000,
+    queryKey: key, queryFn: ({ signal }) => fetchBriefSizes(signal), retry: false, staleTime: 60_000,
   })
   const [all, setAll] = useState<HereSizes>(loadHere)
   const here = all[page] ?? {}
@@ -37,7 +31,7 @@ export function useCardSizes(page: string): CardSizes {
     mutationFn: ({ block, size }: { block: string; size: Family | 'default' }) => putBriefSize(page, block, size),
     onSuccess: (saved: BriefSizes, { block }) => {
       client.setQueryData(key, saved)
-      if (viaEngine) setHere(h => { const { [block]: _, ...rest } = h; return rest })
+      setHere(h => { const { [block]: _, ...rest } = h; return rest })
       setFailed(null)
     },
     // A failed write keeps the drawing in this page and says it was not kept (a page snapping back hides what was
@@ -52,7 +46,6 @@ export function useCardSizes(page: string): CardSizes {
       return h ?? kept[block]
     },
     choose: (block, size) => { setHere(h => ({ ...h, [block]: size })); put.mutate({ block, size }) },
-    note: failed ?? (live.isLoading ? null : !viaEngine ? 'sizes are kept, but this engine does not read them back yet: they hold in this page only'
-      : q.isError ? `sizes not read: ${(q.error as Error).message}` : null),
+    note: failed ?? (q.isError ? `sizes not read: ${(q.error as Error).message}` : null),
   }
 }

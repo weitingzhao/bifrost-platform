@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ENGINE_PAGES_PATH, ENGINE_PAGES_READ, OWN_PREFIX, type BriefPages, type PageMap, fetchBriefPages, ownKey, pagesOnEngine, putBriefPage } from '@/api/briefPages'
-import { engineQueryKey } from '@/api/engine'
-import { useEngineLive } from '@/api/engineLive'
+import { OWN_PREFIX, type BriefPages, type PageMap, fetchBriefPages, ownKey, putBriefPage } from '@/api/briefPages'
 import type { UserPages } from 'bifrost-sdk'
 
 export type { UserPages }
@@ -13,15 +11,12 @@ const HERE = 'brief-pages-here'
 const loadHere = (): PageMap => { try { return JSON.parse(sessionStorage.getItem(HERE) ?? '{}') as PageMap } catch { return {} } }
 const keepHere = (m: PageMap) => { try { sessionStorage.setItem(HERE, JSON.stringify(m)) } catch { /* a full or closed storage keeps nothing */ } }
 
-/** The user's pages: read through the engine, changed on the platform; a change draws at once. */
+/** The user's pages, kept by the Lobby; a change draws at once. */
 export function useBriefPages(): UserPages {
-  const live = useEngineLive()
-  const viaEngine = pagesOnEngine(live.data)
-  const key = engineQueryKey(ENGINE_PAGES_PATH, { read: ENGINE_PAGES_READ })
+  const key = ['own', 'pages']
   const client = useQueryClient()
   const q = useQuery({
-    queryKey: key, queryFn: ({ signal }) => fetchBriefPages(viaEngine, signal),
-    enabled: !live.isLoading && viaEngine, retry: false, staleTime: 60_000,
+    queryKey: key, queryFn: ({ signal }) => fetchBriefPages(signal), retry: false, staleTime: 60_000,
   })
   const [here, setHere] = useState<PageMap>(loadHere)
   const [failed, setFailed] = useState<string | null>(null)
@@ -36,7 +31,7 @@ export function useBriefPages(): UserPages {
     mutationFn: ({ page, change }: { page: string; change: Parameters<UserPages['save']>[1] }) => putBriefPage(page, change),
     onSuccess: (saved: BriefPages, { page }) => {
       client.setQueryData(key, saved)
-      if (viaEngine) setHere(h => { const { [page]: _, ...rest } = h; keepHere(rest); return rest })
+      setHere(h => { const { [page]: _, ...rest } = h; keepHere(rest); return rest })
       setFailed(null)
     },
     onError: (e: Error) => setFailed(`kept in this tab only: ${e.message}`),
@@ -54,7 +49,6 @@ export function useBriefPages(): UserPages {
     pages, save,
     own: Object.entries(pages).filter(([k]) => k.startsWith(OWN_PREFIX)).map(([key, p]) => ({ key, title: p.title || key })),
     create: title => { const k = ownKey(title, Object.keys(pages)); save(k, { title, blocks: [] }); return k },
-    note: failed ?? (live.isLoading || (!viaEngine && !Object.keys(here).length) ? null : !viaEngine ? 'summaries are kept, but this engine does not read them back yet: they hold in this tab only'
-      : q.isError ? `summaries not read: ${(q.error as Error).message}` : null),
+    note: failed ?? (q.isError ? `summaries not read: ${(q.error as Error).message}` : null),
   }
 }

@@ -339,7 +339,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 - 自己的 Summary 用 `#brief?own=my-<名字>` 打开，和大厅的页是同一个外框（12-10 起）：新建时是空的，找到一块就放上来，可以拖动、拿掉；「Delete this summary」把它删掉。
 - 大厅的每一页和自己的页，顶栏都有 Find、Edit：Edit 里拖动、拿掉、分组、恢复默认；Find 按名字搜全部登记过的 widget，点一下加进来；第一排的「New summary」新建一个自己的。预设页（`#brief?preset=`）只读（12-10 起），排法用登记的那份。
 - 看板类的 widget（plan-*）要读某一条线的计划，只在地址里带了 line= 的页面上才列出来。
-- 存储：平台 briefpages，按用户存，`GET/PUT /api/v1/agentrt/brief/pages`；读的时候走引擎（agents?read=brief-pages）。写不进去时（例如本机只读），改动只留在当前标签页，面板上写明这一点。
+- 存储：大厅自己存，按用户存，`GET/PUT /lobby/own/pages`（尺寸是 `/lobby/own/sizes`）。写不进去时（例如本机只读），改动只留在当前标签页，面板上写明这一点。
 - 只改页面上画什么：每块 widget 读什么数照旧，Agent 读到的文字版跟着当前这页的名单走。
 - 换大小（5d）只要点一下：卡角 S、M、L、XL 四个按钮并排，再点一下当前亮着的那个就回到默认。
 

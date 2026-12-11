@@ -249,10 +249,11 @@
   {
    "name": "connect_widgets",
    "level": "read",
-   "method": "GET",
-   "route": "/api/v1/agentrt/brief/widgets",
+   "method": null,
+   "route": null,
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
   },
   {
    "name": "cordon_node",
@@ -313,10 +314,11 @@
   {
    "name": "find_widgets",
    "level": "read",
-   "method": "GET",
-   "route": "/api/v1/agentrt/brief/widgets",
+   "method": null,
+   "route": null,
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
   },
   {
    "name": "get_agent_bridge",
@@ -930,10 +932,11 @@
   {
    "name": "make_widget_change",
    "level": "routine",
-   "method": "POST",
-   "route": "/api/v1/agentrt/brief/widgets",
+   "method": null,
+   "route": null,
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
   },
   {
    "name": "mark_regression_fixed",
@@ -1043,10 +1046,11 @@
   {
    "name": "read_reading",
    "level": "read",
-   "method": "GET",
-   "route": "/api/v1/readings/evaluation",
+   "method": null,
+   "route": null,
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
   },
   {
    "name": "record_owner_issues",
@@ -1260,10 +1264,11 @@
   {
    "name": "try_widget_change",
    "level": "read",
-   "method": "GET",
-   "route": "/api/v1/agentrt/brief/widgets",
+   "method": null,
+   "route": null,
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
   },
   {
    "name": "uncordon_node",
@@ -1276,10 +1281,11 @@
   {
    "name": "undo_widget_change",
    "level": "routine",
-   "method": "POST",
-   "route": "/api/v1/agentrt/brief/widgets",
+   "method": null,
+   "route": null,
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "no_route": "the Lobby answers it at its own address (/lobby/mcp)"
   },
   {
    "name": "verify_mission_snapshot",
@@ -1385,10 +1391,16 @@
   "unjudged": {
    "noun_route": [
     "check_repository",
+    "connect_widgets",
+    "find_widgets",
     "get_brief",
+    "make_widget_change",
     "platform_mcp_health",
+    "read_reading",
     "request_repository",
-    "save_engine_reads"
+    "save_engine_reads",
+    "try_widget_change",
+    "undo_widget_change"
    ]
   },
   "outside": [

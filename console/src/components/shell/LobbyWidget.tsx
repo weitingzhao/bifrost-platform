@@ -1,6 +1,6 @@
 import { createElement, useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { readThroughEngine } from '@/api/engineGroupRead'
+import { useIsFetching, useQuery } from '@tanstack/react-query'
+import { authedFetch } from '@/api/client'
 import { LOBBY, lobbyShows } from '@/lib/lobby'
 
 /*
@@ -19,7 +19,14 @@ const loaded = () => (script ??= new Promise<boolean>(resolve => {
 }))
 
 export function LobbyWidget({ of }: { of: string }) {
-  const kept = useQuery({ queryKey: ['lobby', 'connections'], queryFn: ({ signal }) => readThroughEngine<unknown>('agents', 'brief-widgets', {}, signal), staleTime: 60_000, refetchInterval: 60_000, retry: false })
+  // After the page's own reads: it stands on that page, and takes none of its turns.
+  const busy = useIsFetching({ predicate: q => q.queryKey[0] !== 'lobby' }) > 0, [turn, setTurn] = useState(false)
+  useEffect(() => {
+    if (busy || turn) return
+    const t = setTimeout(() => setTurn(true), 50)
+    return () => clearTimeout(t)
+  }, [busy, turn])
+  const kept = useQuery({ enabled: turn, queryKey: ['lobby', 'connections'], queryFn: async ({ signal }) => (await authedFetch('Lobby', `${LOBBY}own/changes`, { signal })).json() as Promise<unknown>, staleTime: 60_000, refetchInterval: 60_000, retry: false })
   const on = lobbyShows(kept.data, of), [came, setCame] = useState<boolean | null>(null)
   useEffect(() => {
     if (!on) return

@@ -17,7 +17,7 @@ const FORM = { id: 'guard-blocks-week', name: 'Writes the guard refused', class:
 const rig = () => {
   const changes: Change[] = []
   const get = async (path: string) => { if (path === CHANGES_PATH) return { changes: structuredClone(changes) }; if (path.startsWith('/api/v1/readings/evaluation')) return structuredClone(READOUT); throw new Error('HTTP 503') }
-  return { changes, get, system: widgetSystem(get, async (_path, body) => { changes.push({ at: '2026-12-10T20:00:00Z', by: 'thread:x', ...(body as Omit<Change, 'at' | 'by'>) }) }) }
+  return { changes, get, system: widgetSystem(get, { all: async () => structuredClone(changes), add: async c => { changes.push(c) } }, { calls: 'platform' }) }
 }
 beforeAll(() => { standWith([]) })
 
@@ -27,7 +27,7 @@ describe('a widget put on this Console by a call', () => {
     expect(await brief()).toBe('No widget is called guard-blocks-week.')
     const passed = await system.try!({ change: 'put in', widget: FORM }), id = /make_widget_change try=(t\w+)/.exec(passed)?.[1]
     expect(passed).toMatch(/^Passed/)
-    expect(await system.do!({ try: id!, words: 'as asked', by: '' })).toMatch(/^Change 1 is made: .*get_brief w=guard-blocks-week/)
+    expect(await system.do!({ try: id!, words: 'as asked', by: 'thread:x' })).toMatch(/^Change 1 is made: .*get_brief w=guard-blocks-week/)
     expect(await brief()).toMatch(/Writes the guard refused[^\n]*53[\s\S]*To act on it: get_wall_blocks\./)
     expect(await system.connect!()).toContain('put in guard-blocks-week, by x.')
     await system.undo!({ change: 1, by: '' })

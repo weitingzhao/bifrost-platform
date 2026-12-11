@@ -9,7 +9,7 @@ const HERE = 'http://localhost:3000'
 const OPS = (widgets: 'all' | string[], from = `${HERE}/`) => ({ id: 'ops', name: 'Ops Console', at: from, pages: [], shows: { widgets, from } })
 const put = (after: object) => ({ n: 1, did: 'put in', id: 'ops', before: null, after })
 const read = vi.fn()
-vi.mock('@/api/engineGroupRead', () => ({ readThroughEngine: (...a: unknown[]) => read(...a) }))
+vi.mock('@/api/client', () => ({ authedFetch: async (...a: unknown[]) => ({ json: () => read(...a) }) }))
 
 describe('what of the Lobby may be shown here', () => {
   it('is what a connection that names this address says', () => {
@@ -27,7 +27,7 @@ describe('a widget of the Lobby’s in a page of the Console', () => {
     read.mockResolvedValue({ changes })
     const { LobbyWidget } = await import('../LobbyWidget')
     const seen = render(<QueryClientProvider client={new QueryClient()}><LobbyWidget of="ci-now" /></QueryClientProvider>)
-    await act(async () => { await new Promise(r => setTimeout(r, 20)) })
+    for (let i = 0; i < 3; i++) await act(async () => { await new Promise(r => setTimeout(r, 60)) })
     return seen
   }
   const script = () => document.head.querySelector<HTMLScriptElement>('script[src="/lobby/embed.js"]')

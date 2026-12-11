@@ -4,8 +4,7 @@ import { UndoToast } from '@bifrost/ui'
 import { fetchArtifactText } from '@/api/briefReads'
 import { serverFetch } from '@/api/serverContact'
 import { askToSignIn } from '@/lib/shell/signIn'
-import 'bifrost-sdk/style.css'
-import { type HeadProps, startPage, useScope } from 'bifrost-sdk'
+import { type HeadProps, type PageHost, useScope } from 'bifrost-sdk'
 import { BriefHead } from './BriefHead'
 import { BlockView } from './BriefPage'
 import { UI_BLOCKS } from './blockRegistry'
@@ -60,6 +59,4 @@ function useSeen(hash: string) {
   useEffect(() => { serverFetch('/health', { cache: 'no-store', headers: { 'X-Bifrost-View': seen } }, { observe: false }).catch(() => undefined) }, [seen])
 }
 
-startPage({ useData: useScopeData, usePages: useBriefPages, useSizes: useCardSizes, useProposal, useSeen, usePlugs, Head, Rows, Undo: ({ message, onAction, onClose }) => <UndoToast open message={message} onAction={onAction} onClose={onClose} />, signIn: askToSignIn, housed: true, className: 'brief brief-scope' })
-
-export { ScopePage, useScope } from 'bifrost-sdk'
+export const PAGE: PageHost = { useData: useScopeData, usePages: useBriefPages, useSizes: useCardSizes, useProposal, useSeen, usePlugs, Head, Rows, Undo: ({ message, onAction, onClose }) => <UndoToast open message={message} onAction={onAction} onClose={onClose} />, signIn: askToSignIn, housed: true, className: 'brief brief-scope' }

@@ -15,7 +15,7 @@ export function lobbyAddress(hash: string, at: Pick<Location, 'pathname' | 'sear
 
 /**
  * Whether one of the Lobby's widgets may be shown in a page from here: a connection that names this address, and the
- * widget, is plugged in there (bifrost-sdk's connection.ts). answer: what the platform keeps of what was put in, changed
+ * widget, is plugged in there (bifrost-sdk's connection.ts). answer: what the Lobby keeps of what was put in, changed
  * and taken out.
  */
 export function lobbyShows(answer: unknown, widget: string, from: string = window.location.origin): boolean {

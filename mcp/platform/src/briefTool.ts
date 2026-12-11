@@ -50,14 +50,7 @@ type TextModule = {
   briefTextFromPlatform(spec: Spec, get: Get, now?: number): Promise<string>
   briefJsonFromPlatform(spec: Spec, get: Get, now?: number): Promise<unknown>
   scopeTextFromPlatform(address: string, get: Get, files: string[], now?: number): Promise<string | null>
-  widgetSystem(get: Get, post: (path: string, body: unknown) => Promise<unknown>): WidgetSystem
   engineAnswer(read: EngineRead, ask: (path: string, headers?: Record<string, string>) => Promise<unknown>): Promise<unknown>
-}
-
-/** The Console's widgets as an agent changes them (bifrost-sdk, sdk/agents/calls.ts, systemOf): each answers in words. */
-export type WidgetSystem = {
-  find(ask?: string): Promise<string>; reading(id: string): Promise<string | null>; connect(): Promise<string>
-  try(a: { change: string; widget: unknown }): Promise<string>; do(a: { try: string; words: string; by: string }): Promise<string>; undo(a: { change: number; words?: string; by: string }): Promise<string>
 }
 
 /** Where the Console's brief modules are, from this file (mcp/platform/src → console/src/pages/brief). */
@@ -105,7 +98,7 @@ function briefModules(): Promise<SpecModule & TextModule> {
     const { tsImport } = await import('tsx/esm/api')
     const spec = (await tsImport(specUrl, import.meta.url)) as SpecModule
     const text = (await tsImport(textUrl, import.meta.url)) as TextModule
-    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform, briefJsonFromPlatform: text.briefJsonFromPlatform, scopeTextFromPlatform: text.scopeTextFromPlatform, engineAnswer: text.engineAnswer, widgetSystem: text.widgetSystem }
+    return { parseBriefHash: spec.parseBriefHash, briefTextFromPlatform: text.briefTextFromPlatform, briefJsonFromPlatform: text.briefJsonFromPlatform, scopeTextFromPlatform: text.scopeTextFromPlatform, engineAnswer: text.engineAnswer }
   })().catch((err) => {
     loaded = undefined
     throw err
@@ -113,12 +106,6 @@ function briefModules(): Promise<SpecModule & TextModule> {
   return loaded
 }
 
-let widgets: Promise<WidgetSystem> | undefined
-/** The widgets as an agent changes them, and what of them answers a question, a line each. A try that passed is kept in this process. */
-export function widgetSystem(get: Get, post: (path: string, body: unknown) => Promise<unknown>): Promise<WidgetSystem> {
-  widgets ??= briefModules().then(m => m.widgetSystem(get, post)).catch((err) => { widgets = undefined; throw err })
-  return widgets
-}
 /** The files of the summary pages' own widgets, as the page finds them. */
 const widgetFiles = (): string[] => readdirSync(new URL('widgets/', BRIEF_MODULES)).filter(f => f.endsWith('.widget.ts')).map(f => new URL(`widgets/${f}`, BRIEF_MODULES).href)
 
@@ -141,7 +128,9 @@ export async function briefText(
   // whose engine is not known (a local one) is read by its addresses.
   const base = engine ? consoleUrl(await health) : null
   const read = (r: EngineRead) => engineAnswer(r, (path, headers) => engine!(base!, path, headers))
-  const get: Get = (path, r) => (base && r ? read(r) : platform(path))
+  // What the Lobby keeps itself is asked of it.
+  const own = (path: string) => { if (!base) throw new Error('this platform has no Lobby whose address is known'); return engine!(base, `/lobby${path}`) }
+  const get: Get = async (path, r) => (path.startsWith('/own/') ? own(path) : base && r ? read(r) : platform(path))
   // A summary page has one face for an agent, its words: they come as one field.
   if (json && (args.lead || args.at || args.w || args.settings)) {
     const [text, h] = await Promise.all([scopeTextFromPlatform(address, get, widgetFiles(), now), health])

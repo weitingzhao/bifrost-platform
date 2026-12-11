@@ -29,10 +29,10 @@ describe('the files of the frame', () => {
   it.each(CODE)('%s does not read how a widget is drawn', f => expect(bare(src(f)).match(/\.draw\b|\bdraw\s*[:}]/g) ?? []).toEqual([]))
   it.each([...CODE, ...ENGINE.filter(f => !f.endsWith('.css'))])('%s names no widget and no domain', f => {
     const said = new Set([...bare(src(f)).replace(/\{ group: '[^']*' \}|queryKey.*|query\(\[[^\]]*\]/g, '').matchAll(/'([a-z][a-z0-9-]*)'/g)].map(m => m[1]!)), classes = new Set<string>(CLASS_IDS)
-    expect([...UI_BLOCKS.map(b => b.id), ...DOMAINS.map(d => d.id)].filter(id => said.has(id) && !classes.has(id))).toEqual([])
+    expect([...UI_BLOCKS.map(b => b.id), ...DOMAINS.map(d => d.id)].filter(id => said.has(id) && !classes.has(id) && (id !== 'sdk' || !f.startsWith('sdk/')))).toEqual([])
   })
   // m_01M9GD1T3G (2026-12-10): nor an address of Bifrost's.
-  it.each(ENGINE)('%s names no address of this platform', f => expect(bare(src(f)).match(/\/api\/v\d|bifrost|\.lan\b|192\.168\.|#brief/gi) ?? []).toEqual([]))
+  it.each(ENGINE)('%s names no address of this platform', f => expect(bare(src(f)).match(/\/api\/v\d|bifrost(?!-sdk)|\.lan\b|192\.168\.|#brief/gi) ?? []).toEqual([]))
 })
 
 // m_01M9GCJDSY (2026-12-10): a widget lays itself out by its own width and by how much it may say, and the frame that

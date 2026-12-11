@@ -324,6 +324,17 @@ export async function engineGet(base: string, path: string, headers: Record<stri
   try { return JSON.parse(text) as unknown } catch { throw new Error(`engine: HTTP ${r.status}`) }
 }
 
+/** A call of the Lobby's own (its service, below this platform's Console's address), as the same reader; what it says. */
+export async function lobbyCall(base: string, name: string, args: Record<string, unknown>): Promise<string> {
+  const r = await send(`${base}/lobby/mcp?calls=platform`, { method: 'POST', headers: requestHeaders(true), body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })
+  const text = await r.text()
+  let is: { result?: { isError?: boolean; content?: { text?: string }[] }; error?: string | { message?: string } }
+  try { is = JSON.parse(text) as typeof is } catch { throw new Error(`the Lobby: HTTP ${r.status}`) }
+  const said = is.result?.content?.map(c => c.text ?? '').join('\n')
+  if (!r.ok || said === undefined || is.result?.isError) throw new Error(`the Lobby: ${said ?? (typeof is.error === 'string' ? is.error : is.error?.message) ?? `HTTP ${r.status}`}`)
+  return said
+}
+
 /** Bypass the write gate. Local bdev tools and the approval routes use this. */
 export async function platformSend(method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH', path: string, body?: unknown): Promise<unknown> {
   if (method === 'POST' || method === 'PUT' || method === 'PATCH') return rawSend(method, path, body)

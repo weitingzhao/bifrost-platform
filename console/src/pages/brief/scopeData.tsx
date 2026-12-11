@@ -1,6 +1,6 @@
 import { addressOfRead } from './engineReads'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { pageRead } from '@/api/briefReads'
 import { ageOf, timeOf } from '@/api/readAges'
 import { briefCards } from './briefCards'
@@ -46,6 +46,8 @@ const CardsReader = memo(function CardsReader({ dom, address, onRead }: { dom: s
   return null
 })
 
+/** What a read says when the one it asks is not there to answer. */
+const AWAY = /does not answer|HTTP 50[234]|failed to fetch|load failed|network ?error/i
 const query = <T,>(key: unknown[], r: ReadDef<T>, staleTime: number) => ({ queryKey: key, queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal), staleTime, retry: false })
 
 /** The chosen domain's cards first, then the others': the first row says where something is in the red.
@@ -64,11 +66,12 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
     query(['scope', 'verdicts'], VERDICTS_READ, 300_000),
     query(['telemetry', 'compute'], NODES_READ, 60_000),
     query(['scope', 'widget-checks'], CHECKS_READ, 300_000),
-    query(['scope', 'widget-changes'], CHANGES_READ, 60_000),
+    { ...query(['scope', 'widget-changes'], CHANGES_READ, 60_000), refetchInterval: 60_000 },
   ] })
   // Plugged in before anything below asks which widgets there are.
   const forms = standWith(changes.data ?? []), readout = readoutOf(forms.map(f => f.reading))
   const asked = useQuery({ ...query(['scope', 'readout', ...forms.map(f => f.reading).sort()], readout, 60_000), enabled: forms.length > 0 }), shown = forms.length ? asked : null
+  const client = useQueryClient()
   const going = linesGoing(lines.data).filter(id => wide || domainOfSeat(id) === dom)
   const ledgers = useQueries({ queries: going.map(id => query(['brief', 'ledger', id], lineRead(id), 300_000)) })
   const nodeRows: Read<NodeRow[]> | undefined = nodes.data ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes.isError ? { ok: false, reason: String(nodes.error) } : undefined
@@ -87,7 +90,9 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
   // The map answers whoever is signed in.
   const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)
+  // Nothing that has been read of it answers: it is away, and not one read that failed.
+  const base = [lines, debt, map, nodes], away = base.every(q => q.isError && AWAY.test(String(q.error)))
   const formsAt = shown?.dataUpdatedAt ? ageOf(addressOfRead(readout), shown.dataUpdatedAt) : null
-  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
-  return { data, at, refresh: () => all.forEach(q => { void q.refetch() }), readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
+  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(away ? { away: 'Bifrost’s platform' } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  return { data, at, refresh: () => { void client.refetchQueries({ type: 'active' }) }, readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }
