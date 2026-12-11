@@ -59,6 +59,8 @@ const asker = (r: Body): string => [r.requester_thread, r.requester].map(t => /l
 /** What waits on the Owner: no drill, and nothing past its date. */
 const pending = (a: Body, q: Body, now: number): Body[] => [...a.approvals.filter((r: Body) => !r.drill && !(Date.parse(r.expires_at) <= now)), ...q.questions]
 const tally = (tasks: Body, ...states: string[]) => count(tasks.tasks, (t: Body) => states.includes(t.state))
+/** The tasks a seat was sent: its read holds those it sent to another too, which wait on that one. */
+const sentTo = (t: Body): Body => ({ tasks: t.tasks.filter((x: Body) => bare(x.from) !== bare(t.for) || bare(x.to) === bare(t.for)) })
 const DAY = 86_400_000
 
 const readings = (...names: string[]) => `/api/v1/readings/evaluation?days=7&name=${names.join(',')}`
@@ -132,8 +134,8 @@ export const WAYS: Readonly<Record<string, Way>> = {
     ['who asked', (_, { rows }) => (rows?.length ? rows.map(r => r.aside.split(' · ')[0]).join(', ') : null), ([a, q, s], now) =>
       pending(a, q, now).sort((x, y) => x.created_at.localeCompare(y.created_at)).slice(0, 3).map(r => seatOf(s, asker(r))).join(', ')]),
   'station-desk': way([tasksOf('station-desk'), `${A}letters/asks?to=roster%3A${keeper('station-desk')}`, IDLE],
-    ['open in all', first('open:'), ([t, a]) => tally(t, 'queued', 'claimed', 'read') + a.asks.asked - a.asks.answered],
-    ['tasks open', /(\d+) tasks?/, ([t]) => tally(t, 'queued', 'claimed', 'read')],
+    ['open in all', first('open:'), ([t, a]) => tally(sentTo(t), 'queued', 'claimed', 'read') + a.asks.asked - a.asks.answered],
+    ['tasks open', /(\d+) tasks?/, ([t]) => tally(sentTo(t), 'queued', 'claimed', 'read')],
     ['asks unanswered', /(\d+) asks?/, ([, a]) => a.asks.asked - a.asks.answered],
     ['letters unread', /(\d+) letters unread/, ([t, , i]) => i.unheard.find((u: Body) => bare(u.thread) === bare(t.for))?.unread ?? 0]),
   'station-doorbell': way([IDLE, SEATS], ['seated sessions silent with mail', first('silent with mail'), ([i, s]) => {
