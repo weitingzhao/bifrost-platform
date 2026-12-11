@@ -11,11 +11,13 @@ package releasetable
 import (
 	"context"
 	"regexp"
+	"sort"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/releases"
 )
 
 // deployFinishedType is the event: a release run finished, deployed or not.
@@ -31,11 +33,12 @@ const (
 const announceWriter = "controller"
 
 var (
-	envRE  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
-	laneRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
-	repoRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
-	sha40  = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	runRE  = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,252}$`)
+	envRE     = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
+	laneRE    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
+	repoRE    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
+	sha40     = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	carriedRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}@[0-9a-f]{40}$`)
+	runRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,252}$`)
 )
 
 // announcement is what the bus says of one finished release run.
@@ -45,6 +48,28 @@ type announcement struct {
 	// Cause is the ledger event that woke the run's start (the run's
 	// bifrost.io/cause label); 0 for none (2026-11-17).
 	Cause int64
+	// Repos is every repository the run carried, "<repo>@<sha40>", sorted;
+	// empty when the record is not complete (carried).
+	Repos []string
+}
+
+// carried is every repository the record says the run carried, at its commit
+// ("<repo>@<sha40>", sorted). nil when the record misses anything: a reader
+// must not take part of a release for all of it.
+func carried(rec releases.Record) []string {
+	if len(rec.Missing) > 0 {
+		return nil
+	}
+	var out []string
+	for repo, b := range rec.Repos {
+		if at := repo + "@" + b.SHA; carriedRE.MatchString(at) {
+			out = append(out, at)
+		} else {
+			return nil
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // announcementSubject is "<env>/<lane>@<sha>", the register's "<env>/<app>@<sha40>".
@@ -65,10 +90,14 @@ func announcementChange(r announcement) string {
 
 // announcementBody is the event's body: the bus's fixed fields and their facts.
 func announcementBody(r announcement) map[string]any {
-	return map[string]any{
+	body := map[string]any{
 		"env": r.Env, "lane": r.Lane, "repo": r.Repo, "sha": r.SHA, "run": r.Run,
 		"subject": announcementSubject(r), "ref": announcementRef(r.Repo), "change": announcementChange(r),
 	}
+	if len(r.Repos) > 0 {
+		body["repos"] = r.Repos
+	}
+	return body
 }
 
 // appendAnnouncement writes the event in tx, the transaction that writes the record, and
@@ -97,6 +126,9 @@ func init() {
 				{Name: "subject", Kind: eventlog.Str},
 				{Name: "ref", Kind: eventlog.Str},
 				{Name: "change", Kind: eventlog.Str},
+				// Every repository the run carried (the one in "repo" too);
+				// absent before 2026-12-11 and when the record is not complete.
+				{Name: "repos", Kind: eventlog.IDs, Optional: true},
 			},
 		},
 		Values: map[string]map[string]eventlog.Value{
@@ -107,6 +139,7 @@ func init() {
 				"sha":    eventlog.Shaped("a 40-character lowercase commit", sha40),
 				"run":    eventlog.Shaped("a pipeline run name", runRE),
 				"change": eventlog.OneOf(changeSucceeded, changeFailed),
+				"repos":  eventlog.Shaped("a repository at a commit, <repo>@<sha40>", carriedRE),
 			},
 		},
 		After: map[string]func(body map[string]any) error{

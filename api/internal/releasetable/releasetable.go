@@ -84,6 +84,7 @@ func Writer(pool *pgxpool.Pool) releases.TableWriter {
 				}
 				id, err := appendAnnouncement(ctx, tx, announcement{
 					Env: rec.Env, Lane: rec.Lane, Repo: repo, SHA: sha, Run: rec.Run, Succeeded: succeeded, Cause: cause,
+					Repos: carried(rec),
 				})
 				if err != nil {
 					return err

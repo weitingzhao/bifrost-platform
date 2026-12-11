@@ -55,6 +55,20 @@ func TestReleaseTableWritesTheRowWithItsAnnouncement(t *testing.T) {
 	if eventID == nil || repo != sha || subject != "prod/platform@"+sha {
 		t.Fatalf("event_id=%v repo sha=%q subject=%q", eventID, repo, subject)
 	}
+	// 2026-12-11, the Lobby (m_01M9K5J8M7JSA3W305BRJP64FY): 341 releases of one
+	// week carried bifrost-ui and the event named only bifrost-platform.
+	var carriedRepos string
+	if err := pool.QueryRow(ctx, `SELECT coalesce(body_json->>'repos', '') FROM agentrt.event WHERE event_id = $1`, *eventID).Scan(&carriedRepos); err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf(`["bifrost-platform@%s", "bifrost-ui@%s"]`, sha, strings.Repeat("c", 40)); carriedRepos != want {
+		t.Fatalf("repos = %s, want %s", carriedRepos, want)
+	}
+	partial := rec
+	partial.Missing = []string{"clone-ui"}
+	if got := carried(partial); got != nil {
+		t.Fatalf("a record missing a clone says it carried all of %v", got)
+	}
 	var none *int64
 	if err := pool.QueryRow(ctx, `SELECT event_id FROM agentrt.release_record WHERE run = $1`, unannounced.Run).Scan(&none); err != nil || none != nil {
 		t.Fatalf("a record naming no repository was announced or not written: %v %v", none, err)
