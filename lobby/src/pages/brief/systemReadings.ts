@@ -1,4 +1,4 @@
-import { type Answer, type Goal, inAmount, type Reading } from 'bifrost-sdk/agents'
+import { type Answer, type Goal, inAmount, NothingYet, type Reading } from 'bifrost-sdk/agents'
 import type { Evaluation, Reading as Row } from './briefCells'
 import { type ReadDef, evaluationRead } from './briefReadList'
 import { addressOfRead } from './engineReads'
@@ -74,11 +74,12 @@ export function answerIn(id: string, e: Evaluation): Answer {
   const rows = (e.readings ?? []).filter(r => r.name === nameOf(id)), { whole, parts } = shapeOf(rows), at = e.window?.to ?? rows[0]?.window?.to ?? ''
   if (!rows.length) throw new Error('the platform keeps no such reading now')
   if (whole && !id.endsWith('.rows')) {
-    if (whole.value == null) throw new Error(whyNot(whole))
+    // It answered, and has nothing to count yet: no failure, and not red (sdk-audit m_01M9HZBTB7 C).
+    if (whole.value == null) throw new NothingYet(whyNot(whole))
     return { form: 'number', at, value: valueOf(whole), ...(unitOf(whole) ? { unit: unitOf(whole) } : {}), ...goalOf(whole) }
   }
   const known = parts.filter(r => r.value != null).sort((a, b) => b.value! - a.value!)
-  if (!known.length) throw new Error(parts[0] ? whyNot(parts[0]) : 'it has no parts now')
+  if (!known.length) throw new NothingYet(parts[0] ? whyNot(parts[0]) : 'it has no parts now')
   if (isTime(known[0]!)) return { form: 'events', at, events: known.map(r => ({ at: new Date(r.value! * 1000).toISOString(), text: textOf(r) })) }
   // A row that a standard sets a goal says whether it is right; of one that none does, nothing is known.
   const by = [...new Set(known.flatMap(r => (r.met == null ? [] : r.standard ?? [])))]

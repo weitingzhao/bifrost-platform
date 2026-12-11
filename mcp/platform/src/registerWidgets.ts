@@ -38,7 +38,7 @@ export function registerWidgetTools(reg: Reg): void {
   )
   reg(
     'find_sources',
-    'What the platform has to make a widget of, by its own map: its numbers, interfaces, services and events, by domain and category, which answer, and the widgets on each (从哪来、还有什么没用上). ask: what the widget is to be about; the ones no widget stands on come first, each with the form ready to try. domain, kind (number, interface, service, event), category, step (there, placed, answers, stopped, untried, whole, used, free, writes): only those. All left out: how many there are of each, a row a domain.',
+    'What the platform has to make a widget of, by its own map: its numbers, interfaces, services and events, by domain and category, which answer, and the widgets on each (从哪来、还有什么没用上). ask: what the widget is to be about; the ones no widget stands on come first, each with the form ready to try. domain, kind (number, interface, service, event), category, step (there, placed, answers, empty: answered with nothing yet, stopped, untried, whole, used, free, writes): only those. All left out: how many there are of each, a row a domain.',
     {
       ask: z.string().min(1).max(200).optional().describe('What the widget is to be about, in the words it was asked in'),
       domain: z.string().min(1).max(40).optional(), kind: z.string().min(1).max(20).optional(), category: z.string().min(1).max(80).optional(), step: z.string().min(1).max(20).optional(),
@@ -55,10 +55,10 @@ export function registerWidgetTools(reg: Reg): void {
   )
   reg(
     'try_widget_change',
-    'Try a change to the Lobby\'s widgets, or to the applications connected to it. It changes nothing: each check is answered yes, or with what was found and what to do. What passes, make_widget_change makes.',
+    'Try a change to the Lobby\'s widgets, to the applications connected to it, or to its sources: another system by the address of its list, a number made of an interface, words a thing left out (read_source id=standard says how). It changes nothing: each check is answered yes, or with what was found and what to do. What passes, make_widget_change makes.',
     {
       change: z.enum(['put in', 'change', 'take out']),
-      widget: widget.describe('To put in: the form of a widget or of a connection, as connect_widgets gives it. To change: its id and the fields that are to be different. To take out: its id.'),
+      widget: widget.describe('To put in: the form of a widget, a connection or a source, as connect_widgets gives it. To change: its id and the fields that are to be different. To take out: its id.'),
     },
     ({ change, widget: w }: { change: string; widget: string | Record<string, unknown> }) => told('try_change', { change, widget: w }),
     { level: 'read', role: 'viewer', phase: 'Agent', no_route },

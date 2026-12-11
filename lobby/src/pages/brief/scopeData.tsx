@@ -17,7 +17,7 @@ import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { UI_BLOCKS } from './blockRegistry'
 import { blocksOf, domainLine } from './plugged'
 import { readoutOf } from './systemReadings'
-import { CHANGES_READ, shownBy, standWith } from './widgetChanges'
+import { CHANGES_READ, numbersRead, shownBy, sourced, standWith, takenOut } from './widgetChanges'
 import { domainOfSeat, peopleOf } from './scopeDomains'
 import type { NodeRow, RoundDates, ScopeData } from './widgets/widget'
 import { readOf, useBriefSources } from './useBriefSources'
@@ -71,6 +71,9 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   // Plugged in before anything below asks which widgets there are.
   const forms = standWith(changes.data ?? []), readout = readoutOf(forms.map(f => f.reading))
   const asked = useQuery({ ...query(['scope', 'readout', ...forms.map(f => f.reading).sort()], readout, 60_000), enabled: forms.length > 0 }), shown = forms.length ? asked : null
+  // What a source put in here brings, the Lobby's server reads (own/gives/read); the platform does not keep it.
+  const mine = sourced(changes.data ?? [], forms), numbers = useQuery({ ...query(['scope', 'numbers', ...mine], numbersRead(mine), 60_000), enabled: mine.length > 0 })
+  const gone = { ...takenOut(changes.data ?? [], forms), ...numbers.data }
   const client = useQueryClient()
   const going = linesGoing(lines.data).filter(id => wide || domainOfSeat(id) === dom)
   const ledgers = useQueries({ queries: going.map(id => query(['brief', 'ledger', id], lineRead(id), 300_000)) })
@@ -91,6 +94,6 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   // The map answers whoever is signed in.
   const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)
   const formsAt = shown?.dataUpdatedAt ? ageOf(addressOfRead(readout), shown.dataUpdatedAt) : null
-  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(sources.data?.length ? { away: sources.data } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows, asked: askedIn(ASKED, { cards: reads, going, formed: forms, readout }) }
+  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(sources.data?.length ? { away: sources.data } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined, gone), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows, asked: askedIn(ASKED, { cards: reads, going, formed: forms, readout, ...(Object.keys(gone).length ? { sourced: { path: numbersRead(Object.keys(gone)).path!, read: gone } } : {}) }) }
   return { data, at, refresh: () => { void client.refetchQueries({ type: 'active' }) }, readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

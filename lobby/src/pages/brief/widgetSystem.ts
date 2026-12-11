@@ -42,6 +42,9 @@ const bare = (now: number): ScopeData => ({ now, cards: new Map(), dark: new Map
 /** What the calls are named on the platform's MCP server (mcp/platform src/registerWidgets.ts). */
 const PLATFORM_CALLS: Place['calls'] = { find: 'find_widgets', widget: id => `get_brief w=${id}`, reading: id => `read_reading id=${id}`, try: 'try_widget_change', make: 'make_widget_change', undo: 'undo_widget_change' }
 
+/** The hosts another system may be read from, put in as a source. */
+export const REACH = ['gitea.cicd.svc.cluster.local:3000', '192.168.10.73:30300'] as const
+
 /** keep: where the changes are. calls: in the names of the platform's MCP tools, for who asks through them. */
 export function widgetSystem(get: PlatformGet, keep: Keep, { tries, away, asks, calls, host = HOST_OF, now = Date.now }: { tries?: Place['tries']; away?: Place['away']; asks?: Place['asks']; calls?: 'platform'; host?: Host; now?: () => number } = {}): System {
   let held: { at: number; all: Promise<Evaluation> } | undefined
@@ -74,6 +77,9 @@ export function widgetSystem(get: PlatformGet, keep: Keep, { tries, away, asks, 
     goals: 'A goal is a standard of a line’s ledger that names the reading, its target and which way is better (put_ledger_entry, kind standard); the widget has it by itself then',
     keeper: dom => { const line = dom ? domainLine(dom) : null; return line ? `It is ${line}’s: write to roster:${line} (send_message), saying what it should be` : 'Write to roster:sdk-widget-shell (send_message), saying what it should be' },
     ...(calls ? { calls: PLATFORM_CALLS } : {}),
+    // Another system is read, put in as a source, only at Bifrost's own Gitea: in the cluster, and at its node address
+    // for a Lobby run on a desk. Nothing is written into it (bifrost-sdk sourceForm.ts).
+    reach: REACH,
   }
   return systemOf(place)
 }

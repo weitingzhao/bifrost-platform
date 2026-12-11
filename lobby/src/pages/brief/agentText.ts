@@ -1,7 +1,7 @@
 import { ownTime } from '../../api/readAges'
 import { askedIn } from './asked'
 import { bookOf } from './askedBook'
-import { awaySaid, everyView, standsSaid, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
+import { awaySaid, type Change, everyView, standsSaid, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, scopeText, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
 import { addressOfRead } from './engineReads'
 import type { Read } from './briefCells'
 import { briefCards } from './briefCards'
@@ -14,7 +14,7 @@ import { WIDGET_BLOCKS, blocksOf, plugIn } from './plugged'
 import { domainOfSeat, peopleOf } from './scopeDomains'
 import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, SOURCES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates, withUnread } from './scopeReads'
 import { readoutOf } from './systemReadings'
-import { CHANGES_READ, shownBy, standWith } from './widgetChanges'
+import { CHANGES_READ, numbersRead, shownBy, sourced, standWith, takenOut } from './widgetChanges'
 import { widgetSystem } from './widgetSystem'
 import type { RoundDates, ScopeData, WidgetModule } from './widgets/widget'
 
@@ -52,7 +52,7 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
   }
   // Not one of the page's numbers, so its hour does not make the page an hour old.
   const [checks, away] = await Promise.all([readFromPlatform(CHECKS_READ, get), readFromPlatform(SOURCES_READ, get)])
-  const { all, data, at } = await readScope(scope, get, now, dataOf(checks), forms, () => standWith(changes))
+  const { all, data, at } = await readScope(scope, get, now, dataOf(checks), forms, () => standWith(changes), changes)
   if (scope.plugs) return pluginsText(all, data, changes, scope)
   const act = (scope.only ?? []).flatMap(id => { const tools = PLUG_BY_ID.get(id)?.tools; return tools?.length ? [`To act on it: ${tools.join(', ')}.`] : [] })
   const gone = dataOf(away) ?? []
@@ -64,7 +64,7 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
 /** A page's widgets, read from the platform by its paths; at: when the oldest of its answers is of. checks: the hourly
  *  check's answers, for the widgets' trust. forms: the widgets put in by a call. stand: what the engine stands on, again:
  *  while this read, another call may have stood it elsewhere. */
-export async function readScope(scope: Scope, get: PlatformGet, now: number, checks?: CheckReport, forms: readonly WidgetForm[] = [], stand?: () => void): Promise<{ all: Widgets; data: ScopeData; at: number }> {
+export async function readScope(scope: Scope, get: PlatformGet, now: number, checks?: CheckReport, forms: readonly WidgetForm[] = [], stand?: () => void, changes: readonly Change[] = []): Promise<{ all: Widgets; data: ScopeData; at: number }> {
   const asked = new Map<string, Promise<unknown>>(), book = bookOf()
   // As the page: the oldest of the answers' own times, where an answer says none, now.
   let at = now
@@ -103,7 +103,9 @@ export async function readScope(scope: Scope, get: PlatformGet, now: number, che
   }))
   const m = dataOf(map)
   const stamped = put.length ? times.get(addressOfRead(readoutOf(put.map(f => f.reading)))) : undefined
-  const data: ScopeData = { now, readings: shownBy(put, readout), ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now) } : {}), readAt: new Map([...reads.flatMap(r => readTimes(r, p => times.get(p) ?? null)), ...(stamped != null ? put.map(f => [f.id, stamped] as [string, number]) : [])]), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes, asked: askedIn(book, { cards: reads, going, formed: put, ...(put.length ? { readout: readoutOf(put.map(f => f.reading)) } : {}) }) }
+  // What a source put in here brings, the Lobby's server reads; the platform does not keep it.
+  const mine = sourced(changes, put), numbers = { ...takenOut(changes, put), ...(mine.length ? dataOf(await readFromPlatform(numbersRead(mine), once, came, book)) : undefined) }
+  const data: ScopeData = { now, readings: shownBy(put, readout, numbers), ...(checks ? { agrees: agreementsOf(checks, now), earlier: earlierOf(checks, now) } : {}), readAt: new Map([...reads.flatMap(r => readTimes(r, p => times.get(p) ?? null)), ...(stamped != null ? put.map(f => [f.id, stamped] as [string, number]) : [])]), cards, dark, people: m ? peopleOf(m) : new Map(), map, rounds, titles, lines, debt, verdicts, nodes: nodes.ok ? { ok: true, data: nodeRowsOf(nodes.data) } : nodes, asked: askedIn(book, { cards: reads, going, formed: put, ...(put.length ? { readout: readoutOf(put.map(f => f.reading)) } : {}), ...(Object.keys(numbers).length ? { sourced: { path: numbersRead(Object.keys(numbers)).path!, read: numbers } } : {}) }) }
   stand?.()
   const own = new Set(held.map(b => b.id)), plugs = PLUGS.filter((b: Plug) => b.formed ? put.some(f => f.id === b.id) : own.has(b.id) && (!scope.every || scope.dom == null || reads.some(r => r.ids.includes(b.id))))
   return { all: widgetsOf(data, plugs), data, at }

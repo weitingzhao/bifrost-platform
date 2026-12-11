@@ -1,4 +1,4 @@
-import type { Data } from 'bifrost-sdk/agents'
+import type { Data, Read } from 'bifrost-sdk/agents'
 import type { Book, Part } from './askedBook'
 import { UI_BLOCKS } from './blockRegistry'
 import type { ReadDef } from './briefReadList'
@@ -20,11 +20,13 @@ const SHARED = (going: readonly string[]): Record<string, ReadDef<never>[]> => {
 }
 
 /** Each widget's own, by its id. cards: how the blocks were read, each with the others of its domain; going: the lines
- *  whose ledgers were read; formed: the widgets put in by a call, each with its reading, and the read they came by. */
-export function askedIn(book: Book, { cards, going, formed, readout }: { cards: readonly CardRead[]; going: readonly string[]; formed: readonly { id: string; reading: string }[]; readout?: Parameters<typeof addressOfRead>[0] }): Data['asked'] {
+ *  whose ledgers were read; formed: the widgets put in by a call, each with its reading, and the read they came by.
+ *  sourced: what the Lobby's server read of the sources put in here, by reading; asked there, made of what it says. */
+export function askedIn(book: Book, { cards, going, formed, readout, sourced }: { cards: readonly CardRead[]; going: readonly string[]; formed: readonly { id: string; reading: string }[]; readout?: Parameters<typeof addressOfRead>[0]; sourced?: { path: string; read: Readonly<Record<string, Read>> } }): Data['asked'] {
   const parts = (read: string): Part[] => { const ps = book.of(read); return ps.length ? ps : [{ as: read } as Part] }
   return id => {
-    const form = formed.find(f => f.id === id)
+    const form = formed.find(f => f.id === id), mine = form && sourced?.read[form.reading]
+    if (form && mine) return [{ as: sourced!.path, of: [`number:${form.reading}`, ...((mine as { of?: { from?: string[] } }).of?.from ?? [])], ...(mine.asked ? { at: mine.asked.at, took: mine.asked.took } : {}), ...(mine.ok ? {} : { why: mine.why }) }]
     if (form && readout) return parts(addressOfRead(readout)).map(p => ({ ...p, of: [`number:${form.reading}`, `interface:GET ${p.as}`] }))
     if (!UI_BLOCKS.some(b => b.id === id)) return undefined
     const own = blocksOf(id).flatMap(b => {

@@ -198,3 +198,12 @@ test('get_brief reads through the engine, and an engine that is down reads as no
   const empty = await run(async () => ({ data: null, evidence: [{ outcome: 'failed', detail: 'HTTP 503' }] }))
   assert.match(empty, /not read[^\n]*HTTP 503/)
 })
+
+// sdk-audit m_01M9HZBTB7 (2026-12-11) B: get_brief w=compute-pressure rules=true whole=true left w out and answered 18
+// blocks of Station and CI. A widget is answered as its page, or refused in one line; whole and rules are said left out.
+test('get_brief with w and whole answers that widget, never another page', async () => {
+  const text = await briefText({ w: 'compute-pressure', whole: true, rules: true }, fakeGet, Date.parse('2026-12-04T06:00:00Z'), undefined, () => '')
+  assert.doesNotMatch(text, /part\(s\) of the address left out/)
+  assert.match(text, /^(whole and rules: for the blocks of a preset, and left out here\.|Not answered: w=compute-pressure)/)
+  assert.match(text, /compute-pressure/)
+})

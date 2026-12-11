@@ -5,7 +5,7 @@ import { WIDE, engineAnswer, readScope, scopeTextFromPlatform, widgetSystem } fr
 import { LIVE_PATH } from './src/pages/brief/gives'
 import { CHECKS_PATH } from './src/pages/brief/check/checks'
 import { HOST_OF, plugIn } from './src/pages/brief/plugged'
-import { CHANGES_PATH } from './src/pages/brief/widgetChanges'
+import { CHANGES_PATH, NUMBERS_PATH } from './src/pages/brief/widgetChanges'
 import { SOURCES_PATH } from './src/pages/brief/scopeReads'
 import type { PlatformGet } from './src/pages/brief/briefText'
 import type { WidgetModule } from './src/pages/brief/widgets/widget'
@@ -69,7 +69,10 @@ const system: Serving['system'] = own => {
   type By = Pick<Asked, 'headers' | 'away'>
   const held = new Map<string, By & { is: ReturnType<typeof make> }>()
   function make(h: By, platform: boolean) {
+    let numbers: ((ids: readonly string[]) => Promise<Record<string, unknown>>) | undefined
     const get: PlatformGet = async (path, read) => {
+      // What a source put in here brings is read here, as the page reads it of this server.
+      if (path.startsWith(`${NUMBERS_PATH}?`)) return await numbers?.((new URLSearchParams(path.slice(NUMBERS_PATH.length + 1)).get('id') ?? '').split(',').filter(Boolean)) ?? {}
       if (path === CHANGES_PATH) return { changes: await own.changes.all() }
       if (path === CHECKS_PATH) return await own.checks() ?? { widgets: [] }
       if (path === SOURCES_PATH) return { sources: await h.away() }
@@ -84,6 +87,7 @@ const system: Serving['system'] = own => {
     // What the widgets of its own code ask, as their pages read them.
     const asks = async () => (await readScope(WIDE, get, Date.now())).data.asked
     const s = widgetSystem(get, own.changes, { tries: own.tries, away: () => h.away(), ...(API ? { asks } : {}), ...(platform ? { calls: 'platform' as const } : {}), ...(API ? {} : { host: unplugged(HOST_OF) }) })
+    numbers = s.numbers
     return { ...s, read: async (id: string) => (API ? scopeTextFromPlatform(`#brief?w=${encodeURIComponent(id)}`, get, []) : null) }
   }
   return by => {

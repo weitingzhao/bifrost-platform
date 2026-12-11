@@ -142,7 +142,15 @@ export async function briefText(
     const drift = await briefCodeDrift(h, own, git)
     return JSON.stringify({ ...(data as object), ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
   }
-  const said = async () => (args.whole ? null : await scopeTextFromPlatform(address, get, widgetFiles(), now)) ?? briefTextFromPlatform(spec, get, now)
+  // A summary page, a widget on it or a domain is answered as that page, or refused in one line: never as another page
+  // (sdk-audit m_01M9HZBTB7 B: w with whole=true answered 18 blocks of Station and CI). whole and rules are a preset's.
+  const scoped = !!(args.lead || args.at || args.w || args.settings)
+  const said = async () => {
+    if (!scoped) return (args.whole ? null : await scopeTextFromPlatform(address, get, widgetFiles(), now)) ?? briefTextFromPlatform(spec, get, now)
+    const text = await scopeTextFromPlatform(address, get, widgetFiles(), now), left = [args.whole ? 'whole' : '', args.rules ? 'rules' : ''].filter(Boolean)
+    if (text == null) return `Not answered: ${[args.w && `w=${args.w}`, args.at && `at=${args.at}`, args.lead && `lead=${args.lead}`].filter(Boolean).join(', ')} names no page of the Lobby; find_widgets lists the widgets, and get_brief with no arguments the pages.`
+    return `${left.length ? `${left.join(' and ')}: for the blocks of a preset, and left out here.\n\n` : ''}${text}`
+  }
   const [text, h] = await Promise.all([said(), health])
   const drift = await briefCodeDrift(h, own, git)
   return `${text}${drift ? `\n\n${drift}` : ''}\n\npage: ${briefPageUrl(address, h)}`

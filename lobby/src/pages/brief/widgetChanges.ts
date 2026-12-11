@@ -1,4 +1,4 @@
-import { type Change, connectionsAfter, formsAfter, type Host, HOST, hostWith, pluggedAfter, type Read, type Reading, start, taken, unplugged, type WidgetForm } from 'bifrost-sdk/agents'
+import { type Change, connectionsAfter, formsAfter, type Host, HOST, hostWith, pluggedAfter, type Read, type Reading, sourcesAfter, start, taken, unplugged, type WidgetForm } from 'bifrost-sdk/agents'
 import type { Evaluation, Read as Answered } from './briefCells'
 import type { ReadDef } from './briefReadList'
 import { HOST_OF } from './plugged'
@@ -25,8 +25,30 @@ export function standWith(changes: readonly Change[]): readonly WidgetForm[] {
   if (on?.host !== HOST || now !== on.of) { start(hostWith(bare ? unplugged(HOST_OF, bare) : HOST_OF, all)); on = { host: HOST, of: now } }
   return bare ? [] : formsAfter(changes)
 }
-/** What these forms show, out of a readout that was or was not read. */
-export const shownBy = (forms: readonly WidgetForm[], e: Answered<Evaluation> | undefined): ReadonlyMap<string, Read> => new Map(e ? forms.map(f => [f.reading, readIn(f.reading, e, e.ok ? readingsIn(e.data) : [])] as const) : [])
+/** Numbers read now by the Lobby's server, by id: those sources put in here bring, which the platform does not keep. */
+export const NUMBERS_PATH = '/own/gives/read'
+/** The readings these forms show that a source put in here brings: a number made here, or one of another system's. */
+export function sourced(changes: readonly Change[], forms: readonly WidgetForm[]): string[] {
+  const src = sourcesAfter(changes)
+  return [...new Set(forms.map(f => f.reading).filter(id => src.some(s => (s.source === 'number' && s.id === id) || ((s.source === 'openapi' || s.source === 'system') && id.startsWith(`${s.id}/`)))))]
+}
+/** The readings these forms show that a source brought and a change took out: dark, saying which change, until it is put back. */
+export function takenOut(changes: readonly Change[], forms: readonly WidgetForm[]): Record<string, Read> {
+  const now = new Set(sourced(changes, forms)), out: Record<string, Read> = {}
+  const brought = (f: unknown, id: string) => { const s = f as { source?: string; id?: string } | null; return !!s && ((s.source === 'number' && s.id === id) || ((s.source === 'openapi' || s.source === 'system') && id.startsWith(`${s.id}/`))) }
+  for (const id of new Set(forms.map(f => f.reading))) {
+    if (now.has(id)) continue
+    const c = [...changes].reverse().find(x => brought(x.before, id) || brought(x.after, id))
+    if (c && !c.after) out[id] = { ok: false, why: `what gave it, ${c.id}, was taken out by change ${c.n}; put back, it is read again` }
+  }
+  return out
+}
+export const numbersRead = (ids: readonly string[]): ReadDef<Record<string, Read>> => ({
+  label: 'numbers of the sources put in here', path: `${NUMBERS_PATH}?id=${ids.map(encodeURIComponent).join(',')}`,
+  parse: body => { if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('numbers of the sources: unexpected answer'); return body as Record<string, Read> },
+})
+/** What these forms show, out of a readout that was or was not read, and what the Lobby's server read of the sources. */
+export const shownBy = (forms: readonly WidgetForm[], e: Answered<Evaluation> | undefined, more: Readonly<Record<string, Read>> = {}): ReadonlyMap<string, Read> => new Map(forms.flatMap(f => (more[f.reading] ? [[f.reading, more[f.reading]!] as const] : e ? [[f.reading, readIn(f.reading, e, e.ok ? readingsIn(e.data) : [])] as const] : [])))
 function readIn(id: string, e: Answered<Evaluation>, all: readonly Reading[]): Read {
   const of = all.find(r => r.id === id)
   if (!e.ok) return { ok: false, why: e.reason }
