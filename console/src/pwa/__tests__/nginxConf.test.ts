@@ -120,4 +120,11 @@ describe('console nginx.conf after a release (TD-385)', () => {
     expect(types).toEqual(expect.arrayContaining(['application/javascript', 'text/css', 'application/json']))
     expect(types).not.toContain('text/event-stream')
   })
+
+  // Seen at the SDK's acceptance, 2026-12-10 (m_01M9HBBAJC6WDWNB3T95FQJY90): any site could frame the signed-in Console.
+  it('lets only the Console itself frame its pages', () => {
+    for (const route of ['/index.html', '/approvals']) {
+      expect(choose(locations(CONF), route).body, route).toContain(`add_header Content-Security-Policy "frame-ancestors 'self'";`)
+    }
+  })
 })
