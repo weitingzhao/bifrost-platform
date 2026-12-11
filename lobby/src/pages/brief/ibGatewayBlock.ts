@@ -42,6 +42,12 @@ export const IB_GATEWAY_SOURCE = blockSource<IbGatewayStatus>({
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const HREF = '#brief?b=ib-gateway'
 
+/** Who set a slot aside and when, by its record (memory): the gateway is at its goal without it. The status answer does not know. */
+const ASIDE: Record<string, { since: string; record: string }> = { secondary: { since: '2026-11-12', record: 'mem_01M8YB78PKDHQPRRQC6APP96N9' } }
+const asideWords = (slot: string): string | undefined => ASIDE[slot] && `set aside ${ASIDE[slot].since} (Owner, ${ASIDE[slot].record})`
+/** A slot without a session: why it is not the goal's, then why it does not connect. */
+const slotWords = (s: IbSlot): string => [asideWords(s.slot), s.detail].filter(Boolean).join('; ')
+
 const up = (word: string | undefined): boolean => word === 'ok'
 const wordCell = (word: string | undefined): Cell => word ? { text: word, ...(up(word) ? {} : { tone: 'down' as const }) } : muted('–')
 
@@ -58,7 +64,7 @@ function table(id: IbGatewayId, src: BriefSources): Block {
   const rows: Cell[][] = [
     [{ text: 'Gateway' }, wordCell(g.deployment?.reachability), detail ? { text: detail } : muted('–')],
     [{ text: 'Its Redis' }, wordCell(g.redis_reachability), muted('–')],
-    ...g.slots.map((s): Cell[] => [{ text: `Slot ${s.slot}` }, s.connected ? { text: 'connected' } : { text: s.status ?? 'not connected', tone: 'down' }, s.detail ? { text: s.detail } : muted('–')]),
+    ...g.slots.map((s): Cell[] => [{ text: `Slot ${s.slot}` }, s.connected ? { text: 'connected' } : { text: s.status ?? 'not connected', tone: 'down' }, (s.connected ? s.detail : slotWords(s)) ? { text: s.connected ? s.detail! : slotWords(s) } : muted('–')]),
   ]
   return { ...base, rows }
 }
@@ -77,12 +83,12 @@ function card(id: IbGatewayId, src: BriefSources, now: number): CardSummary {
     ...g.slots.filter(s => !s.connected).map((s): CardException => ({ key: 'idle', text: `slot ${s.slot}`, aside: s.status ?? 'not connected', href: HREF })),
   ].slice(0, 3)
   const clear = up(g.reachability) && exceptions.length === 0
-  // The other slots are set aside: the gateway is at its goal with the host's alone (0-foundation-decouple, m_01M9F1V6V6).
+  // The gateway is at its goal with the host's slot alone (0-foundation-decouple, m_01M9F1V6V6).
   const host = g.slots.find(s => s.slot === 'host'), broken = exceptions.some(e => e.key === 'you') || host?.connected === false || on === 0
   const red = exceptions.some(e => e.key === 'you') || on === 0
   return {
     ...base, main: { value: `${on}/${g.slots.length}`, unit: 'slots connected', tone: clear ? 'done' : red ? 'you' : 'idle' }, ...(host ? { met: { good: host.connected ? 1 : 0, of: 1 } } : {}),
-    say: clear ? 'the gateway is up and every slot holds a session' : !broken && host ? `the host slot holds its session; ${g.slots.filter(s => !s.connected).map(s => s.slot).join(', ')} is set aside` : `the platform reads the gateway as ${g.reachability}; ${g.slots.length - on} of ${g.slots.length} slots not connected`,
+    say: clear ? 'the gateway is up and every slot holds a session' : !broken && host ? `the host slot holds its session; ${g.slots.filter(s => !s.connected).map(s => `${s.slot} is ${slotWords(s) || 'not connected'}`).join('; ')}` : `the platform reads the gateway as ${g.reachability}; ${g.slots.length - on} of ${g.slots.length} slots not connected${g.slots.filter(s => !s.connected && s.detail).map(s => `; ${s.slot}: ${s.detail}`).join('')}`,
     state: clear ? 'clear' : 'watch', ...(broken && !up(g.reachability) ? { fault: g.reachability } : {}), exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
   }
 }

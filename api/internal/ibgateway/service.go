@@ -29,6 +29,8 @@ type Service struct {
 	redisOnce sync.Once
 	redis     *redis.Client
 
+	trouble troubleCache
+
 	// onAutoRepair hears how an automatic repair ended; the loop may already run when it is set.
 	onAutoRepair atomic.Pointer[autoRepairListener]
 }
@@ -92,6 +94,7 @@ func (s *Service) Status(ctx context.Context) StatusResponse {
 	snapshot, _ := s.redisGet("ib:account:snapshot:v1")
 	resp.AccountSnapshot = snapshotTimeOnly(snapshot)
 	resp.Slots = s.readSlots()
+	s.explainSlots(ctx, resp.Slots)
 
 	connected := strings.EqualFold(resp.IngestorHealth["connected"], "true")
 	// Per-slot keys carry a TTL; the account-agent hash does not and freezes if

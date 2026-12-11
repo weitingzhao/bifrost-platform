@@ -10,7 +10,7 @@ const now = Date.parse('2026-12-09T19:30:00Z')
 const spec = parseBriefHash('#brief?b=ib-gateway')
 const key = `src:${IB_GATEWAY_SOURCE.name}` as const
 const host = { slot: 'host', status: 'connected', connected: true, reachability: 'ok' }
-const secondary = { slot: 'secondary', status: 'reconnecting', connected: false, reachability: 'degraded' }
+const secondary = { slot: 'secondary', status: 'reconnecting', connected: false, reachability: 'degraded', detail: 'still trying to connect: no route to its host (errno 113)' }
 const ANSWER = {
   reachable: true, reachability: 'degraded', mode: 'live', redis_reachability: 'ok',
   deployment: { namespace: 'data', name: 'ib-gateway', ready: '1/1', mode: 'live', reachability: 'ok', detail: 'deployment ready' },
@@ -19,12 +19,12 @@ const ANSWER = {
 const block = (body: unknown | null) => ibGatewayBlock('ib-gateway', spec, { evaluation: { ok: true, data: { readings: [] } }, [key]: body == null ? { ok: false, reason: 'IB gateway: HTTP 502' } : { ok: true, data: ibGatewayOf(body) } } as unknown as BriefSources, now)
 
 describe('ib-gateway', () => {
-  it('only the host slot is to hold a session; the others are set aside, named and not a fault', () => {
+  it('only the host slot is to hold a session; the others are set aside, with the record and why it does not connect, and not a fault', () => {
     const b = block(ANSWER)
-    expect(b.card).toMatchObject({ state: 'watch', main: { value: '1/2', unit: 'slots connected', tone: 'idle' }, say: 'the host slot holds its session; secondary is set aside', met: { good: 1, of: 1 } })
+    expect(b.card).toMatchObject({ state: 'watch', main: { value: '1/2', unit: 'slots connected', tone: 'idle' }, say: 'the host slot holds its session; secondary is set aside 2026-11-12 (Owner, mem_01M8YB78PKDHQPRRQC6APP96N9); still trying to connect: no route to its host (errno 113)', met: { good: 1, of: 1 } })
     expect(b.card?.fault).toBeUndefined()
     expect(b.card?.exceptions).toMatchObject([{ key: 'idle', text: 'slot secondary', aside: 'reconnecting' }])
-    expect(b.rows.map(r => r.map(c => c.text))).toEqual([['Gateway', 'ok', '1/1 · live'], ['Its Redis', 'ok', '–'], ['Slot host', 'connected', '–'], ['Slot secondary', 'reconnecting', '–']])
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([['Gateway', 'ok', '1/1 · live'], ['Its Redis', 'ok', '–'], ['Slot host', 'connected', '–'], ['Slot secondary', 'reconnecting', 'set aside 2026-11-12 (Owner, mem_01M8YB78PKDHQPRRQC6APP96N9); still trying to connect: no route to its host (errno 113)']])
   })
 
   it('every slot connected and the platform says ok: clear', () => {
