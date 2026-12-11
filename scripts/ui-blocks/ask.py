@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A question and the seat it is asked of, as the lobby's address: whose (a domain) and what (a class).
 
-What comes from the words: classes[].heard and domains[].heard in console/ui-blocks.json. Whose is the domain the words
+What comes from the words: classes[].heard and domains[].heard in lobby/ui-blocks.json. Whose is the domain the words
 name, else the seat's own (domains[].seats), a temporary seat's its inviter's; a seat whose page is the whole lobby
 (whole[]), or none given, opens all of them, and one no domain holds opens its Board. The platform says a seat's page the
 same way on its card (api/internal/catalog blocks.go PageOf). Nothing here names a domain, a class or a seat.
@@ -16,7 +16,7 @@ import pathlib
 import re
 import sys
 
-REGISTRY = pathlib.Path(__file__).resolve().parents[2] / 'console' / 'ui-blocks.json'
+REGISTRY = pathlib.Path(__file__).resolve().parents[2] / 'lobby' / 'ui-blocks.json'
 
 
 def registry(path=REGISTRY):

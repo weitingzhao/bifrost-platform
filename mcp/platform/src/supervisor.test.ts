@@ -34,7 +34,7 @@ test('a change of the Console code get_brief loads moves the supervisor too', ()
   wantedCommit(git, A)
   assert.deepEqual(asked.slice(asked.indexOf('--') + 1), MCP_CODE)
   const tool = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'briefTool.ts'), 'utf8')
-  assert.match(tool, /console\/src\/pages\/brief/, 'where get_brief loads its modules from')
+  assert.match(tool, /lobby\/src\/pages\/brief/, 'where get_brief loads its modules from')
 })
 
 // The relay replays the client's initialize to a new server, swallows that

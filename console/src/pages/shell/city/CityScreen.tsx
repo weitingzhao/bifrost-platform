@@ -18,7 +18,7 @@ import { cityReadsKey } from './cityReads'
 import { defineBlocks } from '@/lib/blocks'
 import './cityScreen.css'
 
-/** The registered blocks this module draws (console/ui-blocks.json). */
+/** The registered blocks this module draws (lobby/ui-blocks.json). */
 defineBlocks('scene-city')
 
 // The Table look of the same place, loaded when it is opened.

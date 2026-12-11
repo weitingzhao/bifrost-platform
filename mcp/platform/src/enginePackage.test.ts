@@ -13,8 +13,8 @@ function world(version: string) {
   mkdirSync(join(dir, 'package')); writeFileSync(join(dir, 'package', 'package.json'), JSON.stringify({ name: 'bifrost-sdk', version }))
   execFileSync('tar', ['-czf', 'it.tgz', 'package'], { cwd: dir })
   const body = readFileSync(join(dir, 'it.tgz')), integrity = `sha512-${createHash('sha512').update(body).digest('base64')}`
-  mkdirSync(join(repo, 'console'), { recursive: true })
-  const lock = (sum = integrity) => writeFileSync(join(repo, 'console', 'package-lock.json'), JSON.stringify({ packages: { 'node_modules/bifrost-sdk': { version, resolved: 'http://x/it.tgz', integrity: sum } } }))
+  mkdirSync(join(repo, 'lobby'), { recursive: true })
+  const lock = (sum = integrity) => writeFileSync(join(repo, 'lobby', 'package-lock.json'), JSON.stringify({ packages: { 'node_modules/bifrost-sdk': { version, resolved: 'http://x/it.tgz', integrity: sum } } }))
   lock()
   return { repo, kept, body, lock, found: () => JSON.parse(readFileSync(join(repo, 'node_modules', 'bifrost-sdk', 'package.json'), 'utf8')).version as string }
 }
@@ -30,10 +30,10 @@ test('the engine is fetched once, as the lock names it, and stands where the Con
 })
 test('another file than the lock names is refused', async () => {
   const w = world('1.2.3')
-  await assert.rejects(engineAtHand(w.repo, w.kept, async () => new Uint8Array([1])), /not the one the Console's lock names/)
+  await assert.rejects(engineAtHand(w.repo, w.kept, async () => new Uint8Array([1])), /not the one the Lobby's lock names/)
 })
 test('a Console that has an old one of its own says so; one that has this one is used as it is', async () => {
-  const w = world('1.2.3'), own = join(w.repo, 'console', 'node_modules', 'bifrost-sdk')
+  const w = world('1.2.3'), own = join(w.repo, 'lobby', 'node_modules', 'bifrost-sdk')
   mkdirSync(own, { recursive: true }); writeFileSync(join(own, 'package.json'), JSON.stringify({ version: '1.0.0' }))
   await assert.rejects(engineAtHand(w.repo, w.kept, async () => w.body), /has bifrost-sdk 1\.0\.0 and its lock names 1\.2\.3: run npm ci/)
   writeFileSync(join(own, 'package.json'), JSON.stringify({ version: '1.2.3' }))

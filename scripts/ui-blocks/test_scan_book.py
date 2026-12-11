@@ -1,5 +1,5 @@
 """Origin: 2026-12-08 evening, the Owner on the SDK page: its total did not add up with the layer cards under it, the
-checks were classed by hand in several places, and one defect was counted by two checks. console/sdk-checks.json is
+checks were classed by hand in several places, and one defect was counted by two checks. lobby/sdk-checks.json is
 the one definition: every scan record this scanner sends is a check of the book or named outside it with why, every
 check of the book is a scan it sends, each in one cell, and no clause is counted twice."""
 import json
@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 import scan  # noqa: E402
 
 PLATFORM = os.path.dirname(os.path.dirname(HERE))
-BOOK = json.load(open(os.path.join(PLATFORM, 'console', 'sdk-checks.json'), encoding='utf-8'))
+BOOK = json.load(open(os.path.join(PLATFORM, 'lobby', 'sdk-checks.json'), encoding='utf-8'))
 SENT = set(re.findall(r"'(ui_[a-z_]+)': \(", open(os.path.join(HERE, 'scan.py'), encoding='utf-8').read()))
 
 

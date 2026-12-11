@@ -92,8 +92,8 @@ func (f *overlapFiles) store(k Kept) {
 func everyonesFile(p string) bool {
 	switch p {
 	case "config/domain-ownership.json", "console/domain-ownership.json", "config/catalog-index.json", "config/actions-catalog.json",
-		"console/ui-blocks.json", "console/page-logic.json", "api/internal/mcp/tools.json", "agent-config/TECH_DEBT.md", "agent-config/charters/seats.yaml",
-		"console/src/pages/brief/blockModules.ts", "mcp/platform/src/stdioToolNames.ts", "mcp/platform/naming.json",
+		"lobby/ui-blocks.json", "lobby/page-logic.json", "api/internal/mcp/tools.json", "agent-config/TECH_DEBT.md", "agent-config/charters/seats.yaml",
+		"lobby/src/pages/brief/blockModules.ts", "mcp/platform/src/stdioToolNames.ts", "mcp/platform/naming.json",
 		"agent-config/CAPABILITIES.md", "agent-config/RATCHETS.md", "agent-config/charters/README.md", "docs/AGENT_FLOWS.md":
 		return true
 	}
@@ -115,7 +115,7 @@ func everyonesFile(p string) bool {
 
 const keptBlockFiles = "ui-block-files"
 
-const briefDir = "console/src/pages/brief/"
+const briefDir = "lobby/src/pages/brief/"
 
 var defineBlocks = regexp.MustCompile(`defineBlocks\(([^)]*)\)`)
 var quotedID = regexp.MustCompile(`'([a-z0-9-]+)'`)

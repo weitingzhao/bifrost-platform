@@ -38,7 +38,7 @@ class Reads(unittest.TestCase):
             self.assertEqual(len(scan.routes_no_block(own, bare)), 1)
 
     def test_routes_said_to_need_no_block_are_routes_of_a_contract(self):
-        registry = json.loads(scan.read(os.path.join(scan.PLATFORM, 'console', 'ui-blocks.json')))
+        registry = json.loads(scan.read(os.path.join(scan.PLATFORM, 'lobby', 'ui-blocks.json')))
         owned = json.loads(scan.read(os.path.join(scan.PLATFORM, 'config', 'domain-ownership.json')))
         gets = {r['path'] for d in owned['domains'] for r in (d.get('contracts') or {}).get('request_response') or [] if r['method'] == 'GET'}
         for r in registry['routes_no_block']:

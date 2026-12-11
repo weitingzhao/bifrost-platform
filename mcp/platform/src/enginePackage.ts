@@ -1,6 +1,6 @@
 /**
- * The engine the Console's brief modules stand on is a package, bifrost-sdk, at the version the Console's lock names.
- * The copies of the repository this server runs from have none of the Console's packages, and a second naming of the
+ * The engine the Lobby's brief modules stand on is a package, bifrost-sdk, at the version the Lobby's lock names.
+ * The copies of the repository this server runs from have none of the Lobby's packages, and a second naming of the
  * version here could be another one: so it is fetched as the lock names it, kept on this machine once a version, and
  * put where those modules look.
  */
@@ -17,13 +17,13 @@ const NAME = 'bifrost-sdk'
 
 export async function engineAtHand(repo = REPO, kept = KEPT, get: (url: string) => Promise<Uint8Array> = fetched): Promise<void> {
   const of = (file: string) => JSON.parse(readFileSync(file, 'utf8'))
-  const { version, resolved, integrity } = of(join(repo, 'console', 'package-lock.json')).packages[`node_modules/${NAME}`] as { version: string; resolved: string; integrity: string }
-  const own = join(repo, 'console', 'node_modules', NAME, 'package.json')
+  const { version, resolved, integrity } = of(join(repo, 'lobby', 'package-lock.json')).packages[`node_modules/${NAME}`] as { version: string; resolved: string; integrity: string }
+  const own = join(repo, 'lobby', 'node_modules', NAME, 'package.json')
   if (existsSync(own) && of(own).version === version) return
   const at = join(kept, createHash('sha256').update(integrity).digest('hex').slice(0, 16))
   if (!existsSync(at)) {
     const body = await get(resolved), [kind, sum] = integrity.split(/-(.*)/s) as [string, string]
-    if (createHash(kind).update(body).digest('base64') !== sum) throw new Error(`${NAME} ${version} at ${resolved} is not the one the Console's lock names`)
+    if (createHash(kind).update(body).digest('base64') !== sum) throw new Error(`${NAME} ${version} at ${resolved} is not the one the Lobby's lock names`)
     mkdirSync(kept, { recursive: true })
     const tmp = mkdtempSync(join(kept, '.tmp-'))
     try {
@@ -33,8 +33,8 @@ export async function engineAtHand(repo = REPO, kept = KEPT, get: (url: string) 
       try { renameSync(join(tmp, 'package'), at) } catch (e) { if (!existsSync(at)) throw e }
     } finally { rmSync(tmp, { recursive: true, force: true }) }
   }
-  // Where the Console has an old one of its own, that is the one its modules find; it is told rather than used unsaid.
-  if (existsSync(own)) throw new Error(`this checkout's console has ${NAME} ${of(own).version} and its lock names ${version}: run npm ci in ${join(repo, 'console')}`)
+  // Where the Lobby has an old one of its own, that is the one its modules find; it is told rather than used unsaid.
+  if (existsSync(own)) throw new Error(`this checkout's lobby has ${NAME} ${of(own).version} and its lock names ${version}: run npm ci in ${join(repo, 'lobby')}`)
   const dir = join(repo, 'node_modules'), link = join(dir, NAME)
   let was: string | undefined
   try { was = readlinkSync(link) } catch { /* none yet */ }

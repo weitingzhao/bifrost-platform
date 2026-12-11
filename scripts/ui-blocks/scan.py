@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Count how far the front end keeps ZONE-2: four numbers, reported, never a gate.
 
-  s2_unregistered  block ids declared with defineBlocks(...) in console/src and bifrost-ui/src that
-                   console/ui-blocks.json does not register (target 0)
+  s2_unregistered  block ids declared with defineBlocks(...) in console/src, lobby/src and bifrost-ui/src that
+                   lobby/ui-blocks.json does not register (target 0)
   s2_ungenerated   entries describing a block in the skills directory whose file carries no generated
                    header (a table row or heading naming a registered block's address value or id)
-  s1_direct        lines outside console/src/api/ (and in bifrost-ui/src) that write /api/v1, tests left out
-  s1_imports       imports, by files outside console/src/api/, of an api/ client other than engine.ts that
+  s1_direct        lines outside src/api/ of the two, console and lobby (and in bifrost-ui/src) that write /api/v1, tests left out
+  s1_imports       imports, by files outside src/api/ of the two, of an api/ client other than engine.ts that
                    requests /api/v1
 
 Two more on the registry itself, from its layers table (each scheme's parent of each layer):
@@ -18,10 +18,10 @@ Two more on the registry itself, from its layers table (each scheme's parent of 
                    layer with the same within, in the product's order (rounds above their goal; target 0)
 
 One on the code reading data instead of being handed it:
-  hardcoded_ids    code lines in console/src and bifrost-ui/src (tests left out) whose string literals name a
+  hardcoded_ids    code lines in console/src, lobby/src and bifrost-ui/src (tests left out) whose string literals name a
                    seat of the roster (infra agent-config/charters/seats.yaml, as a whole literal) or a ledger
                    entry (<seat>/<G|S|I|N|D|R><n>); comments do not count (target 0)
-  ledger_counts    code lines in console/src (tests left out) of a file handling ledger entries that count a filtered
+  ledger_counts    code lines in console/src and lobby/src (tests left out) of a file handling ledger entries that count a filtered
                    collection of entries or take a share of done over a total: the ledger read is to give those numbers
                    (R6 I41; target 0)
   block_lacks      registered blocks lacking a part: S, a card (summary), an ask, a line (Brief spec 1a, have or
@@ -53,8 +53,8 @@ sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
                    calls it, no block with a text face reads it, and the registry does not say it needs none; an
                    agent reaches that number only by building a request (reads, the sideways edge)
   blocks_no_summary  blocks of the brief product that no preset (summary) shows, less those saying why (no_summary)
-  code_copied, api_copied  files of console/src and of api/ sharing a run of 50 tokens with another file (code written twice)
-  page_logic       entries of console/page-logic.json still worked out on the page, not behind the API
+  code_copied, api_copied  files of console/src and lobby/src, and of api/, sharing a run of 50 tokens with another file (code written twice)
+  page_logic       entries of lobby/page-logic.json still worked out on the page, not behind the API
   skills_dangling  b=<id> and preset=<id> in the skills that name no registered block or preset (assembly)
 
 Usage: scan.py [--ui <bifrost-ui checkout>] [--skills <.claude/skills dir>] [--seats <seats.yaml>] [--json]
@@ -401,7 +401,7 @@ def block_parts(registry, path):
 # The widget standard's clauses one block is checked against (BRIEF-SPEC 5k), in the order the alignment block lists
 # them. A clause added to the standard is added here in the same commit, so no rule goes unmeasured.
 # The widget standard's clauses this scan counts. in-summary (a preset shows the block, spec 5a) is the SDK book's
-# check law_scan_ui_blocks_no_summary (Blocks, Connected): one defect is counted by one check (console/sdk-checks.json).
+# check law_scan_ui_blocks_no_summary (Blocks, Connected): one defect is counted by one check (lobby/sdk-checks.json).
 STANDARD = ('S', 'card', 'line', 'ask', 'tab', 'own-card', 'big')
 TAB_MAX = 14
 
@@ -671,10 +671,10 @@ def code_files(root, exts):
             if f.endswith(exts) and not COPY_SKIP.search(os.path.join(d, f).replace(os.sep, '/'))]
 
 
-def copied(root, exts):
+def copied(roots, exts):
     """(path, line, ref) of the first run of COPY_RUN tokens each file shares with another file, the ref naming that
     other file and how much of this one is copied; and how many files were read."""
-    files = code_files(root, exts)
+    files = [f for root in roots for f in code_files(root, exts)]
     toks = {p: tokens(p) for p in files}
     at = collections.defaultdict(list)
     for p in files:
@@ -692,12 +692,12 @@ def copied(root, exts):
     out = []
     for p in sorted(dup):
         i, q = other[p]
-        out.append((p, toks[p][i][1], f'{round(100 * len(dup[p]) / len(toks[p]))}% also in {os.path.relpath(q, root)}'))
+        out.append((p, toks[p][i][1], f'{round(100 * len(dup[p]) / len(toks[p]))}% also in {os.path.relpath(q, os.path.commonpath(roots))}'))
     return out, len(files)
 
 
 def page_logic(list_path):
-    """(path, line, ref) of every entry of console/page-logic.json still worked out on the page (its mark stands in its
+    """(path, line, ref) of every entry of lobby/page-logic.json still worked out on the page (its mark stands in its
     file), and how many entries there are."""
     entries = json.loads(read(list_path))['entries']
     top = os.path.dirname(os.path.dirname(list_path))
@@ -850,20 +850,21 @@ def main():
     ap.add_argument('--records')
     a = ap.parse_args()
 
-    registry_path = os.path.join(PLATFORM, 'console', 'ui-blocks.json')
+    registry_path = os.path.join(PLATFORM, 'lobby', 'ui-blocks.json')
     registry = json.loads(read(registry_path))
     ids = {b['id'] for b in registry['blocks']}
-    console_src = os.path.join(PLATFORM, 'console', 'src')
+    # The two applications that draw: the Ops Console and the Lobby.
+    apps = [os.path.join(PLATFORM, app, 'src') for app in ('console', 'lobby')]
     ui_src = os.path.join(a.ui, 'src')
     has_ui = os.path.isdir(ui_src)
     has_skills = os.path.isdir(a.skills)
 
-    decl = declared(console_src) + (declared(ui_src) if has_ui else [])
+    decl = [x for src in apps for x in declared(src)] + (declared(ui_src) if has_ui else [])
     unregistered = [(p, n, i) for p, n, i in decl if i not in ids]
     skill_rows = ungenerated(a.skills, registry, ids) if has_skills else []
-    direct_console = direct_lines(console_src, True)
+    direct_apps = [x for src in apps for x in direct_lines(src, True)]
     direct_ui = direct_lines(ui_src, False) if has_ui else []
-    imports = client_imports(console_src)
+    imports = [x for src in apps for x in client_imports(src)]
     inverted, unset, order = layer_faults(registry, registry_path)
     lacking, guessed = block_parts(registry, registry_path)
     standard, standard_of = block_standard(registry, registry_path)
@@ -884,12 +885,12 @@ def main():
     dangling = skills_dangling(a.skills, registry) if has_skills_dir else []
     has_seats = os.path.isfile(a.seats)
     seats = seat_ids(a.seats) if has_seats else set()
-    hard_console = hardcoded_ids([console_src], seats)
+    hard_apps = hardcoded_ids(apps, seats)
     hard_ui = hardcoded_ids([ui_src], seats) if has_ui else []
-    counted = ledger_counts(console_src)
-    copied_console, console_files = copied(console_src, ('.ts', '.tsx'))
-    copied_api, api_files = copied(api_dir, ('.go',))
-    logic_path = os.path.join(PLATFORM, 'console', 'page-logic.json')
+    counted = [x for src in apps for x in ledger_counts(src)]
+    copied_apps, app_files = copied(apps, ('.ts', '.tsx'))
+    copied_api, api_files = copied([api_dir], ('.go',))
+    logic_path = os.path.join(PLATFORM, 'lobby', 'page-logic.json')
     logic, logic_of = page_logic(logic_path)
 
     out = {
@@ -899,7 +900,7 @@ def main():
         'unregistered_ids': sorted({i for _, _, i in unregistered}),
         'not_declared': sorted(ids - {i for _, _, i in decl}),
         's2_ungenerated': len(skill_rows) if has_skills else None,
-        's1_direct': {'console': len(direct_console), 'bifrost-ui': len(direct_ui) if has_ui else None},
+        's1_direct': {'console': len(direct_apps), 'bifrost-ui': len(direct_ui) if has_ui else None},
         's1_imports': len(imports),
         'layer_inverted': len(inverted),
         'inverted': [r for _, _, r in inverted],
@@ -926,14 +927,14 @@ def main():
         'routes_no_block_by_domain': dict(sorted(collections.Counter(r.split(':')[0] for _, _, r in unseen).items(),
                                                  key=lambda kv: -kv[1])),
         'out_of_order': [r for _, _, r in order],
-        'hardcoded_ids': {'console': len(hard_console) if has_seats else None,
+        'hardcoded_ids': {'console': len(hard_apps) if has_seats else None,
                           'bifrost-ui': len(hard_ui) if has_seats and has_ui else None},
         'hardcoded': [f'{os.path.relpath(p, PLATFORM if p.startswith(PLATFORM) else os.path.dirname(a.ui))}:{n} {r}'
-                      for p, n, r in hard_console + hard_ui],
-        'code_copied': [len(copied_console), console_files],
+                      for p, n, r in hard_apps + hard_ui],
+        'code_copied': [len(copied_apps), app_files],
         'api_copied': [len(copied_api), api_files],
         'page_logic': [len(logic), logic_of],
-        'copied': [f'{os.path.relpath(p, PLATFORM)}:{n} {r}' for p, n, r in copied_console + copied_api],
+        'copied': [f'{os.path.relpath(p, PLATFORM)}:{n} {r}' for p, n, r in copied_apps + copied_api],
         'ledger_counts': len(counted),
         'ledger_counted': [f'{os.path.relpath(p, PLATFORM)}:{n} {r}' for p, n, r in counted],
     }
@@ -950,9 +951,9 @@ def main():
         recs = records({
             # Every rule a part of a whole (RULE 2): the code rules by file of the files read, the registry's by block.
             'ui_skill_ungenerated': ('hand-written-block-entry', skill_rows, [a.skills] if has_skills else [], skill_files, 'file'),
-            'ui_api_direct': ('direct-api-v1', [(p, n, '/api/v1') for p, n in direct_console + direct_ui], [console_src] + ui_roots,
-                              lambda r: view_files(r, r == console_src), 'file'),
-            'ui_api_imports': ('api-client-import', imports, [console_src], lambda r: view_files(r, True), 'file'),
+            'ui_api_direct': ('direct-api-v1', [(p, n, '/api/v1') for p, n in direct_apps + direct_ui], apps + ui_roots,
+                              lambda r: view_files(r, r in apps), 'file'),
+            'ui_api_imports': ('api-client-import', imports, apps, lambda r: view_files(r, True), 'file'),
             'ui_layer_inverted': ('layer-inverted', inverted, [registry_path], len(registry['blocks'])),
             'ui_layer_unset': ('layer-unset', unset, [registry_path], len(layered_blocks(registry))),
             'ui_layer_order': ('layer-order', order, [registry_path], len(registry['blocks'])),
@@ -969,12 +970,12 @@ def main():
             'ui_blocks_no_summary': ('block-no-summary', no_summary, [registry_path], brief_blocks(registry)),
             'ui_skills_dangling': ('skill-dangling', dangling, [a.skills] if has_skills_dir else [],
                                    skill_addresses(a.skills) if has_skills_dir else 0),
-            'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else [],
+            'ui_hardcoded_ids': ('hardcoded-id', hard_apps + hard_ui, (apps + ui_roots) if has_seats else [],
                                  lambda r: view_files(r, False), 'file'),
-            'ui_code_copied': ('code-copied', copied_console, [console_src], console_files),
+            'ui_code_copied': ('code-copied', copied_apps, apps, app_files),
             'ui_api_copied': ('code-copied', copied_api, [api_dir], api_files),
-            'ui_page_logic': ('page-logic', logic, [console_src], logic_of),
-            'ui_ledger_counts': ('ledger-count', counted, [console_src]),
+            'ui_page_logic': ('page-logic', logic, apps, logic_of),
+            'ui_ledger_counts': ('ledger-count', counted, apps),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:
             json.dump(recs, f, ensure_ascii=False)

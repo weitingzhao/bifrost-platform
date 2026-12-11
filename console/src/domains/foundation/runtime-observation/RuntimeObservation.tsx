@@ -14,7 +14,7 @@ import { JourneyLookup } from './JourneyLookup'
 import { StateRow } from '@/components/layout/consoleLayoutV0'
 import { defineBlocks } from '@/lib/blocks'
 
-/** The registered blocks this module draws (console/ui-blocks.json). */
+/** The registered blocks this module draws (lobby/ui-blocks.json). */
 defineBlocks('scene-signals')
 
 const links = [{label: 'Agents', href: '#collaboration'}, {label: 'City', href: '#city'}, {label: 'Console', href: '#system'}]

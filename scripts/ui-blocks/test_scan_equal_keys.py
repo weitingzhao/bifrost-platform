@@ -19,7 +19,7 @@ class EqualKeys(unittest.TestCase):
             self.assertEqual(scan.equal_keys(p), ['a'])
 
     def test_the_registry_writes_no_key_twice(self):
-        self.assertEqual(scan.equal_keys(os.path.join(os.path.dirname(os.path.dirname(HERE)), 'console', 'ui-blocks.json')), [])
+        self.assertEqual(scan.equal_keys(os.path.join(os.path.dirname(os.path.dirname(HERE)), 'lobby', 'ui-blocks.json')), [])
 
 
 if __name__ == '__main__':

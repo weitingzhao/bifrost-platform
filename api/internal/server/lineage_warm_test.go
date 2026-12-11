@@ -14,7 +14,7 @@ import (
 // window the Console reads is built at start.
 // Control: the 90-day window the ledger reads stays first.
 func TestLineageWarmCoversConsoleWindow(t *testing.T) {
-	src, err := os.ReadFile("../../../console/src/pages/brief/liveActivity.ts")
+	src, err := os.ReadFile("../../../lobby/src/pages/brief/liveActivity.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

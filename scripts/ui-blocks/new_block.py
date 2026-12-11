@@ -9,10 +9,10 @@ and the evaluation readings it reads; what the block says and how it lays them o
       [--goal "<what it is to reach>" | --counted-in <block>] [--said] [--dry-run]
 
 It writes, in the platform checkout it sits in:
-  console/ui-blocks.json                          the entry, families S and XL, ask_source guessed, its reads and summary
-  console/src/pages/brief/<camel>Block.ts         defineBlocks, the readings, build(), the module (card: true)
-  console/src/pages/brief/__tests__/<camel>Block.test.ts  a read, a reading not measured, a failed read
-  console/src/pages/brief/blockModules.ts         the import and the module in MODULES
+  lobby/ui-blocks.json                          the entry, families S and XL, ask_source guessed, its reads and summary
+  lobby/src/pages/brief/<camel>Block.ts         defineBlocks, the readings, build(), the module (card: true)
+  lobby/src/pages/brief/__tests__/<camel>Block.test.ts  a read, a reading not measured, a failed read
+  lobby/src/pages/brief/blockModules.ts         the import and the module in MODULES
 The entry, the module and the id in its product's list go after the line's own last one (last when the line has none),
 so two lines adding a block at the same time edit different places and land without a conflict.
 
@@ -53,7 +53,7 @@ TAB_MAX = 14  # Brief spec 5e: a name longer than this gives the tab a short one
 
 
 def engine_reads_known(text: str) -> dict[str, set[str]]:
-    """The engine reads the console's tests answer (console/src/test/engineAnswers.ts ENGINE_READ_PATHS), by group: a
+    """The engine reads the Lobby's tests answer (lobby/src/test/engineAnswers.ts ENGINE_READ_PATHS), by group: a
     read missing here is most likely missing from the engine too, so the scaffold says so (it does not refuse: the
     engine may serve it before the fixture lists it)."""
     m = re.search(r'ENGINE_READ_PATHS[^=]*=\s*\{(.*?)\n\}', text, re.S)
@@ -543,7 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
 
     root = a.root
-    reg_path, brief = root / 'console' / 'ui-blocks.json', root / 'console' / 'src' / 'pages' / 'brief'
+    reg_path, brief = root / 'lobby' / 'ui-blocks.json', root / 'lobby' / 'src' / 'pages' / 'brief'
     mod_path = brief / 'blockModules.ts'
     reg_text = reg_path.read_text()
     reg = json.loads(reg_text)
@@ -628,10 +628,10 @@ def main(argv: list[str] | None = None) -> int:
                              else (block_file(a, readings), test_file(a, readings, made)))
     if a.source:
         group, name = ENGINE_READ.match(a.engine).groups()
-        fixture = root / 'console' / 'src' / 'test' / 'engineAnswers.ts'
+        fixture = root / 'lobby' / 'src' / 'test' / 'engineAnswers.ts'
         listed = engine_reads_known(fixture.read_text()) if fixture.exists() else {}
         if listed and name not in listed.get(group, set()):
-            print(f'warning: {group} · {name} is not among the engine reads the tests know (console/src/test/engineAnswers.ts);\n'
+            print(f'warning: {group} · {name} is not among the engine reads the tests know (lobby/src/test/engineAnswers.ts);\n'
                   f'  check the engine serves it: curl -s https://ops.bifrost.lan/engine/v1/live, reads.listed.{group}; if not, ask the engine line')
     writes = [(reg_path, new_reg), (block_path, block_text), (test_path, test_text), (mod_path, new_mod)]
     for path, text in writes:
@@ -645,7 +645,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f'the page reads it through the engine ({a.engine.replace(".", " · ", 1)})')
             print('first: put a real answer of ' + a.source + ' into the test (its MCP tool, or the route): the made-up one passes whatever the parse does')
         print('next: fill the TODOs (scope, say, when it is watch, exceptions; the test\'s readings), then\n'
-              '  cd console && npx vitest run src/pages/brief\n'
+              '  cd lobby && npx vitest run src/pages/brief\n'
               '  open #brief?b=' + a.id + ', @s, &as=text' + (f', #brief?preset={a.preset}' if a.preset else ''))
     return 0
 

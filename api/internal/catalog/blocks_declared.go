@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// The registry's other side (ZONE-2 s2): the block ids the Console's modules
+// The registry's other side (ZONE-2 s2): the block ids the Lobby's and the Console's modules
 // declare they draw, one top-level defineBlocks('id', …) call each. Kept from
 // the registry's own repository each round, the ids of each file with the
 // blob it was read at, so a round reads again only the files whose blob
@@ -18,8 +18,12 @@ import (
 const keptUIDeclared = "ui-blocks-declared"
 
 // uiDeclaredDir is where the modules that draw blocks live, beside the
-// registry file (console/ui-blocks.json declares console/src).
-const uiDeclaredDir = "src/"
+// registry file (lobby/ui-blocks.json declares lobby/src); consoleDir is
+// where the Ops Console's do, another application (order.md, row 4).
+const (
+	uiDeclaredDir = "src/"
+	consoleDir    = "console/src/"
+)
 
 var (
 	uiDefine  = regexp.MustCompile(`defineBlocks\(([^)]*)\)`)
@@ -54,7 +58,7 @@ func (s *Scanner) keepUIDeclared(repo string, t Tree) {
 	k := keptDeclared{Commit: t.Commit, Dir: dir, Files: map[string]declaredFile{}}
 	moved := before.Dir != dir
 	for _, f := range t.Files {
-		if !strings.HasPrefix(f, dir) || !(strings.HasSuffix(f, ".ts") || strings.HasSuffix(f, ".tsx")) || uiTest.MatchString(f) {
+		if !(strings.HasPrefix(f, dir) || strings.HasPrefix(f, consoleDir)) || !(strings.HasSuffix(f, ".ts") || strings.HasSuffix(f, ".tsx")) || uiTest.MatchString(f) {
 			continue
 		}
 		blob := ""

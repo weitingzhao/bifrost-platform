@@ -85,6 +85,6 @@ export async function saveEngineReads(input: { name: string; paths?: string[] },
   return {
     folder, saved: saved.length, failed: saved.filter(s => s.status >= 400).map(s => `${s.path} → HTTP ${s.status}`),
     refused, reads_in_folder: Object.keys(index.reads).length,
-    next: `cd bifrost-platform/console && PROD_READ_SNAPSHOT=${folder} PROD_READ_ENGINE=http://127.0.0.1:8796 npm run dev:prod-read`,
+    next: `cd bifrost-platform/lobby && PROD_READ_SNAPSHOT=${folder} PROD_READ_ENGINE=http://127.0.0.1:8796 npm run dev:prod-read`,
   }
 }

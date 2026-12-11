@@ -1,6 +1,6 @@
 /**
  * get_brief: the Console's #brief blocks as compact text, for an agent to judge from (UI pilot, 2026-12-04). It runs
- * the Console's own pure brief modules (console/src/pages/brief: briefSpec, briefModel, briefCells, servicesBlocks,
+ * the Lobby's own pure brief modules (lobby/src/pages/brief: briefSpec, briefModel, briefCells, servicesBlocks,
  * briefText) and the engine they run on, by its door for agents (bifrost-sdk/agents, no React), so the page a person opens and the text an agent reads decide the same reads and draw the same blocks.
  *
  * The modules are imported when the tool is called, never at the top: every session's MCP server starts from the
@@ -43,7 +43,7 @@ export function briefAddress(args: BriefArgs): string {
 
 type Spec = { blocks: string[] }
 type SpecModule = { parseBriefHash(hash: string): Spec }
-/** One of the engine's reads by name (console/src/pages/brief/engineReads.ts). */
+/** One of the engine's reads by name (lobby/src/pages/brief/engineReads.ts). */
 type EngineRead = { group: string; name: string; params: Record<string, string> }
 type Get = (path: string, read?: EngineRead) => Promise<unknown>
 type TextModule = {
@@ -53,8 +53,8 @@ type TextModule = {
   engineAnswer(read: EngineRead, ask: (path: string, headers?: Record<string, string>) => Promise<unknown>): Promise<unknown>
 }
 
-/** Where the Console's brief modules are, from this file (mcp/platform/src → console/src/pages/brief). */
-export const BRIEF_MODULES = new URL('../../../console/src/pages/brief/', import.meta.url)
+/** Where the Lobby's brief modules are, from this file (mcp/platform/src → lobby/src/pages/brief). */
+export const BRIEF_MODULES = new URL('../../../lobby/src/pages/brief/', import.meta.url)
 
 /**
  * The page's whole address, so an agent that never read the Skill does not build one (12-04: a Codex session wrote
@@ -151,7 +151,7 @@ export async function briefText(
 /** Runs git in the checkout this server's brief modules are loaded from (the bifrost-platform repository). */
 export type Git = (args: string[]) => string
 
-const BRIEF_PATHS = ['console/src/pages/brief', 'console/package.json']
+const BRIEF_PATHS = ['lobby/src/pages/brief', 'lobby/package.json']
 const COMMIT = /^[0-9a-f]{40}$/
 
 /**
@@ -204,7 +204,7 @@ export function briefView(blocks: readonly string[]): string {
   return `page=brief; format=text${names.length ? `; blocks=${names.join(',')}` : ''}`
 }
 
-/** The note's media type, body and limit, as the Console's notes reader checks them (console/src/pages/brief/briefNotes.ts):
+/** The note's media type, body and limit, as the Console's notes reader checks them (lobby/src/pages/brief/briefNotes.ts):
  *  a JSON body, because the UI engine forwards only JSON answers. */
 export const NOTE_MEDIA = 'application/json'
 export const noteBody = (text: string, days?: number, line?: string): string => JSON.stringify({ kind: 'brief-note', text, ...(days != null ? { days } : {}), ...(line !== undefined ? { line } : {}) })

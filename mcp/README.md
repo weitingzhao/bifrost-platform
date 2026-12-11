@@ -107,7 +107,7 @@ Without `PLATFORM_TOKEN_ENV_KEY` the server takes the operator key, then the adm
 cd mcp/platform
 npm install
 npm run type-check
-npm test                 # node --test; get_brief's tests also need console/node_modules
+npm test                 # node --test; get_brief's tests also need lobby/node_modules
 npm run gen:tools        # after adding or changing a tool: rewrites api/internal/mcp/tools.json
 ```
 

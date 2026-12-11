@@ -64,6 +64,7 @@ npm run dev:prod-read                      # says whether ../bifrost-ui is at th
   npm run dev:prod-read`. Open the page: every platform read it lacks is listed in the folder's `missing.txt`; the MCP
   tool `save_engine_reads name=<name>` saves them from PROD (reads about sign-in or secrets are refused); reload. Add
   `LEDGER_SNAPSHOT_TARGET` to take the ledger's lines from a `ledgerdiff -serve` snapshot instead.
+- The Lobby's pages (/lobby/, every #brief address) are `lobby/`'s: the same there, with `LOBBY_PORT` for the port.
 - In a delivery, write two lines: what was confirmed locally against PROD, and what is left to confirm on PROD.
 
 With the trade dev stack running (`cd ../bifrost-trade-infra && make dev`), the matrix should show green reachability for local nginx + APIs.
@@ -82,6 +83,7 @@ Edit network layout in `config/topology.yaml` (hosts, edges, K3s roles). Console
 ```
 api/       Go control-plane API (:8780)
 console/   React Utility UI (:5180) — Architecture catalogs are the single source of governance truth
+lobby/     Bifrost's folder for the SDK (bifrost-sdk): the Lobby, an application of its own, with its own packages
 agent/     Node agent (Phase B placeholder)
 mcp/       MCP tools (Phase P2 placeholder)
 config/    environments.yaml + ops-context.yaml (spine) + topology.yaml

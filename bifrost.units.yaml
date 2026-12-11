@@ -1,6 +1,6 @@
 # What CI tests in this repository, and with what (CI design v4 §3.2, landing
 # stage 2). The platform reads this file from a commit's tree and computes the
-# plan: one unit a Go package with tests, one for the console, one for the
+# plan: one unit a Go package with tests, one for the console, one for the Lobby, one for the
 # repository's own checks; each task of a unit has a key, the hash of exactly
 # what it reads. Same key, same result: it is not run again.
 #
@@ -263,12 +263,12 @@ modules:
       # 2026-11-20: agentrt/agentrtapi folded in; its fuzz reads the console's
       # agentRuntime.ts (the rest it read is under api). 2026-12-05: the
       # lineage warm test reads the window liveActivity.ts asks for.
-      api/internal/server: ["api", "config/agent-tasks.yaml", "config/domain-ownership.json", "console/src/api/agentRuntime.ts", "console/src/pages/brief/liveActivity.ts"]
+      api/internal/server: ["api", "config/agent-tasks.yaml", "config/domain-ownership.json", "console/src/api/agentRuntime.ts", "lobby/src/pages/brief/liveActivity.ts"]
       api/internal/statefile: ["api/internal/statefile"]
       api/internal/storedurability: ["api"]
       # TestTheOwnershipTableSelectsTheServerPackage selects by the real declaration.
       api/internal/testscope: ["api", "bifrost.units.yaml"]
-      api/internal/unitscript: ["api", "scripts", "bifrost.units.yaml", "console"]
+      api/internal/unitscript: ["api", "scripts", "bifrost.units.yaml", "console", "lobby"]
       # Reads only its own testdata (four real TaskRuns) and the test database.
       api/internal/unitexec: ["api/internal/unitexec/testdata"]
       api/internal/tradevocab: ["api"]
@@ -317,6 +317,33 @@ modules:
       typecheck: {}
       lint: {}
       test: {shards: 4}
+      build: {}
+
+  # The Lobby (the SDK with Bifrost's folder): another application, with packages of its own.
+  - name: lobby
+    kind: node
+    root: lobby
+    # sdkProbes.test.ts reads the tests that prove each probe, in scripts/ui-blocks and the Go files named here.
+    # mcp/platform loads this module's pages in its own tests, which run where this one is installed.
+    needs:
+      - "bifrost-ui:."
+      - "bifrost-trade-infra:k8s/cicd/tekton/task-unit-run.yaml"
+      - scripts/ui-blocks
+      - api/internal/catalog/capabilities_test.go
+      - api/internal/catalog/shape_test.go
+      - api/internal/catalog/standard_test.go
+      - api/internal/catalog/tableuse_test.go
+      - api/internal/evalreadings/bus_test.go
+      - api/internal/evalreadings/mcp_test.go
+      - api/internal/evalreadings/skills_test.go
+      - api/internal/httpmetrics/views_test.go
+      - mcp/platform
+    image: docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+    template: bifrost-unit-run
+    tasks:
+      typecheck: {}
+      lint: {}
+      test: {shards: 2}
       build: {}
 
   - name: repo

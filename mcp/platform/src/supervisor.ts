@@ -63,9 +63,9 @@ export function fetchMain(git: Git, stampFile = join(cacheDir(), 'last-fetch'), 
   }
 }
 
-/** The code a session runs: this server, and the Console modules get_brief loads from the same copy (briefTool.ts).
+/** The code a session runs: this server, and the Lobby's modules get_brief loads from the same copy (briefTool.ts).
  *  2026-12-09: get_brief of a summary page failed in every session, and its fix under console/ reached none of them. */
-export const MCP_CODE = ['mcp/platform', ':(glob)console/src/pages/brief/**/*.ts', 'console/package.json', 'console/ui-blocks.json']
+export const MCP_CODE = ['mcp/platform', ':(glob)lobby/src/pages/brief/**/*.ts', 'lobby/package.json', 'lobby/ui-blocks.json']
 
 /** The commit to run: origin/main when it changed the MCP code since `current`, else `current`. */
 export function wantedCommit(git: Git, current: string | undefined): string | undefined {

@@ -10,10 +10,8 @@ const CSS_FILES = [
   path.join(SRC, 'styles/opsAppearance.css'),
   path.resolve(process.env.BIFROST_UI_DIR ?? path.resolve(SRC, '../../../bifrost-ui'), 'src/styles/bifrost-ui.css'),
   // main.tsx imports ops-look after bifrost-ui; it defines the Ops tokens (--chart-*, --widget-*, --ring)
-  // that brief cards use without a fallback (code-health raw colours, 12-07).
+  // used without a fallback (code-health raw colours, 12-07).
   path.resolve(process.env.BIFROST_UI_DIR ?? path.resolve(SRC, '../../../bifrost-ui'), 'src/styles/ops-look.css'),
-  // The six state colours (--state-*), which the Lobby's looks name (pages/brief/themes/tokens.ts).
-  path.join(SRC, 'pages/brief/brief.css'),
 ]
 
 /**

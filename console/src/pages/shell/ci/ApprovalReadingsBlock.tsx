@@ -11,7 +11,7 @@ import {
  * Work > CI > Approvals (read-only): what the approval records say was asked, by day and by who asked. Every count
  * leads to the requests behind it. Not read is not none: a failed read never draws as an empty table.
  *
- * This is the registered block approvals-readings (console/ui-blocks.json) drawn on the CI page: the same read and the
+ * This is the registered block approvals-readings (lobby/ui-blocks.json) drawn on the CI page: the same read and the
  * same model (approvalReadingsModel) as its brief face (pages/brief/approvalsBlocks.ts, #brief?b=approvals-readings),
  * here with a link to each request. No card or heading of its own: the CI page's fold is both.
  */

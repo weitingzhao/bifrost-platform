@@ -37,6 +37,7 @@
 |--------|------|
 | `api/` | Go — 环境注册、连通性/权限矩阵探测、未来审计 API |
 | `console/` | React **Bifrost Ops Console** :5180 — sidebar Command Hierarchy: Seat (Mission Control) · Partner (Engineer) · Mission (Satellite + Rocket) · Support (Ground Systems + Subcontractors); Governance in User → Guides |
+| `lobby/` | Bifrost 插进 SDK（bifrost-sdk）的文件夹：大厅（/lobby/，所有 `#brief` 地址），独立的应用，有自己的包和登记（`lobby/ui-blocks.json`） |
 | `agent/` | 未来：各节点 Go 探针 |
 | `mcp/` | 未来：Platform MCP Tools（只读矩阵等） |
 | `config/` | `environments.yaml`, **`ops-context.yaml`** (spine), `topology.yaml` |

@@ -137,7 +137,7 @@ export function registerReadingsTools(reg: Reg): void {
       format: z.enum(['text', 'json']).optional().describe('text (default), or json: the same cards and blocks as fields (head, cards[], blocks[] with columns, rows, figures, notes, source; page)'),
     },
     async ({ preset, settings, lead, at, w, b, pipeline, domain, days, view, line, scope, round, part, words, rules, whole, format }) => ({ content: [{ type: 'text' as const, text: await briefText({ ...(preset ? { preset } : {}), ...(settings ? { settings } : {}), ...(lead ? { lead } : {}), ...(at ? { at } : {}), ...(w ? { w } : {}), b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(scope ? { scope } : {}), ...(round ? { round } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}), ...(rules ? { rules } : {}), ...(whole ? { whole } : {}), ...(format === 'json' ? { format } : {}) }, platformGet, undefined, platformGetViewed, undefined, engineGet) }] }),
-    { level: 'read', role: 'viewer', phase: 'Agent', no_route: 'reads the routes its blocks register (console/ui-blocks.json reads) through the UI engine, several a call' },
+    { level: 'read', role: 'viewer', phase: 'Agent', no_route: 'reads the routes its blocks register (lobby/ui-blocks.json reads) through the UI engine, several a call' },
   )
 
   reg(

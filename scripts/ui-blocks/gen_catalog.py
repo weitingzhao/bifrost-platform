@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the progress-blocks skill's block catalog from the block registry (ZONE-2 s2).
 
-The registry is console/ui-blocks.json, the file the map keeps for classes ui-block and ui-product
+The registry is lobby/ui-blocks.json, the file the map keeps for classes ui-block and ui-product
 (GET /api/v1/catalog/ui-blocks, MCP get_ui_blocks). The catalog is
 bifrost-trade-infra/agent-config/claude/skills/progress-blocks/catalog.md: its first line is the generated
 header, every entry's heading carries the registry id, and nothing in it is written by hand (how to compose an
@@ -10,8 +10,8 @@ address, open it and leave a note stays in that skill's SKILL.md).
 Usage:
   gen_catalog.py [--from <json>] [--commit <sha>] [--at <UTC time>] [--out <catalog.md> | --check <catalog.md>]
 
-  --from    the registry as a file: console/ui-blocks.json itself, or what GET /api/v1/catalog/ui-blocks
-            answered (its commit is then the header's). Default: this checkout's console/ui-blocks.json,
+  --from    the registry as a file: lobby/ui-blocks.json itself, or what GET /api/v1/catalog/ui-blocks
+            answered (its commit is then the header's). Default: this checkout's lobby/ui-blocks.json,
             at this checkout's HEAD.
   --out     write the catalog there; without --out or --check it goes to stdout.
   --check   compare with that file, header line left out (it carries the commit and the time), and say whether
@@ -104,7 +104,7 @@ def body(text):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--from', dest='src', default=os.path.join(PLATFORM, 'console', 'ui-blocks.json'))
+    ap.add_argument('--from', dest='src', default=os.path.join(PLATFORM, 'lobby', 'ui-blocks.json'))
     ap.add_argument('--commit')
     ap.add_argument('--at')
     g = ap.add_mutually_exclusive_group()

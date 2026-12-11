@@ -1,5 +1,5 @@
 /*
- * Where the Lobby is. It is another application on this host (src/lobby; its own image and release), and what the
+ * Where the Lobby is. It is another application on this host (lobby/; its own image and release), and what the
  * Console has of it is this address: an address of the time the two were one (#brief…) still leads where it led.
  */
 

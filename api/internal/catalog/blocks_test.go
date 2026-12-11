@@ -14,9 +14,9 @@ import (
 // ask finds a block by the words one asks with.
 func TestUIBlocksKeptAndNarrowed(t *testing.T) {
 	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC) }}
-	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:console/ui-blocks.json"}, Check: CheckScanned}}})
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:lobby/ui-blocks.json"}, Check: CheckScanned}}})
 	_ = s.kept().Write(keptIndex, ix)
-	const f = "console/ui-blocks.json"
+	const f = "lobby/ui-blocks.json"
 	body := `{"layers":{"ledger":{"source":"api/internal/ledger","parents":{"line":null,"goal":"line"}}},
 	"products":[{"id":"ci","name":"CI","answers":"How CI is doing","ask":["CI 怎么样"],"url":"#brief","owner":"verification","blocks":["ci-trend"]}],
 	"blocks":[{"id":"ci-trend","product":"ci","kind":"block","name":"By day","answers":"Whether it went bad lately","ask":["过去几天的对比"],"url":"#brief?part=trend","owner":"verification","reads":[]},
@@ -75,9 +75,9 @@ func TestUIBlocksKeptAndNarrowed(t *testing.T) {
 // must serve both, a preset id bringing its blocks and a block id the presets it is in.
 func TestUIBlocksSummaryAndPresets(t *testing.T) {
 	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC) }}
-	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:console/ui-blocks.json"}, Check: CheckScanned}}})
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:lobby/ui-blocks.json"}, Check: CheckScanned}}})
 	_ = s.kept().Write(keptIndex, ix)
-	const f = "console/ui-blocks.json"
+	const f = "lobby/ui-blocks.json"
 	body := `{"products":[],"presets":[{"id":"plan","name":"Plan","answers":"How far a plan is","url":"#brief?preset=plan&line=<line>","owner":"ui","blocks":["plan-items"]}],
 	"blocks":[{"id":"plan-items","product":"plan","kind":"block","name":"Items","answers":"Every item once","ask":[],"url":"#brief?b=plan-items","owner":"ui","reads":[],
 	"summary":{"main":"open of all","say":"by state","state":"watch","exceptions":"up to 3","reads":["/api/v1/agentrt/ledger/lines/<line>"],"chart":"columns","size":"list"}},
@@ -109,9 +109,9 @@ func TestUIBlocksSummaryAndPresets(t *testing.T) {
 // drawn in; get_ui_blocks must serve them as the registry wrote them.
 func TestUIBlocksServeFamilies(t *testing.T) {
 	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC) }}
-	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:console/ui-blocks.json"}, Check: CheckScanned}}})
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:lobby/ui-blocks.json"}, Check: CheckScanned}}})
 	_ = s.kept().Write(keptIndex, ix)
-	const f = "console/ui-blocks.json"
+	const f = "lobby/ui-blocks.json"
 	body := `{"products":[],"blocks":[{"id":"plan-items","product":"plan","kind":"block","families":["S","L","XL"],"name":"Items","answers":"Every item once","ask":[],"url":"#brief?b=plan-items","owner":"ui","reads":[]}]}`
 	s.keepUIBlocks("bifrost-platform", Tree{Commit: "c1", Files: []string{f}, Read: func(p string) ([]byte, bool, error) { return []byte(body), p == f, nil }})
 	w := httptest.NewRecorder()

@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gen_catalog  # noqa: E402
 
-REGISTRY = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'console', 'ui-blocks.json')
+REGISTRY = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'lobby', 'ui-blocks.json')
 COMMIT, AT = 'a' * 40, '2026-12-06T00:00:00Z'
 
 

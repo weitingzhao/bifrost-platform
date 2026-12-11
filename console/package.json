@@ -4,10 +4,9 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --config vite.dev.config.ts",
-    "dev:prod-read": "PROD_READ_TARGET=${PROD_READ_TARGET:-https://ops.bifrost.lan} PLATFORM_CONSOLE_PORT=${PLATFORM_CONSOLE_PORT:-5190} vite --config vite.dev.config.ts",
+    "dev": "vite",
+    "dev:prod-read": "PROD_READ_TARGET=${PROD_READ_TARGET:-https://ops.bifrost.lan} PLATFORM_CONSOLE_PORT=${PLATFORM_CONSOLE_PORT:-5190} vite",
     "build": "vite build",
-    "build:lobby": "bifrost-sdk lobby --build dist-lobby && vite build --config vite.check.config.ts",
     "preview": "vite preview",
     "type-check": "tsc --noEmit",
     "lint": "eslint src",
@@ -15,7 +14,6 @@
     "test:watch": "vitest",
     "test:fleet": "npx tsx scripts/fleet-snapshot-test.ts",
     "count:zone2": "npx tsx scripts/zone2-direct-reads.ts",
-    "count:ledger": "npx tsx scripts/ledger-counts.ts",
     "check:code-health": "bash ../../scripts/code-health/scan.sh --repo bifrost-platform",
     "prepare": "cd .. && husky"
   },
@@ -25,7 +23,6 @@
     "@tanstack/react-query": "^5.100.14",
     "@xyflow/react": "^12.11.0",
     "3d-force-graph": "1.80.1",
-    "bifrost-sdk": "http://192.168.10.73:30300/api/packages/bifrost-packages/generic/bifrost-sdk/0.4.1/bifrost-sdk.tgz",
     "clsx": "^2.1.1",
     "force-graph": "1.52.0",
     "phaser": "4.2.1",

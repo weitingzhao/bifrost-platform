@@ -7,7 +7,7 @@ import { deliveryHref, ENGINE_LANES_PATH, engineLanesOn, fetchLanes, LANES_LIMIT
 import { useEngineLive } from '@/api/engineLive'
 import { defineBlocks } from '@/lib/blocks'
 
-/** The registered blocks this module draws (console/ui-blocks.json). */
+/** The registered blocks this module draws (lobby/ui-blocks.json). */
 defineBlocks('scene-lanes')
 
 /**

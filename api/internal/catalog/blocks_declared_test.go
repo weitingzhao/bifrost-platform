@@ -13,7 +13,7 @@ import (
 // scan script's; a round re-reads only the files whose blob moved.
 func TestUIBlocksDeclaredReconciled(t *testing.T) {
 	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC) }}
-	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:console/ui-blocks.json"}, Check: CheckScanned}}})
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:lobby/ui-blocks.json"}, Check: CheckScanned}}})
 	_ = s.kept().Write(keptIndex, ix)
 	if c := s.uiChecks(); c[0].Measured || c[1].Measured {
 		t.Fatalf("measured before a scan: %+v", c)
@@ -22,10 +22,11 @@ func TestUIBlocksDeclaredReconciled(t *testing.T) {
 	reg := `{"products":[{"id":"plan","blocks":["plan-goal","plan-rounds"]},{"id":"ci","blocks":["ci-trend"]},{"id":"scene","blocks":["scene-gone"]}],
 	"blocks":[{"id":"plan-goal"},{"id":"plan-rounds"},{"id":"ci-trend"}]}`
 	files := map[string]string{
-		"console/ui-blocks.json":                reg,
+		"lobby/ui-blocks.json":                  reg,
 		"console/src/pages/plan/Plan.tsx":       "const B = defineBlocks('plan-goal', 'plan-rounds', 'plan-extra')",
 		"console/src/pages/plan/__tests__/x.ts": "defineBlocks('test-only')",
 		"console/src/lib/none.ts":               "export const x = 1",
+		"lobby/src/plan.ts":                     "defineBlocks('plan-goal')",
 		"bifrost-other/src/elsewhere.ts":        "defineBlocks('elsewhere')",
 	}
 	blobs := map[string]string{}

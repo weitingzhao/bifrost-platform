@@ -21,7 +21,7 @@ import { NOTE_SENDER, postOwnerNote } from '@/api/agentMessages'
 import { defineBlocks } from '@/lib/blocks'
 import './agentScreen.css'
 
-/** The registered blocks this module draws (console/ui-blocks.json). */
+/** The registered blocks this module draws (lobby/ui-blocks.json). */
 defineBlocks('scene-agents')
 
 const glyphOf = (domain: string): string | undefined => DOMAIN_GLYPH[domain]

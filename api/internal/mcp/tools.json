@@ -367,7 +367,7 @@
    "route": null,
    "role": "viewer",
    "phase": "Agent",
-   "no_route": "reads the routes its blocks register (console/ui-blocks.json reads) through the UI engine, several a call"
+   "no_route": "reads the routes its blocks register (lobby/ui-blocks.json reads) through the UI engine, several a call"
   },
   {
    "name": "get_bus_states",
