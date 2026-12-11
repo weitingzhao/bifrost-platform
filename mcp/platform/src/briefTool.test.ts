@@ -204,6 +204,7 @@ test('get_brief reads through the engine, and an engine that is down reads as no
 test('get_brief with w and whole answers that widget, never another page', async () => {
   const text = await briefText({ w: 'compute-pressure', whole: true, rules: true }, fakeGet, Date.parse('2026-12-04T06:00:00Z'), undefined, () => '')
   assert.doesNotMatch(text, /part\(s\) of the address left out/)
-  assert.match(text, /^(whole and rules: for the blocks of a preset, and left out here\.|Not answered: w=compute-pressure)/)
+  assert.match(text, /^whole and rules: a preset's, and not asked with w; left out here\.\n\n/)
+  assert.doesNotMatch(text, /names no page/)
   assert.match(text, /compute-pressure/)
 })

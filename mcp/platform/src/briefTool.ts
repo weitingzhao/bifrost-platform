@@ -147,9 +147,11 @@ export async function briefText(
   const scoped = !!(args.lead || args.at || args.w || args.settings)
   const said = async () => {
     if (!scoped) return (args.whole ? null : await scopeTextFromPlatform(address, get, widgetFiles(), now)) ?? briefTextFromPlatform(spec, get, now)
-    const text = await scopeTextFromPlatform(address, get, widgetFiles(), now), left = [args.whole ? 'whole' : '', args.rules ? 'rules' : ''].filter(Boolean)
+    const left = [args.whole ? 'whole' : '', args.rules ? 'rules' : ''].filter(Boolean)
+    // Asked with whole or rules, the page is the one without them: those are a preset's (sdk-audit m_01M9J4H5D3, f).
+    const text = await scopeTextFromPlatform(left.length ? briefAddress({ ...args, whole: undefined, rules: undefined }) : address, get, widgetFiles(), now)
     if (text == null) return `Not answered: ${[args.w && `w=${args.w}`, args.at && `at=${args.at}`, args.lead && `lead=${args.lead}`].filter(Boolean).join(', ')} names no page of the Lobby; find_widgets lists the widgets, and get_brief with no arguments the pages.`
-    return `${left.length ? `${left.join(' and ')}: for the blocks of a preset, and left out here.\n\n` : ''}${text}`
+    return `${left.length ? `${left.join(' and ')}: a preset's, and not asked with ${args.w ? 'w' : args.at ? 'at' : 'lead'}; left out here.\n\n` : ''}${text}`
   }
   const [text, h] = await Promise.all([said(), health])
   const drift = await briefCodeDrift(h, own, git)

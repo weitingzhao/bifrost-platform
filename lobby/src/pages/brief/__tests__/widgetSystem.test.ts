@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Change, Read } from 'bifrost-sdk/agents'
+import { type Change, type Read, scopeOf } from 'bifrost-sdk/agents'
 import { scopeTextFromPlatform } from '../agentText'
 import type { Evaluation } from '../briefCells'
 import { compare } from '../check/sourceCheck'
@@ -46,6 +46,15 @@ describe('a widget put on this Console by a call', () => {
     const [said] = await Promise.all([brief(), system.try!({ change: 'take out', widget: 'guard-blocks-week' })])
     expect(said).toContain('53')
     expect(await brief()).toContain('53')
+  })
+  it('opens a system put in at its own page, by its id, and says so of one nobody put in (sdk-audit m_01M9J4H5D3, 1)', () => {
+    const gitea = { source: 'openapi', id: 'gitea', name: 'Gitea', at: 'http://gitea.test/swagger.v1.json' } as never
+    expect(scopeOf('#brief?at=gitea')).toMatchObject({ dom: null })
+    standWith([{ n: 1, by: 'thread:local_a', id: 'gitea', after: gitea } as unknown as Change])
+    expect(scopeOf('#brief?at=gitea')).toMatchObject({ dom: 'gitea', every: true })
+    expect(scopeOf('#brief?at=gitea&side=sources')).toMatchObject({ dom: 'gitea' })
+    standWith([])
+    expect(scopeOf('#brief?at=gitea')).toMatchObject({ dom: null })
   })
   it('does not take the place of one in code, however it came to have its id', () => {
     const form = { ...FORM, id: 'needs-owner' } as never

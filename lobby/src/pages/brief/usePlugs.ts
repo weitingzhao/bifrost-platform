@@ -6,7 +6,7 @@ import type { Change, PageHost } from 'bifrost-sdk'
 import { type Connection, connectionsAfter } from 'bifrost-sdk/agents'
 import { HOOKS_READ } from './briefReadList'
 import { here } from './here'
-import { CHANGES_PATH, CHANGES_READ } from './widgetChanges'
+import { CHANGES_PATH, CHANGES_READ, standWith } from './widgetChanges'
 
 /** The query the widgets' changes are read under, the Lobby's own. */
 export const CHANGES_KEY = ['scope', 'widget-changes'] as const
@@ -15,6 +15,8 @@ export const CHANGES_KEY = ['scope', 'widget-changes'] as const
 export function usePlugs(): ReturnType<NonNullable<PageHost['usePlugs']>> {
   const client = useQueryClient()
   const q = useQuery({ queryKey: CHANGES_KEY, queryFn: ({ signal }) => pageRead(CHANGES_READ, signal), staleTime: 60_000, refetchInterval: 60_000, retry: false })
+  // What was put in stands before the address is read: a system put in is a domain it may name (sdk-audit m_01M9J4H5D3, 1).
+  if (q.data) standWith(q.data)
   // The list the widgets' skill and hook read (agents.mjs), made with this build (told.ts), and whether a session has them.
   const list = useQuery({ queryKey: ['scope', 'widgets-told'], queryFn: async ({ signal }) => {
     const r = await serverFetch(`${here()}widgets.json`, { signal })
