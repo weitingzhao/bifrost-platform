@@ -219,6 +219,10 @@ type CapRoute struct {
 	Blocks []string `json:"blocks"`
 	// NoBlockWhy is why the registry says the route needs no block.
 	NoBlockWhy string `json:"no_block_why,omitempty"`
+	// Means and Category are the contract row's own (capDomain), as written;
+	// absent when the row says none.
+	Means    string `json:"means,omitempty"`
+	Category string `json:"category,omitempty"`
 }
 
 // uncountedRoutes are routes the request counter does not record, so their
@@ -235,6 +239,8 @@ type CapTool struct {
 	Routes  []string `json:"routes"`
 	// Live is false when no MCP server registers the tool at the scanned commit.
 	Live bool `json:"live"`
+	// Category is the contract row's own; what a tool means its server says.
+	Category string `json:"category,omitempty"`
 }
 
 type CapAction struct {
@@ -249,6 +255,9 @@ type CapEvent struct {
 	Type      string   `json:"type"`
 	Guarantee string   `json:"guarantee,omitempty"`
 	Consumers []string `json:"consumers"`
+	// Means and Category: see CapRoute.
+	Means    string `json:"means,omitempty"`
+	Category string `json:"category,omitempty"`
 }
 
 type CapStorage struct {
@@ -438,6 +447,12 @@ type capDomain struct {
 			// (on demand, read where the counter does not see it). Such a
 			// route is listed under unused_kept, not flagged.
 			QuietKept string `json:"quiet_kept"`
+			// Means is what the thing tells one, in a sentence of plain
+			// English (120 characters at most), not how it is worked out;
+			// Category the domain's own word for the group it is in. Both
+			// optional, the domain's line writes them, nothing checks them.
+			Means    string `json:"means"`
+			Category string `json:"category"`
 		} `json:"request_response"`
 		Commands []struct {
 			Kind   string   `json:"kind"`
@@ -449,11 +464,16 @@ type capDomain struct {
 			// SplitKept says why a tool stays in this contract though its
 			// route is another domain's (S5): judged, so not counted.
 			SplitKept string `json:"split_kept"`
+			// Category: see RequestResponse.
+			Category string `json:"category"`
 		} `json:"commands"`
 		Events []struct {
 			Type      string   `json:"type"`
 			Guarantee string   `json:"guarantee"`
 			Consumers []string `json:"consumers"`
+			// Means and Category: see RequestResponse.
+			Means    string `json:"means"`
+			Category string `json:"category"`
 		} `json:"events"`
 		SharedStorage []struct {
 			Table            string `json:"table"`
@@ -872,7 +892,8 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 				if !slices.Contains(routeSeatsAt[dID][i], seat) {
 					continue
 				}
-				cr := CapRoute{Domain: dID, Method: r.Method, Path: r.Path, Handler: r.Handler, Consumers: nonNil(r.Consumers), CallsMeasured: c.CallsMeasured}
+				cr := CapRoute{Domain: dID, Method: r.Method, Path: r.Path, Handler: r.Handler, Consumers: nonNil(r.Consumers), CallsMeasured: c.CallsMeasured,
+					Means: r.Means, Category: r.Category}
 				if why, ok := uncountedRoutes[r.Path]; ok && c.CallsMeasured {
 					cr.CallsMeasured, cr.CallsWhy = false, why
 				}
@@ -920,7 +941,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 						continue
 					}
 					_, live := in.Live[cmd.Name]
-					cl.Tools = append(cl.Tools, CapTool{Domain: dID, Name: cmd.Name, Servers: nonNil(servers[cmd.Name]), Routes: nonNil(cmd.Routes), Live: live})
+					cl.Tools = append(cl.Tools, CapTool{Domain: dID, Name: cmd.Name, Servers: nonNil(servers[cmd.Name]), Routes: nonNil(cmd.Routes), Live: live, Category: cmd.Category})
 					for _, f := range findings[cmd.Name] {
 						cl.Probes.MCP = append(cl.Probes.MCP, f)
 						flagged["mcp "+f.Probe+" "+f.Tool+" "+f.Kind] = true
@@ -943,7 +964,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 			}
 			if rest {
 				for _, e := range d.Contracts.Events {
-					cl.Events = append(cl.Events, CapEvent{Domain: dID, Type: e.Type, Guarantee: e.Guarantee, Consumers: nonNil(e.Consumers)})
+					cl.Events = append(cl.Events, CapEvent{Domain: dID, Type: e.Type, Guarantee: e.Guarantee, Consumers: nonNil(e.Consumers), Means: e.Means, Category: e.Category})
 				}
 				for _, s := range d.Contracts.SharedStorage {
 					cl.Storage = append(cl.Storage, CapStorage{Domain: dID, Table: s.Table, Owner: s.Owner})
