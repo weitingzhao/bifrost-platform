@@ -84,7 +84,7 @@ function opens(hash: string, q: URLSearchParams): string | null | undefined {
 }
 
 export const HOST_OF: Host = {
-  root: '#brief', id: 'bifrost.lobby', zone: 'America/Chicago',
+  root: '#brief', id: 'bifrost.lobby', name: 'Bifrost', zone: 'America/Chicago',
   domains: DOMAINS.map(d => ({ id: d.id, name: d.name, page: pageOf(d.preset), about: onMap(d.id), boards: boardsOf(d.id), ...(d.heard ? { heard: d.heard } : {}), ...(GOALS[d.id] ? { goal: GOALS[d.id]! } : {}) })),
   plugs: [...WIDGET_BLOCKS.map(b => plugOf(b)), ...SPARE_BLOCKS.map(spareOf)],
   heard: Object.fromEntries(BLOCK_CLASSES.map(c => [c.id, c.heard])),
