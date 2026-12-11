@@ -39,6 +39,14 @@ describe('what the platform gives', () => {
     expect(odd).toMatchObject({ untried: expect.stringContaining('refused (HTTP 4xx)') })
     expect(odd.category).toBeUndefined()
   })
+  // m_01M9JXVDV1 (2026-12-11): the domains write what their interfaces and events mean, and their category, in the map.
+  it('what the map says a thing means and its category are the domain’s own words, before its tool’s', async () => {
+    const map = { lines: [{ ...MAP.lines[0]!, routes: [{ ...MAP.lines[0]!.routes[0]!, means: 'Which nodes there are', category: 'Nodes' }], events: [{ domain: 'compute', type: 'node.changed', means: 'A node came or went', category: 'Nodes', stream: true }] }] }
+    const g = await givenFrom(async p => (p === '/api/v1/catalog/capabilities' ? map : get(p))), by = (k: string) => g.things.filter(t => `${t.kind} ${t.id}` === k)
+    expect(by('interface GET /api/v1/cluster/nodes')).toEqual([expect.objectContaining({ means: 'Which nodes there are', about: 'The nodes of the cluster. More words.', category: 'Nodes' })])
+    expect(by('event node.changed')).toEqual([expect.objectContaining({ means: 'A node came or went', category: 'Nodes' })])
+    for (const t of g.things.filter(t => t.category === 'Nodes')) expect(t.proposed).toBeUndefined()
+  })
   it('what was not read is said, and the rest is there', async () => {
     const g = await givenFrom(async p => (p === '/api/v1/mcp/tools' ? Promise.reject(new Error('HTTP 503')) : get(p)))
     expect(g.why).toContain('what its tools say of themselves (HTTP 503)')

@@ -14,7 +14,8 @@ import { DOMAINS, domainOfSeat } from './scopeDomains'
  */
 
 type Of = { domain?: string; category?: string }
-type Line = { seat: string; routes?: (Of & { method: string; path: string })[]; tools?: (Of & { name: string; servers?: string[]; routes?: string[] })[]; events?: (Of & { type: string })[] }
+/** A thing's row of the map: means and category are the domain's own words, where its line wrote them. */
+type Line = { seat: string; routes?: (Of & { method: string; path: string; means?: string })[]; tools?: (Of & { name: string; servers?: string[]; routes?: string[] })[]; events?: (Of & { type: string; means?: string })[] }
 type Tool = { name: string; description?: string; level?: string; method?: string; route?: string }
 type Topic = { type: string; domain?: string; publisher?: string }
 type Heard = { type: string; published?: number; last_event?: { at?: string } }
@@ -90,16 +91,16 @@ export async function givenFrom(get: PlatformGet): Promise<Given> {
   const home = (seat: string, x: Of) => domainOfSeat(seat) ?? ofMap(x.domain)
   const things: Thing[] = []
   const listed = new Set<string>()
-  const event = (t: { type: string } & Of, domain: string | null, keeper?: string) => {
+  const event = (t: { type: string; means?: string } & Of, domain: string | null, keeper?: string) => {
     if (listed.has(t.type)) return
     listed.add(t.type)
     const at = Date.parse(said.get(t.type)?.last_event?.at ?? '')
-    things.push({ kind: 'event', id: t.type, ...placedIn('event', t.type, t, domain), ...(keeper ? { keeper } : {}), ...(Number.isNaN(at) ? {} : { answer: { ok: true, at } }) })
+    things.push({ kind: 'event', id: t.type, ...placedIn('event', t.type, t, domain), ...(keeper ? { keeper } : {}), ...(t.means ? { means: t.means } : {}), ...(Number.isNaN(at) ? {} : { answer: { ok: true, at } }) })
   }
   for (const l of lines) {
     for (const r of l.routes ?? []) {
       // A tool that only reads it says what it is; one that waits on it, or one of several, says what the tool does.
-      const path = r.path.replace(/(.)\/$/, '$1'), on = asks.filter(t => t.method === r.method && shape(t.route!) === shape(path)), tool = on[0], says = on.filter(t => !/^wait_for_/.test(t.name)), words = says.length === 1 ? first(says[0]!.description) : undefined, whole = says.length === 1 ? says[0]!.description?.replace(/\s+/g, ' ').trim() : undefined
+      const path = r.path.replace(/(.)\/$/, '$1'), on = asks.filter(t => t.method === r.method && shape(t.route!) === shape(path)), tool = on[0], says = on.filter(t => !/^wait_for_/.test(t.name)), words = r.means ?? (says.length === 1 ? first(says[0]!.description) : undefined), whole = says.length === 1 ? says[0]!.description?.replace(/\s+/g, ' ').trim() : undefined
       const must = [...path.matchAll(/\{([^}:]*)[^}]*\}|\*/g)].map(m => ({ name: m[1] ?? 'the rest of its address', must: true })), takes = [...must, ...(taken.get(shape(path)) ?? []).filter(x => !must.some(m => m.name === x.name))]
       const id = `${r.method} ${path}`
       things.push({ kind: 'interface', id, ...placedIn('interface', r.path === path ? id : `${r.method} ${r.path}`, r, home(l.seat, r)), keeper: l.seat, ...(words ? { means: words } : {}), ...(whole && whole !== words ? { about: whole } : {}), ...(takes.length || taken.has(shape(path)) ? { takes } : {}), writes: !(r.method === 'GET' || tool), ...(calls ? answerOf(calls[0](`${path} ${r.method}`), 'in the last day') : {}) })
