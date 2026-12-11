@@ -224,6 +224,7 @@ describe('CI report (preset=ci)', () => {
     const c = cards(src({ reach: { ok: true, data: { released: { ...reach.data.released, running }, unreleased: { 'bifrost-trade-api': day, 'bifrost-trade-core': day } } } }))['ci-stuck']
     expect(c.main.value).toBe('2')
     expect((c.face as { runs: unknown[] }).runs).toMatchObject([{ text: 'Trade', state: 'stopped', seconds: 90000 }])
+    expect(c.names).toEqual({ 'stuck-trade-stg': ['trade-api 2', 'trade-core 2'] })
   })
 
   // Letter m_01M9F1TE0EWV7CFYQXX2GK7CHR: research has no STG and stood as stuck at it.
@@ -290,6 +291,7 @@ describe('CI report (preset=ci)', () => {
     const base = src()[sourceKey('ci-releases')] as { ok: true; data: Evaluation }
     const c = cards(src({ [sourceKey('ci-releases')]: { ok: true, data: { readings: [...base.data.readings!, ...[900, 1200, null, 1201, 600, 600, 600].map((v, i) => day(i, v))] } } }))['ci-rhythm']
     expect(c.gauge).toMatchObject({ good: 5, of: 7 })
+    expect(c.say).toMatch(/^\d+ (platform )?releases? to PROD in 7 days/)
     expect(c.exceptions[0]).toMatchObject({ text: 'Dec 2: 20m 1s main → PROD', aside: 'target 20m' })
   })
 

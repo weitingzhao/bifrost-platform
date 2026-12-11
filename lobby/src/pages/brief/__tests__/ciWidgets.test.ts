@@ -51,10 +51,18 @@ describe('On the way to PROD, partly read', () => {
     expect(w.say).toContain('1 not read: trade-api on trade-stg')
     expect(JSON.stringify(w)).not.toMatch(/[Nn]othing is queued/)
   })
+  // Task m_01M9K2RJ2A5RJQ8555HTXA9D27: a reader went to other reads for which repository, and how far behind.
+  it('names each stop\'s repositories and how far behind they are', () => {
+    const face = track([{ ...stopped, id: 'stuck-research-prod' }, { ...stopped, id: 'stuck-trade-stg', text: 'Trade', seconds: 9 * 86_400 }])
+    const w = make(now, card('ci-now', track([])), data([card('ci-stuck', { ...face, notMeasured: ['x'], names: { 'stuck-research-prod': ['research 3'], 'stuck-trade-stg': ['trade-core 5', 'trade-api 3'] } })]))
+    expect(w.say).toBe('Stuck: Trade 9 days before STG, research 5 days before PROD. x not read. Commits behind main: trade-core 5, trade-api 3, research 3.')
+    expect(w.stops!.map(s => [s.say, s.note])).toEqual([['Trade has been stuck before STG for 9 days', 'stuck before STG'], ['research has been stuck before PROD for 5 days', 'stuck before PROD']])
+    expect(w.rows!.map(r => `${r.text} · ${r.aside}`)).toEqual(['trade-core 5 behind · Trade before STG', 'trade-api 3 behind · Trade before STG', 'research 3 behind · research before PROD', 'x · not read'])
+  })
   it('keeps the stops it read', () => {
     const w = make(now, card('ci-now', track([])), data([card('ci-stuck', { ...track([stopped]), notMeasured: ['x'] })]))
     expect(w.stops).toHaveLength(1)
-    expect(w.say).toContain('1 not read: x')
+    expect(w.say).toContain('x not read')
   })
 })
 
@@ -73,6 +81,10 @@ describe('the goals', () => {
     const w = make(rhythm, card('ci-rhythm', { ...gauge(1, 2), ...face }))
     expect(w).toMatchObject({ met: false, unit: '1 of 2 days in time' })
     expect(w.say).toContain('1 day had too few')
+const full = card('ci-rhythm', { ...gauge(1, 2), ...face, say: '341 platform releases to PROD in 7 days; STG 397; more' })
+    expect(make(rhythm, full).say).toBe('341 platform releases to PROD in 7 days, median 12m from main. 1 day had too few to say.')
+    // Letter m_01M9K57HYXC5DDK2BAF8RQVBPT: 100% with Trade stuck read as everything fast.
+    expect(make(rhythm, full, data([card('ci-stuck', track([stopped, { ...stopped, id: 't', text: 'Trade' }, yours]))])).say).toBe('341 platform releases; research and Trade stuck, not counted. To PROD in 7 days, median 12m from main. 1 day had too few to say.')
     expect(make(rhythm, card('ci-rhythm', face)).met).toBeNull()
   })
   it('Old branches counts branches and says how far back it sees', () => {

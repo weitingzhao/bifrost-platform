@@ -135,6 +135,13 @@ function conclusion(spec: BriefSpec, g: CiGlance | null, ev: Evaluation | null, 
  *  the conclusion has the report's one), ci-merges the merges of the last 24 hours and the oldest open branch. */
 export { ctDayStart } from './ciRhythm'
 
+/** The releases to PROD of the window and whose they are, by the reading's own count per repository. */
+function releasesSay(n: number, days: number, releases: ReleaseReads | undefined): string {
+  const by = Object.entries(releases?.window?.ok ? rowsOf(releases.window.data, 'prod_deploys')[0]?.labels ?? {} : {}).map(([repo, k]) => ({ repo, k: Number(k) })).filter(x => x.k > 0).sort((a, b) => b.k - a.k)
+  const named = by.map(x => ({ ...x, repo: x.repo.replace(/^bifrost-/, '') })), one = named.length === 1 && named[0]!.k === n ? `${named[0]!.repo} ` : ''
+  return `${count(n)} ${one}release${n === 1 ? '' : 's'} to PROD in ${days === 1 ? '1 day' : `${days} days`}${one || !named.length ? '' : ` (${named.map(x => `${x.repo} ${count(x.k)}`).join(', ')})`}`
+}
+
 /** windowTo: the end of the page's window (the evaluation's), so the rhythm counts the same whole days the head names
  *  (CI line m_01M97EN5: the head said Nov 29 – Dec 5, the bars ran to Dec 6). */
 export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read: Read<LineageResponse> | undefined, now: number, windowTo?: string, releases?: ReleaseReads): CardSummary {
@@ -163,7 +170,7 @@ export function lineageCard(id: CiReportBlockId, b: Block, spec: BriefSpec, read
       ...(limit == null ? {} : { face: { kind: 'vitals' as const, rows: [{ id: 'main-to-prod', name: 'main → PROD', normal: `under ${secondsText(limit)}`, limit, side: 'under' as const, points: m.byDay.map((d, i) => { const v = m.toProdByDay[i]?.value ?? null; return { label: d.label, value: v, ...(v == null ? {} : { text: secondsText(v) }) } }), value: whole?.value == null ? NOT_MEASURED : secondsText(whole.value), out: whole?.met !== true }] } }),
       ...(gauge ? { main: gaugeMain(gauge), gauge } : { main: { value: num(m.total.now.prod), unit: 'PROD releases', aside: `${num(m.total.now.stg)} STG` } }),
       // One sentence: against the window before; the days with none are the exceptions (CI line m_01M97E4F point 3).
-      say: `${gauge ? `PROD ${num(m.total.now.prod)} releases, STG ${num(m.total.now.stg)}; ` : ''}${before && before.prod != null && before.stg != null ? `the window before: PROD ${count(before.prod)}, STG ${count(before.stg)}` : 'the window before: not measured'}`,
+      say: `${gauge ? `${m.total.now.prod == null ? 'The releases to PROD were not read' : releasesSay(m.total.now.prod, m.days, releases)}; STG ${num(m.total.now.stg)}; ` : ''}${before && before.prod != null && before.stg != null ? `the window before: PROD ${count(before.prod)}, STG ${count(before.stg)}` : 'the window before: not measured'}`,
       state: m.total.now.prod == null ? 'unmeasured' : gaps.length || slow.length ? 'watch' : 'clear', chart: m.days === BY_DAY_OF ? chart('prod') : null, ...(m.days === BY_DAY_OF ? { chartName: `PROD · ${num(m.total.now.prod)} releases` } : {}), ...(m.days === BY_DAY_OF ? { second: { name: 'STG', aside: `${num(m.total.now.stg)} releases`, chart: chart('stg'), legend: [] } } : {}),
       exceptions: [
         ...slow.map(({ d, v }) => ({ key: 'idle' as const, text: `${d.label}: ${secondsText(v)} main → PROD`, aside: `target ${secondsText(limit!)}`, href: '#brief?b=ci-rhythm' })),
@@ -393,6 +400,9 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
       }),
       ...(owner.length ? [{ id: 'trade-prod', text: 'Trade, not released', title: owner.map(p => `${p.repo} ${p.behind} behind main`).join('; '), station: 3, seconds: Math.max(0, ...owner.map(p => p.wait)), state: 'waiting' as const }] : []),
     ] },
+    // Each stop's repositories, by the stop's id: the furthest behind first.
+    names: Object.fromEntries([...new Set(stuckOnes.filter(over).map(p => p.deliverable))].map(d => [`stuck-${d}`,
+      stuckOnes.filter(p => p.deliverable === d).sort((a, b) => parseInt(b.behind) - parseInt(a.behind)).map(p => `${p.repo.replace(/^bifrost-/, '')} ${p.behind}`)])),
     flow: [{ label: 'Stuck over a day', bad: true, rows: stuckOnes.filter(over).map(p => ({ id: `${p.deliverable}-${p.repo}`, text: `${p.repo.replace(/^bifrost-/, '')} → ${p.env.toUpperCase()}`, aside: waitText(p.wait), title: `${p.behind} behind main on ${p.deliverable}` })) }],
     ...(any || unread.length ? { size: 'hero' as const, ...boardChart(groups), table: { columns: ['Repository', 'Place', 'Behind'], layout: 'list' as const, rows: boardRows(groups) } } : { zero: true }),
   })

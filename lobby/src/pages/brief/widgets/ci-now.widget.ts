@@ -12,20 +12,30 @@ export default widget({ block: 'ci-now', with: ['ci-stuck', 'ci-rhythm'], make: 
   const both = on ?? off
   const w = cardWidget({ ...card, ...(both ? { face: { ...both, runs: [...(off?.runs ?? []), ...(on?.runs ?? [])] } } : {}) }, 'now', 'ci')
   const n = w.stops?.length ?? 0
+  // Each stop with where it has yet to get to, its repositories and how far behind each is. w.stops is the stopped runs,
+  // the longest first; a stop of ci-stuck is named by its deliverable, whose end is the environment.
+  const halted = (both ? [...(off?.runs ?? []), ...(on?.runs ?? [])] : []).filter(r => r.state === 'stopped').sort((a, b) => (b.seconds ?? 0) - (a.seconds ?? 0))
+  const repos = (i: number) => behind.names?.[halted[i]?.id ?? ''] ?? []
+  const before = (i: number) => { const env = /-(stg|prod)$/.exec(halted[i]?.id ?? '')?.[1]; return env ? `before ${env.toUpperCase()}` : '' }
+  const stops = w.stops?.map((s, i) => (before(i) ? { ...s, say: `${s.text} has been stuck ${before(i)} for ${ago(s.seconds)}`, note: `stuck ${before(i)}` } : s))
+  const detail = (w.stops ?? []).flatMap((_, i) => repos(i))
+  const lagging = (w.stops ?? []).flatMap((s, i) => repos(i).map(text => ({ text: `${text} behind`, aside: [s.text, before(i)].filter(Boolean).join(' ') })))
   // How long the way took, the last two days it was travelled.
   const rhythm = d.cards.get('ci-rhythm')?.face
   const way = rhythm?.kind === 'vitals' ? rhythm.rows.find(r => r.id === 'main-to-prod') : undefined
-  const [before, last] = (way?.points ?? []).filter(p => p.value != null).slice(-2)
-  const worse = before && last ? last.value! > before.value! : false
+  const [prior, last] = (way?.points ?? []).filter(p => p.value != null).slice(-2)
+  const worse = prior && last ? last.value! > prior.value! : false
   const moving = on?.runs.length ?? 0
   const unread = [...(behind.notMeasured ?? []), ...(card.notMeasured ?? [])]
   const missing = unread.length ? `${unread.length} not read: ${unread.map(u => u.split(': ')[0]).join(', ')}` : ''
+  // What is stopped and what was not read come first: a small card shows two lines.
+  const said = !n ? w.say : `Stuck: ${stops!.map((s, i) => `${s.text} ${ago(s.seconds)}${before(i) ? ` ${before(i)}` : ''}`).join(', ')}.${missing ? ` ${unread.length === 1 ? `${unread[0]!.split(': ')[0]} not read` : missing}.` : ''}${detail.length ? ` Commits behind main: ${detail.join(', ')}.` : ''}`
   return {
     ...w, name: 'On the way to PROD', ...(missing
-      ? { say: n ? `${w.say} ${missing}.` : `Nothing that was read is stopped; ${missing}.`, rows: [...(w.rows ?? []), ...unread.map(text => ({ text, aside: 'not read' }))], dark: true as const, ...(n ? {} : { tone: 'warn' as const, stops: undefined, count: null }),
+      ? { say: n ? said : `Nothing that was read is stopped; ${missing}.`, rows: [...lagging, ...(w.rows ?? []), ...unread.map(text => ({ text, aside: 'not read' }))], dark: true as const, ...(n ? { stops } : { tone: 'warn' as const, stops: undefined, count: null }),
           ...(w.draw.as === 'track' ? { draw: { ...w.draw, none: `Not everything was read: ${missing}.` } } : {}) }
-      : { stops: w.stops ?? [] }),
+      : { say: said, rows: [...lagging, ...(w.rows ?? [])], stops: stops ?? [] }),
     ...(n ? {} : { value: String(moving), unit: 'under way' }),
-    ...(before && last ? { trend: { value: last.value === before.value ? 'Release as fast' : `Release is ${worse ? 'slower' : 'faster'}`, note: `main to PROD ${ago(last.value!)} on ${last.label}, ${ago(before.value!)} on ${before.label}`, way: last.value === before.value ? 'same' as const : worse ? 'worse' as const : 'better' as const } } : {}),
+    ...(prior && last ? { trend: { value: last.value === prior.value ? 'Release as fast' : `Release is ${worse ? 'slower' : 'faster'}`, note: `main to PROD ${ago(last.value!)} on ${last.label}, ${ago(prior.value!)} on ${prior.label}`, way: last.value === prior.value ? 'same' as const : worse ? 'worse' as const : 'better' as const } } : {}),
   }
 } })
