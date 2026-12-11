@@ -26,7 +26,7 @@ export async function savedLobby(engineDir: string, port: number) {
     on.on('error', e => { res.writeHead(502); res.end(String(e)) }); req.pipe(on)
   })
   await new Promise<void>(r => server.listen(port, '127.0.0.1', r))
-  const start = (cwd: string, file: string, n: number, env: Record<string, string>) => spawn(process.execPath, [file], { cwd, stdio: 'ignore', env: { ...process.env, PORT: String(port + n), ...env } })
+  const start = (cwd: string, file: string, n: number, env: Record<string, string>) => spawn(process.execPath, [file], { cwd, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, PORT: String(port + n), ...env } })
   const both = [
     start(engineDir, 'src/main.ts', 1, { PLATFORM_API_URL: at(0), ENGINE_VERSION: 'saved', ENGINE_COMMIT: '0'.repeat(40) }),
     start(root, 'node_modules/bifrost-sdk/sdk/run/run.mjs', 2, { SYSTEM: join(root, 'dist'), KEEP: keep, BASE: '/lobby', HOST: '127.0.0.1', PLATFORM_API: at(0) }),
