@@ -32,18 +32,21 @@ function shapeOf(rows: readonly Row[]): { whole?: Row; parts: readonly Row[] } {
 }
 
 const domainOf = (map: string | undefined) => DOMAINS.find(d => (d.map ?? [d.id]).includes(map ?? ''))?.id ?? null
-/** Where a number is: its map domain's, which its widgets count in; the proposal's category for it (gives.ts) where
- *  the proposal has it in that domain too; and what it is worked out from. */
+/** Where a number is: its map domain's, which its widgets count in, with the proposal's category (gives.ts) where the
+ *  proposal has it there too; and what it is worked out from. A domain of the lobby's own that the map has no domain
+ *  for (Map, Metrics, SDK) no owner_domain can name: one the proposal puts there is there (Map's own numbers, which the
+ *  map keeps under Foundation). */
 const FROM = ['GET /api/v1/readings/evaluation'] as const
-const placeOf = (name: string, map: string | undefined) => { const domain = domainOf(map), p = proposedFor('number', name); return { domain, ...(p?.category && p.domain === domain ? { category: p.category, proposed: p.proposed } : {}), from: FROM } }
+const ownOnly = (id: string | null) => DOMAINS.some(d => d.id === id && d.map === undefined)
+const placeOf = (name: string, map: string | undefined) => { const p = proposedFor('number', name), domain = p?.category && ownOnly(p.domain) ? p.domain : domainOf(map); return { domain, ...(p?.category && p.domain === domain ? { category: p.category, proposed: p.proposed } : {}), from: FROM } }
 const UNIT: Record<string, string> = { count: '', ratio: '%' }
 const unitOf = (r: Row) => UNIT[r.unit ?? ''] ?? r.unit ?? ''
 const valueOf = (r: Row) => (r.unit === 'ratio' ? Math.round(r.value! * 1000) / 10 : r.value!)
 const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n))} …`)
 /** A name in words, then how it is counted. */
-function meansOf(name: string, r: Row): string {
+function meansOf(name: string, r: Row, n = 160): string {
   const rule = (r.definition?.rule ?? '').replace(/\s+/g, ' ').replace(/[.。]$/, '')
-  return `${wordsFor(name) ? '' : `${name.replace(/_/g, ' ')}, `}${DAYS} days${rule ? `: ${clip(rule, 160)}` : ''}`
+  return `${wordsFor(name) ? '' : `${name.replace(/_/g, ' ')}, `}${DAYS} days${rule ? `: ${clip(rule, n)}` : ''}`
 }
 
 /** How old a readout may be: it is of whole days that have ended, the last of them yesterday, which a change of the
@@ -54,9 +57,9 @@ export function readingsIn(e: Evaluation): Reading[] {
   const by = new Map<string, Row[]>()
   for (const r of e.readings ?? []) by.set(r.name, [...(by.get(r.name) ?? []), r])
   return [...by].flatMap(([name, rows]): Reading[] => {
-    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), at = placeOf(name, one.owner_domain)
+    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), full = meansOf(name, one, Infinity), about = full === means ? {} : { about: full }, at = placeOf(name, one.owner_domain)
     const list = { means: whole ? `${means} (each)` : means, form: isTime(one) ? 'events' as const : 'rows' as const, ...at, within: WITHIN }
-    return [...(whole ? [{ id: name, ...said, means, form: 'number' as const, ...at, within: WITHIN }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list }] : [])]
+    return [...(whole ? [{ id: name, ...said, means, ...about, form: 'number' as const, ...at, within: WITHIN }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list, ...about }] : [])]
   })
 }
 

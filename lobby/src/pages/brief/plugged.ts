@@ -50,7 +50,7 @@ const touched = new Map<string, Set<string>>()
 export const touchedBy = (id: string): ReadonlySet<string> => touched.get(id) ?? new Set()
 const watched = (d: ScopeData, id: string): ScopeData => { const s = touched.get(id) ?? new Set<string>(); touched.set(id, s); return new Proxy(d, { get: (t, k) => { if (typeof k === 'string') s.add(k); return t[k as keyof ScopeData] } }) }
 
-const formOf = (b: RegisteredBlock) => ({ id: b.id, was: b.was, name: b.name, tab: b.tab, class: b.class!, home: homeOf(b), ask: b.ask, answers: b.answers, goal: b.summary?.goal, goal_by: b.summary?.goal_by, keeper: b.line, reads: b.reads, fresh_min: b.fresh_min, goes_with: b.goes_with, sum_of: b.sum_of })
+const formOf = (b: RegisteredBlock) => ({ id: b.id, was: b.was, name: b.name, tab: b.tab, class: b.class!, home: homeOf(b), ask: b.ask, answers: b.answers, goal: b.summary?.goal, goal_by: b.summary?.goal_by, counts: b.summary?.main, keeper: b.line, reads: b.reads, fresh_min: b.fresh_min, goes_with: b.goes_with, sum_of: b.sum_of })
 /** A block as the engine takes a widget: by its module where it has one, else by its card. */
 export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetModule> = MODULES): Plug => ({
   ...formOf(b),
@@ -63,7 +63,8 @@ export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetMo
     if (made === undefined) return d.dark.get(b.id)
     // Up to when it is and what of it was not read are its cards' to say, its own block's first.
     const unread = [card, ...(m?.with ?? []).map(id => d.cards.get(id))].flatMap(c => c?.unread ?? [])
-    const timed = <W extends Omit<Widget, 'id' | 'domain'>>(w: W): W => (w.dark ? w : { ...(card?.upTo === undefined ? {} : { upTo: card.upTo }), ...(unread.length ? { unread } : {}), ...w })
+    // One name wherever it is shown: the registry's, which the lists and its back say too.
+    const timed = <W extends Omit<Widget, 'id' | 'domain'>>(w: W): W => (w.dark ? { ...w, name: b.name } : { ...(card?.upTo === undefined ? {} : { upTo: card.upTo }), ...(unread.length ? { unread } : {}), ...w, name: b.name })
     if (Array.isArray(made)) return m && 'of' in m ? { rows: made as { domain: string | null }[], of: (rows, domain) => timed(m.of(rows, w, domain)) } : undefined
     return typeof made === 'string' ? made : timed(made as Widget)
   },

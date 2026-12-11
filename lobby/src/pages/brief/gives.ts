@@ -51,7 +51,17 @@ function takenBy(live: unknown): Map<string, { name: string; must?: boolean }[]>
   return out
 }
 
-const first = (t: string | undefined) => t?.replace(/\s+/g, ' ').match(/^.*?[.。](?=\s|$)/)?.[0] ?? t
+/** The first sentence: one that ends outside brackets and not on an abbreviation (e.g., i.e.). */
+export function first(t: string | undefined): string | undefined {
+  const s = t?.replace(/\s+/g, ' ').trim()
+  if (!s) return s
+  for (const m of s.matchAll(/[.。](?=\s|$)/g)) {
+    const head = s.slice(0, m.index + 1)
+    if (/\b(?:e\.g|i\.e|etc|vs|cf)\.$/i.test(head) || (head.match(/[([{]/g)?.length ?? 0) > (head.match(/[)\]}]/g)?.length ?? 0)) continue
+    return head
+  }
+  return s
+}
 /** Until the map keeps a thing's category: the proposal's domain and category for it, or nothing it does not name. */
 export function proposedFor(kind: Thing['kind'], id: string): { domain: string | null; category?: string; proposed: true } | null {
   const said = (PROPOSAL.things as Record<string, string>)[`${kind} ${id}`]
@@ -88,19 +98,28 @@ export async function givenFrom(get: PlatformGet): Promise<Given> {
   }
   for (const l of lines) {
     for (const r of l.routes ?? []) {
-      const path = r.path.replace(/(.)\/$/, '$1'), tool = asks.find(t => t.method === r.method && shape(t.route!) === shape(path)), words = first(tool?.description)
+      // A tool that only reads it says what it is; one that waits on it, or one of several, says what the tool does.
+      const path = r.path.replace(/(.)\/$/, '$1'), on = asks.filter(t => t.method === r.method && shape(t.route!) === shape(path)), tool = on[0], says = on.filter(t => !/^wait_for_/.test(t.name)), words = says.length === 1 ? first(says[0]!.description) : undefined, whole = says.length === 1 ? says[0]!.description?.replace(/\s+/g, ' ').trim() : undefined
       const must = [...path.matchAll(/\{([^}:]*)[^}]*\}|\*/g)].map(m => ({ name: m[1] ?? 'the rest of its address', must: true })), takes = [...must, ...(taken.get(shape(path)) ?? []).filter(x => !must.some(m => m.name === x.name))]
       const id = `${r.method} ${path}`
-      things.push({ kind: 'interface', id, ...placedIn('interface', r.path === path ? id : `${r.method} ${r.path}`, r, home(l.seat, r)), keeper: l.seat, ...(words ? { means: words } : {}), ...(takes.length || taken.has(shape(path)) ? { takes } : {}), writes: !(r.method === 'GET' || tool), ...(calls ? answerOf(calls[0](`${path} ${r.method}`), 'in the last day') : {}) })
+      things.push({ kind: 'interface', id, ...placedIn('interface', r.path === path ? id : `${r.method} ${r.path}`, r, home(l.seat, r)), keeper: l.seat, ...(words ? { means: words } : {}), ...(whole && whole !== words ? { about: whole } : {}), ...(takes.length || taken.has(shape(path)) ? { takes } : {}), writes: !(r.method === 'GET' || tool), ...(calls ? answerOf(calls[0](`${path} ${r.method}`), 'in the last day') : {}) })
     }
     for (const t of l.tools ?? []) {
-      const is = tools.get(t.name), words = first(is?.description)
-      things.push({ kind: 'service', id: t.name, ...placedIn('service', t.name, t, home(l.seat, t)), keeper: l.seat, ...(words ? { means: words } : {}), ...(is?.level ? { writes: is.level !== 'read' } : {}), ...(t.routes?.length ? { from: t.routes.map(r => `${is?.method ?? 'GET'} ${r}`) } : {}), ...(calls ? answerOf(calls[1](t.name), 'in the last week') : {}) })
+      const is = tools.get(t.name), words = first(is?.description), whole = is?.description?.replace(/\s+/g, ' ').trim()
+      things.push({ kind: 'service', id: t.name, ...placedIn('service', t.name, t, home(l.seat, t)), keeper: l.seat, ...(words ? { means: words } : {}), ...(whole && whole !== words ? { about: whole } : {}), ...(is?.level ? { writes: is.level !== 'read' } : {}), ...(t.routes?.length ? { from: t.routes.map(r => `${is?.method ?? 'GET'} ${r}`) } : {}), ...(calls ? answerOf(calls[1](t.name), 'in the last week') : {}) })
     }
     for (const e of l.events ?? []) event(e, home(l.seat, e), l.seat)
   }
   // The bus carries more than the map has.
   for (const t of topics) event(t, ofMap(t.domain))
+  // The map not read: what it had, where the proposal last placed it, said to be as last known (sdk Thing.last).
+  const had = new Set(things.map(t => `${t.kind} ${t.id}`))
+  if (!map) for (const [key, at] of Object.entries(PROPOSAL.things as Record<string, string>)) {
+    const [kind, ...rest] = key.split(' '), id = rest.join(' '), [domain, category] = at.split('|') as [string, string | undefined]
+    if ((kind !== 'interface' && kind !== 'service' && kind !== 'event') || had.has(key)) continue
+    const is = kind === 'service' ? tools.get(id) : undefined, words = first(is?.description)
+    things.push({ kind, id, domain: domain || null, ...(category ? { category, proposed: true as const } : {}), last: true, ...(words ? { means: words } : {}), ...(kind === 'interface' ? { writes: !id.startsWith('GET ') } : is?.level ? { writes: is.level !== 'read' } : {}) })
+  }
   const once = [...new Map(things.map(t => [`${t.kind} ${t.id}`, t])).values()]
   return { things: once, whole: !!map, ...(gone.length ? { why: `${gone.join('; ')}` } : {}) }
 }

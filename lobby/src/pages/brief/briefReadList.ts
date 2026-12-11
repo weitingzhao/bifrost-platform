@@ -1,4 +1,4 @@
-import type { EngineRead } from './engineReads'
+import { type EngineRead, READ_HEADERS } from './engineReads'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import { tasksOf } from './handedOut'
 import { ledgerLinesOf } from './linesBlocks'
@@ -266,7 +266,7 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
     }),
     entry({
       // Every question route requires X-Bifrost-Session; the Console sends the fixed label the Questions page sends.
-      key: 'ownerQuestions', on: plan.owner, label: 'questions', engine: { group: 'agents', name: 'questions', params: { status: 'open' }, headers: { 'X-Bifrost-Session': 'owner-console' } }, parse: questionsOf,
+      key: 'ownerQuestions', on: plan.owner, label: 'questions', engine: { group: 'agents', name: 'questions', params: { status: 'open' }, headers: READ_HEADERS['agents:questions'] }, parse: questionsOf,
       page: { key: ['brief', 'owner-questions'], staleTime: 30_000, retry: false },
     }),
     entry({

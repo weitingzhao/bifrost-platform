@@ -1,3 +1,4 @@
+import { engineReadAt } from './engineReads'
 import { type Given, type Host, type Keep, type Place, type System, heldIn, systemOf } from 'bifrost-sdk/agents'
 import { type PlatformGet, readFromPlatform } from './briefText'
 import type { Evaluation } from './briefCells'
@@ -25,7 +26,9 @@ async function lookAt(get: PlatformGet, as: string): Promise<{ ok: boolean; said
   if (!path.startsWith('/api/')) return { ok: false, why: 'only the platform’s own addresses are asked from here' }
   let late: ReturnType<typeof setTimeout> | undefined
   try {
-    const body = await Promise.race([get(path), new Promise<never>((_, no) => { late = setTimeout(() => no(new Error(`it did not answer within ${LOOK_MS / 1000} s`)), LOOK_MS) })])
+    // As a widget asks it: through the engine, with what the read sends of its own, where the engine has a read of it.
+    const read = engineReadAt(path)
+    const body = await Promise.race([read ? get(path, read) : get(path), new Promise<never>((_, no) => { late = setTimeout(() => no(new Error(`it did not answer within ${LOOK_MS / 1000} s`)), LOOK_MS) })])
     return { ok: true, said: heldIn(body), body }
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e)

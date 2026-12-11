@@ -22,8 +22,17 @@ plugIn(Object.values(import.meta.glob<{ default: WidgetModule }>('./src/pages/br
 const API = process.env.PLATFORM_API ?? '', ENGINE = process.env.UI_ENGINE ?? ''
 /** What of a request the platform knows a caller by. */
 const SIGNS = ['authorization', 'x-bifrost-session'] as const
+/** The caller's sign-in, then what the read itself sends, as the page's readEngine does (src/api/engine.ts): a header the
+ *  read names takes the place of the caller's, whatever its case, and an empty one is left out. Two of one header
+ *  would reach the engine joined as "a, b", which it drops (its PLAIN test): the read would then be asked with none. */
+export function headersOf(headers: IncomingHttpHeaders, more: Record<string, string> = {}): Headers {
+  const h = new Headers({ accept: 'application/json' })
+  for (const k of SIGNS) if (headers[k]) h.set(k, String(headers[k]))
+  for (const [k, v] of Object.entries(more)) if (v) h.set(k, v); else h.delete(k)
+  return h
+}
 const asking = (headers: IncomingHttpHeaders, from = API) => async (path: string, more: Record<string, string> = {}): Promise<{ code: number; is: unknown }> => {
-  const r = await fetch(from + path, { headers: { accept: 'application/json', ...more, ...Object.fromEntries(SIGNS.flatMap(h => (headers[h] ? [[h, String(headers[h])]] : []))) }, signal: AbortSignal.timeout(60_000) })
+  const r = await fetch(from + path, { headers: headersOf(headers, more), signal: AbortSignal.timeout(60_000) })
   const is: unknown = await r.json().catch(() => null)
   return { code: r.status, is }
 }

@@ -21,6 +21,25 @@ export function addressOf({ group, name, params }: Pick<EngineRead, 'group' | 'n
   return `${path}${rest.size ? `?${rest}` : ''}`
 }
 
+/** What a read sends of its own, besides the caller's sign-in, by group:name: every question route requires
+ *  X-Bifrost-Session, and the Console sends the fixed label the Questions page sends. */
+export const READ_HEADERS: Readonly<Record<string, Record<string, string>>> = { 'agents:questions': { 'X-Bifrost-Session': 'owner-console' } }
+const holes = (t: string) => [...t.matchAll(/\{([^}]+)\}/g)].map(m => m[1]!)
+const patternOf = (t: string) => new RegExp(`^${t.split(/\{[^}]+\}/).map(s => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('([^/]+)')}$`)
+/** The engine read a platform address is of, as a block would ask it: its name, the address's own parameters, and
+ *  what the read sends of its own; null where the engine has no read of it. One with no hole is taken before one with. */
+export function engineReadAt(address: string): EngineRead | null {
+  const [path = '', query = ''] = address.split('?'), q = Object.fromEntries(new URLSearchParams(query))
+  const all = Object.entries(READS).sort(([, a], [, b]) => holes(a).length - holes(b).length)
+  for (const [key, t] of all) {
+    const m = path.match(patternOf(t))
+    if (!m) continue
+    const [group, ...name] = key.split(':'), params = { ...Object.fromEntries(holes(t).map((h, i) => [h, decodeURIComponent(m[i + 1]!)])), ...q }, headers = READ_HEADERS[key]
+    return { group: group!, name: name.join(':'), params, ...(headers ? { headers } : {}) }
+  }
+  return null
+}
+
 /** The platform address a read is of: its name in the registry's `reads`, and in what was saved or kept of it. */
 export const addressOfRead = (r: { engine?: EngineRead; path?: string }): string => r.path ?? addressOf(r.engine!)
 
