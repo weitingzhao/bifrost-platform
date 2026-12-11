@@ -3095,8 +3095,8 @@
         "plan-needs-you": "问一条线等我的给 plan-needs-you"
       },
       "summary": {
-        "main": "how many cards and questions wait on the Owner",
-        "say": "cards to decide and questions to answer, and how long the oldest has waited",
+        "main": "how many cards and questions wait on the Owner, and how many alerts are firing that only he can clear (owner_hands)",
+        "say": "what he is to do about an alert, in the rule's own words; cards to decide and questions to answer, and how long the oldest has waited",
         "state": "clear; watch while any waits or a read failed; unmeasured when neither was read",
         "exceptions": "the oldest three, red",
         "chart": "none",

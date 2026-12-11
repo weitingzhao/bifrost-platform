@@ -1061,7 +1061,7 @@ describe('needs-owner', () => {
     const none = needsOwnerBlock({ requests: { ok: true, data: [] }, questions: { ok: false, reason: 'HTTP 502' } }, seats, null, now)
     expect(none.empty).toBe('nothing in what was read; questions: not read (HTTP 502)')
     expect(none.lead).toBe('0 requests awaiting your decision · questions not read')
-    expect(needsOwnerBlock({ requests: { ok: true, data: [] }, questions: { ok: true, data: [] } }, seats, null, now).empty).toBe('nothing waits on the Owner')
+    expect(needsOwnerBlock({ requests: { ok: true, data: [] }, questions: { ok: true, data: [] } }, seats, null, now).empty).toBe('no card or question waits on the Owner')
     expect(parseBriefHash('#brief').blocks).not.toContain('needs-owner')
   })
 })

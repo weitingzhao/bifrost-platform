@@ -157,7 +157,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
       ? { main: { value: '–', unit: '' }, say: notRead.join(' · '), state: 'unmeasured' as const, exceptions: [], size: 's' as const }
       : {
         main: { value: String(rows.length), unit: rows.length === 1 ? 'waits on you' : 'wait on you', ...(rows.length ? { tone: 'you' as const } : {}) },
-        say: rows.length ? `${requests.length} card${requests.length === 1 ? '' : 's'} to decide, ${questions.length} question${questions.length === 1 ? '' : 's'} to answer; oldest ${agoText(oldest!.at, now)}${notRead.length ? `; ${notRead.join(' · ')}` : ''}` : notRead.length ? `nothing in what was read; ${notRead.join(' · ')}` : 'nothing waits on the Owner',
+        say: rows.length ? `${requests.length} card${requests.length === 1 ? '' : 's'} to decide, ${questions.length} question${questions.length === 1 ? '' : 's'} to answer; oldest ${agoText(oldest!.at, now)}${notRead.length ? `; ${notRead.join(' · ')}` : ''}` : notRead.length ? `nothing in what was read; ${notRead.join(' · ')}` : 'no card or question waits on the Owner',
         state: rows.length || notRead.length ? 'watch' as const : 'clear' as const,
         exceptions: rows.slice(0, 3).map(r => ({ key: 'you' as const, text: r.cells[0]!.text, aside: `${r.cells[1]!.text} · ${agoText(r.at, now)}`, href, title: r.cells[0]!.title ?? r.cells[0]!.text })),
         size: rows.length ? 'm' as const : 's' as const,
@@ -170,7 +170,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
   }
   return {
     ...base, card, rows: rows.map(r => r.cells), ...(lead ? { lead } : {}),
-    ...(rows.length ? {} : { empty: notRead.length === 2 ? notRead.join(' · ') : notRead.length ? `nothing in what was read; ${notRead.join(' · ')}` : line ? `nothing from ${line} waits on the Owner` : 'nothing waits on the Owner' }),
+    ...(rows.length ? {} : { empty: notRead.length === 2 ? notRead.join(' · ') : notRead.length ? `nothing in what was read; ${notRead.join(' · ')}` : line ? `no card or question from ${line} waits on the Owner` : 'no card or question waits on the Owner' }),
     notes: [
       'Rows: oldest first; what is asked in the requester\'s own words, its number under it. A request counts while pending and not expired; a drill is left out (it is never approved). A question counts while open.',
       ...(line ? [`Only what ${line}'s session asked: the requester's thread is the seat's thread in the roster.${seatOf ? '' : ' The roster was not read, so no row can be tied to the line.'}`] : []),

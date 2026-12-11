@@ -130,8 +130,9 @@ export const WAYS: Readonly<Record<string, Way>> = {
       return uniq(members(w).filter(m => m.thread && !/^local_/.test(m.seat) && (m.sessions?.some((s: Body) => live.has(s.thread))
         || [m.awake?.last_beat, m.awake?.last_read, m.sessions?.[0]?.last_beat].some(x => x && now - Date.parse(x) <= DAY))).map(m => bare(m.thread))).size
     }]),
-  'needs-owner': way(['/api/v1/approvals?status=pending', '/api/v1/questions?status=open', SEATS],
-    ['cards and questions', first('cards?'), ([a, q], now) => pending(a, q, now).length],
+  'needs-owner': way(['/api/v1/approvals?status=pending', '/api/v1/questions?status=open', SEATS, '/api/v1/telemetry/alerts'],
+    ['cards, questions and what only the Owner can do', l => num(l, first('cards?')) ?? num(l, first('to do')), ([a, q, , t], now) => pending(a, q, now).length
+      + uniq(t.alerts.filter((x: Body) => x.state === 'firing' && !x.inhibited && x.labels.owner_hands === 'true' && x.labels.owner_notice !== 'true' && ['critical', 'warning'].includes(x.labels.severity)).map((x: Body) => x.annotations.owner_title)).size],
     // The three oldest, by who asked.
     ['who asked', (_, { rows }) => (rows?.length ? rows.map(r => r.aside.split(' · ')[0]).join(', ') : null), ([a, q, s], now) =>
       pending(a, q, now).sort((x, y) => x.created_at.localeCompare(y.created_at)).slice(0, 3).map(r => seatOf(s, asker(r))).join(', ')]),

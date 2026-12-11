@@ -60,6 +60,8 @@ const isFiring = (a: PromAlert): boolean => a.state === 'firing' && !a.inhibited
 const serious = (a: PromAlert): boolean => isFiring(a) && sev(a) !== 'info' && sev(a) !== 'none'
 /** Shown to the Owner, and nothing waits: the rule says it is left so on purpose (owner_notice). */
 const leftSo = (a: PromAlert): boolean => a.labels.owner_notice === 'true'
+/** What the Owner is to do about it, where the rule says that only he can (owner_hands; infra bifrost-alerting-rules). */
+const handsOf = (a: PromAlert): string | undefined => (a.labels.owner_hands === 'true' && !leftSo(a) ? a.annotations?.owner_title || whatText(a) || a.labels.alertname : undefined)
 /** What has stopped: serious, and not left so. */
 const stopped = (a: PromAlert): boolean => serious(a) && !leftSo(a)
 const sinceMs = (a: PromAlert): number => { const t = a.active_at ? Date.parse(a.active_at) : NaN; return Number.isNaN(t) ? Infinity : t }
@@ -121,7 +123,7 @@ function card(answer: TelemetryAlertsAnswer, now: number): CardFace {
     : `${crit} critical, ${bad.length - crit} warning, ${left ? `${left} left so on purpose, ` : ''}${firing.length - bad.length - left} info or none; ${pending} pending${inhibited ? `; ${inhibited} inhibited` : ''}${standby.length ? `; ${standby.join(', ')} on standby` : ''}${answer.inhibition_error ? '; inhibition not read, so all are counted' : ''}`
   return {
     at: answer.generated_at,
-    counted: { stops: bad.map(a => { const s = a.active_at ? Math.max(0, (now - Date.parse(a.active_at)) / 1000) : 0, name = [a.labels.alertname ?? 'alert', whereText(a)].filter(Boolean).join(' · '); return { text: name, seconds: s, who: 'Foundation', say: `${name} has fired for ${sinceText(a, now)}`, note: sev(a), ...(sev(a) === 'critical' ? { grave: true as const } : {}) } }), called: 'critical or warning' },
+    counted: { stops: bad.map(a => { const s = a.active_at ? Math.max(0, (now - Date.parse(a.active_at)) / 1000) : 0, name = [a.labels.alertname ?? 'alert', whereText(a)].filter(Boolean).join(' · '); return { text: name, seconds: s, who: 'Foundation', say: `${name} has fired for ${sinceText(a, now)}`, note: sev(a), ...(sev(a) === 'critical' ? { grave: true as const } : {}), ...(handsOf(a) ? { yours: handsOf(a)! } : {}) } }), called: 'critical or warning' },
     names: { standby },
     main: { value: String(firing.length), unit: 'firing', tone: bad.length === 0 ? 'done' : crit > 0 ? 'you' : 'idle' },
     say, state: bad.length === 0 ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),

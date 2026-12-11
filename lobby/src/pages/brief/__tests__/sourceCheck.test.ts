@@ -93,7 +93,7 @@ describe('a widget on the page', () => {
 describe('a session on three rows of the roster', () => {
   const at = Date.parse('2026-12-10T18:00:00Z'), thread = 'thread:local_51a4cfcc-2dbc-4b85-b74e-0112d7351053'
   const seats = [{ seat: '0-foundation-decouple', thread }, { seat: '2-lineage', thread, via: 'liaison' }, { seat: '7-payload', thread, via: 'liaison' }]
-  const bodies = [{ approvals: [{ requester: thread, created_at: '2026-12-10T17:00:00Z', expires_at: '2026-12-11T17:00:00Z' }] }, { questions: [] }, { seats }]
+  const bodies = [{ approvals: [{ requester: thread, created_at: '2026-12-10T17:00:00Z', expires_at: '2026-12-11T17:00:00Z' }] }, { questions: [] }, { seats }, { alerts: [] }]
   const says = (seat: string) => compare('1 card. 1 card for you to decide.', WAYS['needs-owner']!, bodies, at, { value: '1', unit: 'card', rows: [{ text: 'A card', aside: `${seat} · 1h` }] })
   it('is the seat it sits, in whatever order they stand', () => {
     for (const s of [seats, [...seats].reverse()]) expect(seatByThread(s).get(thread.slice(7))).toBe('0-foundation-decouple')
