@@ -1,7 +1,7 @@
 import { type Data, HOST, type Host, type Plug, type Widget, start } from 'bifrost-sdk/agents'
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
-import { LOBBY_KEYS, isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
+import { BRIEF_KEYS, LOBBY_KEYS, isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
 import { GOALS } from './domainGoals'
 import { DOMAINS, DOMAIN_BY_ID, domainOfSeat, onMap } from './scopeDomains'
 import { cardWidget } from './widgets/card'
@@ -77,7 +77,8 @@ const KEYS: ReadonlySet<string> = new Set([...LOBBY_KEYS, 'preset', 'days'])
 /** The domain an address opens the lobby at; undefined: it opens a page with its own blocks named, or a Board. */
 function opens(hash: string, q: URLSearchParams): string | null | undefined {
   const preset = q.get('preset') === 'lobby' ? null : q.get('preset')
-  if ([...q.keys()].some(k => !KEYS.has(k))) return undefined
+  // A key the pages of blocks know opens one of them; one that nobody knows is left out, and the lobby opens (sdk-audit m_01M9KGK7XM, 5).
+  if ([...q.keys()].some(k => !KEYS.has(k) && BRIEF_KEYS.has(k))) return undefined
   // A system put in here is a domain the engine stands on, not one of the map's (sdk-audit m_01M9J4H5D3, 1).
   const at = q.get('at'), dom = preset ? DOMAINS.find(d => d.preset === preset)?.id : DOMAINS.find(d => d.id === at)?.id ?? HOST.domains.find(d => d.id === at)?.id ?? null
   return !preset && !parseBriefHash(hash).lobby ? undefined : dom

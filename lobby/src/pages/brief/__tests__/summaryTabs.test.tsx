@@ -24,6 +24,6 @@ describe('the Summary row\'s tabs', () => {
     expect(all.querySelector('.summary-goal > .brief-summary-wrap .brief-tile')).not.toBeNull()
     expect(all.querySelector<HTMLDetailsElement>('.summary-goal-more')!.open).toBe(false)
     const one = render(<SummaryGoalView s={goal} tabs={tabs} alone />).container
-    expect([one.querySelector('.summary-goal-n')!.textContent, one.querySelectorAll('.brief-tile').length, one.querySelector('table')]).toEqual(['Now100%1 / 1', 1, null])
+    expect([one.querySelector('.summary-goal-n')!.textContent, one.querySelectorAll('.brief-tile').length, one.querySelector('table')]).toEqual(['Now100%1 / 1 widgets at their own target', 1, null])
   })
 })

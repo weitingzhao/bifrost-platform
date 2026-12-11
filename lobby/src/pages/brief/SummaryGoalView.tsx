@@ -39,7 +39,7 @@ export function SummaryGoalView({ s, tabs = null, alone = false }: { s: SummaryG
       <dl className="summary-goal-top">
         <div className="summary-goal-n" title={!s.frac ? undefined : `${s.at} of ${s.of} widgets at 100% (${GRADE_RULE})`}>
           <dt className="sr-only">Now</dt>
-          <dd {...(!s.frac ? { 'data-none': '' } : tone(s.tone))}>{s.pct}</dd>{s.frac ? <dd className="summary-goal-frac">{s.frac}</dd> : null}
+          <dd {...(!s.frac ? { 'data-none': '' } : tone(s.tone))}>{s.pct}</dd>{s.frac ? <dd className="summary-goal-frac">{s.frac} <small>widgets at their own target</small></dd> : null}
         </div>
         <div className="summary-goal-words"><dt>Goal</dt><dd>{s.goal}</dd></div>
         <div className="summary-goal-side"><dt>Gap</dt><dd>{s.gap}</dd></div>

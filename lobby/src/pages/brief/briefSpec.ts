@@ -37,8 +37,9 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
 /** What an address of the Lobby's own pages may say (bifrost-sdk scope.ts). */
-export const LOBBY_KEYS: ReadonlySet<string> = new Set(['lead', 'at', 'w', 'by', 'line', 'as', 'proposal', 'own', 'side', 'of', 'cat', 'step', 'stray', 'src', 'list'])
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'lead', 'only', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
+export const LOBBY_KEYS: ReadonlySet<string> = new Set(['lead', 'at', 'w', 'by', 'line', 'as', 'proposal', 'own', 'side', 'of', 'kind', 'cat', 'step', 'stray', 'src', 'list'])
+/** What the pages of blocks understand; a key neither they nor the lobby do is left out, and does not take the lobby away. */
+export const BRIEF_KEYS: ReadonlySet<string> = new Set(['b', 'pipeline', 'domain', 'line', 'scope', 'from', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'lead', 'only', 'row', 'of', 'due', 'state', 'repo', 'open', 'rules', 'whole'])
 export const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
 const isStationCard = isOwnCard
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
@@ -189,7 +190,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     q.set('b', kept.join(','))
     if (parts.length) q.set('part', parts.join(','))
   }
-  for (const k of new Set(q.keys())) if (!KEYS.has(k)) ignored++
+  for (const k of new Set(q.keys())) if (!BRIEF_KEYS.has(k)) ignored++
   const blocks: BlockId[] = []
   const notes: BriefSpec['notes'] = []
   const summaryAll = q.get('form') === 'summary'
@@ -352,7 +353,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   }
   const rules = q.get('rules') === '1'
   const whole = q.get('whole') === '1'
-  const lobby = [...q.keys()].every(k => LOBBY_KEYS.has(k))
+  const lobby = [...q.keys()].every(k => LOBBY_KEYS.has(k) || !BRIEF_KEYS.has(k))
   let words = false
   const w = q.get('words')
   if (w === '1') words = true
