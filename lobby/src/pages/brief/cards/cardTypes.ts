@@ -5,7 +5,7 @@
  * own reads; the page only lays the cards out (card standard, plan-page-story step 3).
  */
 
-import { movedText, shareText } from 'bifrost-sdk/agents'
+import { type Stop, movedText, shareText } from 'bifrost-sdk/agents'
 import { BLOCK_GOAL } from '../blockRegistry'
 
 /** The six state words, the only colours a card uses (card standard 4). */
@@ -142,6 +142,11 @@ export type CardSummary = {
   /** How many of all it looked at are as its registry goal says, for a card whose number is another one: what it counts
    *  for in Health. */
   met?: { good: number; of: number }
+  /** What it adds up to in its class, where its one number is not that (row 9, sdk-audit m_01M9JB623K). Now: what has
+   *  stopped. Debt: how many are owed. Build and History: so many of so many. called: what those are, after the number. */
+  counted?: { stops: Stop[]; called: string } | { n: number; of?: number; called: string }
+  /** What it read, by name, for a widget drawn from more cards than its own. */
+  names?: Readonly<Record<string, readonly string[]>>
   /** A small link in the head's right corner, next to the time (Delivered's "verify N% ›"). */
   link?: { text: string; href: string; title?: string }
   /** clear: nothing to watch; watch: has exceptions; unmeasured: the number could not be read. */

@@ -13,8 +13,9 @@ import { defineBlocks, UI_PRESETS, BLOCK_NAME } from './blockRegistry'
 import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf, seatEntryByThread } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import type { CardChart, CardException, CardSummary, CardTableCell, ChartPart, Mark } from './cards/cardTypes'
-import type { HandedTask, StationAsks, TaskList } from './handedOut'
+import { type HandedTask, type StationAsks, type TaskList, stuckTask, taskStop } from './handedOut'
 import type { UnheardThread } from './teamIdle'
+import { owedOf } from './reachBlock'
 import { peopleOf, unnamed } from './liveActivity'
 import { MISSING, byRule, currentSummary, missesSummary, refusalsBefore } from './servicesBlocks'
 import { interfaceLine } from './capabilityBlocks'
@@ -370,6 +371,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     return base(id, c, {
       size: 'm',
       // Unanswered asks wait on the desk like open tasks: one main number, its parts said beside it (letter m_01M951EGME).
+      counted: { stops: d.open.filter(stuckTask).map(t => taskStop(t, 'Station', c.now)), called: 'stopped' },
       main: { value: String(d.open.length + (d.asks?.unanswered ?? 0)), unit: `open: ${d.open.length} task${d.open.length === 1 ? '' : 's'}, ${d.asks ? `${d.asks.unanswered} ask${d.asks.unanswered === 1 ? '' : 's'}` : 'asks not measured'} · ${d.lettersRead ? `${letters} letter${letters === 1 ? '' : 's'} unread` : 'letters not read'}` },
       say: d.late.length ? `${d.late.length} task${d.late.length === 1 ? '' : 's'} unread for ${waitText(minutes(d.late[0].at, c.now))}` : oldest ? `${d.open.length} open, oldest ${waitText(minutes(oldest.at, c.now))}` : 'no task waits on the station',
       exceptions: [
@@ -390,6 +392,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const chart: CardChart = { kind: 'dots', parts: b.rows.map(r => ({ key: r.busy ? 'doing' : 'grey-2', ring: Boolean(r.seat), title: `${threadName(r)}: ${r.unread} unread, oldest ${waitText(r.waiting_minutes)}${r.busy ? ' · busy' : ' · no sign of life'}` })), left: `${b.quiet + b.off} quiet`, right: `${b.busy} busy` }
     return base(id, c, {
       size: 'm',
+      counted: { stops: seatedQuiet.map(r => ({ text: threadName(r), seconds: r.waiting_minutes * 60, who: threadName(r), say: `${threadName(r)} has had mail for ${waitText(r.waiting_minutes)} and shows no sign of life`, note: `${r.unread} unread` })), called: 'silent with mail' },
       main: { value: String(b.quiet), unit: 'silent with mail' },
       say: b.quiet ? `${b.quiet} session${b.quiet === 1 ? ' has' : 's have'} mail and no sign of life; oldest ${waitText((seatedQuiet[0] ?? oldest)!.waiting_minutes)}${b.off ? `; ${b.off} more in no seat` : ''}` : b.off ? `every seat reads its mail; ${b.off} in no seat ${b.off === 1 ? 'does' : 'do'} not` : b.busy ? `${b.busy} busy sessions have mail waiting; none is silent` : 'every letter is read within 30 min',
       exceptions: seatedQuiet.slice(0, 2).map(r => ({ key: 'idle' as const, text: `${threadName(r)}: ${r.unread} unread`, aside: waitText(r.waiting_minutes), href: c.href(id) })),
@@ -521,10 +524,11 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
   }
   if (b.id === 'services-reach') {
     const ck = b.rows.filter(r => r[1]?.text.startsWith('shared checkout ·'))
-    const behind = ck.filter(r => r[2]?.tone === 'down')
+    const behind = ck.filter(r => r[2]?.tone === 'down'), owed = src.reach?.ok ? owedOf(src.reach.data) : null
     if (!ck.length) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: 'no shared checkout reported its commits', state: 'unmeasured', scope: 'shared checkouts' })
     return base(id, c, {
       size: 'm', scope: 'shared checkouts', name: 'Checkouts vs main',
+      ...(owed ? { counted: { n: owed.n, called: `commits ${owed.atLeast ? 'or more ' : ''}not where they go` } } : {}),
       main: { value: `${behind.length}/${ck.length}`, unit: 'behind main' },
       unread: src.reach?.ok ? Object.entries(src.reach.data.unreleased).filter(([, u]) => !u.ok || u.data.reason).map(([repo]) => repo) : [],
       chart: { kind: 'cells', bare: true, caption: repoCounts(ck.map(r => r[0].text)), parts: ck.map(r => ({ key: r[2]?.tone === 'down' ? 'idle' as const : 'done' as const, label: r[0].text.replace(/^bifrost-/, ''), sub: r[2]?.tone === 'down' ? `${r[2].text} behind` : 'main', title: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2]?.text ?? ''}` })) },

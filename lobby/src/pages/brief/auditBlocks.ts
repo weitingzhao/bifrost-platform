@@ -23,7 +23,7 @@ import { muted, rowsOf } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import { interfaceLine } from './capabilityBlocks'
 import type { CardException, CardSummary, CardTable, CardTableCell, ChartPart, Mark } from './cards/cardTypes'
-import type { TaskList } from './handedOut'
+import { type TaskList, stuckTask, taskStop } from './handedOut'
 import type { LedgerEntry, LedgerLine } from './lineBlocks'
 import type { LedgerLines } from './linesBlocks'
 import { blockModule } from './blockModule'
@@ -371,6 +371,7 @@ function overdueCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
   const next = sorted(v.rows.filter(r => r.part === 'waiting' && r.at), 'due')[0]
   return cardBase('audit-overdue', spec, now, {
     size: v.overdue.length ? 'm' : 's', name,
+    counted: { n: v.accepted.length + (v.partly?.length ?? 0), of: v.accepted.length + (v.partly?.length ?? 0) + v.overdue.length, called: 'due checks judged' },
     main: { value: String(v.overdue.length), unit: 'past due', ...(v.overdue.length ? { tone: 'you' as Mark } : {}) },
     say: `${v.waiting.length} still in time${next?.at ? ` · next due ${day(next.at)}` : ''} · outside: ${v.unasked.length} on PROD nobody asked to check`,
     exceptions: rows.slice(0, 3).map((r): CardException => ({ key: 'you', text: r.title ? `${r.id} ${clip(r.title, 30)}` : r.id, aside: r.at ? `due ${day(r.at)}` : 'past due', href: r.href })),
@@ -402,6 +403,7 @@ function deskCard(spec: BriefSpec, t: Read<TaskList> | undefined, now: number): 
   const late = open.filter(x => x.late)
   return cardBase('audit-desk', spec, now, {
     size: late.length ? 'm' : 's', name, scope: `${AUDIT_SEAT} · now`,
+    counted: { stops: open.filter(x => stuckTask(x)).map(x => taskStop(x, AUDIT_SEAT, now)), called: 'past due' },
     main: { value: String(open.length), unit: 'open' },
     say: open.length ? `oldest ${day(open[0].at)} · ${open.filter(x => x.state === 'queued').length} queued · ${open.length - open.filter(x => x.state === 'queued').length} claimed` : 'nothing waits on the audit',
     exceptions: late.slice(0, 3).map((x): CardException => ({ key: 'you', text: clip(x.summary, 34), aside: `queued since ${day(x.at)}`, href: `#brief?preset=plan&line=${enc(AUDIT_SEAT)}` })),

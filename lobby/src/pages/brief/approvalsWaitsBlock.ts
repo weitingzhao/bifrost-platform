@@ -118,7 +118,7 @@ function card(answer: ApprovalsWaitsAnswer): CardFace {
   const a = answer
   const n = a.waits.length
   if (n === 0) {
-    return { at: a.as_of, main: { value: '0', unit: 'waits' }, say: 'Nothing is waited on now.', state: 'clear', exceptions: [], chart: null, zero: true }
+    return { at: a.as_of, main: { value: '0', unit: 'waits' }, say: 'Nothing is waited on now.', state: 'clear', exceptions: [], chart: null, zero: true, counted: { stops: [], called: 'past their until' } }
   }
   const rows = ordered(a)
   const overdue = rows.filter(w => w.overdue)
@@ -128,6 +128,7 @@ function card(answer: ApprovalsWaitsAnswer): CardFace {
   return {
     at: a.as_of,
     main: { value: String(n), unit: `wait${n === 1 ? '' : 's'}`, ...(a.overdue_not_rung > 0 ? { tone: 'you' as const, aside: `${a.overdue_not_rung} past until` } : {}) },
+    counted: { stops: overdue.map(w => { const past = Math.max(0, span(w.max_until, Date.parse(a.as_of)) ?? 0); return { text: `${who(w)}, for ${w.waiting_for}`, seconds: past, who: w.escalate_to ? party(w.escalate_to, w.escalate_seat) : who(w), say: `${who(w)} has waited ${secondsText(past)} too long for ${w.waiting_for}`, note: 'past its until' } }), called: 'past their until' },
     say: `${a.overdue_not_rung} past their until with no bell rung; ${share} say what, since, until and whom to call.`,
     state: overdue.length || partial.length ? 'watch' : 'clear',
     exceptions: [...overdue, ...partial].slice(0, 3).map(exceptionOf),

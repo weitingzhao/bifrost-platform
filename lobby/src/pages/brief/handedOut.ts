@@ -1,6 +1,7 @@
 import { shortActor } from '../../lib/delivery/releaseWindowWords'
 import type { AliveMap } from './aliveBlocks'
-import type { Cell, Read } from './briefCells'
+import type { Stop } from 'bifrost-sdk/agents'
+import { type Cell, type Read, secondsText } from './briefCells'
 import { agoText, type LedgerEntry } from './lineBlocks'
 
 /** The task-letter read used by list_tasks, including closed tasks in its 30-day window. */
@@ -15,6 +16,8 @@ export type HandedTask = {
   state: string
   need_by: string | null
   overdue: boolean
+  /** Its taker, by the stall watch: stalled when it showed no sign of life since. */
+  stall?: { stalled?: boolean; quiet_minutes?: number }
   /** Queued and unread longer than the platform allows (late_after_minutes). */
   late?: boolean
   /** Its receiver's first deliver letter's cost part, when one says. */
@@ -47,6 +50,15 @@ export type TaskList = {
   names?: Record<string, string>
 }
 export type LineSession = { session: string; label: string }
+
+/** A task letter that does not move: the platform says its taker stalled, it lies unread too long, or its date has passed. */
+export const stuckTask = (t: HandedTask): boolean => t.overdue || !!t.late || !!t.stall?.stalled
+/** The same as what has stopped: how long, and why. */
+export function taskStop(t: HandedTask, who: string, now: number): Stop {
+  const due = t.overdue && t.need_by ? Date.parse(t.need_by) : NaN, seconds = Number.isFinite(due) ? (now - due) / 1000 : t.stall?.stalled && t.stall.quiet_minutes ? t.stall.quiet_minutes * 60 : (now - Date.parse(t.at)) / 1000
+  const note = t.overdue ? 'past its date' : t.late ? 'not read' : 'no sign of life'
+  return { text: t.summary, seconds, who, say: `the task “${t.summary}” ${t.overdue ? 'is past its date by' : t.late ? 'has not been read for' : 'has not moved for'} ${secondsText(seconds)}`, note }
+}
 
 /** A malformed list is unread data, never an empty list or a silently shortened one. */
 export function tasksOf(body: unknown): TaskList {

@@ -77,6 +77,12 @@ const HEAD = /^[0-9a-f]{7,40}$/
 
 export type ReachGet = (read: EngineRead) => Promise<unknown>
 
+/** How many of main's commits are not everywhere they go: in each repository, what its furthest behind place lacks. */
+export const owedOf = (r: Reach): { n: number; /** The platform counted no further in some. */ atLeast: boolean } => Object.values(r.unreleased).reduce<{ n: number; atLeast: boolean }>((t, u) => {
+  const most = [...(u.ok && !u.data.reason ? u.data.places ?? [] : [])].sort((a, b) => (b.behind ?? 0) - (a.behind ?? 0))[0]
+  return { n: t.n + (most?.behind ?? 0), atLeast: t.atLeast || !!most?.at_least }
+}, { n: 0, atLeast: false })
+
 /** The environments a reach row is about: STG and PROD, read (no reason) and naming commits. */
 const placed = (r: Released['running'][number]) => r.environment !== '' && !r.reason && r.commits != null
 

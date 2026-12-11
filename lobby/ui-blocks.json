@@ -1896,6 +1896,7 @@
     {
       "id": "services",
       "class": "health",
+      "not_counted": "It is the sum of those beside it",
       "sum_of": ["services-tools", "services-skills", "services-hooks"],
       "product": "brief",
       "kind": "block",
@@ -2025,7 +2026,7 @@
         "days": 7
       },
       "summary": {
-        "main": "shared checkouts behind main, of those reported",
+        "main": "commits on main that are not everywhere they go: in each repository, what its furthest behind place lacks (delivery/unreleased places), added up; its card: shared checkouts behind main, of those reported",
         "say": "what is behind and the longest wait",
         "state": "watch when any checkout is behind",
         "exceptions": "the checkouts behind: repository, host, how many, how long",
@@ -2041,6 +2042,7 @@
     {
       "id": "services-tools",
       "class": "health",
+      "not_counted": "It says what is used; that all of it is used is nobody's goal",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2092,6 +2094,7 @@
     {
       "id": "services-skills",
       "class": "health",
+      "not_counted": "It says what is used; that all of it is used is nobody's goal",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2130,6 +2133,7 @@
     {
       "id": "services-hooks",
       "class": "health",
+      "not_counted": "A stop can be right or wrong, and the count does not tell which",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2317,6 +2321,7 @@
     {
       "id": "services-users",
       "class": "health",
+      "not_counted": "It says what is used; that all of it is used is nobody's goal",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2355,6 +2360,7 @@
     {
       "id": "services-lines",
       "class": "health",
+      "not_counted": "It says what is used; that all of it is used is nobody's goal",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -2394,6 +2400,7 @@
     {
       "id": "services-gaps",
       "class": "health",
+      "not_counted": "One or a hundred words may be one lack",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -3642,7 +3649,7 @@
         "days": 7
       },
       "summary": {
-        "main": "tasks to roster:11-station not yet delivered + asks unanswered this week · letters unread; how often it was asked and its reply median under them",
+        "main": "tasks to roster:11-station past their date, unread too long, or whose taker the platform calls stalled; with none, the tasks not yet delivered and the asks unanswered this week",
         "say": "the oldest queued task and how long",
         "state": "you when a task stays queued past 30 min, doing when only claimed, done when none",
         "exceptions": "queued tasks: who sent, how long, need by",
@@ -3682,7 +3689,7 @@
         "days": 7
       },
       "summary": {
-        "main": "sessions with mail unread past 30 min and no sign of life",
+        "main": "seats with mail unread past 30 min and no sign of life; with none, the sessions off the roster that have it",
         "say": "how many, the oldest wait",
         "state": "you when a seated session is among them, idle when only side sessions, done when none",
         "exceptions": "the seated ones: seat, unread, how long",
@@ -3697,6 +3704,7 @@
     {
       "id": "station-hints",
       "class": "health",
+      "not_counted": "A stop can be right or wrong, and the count does not tell which",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -3738,6 +3746,7 @@
     {
       "id": "station-lines",
       "class": "health",
+      "not_counted": "A stop can be right or wrong, and the count does not tell which",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M"],
@@ -3777,6 +3786,7 @@
     {
       "id": "station-law-text",
       "class": "health",
+      "not_counted": "Its scan says how many landed rules are not where they say, and not of how many",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -3883,6 +3893,7 @@
     {
       "id": "compute-room",
       "class": "health",
+      "not_counted": "How much room a node is to keep is not decided yet",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -3916,6 +3927,7 @@
     {
       "id": "compute-disks",
       "class": "health",
+      "not_counted": "A slow disk matters when writes to the database stall, and the DiskFlush pain line on Homes and CI guests judges that; a disk that writes little reads slow",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -3969,7 +3981,9 @@
         "/api/v1/telemetry/overview"
       ],
       "summary": {
-        "main": "CI guests on the database homes now",
+        "main": "nodes with a home (compute_node_home_now), of those and the nodes without one that are not on standby (compute_nodes_without_home_now less ElasticStandby); its card: CI guests on the database homes now",
+        "goal": "Every node that is on has a home.",
+        "goal_by": "sdk-audit m_01M9JB623KW3PK316SHWG092Z5",
         "say": "the pain minutes in 7 days, or that none fired",
         "state": "watch with a node missing from the home register or a judged pain line fired",
         "exceptions": "readings over, then the nodes without a home",
@@ -3983,6 +3997,7 @@
     {
       "id": "compute-gpu",
       "class": "health",
+      "not_counted": "How busy the 4090 is to be is not decided yet",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
@@ -4605,7 +4620,7 @@
         "line": "optional: without it every line"
       },
       "summary": {
-        "main": "items past verify_due with no conclusion (acceptance.verify_overdue)",
+        "main": "checks judged (met or partly), of those and the ones past their date with no conclusion (acceptance.verify_overdue); its reading does not say which were judged in time",
         "say": "still in time, the next due, and how many nobody asked to check",
         "state": "watch above 0",
         "exceptions": "the three longest past due",
@@ -4687,7 +4702,7 @@
         "line": "optional: without it every line"
       },
       "summary": {
-        "main": "acceptance.shipped_unrequested",
+        "main": "items on PROD judged (met or partly), of all on PROD: those, the ones still to be judged and the ones nobody asked about (acceptance.shipped_unrequested)",
         "say": "the three lines with the most",
         "state": "watch above 0",
         "exceptions": "the three lines with the most",
@@ -4721,7 +4736,7 @@
         "line": "optional: without it every line"
       },
       "summary": {
-        "main": "tasks to roster:<audit seat> queued, claimed or read",
+        "main": "checks past their date (acceptance.verify_overdue_ids of every line) and tasks to the audit's seat past their date, unread too long or stalled; with none, its open tasks",
         "say": "the oldest and how many queued",
         "state": "watch when a task stays queued past 30 min",
         "exceptions": "queued past 30 min",
@@ -4736,6 +4751,7 @@
     {
       "id": "audit-refused",
       "class": "health",
+      "not_counted": "A stop can be right or wrong, and the count does not tell which",
       "product": "brief",
       "kind": "block",
       "families": ["S", "XL"],
@@ -4847,6 +4863,7 @@
     {
       "id": "owner-said",
       "class": "now",
+      "not_counted": "No reading says which of the words have no destination",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5209,6 +5226,7 @@
     {
       "id": "mail-backlog",
       "class": "now",
+      "not_counted": "Its reading gives each mailbox's oldest letter, and not whether that is an ask",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -5272,7 +5290,7 @@
         "/api/v1/catalog/workforce"
       ],
       "summary": {
-        "main": "asks of the last 7 days with no letter back",
+        "main": "asks with no letter back for over 4 hours (the platform's AskOverdueAfter), one for each pair who wait; with none, the asks of the last 7 days with no letter back",
         "say": "the oldest of them, from whom to whom",
         "state": "watch with an open ask, clear otherwise",
         "exceptions": "the three oldest pairs",
@@ -5746,7 +5764,7 @@
       "own_card": true,
       "summary": {
         "goal": "No order is past due or waiting to be checked",
-        "main": "the task letters the SDK's seat sent another line and has not settled (GET /api/v1/agentrt/tasks)",
+        "main": "orders of the last 30 days delivered (accepted, or handed back to be checked), of those and the ones still open (the task letters the SDK's seat sent another line)",
         "say": "how many are with the lines, handed back for the SDK to check, past due, and how many were accepted in 30 days",
         "state": "watch when one is past due or handed back and not judged, clear otherwise; unmeasured when the letters or the roster are not read",
         "exceptions": "the past due, then the handed back, at most 3",
@@ -5900,7 +5918,7 @@
       ],
       "own_card": true,
       "summary": {
-        "main": "problem letters of the last 7 days with no verdict (cases sent or seen), unit unjudged",
+        "main": "problems of the last 7 days still open: each once, by the newest of its letters (bus/problems cases)",
         "say": "how many of the letters raised have no verdict, and the route's own judged, real, false and closed counts",
         "state": "watch while a letter has no verdict, clear when none; unmeasured when the source is not read or answers an error",
         "exceptions": "the three oldest letters with no verdict: subject, receiver, how long ago",
@@ -6012,7 +6030,7 @@
       ],
       "own_card": true,
       "summary": {
-        "main": "things waited on now: pending cards, open questions to the Owner, seats that say they wait (GET /api/v1/readings/waits, one row each); beside it the route's overdue_not_rung",
+        "main": "waits past their until; with none, the things waited on now: pending cards, open questions to the Owner, seats that say they wait (GET /api/v1/readings/waits)",
         "say": "how many are past their until with no bell rung, and the route's complete_ratio: the share saying what, since, until and whom to call (LAW-6 八)",
         "state": "watch with a wait the route marks overdue or not complete, clear otherwise, unmeasured when the source is not read or answers an error; 0 waits folds into All clear",
         "exceptions": "the waits past their until (you), then the ones missing a part (idle), at most 3",
@@ -6030,6 +6048,7 @@
     {
       "id": "approvals-wall-cards",
       "class": "health",
+      "not_counted": "A stop can be right or wrong, and the count does not tell which",
       "product": "brief",
       "kind": "block",
       "families": [
@@ -6132,7 +6151,7 @@
       ],
       "own_card": true,
       "summary": {
-        "main": "how many alerts are firing right now (the alerts of GET /api/v1/telemetry/alerts whose state is firing and that Alertmanager does not inhibit)",
+        "main": "alerts of level critical or warning firing now, that Alertmanager does not inhibit (GET /api/v1/telemetry/alerts)",
         "say": "how many are critical, warning, info or none by the rule's own severity, how many are pending or inhibited, and which node is on standby",
         "state": "watch while an alert with severity critical or warning is firing; clear when only info, none or pending are left, or nothing; unmeasured when the source is not read or answers an error",
         "exceptions": "the firing alerts at critical, then warning, with what they are about and how long each has been active; at most 3",
@@ -6339,6 +6358,7 @@
     {
       "id": "line-background",
       "class": "now",
+      "not_counted": "Its reading gives when each job began, and not how long it should take or whether it failed",
       "product": "brief",
       "kind": "block",
       "families": [

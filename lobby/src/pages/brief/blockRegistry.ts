@@ -47,6 +47,8 @@ export type RegisteredBlock = {
   home?: string | null
   /** The widgets it adds up: it stands beside them and is not counted. */
   sum_of?: string[]
+  /** Why its class does not count it, in a sentence (the SDK's Plug.not_counted). */
+  not_counted?: string
   /** Why it is no widget, when it has a class and is none, or has no class at all. */
   no_widget?: string
   /** Why no summary shows it, when none does and none should (BRIEF-SPEC S8): the scan then does not count it as a gap. */

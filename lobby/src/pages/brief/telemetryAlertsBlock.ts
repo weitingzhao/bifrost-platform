@@ -113,6 +113,8 @@ function card(answer: TelemetryAlertsAnswer, now: number): CardFace {
     : `${crit} critical, ${bad.length - crit} warning, ${firing.length - bad.length} info or none; ${pending} pending${inhibited ? `; ${inhibited} inhibited` : ''}${standby.length ? `; ${standby.join(', ')} on standby` : ''}${answer.inhibition_error ? '; inhibition not read, so all are counted' : ''}`
   return {
     at: answer.generated_at,
+    counted: { stops: bad.map(a => { const s = a.active_at ? Math.max(0, (now - Date.parse(a.active_at)) / 1000) : 0, name = [a.labels.alertname ?? 'alert', whereText(a)].filter(Boolean).join(' · '); return { text: name, seconds: s, who: 'Foundation', say: `${name} has fired for ${sinceText(a, now)}`, note: sev(a) } }), called: 'critical or warning' },
+    names: { standby },
     main: { value: String(firing.length), unit: 'firing', tone: bad.length === 0 ? 'done' : crit > 0 ? 'you' : 'idle' },
     say, state: bad.length === 0 ? 'clear' : 'watch', exceptions, ...(exceptions.length ? { size: 'm' as const } : {}),
   }

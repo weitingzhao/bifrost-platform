@@ -39,6 +39,9 @@ export function busObserveOf(body: unknown): BusObserve {
   return { ...p, links: p.links ?? [], unmeasured: p.unmeasured ?? [] }
 }
 
+/** How long an ask may stay unanswered: the platform's own (agentrt/coord AskOverdueAfter), at which it rings. */
+const ASK_OVERDUE_MS = 4 * 3600_000
+
 const ctText = (at: string) => `${CT_TIME.format(new Date(at))} CT`
 const when = (at: string | null | undefined, now: number): Cell => (at ? { text: ctText(at), sub: `${agoText(at, now)} ago` } : muted('–'))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -200,6 +203,7 @@ function asks(spec: BriefSpec, src: BriefSources, now: number): Block {
     ],
     card: {
       ...cardBase(id, scope, now),
+      counted: { stops: open.filter(l => l.oldest_ask && now - Date.parse(l.oldest_ask) > ASK_OVERDUE_MS).map(l => ({ text: pair(l), seconds: (now - Date.parse(l.oldest_ask!)) / 1000, who: boxName(l.to, boxes), say: `${boxName(l.to, boxes)} has not answered ${boxName(l.from, boxes)} for ${agoText(l.oldest_ask!, now)}`, note: 'no letter back' })), called: 'pairs past 4 hours' },
       main: { value: String(total), unit: `ask${total === 1 ? '' : 's'} with no letter back`, tone: total ? 'waiting' : 'done' },
       say, state: exceptions.length ? 'watch' : 'clear', exceptions, side: [offSay],
     },

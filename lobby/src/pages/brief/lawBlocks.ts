@@ -78,6 +78,7 @@ export function lawBlock(id: LawBlockId, _spec: BriefSpec, src: BriefSources, no
     ]),
     notes: NOT_SERVED.map(x => `not measured: ${x}`),
     card: card({
+      counted: { n: nowhere.length, called: 'open with no destination' },
       main: { value: String(nowhere.length), unit: 'open with no destination', ...(nowhere.length ? { tone: 'you' as const } : {}) },
       say: `${open.length} open · ${open.length - nowhere.length} routed · ${conflict.length} wait on the Owner (conflict) · ${came_back_after_law} came back after their law`,
       state: nowhere.length ? 'watch' : 'clear',

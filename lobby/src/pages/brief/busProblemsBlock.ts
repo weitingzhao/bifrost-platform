@@ -65,6 +65,14 @@ function table(answer: BusProblemsAnswer, now: number): Face {
   }
 }
 
+/** The problems still open: one letter each, though it was raised many times; the newest of its letters says whether it
+ *  is closed, the oldest one that is not, since when. */
+export function openOf(cases: readonly ProblemCase[]): ProblemCase[] {
+  const by = new Map<string, ProblemCase[]>()
+  for (const c of [...cases].sort((a, b) => Date.parse(b.letter_at) - Date.parse(a.letter_at))) { const k = `${c.kind} ${c.subject}`; by.set(k, [...(by.get(k) ?? []), c]) }
+  return [...by.values()].flatMap(cs => (cs[0]!.closed ? [] : [{ ...cs[0]!, letter_at: (cs.filter(c => !c.closed).at(-1) ?? cs[0]!).letter_at }]))
+}
+
 /** The card (S): how many letters still wait for a verdict; the counts are the route's own. */
 function card(answer: BusProblemsAnswer, now: number): CardFace {
   const { counts, cases, since } = answer
@@ -72,6 +80,7 @@ function card(answer: BusProblemsAnswer, now: number): CardFace {
   const exceptions: CardException[] = waiting.slice(0, 3).map(c => ({ key: 'you', text: clip(c.subject, 48), aside: `${who(c.receiver)}, ${agoText(c.letter_at, now)}`, href: HREF, title: `${c.subject} (${c.event}, ${c.row})` }))
   return {
     exceptions,
+    counted: { stops: openOf(cases).map(c => ({ text: c.subject, seconds: (now - Date.parse(c.letter_at)) / 1000, who: who(c.receiver), say: `${c.subject} has been open for ${agoText(c.letter_at, now)}`, note: c.verdict ? `judged ${c.verdict}, not closed` : 'no verdict' })), called: 'open' },
     main: { value: String(waiting.length), unit: 'unjudged', tone: waiting.length ? 'you' : 'done' },
     say: `${waiting.length} of ${counts.raised} problem letters since ${day(since)} have no verdict; ${counts.judged} judged (${counts.real} real, ${counts.false} false), ${counts.closed} closed.`,
     state: waiting.length ? 'watch' : 'clear',

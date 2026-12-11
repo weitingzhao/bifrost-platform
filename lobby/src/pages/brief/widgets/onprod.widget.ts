@@ -15,6 +15,7 @@ export default splitWidget<Checked & { domain: string | null }>({
   }),
   of: own => {
     const all = (k: keyof Checked) => own.reduce((n, l) => n + l[k], 0), p: Checked = { met: all('met'), partly: all('partly'), booked: all('booked'), unchecked: all('unchecked'), unread: all('unread') }
-    return { kind: 'history', count: null, name: 'Everything on PROD', value: String(p.unchecked), unit: 'never checked', say: neverChecked(p), checked: p, draw: { as: 'checks', of: p } }
+    // Judged, of those that reached PROD. What was not read of it, its sentence says.
+    return { kind: 'history', count: { n: p.met + p.partly, of: p.met + p.partly + p.booked + p.unchecked }, name: 'Everything on PROD', value: String(p.unchecked), unit: 'never checked', say: neverChecked(p), checked: p, draw: { as: 'checks', of: p } }
   },
 })

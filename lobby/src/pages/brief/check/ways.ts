@@ -62,6 +62,8 @@ const tally = (tasks: Body, ...states: string[]) => count(tasks.tasks, (t: Body)
 /** The tasks a seat was sent: its read holds those it sent to another too, which wait on that one. */
 const sentTo = (t: Body): Body => ({ tasks: t.tasks.filter((x: Body) => bare(x.from) !== bare(t.for) || bare(x.to) === bare(t.for)) })
 const DAY = 86_400_000
+/** An open task that does not move, by what its letter says. */
+const still = (t: Body) => ['queued', 'claimed', 'read'].includes(t.state) && (t.overdue || t.late || t.stall?.stalled)
 
 const readings = (...names: string[]) => `/api/v1/readings/evaluation?days=7&name=${names.join(',')}`
 const A = '/api/v1/agentrt/'
@@ -134,16 +136,18 @@ export const WAYS: Readonly<Record<string, Way>> = {
     ['who asked', (_, { rows }) => (rows?.length ? rows.map(r => r.aside.split(' · ')[0]).join(', ') : null), ([a, q, s], now) =>
       pending(a, q, now).sort((x, y) => x.created_at.localeCompare(y.created_at)).slice(0, 3).map(r => seatOf(s, asker(r))).join(', ')]),
   'station-desk': way([tasksOf('station-desk'), `${A}letters/asks?to=roster%3A${keeper('station-desk')}`, IDLE],
+    ['tasks stopped', (l: string) => num(l, first('stopped')) ?? num(l, /^(0)(?= open:)/), ([t]) => count(sentTo(t).tasks, still)],
     ['open in all', first('open:'), ([t, a]) => tally(sentTo(t), 'queued', 'claimed', 'read') + a.asks.asked - a.asks.answered],
-    ['tasks open', /(\d+) tasks?/, ([t]) => tally(sentTo(t), 'queued', 'claimed', 'read')],
-    ['asks unanswered', /(\d+) asks?/, ([, a]) => a.asks.asked - a.asks.answered],
-    ['letters unread', /(\d+) letters unread/, ([t, , i]) => i.unheard.find((u: Body) => bare(u.thread) === bare(t.for))?.unread ?? 0]),
+    ['tasks open', /^\d+ open: (\d+) tasks?/, ([t]) => tally(sentTo(t), 'queued', 'claimed', 'read')],
+    ['asks unanswered', /^\d+ open: .*?(\d+) asks?/, ([, a]) => a.asks.asked - a.asks.answered],
+    ['letters unread', /^\d+ open: .*?(\d+) letters unread/, ([t, , i]) => i.unheard.find((u: Body) => bare(u.thread) === bare(t.for))?.unread ?? 0]),
   'station-doorbell': way([IDLE, SEATS], ['seated sessions silent with mail', first('silent with mail'), ([i, s]) => {
     const seated = uniq(s.seats.filter((x: Body) => x.thread && !x.ended).map((x: Body) => bare(x.thread)))
     return count(i.unheard, (u: Body) => !u.busy && seated.has(bare(u.thread)))
   }]),
   'map-scan': share([MAP], 'places read', ([m]) => { const all = Object.keys(m.round.repos), bad: string[] = m.round.failed ?? []; return [count(all, x => !bad.includes(x)), uniq([...all, ...bad]).size] }),
-  'audit-desk': way([tasksOf('audit-desk')], ['tasks open', first('open'), ([t]) => tally(t, 'queued', 'claimed', 'read')]),
+  'audit-desk': way([tasksOf('audit-desk'), LINES], ['past due', l => num(l, first('past due')) ?? (first('open').test(l) ? 0 : null), ([t, l]) => count(t.tasks, still) + sum(l.lines, (x: Body) => x.acceptance?.verify_overdue_ids?.length)],
+    ['tasks open', first('open'), ([t]) => tally(t, 'queued', 'claimed', 'read')]),
   // The time and the day.
   'owner-said': way([`${A}owner-said?limit=50&latest=true`], ['when', l => word(l, /^(\d+:\d+)/), ([s]) => {
     const at = s.messages.map((m: Body) => m.said_at).sort((x: string, y: string) => Date.parse(x) - Date.parse(y)).at(-1)
@@ -152,8 +156,10 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'mail-backlog': way([`${A}mailboxes`],
     ['letters unread', first('unread'), ([m]) => sum(m.boxes, (b: Body) => b.unread) + m.off_roster.unread],
     ['mailboxes', /in (\d+) mailbox/, ([m]) => count(m.boxes, (b: Body) => b.unread > 0) + m.off_roster.mailboxes]),
-  'mail-asks': way([OBSERVE], ['asks open', first('asks?'), ([o]) => sum(o.links, (l: Body) => (l.kind === 'letter' ? l.open_asks : 0))]),
+  'mail-asks': way([OBSERVE], ['pairs past 4 hours', l => num(l, first('pairs past 4 hours')) ?? (first('asks?').test(l) ? 0 : null), ([o], now) => count(o.links, (l: Body) => l.kind === 'letter' && l.open_asks > 0 && now - Date.parse(l.oldest_ask) > 4 * 3_600_000)],
+    ['asks open', first('asks?'), ([o]) => sum(o.links, (l: Body) => (l.kind === 'letter' ? l.open_asks : 0))]),
   'bus-problems': way(['/api/v1/bus/problems'],
+    ['problems open', l => num(l, first('open')) ?? (first('unjudged').test(l) ? 0 : null), ([p]) => count(Object.values<Body>(Object.fromEntries([...p.cases].sort((a: Body, b: Body) => Date.parse(a.letter_at) - Date.parse(b.letter_at)).map((c: Body) => [`${c.kind} ${c.subject}`, c]))), (c: Body) => !c.closed)],
     ['letters with no verdict', first('unjudged'), ([p]) => count(p.cases, (c: Body) => !c.verdict)],
     ['letters in all', /of (\d+) problem/, ([p]) => p.cases.length]),
   'approvals-waits': way(['/api/v1/readings/waits'],
@@ -161,6 +167,7 @@ export const WAYS: Readonly<Record<string, Way>> = {
     ['past their until', /(\d+) past their until/, ([w], now) => count(w.waits, (x: Body) => x.max_until && Date.parse(x.max_until) < now)]),
   // Prometheus counts every alert firing; the ones Alertmanager holds down are not the widget's.
   'telemetry-alerts': way([promql('count(ALERTS{alertstate="firing"})'), '/api/v1/telemetry/alerts'],
+    ['critical or warning', l => num(l, first('critical or warning')) ?? (first('firing').test(l) ? 0 : null), ([, a]) => count(a.alerts, (x: Body) => x.state === 'firing' && !x.inhibited && ['critical', 'warning'].includes(x.labels.severity))],
     ['alerts firing', first('firing'), ([p, a]) => (p.points[0]?.value ?? 0) - count(a.alerts, (x: Body) => x.state === 'firing' && x.inhibited)],
     ['warnings', /(\d+) warning/, ([, a]) => count(a.alerts, (x: Body) => x.state === 'firing' && !x.inhibited && x.labels.severity === 'warning')]),
   // Each roster seat's newest session, once: one session sitting three seats runs its jobs once.
@@ -193,13 +200,14 @@ export const WAYS: Readonly<Record<string, Way>> = {
     ['calls', first('MCP calls'), ([w]) => total(w, 'mcp_line_calls')],
     ['lines', /(\d+) lines?/, ([w]) => count(rows(w, 'mcp_line_calls'), r => r.labels.domain !== 'unknown')]),
   // The shared checkouts by each host's newest report, against main's own commit.
-  'services-reach': share(['/api/v1/agent/sessions/manifests', ...REPOS.map(unreleased)], 'checkouts behind main', ([s, ...lists]) => {
+  'services-reach': way(['/api/v1/agent/sessions/manifests', ...REPOS.map(unreleased)], ['commits not where they go', first('commits (?:or more )?not where'), ([, ...lists]) => sum(lists, (u: Body) => Math.max(0, ...(u.reason ? [] : u.places ?? []).map((p: Body) => p.behind ?? 0)))],
+    ...[0, 1].map((i): Ask => [['checkouts behind main', 'checkouts'][i]!, [/(\d+) of \d+ shared/, /\d+ of (\d+) shared/][i]!, ([s, ...lists]) => {
     const newest = new Map<string, Body>()
     for (const x of s.sessions) if (x.checkouts && x.checkouts_at && !(newest.get(x.host)?.checkouts_at >= x.checkouts_at)) newest.set(x.host, x)
     const heads = [...newest.values()].flatMap(x => Object.entries<string>(x.checkouts).flatMap(([repo, head]) => { const main = lists[REPOS.indexOf(repo)]?.main; return main ? [main.startsWith(head)] : [] }))
     if (!heads.length) throw new Error('no checkout reported')
-    return [count(heads, same => !same), heads.length]
-  }),
+    return [count(heads, same => !same), heads.length][i]
+  }])),
   'station-hints': way([WEEK, '/api/v1/bus/guard-hints?days=7'],
     ['refusals', first('refusals'), ([w]) => total(w, 'line_guard_blocks')],
     ['hints', /(\d+) hints/, ([, h]) => sum(h.kinds, (k: Body) => k.count)]),
@@ -230,9 +238,10 @@ export const WAYS: Readonly<Record<string, Way>> = {
   }),
   'sdk-read-times': share([promql('histogram_quantile(0.9, sum by (le, handler, read) (rate(engine_read_seconds_bucket{namespace="bifrost-platform-prod"}[1d])))')], 'reads in time', ([p]) => [count(p.points, (x: Body) => !(Number(x.value) >= 2.5)), p.points.length]),
   // Sent to another, handed back or past its date; the rest are with the lines.
-  'sdk-orders': share([tasksOf('sdk-orders')], 'orders that wait', ([t]) => {
-    const open = t.tasks.filter((x: Body) => bare(x.from) === bare(t.for) && bare(x.to) !== bare(t.for) && ['queued', 'claimed', 'delivered'].includes(x.state))
-    return [count(open, (x: Body) => x.state === 'delivered' || x.overdue), open.length]
+  'sdk-orders': share([tasksOf('sdk-orders'), SEATS], 'orders delivered', ([t, s]) => {
+    const own = s.seats.filter((x: Body) => x.seat === keeper('sdk-orders')).flatMap((x: Body) => [x.thread, ...(x.past_threads ?? [])]), self = uniq([t.for, ...own].map(bare))
+    const sent = t.tasks.filter((x: Body) => self.has(bare(x.from)) && !self.has(bare(x.to))), done = count(sent, (x: Body) => ['delivered', 'accepted'].includes(x.state))
+    return [done, done + count(sent, (x: Body) => ['queued', 'claimed', 'read'].includes(x.state))]
   }),
 
   // ---- the base ----
@@ -265,7 +274,10 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'compute-disks': way([COMPUTE],
     ['worst write, ms', /^([\d.]+) ms/, ([b]) => { const v = most(points(b, 'compute_disk_write_ms_p99')); return Number(v.toFixed(v >= 100 ? 0 : 1)) }],
     ['disks', /(\d+) disks?/, ([b]) => points(b, 'compute_disks_now').length]),
-  'compute-homes': way([COMPUTE], ['guests', first('CI guests'), ([b]) => sum(points(b, 'compute_guests_on_protected_now'), p => p.value)]),
+  'compute-homes': share([COMPUTE, '/api/v1/telemetry/alerts'], 'nodes with a home', ([b, a]) => {
+    const home = points(b, 'compute_node_home_now').length, away = uniq(a.alerts.filter((x: Body) => x.labels.alertname === 'BifrostElasticStandbyMarker' && x.state === 'firing').map((x: Body) => x.labels.node))
+    return [home, home + count(points(b, 'compute_nodes_without_home_now'), p => !away.has(p.labels.node))]
+  }, ['guests', /(\d+) CI guests/, ([b]) => sum(points(b, 'compute_guests_on_protected_now'), p => p.value)]),
   'compute-gpu': way([COMPUTE],
     ['hours on', /^([\d.]+) h/, ([b]) => Number(sum(points(b, 'compute_gpu_hours_on'), p => p.value).toFixed(1))],
     ['busy, %', /busy ([\d.]+)%/, ([b]) => Number((points(b, 'compute_gpu_utilization_avg')[0].value * 100).toFixed(1))]),
@@ -317,8 +329,10 @@ export const WAYS: Readonly<Record<string, Way>> = {
   'audit-refused': way([WEEK],
     ['refused', first('refused'), ([w]) => total(w, 'guard_blocks') + total(w, 'wall_blocks')],
     ['by the hooks', /hooks (\d+)/, ([w]) => total(w, 'line_guard_blocks')]),
-  'audit-overdue': way([LINES],
-    ['past due', first('past due'), ([l]) => sum(l.lines, (x: Body) => x.acceptance?.verify_overdue_ids?.length)],
+  'audit-overdue': share([LINES], 'due checks judged', ([l]) => {
+    const ids = (...ks: string[]) => sum(l.lines, (x: Body) => sum(ks, k => x.acceptance?.[k]?.length))
+    return [ids('accepted_ids', 'partly_unfixed_ids'), ids('accepted_ids', 'partly_unfixed_ids', 'verify_overdue_ids')]
+  },
     ['still in time', /(\d+) still in time/, ([l]) => sum(l.lines, (x: Body) => x.acceptance?.shipped_verifying_ids?.length)]),
   'audit-verdicts': share([readings('audit_conclusions')], 'came true', ([e]) => [judged(e, MET), judged(e, MET, PARTLY, MISSED)]),
   'audit-unasked': way([LINES], ['never checked', first('never checked'), ([l]) => sum(l.lines, (x: Body) => x.acceptance?.shipped_unrequested_ids?.length)]),

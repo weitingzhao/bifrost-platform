@@ -51,7 +51,7 @@ const touched = new Map<string, Set<string>>()
 export const touchedBy = (id: string): ReadonlySet<string> => touched.get(id) ?? new Set()
 const watched = (d: ScopeData, id: string): ScopeData => { const s = touched.get(id) ?? new Set<string>(); touched.set(id, s); return new Proxy(d, { get: (t, k) => { if (typeof k === 'string') s.add(k); return t[k as keyof ScopeData] } }) }
 
-const formOf = (b: RegisteredBlock) => ({ id: b.id, was: b.was, name: b.name, tab: b.tab, class: b.class!, home: homeOf(b), ask: b.ask, answers: b.answers, goal: b.summary?.goal, goal_by: b.summary?.goal_by, counts: b.summary?.main, keeper: b.line, reads: b.reads, fresh_min: b.fresh_min, goes_with: b.goes_with, sum_of: b.sum_of })
+const formOf = (b: RegisteredBlock) => ({ id: b.id, was: b.was, name: b.name, tab: b.tab, class: b.class!, home: homeOf(b), ask: b.ask, answers: b.answers, goal: b.summary?.goal, goal_by: b.summary?.goal_by, counts: b.summary?.main, keeper: b.line, reads: b.reads, fresh_min: b.fresh_min, goes_with: b.goes_with, sum_of: b.sum_of, not_counted: b.not_counted })
 /** A block as the engine takes a widget: by its module where it has one, else by its card. */
 export const plugOf = (b: RegisteredBlock, modules: ReadonlyMap<string, WidgetModule> = MODULES): Plug => ({
   ...formOf(b),

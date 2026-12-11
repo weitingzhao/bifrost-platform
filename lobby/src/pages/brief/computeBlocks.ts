@@ -381,7 +381,7 @@ function meanText(src: Read<TelemetryOverviewResponse>, rid: string, low?: boole
 
 /** Each detail card's number: what the block is about, from its readings, and the overs as exceptions, one per reading
  *  (its count and its worst). The sentence under the number says what the exceptions do not. */
-function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Over[], missing: string[], unread: number, nodes: number): Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions' | 'notMeasured' | 'zero' | 'side'> {
+function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Over[], missing: string[], unread: number, nodes: number): Pick<CardSummary, 'main' | 'say' | 'state' | 'exceptions' | 'notMeasured' | 'zero' | 'side' | 'names'> {
   const href = `#brief?b=${id}&line=${COMPUTE_LINE}`
   const groups = groupOvers(over)
   // Every reading over, not the first three: the rows add up to the values the number leaves out.
@@ -408,8 +408,10 @@ function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Ov
     const pm = got(src, 'compute_pain_minutes', true)
     const fired = has(pm) ? pm.points.filter(p => p.value > 0).map(p => `${(p.labels?.alertname ?? '?').replace(/^ComputePain/, '')} ${Math.round(p.value)} min`) : null
     const say = fired == null ? `pain minutes ${missOf(pm)}` : fired.length ? `pain minutes in 7 d: ${fired.join(', ')}` : 'no pain line fired in 7 d'
+    const homed = got(src, 'compute_node_home_now')
+    const names = { ...(has(homed) ? { homed: homed.points.map(p => who(p.labels)) } : {}), ...(has(homeless) ? { homeless: homeless.points.map(p => who(p.labels)) } : {}) }
     const lost = has(homeless) ? homeless.points.map(p => ({ key: 'waiting' as const, text: `${who(p.labels)} has no home reading`, aside: 'off, or not registered', href })) : []
-    return { main: n == null ? { value: '–', unit: 'CI guests on database homes not measured' } : { value: String(Math.round(n)), unit: 'CI guests on the database homes now' }, say, state: n == null ? 'unmeasured' : lost.length ? 'watch' : state, exceptions: [...exceptions, ...lost].slice(0, 3), ...nm }
+    return { main: n == null ? { value: '–', unit: 'CI guests on database homes not measured' } : { value: String(Math.round(n)), unit: 'CI guests on the database homes now' }, say, state: n == null ? 'unmeasured' : lost.length ? 'watch' : state, exceptions: [...exceptions, ...lost].slice(0, 3), names, ...nm }
   }
   const h = got(src, 'compute_gpu_hours_on')
   const off = has(h) && sum(h) === 0
