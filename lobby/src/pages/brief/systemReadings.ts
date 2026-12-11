@@ -59,7 +59,7 @@ export function readingsIn(e: Evaluation): Reading[] {
   const by = new Map<string, Row[]>()
   for (const r of e.readings ?? []) by.set(r.name, [...(by.get(r.name) ?? []), r])
   return [...by].flatMap(([name, rows]): Reading[] => {
-    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), full = meansOf(name, one, Infinity), about = { ...(full === means ? {} : { about: full }), ...(one.definition?.means ? {} : { rule: true as const }), ...(one.definition?.what_counts ? { counts: one.definition.what_counts } : {}), ...(one.better ? { better: one.better } : {}) }, at = placeOf(name, one.owner_domain, one.definition?.category)
+    const { whole, parts } = shapeOf(rows), one = rows[0]!, said = wordsFor(name) ?? {}, means = meansOf(name, one), full = meansOf(name, one, Infinity), about = full === means ? {} : { about: full }, at = placeOf(name, one.owner_domain, one.definition?.category)
     const list = { means: whole ? `${means} (each)` : means, form: isTime(one) ? 'events' as const : 'rows' as const, ...at, within: WITHIN }
     return [...(whole ? [{ id: name, ...said, means, ...about, form: 'number' as const, ...at, within: WITHIN }] : []), ...(parts.length ? [{ id: whole ? `${name}.rows` : name, ...said, ...list, ...about }] : [])]
   })

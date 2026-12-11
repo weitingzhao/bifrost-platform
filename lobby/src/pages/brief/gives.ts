@@ -1,4 +1,4 @@
-import type { Given, Held, Thing } from 'bifrost-sdk/agents'
+import type { Given, Thing } from 'bifrost-sdk/agents'
 import type { PlatformGet } from './briefText'
 import PROPOSAL from './categories.json'
 import CONNECTION from './engineReads.json'
@@ -36,20 +36,6 @@ async function counted(get: PlatformGet, metric: string, ns: string, by: string,
 type Counts = Awaited<ReturnType<typeof counted>>
 const answerOf = ({ good, refused, failed }: ReturnType<Counts>, when: string): Pick<Thing, 'answer' | 'untried'> =>
   good ? { answer: { ok: true, when } } : failed ? { answer: { ok: false, when, why: 'it failed each time it was asked (HTTP 5xx)' } } : refused ? { untried: `each time it was asked ${when} it refused (HTTP 4xx)` } : {}
-
-/** How each did over the week, as Prometheus counted it: what answered (2xx, 3xx) of what answered or failed (5xx), less
- *  what took over 2.5 s; a refusal (4xx) is the asker's. */
-async function weekOf(get: PlatformGet, ns: string, total: string, seconds: string, by: string): Promise<(key: string) => Held | undefined> {
-  const ask = async (metric: string, labels = '', also = '') => ((await get(`/api/v1/telemetry/promql?q=${encodeURIComponent(`sum by (${by}${also}) (increase(${metric}{namespace="${ns}"${labels}}[7d]))`)}`)) as { points?: Point[] } | null)?.points ?? []
-  const key = (p: Point) => by.split(', ').map(l => p.labels?.[l] ?? '').join(' '), value = (ps: Point[]) => new Map(ps.map(p => [key(p), p.value ?? 0]))
-  const [said, all, quick] = await Promise.all([ask(total, '', ', status'), ask(`${seconds}_count`).then(value), ask(`${seconds}_bucket`, ', le="2.5"').then(value)])
-  const good = new Map<string, number>(), failed = new Map<string, number>()
-  for (const p of said) { const to = /^[23]/.test(p.labels?.status ?? '') ? good : /^5/.test(p.labels?.status ?? '') ? failed : null; to?.set(key(p), (to.get(key(p)) ?? 0) + (p.value ?? 0)) }
-  return k => {
-    const ok = good.get(k) ?? 0, asked = Math.round(ok + (failed.get(k) ?? 0)), slow = Math.max(0, (all.get(k) ?? 0) - (quick.get(k) ?? 0))
-    return asked ? { days: 7, asked, passed: Math.min(asked, Math.max(0, Math.round(ok - slow))), ...(all.has(k) ? { quick: Math.min(asked, Math.max(0, Math.round(asked - slow))) } : {}) } : undefined
-  }
-}
 
 const shape = (path: string) => path.split('?')[0]!.replace(/\{[^}]*\}/g, '{}').replace(/\/$/, '')
 /** What each address is asked with, as the engine's reads say it. */
@@ -91,15 +77,13 @@ function placedIn(kind: Thing['kind'], id: string, x: Of, domain: string | null)
   return p ? (p.category ? p : { domain: p.domain }) : { domain }
 }
 
-const held = (x: Held | undefined) => (x ? { held: x } : {})
 export async function givenFrom(get: PlatformGet): Promise<Given> {
   const gone: string[] = []
   const of = async <T,>(what: string, ask: Promise<T>): Promise<T | null> => { try { return await ask } catch (e) { gone.push(`${what} (${e instanceof Error ? e.message : String(e)})`); return null } }
-  const ns = async () => ((await get('/health')) as { namespace?: string } | null)?.namespace ?? '', counts = async () => { const at = await ns(); return Promise.all([counted(get, 'http_requests_total', at, 'handler, method', DAY), counted(get, 'mcp_tool_calls_total', at, 'tool', WEEK)]) }
-  const week = async () => { const at = await ns(); return Promise.all([weekOf(get, at, 'http_requests_total', 'http_request_duration_seconds', 'handler, method'), weekOf(get, at, 'mcp_tool_calls_total', 'mcp_tool_duration_seconds', 'tool')]) }
-  const [map, mcp, bus, heard, live, calls, weeks] = await Promise.all([
+  const counts = async () => { const ns = ((await get('/health')) as { namespace?: string } | null)?.namespace ?? ''; return Promise.all([counted(get, 'http_requests_total', ns, 'handler, method', DAY), counted(get, 'mcp_tool_calls_total', ns, 'tool', WEEK)]) }
+  const [map, mcp, bus, heard, live, calls] = await Promise.all([
     of('the map', get('/api/v1/catalog/capabilities')), of('what its tools say of themselves', get('/api/v1/mcp/tools')), of('what the bus carries', get('/api/v1/bus/contract')),
-    of('when each event was last said', get('/api/v1/bus/observe?hours=168')), of('what each is asked with', get(LIVE_PATH)), of('which of them answered lately', counts()), of('how each did in the week', week()),
+    of('when each event was last said', get('/api/v1/bus/observe?hours=168')), of('what each is asked with', get(LIVE_PATH)), of('which of them answered lately', counts()),
   ])
   const lines = (map as { lines?: Line[] } | null)?.lines ?? [], tools = new Map(((mcp as { tools?: Tool[] } | null)?.tools ?? []).map(t => [t.name, t]))
   const taken = takenBy(live), asks = [...tools.values()].filter(t => t.level === 'read' && t.route), topics = (bus as { topics?: Topic[] } | null)?.topics ?? []
@@ -119,11 +103,11 @@ export async function givenFrom(get: PlatformGet): Promise<Given> {
       const path = r.path.replace(/(.)\/$/, '$1'), on = asks.filter(t => t.method === r.method && shape(t.route!) === shape(path)), tool = on[0], says = on.filter(t => !/^wait_for_/.test(t.name)), words = r.means ?? (says.length === 1 ? first(says[0]!.description) : undefined), whole = says.length === 1 ? says[0]!.description?.replace(/\s+/g, ' ').trim() : undefined
       const must = [...path.matchAll(/\{([^}:]*)[^}]*\}|\*/g)].map(m => ({ name: m[1] ?? 'the rest of its address', must: true })), takes = [...must, ...(taken.get(shape(path)) ?? []).filter(x => !must.some(m => m.name === x.name))]
       const id = `${r.method} ${path}`
-      things.push({ kind: 'interface', id, ...placedIn('interface', r.path === path ? id : `${r.method} ${r.path}`, r, home(l.seat, r)), keeper: l.seat, ...(words ? { means: words } : {}), ...(whole && whole !== words ? { about: whole } : {}), ...(takes.length || taken.has(shape(path)) ? { takes } : {}), writes: !(r.method === 'GET' || tool), ...(calls ? answerOf(calls[0](`${path} ${r.method}`), 'in the last day') : {}), ...held(weeks?.[0](`${path} ${r.method}`)) })
+      things.push({ kind: 'interface', id, ...placedIn('interface', r.path === path ? id : `${r.method} ${r.path}`, r, home(l.seat, r)), keeper: l.seat, ...(words ? { means: words } : {}), ...(whole && whole !== words ? { about: whole } : {}), ...(takes.length || taken.has(shape(path)) ? { takes } : {}), writes: !(r.method === 'GET' || tool), ...(calls ? answerOf(calls[0](`${path} ${r.method}`), 'in the last day') : {}) })
     }
     for (const t of l.tools ?? []) {
       const is = tools.get(t.name), words = first(is?.description), whole = is?.description?.replace(/\s+/g, ' ').trim()
-      things.push({ kind: 'service', id: t.name, ...placedIn('service', t.name, t, home(l.seat, t)), keeper: l.seat, ...(words ? { means: words } : {}), ...(whole && whole !== words ? { about: whole } : {}), ...(is?.level ? { writes: is.level !== 'read' } : {}), ...(t.routes?.length ? { from: t.routes.map(r => `${is?.method ?? 'GET'} ${r}`) } : {}), ...(calls ? answerOf(calls[1](t.name), 'in the last week') : {}), ...held(weeks?.[1](t.name)) })
+      things.push({ kind: 'service', id: t.name, ...placedIn('service', t.name, t, home(l.seat, t)), keeper: l.seat, ...(words ? { means: words } : {}), ...(whole && whole !== words ? { about: whole } : {}), ...(is?.level ? { writes: is.level !== 'read' } : {}), ...(t.routes?.length ? { from: t.routes.map(r => `${is?.method ?? 'GET'} ${r}`) } : {}), ...(calls ? answerOf(calls[1](t.name), 'in the last week') : {}) })
     }
     for (const e of l.events ?? []) event(e, home(l.seat, e), l.seat)
   }

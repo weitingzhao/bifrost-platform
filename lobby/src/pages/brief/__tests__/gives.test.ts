@@ -47,20 +47,6 @@ describe('what the platform gives', () => {
     expect(by('event node.changed')).toEqual([expect.objectContaining({ means: 'A node came or went', category: 'Nodes' })])
     for (const t of g.things.filter(t => t.category === 'Nodes')) expect(t.proposed).toBeUndefined()
   })
-  // sdk-audit's grades.md, the Owner's of 2026-12-11 (m_01M9K39E52): how each did over a week, for its score.
-  it('how each did in the week: what answered, less what was slow; a refusal is the asker’s', async () => {
-    const L = { handler: '/api/v1/cluster/nodes', method: 'GET' }
-    const g = await givenFrom(async p => {
-      const q = p.includes('promql') ? decodeURIComponent(p.split('q=')[1]!) : ''
-      if (!q.includes('[7d]')) return get(p)
-      if (q.includes('http_requests_total')) return { points: [point({ ...L, status: '2xx' }, 90.2), point({ ...L, status: '5xx' }, 10), point({ ...L, status: '4xx' }, 50)] }
-      if (q.includes('http_request_duration_seconds_count')) return { points: [point(L, 150)] }
-      if (q.includes('http_request_duration_seconds_bucket')) return { points: [point(L, 145)] }
-      return { points: [] }
-    })
-    expect(g.things.find(t => t.id === 'GET /api/v1/cluster/nodes')!.held).toEqual({ days: 7, asked: 100, passed: 85, quick: 95 })
-    expect(g.things.find(t => t.id === 'GET /api/v1/cluster/odd')!.held).toBeUndefined()
-  })
   it('what was not read is said, and the rest is there', async () => {
     const g = await givenFrom(async p => (p === '/api/v1/mcp/tools' ? Promise.reject(new Error('HTTP 503')) : get(p)))
     expect(g.why).toContain('what its tools say of themselves (HTTP 503)')
