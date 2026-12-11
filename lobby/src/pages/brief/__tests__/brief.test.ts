@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type BriefSources, type Evaluation } from '../briefModel'
+import { briefDigest, buildBlocks, deltaText, digestRows, knownPipeline, readingNames, secondsText, type BriefSources, type Evaluation } from '../briefModel'
 import { DEFAULT_BLOCKS, briefHash, isBriefHash, parseBriefHash, briefViewHeader } from '../briefSpec'
 import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shortSession } from '../servicesBlocks'
 import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../briefNotes'
@@ -179,6 +179,8 @@ describe('services blocks', () => {
     expect(b.rows[2][0].sub).toBe('cordon_node, drain_node')
     expect(b.rows[2][0].span).toBe(4)
     expect(b.notes?.[0]).toBe('2 of 4 tools were not called in the window: the last row names them.')
+    // 2026-12-11: asked which tools nobody calls, an agent was told that the last row names them, and that row was cut.
+    expect(digestRows(b, 1)).toEqual([expect.stringContaining('send_message'), '2 not called · 5 calls in the window before (cordon_node, drain_node)', '+1 more row (open the page for all)'])
     expect(b.notes?.join(' ')).toContain(MISSING.answerSize)
   })
   it('on STG the PROD-only records say not read here, never 0; MCP calls still read', () => {

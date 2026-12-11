@@ -1,4 +1,4 @@
-import { type Block, type BriefSources, type Evaluation, NOT_MEASURED, NOT_READ_HERE, plainReason } from './briefCells'
+import { type Block, type BriefSources, type Cell, type Evaluation, NOT_MEASURED, NOT_READ_HERE, plainReason } from './briefCells'
 import type { BriefSpec } from './briefSpec'
 import { drawn } from './briefViews'
 import { conclusionLine } from './conclusionFormat'
@@ -130,11 +130,14 @@ export function digestRows(b: Pick<Block, 'rows' | 'wholeInText' | 'nameSubInTex
   const whole = b.wholeInText === true
   // A value's short second line (the percentage under a count, a date) belongs to it, and so does what got worse
   // under a highlights place; a name's second line elsewhere (what a service is for) is the page's, not the digest's.
-  for (const row of b.rows.slice(0, whole ? undefined : maxRows))
+  // A row that is one cell across the table sums up what the others left out (the tools nobody called): kept, and whole.
+  const across = (row: Cell[]) => row.length === 1 && (row[0]!.span ?? 1) > 1 && !row[0]!.head
+  const cut = whole ? [] : b.rows.slice(maxRows), kept = cut.filter(across)
+  for (const row of [...b.rows.slice(0, whole ? undefined : maxRows), ...kept])
     // A heading row's second line says what the rows under it are (an area's meaning and size): the agent needs it whole.
-    out.push(row.map((c, i) => (c.head && c.sub ? `${c.text} (${c.sub})` : c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.nameSubInText) ? `${c.text} (${c.sub})` : c.text)).join(' | '))
-  if (!whole && b.rows.length > maxRows) {
-    const n = b.rows.length - maxRows
+    out.push(row.map((c, i) => ((c.head || across(row)) && c.sub ? `${c.text} (${c.sub})` : c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.nameSubInText) ? `${c.text} (${c.sub})` : c.text)).join(' | '))
+  if (cut.length > kept.length) {
+    const n = cut.length - kept.length
     out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)
   }
   return out

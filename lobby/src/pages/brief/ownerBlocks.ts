@@ -177,6 +177,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
       seatOf ? (unseated ? `Asked by: ${unseated} of ${rows.length} rows came from a session that sits no seat; they show the session.` : 'Asked by: the seat whose session asked.') : `Asked by: the roster ${seats && !seats.ok ? `was not read (${seats.reason})` : 'was not read'}; rows show the session.`,
       ...(notRead.length && rows.length ? [`Not read: ${notRead.join(' · ')}; what is shown is not all.`] : []),
       'Times: Chicago time. Waiting is since the request or question was made; Until is when it expires (red under an hour).',
+      'What he alone can clear and no card asks for, such as an alert, is not a row here: the widget counts it too (get_brief w=needs-owner).',
       'To decide, open Approvals or Questions in the Console; this block opens neither.',
     ],
   }
