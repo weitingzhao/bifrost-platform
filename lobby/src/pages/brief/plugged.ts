@@ -22,8 +22,9 @@ const COUNTED: ReadonlySet<string> = new Set(WIDGET_BLOCKS.map(b => b.id))
 export const SPARE_BLOCKS: readonly (RegisteredBlock & { class: BandKind; plan: boolean })[] = UI_BLOCKS.flatMap(b => (b.class && b.kind === 'block' && !COUNTED.has(b.id) && isSummaryWidget(b.id) ? [{ ...b, class: b.class, plan: isPlanCard(b.id) }] : []))
 /** The line a domain's blocks are read for. */
 export const domainLine = (dom: string): string | null => {
-  const d = DOMAIN_BY_ID.get(dom)!, p = UI_PRESETS.find(x => x.id === d.preset)
-  return (p && pageLine(p)) ?? d.seats.find(s => !s.endsWith('*')) ?? null
+  // A system put in here is a domain of no line's (sdk-audit m_01M9J6PME5: its page stopped drawing on PROD).
+  const d = DOMAIN_BY_ID.get(dom), p = d && UI_PRESETS.find(x => x.id === d.preset)
+  return d ? ((p && pageLine(p)) ?? d.seats.find(s => !s.endsWith('*')) ?? null) : null
 }
 /** The pages that are no domain's (a Board, what is owed), for a domain. */
 const boardsOf = (dom: string): { name: string; href: string }[] => {
