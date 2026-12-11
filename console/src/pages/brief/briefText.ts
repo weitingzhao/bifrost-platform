@@ -277,7 +277,7 @@ export function wholePart(blocks: Block[], spec: Pick<BriefSpec, 'line'>, budget
 
 /** The text face's first line, then the blocks. */
 export function briefText(spec: BriefSpec, all: Block[], head: string, denied = false, notes: readonly (BriefNote | null)[] = [], serves: HeadServes | null = null): string {
-  const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: sign in on the Console' : '')
+  const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: nobody is signed in' : '')
   // The first line is the page head's (BriefHead): what it answers, when read, the window only when a block reads
   // days, whose numbers. Then the cards, each the same four things the page draws; the items' full form; the blocks.
   const cards = briefCards(spec, all)

@@ -13,7 +13,8 @@ import type { ReadDef } from './briefReadList'
 import type { CardSummary } from './cards/cardTypes'
 import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates, withUnread } from './scopeReads'
 import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
-import { domainLine } from './plugged'
+import { UI_BLOCKS } from './blockRegistry'
+import { blocksOf, domainLine } from './plugged'
 import { readoutOf } from './systemReadings'
 import { CHANGES_READ, shownBy, standWith } from './widgetChanges'
 import { domainOfSeat, peopleOf } from './scopeDomains'
@@ -48,12 +49,14 @@ const CardsReader = memo(function CardsReader({ dom, address, onRead }: { dom: s
 const query = <T,>(key: unknown[], r: ReadDef<T>, staleTime: number) => ({ queryKey: key, queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal), staleTime, retry: false })
 
 /** The chosen domain's cards first, then the others': the first row says where something is in the red.
- *  more: the homes of widgets of other domains that stand on the page; spare: the blocks on it that no page counts. */
-export function useScopeData(dom: string | null, more: readonly (string | null)[] = [], spare: readonly string[] = []): { data: ScopeData; readers: React.ReactNode; at: number | null; refresh: () => void } {
+ *  more: the homes of widgets of other domains that stand on the page; spare: the blocks on it that no page counts;
+ *  only: these widgets are all of it, so their cards are the only ones read. */
+export function useScopeData(dom: string | null, more: readonly (string | null)[] = [], spare: readonly string[] = [], only?: readonly string[]): { data: ScopeData; readers: React.ReactNode; at: number | null; refresh: () => void } {
   const [read, setRead] = useState<ReadonlyMap<string | null, Cards>>(new Map())
   const onRead = useCallback((of: string | null, d: Cards) => setRead(m => new Map(m).set(of, d)), [])
   const first = (r: { dom: string | null }) => r.dom == null || dom == null || r.dom === dom || more.includes(r.dom)
-  const wide = dom == null || cardReads().filter(first).every(r => read.has(r.dom))
+  const alone = only?.filter(id => !spare.includes(id) && UI_BLOCKS.some(b => b.id === id)).flatMap(blocksOf), listed = !alone ? cardReads() : alone.length ? [cardRead(dom, alone, null)] : []
+  const wide = dom == null || listed.filter(first).every(r => read.has(r.dom))
   const [lines, debt, map, verdicts, nodes, checks, changes] = useQueries({ queries: [
     query(['brief', 'ledger-lines'], LINES_READ, 60_000),
     query(['scope', 'debt'], DEBT_READ, 300_000),
@@ -80,7 +83,7 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const own = [LINES_READ, DEBT_READ, MAP_READ, VERDICTS_READ, NODES_READ, ...going.map(lineRead), ...(shown ? [readout] : [])].map((r, i) => (all[i]!.dataUpdatedAt ? ageOf(addressOfRead(r), all[i]!.dataUpdatedAt) : null))
   const at = [...own, ...[...read].map(([of, x]) => (dom == null || of === dom || more.includes(of) ? x.oldest : null))].reduce<number | null>((t, x) => (x == null ? t : Math.min(t ?? x, x)), null)
   const cards = new Map([...read.values()].flatMap(x => x.cards.map(c => [c.id, c] as const)))
-  const reads = [...cardReads().filter(r => wide || first(r)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
+  const reads = [...listed.filter(r => wide || first(r)), ...(spare.length ? [cardRead(`spare ${dom ?? ''}`, spare, dom ? domainLine(dom) : null)] : [])]
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
   // The map answers whoever is signed in.
   const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)

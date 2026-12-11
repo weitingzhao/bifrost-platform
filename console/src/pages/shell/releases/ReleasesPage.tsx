@@ -8,6 +8,7 @@ import { operatorToken } from '@/api/client'
 import type { DeliveryPipelineRunsResponse, DeliveryPipelinesResponse, GitOpsAppsResponse, ReleaseWindowResponse, StgSmokeResponse } from '@/api/deliveryTypes'
 import type { ReleaseListResponse, RunningImagesResponse } from '@/api/releases'
 import { readThroughEngine } from '@/api/engineGroupRead'
+import { LobbyWidget } from '@/components/shell/LobbyWidget'
 import { RequestActionButton } from '@/components/shell/RequestActionButton'
 import { StgSmokePanel } from '@/components/delivery/StgSmokePanel'
 import { ActionLink, Panel, RelatedLinks, StateRow } from '@/components/layout/consoleLayoutV0'
@@ -216,6 +217,8 @@ export function ReleasesPage() {
         ]}
         maxCauses={Math.max(3, answer.causes.length + 1)}
       />
+
+      <LobbyWidget of="ci-now" />
 
       <section aria-label="Release lanes" id="release-lanes" className="flex w-full min-w-0 flex-col gap-3">
         <SectionBand id="release-lanes" title="Release lanes" {...band} />

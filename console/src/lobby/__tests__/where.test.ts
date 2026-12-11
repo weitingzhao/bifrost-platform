@@ -6,7 +6,7 @@ const CONSOLE = [{ id: 'ops', name: 'Ops Console', at: 'https://ops.test/', page
 
 describe('the Lobby at its own address', () => {
   it('has every #brief address itself, and sends any other on to the Console while it is connected', () => {
-    expect(['', '#', '#brief', '#brief?preset=ci&by=ci-chief', '#you', '#briefing', '#work?x=brief'].map(ours)).toEqual([true, true, true, true, false, false, false])
+    expect(['', '#', '#brief', '#brief?preset=ci&by=ci-chief', '#frame?w=ci-now', '#you', '#briefing', '#work?x=brief'].map(ours)).toEqual([true, true, true, true, true, false, false, false])
     expect(['#brief', '#you', '#delivery/runs?x=1', '#briefing'].map(h => elsewhere(h, CONSOLE))).toEqual([null, 'https://ops.test/#you', 'https://ops.test/#delivery/runs?x=1', 'https://ops.test/#briefing'])
     expect([elsewhere('#you', []), elsewhere('#you', [{ ...CONSOLE[0]!, id: 'another' }])]).toEqual([null, null])
   })

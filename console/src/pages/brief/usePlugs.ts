@@ -35,7 +35,9 @@ export function usePlugs(): ReturnType<NonNullable<PageHost['usePlugs']>> {
   return { changes: q.data ?? [], put, told: { skill: told('skill', 'widgets'), hook: told('hook', 'widget-hint') } }
 }
 
-/** The other applications connected here; null until they are read. */
+const NONE: readonly Connection[] = []
+/** The other applications connected here; null until they are read, and none where they cannot be (nobody is signed in). */
 export function useConnections(): readonly Connection[] | null {
-  return useQuery({ queryKey: CHANGES_KEY, queryFn: ({ signal }) => pageRead(CHANGES_READ, signal), staleTime: 60_000, retry: false, select: connectionsAfter }).data ?? null
+  const q = useQuery({ queryKey: CHANGES_KEY, queryFn: ({ signal }) => pageRead(CHANGES_READ, signal), staleTime: 60_000, retry: false, select: connectionsAfter })
+  return q.data ?? (q.isError ? NONE : null)
 }

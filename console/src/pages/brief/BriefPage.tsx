@@ -1,6 +1,7 @@
 import { Fragment, type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
+import { askToSignIn } from '@/lib/shell/signIn'
 import {
   DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, InfoDot, SegmentControl, ViewState,
 } from '@bifrost/ui'
@@ -366,7 +367,7 @@ export function BriefPage() {
   const headNotes = (
     <>
       {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
-      {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
+      {denied ? <p className="brief-note">Some reads were refused: <button type="button" className="brief-sign-in" onClick={askToSignIn}>sign in</button> to read them.</p> : null}
     </>
   )
 

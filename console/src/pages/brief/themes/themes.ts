@@ -25,7 +25,9 @@ startThemes(THEMES, {
   },
   show: t => {
     const root = document.documentElement
-    if (!t || isLook(t)) { delete root.dataset.theme; wearConsoleLook() } else { root.dataset.theme = t.id; wearConsoleLook(t.mode) }
+    if (!t || isLook(t)) delete root.dataset.theme
+    else root.dataset.theme = t.id
+    wearConsoleLook(t?.mode)
   },
 })
 if (typeof MutationObserver !== 'undefined') new MutationObserver(followRest).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ops-theme', 'data-ops-style'] })
