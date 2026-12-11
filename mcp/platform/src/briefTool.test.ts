@@ -155,7 +155,7 @@ test('get_brief says when the checkout brief modules are not what the platform r
   const prod = 'a'.repeat(40)
   const here = 'b'.repeat(40)
   const get = async (p: string) => {
-    if (p === '/api/v1/delivery/released?repo=bifrost-platform') return { running: [{ environment: 'prod', commits: { 'bifrost-platform': prod } }, { environment: 'stg', commits: { 'bifrost-platform': here } }] }
+    if (p === '/commit.json') return { commit: prod }
     throw new Error(`HTTP 404 ${p}`)
   }
   const git = (diff: string, has = true) => (args: string[]) => {
@@ -165,10 +165,10 @@ test('get_brief says when the checkout brief modules are not what the platform r
     throw new Error(args.join(' '))
   }
   const prodHealth = { namespace: 'bifrost-platform-prod' }
-  assert.match(await briefCodeDrift(prodHealth, get, git('lobby/src/pages/brief/briefText.ts')) ?? '', /PROD runs aaaaaaaaa, whose lobby\/src\/pages\/brief or lobby\/package.json differs/)
+  assert.match(await briefCodeDrift(prodHealth, get, git('lobby/src/pages/brief/briefText.ts')) ?? '', /PROD's Lobby runs aaaaaaaaa, whose lobby\/src\/pages\/brief or lobby\/package.json differs/)
   assert.match(await briefCodeDrift(prodHealth, get, git('', false)) ?? '', /does not have/)
   assert.equal(await briefCodeDrift(prodHealth, get, git('')), undefined)
-  assert.equal(await briefCodeDrift({ namespace: 'bifrost-platform-stg' }, get, git('x')), undefined)
+  assert.equal(await briefCodeDrift({ namespace: 'bifrost-platform-stg' }, async () => ({ commit: here }), git('x')), undefined)
   assert.equal(await briefCodeDrift({ namespace: 'other' }, get, git('x')), undefined)
   assert.equal(await briefCodeDrift(prodHealth, async () => { throw new Error('503') }, git('x')), undefined)
 })
@@ -178,7 +178,7 @@ test('get_brief opens a summary page at a class, a domain and the widgets picked
   assert.equal(briefAddress({ at: 'compute', lead: 'debt', w: 'a,b' }).replace('%2C', ','), '#brief?at=compute&lead=debt&w=a,b')
   const dead = async () => { throw new Error('503') }
   const text = await briefText({ lead: 'now' }, dead)
-  assert.match(text.split('\n')[0]!, /^All domains, Now \(#brief\?lead=now\), the oldest read .* not read: /)
+  assert.match(text.split('\n')[0]!, /^All domains, Now \(#brief\?lead=now\), \d+ not read: /)
   assert.match((await briefText({}, dead)).split('\n')[0]!, /^All domains, all classes \(#brief\)/)
   assert.match(JSON.parse(await briefText({ lead: 'now', format: 'json' }, dead)).text, /^All domains, Now/)
 })
@@ -192,7 +192,7 @@ test('get_brief reads through the engine, and an engine that is down reads as no
   const get = async (p: string) => { plain.push(p); return p === '/health' ? health : Promise.reject(new Error(`HTTP 404 ${p}`)) }
   const run = (engine: (base: string, path: string) => Promise<unknown>) => briefText({ b: 'line-alive' }, get, undefined, undefined, () => { throw new Error('no git') }, engine)
   const down = await run(async (base, p) => { asked.push(base + p); throw new Error('engine: HTTP 502') })
-  assert.deepEqual(asked, ['https://ops.example/engine/v1/catalog?read=workforce'])
+  assert.deepEqual(asked, ['https://ops.example/engine/v1/catalog?read=workforce', 'https://ops.example/lobby/commit.json'])
   assert.match(down, /not read[^\n]*engine: HTTP 502/)
   assert.ok(!plain.some(p => p.includes('/catalog/workforce')), 'the platform is not asked in its place')
   const empty = await run(async () => ({ data: null, evidence: [{ outcome: 'failed', detail: 'HTTP 503' }] }))

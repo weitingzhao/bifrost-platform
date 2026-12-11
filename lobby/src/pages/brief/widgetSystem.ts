@@ -14,8 +14,8 @@ import { CHANGES_READ } from './widgetChanges'
  * against them.
  */
 
-/** How long one reading of the whole readout serves. */
-const HOLD_MS = 60_000
+/** How long one reading of the whole readout serves; while one it is read from is away, only those that ask at once. */
+const HOLD_MS = 60_000, HOLD_GONE_MS = 5_000
 /** Nothing of the widgets in code is read here. */
 const bare = (now: number): ScopeData => ({ now, cards: new Map(), dark: new Map(), people: new Map(), rounds: new Map(), titles: new Map() })
 
@@ -23,10 +23,11 @@ const bare = (now: number): ScopeData => ({ now, cards: new Map(), dark: new Map
 const PLATFORM_CALLS: Place['calls'] = { find: 'find_widgets', widget: id => `get_brief w=${id}`, reading: id => `read_reading id=${id}`, try: 'try_widget_change', make: 'make_widget_change', undo: 'undo_widget_change' }
 
 /** keep: where the changes are. calls: in the names of the platform's MCP tools, for who asks through them. */
-export function widgetSystem(get: PlatformGet, keep: Keep, { tries, calls, host = HOST_OF, now = Date.now }: { tries?: Place['tries']; calls?: 'platform'; host?: Host; now?: () => number } = {}): System {
+export function widgetSystem(get: PlatformGet, keep: Keep, { tries, away, calls, host = HOST_OF, now = Date.now }: { tries?: Place['tries']; away?: Place['away']; calls?: 'platform'; host?: Host; now?: () => number } = {}): System {
   let held: { at: number; all: Promise<Evaluation> } | undefined
-  const readout = () => {
-    if (held && now() - held.at < HOLD_MS) return held.all
+  const readout = async () => {
+    const gone = (await away?.().catch(() => []))?.length
+    if (held && now() - held.at < (gone ? HOLD_GONE_MS : HOLD_MS)) return held.all
     const all = readFromPlatform(READOUT_READ, get).then(r => { if (!r.ok) throw new Error(r.reason); return r.data })
     held = { at: now(), all }
     all.catch(() => { held = undefined })
@@ -40,7 +41,7 @@ export function widgetSystem(get: PlatformGet, keep: Keep, { tries, calls, host 
     people: async () => { const r = await readFromPlatform(MAP_READ, get); return r.ok ? peopleOf(r.data) : undefined },
     // Who made one, as the map calls everyone.
     keep: { all: async () => CHANGES_READ.parse({ changes: await keep.all() }), add: c => keep.add(c) },
-    ...(tries ? { tries } : {}),
+    ...(tries ? { tries } : {}), ...(away ? { away } : {}),
     goals: 'A goal is a standard of a line’s ledger that names the reading, its target and which way is better (put_ledger_entry, kind standard); the widget has it by itself then',
     keeper: dom => { const line = dom ? domainLine(dom) : null; return line ? `It is ${line}’s: write to roster:${line} (send_message), saying what it should be` : 'Write to roster:sdk-widget-shell (send_message), saying what it should be' },
     ...(calls ? { calls: PLATFORM_CALLS } : {}),

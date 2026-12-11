@@ -134,17 +134,17 @@ export async function briefText(
   // A summary page has one face for an agent, its words: they come as one field.
   if (json && (args.lead || args.at || args.w || args.settings)) {
     const [text, h] = await Promise.all([scopeTextFromPlatform(address, get, widgetFiles(), now), health])
-    const drift = await briefCodeDrift(h, platform, git)
+    const drift = await briefCodeDrift(h, own, git)
     return JSON.stringify({ text, ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
   }
   if (json) {
     const [data, h] = await Promise.all([briefJsonFromPlatform(spec, get, now), health])
-    const drift = await briefCodeDrift(h, platform, git)
+    const drift = await briefCodeDrift(h, own, git)
     return JSON.stringify({ ...(data as object), ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
   }
   const said = async () => (args.whole ? null : await scopeTextFromPlatform(address, get, widgetFiles(), now)) ?? briefTextFromPlatform(spec, get, now)
   const [text, h] = await Promise.all([said(), health])
-  const drift = await briefCodeDrift(h, platform, git)
+  const drift = await briefCodeDrift(h, own, git)
   return `${text}${drift ? `\n\n${drift}` : ''}\n\npage: ${briefPageUrl(address, h)}`
 }
 
@@ -158,8 +158,8 @@ const COMMIT = /^[0-9a-f]{40}$/
  * One line when the brief modules this server ran (the shared checkout) are not the ones the platform it read runs,
  * else undefined: the page is built from the platform's own release, so a checkout behind or ahead of it can count
  * differently from what a person sees (12-05: a checkout behind PROD's fe5fe596 read Handed out by the old rule and
- * was taken for a page not yet fixed). The platform's commit is the newest deploying release of its environment
- * (/health namespace); nothing is said when either side cannot be read, so a missing record never blocks the text.
+ * was taken for a page not yet fixed). The Lobby says what it was built from (commit.json; lobby/Dockerfile): it has an image of its own, so
+ * the platform's release is not its. Nothing is said when either side cannot be read.
  */
 export async function briefCodeDrift(health: unknown, get: (path: string) => Promise<unknown>, git: Git): Promise<string | undefined> {
   const ns = (health as { namespace?: unknown } | null)?.namespace
@@ -167,8 +167,7 @@ export async function briefCodeDrift(health: unknown, get: (path: string) => Pro
   if (!env) return undefined
   let runs: string | undefined
   try {
-    const rel = (await get('/api/v1/delivery/released?repo=bifrost-platform')) as { running?: { environment?: string; commits?: Record<string, string> }[] }
-    runs = rel.running?.find(r => r.environment === env)?.commits?.['bifrost-platform']
+    runs = ((await get('/commit.json')) as { commit?: string } | null)?.commit
   } catch {
     return undefined
   }
@@ -183,14 +182,14 @@ export async function briefCodeDrift(health: unknown, get: (path: string) => Pro
   try {
     git(['cat-file', '-e', `${runs}^{commit}`])
   } catch {
-    return `code: ${env.toUpperCase()} runs bifrost-platform ${runs.slice(0, 9)}, which this checkout (${here.slice(0, 9)}) does not have; this text was built by the checkout's brief modules and may count differently from the page`
+    return `code: ${env.toUpperCase()}'s Lobby runs bifrost-platform ${runs.slice(0, 9)}, which this checkout (${here.slice(0, 9)}) does not have; this text was built by the checkout's brief modules and may count differently from the page`
   }
   try {
     if (git(['diff', '--name-only', runs, here, '--', ...BRIEF_PATHS]) === '') return undefined
   } catch {
     return undefined
   }
-  return `code: this text was built by the brief modules at ${here.slice(0, 9)} (this checkout); ${env.toUpperCase()} runs ${runs.slice(0, 9)}, whose ${BRIEF_PATHS.join(' or ')} differs: the page may count differently`
+  return `code: this text was built by the brief modules at ${here.slice(0, 9)} (this checkout); ${env.toUpperCase()}'s Lobby runs ${runs.slice(0, 9)}, whose ${BRIEF_PATHS.join(' or ')} differs: the page may count differently`
 }
 
 function checkoutGit(): Git {

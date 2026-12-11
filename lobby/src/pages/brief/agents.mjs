@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-const FROM = process.env.BIFROST_LOBBY ?? 'http://192.168.10.73:30884/lobby', PAGE = 'https://ops.bifrost.lan/lobby/'
+const FROM = process.env.BIFROST_LOBBY ?? 'https://ops.bifrost.lan/lobby', PAGE = 'https://ops.bifrost.lan/lobby/'
 const KEPT = join(homedir(), '.bifrost', 'widgets.json')
 async function read() {
   try {

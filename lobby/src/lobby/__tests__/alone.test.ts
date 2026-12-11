@@ -19,3 +19,8 @@ it('the Lobby takes in no file but its own and bifrost-ui', () => {
   expect(outside(LOBBY).filter(x => !/ takes in \.\.\/\.\.\/bifrost-ui(\/|$)/.test(x))).toEqual([])
 })
 it('the Console takes in none of the Lobby', () => { expect(outside(CONSOLE).filter(x => / takes in \.\.\/lobby(\/|$)/.test(x))).toEqual([]) })
+// m_01M9HKPEEY (2026-12-10): a script of the Console's walked the Lobby's files by a path it joined.
+it('neither names a path to the other’s files', () => {
+  const named = (root: string, other: string) => all(root).filter(f => /\.(?:m?tsx?|mjs|sh)$|package\.json$/.test(f) && !/\.test\./.test(f) && new RegExp(`['"\`/ ]\\.\\./${other}/`).test(readFileSync(f, 'utf8'))).map(f => relative(root, f))
+  expect([named(CONSOLE, 'lobby'), named(LOBBY, 'console')]).toEqual([[], []])
+})

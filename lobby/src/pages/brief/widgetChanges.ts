@@ -1,4 +1,4 @@
-import { type Change, connectionsAfter, formsAfter, HOST, hostWith, pluggedAfter, type Read, type Reading, start, taken, unplugged, type WidgetForm } from 'bifrost-sdk/agents'
+import { type Change, connectionsAfter, formsAfter, type Host, HOST, hostWith, pluggedAfter, type Read, type Reading, start, taken, unplugged, type WidgetForm } from 'bifrost-sdk/agents'
 import type { Evaluation, Read as Answered } from './briefCells'
 import type { ReadDef } from './briefReadList'
 import { HOST_OF } from './plugged'
@@ -17,11 +17,12 @@ export const CHANGES_READ: ReadDef<Change[]> = {
   parse: body => { const c = (body as { changes?: Change[] } | null)?.changes; if (!Array.isArray(c)) throw new Error('widget changes: unexpected answer'); return c.map(x => ({ ...x, by: x.by.replace(/^thread:/, '') })) },
 }
 
-let on = '[]'
+let on: { host: Host; of: string } | null = null
 /** The engine standing on this Console's own widgets and what the changes left; nothing is done again for the same ones. */
 export function standWith(changes: readonly Change[]): readonly WidgetForm[] {
   const bare = HOST.unplugged, all = bare ? connectionsAfter(changes) : pluggedAfter(changes), now = JSON.stringify(all)
-  if (now !== on) { on = now; start(hostWith(bare ? unplugged(HOST_OF, bare) : HOST_OF, all)) }
+  // Between two calls of one server's, a call of another's may have stood it on its own (bifrost-sdk, standOn).
+  if (on?.host !== HOST || now !== on.of) { start(hostWith(bare ? unplugged(HOST_OF, bare) : HOST_OF, all)); on = { host: HOST, of: now } }
   return bare ? [] : formsAfter(changes)
 }
 /** What these forms show, out of a readout that was or was not read. */

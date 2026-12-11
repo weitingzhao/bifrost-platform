@@ -52,6 +52,8 @@ export function prodRead(env: Record<string, string | undefined>): { proxy: Reco
     ...(dir ? { transformIndexHtml: (html: string) => html.replace('<html', '<html data-local-sample') } : {}),
     configureServer: server => {
       server.middlewares.use((req, res, next) => {
+        // The page asks under its own path (src/api/serverContact.ts).
+        if (req.url && /^\/lobby\/(?:api|engine|health)(?:\/|\?|$)/.test(req.url)) req.url = req.url.slice('/lobby'.length)
         const url = req.url ?? '', say = (status: number, body: string) => { res.statusCode = status; res.setHeader('content-type', 'application/json'); res.end(body) }
         if (!proxied(url)) return next()
         if (!reads(req.method)) return say(405, '{"error":"PROD is only read from here"}')

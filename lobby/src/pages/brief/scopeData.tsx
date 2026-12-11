@@ -11,7 +11,7 @@ import { CHECKS_READ, agreementsOf, earlierOf } from './check/checks'
 import { briefPlan } from './briefText'
 import type { ReadDef } from './briefReadList'
 import type { CardSummary } from './cards/cardTypes'
-import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates, withUnread } from './scopeReads'
+import { DEBT_READ, LINES_READ, MAP_READ, NODES_READ, SOURCES_READ, VERDICTS_READ, cardRead, cardReads, datedCard, itemTitles, lineRead, linesGoing, nodeRowsOf, readTimes, roundDates, withUnread } from './scopeReads'
 import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { UI_BLOCKS } from './blockRegistry'
 import { blocksOf, domainLine } from './plugged'
@@ -46,8 +46,6 @@ const CardsReader = memo(function CardsReader({ dom, address, onRead }: { dom: s
   return null
 })
 
-/** What a read says when the one it asks is not there to answer. */
-const AWAY = /does not answer|HTTP 50[234]|failed to fetch|load failed|network ?error/i
 const query = <T,>(key: unknown[], r: ReadDef<T>, staleTime: number) => ({ queryKey: key, queryFn: ({ signal }: { signal: AbortSignal }) => pageRead(r, signal), staleTime, retry: false })
 
 /** The chosen domain's cards first, then the others': the first row says where something is in the red.
@@ -59,7 +57,7 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const first = (r: { dom: string | null }) => r.dom == null || dom == null || r.dom === dom || more.includes(r.dom)
   const alone = only?.filter(id => !spare.includes(id) && UI_BLOCKS.some(b => b.id === id)).flatMap(blocksOf), listed = !alone ? cardReads() : alone.length ? [cardRead(dom, alone, null)] : []
   const wide = dom == null || listed.filter(first).every(r => read.has(r.dom))
-  const [lines, debt, map, verdicts, nodes, checks, changes] = useQueries({ queries: [
+  const [lines, debt, map, verdicts, nodes, checks, changes, sources] = useQueries({ queries: [
     query(['brief', 'ledger-lines'], LINES_READ, 60_000),
     query(['scope', 'debt'], DEBT_READ, 300_000),
     query(['brief', 'workforce'], MAP_READ, 30_000),
@@ -67,6 +65,7 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
     query(['telemetry', 'compute'], NODES_READ, 60_000),
     query(['scope', 'widget-checks'], CHECKS_READ, 300_000),
     { ...query(['scope', 'widget-changes'], CHANGES_READ, 60_000), refetchInterval: 60_000 },
+    { ...query(['scope', 'sources'], SOURCES_READ, 30_000), refetchInterval: 30_000 },
   ] })
   // Plugged in before anything below asks which widgets there are.
   const forms = standWith(changes.data ?? []), readout = readoutOf(forms.map(f => f.reading))
@@ -90,9 +89,7 @@ export function useScopeData(dom: string | null, more: readonly (string | null)[
   const dark = new Map(reads.flatMap(r => { const x = read.get(r.dom); return x ? r.ids.filter(id => !cards.has(id)).map(id => [id, x.why ?? 'it draws no card'] as const) : [] }))
   // The map answers whoever is signed in.
   const people = readOf(map), signedOut = people?.ok === false && isSignedOutError(people.reason)
-  // Nothing that has been read of it answers: it is away, and not one read that failed.
-  const base = [lines, debt, map, nodes], away = base.every(q => q.isError && AWAY.test(String(q.error)))
   const formsAt = shown?.dataUpdatedAt ? ageOf(addressOfRead(readout), shown.dataUpdatedAt) : null
-  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(away ? { away: 'Bifrost’s platform' } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
+  const data: ScopeData = { now: Date.now(), ...(changes.isPending ? { plugging: true } : {}), ...(sources.data?.length ? { away: sources.data } : {}), readings: shownBy(forms, shown ? readOf(shown) : undefined), agrees: agreementsOf(checks.data, Date.now()), earlier: earlierOf(checks.data, Date.now()), readAt: new Map([...reads.flatMap(r => (read.has(r.dom) ? readTimes(r, timeOf) : [])), ...(formsAt != null ? forms.map(f => [f.id, formsAt] as [string, number]) : [])]), cards, dark, spare, people: map.data ? peopleOf(map.data) : new Map(), map: people, signedOut, rounds, titles, lines: readOf(lines), debt: readOf(debt), verdicts: readOf(verdicts), nodes: nodeRows }
   return { data, at, refresh: () => { void client.refetchQueries({ type: 'active' }) }, readers: reads.map(r => <CardsReader key={r.address} dom={r.dom} address={r.address} onRead={onRead} />) }
 }

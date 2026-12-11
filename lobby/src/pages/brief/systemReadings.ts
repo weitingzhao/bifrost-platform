@@ -1,6 +1,7 @@
 import { type Answer, type Goal, inAmount, type Reading } from 'bifrost-sdk/agents'
 import type { Evaluation, Reading as Row } from './briefCells'
 import { type ReadDef, evaluationRead } from './briefReadList'
+import { addressOfRead } from './engineReads'
 import { wordsFor } from './readingWords'
 import { DOMAINS } from './scopeDomains'
 
@@ -12,8 +13,10 @@ import { DOMAINS } from './scopeDomains'
  */
 
 const DAYS = 7
-/** The whole readout, for the list; for one reading, or a few, theirs alone. */
-export const READOUT_READ: ReadDef<Evaluation> = evaluationRead(DAYS, [], false)
+/** The whole readout, of the platform itself: the engine reads no number that is not named. For one reading, or a few,
+ *  theirs alone. */
+const whole = evaluationRead(DAYS, [], false)
+export const READOUT_READ: ReadDef<Evaluation> = { label: whole.label, path: addressOfRead(whole), parse: whole.parse }
 export const readoutOf = (ids: readonly string[]): ReadDef<Evaluation> => evaluationRead(DAYS, [...new Set(ids.map(nameOf))].sort(), false)
 const nameOf = (id: string) => id.split('.')[0]!
 

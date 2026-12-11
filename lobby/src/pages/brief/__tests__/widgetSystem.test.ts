@@ -33,6 +33,20 @@ describe('a widget put on this Console by a call', () => {
     await system.undo!({ change: 1, by: '' })
     expect(await brief()).toBe('No widget is called guard-blocks-week.')
   })
+  // 2026-12-10: put in again after it was undone, it was "not called" that: the engine was still thought to stand on it.
+  it('is there the second time as the first', async () => {
+    const { changes, get, system } = rig(), brief = () => scopeTextFromPlatform('#brief?w=guard-blocks-week', get, [])
+    const put = async () => { const id = /make_widget_change try=(t\w+)/.exec(await system.try!({ change: 'put in', widget: FORM }))?.[1]; await system.do!({ try: id!, words: 'as asked', by: 'thread:x' }) }
+    await put()
+    expect(await brief()).toContain('53')
+    await system.undo!({ change: 1, by: '' })
+    await put()
+    expect(changes).toHaveLength(3)
+    // While one call reads, another stands the engine on a try of its own.
+    const [said] = await Promise.all([brief(), system.try!({ change: 'take out', widget: 'guard-blocks-week' })])
+    expect(said).toContain('53')
+    expect(await brief()).toContain('53')
+  })
   it('does not take the place of one in code, however it came to have its id', () => {
     const form = { ...FORM, id: 'needs-owner' } as never
     standWith([{ n: 1, by: 'thread:local_a', id: 'needs-owner', after: form } as unknown as Change])

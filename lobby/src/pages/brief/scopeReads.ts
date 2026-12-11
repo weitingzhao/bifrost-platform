@@ -1,3 +1,4 @@
+import type { Away } from 'bifrost-sdk/agents'
 import { addressOfRead } from './engineReads'
 import { aliveMapOf } from './aliveBlocks'
 import { UI_BLOCKS } from './blockRegistry'
@@ -50,6 +51,9 @@ export const withUnread = (cards: CardSummary[], sources: object): CardSummary[]
   return bad.length ? { ...c, unread: [...(c.unread ?? []), ...bad] } : c
 })
 
+/** What this Lobby is read from, and why one of it does not answer: its own server looks (bifrost-sdk/serve). */
+export const SOURCES_PATH = '/own/sources'
+export const SOURCES_READ: ReadDef<Away[]> = { label: 'sources', path: SOURCES_PATH, parse: b => ((b as { sources?: Partial<Away>[] } | null)?.sources ?? []).flatMap(x => (x.name && x.why ? [{ name: x.name, why: x.why }] : [])) }
 export const LINES_READ: ReadDef<LedgerLines> = { label: 'ledger', engine: { group: 'agents', name: 'ledger-lines', params: LEDGER_LINES_ENGINE_ASKS[0]!, older: LEDGER_LINES_ENGINE_ASKS.slice(1) }, parse: ledgerLinesOf }
 /** Every entry, not the counts alone: the engine's ledger-debt takes no entries= yet, so the platform is asked by its path. */
 export const DEBT_READ: ReadDef<LineDebt> = { label: 'debt', engine: { group: 'agents', name: 'ledger-debt', params: { entries: 'true' } }, parse: lineDebtOf }
