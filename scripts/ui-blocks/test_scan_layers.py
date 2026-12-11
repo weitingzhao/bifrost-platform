@@ -45,6 +45,24 @@ class Layers(unittest.TestCase):
             none['routes_no_block'] = [{'route': '/api/v1/other'}]
             self.assertEqual([r for _, _, r in scan.events_unseen(p, none)], ['y: lost.ev'])
 
+    # Foundation, m_01M9J905PF (2026-12-11): a liveness probe is owed no block, so an event pointing at one is not
+    # either; and a ref with a parameter never met the contract's routes, which name each plugin.
+    def test_an_event_pointing_at_a_probe_or_at_a_shape(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write(d, 'rocket.yaml', 'channels:\n  moved.ev:\n    x-bifrost:\n      ref: "/health"\n      domain: x\n'
+                                         '  plug.ev:\n    x-bifrost:\n      ref: "/api/v1/plugs/<plug>/status"\n      domain: y\n')
+            own = write(d, 'own.json', json.dumps({'domains': [{'id': 'y', 'contracts': {'request_response': [
+                {'method': 'GET', 'path': f'/api/v1/plugs/{x}/status'} for x in ('one', 'two')]}}]}))
+            keys = scan.contract_keys(own)
+            one = {'blocks': [{'id': 'a', 'reads': ['/api/v1/plugs/one/status']}]}
+            self.assertEqual(scan.events_to_see(p, one), 1)
+            # One of the two is read, and says nothing of the other.
+            self.assertEqual([r for _, _, r in scan.events_unseen(p, one, keys)], ['y: plug.ev'])
+            both = {**one, 'routes_no_block': [{'route': '/api/v1/plugs/two/status', 'why': 'read to find a fault'}]}
+            self.assertEqual([r for _, _, r in scan.events_unseen(p, both, keys)], [])
+            # No contract has the shape: nothing reads it.
+            self.assertEqual([r for _, _, r in scan.events_unseen(p, both)], ['y: plug.ev'])
+
     def test_readings_no_block_names(self):
         with tempfile.TemporaryDirectory() as d:
             p = write(d, 'evalreadings.go', 'for _, name := range append([]string{"seen", "lost"}, more()...) {')

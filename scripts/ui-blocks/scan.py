@@ -491,18 +491,43 @@ def exempt_routes(registry):
     return {route_key(r['route']) for r in registry.get('routes_no_block') or [] if r.get('why')}
 
 
-def events_unseen(rocket_path, registry):
-    """(path, line, ref) of every event type no registered block shows: none reads its ref, nor the list its ref
-    looks one up in (/approvals for /approvals/{id}). One whose ref the registry says needs no block is left out."""
+def contract_keys(ownership_path):
+    """The GET routes of the domains' contracts, each as route_key gives it."""
+    return {route_key(r['path']) for d in json.loads(read(ownership_path)).get('domains', [])
+            for r in (d.get('contracts') or {}).get('request_response') or [] if r.get('method') == 'GET'}
+
+
+def ref_within(ref, routes, contracts):
+    """Whether the route an event points at is one of these, or the list it is looked up in is (/approvals for
+    /approvals/{id}). A ref with a parameter that no contract spells so (/plugins/<plugin>/status) stands for every
+    contract route of its shape, and all of them have to be there: one plugin's does not speak for the next."""
+    key = route_key(ref)
+    if {key, re.sub(r'/\*$', '', key)} & routes:
+        return True
+    if '*' not in key or key in contracts:
+        return False
+    shape = re.compile('/'.join('[^/*]+' if part == '*' else re.escape(part) for part in key.split('/')))
+    alike = {k for k in contracts if shape.fullmatch(k)}
+    return bool(alike) and alike <= routes
+
+
+def is_probe(ref):
+    return bool(ref and PROBE_ROUTE.search(route_key(ref)))
+
+
+def events_unseen(rocket_path, registry, contracts=frozenset()):
+    """(path, line, ref) of every event type no registered block shows (ref_within). One whose ref the registry says
+    needs no block, or is a liveness probe, is left out."""
     seen = block_route_keys(registry) | exempt_routes(registry)
     return [(rocket_path, at, f'{domain}: {name}') for name, at, ref, domain in event_refs(rocket_path)
-            if not (ref and {route_key(ref), re.sub(r'/\*$', '', route_key(ref))} & seen)]
+            if not is_probe(ref) and not (ref and ref_within(ref, seen, contracts))]
 
 
 def events_to_see(rocket_path, registry):
     """The number of event types a block is to show: what events_unseen counts against."""
     none = exempt_routes(registry)
-    return sum(1 for _, _, ref, _ in event_refs(rocket_path) if not (ref and route_key(ref) in none))
+    return sum(1 for _, _, ref, _ in event_refs(rocket_path)
+               if not is_probe(ref) and not (ref and route_key(ref) in none))
 
 
 def event_refs(rocket_path):
@@ -875,7 +900,7 @@ def main():
     rocket_path = os.path.join(PLATFORM, 'api', 'internal', 'bus', 'registry', 'rocket.yaml')
     evalreadings_path = os.path.join(PLATFORM, 'api', 'internal', 'evalreadings', 'evalreadings.go')
     tools_path = os.path.join(PLATFORM, 'api', 'internal', 'mcp', 'tools.json')
-    events = events_unseen(rocket_path, registry)
+    events = events_unseen(rocket_path, registry, contract_keys(ownership_path))
     api_dir = os.path.join(PLATFORM, 'api')
     off_register = events_off_register(api_dir, rocket_path)
     readings = readings_no_block(evalreadings_path, registry)
