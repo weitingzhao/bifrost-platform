@@ -763,8 +763,11 @@ func (rt Routes) stateOf(ctx context.Context, e Entry, commits []Commit) State {
 // together. The evaluation readout computes a day's readings in several
 // seconds after a restart and when its cache lapses (PROD 2026-12-05: the
 // first GET /ledger/lines took about 9 s and the progress page timed out);
-// a reading not ready by then reads pending, and its computation goes on.
-const readingWait = 2 * time.Second
+// a reading not ready by then reads pending, and its computation goes on. A
+// kept readout answers at once and a cold one takes 5 s or more, so a longer
+// wait only makes the page slow: at 2 s every page took over 2.1 s for the
+// minutes after each release (PROD 2026-12-11).
+const readingWait = time.Second
 
 type readingDeadlineKey struct{}
 
