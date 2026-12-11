@@ -6,10 +6,10 @@ import { test } from 'node:test'
 import { z } from 'zod'
 import { registerWidgetTools } from './registerWidgets.js'
 import type { Reg } from './toolRegistry.js'
-import { widgetToolsNow } from './widgetTools.js'
+import { registerWidgetsText } from './widgetTools.js'
 
-test('widgetTools.json is what the SDK the Lobby stands on lists', async () => {
-  assert.deepEqual(JSON.parse(readFileSync(new URL('../widgetTools.json', import.meta.url), 'utf8')), await widgetToolsNow(), 'it is behind: run npm run gen:widget-tools in mcp/platform')
+test('registerWidgets.ts is what the SDK the Lobby stands on lists', async () => {
+  assert.equal(readFileSync(new URL('./registerWidgets.ts', import.meta.url), 'utf8'), await registerWidgetsText(), 'it is behind: run npm run gen:widget-tools in mcp/platform')
 })
 
 test('a tool takes what the SDK says it takes, and one that changes something is an operator’s', () => {
@@ -20,9 +20,4 @@ test('a tool takes what the SDK says it takes, and one that changes something is
   assert.deepEqual([takes('try_widget_change', { change: 'put in', widget: { id: 'a' } }), takes('try_widget_change', { change: 'burn', widget: 'a' }), takes('undo_widget_change', { change: 3 }), takes('undo_widget_change', { change: '3' })], [true, false, true, false])
   assert.deepEqual([...had].filter(([, t]) => t.meta.role === 'operator').map(([n]) => n), ['make_widget_change', 'undo_widget_change'])
   assert.ok([...had].every(([, t]) => (t.meta.role === 'operator') === (t.meta.level === 'routine')))
-})
-
-// Sessions run the server as one file in dist/ (supervisor.ts buildServer): what it reads lies beside src/, not in it.
-test('what the server reads of it is found from dist/ as from src/', () => {
-  assert.deepEqual([...readFileSync(new URL('./registerWidgets.ts', import.meta.url), 'utf8').matchAll(/new URL\('(.*?)'/g)].map(m => m[1]), ['../widgetTools.json'])
 })
