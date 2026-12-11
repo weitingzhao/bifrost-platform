@@ -8,6 +8,7 @@
     "start": "tsx src/index.ts",
     "type-check": "tsc --noEmit",
     "test": "node --import tsx --test src/*.test.ts",
+    "gen:widget-tools": "tsx src/genWidgetTools.ts",
     "gen:tools": "MCP_DUMP_TOOLS=../../api/internal/mcp/tools.json MCP_BRIDGE_FOCUS= tsx src/index.ts"
   },
   "dependencies": {
