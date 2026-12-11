@@ -68,6 +68,7 @@
     {"route": "/api/v1/delivery/pipelines/{name}/policy-check", "line": "3-4-verify-release-ci", "why": "fetched by pipeline and commit, by the session about to release (check_release_policy) (m_01M9FEE4HM)"},
     {"route": "/api/v1/delivery/pipelines/{name}/runs", "line": "3-4-verify-release-ci", "why": "one pipeline's runs, fetched by name; ci-runs and ci-now answer the whole (m_01M9FEE4HM)"},
     {"route": "/api/v1/delivery/pipelines/{name}/timings", "line": "3-4-verify-release-ci", "why": "one pipeline's task times, fetched by name; ci-duration answers which got slower (m_01M9FEE4HM)"},
+    {"route": "/api/v1/delivery/prod-judgements", "line": "3-4-verify-release-ci", "why": "the CI page names why the PROD loop held; an agent asks of its own commit (check_release_policy), and release-history answers what ran (m_01M9J1EFKF)"},
     {"route": "/api/v1/delivery/runs/{id}/logs", "line": "3-4-verify-release-ci", "why": "fetched by run (get_delivery_run_logs) (m_01M9FEE4HM)"},
     {"route": "/api/v1/delivery/runs/{id}/steps", "line": "3-4-verify-release-ci", "why": "fetched by run, for programs: wait_for_pipeline_run reads it (m_01M9FEE4HM)"},
     {"route": "/api/v1/delivery/shippable", "line": "3-4-verify-release-ci", "why": "for programs: wait_for_shippable waits on it (m_01M9FEE4HM)"},
