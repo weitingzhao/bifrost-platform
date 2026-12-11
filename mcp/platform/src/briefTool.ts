@@ -133,9 +133,9 @@ export async function briefText(
   const get: Get = async (path, r) => (path.startsWith('/own/') ? own(path) : base && r ? read(r) : platform(path))
   // A summary page has one face for an agent, its words: they come as one field.
   if (json && (args.lead || args.at || args.w || args.settings)) {
-    const [text, h] = await Promise.all([scopeTextFromPlatform(address, get, widgetFiles(), now), health])
+    const at = briefAddress({ ...args, days: undefined }), [text, h] = await Promise.all([scopeTextFromPlatform(at, get, widgetFiles(), now), health])
     const drift = await briefCodeDrift(h, own, git)
-    return JSON.stringify({ text, ...(drift ? { drift } : {}), page: briefPageUrl(address, h) })
+    return JSON.stringify({ text, ...(drift ? { drift } : {}), page: briefPageUrl(at, h) })
   }
   if (json) {
     const [data, h] = await Promise.all([briefJsonFromPlatform(spec, get, now), health])
@@ -145,17 +145,25 @@ export async function briefText(
   // A summary page, a widget on it or a domain is answered as that page, or refused in one line: never as another page
   // (sdk-audit m_01M9HZBTB7 B: w with whole=true answered 18 blocks of Station and CI). whole and rules are a preset's.
   const scoped = !!(args.lead || args.at || args.w || args.settings)
-  const said = async () => {
-    if (!scoped) return (args.whole ? null : await scopeTextFromPlatform(address, get, widgetFiles(), now)) ?? briefTextFromPlatform(spec, get, now)
+  // A page's numbers are each of its own days, and no page is asked for other ones: what is asked of a block is not left
+  // out unsaid (a first reader, 12-11: preset=ci with days=1 answered seven days, and w with days that there is no such page).
+  const paged = briefAddress({ ...args, days: undefined }), days = args.days !== undefined
+  const said = async (): Promise<{ text: string; at: string }> => {
+    const noDays = days ? "days: each number of a page is of its own days; left out here. A block alone is asked of other days: b=<block>@m with days.\n\n" : ''
+    if (!scoped) {
+      const text = args.whole ? null : await scopeTextFromPlatform(paged, get, widgetFiles(), now)
+      return text == null ? { text: await briefTextFromPlatform(spec, get, now), at: address } : { text: `${noDays}${text}`, at: paged }
+    }
     const left = [args.whole ? 'whole' : '', args.rules ? 'rules' : ''].filter(Boolean)
     // Asked with whole or rules, the page is the one without them: those are a preset's (sdk-audit m_01M9J4H5D3, f).
-    const text = await scopeTextFromPlatform(left.length ? briefAddress({ ...args, whole: undefined, rules: undefined }) : address, get, widgetFiles(), now)
-    if (text == null) return `Not answered: ${[args.w && `w=${args.w}`, args.at && `at=${args.at}`, args.lead && `lead=${args.lead}`].filter(Boolean).join(', ')} names no page of the Lobby; find_widgets lists the widgets, and get_brief with no arguments the pages.`
-    return `${left.length ? `${left.join(' and ')}: a preset's, and not asked with ${args.w ? 'w' : args.at ? 'at' : 'lead'}; left out here.\n\n` : ''}${text}`
+    const at = left.length ? briefAddress({ ...args, days: undefined, whole: undefined, rules: undefined }) : paged
+    const text = await scopeTextFromPlatform(at, get, widgetFiles(), now)
+    if (text == null) return { at: paged, text: `Not answered: ${[args.w && `w=${args.w}`, args.at && `at=${args.at}`, args.lead && `lead=${args.lead}`].filter(Boolean).join(', ')} names no page of the Lobby; find_widgets lists the widgets, and get_brief with no arguments the pages.` }
+    return { at: paged, text: `${left.length ? `${left.join(' and ')}: a preset's, and not asked with ${args.w ? 'w' : args.at ? 'at' : 'lead'}; left out here.\n\n` : ''}${noDays}${text}` }
   }
-  const [text, h] = await Promise.all([said(), health])
+  const [{ text, at }, h] = await Promise.all([said(), health])
   const drift = await briefCodeDrift(h, own, git)
-  return `${text}${drift ? `\n\n${drift}` : ''}\n\npage: ${briefPageUrl(address, h)}`
+  return `${text}${drift ? `\n\n${drift}` : ''}\n\npage: ${briefPageUrl(at, h)}`
 }
 
 /** Runs git in the checkout this server's brief modules are loaded from (the bifrost-platform repository). */

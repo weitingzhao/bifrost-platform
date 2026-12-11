@@ -142,7 +142,8 @@ function backlog(spec: BriefSpec, src: BriefSources, now: number): Block {
   const oldest = spec.line ? shown[0]?.oldest_unread_at ?? null : m.totals.oldest_unread_at
   const whose = !oldest ? null : shown.find(b => b.oldest_unread_at === oldest) ? nameOf(shown.find(b => b.oldest_unread_at === oldest)!) : off.oldest_unread_at === oldest ? 'off the roster' : null
   const say = oldest ? `oldest arrived ${ctText(oldest)}${whose ? `: ${whose}` : ''}` : spec.line && !shown.length ? `nothing waits unread for ${spec.line}` : 'nothing waits unread'
-  const exceptions: CardException[] = shown.slice(0, 3).map(b => ({
+  // The fullest first: the three oldest left out the one with most of the letters (a first reader, sdk-audit 12-11).
+  const exceptions: CardException[] = [...shown].sort((a, b) => b.unread - a.unread).slice(0, 3).map(b => ({
     key: boxes?.get(b.actor)?.m.awake?.value === 'awake' ? 'waiting' : 'idle', text: nameOf(b),
     aside: `${b.unread} · ${b.oldest_unread_at ? agoText(b.oldest_unread_at, now) : '–'}`, href: `#brief?b=${id}&row=${encodeURIComponent(seatsOf(b)[0] ?? b.actor)}`,
   }))

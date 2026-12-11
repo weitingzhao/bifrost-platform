@@ -208,3 +208,16 @@ test('get_brief with w and whole answers that widget, never another page', async
   assert.doesNotMatch(text, /names no page/)
   assert.match(text, /compute-pressure/)
 })
+
+// A first reader (sdk-audit, 2026-12-11): w with days was told there is no such page, and preset=ci with days=1 answered
+// seven days under an address that said one. A page's numbers are of their own days; that days was left out is said.
+test('get_brief of a page says that days is left out, and its address does not say it', async () => {
+  for (const args of [{ w: 'compute-pressure', days: 1 }, { preset: 'ci', days: 1 }]) {
+    const text = await briefText(args, fakeGet, Date.parse('2026-12-04T06:00:00Z'), undefined, () => '')
+    assert.match(text, /^days: each number of a page is of its own days; left out here\./)
+    assert.doesNotMatch(text, /names no page/)
+    assert.doesNotMatch(text, /page: \S*days=/)
+  }
+  const block = await briefText({ b: 'ci-runs', days: 1 }, fakeGet, Date.parse('2026-12-04T06:00:00Z'), undefined, () => '')
+  assert.doesNotMatch(block, /^days:/)
+})
