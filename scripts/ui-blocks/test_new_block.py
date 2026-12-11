@@ -15,7 +15,7 @@ import scan  # noqa: E402
 
 PLATFORM = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ARGS = ['--id', 'try-queue', '--line', 'seat-a', '--owner', 'ui', '--name', 'Queue', '--answers', 'How long work waits',
-        '--ask', '排队怎么样', '--readings', 'brief_block_reads,law_scan_ui_widgets_outside', '--preset', 'sdk', '--goal', 'Nothing waits over an hour', '--made', '2026-12-08']
+        '--ask', '排队怎么样', '--readings', 'brief_block_reads,law_scan_ui_block_lacks', '--preset', 'sdk', '--goal', 'Nothing waits over an hour', '--made', '2026-12-08']
 
 
 class NewBlock(unittest.TestCase):
@@ -48,7 +48,7 @@ class NewBlock(unittest.TestCase):
         self.assertEqual(len(reg['blocks']), len(before['blocks']) + 1)
         b = reg['blocks'][-1]
         self.assertEqual((b['id'], b['line'], b['families'], b['url']), ('try-queue', 'seat-a', ['S', 'XL'], '#brief?b=try-queue'))
-        self.assertEqual(b['reads'], ['/api/v1/readings/evaluation?name=brief_block_reads', '/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside'])
+        self.assertEqual(b['reads'], ['/api/v1/readings/evaluation?name=brief_block_reads', '/api/v1/readings/evaluation?name=law_scan_ui_block_lacks'])
         self.assertEqual(set(b['summary']), {'main', 'say', 'state', 'exceptions', 'reads', 'chart', 'size', 'goal'})
         self.assertIn('try-queue', next(p for p in reg['presets'] if p['id'] == 'sdk')['blocks'])
         self.assertIn('try-queue', next(p for p in reg['products'] if p['id'] == 'brief')['blocks'])  # 12-08: the scaffold left it out
@@ -59,7 +59,7 @@ class NewBlock(unittest.TestCase):
         self.assertIn('\n  TRY_QUEUE,\n', mod)
         block = self.read('console/src/pages/brief/tryQueueBlock.ts')
         self.assertIn("defineBlocks('try-queue')", block)
-        self.assertIn("{ 'try-queue': ['brief_block_reads', 'law_scan_ui_widgets_outside'] }", block)
+        self.assertIn("{ 'try-queue': ['brief_block_reads', 'law_scan_ui_block_lacks'] }", block)
         self.assertIn('2026-12-08, seat-a', self.read('console/src/pages/brief/__tests__/tryQueueBlock.test.ts'))
 
     def test_the_registry_keeps_its_layout(self):

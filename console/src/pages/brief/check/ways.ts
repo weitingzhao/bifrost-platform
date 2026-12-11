@@ -1,6 +1,5 @@
 import { UI_BLOCKS } from '../blockRegistry'
 import { ctDate } from '../ctDate'
-import OUTSIDE from '../widgetsOutsideRegistry.json'
 import { type Pair, type Shown, type Way, num, word } from './way'
 
 /*
@@ -66,7 +65,7 @@ const readings = (...names: string[]) => `/api/v1/readings/evaluation?days=7&nam
 const A = '/api/v1/agentrt/'
 /** Everything wanted of the week's readings in one read, shared by the ways below. */
 const WEEK = readings('mcp_tool_calls', 'mcp_line_calls', 'skill_calls', 'agent_actions_by_action', 'guard_blocks', 'wall_blocks', 'line_guard_blocks', 'line_wall_blocks', 'ci_success_ratio', 'main_to_prod_p50_seconds')
-const SCANS = readings(...['events_unseen', 'events_off_register', 'routes_no_block', 'readings_no_block', 'api_direct', 'api_imports', 'widgets_outside', 'trade_widgets', 'layer_unset', 'layer_inverted', 'layer_order', 'hardcoded_ids', 'block_standard', 'blocks_no_summary', 'routes_no_tool', 'skills_dangling', 'skill_ungenerated', 'page_logic', 'code_copied', 'api_copied'].map(x => `law_scan_ui_${x}`))
+const SCANS = readings(...['events_unseen', 'events_off_register', 'routes_no_block', 'readings_no_block', 'api_direct', 'api_imports', 'layer_unset', 'layer_inverted', 'layer_order', 'hardcoded_ids', 'block_standard', 'blocks_no_summary', 'routes_no_tool', 'skills_dangling', 'skill_ungenerated', 'page_logic', 'code_copied', 'api_copied'].map(x => `law_scan_ui_${x}`))
 const BY_DAY = '/api/v1/readings/evaluation?series=day&days=7&name=stg_deploys%2Cprod_deploys%2Cmain_to_prod_p50_seconds'
 const LINES = `${A}ledger/lines?days=7`
 const MAP = '/api/v1/catalog/status?parts=domains,checks,agent_services,inventory,progress,round'
@@ -307,10 +306,9 @@ export const WAYS: Readonly<Record<string, Way>> = {
     const n = (k: string) => sum(rows(g, 'guard_hints').filter(r => r.labels.hint === k), r => r.value)
     return [n('progress-reply-brief'), n('progress-reply-brief') + n('progress-reply-no-brief')]
   }),
-  'widget-inventory': share([readings('law_scan_ui_trade_widgets')], 'widgets with every part', ([t]) => {
-    const has = count(UI_BLOCKS, b => b.families?.includes('S') && (b.summary || b.kind === 'scene') && b.ask?.length && b.line)
-    return [has, UI_BLOCKS.length + sum(Object.values(OUTSIDE), n => n) + total(t, 'law_scan_ui_trade_widgets')]
-  }),
+  // The scan's count against the register PROD serves, counted again.
+  'widget-inventory': share(['/api/v1/catalog/ui-blocks', readings('law_scan_ui_block_lacks')], 'widgets with every part', ([r, t]) =>
+    [count(r.blocks, (b: Body) => b.families?.includes('S') && (b.summary || b.kind === 'scene') && b.ask?.length && b.line), Number(rows(t, 'law_scan_ui_block_lacks')[0]!.labels.of)]),
   'audit-refused': way([WEEK],
     ['refused', first('refused'), ([w]) => total(w, 'guard_blocks') + total(w, 'wall_blocks')],
     ['by the hooks', /hooks (\d+)/, ([w]) => total(w, 'line_guard_blocks')]),

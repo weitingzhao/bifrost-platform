@@ -3204,8 +3204,6 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
         "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/evaluation?name=mcp_tool_calls",
         "/api/v1/readings/evaluation?name=skill_calls",
         "/api/v1/readings/law-scan/places"
@@ -3226,8 +3224,6 @@
           "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
           "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
           "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks",
-          "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
-          "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
           "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling"
         ]
       }
@@ -3240,11 +3236,11 @@
       "families": ["S", "L", "XL"],
       "name": "Widgets",
       "own_card": true,
-      "answers": "How many widgets the Console draws, how many report to the block registry and keep the widget standard, what each line's blocks miss of it, and how many sections are drawn outside the registry where no standard reaches",
+      "answers": "How many widgets there are, how many have every part the standard asks, and what each line's miss of it",
       "ask": [
         "系统里有多少个 widget",
         "widget 的标准是什么",
-        "哪些 widget 没登记"
+        "哪些 widget 缺东西"
       ],
       "ask_source": "guessed",
       "url": "#brief?b=widget-inventory",
@@ -3252,17 +3248,17 @@
       "line": "sdk-widget-shell",
       "within": null,
       "reads": [
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets"
+        "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks"
       ],
       "summary": {
         "goal": "Every widget is registered with every part",
         "counted_in": "sdk-layer-blocks",
-        "main": "widgets: registered plus sections outside the registry, plus the Trade frontend's panels once law_scan_ui_trade_widgets has a value",
-        "say": "how many registered keep the whole standard, how many sections no standard reaches",
-        "state": "watch while any is outside or misses the standard",
-        "exceptions": "the three folders with the most sections outside",
+        "main": "widgets with every part, of all of them",
+        "say": "how many of them have every part, and the line that lacks the most",
+        "state": "watch while any lacks a part",
+        "exceptions": "the three lines with the most that lack a part",
         "reads": [],
-        "chart": "segments: keep it, miss some, outside",
+        "chart": "segments: every part, lack some",
         "size": "hero"
       }
     },
@@ -3331,8 +3327,6 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
         "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
       "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
@@ -5390,8 +5384,6 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
         "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
       "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
@@ -5449,8 +5441,6 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
         "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
       "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
@@ -5481,9 +5471,9 @@
       ],
       "name": "Blocks",
       "own_card": true,
-      "answers": "Whether what is drawn is a registered block (Console and Trade widgets), how far blocks drift from the rules, and which blocks an agent read (Brief spec 5b)",
+      "answers": "How far blocks drift from the rules, and which blocks an agent read (Brief spec 5b)",
       "ask": [
-        "哪些 widget 没登记",
+        "哪些 widget 缺东西",
         "积木守规范了吗"
       ],
       "ask_source": "guessed",
@@ -5512,8 +5502,6 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
         "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
       "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",
@@ -5527,8 +5515,6 @@
         "size": "s",
         "reads": [
           "/api/v1/readings/evaluation?name=law_scan_ui_blocks_no_summary",
-          "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
-          "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
           "/api/v1/readings/evaluation?name=law_scan_ui_block_lacks"
         ]
       }
@@ -5577,8 +5563,6 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
         "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/evaluation?name=mcp_tool_calls",
         "/api/v1/readings/evaluation?name=skill_calls",
         "/api/v1/readings/law-scan/places"
@@ -5639,8 +5623,6 @@
         "/api/v1/readings/evaluation?name=law_scan_ui_routes_no_tool",
         "/api/v1/readings/evaluation?name=law_scan_ui_skill_ungenerated",
         "/api/v1/readings/evaluation?name=law_scan_ui_skills_dangling",
-        "/api/v1/readings/evaluation?name=law_scan_ui_trade_widgets",
-        "/api/v1/readings/evaluation?name=law_scan_ui_widgets_outside",
         "/api/v1/readings/law-scan/places"
       ],
       "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_copied",

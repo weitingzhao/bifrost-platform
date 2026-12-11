@@ -131,8 +131,6 @@ const WORDS: Record<string, string> = {
   law_scan_ui_block_lacks: 'Widgets that lack something | 积木缺东西的有几块',
   law_scan_ui_block_asks_guessed: 'Widgets whose questions are guessed | 问法是猜的积木几块',
   law_scan_ui_block_standard: 'Widgets that break the standard | 积木不合规几处',
-  law_scan_ui_widgets_outside: 'Widgets not in the register | 没登记的积木几块',
-  law_scan_ui_trade_widgets: 'Trade’s panels not in the register | Trade 前端没登记的面板',
   law_scan_ui_routes_no_block: 'Reads no widget shows | 没有积木显示的读口',
   law_scan_ui_events_unseen: 'Events no page shows | 没页面显示的事件',
   law_scan_ui_events_off_register: 'Events not in the register | 没登记的事件',

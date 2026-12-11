@@ -32,7 +32,7 @@ describe('the SDK frame: five layers, three questions', () => {
   // numbers mean nothing. The readings are the local scan's of that evening (scan.py --records), each with its total.
   const LOCAL: Record<string, [number, number]> = {
     events_unseen: [44, 54], routes_no_block: [151, 189], readings_no_block: [70, 109], api_direct: [92, 1004], api_imports: [209, 817],
-    widgets_outside: [143, 245], trade_widgets: [51, 51], layer_unset: [85, 102], layer_inverted: [0, 102], layer_order: [0, 102],
+    layer_unset: [85, 102], layer_inverted: [0, 102], layer_order: [0, 102],
     hardcoded_ids: [2, 1094], block_standard: [132, 552], blocks_no_summary: [17, 69], routes_no_tool: [101, 189], skills_dangling: [0, 189],
     skill_ungenerated: [0, 24], block_lacks: [23, 102], block_asks_guessed: [76, 102],
     page_logic: [39, 39], code_copied: [88, 926], api_copied: [289, 1179],
@@ -90,7 +90,7 @@ describe('the SDK frame: five layers, three questions', () => {
     const old = (name: string, value: number) => ({ ...scan(name, value), labels: { rule: '1' } })
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([old('api_direct', 395), old('api_imports', 272), scan('layer_unset', 53), ...calls], lists), now).card!
     expect(card.main).toMatchObject({ value: '–', unit: 'places off the design' })
-    expect(card.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 3 sent no total · 20 not measured (unknown to the platform)')
+    expect(card.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 3 sent no total · 18 not measured (unknown to the platform)')
     expect(card.chart).toBeNull()
     expect(card.table!.rows.slice(0, 3).map(r => r.cells[1]!.text)).toEqual(['395 places · old scan, no total', '272 places · old scan, no total', '53 · no total sent'])
   })
@@ -98,9 +98,9 @@ describe('the SDK frame: five layers, three questions', () => {
   it('before the first scan the gap is not measured, never 0, and says when it reads first', () => {
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
     const card = sdkLayerBlock('sdk-conclusion', spec, sources([...waiting, ...calls], lists), now).card!
-    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'places off the design', aside: 'no check with its total yet: the next daily scan sends each total · 23 not measured (due Dec 9)' } })
+    expect(card).toMatchObject({ state: 'watch', main: { value: '–', unit: 'places off the design', aside: 'no check with its total yet: the next daily scan sends each total · 21 not measured (due Dec 9)' } })
     expect(card.chart).toBeNull()
-    expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['23 checks not measured', 'due Dec 9']])
+    expect(card.table!.rows.map(r => r.cells.slice(0, 2).map(c => c.text))).toEqual([['21 checks not measured', 'due Dec 9']])
     expect(card.exceptions).toEqual([])
   })
 
@@ -124,15 +124,12 @@ describe('the SDK frame: five layers, three questions', () => {
   })
 
   it('a layer page asks its question, then three sections: the checks, the rules, the uses', () => {
-    const b = sdkLayerBlock('sdk-layer-blocks', spec, sources([scan('widgets_outside', 143, 242), scan('trade_widgets', null), scan('layer_unset', 23, 102), { name: 'brief_block_reads', value: 4, labels: { block: UI_BLOCKS[0]!.id } } as Reading]), now)
-    expect(b.lead).toBe('Is what is drawn a registered block? It has registered blocks, Console and Trade widgets.')
+    const b = sdkLayerBlock('sdk-layer-blocks', spec, sources([scan('blocks_no_summary', 17, 69), scan('layer_unset', 23, 102), { name: 'brief_block_reads', value: 4, labels: { block: UI_BLOCKS[0]!.id } } as Reading]), now)
+    expect(b.lead).toBe('Do the widgets keep the rules, and does a summary show each? It has registered blocks.')
     expect(b.rows.filter(r => r[0]!.head).map(r => r[0]!.text.split(':')[0])).toEqual(['Connected', 'Standard', 'Used'])
-    expect(b.rows[1]!.map(c => c.text)).toEqual(['Console widgets registered', 'law_scan_ui_widgets_outside', 'on main since Dec 8', 'tested · blind: <OpsSection> only', '99 of 242 (41%)', '143 drawn outside the registry', 'not known'])
-    expect(b.rows[2]![4]!.text).toBe('first reading Dec 9')
-    // The card leads with the gaps measured, and says what is not measured and how many probes are shown right; the two
-    // widget probes are blind to widgets drawn another way, so not right.
+    expect(b.rows[1]!.map(c => c.text)).toEqual(['brief blocks a summary shows', 'law_scan_ui_blocks_no_summary', 'on main since Dec 8', 'tested · sees all', '52 of 69 (75%)', '17 in no summary', 'not known'])
     // The card is the layer's row of the book: its Connected and its Standard checks that sent a total.
-    expect(b.card).toMatchObject({ state: 'watch', gauge: { good: 178, of: 344 }, main: { value: '51.7%', grade: 'Poor', unit: 'keep the design', aside: 'Connected 99 of 242 · Standard 79 of 102 · 5 not in the sum' } })
+    expect(b.card).toMatchObject({ state: 'watch', gauge: { good: 131, of: 171 }, main: { value: '76.6%', unit: 'keep the design', aside: 'Connected 52 of 69 · Standard 79 of 102 · 4 not in the sum' } })
   })
 
   it('a layer nothing measures says so in its section, and a failed read says why', () => {
@@ -194,7 +191,7 @@ describe('the SDK frame: five layers, three questions', () => {
     const unknown = sdkLayerBlock('sdk-layer-sources', spec, sources([{ name: 'law_scan_ui_events_unseen', value: null } as Reading]), now)
     expect(unknown.card!.say).toContain('probe unknown to the platform')
     const waiting = GRID.flatMap(l => l.wired.map(c => scan(c.reading.replace('law_scan_ui_', ''), null)))
-    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 23 not measured (silent: due Dec 9)')
+    expect(sdkLayerBlock('sdk-conclusion', spec, sources(waiting, lists), Date.parse('2026-12-11T12:00:00Z')).card!.main.aside).toBe('no check with its total yet: the next daily scan sends each total · 21 not measured (silent: due Dec 9)')
   })
 
   // 2026-12-08: every cell of a layer's row opens that layer, the Standard one too (its Standard section); a rule's probe
@@ -208,14 +205,14 @@ describe('the SDK frame: five layers, three questions', () => {
     expect(blocks[2]!.text).toContain('1 due')
   })
 
-  it('says whose each gap is from its places: the ref first, the file owner for widgets, never a guess', () => {
+  it('says whose each gap is from its places: the ref or the owner of the file, never a guess', () => {
     const routes = GRID[1]!.wired[0]!
     const places = (ps: object[]) => ({ ok: true as const, count: ps.length, truncated: false, places: ps.map(p => ({ repo: 'bifrost-platform', file: 'config/domain-ownership.json', line: 1, target: 'route-no-block', owner: 'catalog', ...p })) })
     expect(gapsByLine(routes, places([{ ref: 'foundation: GET /a' }, { ref: 'foundation: GET /b' }, { ref: 'delivery: GET /c' }])).by).toEqual([['foundation', 2], ['delivery', 1]])
     // Without the ref the file's owner would name the contract file's domain for every route: said, not guessed.
     expect(gapsByLine(routes, places([{}])).by).toEqual([])
-    const widgets = GRID[2]!.wired[0]!
-    expect(gapsByLine(widgets, places([{ owner: 'plan' }, { owner: 'plan,ui' }, { owner: 'tenant' }])).by).toEqual([['plan', 2], ['tenant', 1]])
+    const files = GRID.flatMap(l => l.wired).find(c => c.by === 'file')!
+    expect(gapsByLine(files, places([{ owner: 'plan' }, { owner: 'plan,ui' }, { owner: 'tenant' }])).by).toEqual([['plan', 2], ['tenant', 1]])
   })
 
   // The Owner's order step 3 (12-08): the business domains with no summary show on the SDK page; each builds its own.

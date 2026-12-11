@@ -59,22 +59,6 @@ class Reads(unittest.TestCase):
 
 
 class Blocks(unittest.TestCase):
-    def test_sections_drawn_outside_the_registry(self):
-        # Found: an <OpsSection> a page draws. Left out: a test file, a name that only starts the same, and the
-        # first sections of a file actionAreas.json lists (where the Owner acts, not a widget).
-        with tempfile.TemporaryDirectory() as src:
-            write(src, 'pages/a.tsx', '<OpsSection title="x" />\n<OpsSectionHead />\n')
-            write(src, 'pages/b.tsx', '<OpsSection />\n<OpsSection />\n')
-            write(src, 'pages/a.test.tsx', '<OpsSection />\n')
-            found = scan.drawn(src, 'OpsSection', {os.path.join('pages', 'b.tsx'): {'sections': 1}})
-            self.assertEqual([(os.path.relpath(p, src), n) for p, n, _ in found], [('pages/a.tsx', 1), ('pages/b.tsx', 2)])
-
-    def test_trade_panels(self):
-        with tempfile.TemporaryDirectory() as src:
-            write(src, 'features/x/Panel.tsx', 'return <SectionPanel title="x">\n')
-            write(src, 'features/x/__tests__/Panel.test.tsx', '<SectionPanel />\n')
-            self.assertEqual(len(scan.drawn(src, 'SectionPanel')), 1)
-
     def test_block_lacks_a_part_and_asks_guessed(self):
         # A block lacking any of four parts is a lack; one with every part whose ask is not the Owner's words is
         # guessed; one with every part and said asks is neither.

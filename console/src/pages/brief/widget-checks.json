@@ -66,6 +66,7 @@
   "station-hints": true,
   "station-law-text": true,
   "station-lines": true,
-  "telemetry-alerts": true
+  "telemetry-alerts": true,
+  "widget-inventory": true
  }
 }

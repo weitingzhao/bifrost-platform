@@ -34,15 +34,6 @@ One on the code reading data instead of being handed it:
                    in-summary is blocks_no_summary's; whether anyone asked is no clause (a block is shown first).
                    of = brief blocks x clauses; target 0
 
-Two on how much of what is drawn the standard reaches at all (spec 1a: have or lack counts every widget drawn, not
-only the registered ones):
-  widgets_outside  <OpsSection> sections the Console draws in console/src (tests left out), each a widget outside
-                   console/ui-blocks.json, less the action areas of console/src/pages/brief/actionAreas.json; the
-                   same count as console widgetInventory.test (target 0)
-  trade_widgets    <SectionPanel> panels the Trade frontend draws in bifrost-trade-frontend/src (tests left out):
-                   the titled panel its pages settled on (components/layout/SectionPanel.tsx); no Trade page
-                   reports to a registry yet, so every one is outside it
-
 One on whether what the system serves can be seen (spec 0: the blocks are where an agent sees the whole system):
   routes_no_block  GET routes of config/domain-ownership.json's contracts (request_response) that no registered
                    block's reads names (liveness probes left out); a path parameter matches any value, the query
@@ -66,17 +57,17 @@ sources, reads, blocks, assembly; an orphan is a thing nothing above reaches):
   page_logic       entries of console/page-logic.json still worked out on the page, not behind the API
   skills_dangling  b=<id> and preset=<id> in the skills that name no registered block or preset (assembly)
 
-Usage: scan.py [--ui <bifrost-ui checkout>] [--trade <bifrost-trade-frontend checkout>] [--skills <.claude/skills dir>] [--seats <seats.yaml>] [--json]
+Usage: scan.py [--ui <bifrost-ui checkout>] [--skills <.claude/skills dir>] [--seats <seats.yaml>] [--json]
                [--records <out.json> [--rule N]]
-Paths default to the workspace layout: the platform checkout this script sits in, ../bifrost-ui and
-../bifrost-trade-frontend, ../bifrost-trade-infra/agent-config/claude/skills and ../bifrost-trade-infra/agent-config/charters/seats.yaml
+Paths default to the workspace layout: the platform checkout this script sits in, ../bifrost-ui,
+../bifrost-trade-infra/agent-config/claude/skills and ../bifrost-trade-infra/agent-config/charters/seats.yaml
 beside it. A path that is not there is reported as not
 measured, not as zero.
 
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
 repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
 ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids, ui_block_lacks, ui_block_asks_guessed, ui_block_standard,
-ui_widgets_outside, ui_trade_widgets, ui_routes_no_block, ui_events_unseen, ui_events_off_register, ui_readings_no_block,
+ui_routes_no_block, ui_events_unseen, ui_events_off_register, ui_readings_no_block,
 ui_routes_no_tool, ui_blocks_no_summary, ui_skills_dangling, ui_code_copied, ui_api_copied, ui_page_logic), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 s2_unregistered is printed here and sent as no record: the map reconciles class ui-block with the declarations
@@ -410,7 +401,7 @@ def block_parts(registry, path):
 # The widget standard's clauses one block is checked against (BRIEF-SPEC 5k), in the order the alignment block lists
 # them. A clause added to the standard is added here in the same commit, so no rule goes unmeasured.
 # The widget standard's clauses this scan counts. in-summary (a preset shows the block, spec 5a) is the SDK book's
-# check law_scan_ui_blocks_no_summary (Assembly, Connected): one defect is counted by one check (console/sdk-checks.json).
+# check law_scan_ui_blocks_no_summary (Blocks, Connected): one defect is counted by one check (console/sdk-checks.json).
 STANDARD = ('S', 'card', 'line', 'ask', 'tab', 'own-card', 'big')
 TAB_MAX = 14
 
@@ -455,21 +446,6 @@ def block_standard(registry, path):
             if not ok[c]:
                 out.append((path, where(b['id']), f"{b.get('line') or '-'}/{b['id']}: {c}"))
     return out, len(blocks) * len(STANDARD)
-
-
-def drawn(root, tag, actions=None):
-    """(path, line, ref) of every <tag ...> a source file under root draws, tests left out; a file of actions
-    (console actionAreas.json: where the Owner approves or answers, not a widget) leaves its first that many out."""
-    pattern = re.compile(r'<' + tag + r'\b')
-    out = []
-    for p in sources(root):
-        if TEST.search(p):
-            continue
-        text = read(p)
-        skip = ((actions or {}).get(os.path.relpath(p, root)) or {}).get('sections', 0)
-        for m in list(pattern.finditer(text))[skip:]:
-            out.append((p, line_of(text, m.start()), f'<{tag}> outside the block registry'))
-    return out
 
 
 PARAM = re.compile(r'<[^>]+>|\{[^}]+\}')
@@ -867,7 +843,7 @@ def records(places_by_scan, now):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--ui', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-ui'))
-    ap.add_argument('--trade', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-trade-frontend'))
+    ap.add_argument('--trade', help='taken and not read: the laws-checkup job still names it')
     ap.add_argument('--skills', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-trade-infra', 'agent-config', 'claude', 'skills'))
     ap.add_argument('--seats', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-trade-infra', 'agent-config', 'charters', 'seats.yaml'))
     ap.add_argument('--json', action='store_true')
@@ -880,8 +856,6 @@ def main():
     console_src = os.path.join(PLATFORM, 'console', 'src')
     ui_src = os.path.join(a.ui, 'src')
     has_ui = os.path.isdir(ui_src)
-    trade_src = os.path.join(a.trade, 'src')
-    has_trade = os.path.isdir(trade_src)
     has_skills = os.path.isdir(a.skills)
 
     decl = declared(console_src) + (declared(ui_src) if has_ui else [])
@@ -893,9 +867,6 @@ def main():
     inverted, unset, order = layer_faults(registry, registry_path)
     lacking, guessed = block_parts(registry, registry_path)
     standard, standard_of = block_standard(registry, registry_path)
-    actions_path = os.path.join(console_src, 'pages', 'brief', 'actionAreas.json')
-    outside = drawn(console_src, 'OpsSection', json.loads(read(actions_path)) if os.path.isfile(actions_path) else {})
-    trade = drawn(trade_src, 'SectionPanel') if has_trade else []
     ownership_path = os.path.join(PLATFORM, 'config', 'domain-ownership.json')
     unseen = routes_no_block(ownership_path, registry)
     gets = contract_gets(ownership_path)
@@ -940,8 +911,6 @@ def main():
         'block_standard': len(standard),
         'block_standard_of': standard_of,
         'block_standard_places': [r for _, _, r in standard],
-        'widgets_outside': len(outside),
-        'trade_widgets': len(trade) if has_trade else None,
         'routes_no_block': len(unseen),
         'contract_gets': gets,
         'layer_of': {'events': events_to_see(rocket_path, registry), 'readings': reading_names(evalreadings_path, registry), 'routes': gets,
@@ -972,8 +941,6 @@ def main():
         out['seats_note'] = f'hardcoded_ids not measured: no roster at {a.seats}'
     if not has_skills:
         out['s2_ungenerated_note'] = f'not measured: no skills directory at {a.skills}'
-    if not has_trade:
-        out['trade_note'] = f'trade_widgets not measured: no checkout at {a.trade}'
     if not has_ui:
         out['ui_note'] = f'bifrost-ui not measured: no checkout at {a.ui}'
 
@@ -992,9 +959,6 @@ def main():
             'ui_block_lacks': ('block-lacks', lacking, [registry_path], len(ids)),
             'ui_block_asks_guessed': ('block-asks-guessed', guessed, [registry_path], len(ids)),
             'ui_block_standard': ('block-standard', standard, [registry_path], standard_of),
-            # of: the widgets drawn, registered blocks and sections outside; the Trade panels, none registered yet.
-            'ui_widgets_outside': ('widget-outside', outside, [console_src], len(ids) + len(outside)),
-            'ui_trade_widgets': ('trade-widget-outside', trade, [trade_src] if has_trade else [], len(trade)),
             # of: the routes less the ones the registry says need no block.
             'ui_routes_no_block': ('route-no-block', unseen, [ownership_path], gets - none_needed),
             'ui_events_unseen': ('event-unseen', events, [rocket_path, registry_path], events_to_see(rocket_path, registry)),
@@ -1030,8 +994,6 @@ def main():
     print(f"blocks drawn inside a lower layer: {out['layer_inverted']}")
     for r in out['inverted']:
         print(f'  {r}')
-    print(f"widgets drawn outside the registry: console {out['widgets_outside']} (registered {out['registered']}), "
-          f"trade frontend {out['trade_widgets'] if out['trade_widgets'] is not None else 'not measured'}")
     print(f"GET routes no block reads: {out['routes_no_block']} "
           f"({', '.join(f'{k} {v}' for k, v in out['routes_no_block_by_domain'].items())})")
     print(f"layers: events no block sees {out['events_unseen']}, readings no block names {out['readings_no_block']}, "

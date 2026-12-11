@@ -5,7 +5,7 @@
  * Layers, the path a fact takes to be seen, and what they are made of:
  *   Sources   what happens in the system: event types
  *   Reads     what the platform opens: GET routes, reading names
- *   Blocks    what is drawn: registered blocks, Console and Trade widgets
+ *   Blocks    what is drawn: registered blocks
  *   Assembly  where a person or an agent reaches a block: summaries, MCP tools, skills
  *   Code      what the four are made of: Console and Go files, the domains of the map
  * Questions:

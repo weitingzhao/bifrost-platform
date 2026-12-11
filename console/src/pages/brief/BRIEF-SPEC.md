@@ -102,9 +102,7 @@ Agent view 的层级（v1.8，2026-12-08）：页面上能点的上下层，文�
 
 两条账分开跟踪。widget-inventory 先列有无：每样原料缺几块，全齐的有几块。好坏单独成一组数。缺原料的积木，不进好坏的排名。
 
-**有无的分母是画出来的全部 widget，不只是登记过的（v1.5，sdk-widget-shell/R2）。** 没登记的 widget 标准够不着，算六样原料全缺。只在登记的里面算，会把「有无」算高：12-08 登记 93 块里 69 块原料齐全，可 Console 一共画了 242 块，守标准的其实是 69/242。widget-inventory 的 Have 组第一格就是这个数。每日扫描出两个读数：`law_scan_ui_widgets_outside`（Console 图外的 `<OpsSection>`，目标 0）、`law_scan_ui_trade_widgets`（Trade 前端的 `<SectionPanel>`，那边还没有块登记，全算图外）。
-
-**操作区不是 widget，不进分母（v1.5，12-08 应 5-approvals 问）。** 积木只读，答「现在怎么样」；做事走 MCP 工具，不走积木。Owner 批卡、答问题的地方（有批准、驳回、回答这些操作）是操作区，登记在 `console/src/pages/brief/actionAreas.json`：写明哪个文件、几块、谁在那里操作、做什么，还有 `reads_with`，也就是哪块登记过的积木能只读地看到同样的东西。`reads_with` 不是登记过的积木，就不能算操作区：操作区要躲开分母，前提是 agent 在积木上照样看得到。`widgetInventory.test` 核这几条，计数时减去这些块。
+**有无的分母是登记过的 widget（v2.4）。** 一个应用自己的页面里的分区、Trade 前端的面板，是那个应用的，不是 SDK 的 widget，这里不数（m_01M9HBH2HN；v1.5 把它们算进分母，撤了）。一个 widget 要不要进某个 Console 页面，由那一页的主人定。
 
 **覆盖面的另一头：系统有的数，有没有积木读（v1.5，sdk-widget-shell/I13）。** 领域合约（`config/domain-ownership.json`）里的每个 GET 读口，都该有一块登记过的积木在 `reads` 里读它；没有的，那个数在系统里，人和 agent 在 Brief 上都看不到。每日扫描出 `law_scan_ui_routes_no_block`，每条记录写明属于哪个领域。健康检查类读口不算；一条线看过、决定不做的（按 id 取一条、别的块已经答了），登记在 `ui-blocks.json` 的 `routes_no_block`，写明是谁、为什么，扫描就不再算它是缺口。12-08：183 个里 147 个没有积木读。MCP 工具调哪条读口、哪些读口没人调、哪些工具没人认领，line-capabilities 已经有，不重做。
 
@@ -114,7 +112,7 @@ Agent view 的层级（v1.8，2026-12-08）：页面上能点的上下层，文�
 
 | # | 要求 | 为什么 | 守它的检查 |
 |---|---|---|---|
-| W1 | 登记在 `console/ui-blocks.json`，id 全局唯一、kebab-case | 不登记，规范管不到，agent 也不知道它存在 | `blockRegistry.test`；登记外的老页面分区：`widgetInventory.test` 探针，只记不拦（升成只许减的棘轮要 Owner 批，LAW-1.8） |
+| W1 | 登记在 `console/ui-blocks.json`，id 全局唯一、kebab-case | 不登记，规范管不到，agent 也不知道它存在 | `blockRegistry.test` |
 | W2 | 声明档 `families`，必须有 S，再加一个大档（L 或 XL）就合规；声明的每一档都打得开（读者在卡角选哪一档，框架都用同一张卡画，见 5d） | summary 顶部只放 S；打不开的档等于假登记 | `widgetContract.test`（契约 1、6、7） |
 | W3 | 有卡片形 `summary`：一个数、一句话、状态、≤3 条例外。`kind: scene` 的不要求：它看的是全貌，没有一句结论可说 | summary 和临时拼装都用卡片；没卡片只能退成默认 S 脸 | 未守：记在 widget-inventory（No card 列），只报 |
 | W4 | 数只从系统来；读不到写 not measured，不拿 0 冒充，回 200 但答复带 `error` 的也算读不到；块文件只挑、排、说，不算（换单位、挑 all 行、按路由自己的判定挑状态算「说」；阈值、差值、加总算「算」）。evaluation 读数是闭窗口，终点是昨天结束（芝加哥），答「此刻」的块要写明是哪天 | 不漂移（LAW-8、ZONE-2） | `briefSourcesPlan.test`、`registryReads.test`（reads 由代码生成） |
@@ -220,13 +218,13 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 | 2 读口 | `law_scan_ui_routes_no_block`：GET 读口没有积木读 | 183 个里 147 |
 | 2 读口 | `law_scan_ui_readings_no_block`：读数名没有积木读 | 107 个里 80 |
 | 2 读口（旁边） | `law_scan_ui_routes_no_tool`：GET 读口 agent 读不到：没有 MCP 工具调，也没有积木读（`get_brief` 能给），又没登记成不用读 | 98（12-09 改数法后 37：是数对了，不是补了工具） |
-| 3 积木 | `law_scan_ui_widgets_outside`、`law_scan_ui_trade_widgets`、`law_scan_ui_block_lacks`；`law_scan_ui_blocks_no_summary`：brief 积木没进任何 summary | 146、51、23、16 |
+| 3 积木 | `law_scan_ui_block_lacks`；`law_scan_ui_blocks_no_summary`：brief 积木没进任何 summary | 23、16 |
 | 4 拼装 | `law_scan_ui_skills_dangling`：skill 里的 `b=`、`preset=` 指向不存在的块 | 0 |
 
 孤儿不一定就该删。没人读的读口，可能是该补积木，也可能是该删的 GET（LAW-2.4，删除候选交给领域定）。写口和应急动作不在这组读数里。
 
 **每层报「接上的 / 总数」（v1.7，12-08 晚）。** 每条记录除了孤儿数 `count`，还带 `of`：这次扫描看了多少个（事件种数、GET 读口数、
-读数名数、brief 积木数、skill 地址数；Console 的 widget 是登记的块加登记外的分区，Trade 是它的全部面板）。读数把各仓库的 `of`
+读数名数、brief 积木数、skill 地址数）。读数把各仓库的 `of`
 加起来放在标签 `of` 里；有一个仓库没带就不给这个标签，页面写「total not read」，不自己算。SDK summary 一层一张卡
 （`sdk-layer-sources`、`-reads`、`-blocks`、`-assembly`），再由 `sdk-conclusion` 报四层里几层是整的（每个数都是 0 孤儿）；
 业务域（Trade、Research）有没有自己的 summary（preset 的 group 是 domain）也写在结论里，各领域自己建。
@@ -242,7 +240,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 |---|---|---|
 | Sources 采数 | 系统里发生的事被看见了吗 | 事件种类 |
 | Reads 读口 | 平台开出来的东西有积木读吗 | GET 读口、读数名 |
-| Blocks 积木 | 画出来的东西是登记的积木吗 | 登记的积木，Console 和 Trade 的 widget |
+| Blocks 积木 | 积木守规则吗，有 summary 展示吗 | 登记的积木 |
 | Assembly 拼装 | 人和 agent 找得到每块积木和每个读口吗 | summary、MCP 工具、skill |
 | Code 代码（v2.3，5p） | 每样只写一份、算在接口后面吗；不问 Used | Console 和 Go 的文件、地图的领域 |
 
@@ -255,8 +253,8 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 |---|---|---|---|
 | Sources | `events_unseen` | `events_off_register`：代码里声明的事件种类都在登记表里 | `bus_events`：窗口里 PROD 上发生过的 |
 | Reads | `routes_no_block`、`readings_no_block` | `api_direct`、`api_imports` | 地图数的每个读口的调用（`GET /api/v1/catalog/capabilities`） |
-| Blocks | `widgets_outside`、`trade_widgets` | `block_lacks`、`layer_*`、`hardcoded_ids`、`block_asks_guessed` 和框架规则 | `brief_block_reads`：登记的积木里 agent 读过的 |
-| Assembly | `blocks_no_summary`、`routes_no_tool`、`skills_dangling` | `skill_ungenerated` 和框架规则 | `mcp_tool_calls`、`skill_calls`：调过的工具、跑过的 skill |
+| Blocks | `blocks_no_summary` | `block_lacks`、`layer_*`、`hardcoded_ids`、`block_asks_guessed` 和框架规则 | `brief_block_reads`：登记的积木里 agent 读过的 |
+| Assembly | `routes_no_tool`、`skills_dangling` | `skill_ungenerated` 和框架规则 | `mcp_tool_calls`、`skill_calls`：调过的工具、跑过的 skill |
 
 表里的扫描名都省了前缀 `law_scan_ui_`。Used 的分母是平台给的全量清单：合约里的事件种类和 GET 读口、登记表里的积木、MCP 工具清单、main 声明的 skill。
 每一格都要有探针：没有探针的格子等多久都没有数，要么补上，要么删掉这一格（I38）。
@@ -294,7 +292,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 - 卡片的主数是探针个数，同一行写 has、right、measured 各几个；表里 Connected 的探针每个一行，Standard、Used 各汇成一行；层页上每个探针一行，列出全部三步。
 - 每个探针的出处登记在 `sdkProbes.ts`（PROBE_META：看什么、哪个测试、CI 跑不跑），`__tests__/sdkProbes.test.ts` 检查写的测试在仓库里确实存在。
 - 测试必须能抓住坏探针：12-08 把 13 个扫描函数逐个改成什么都不报，对应的测试全部变红（scripts/ui-blocks/test_scan_*.py）。
-- 欠账：CI 还不跑 scan.py 的测试（已发单给 3-4-verify-release-ci，infra ce5c9b44 已进 main）；widget 两个探针（只认 <OpsSection>、<SectionPanel>）有盲区，还没有和代码对照全集的检查。事件探针 12-08 已对过代码：Go 里每个 *Type* 常量都登记在 rocket.yaml（test_the_platform_declares_no_event_type_off_the_register）。
+- 欠账：CI 还不跑 scan.py 的测试（已发单给 3-4-verify-release-ci，infra ce5c9b44 已进 main）；事件探针 12-08 已对过代码：Go 里每个 *Type* 常量都登记在 rocket.yaml（test_the_platform_declares_no_event_type_off_the_register）。
 
 ### 5d. 大小归用户（v1.11，Owner 12-08 晚）
 
