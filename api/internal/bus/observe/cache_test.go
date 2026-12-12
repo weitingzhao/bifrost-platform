@@ -16,6 +16,7 @@ import (
 // control), and windows are kept apart.
 func TestCacheServesStaleWhileItRefreshes(t *testing.T) {
 	c := NewCache(time.Minute, 10*time.Minute)
+	c.warm = nil
 	var later []func()
 	c.async = func(f func()) { later = append(later, f) }
 	ctx := context.Background()
@@ -55,5 +56,38 @@ func TestCacheServesStaleWhileItRefreshes(t *testing.T) {
 	}
 	if _, kept := c.by[2]; kept {
 		t.Fatal("a failure was kept")
+	}
+}
+
+// Origin: 8-2-comm-desk/S3, 12-12: reads past MaxStale (sparse readers, a
+// new pod after each release) waited 1 to 10 s, 43 to 52 a day. A window read
+// within Keep is recomputed in the background before it goes stale; one not
+// read for longer than Keep is dropped and left cold (its control); a fresh
+// answer is not recomputed; the loop starts once, at the first read.
+func TestCacheKeepsAWindowReadLatelyWarm(t *testing.T) {
+	c := NewCache(time.Minute, 10*time.Minute)
+	starts := 0
+	c.warm = func(func()) { starts++ }
+	ctx := context.Background()
+	n := map[int]int{}
+	compute := func(h int) func(context.Context, time.Time) (int, any) {
+		return func(context.Context, time.Time) (int, any) { n[h]++; return http.StatusOK, map[string]int{"n": n[h]} }
+	}
+	now := time.Now()
+	c.get(ctx, 24, now.Add(-3*time.Hour), compute(24))  // read long ago
+	c.get(ctx, 6, now.Add(-30*time.Minute), compute(6)) // read lately, its answer 30 minutes old
+	c.get(ctx, 1, now, compute(1))                      // read now, fresh
+	if starts != 1 {
+		t.Fatalf("the warming loop started %d times, want once", starts)
+	}
+	c.warmOnce(now)
+	if n[6] != 2 || n[1] != 1 || n[24] != 1 {
+		t.Fatalf("computed %v: want the 6-hour window again, the fresh 1-hour and the cold 24-hour not", n)
+	}
+	if _, kept := c.asked[24]; kept {
+		t.Fatal("a window not read within Keep is still kept warm")
+	}
+	if _, b := c.get(ctx, 6, time.Now(), compute(6)); string(b) != `{"n":2}` || n[6] != 2 {
+		t.Fatalf("after warming, the read %s computed %d times", b, n[6])
 	}
 }
