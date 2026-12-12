@@ -228,6 +228,17 @@ type CapRoute struct {
 	Counts  string `json:"counts,omitempty"`
 	Gives   string `json:"gives,omitempty"`
 	Example string `json:"example,omitempty"`
+	// Takes is the contract row's own too: the query parameters it is asked
+	// with, by name, absent when the row says none.
+	Takes map[string]CapTake `json:"takes,omitempty"`
+}
+
+// CapTake is one parameter a route takes: required when asking without it
+// is refused (HTTP 400); About says what it is, and a rule a lone required
+// flag cannot say (one of two).
+type CapTake struct {
+	Required bool   `json:"required,omitempty"`
+	About    string `json:"about,omitempty"`
 }
 
 // uncountedRoutes are routes the request counter does not record, so their
@@ -479,6 +490,9 @@ type capDomain struct {
 			Counts  string `json:"counts"`
 			Gives   string `json:"gives"`
 			Example string `json:"example"`
+			// Takes is the query parameters it is asked with (CapTake), so
+			// an asker knows what a bare ask is refused for (m_01M9MPY3FB).
+			Takes map[string]CapTake `json:"takes"`
 		} `json:"request_response"`
 		Commands []struct {
 			Kind   string   `json:"kind"`
@@ -914,7 +928,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 					continue
 				}
 				cr := CapRoute{Domain: dID, Method: r.Method, Path: r.Path, Handler: r.Handler, Consumers: nonNil(r.Consumers), CallsMeasured: c.CallsMeasured,
-					Means: r.Means, Category: r.Category, Counts: r.Counts, Gives: r.Gives, Example: r.Example}
+					Means: r.Means, Category: r.Category, Counts: r.Counts, Gives: r.Gives, Example: r.Example, Takes: r.Takes}
 				if why, ok := uncountedRoutes[r.Path]; ok && c.CallsMeasured {
 					cr.CallsMeasured, cr.CallsWhy = false, why
 				}

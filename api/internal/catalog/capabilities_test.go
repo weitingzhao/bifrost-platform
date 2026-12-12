@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -524,7 +525,7 @@ func TestKeptByIsTheLiaisonsOwnSeat(t *testing.T) {
 func TestCapabilitiesServeMeansAndCategory(t *testing.T) {
 	var domains []capDomain
 	if err := json.Unmarshal([]byte(`[{"id":"verification","contracts":{
-	  "request_response":[{"method":"GET","path":"/api/v1/a","means":"Whether main is green.","category":"Verdicts","counts":"Runs on main.","gives":"green, at","example":"green: true"},{"method":"GET","path":"/api/v1/b"}],
+	  "request_response":[{"method":"GET","path":"/api/v1/a","means":"Whether main is green.","category":"Verdicts","counts":"Runs on main.","gives":"green, at","example":"green: true","takes":{"repo":{"required":true,"about":"a repository"}}},{"method":"GET","path":"/api/v1/b"}],
 	  "commands":[{"kind":"mcp_tool","name":"get_a","category":"Verdicts"},{"kind":"mcp_tool","name":"get_b"}],
 	  "events":[{"type":"ci.a","means":"A run ended.","category":"Runs"},{"type":"ci.b"}],
 	  "event_streams":[{"type":"ci.c","guarantee":"ordered","means":"Main turned."}]}}]`), &domains); err != nil {
@@ -543,7 +544,7 @@ func TestCapabilitiesServeMeansAndCategory(t *testing.T) {
 		row  any
 		want map[string]any
 	}{
-		{l.Routes[0], map[string]any{"means": "Whether main is green.", "category": "Verdicts", "counts": "Runs on main.", "gives": "green, at", "example": "green: true"}},
+		{l.Routes[0], map[string]any{"means": "Whether main is green.", "category": "Verdicts", "counts": "Runs on main.", "gives": "green, at", "example": "green: true", "takes": map[string]any{"repo": map[string]any{"required": true, "about": "a repository"}}}},
 		{l.Routes[1], map[string]any{}},
 		{l.Tools[0], map[string]any{"category": "Verdicts"}},
 		{l.Tools[1], map[string]any{}},
@@ -554,8 +555,8 @@ func TestCapabilitiesServeMeansAndCategory(t *testing.T) {
 		raw, _ := json.Marshal(tc.row)
 		var got map[string]any
 		_ = json.Unmarshal(raw, &got)
-		for _, k := range []string{"means", "category", "counts", "gives", "example"} {
-			if got[k] != tc.want[k] {
+		for _, k := range []string{"means", "category", "counts", "gives", "example", "takes"} {
+			if fmt.Sprint(got[k]) != fmt.Sprint(tc.want[k]) {
 				t.Errorf("%s of %s: want %v", k, raw, tc.want[k])
 			}
 		}
