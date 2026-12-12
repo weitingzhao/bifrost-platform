@@ -337,10 +337,8 @@ func issueFromBody(b map[string]any) OwnerIssue {
 	}
 	return m
 }
-
-// OwnerIssues reads every issue as it stands, the most often said first, with
-// whether its pain came back after the law that answers it.
-func OwnerIssues(ctx context.Context, db eventlog.DB) ([]OwnerIssueRead, error) {
+// latestIssues is the newest record of each issue, unstaged.
+func latestIssues(ctx context.Context, db eventlog.DB) ([]OwnerIssueRead, error) {
 	var out []OwnerIssueRead
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		// The newest record of each issue only: every version of every issue
@@ -359,6 +357,33 @@ func OwnerIssues(ctx context.Context, db eventlog.DB) ([]OwnerIssueRead, error) 
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// OwnerIssueEvidence is the owner_said message ids any issue names as evidence, by its newest record. It reads the
+// issues alone: none of what OwnerIssues works out after (1-plan/I38).
+func OwnerIssueEvidence(ctx context.Context, db eventlog.DB) (map[string]bool, error) {
+	issues, err := latestIssues(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	cited := map[string]bool{}
+	for _, is := range issues {
+		for _, id := range is.Evidence {
+			cited[id] = true
+		}
+	}
+	return cited, nil
+}
+
+
+// OwnerIssues reads every issue as it stands, the most often said first, with
+// whether its pain came back after the law that answers it.
+func OwnerIssues(ctx context.Context, db eventlog.DB) ([]OwnerIssueRead, error) {
+	out, err := latestIssues(ctx, db)
 	if err != nil {
 		return nil, err
 	}

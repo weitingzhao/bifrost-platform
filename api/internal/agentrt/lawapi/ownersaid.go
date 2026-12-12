@@ -19,13 +19,7 @@ type ownerSaidRead struct {
 }
 
 // withRouted marks each message routed when an issue names it as evidence; known=false leaves it null.
-func withRouted(msgs []lawstore.OwnerSaid, issues []lawstore.OwnerIssueRead, known bool) []ownerSaidRead {
-	cited := map[string]bool{}
-	for _, is := range issues {
-		for _, id := range is.Evidence {
-			cited[id] = true
-		}
-	}
+func withRouted(msgs []lawstore.OwnerSaid, cited map[string]bool, known bool) []ownerSaidRead {
 	out := make([]ownerSaidRead, len(msgs))
 	for i, m := range msgs {
 		out[i] = ownerSaidRead{OwnerSaid: m}
@@ -93,12 +87,11 @@ func (rt Routes) HandleGetOwnerSaid(w http.ResponseWriter, r *http.Request) {
 	}
 	// routed: whether any issue names the message as its evidence, so a reader can count what he said and nothing
 	// took up (1-plan/I32). Null when the issue book could not be read: unknown, not "no".
-	issues, ierr := lawstore.OwnerIssues(r.Context(), rt.Host.DB())
+	cited, ierr := lawstore.OwnerIssueEvidence(r.Context(), rt.Host.DB())
 	if ierr != nil {
 		rt.Host.Logf("owner-said routed: %v", ierr)
-		issues = nil
 	}
-	words := withRouted(msgs, issues, ierr == nil)
+	words := withRouted(msgs, cited, ierr == nil)
 	// presence reads the last two days whatever since is, so a card's creator can ask it before a card reaches his phone.
 	presence, err := lawstore.OwnerPresenceSince(r.Context(), rt.Host.DB(), time.Now().Add(-48*time.Hour))
 	if err != nil {

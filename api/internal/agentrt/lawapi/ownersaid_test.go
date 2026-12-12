@@ -10,8 +10,7 @@ import (
 // 1-plan/I32: GET /owner-said says per message whether an issue draws on it; unknown is null, not false.
 func TestWithRoutedMarksWhatAnIssueCites(t *testing.T) {
 	msgs := []lawstore.OwnerSaid{{MessageID: "a"}, {MessageID: "b"}}
-	issues := []lawstore.OwnerIssueRead{{OwnerIssue: lawstore.OwnerIssue{Evidence: []string{"b", "z"}}}}
-	got := withRouted(msgs, issues, true)
+	got := withRouted(msgs, map[string]bool{"b": true, "z": true}, true)
 	if *got[0].Routed || !*got[1].Routed {
 		t.Fatalf("a is not cited and b is: %v %v", *got[0].Routed, *got[1].Routed)
 	}
