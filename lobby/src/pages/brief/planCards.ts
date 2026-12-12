@@ -787,7 +787,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const rowOf = (g: (typeof v.goals)[number], mark: CardState | null): BoardRow => {
         const a = g.audit
         const word = a ? GOAL_VERDICT[a.verdict]?.word ?? a.verdict : null
-        const why = a ? `The audit concluded ${a.verdict}${a.at ? ` on ${TIME_CT.format(new Date(a.at))} CT` : ''}${a.ref ? ` (${a.ref.slice(0, 15)}…)` : ''}` : 'The audit has written no conclusion on this goal yet (8-4-cadence/I8)'
+        const why = a ? `The audit concluded ${a.verdict}${a.at ? ` on ${TIME_CT.format(new Date(a.at))} CT` : ''}${a.ref ? ` (${a.ref.slice(0, 15)}…)` : ''}` : 'The audit has written no conclusion on this goal yet'
         return { id: `goal-${g.id}`, cells: [
           { text: `${g.id} ${g.title}`, title: g.title, wrap: true },
           a && word ? { text: word, ...(mark ? { mark } : {}), title: why } : { text: 'none', muted: true, title: why },
