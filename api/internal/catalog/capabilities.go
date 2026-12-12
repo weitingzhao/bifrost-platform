@@ -242,6 +242,15 @@ type CapTake struct {
 	About string `json:"about,omitempty"`
 }
 
+// takesOf is a row's takes when it is a list of CapTake, else nil.
+func takesOf(raw json.RawMessage) *[]CapTake {
+	var ts []CapTake
+	if len(raw) == 0 || raw[0] != '[' || json.Unmarshal(raw, &ts) != nil {
+		return nil
+	}
+	return &ts
+}
+
 // uncountedRoutes are routes the request counter does not record, so their
 // calls cannot be read: scraping /metrics is not traffic (httpmetrics).
 // Read as 0 they were flagged unused while Prometheus scraped them (12-08).
@@ -262,6 +271,9 @@ type CapTool struct {
 	Counts  string `json:"counts,omitempty"`
 	Gives   string `json:"gives,omitempty"`
 	Example string `json:"example,omitempty"`
+	// Takes: see CapRoute; absent too when the row writes it other than
+	// as a list.
+	Takes *[]CapTake `json:"takes,omitempty"`
 }
 
 type CapAction struct {
@@ -516,6 +528,9 @@ type capDomain struct {
 			Counts  string `json:"counts"`
 			Gives   string `json:"gives"`
 			Example string `json:"example"`
+			// Takes is kept raw: a row that writes it as a sentence must
+			// not stop the whole table from reading (takesOf).
+			Takes json.RawMessage `json:"takes"`
 		} `json:"commands"`
 		Events []capEventRow `json:"events"`
 		// EventStreams are the events kept to be read back in order.
@@ -987,7 +1002,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 					}
 					_, live := in.Live[cmd.Name]
 					cl.Tools = append(cl.Tools, CapTool{Domain: dID, Name: cmd.Name, Servers: nonNil(servers[cmd.Name]), Routes: nonNil(cmd.Routes), Live: live, Category: cmd.Category,
-						Counts: cmd.Counts, Gives: cmd.Gives, Example: cmd.Example})
+						Counts: cmd.Counts, Gives: cmd.Gives, Example: cmd.Example, Takes: takesOf(cmd.Takes)})
 					for _, f := range findings[cmd.Name] {
 						cl.Probes.MCP = append(cl.Probes.MCP, f)
 						flagged["mcp "+f.Probe+" "+f.Tool+" "+f.Kind] = true
