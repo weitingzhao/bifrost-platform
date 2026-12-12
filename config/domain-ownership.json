@@ -134,7 +134,7 @@
           {"kind": "mcp_tool", "name": "get_workforce", "routes": ["/api/v1/catalog/workforce"], "category": "Seats"},
           {"kind": "mcp_tool", "name": "get_overlap", "routes": ["/api/v1/catalog/overlap"], "category": "Seats"},
           {"kind": "mcp_tool", "name": "get_repo_users", "routes": ["/api/v1/catalog/repo-users"], "category": "Repositories"},
-          {"kind": "mcp_tool", "name": "check_repository", "category": "Repositories"},
+          {"kind": "mcp_tool", "name": "check_repository", "category": "Repositories", "means": "Whether a Git repository is there, being made or archived, and what stands against adding, changing or retiring one", "counts": "Repositories in infra's repository register on main, and requests for one still landing; a repository outside the register is \"not there\", even if it exists on the Git server.", "takes": "name (bifrost-...); op add, change or retire with tier, domain and purpose to check a request; name alone asks only where it is", "gives": "name alone: state (not there, a request for it is landing, being made, ready, archived), the address to clone and its row; with op: ok, against (each with what would be right), first", "example": "bifrost-price-charts with op add, domain ui: ok true, against []"},
           {"kind": "mcp_tool", "name": "request_repository", "category": "Repositories"},
           {"kind": "mcp_tool", "name": "get_telemetry_alerts", "routes": ["/api/v1/telemetry/alerts"]},
           {"kind": "mcp_tool", "name": "list_environments", "routes": ["/api/v1/environments"]},
