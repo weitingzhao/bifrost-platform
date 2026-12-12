@@ -32,7 +32,7 @@ export type BookCheck = {
 }
 export type UseId = 'events' | 'routes' | 'blocks' | 'tools' | 'skills'
 export type BookUse = { layer: BookLayerId; id: UseId; short: string; what: string; used: string; idle: string; reading: string; /** map: read from the map's answer (GET /api/v1/catalog/capabilities), not from the readout. */ from?: 'map'; label: string; href: string; probe: BookProbe }
-export type BookLayer = { id: BookLayerId; block: 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-blocks' | 'sdk-layer-assembly' | 'sdk-layer-code'; name: string; asks: string; has: string; /** Why its use is not asked. */ no_use?: string }
+export type BookLayer = { id: BookLayerId; block: 'plugin-layer-sources' | 'plugin-layer-reads' | 'plugin-layer-blocks' | 'plugin-layer-assembly' | 'plugin-layer-code'; name: string; asks: string; has: string; /** Why its use is not asked. */ no_use?: string }
 
 export const BOOK_LAYERS = BOOK.layers as BookLayer[]
 export const BOOK_CHECKS = BOOK.checks as BookCheck[]

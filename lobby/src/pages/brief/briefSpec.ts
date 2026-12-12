@@ -201,7 +201,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   let preset: string | null = null
   const pr = q.get('preset')
   if (pr != null && pr !== '') {
-    const p = UI_PRESETS.find(x => x.id === pr)
+    const p = UI_PRESETS.find(x => x.id === pr || x.was?.includes(pr))
     if (p) {
       preset = p.id
       // A preset with plain: S draws its blocks that work out no summary in the frame's default S face; others leave them out.

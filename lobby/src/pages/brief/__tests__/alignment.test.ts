@@ -24,25 +24,25 @@ describe('standard alignment', () => {
   })
 
   it('shows every line\'s misses, most first, with the move since the window before', () => {
-    const [b] = buildBlocks(parseBriefHash('#brief?b=sdk-alignment'), src(5, 9))
+    const [b] = buildBlocks(parseBriefHash('#brief?b=plugin-alignment'), src(5, 9))
     expect(b!.rows.map(r => [r[0]!.text, r[1]!.text, r[2]!.text, r[3]!.text])).toEqual([
       ['11-station', '2', '3', 'ask-said 2, tab 1'],
       ['10-cockpit', '1', '2', 'big 1, own-card 1'],
     ])
-    expect(b!.rows[0]![0]!.href).toBe('#brief?b=sdk-alignment&line=11-station')
+    expect(b!.rows[0]![0]!.href).toBe('#brief?b=plugin-alignment&line=11-station')
     expect(b!.card!.main.value).toBe('5')
     expect(b!.card!.say).toMatch(/3 blocks miss part of the widget standard · 4 fewer than the window before/)
     expect(b!.card!.state).toBe('watch')
   })
 
   it('cut to a line, lists that line\'s blocks and the clauses each misses', () => {
-    const [b] = buildBlocks(parseBriefHash('#brief?b=sdk-alignment&line=11-station'), src(5))
+    const [b] = buildBlocks(parseBriefHash('#brief?b=plugin-alignment&line=11-station'), src(5))
     expect(b!.rows.map(r => r[3]!.text)).toEqual(['ask-said, tab', 'ask-said'])
     expect(b!.card!.main.value).toBe('3')
   })
 
   it('says not measured when the scan has sent nothing, never 0', () => {
-    const [b] = buildBlocks(parseBriefHash('#brief?b=sdk-alignment'), src(null))
+    const [b] = buildBlocks(parseBriefHash('#brief?b=plugin-alignment'), src(null))
     expect(b!.card!.state).toBe('unmeasured')
     expect(b!.card!.say).toMatch(/no record in the window/)
   })

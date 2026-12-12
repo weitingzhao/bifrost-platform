@@ -1,5 +1,5 @@
 /*
- * The SDK's orders (#brief?b=sdk-orders; line sdk-widget-shell): what the SDK found off the standard goes to the line
+ * The SDK's orders (#brief?b=plugin-orders; line sdk-widget-shell): what the SDK found off the standard goes to the line
  * that keeps the block, and this says to whom, since when, where it stands and what that line's blocks still miss
  * (sdk-widget-shell/I40: read the page, order, check by the next scan, order again). Asked 「派给谁了，改了没有」.
  *
@@ -20,15 +20,15 @@ import { blockSource } from './blockSource'
 import { missOf } from './alignmentBlocks'
 import { type HandedTask, type TaskList, tasksOf } from './handedOut'
 
-export const SDK_ORDERS_BLOCKS = defineBlocks('sdk-orders')
+export const SDK_ORDERS_BLOCKS = defineBlocks('plugin-orders')
 export type SdkOrdersId = (typeof SDK_ORDERS_BLOCKS)[number]
 
 /** The seat whose orders these are: the one the registry says keeps this block. */
-const SELF = UI_BLOCKS.find(b => b.id === 'sdk-orders')
+const SELF = UI_BLOCKS.find(b => b.id === 'plugin-orders')
 const SEAT = SELF?.line ?? ''
 
 export const SDK_ORDERS_SOURCE = blockSource<TaskList>({
-  name: 'sdk-orders', label: 'orders', engine: { group: 'agents', name: 'tasks', params: { for: `roster:${SEAT}`, state: 'all' } },
+  name: 'plugin-orders', label: 'orders', engine: { group: 'agents', name: 'tasks', params: { for: `roster:${SEAT}`, state: 'all' } },
   parse: tasksOf, page: { staleTime: 60_000, retry: false },
 })
 export const SDK_ORDER_SEATS = blockSource<SeatEntry[]>({
@@ -36,13 +36,13 @@ export const SDK_ORDER_SEATS = blockSource<SeatEntry[]>({
   parse: seatsOf, page: { staleTime: 300_000, retry: false },
 })
 
-const HREF = '#brief?b=sdk-orders'
+const HREF = '#brief?b=plugin-orders'
 const bare = (t: string) => t.replace(/^thread:/, '')
 
 export type Order = { line: string; what: string; state: 'past due' | 'to check' | 'with the line' | 'not read yet'; at: number; due: number | null; delivered: number | null; id: string }
 const RANK: Record<Order['state'], number> = { 'past due': 0, 'to check': 1, 'not read yet': 2, 'with the line': 3 }
 
-/** The open orders, the past due first, then the ones handed back for the SDK to check; oldest first within. */
+/** The open orders, the past due first, then the ones handed back for the plugin to check; oldest first within. */
 export function ordersOf(list: TaskList, seats: readonly SeatEntry[]): { open: Order[]; accepted: number } {
   const seatOf = seatByThread(seats)
   const me = bare(list.for)
@@ -85,11 +85,11 @@ const dueCell = (o: Order, now: number): Cell =>
 function table(src: BriefSources, now: number): Block {
   const r = readOf(src)
   const base = {
-    id: 'sdk-orders' as const, title: (SELF?.name ?? 'Orders'), columns: ['Line', 'Order', 'State', 'Sent', 'Due', 'Still missing'],
+    id: 'plugin-orders' as const, title: (SELF?.name ?? 'Orders'), columns: ['Line', 'Order', 'State', 'Sent', 'Due', 'Still missing'],
     cols: [{ width: '14%', wrap: 'normal' as const }, { width: '42%', role: 'text' as const, wrap: 'word' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'normal' as const }, { role: 'text' as const, wrap: 'normal' as const }, undefined],
-    source: `task letters the SDK's seat sent (GET ${addressOfRead(SDK_ORDERS_SOURCE)}), the roster (GET ${addressOfRead(SDK_ORDER_SEATS)}), law_scan_ui_block_standard's places`,
+    source: `task letters the plugin's seat sent (GET ${addressOfRead(SDK_ORDERS_SOURCE)}), the roster (GET ${addressOfRead(SDK_ORDER_SEATS)}), law_scan_ui_block_standard's places`,
     wholeInText: true as const,
-    rules: ['An order is past due when its date has passed and the line has not handed it back; to check when the line has and the SDK has not judged it. Still missing: the line\'s misses of the widget standard by the last daily scan, without questions still guessed.'],
+    rules: ['An order is past due when its date has passed and the line has not handed it back; to check when the line has and the plugin\'s seat has not judged it. Still missing: the line\'s misses of the widget standard by the last daily scan, without questions still guessed.'],
   }
   if (!r.ok) {
     const { text, raw } = plainReason(r.reason)
@@ -105,7 +105,7 @@ function table(src: BriefSources, now: number): Block {
       { text: o.state, ...(o.state === 'past due' ? { tone: 'down' as const } : {}), ...(o.delivered != null ? { sub: `delivered ${ago(o.delivered, now)}` } : {}) },
       { text: ago(o.at, now), title: new Date(o.at).toISOString() },
       dueCell(o, now),
-      miss.by ? { text: String(miss.by.get(o.line) ?? 0), href: `#brief?b=sdk-alignment&line=${encodeURIComponent(o.line)}` } : muted('–', miss.why),
+      miss.by ? { text: String(miss.by.get(o.line) ?? 0), href: `#brief?b=plugin-alignment&line=${encodeURIComponent(o.line)}` } : muted('–', miss.why),
     ]),
     empty: 'no order is open',
     lead: `${open.length} open, ${accepted} accepted in 30 days`,
@@ -116,7 +116,7 @@ function table(src: BriefSources, now: number): Block {
 /** The card: the open orders, and which of them want someone now. */
 function card(src: BriefSources, now: number): CardSummary {
   const r = readOf(src)
-  const base = { id: 'sdk-orders', name: (SELF?.name ?? 'Orders'), scope: 'what the SDK ordered from the lines', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString() }
+  const base = { id: 'plugin-orders', name: (SELF?.name ?? 'Orders'), scope: 'what the plugin ordered from the lines', every: '60 s', href: HREF, source: 'system' as const, size: 's' as const, at: new Date(now).toISOString() }
   if (!r.ok) {
     return { ...base, main: { value: '–', unit: 'open orders' }, say: `${READ_MISS_TEXT[failKind(r.reason)]}: ${plainReason(r.reason).text}`, state: 'unmeasured', exceptions: [], chart: null }
   }
@@ -132,13 +132,13 @@ function card(src: BriefSources, now: number): CardSummary {
     main: { value: String(open.length), unit: `open order${open.length === 1 ? '' : 's'}` },
     counted: { n: accepted + check.length, of: open.length + accepted, called: 'orders delivered in 30 days' },
     gauge: { good: rest, of: open.length, what: 'open orders are with a line and in time', was: null },
-    say: open.length ? `${rest} with the lines, ${check.length} handed back for the SDK to check, ${late.length} past due; ${accepted} accepted in 30 days.` : `No order is open; ${accepted} accepted in 30 days.`,
+    say: open.length ? `${rest} with the lines, ${check.length} handed back for the plugin to check, ${late.length} past due; ${accepted} accepted in 30 days.` : `No order is open; ${accepted} accepted in 30 days.`,
     state: late.length || check.length ? 'watch' : 'clear',
     exceptions,
     chart: open.length ? {
       kind: 'segments', parts: [
         { key: 'idle' as const, label: 'past due', value: late.length, title: `${late.length} past due` },
-        { key: 'waiting' as const, label: 'to check', value: check.length, title: `${check.length} handed back, the SDK has not judged them` },
+        { key: 'waiting' as const, label: 'to check', value: check.length, title: `${check.length} handed back, the plugin's seat has not judged them` },
         { key: 'doing' as const, label: 'with the lines', value: rest, title: `${rest} with the lines` },
       ].filter(p => p.value > 0),
     } : null,

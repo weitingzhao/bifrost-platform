@@ -230,17 +230,17 @@ export const WAYS: Readonly<Record<string, Way>> = {
 
   // ---- the Console's parts ----
   // Every scan that sends how many it looked at, and the map's three on the code.
-  'sdk-conclusion': share([SCANS, CAPS], 'places keep the design', ([s, c]) => {
+  'plugin-conclusion': share([SCANS, CAPS], 'places keep the design', ([s, c]) => {
     const own = s.readings.filter((r: Body) => r.value != null && r.labels?.of)
     if (uniq(own.map((r: Body) => r.labels.rule)).size !== 1) throw new Error('not all by one rule')
     const map = c.standard.filter((x: Body) => ['S10', 'S11', 'S12'].includes(x.id) && x.measured && x.of != null)
     const of = sum(own, (r: Body) => Number(r.labels.of)) + sum(map, (x: Body) => x.of)
     return [of - sum(own, (r: Body) => r.value) - sum(map, (x: Body) => x.value), of]
   }),
-  'sdk-read-times': share([promql('histogram_quantile(0.9, sum by (le, handler, read) (rate(engine_read_seconds_bucket{namespace="bifrost-platform-prod"}[1d])))')], 'reads in time', ([p]) => [count(p.points, (x: Body) => !(Number(x.value) >= 2.5)), p.points.length]),
+  'plugin-read-times': share([promql('histogram_quantile(0.9, sum by (le, handler, read) (rate(engine_read_seconds_bucket{namespace="bifrost-platform-prod"}[1d])))')], 'reads in time', ([p]) => [count(p.points, (x: Body) => !(Number(x.value) >= 2.5)), p.points.length]),
   // Sent to another, handed back or past its date; the rest are with the lines.
-  'sdk-orders': share([tasksOf('sdk-orders'), SEATS], 'orders delivered', ([t, s]) => {
-    const own = s.seats.filter((x: Body) => x.seat === keeper('sdk-orders')).flatMap((x: Body) => [x.thread, ...(x.past_threads ?? [])]), self = uniq([t.for, ...own].map(bare))
+  'plugin-orders': share([tasksOf('plugin-orders'), SEATS], 'orders delivered', ([t, s]) => {
+    const own = s.seats.filter((x: Body) => x.seat === keeper('plugin-orders')).flatMap((x: Body) => [x.thread, ...(x.past_threads ?? [])]), self = uniq([t.for, ...own].map(bare))
     const sent = t.tasks.filter((x: Body) => self.has(bare(x.from)) && !self.has(bare(x.to))), done = count(sent, (x: Body) => ['delivered', 'accepted'].includes(x.state))
     return [done, done + count(sent, (x: Body) => ['queued', 'claimed', 'read'].includes(x.state))]
   }),

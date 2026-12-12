@@ -25,7 +25,7 @@ export const SDK_DAYS_SOURCE = blockSource<Reading[]>({
     if (!parts.length || parts.some(p => !Array.isArray(p?.readings))) throw new Error('each check by day: the answer has no readings')
     return parts.flatMap(p => p.readings!)
   },
-  for: ['sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-blocks', 'sdk-layer-assembly', 'sdk-layer-code', 'sdk-alignment'],
+  for: ['plugin-layer-sources', 'plugin-layer-reads', 'plugin-layer-blocks', 'plugin-layer-assembly', 'plugin-layer-code', 'plugin-alignment'],
   page: { staleTime: 300_000, retry: false },
 })
 

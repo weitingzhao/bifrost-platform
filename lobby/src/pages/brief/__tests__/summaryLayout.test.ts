@@ -6,10 +6,10 @@ import { briefHash, grouped, parseBriefHash } from '../briefSpec'
 // user makes summaries of their own from the registered widgets. A preset's registered list is its default.
 describe('the user\'s own summaries', () => {
   it('opens a preset’s cards class by class, its address unchanged', () => {
-    const sdk = parseBriefHash('#brief?preset=sdk'), drawn = grouped(sdk)
+    const sdk = parseBriefHash('#brief?preset=plugin'), drawn = grouped(sdk)
     expect([drawn.cards, drawn.blocks]).toEqual([sdk.cards, sdk.blocks])
     expect(Object.values(drawn.arrangement?.groups ?? {}).map(g => g.title)).toEqual(['Health', 'Build'])
-    expect(briefHash(drawn)).toBe('#brief?preset=sdk')
+    expect(briefHash(drawn)).toBe('#brief?preset=plugin')
   })
 
   it('reads only well-formed pages from the platform, and names a new summary from its title', () => {
@@ -25,7 +25,7 @@ describe('the user\'s own summaries', () => {
 describe('the short window', () => {
   it('says the window in a few words, the whole sentence on hover', async () => {
     const { windowShort } = await import('../briefText')
-    const spec = parseBriefHash('#brief?preset=sdk')
+    const spec = parseBriefHash('#brief?preset=plugin')
     expect(windowShort(spec, '2026-12-01T06:00:00Z', '2026-12-08T06:00:00Z')).toBe('7d · Dec 1–7 vs before')
     expect(windowShort(spec, '2026-11-28T06:00:00Z', '2026-12-05T06:00:00Z')).toBe('7d · Nov 28 – Dec 4 vs before')
     expect(windowShort(spec)).toBe('7d vs before')

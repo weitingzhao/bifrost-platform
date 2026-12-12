@@ -1,5 +1,5 @@
 /*
- * The slowest reads (BRIEF-SPEC 5j; #brief?b=sdk-read-times): every listed engine read, its time over the last day as
+ * The slowest reads (BRIEF-SPEC 5j; #brief?b=plugin-read-times): every listed engine read, its time over the last day as
  * the engine records it (engine_read_seconds{handler,read}, bifrost-engine metrics.ts), the 90th percentile and the
  * median as Prometheus works them out, and how often it was read. A page waits for nothing but its own cards' reads
  * since 5j; a read slower than SLOW_S still keeps its own card waiting, and this block says which, so the read's owner
@@ -17,7 +17,7 @@ import { blockModule, noReadings } from './blockModule'
 import { blockSource } from './blockSource'
 import type { RunGet } from './briefReadList'
 
-export const READ_TIME_BLOCKS = defineBlocks('sdk-read-times')
+export const READ_TIME_BLOCKS = defineBlocks('plugin-read-times')
 export type ReadTimeId = (typeof READ_TIME_BLOCKS)[number]
 
 /** One engine read over the last day: its group (bus, agents…), its name, p90 and median in seconds, reads a day. */
@@ -64,8 +64,8 @@ export const readTimesRun = async (get: RunGet) => {
   return { p90, p50, calls }
 }
 
-const LINE = UI_BLOCKS.find(b => b.id === 'sdk-read-times')?.line ?? ''
-const HREF = `#brief?b=sdk-read-times${LINE ? `&line=${LINE}` : ''}`
+const LINE = UI_BLOCKS.find(b => b.id === 'plugin-read-times')?.line ?? ''
+const HREF = `#brief?b=plugin-read-times${LINE ? `&line=${LINE}` : ''}`
 const secs = (s: number | null) => (s == null ? '–' : s >= TOP_S ? `≥ ${TOP_S} s` : s >= 1 ? `${s.toFixed(1)} s` : `${Math.round(s * 1000)} ms`)
 const calls = (n: number | null) => (n == null ? '–' : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)))
 /** Slowest first, the busier first among equals. */
@@ -73,7 +73,7 @@ const order = (ts: readonly ReadTime[]) => [...ts].sort((a, b) => (b.p90 ?? -1) 
 
 function build(_id: ReadTimeId, _spec: BriefSpec, src: BriefSources): Block {
   const r = READ_TIMES_SOURCE.of(src)
-  const base = { id: 'sdk-read-times' as const, title: BLOCK_NAME.get('sdk-read-times') ?? 'Slowest reads', columns: ['Read', 'p90', 'Median', 'Reads a day'], source: 'engine_read_seconds on PROD, last day: p90 and median by Prometheus (engine reads infra · telemetry.query)' }
+  const base = { id: 'plugin-read-times' as const, title: BLOCK_NAME.get('plugin-read-times') ?? 'Slowest reads', columns: ['Read', 'p90', 'Median', 'Reads a day'], source: 'engine_read_seconds on PROD, last day: p90 and median by Prometheus (engine reads infra · telemetry.query)' }
   if (!r?.ok) return { ...base, rows: [], empty: `read times not read: ${r?.reason ?? 'not asked'}`, card: cardOf(null, r?.ok === false ? r.reason : 'not asked') }
   const ts = order(r.data)
   const rows: Cell[][] = ts.map(t => [
@@ -87,7 +87,7 @@ function build(_id: ReadTimeId, _spec: BriefSpec, src: BriefSources): Block {
 }
 
 function cardOf(ts: ReadTime[] | null, reason: string | null): CardSummary {
-  const base = { id: 'sdk-read-times', name: BLOCK_NAME.get('sdk-read-times') ?? 'Slowest reads', tab: 'Slow reads', scope: 'PROD engine · last day', at: null, every: '60 s', href: HREF, source: 'system' as const, chart: null,
+  const base = { id: 'plugin-read-times', name: BLOCK_NAME.get('plugin-read-times') ?? 'Slowest reads', tab: 'Slow reads', scope: 'PROD engine · last day', at: null, every: '60 s', href: HREF, source: 'system' as const, chart: null,
     // Half a row, by the widget count (the SDK page's Standard group), measured or not.
     family: 'L' as const }
   // None recorded is no number, and not all of them in time.

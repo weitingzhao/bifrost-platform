@@ -1,4 +1,5 @@
-import { type Data, HOST, type Host, type Plug, type Widget, start } from 'bifrost-sdk/agents'
+import { type CodeLeft, type Data, HOST, type Host, type Plug, type Widget, start } from 'bifrost-sdk/agents'
+import PROPOSAL from './categories.json'
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
 import { BRIEF_KEYS, LOBBY_KEYS, isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
@@ -88,6 +89,14 @@ function opens(hash: string, q: URLSearchParams): string | null | undefined {
 const MAP_KEEPER = '0-2-catalog'
 /** What the platform's MCP calls the three changes. */
 export const CHANGE_CALLS = { try: 'try_widget_change', make: 'make_widget_change', undo: 'undo_widget_change' } as const
+/** Where Bifrost still needs code of its own to plug in, each a list (forms-acceptance 11): read when Plug in is drawn. */
+const codeLeft = (): CodeLeft[] => [
+  { kind: 'goals', name: 'Goals', why: "none in code: a domain's goal is put in by the Goal form and kept", items: HOST_OF.domains.filter(d => d.goal).map(d => ({ id: d.id, name: d.name })) },
+  { kind: 'drawn', name: 'Drawn widgets', why: 'each draws its own picture from a module of its own, not from a form', items: WIDGET_BLOCKS.filter(b => MODULES.has(b.id)).map(b => ({ id: b.id, name: b.name ?? b.id, at: `#brief?w=${b.id}` })) },
+  { kind: 'goes bad', name: 'Can go bad', why: "none in code: whether each widget can go bad is the hourly check's, kept with its report", items: [] },
+  { kind: 'domains', name: "A source's domain", why: 'what each thing the platform gives is of, written in categories.json until the map says it', items: Object.entries((PROPOSAL as { things: Record<string, string> }).things).map(([id, of]) => ({ id, name: `${id}: ${of.replace('|', ', ')}` })) },
+]
+
 export const HOST_OF: Host = {
   // The system a source says it is plugged into, when it is this one (sdk-audit m_01M9KRBP5S).
   root: '#brief', id: 'bifrost.lobby', systemId: 'bifrost', name: 'Bifrost', zone: 'America/Chicago',
@@ -105,6 +114,7 @@ export const HOST_OF: Host = {
   // Its domains are the map's, kept by the catalog line; the Domain form takes none here (sdk-audit 12-11, 2).
   domainsFrom: { name: 'map', by: MAP_KEEPER, at: `#brief?${pageOf(DOMAIN_BY_ID.get(domainOfSeat(MAP_KEEPER) ?? '')?.preset) ?? ''}` },
   // Whether each widget can go bad is the hourly check's, kept with its report (check/goesBad.ts): nothing of it is in code.
+  codeLeft,
   opens, aside: { build: buildAside, history: historyAside },
 }
 start(HOST_OF)

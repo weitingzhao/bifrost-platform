@@ -5,17 +5,17 @@ import { PROPOSAL_FORMAT, proposalOf } from '../summaryProposal'
 // nothing until the user keeps it. Same body as mcp/platform summaryProposal.ts writes.
 const body = (over: Record<string, unknown> = {}) => JSON.stringify({
   format: PROPOSAL_FORMAT, page: 'health-sdk', theme: 'the gap to the design', why: 'gaps first',
-  blocks: ['sdk-conclusion', 'group-1', 'not-a-widget'],
-  groups: { 'group-1': { title: 'Is every layer wired', size: 'XL', blocks: ['sdk-layer-sources', 'sdk-layer-reads'] }, 'group-2': { size: 'XL', blocks: ['gone'] } },
-  reasons: { 'sdk-conclusion': 'the one line' }, ...over,
+  blocks: ['plugin-conclusion', 'group-1', 'not-a-widget'],
+  groups: { 'group-1': { title: 'Is every layer wired', size: 'XL', blocks: ['plugin-layer-sources', 'plugin-layer-reads'] }, 'group-2': { size: 'XL', blocks: ['gone'] } },
+  reasons: { 'plugin-conclusion': 'the one line' }, ...over,
 })
 
 describe('summary proposal', () => {
   it('reads the page it is for, leaving out and naming what this Console does not draw', () => {
     const p = proposalOf(body(), 'health-sdk')
-    expect('def' in p && p.def).toEqual({ blocks: ['sdk-conclusion', 'group-1'], groups: { 'group-1': { title: 'Is every layer wired', size: 'XL', blocks: ['sdk-layer-sources', 'sdk-layer-reads'] } } })
+    expect('def' in p && p.def).toEqual({ blocks: ['plugin-conclusion', 'group-1'], groups: { 'group-1': { title: 'Is every layer wired', size: 'XL', blocks: ['plugin-layer-sources', 'plugin-layer-reads'] } } })
     expect('def' in p && [...p.dropped].sort()).toEqual(['gone', 'not-a-widget'])
-    expect('def' in p && p.reasons).toEqual({ 'sdk-conclusion': 'the one line' })
+    expect('def' in p && p.reasons).toEqual({ 'plugin-conclusion': 'the one line' })
   })
 
   it('says why it is not drawn: another summary, another body, nothing drawable', () => {

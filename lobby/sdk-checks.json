@@ -4,11 +4,11 @@
   "counts_from": "2026-12-09",
   "counts_from_why": "The first day every check counted as it does now: before it, several probes counted places that were no gap, so an earlier day is another count, not a worse one.",
   "layers": [
-    { "id": "sources", "block": "sdk-layer-sources", "name": "Sources", "asks": "Is what happens in the system seen?", "has": "event types" },
-    { "id": "reads", "block": "sdk-layer-reads", "name": "Reads", "asks": "Is what the platform opens read by a block?", "has": "GET routes, reading names" },
-    { "id": "blocks", "block": "sdk-layer-blocks", "name": "Blocks", "asks": "Do the widgets keep the rules, and does a summary show each?", "has": "registered blocks" },
-    { "id": "assembly", "block": "sdk-layer-assembly", "name": "Assembly", "asks": "Can a person or an agent reach each block and read?", "has": "summaries, MCP tools, skills" },
-    { "id": "code", "block": "sdk-layer-code", "name": "Code", "asks": "Is each thing written once, and worked out behind the API?", "has": "Console and Go files, the domains of the map", "no_use": "code is what the other layers are made of; use is asked of them" }
+    { "id": "sources", "block": "plugin-layer-sources", "name": "Sources", "asks": "Is what happens in the system seen?", "has": "event types" },
+    { "id": "reads", "block": "plugin-layer-reads", "name": "Reads", "asks": "Is what the platform opens read by a block?", "has": "GET routes, reading names" },
+    { "id": "blocks", "block": "plugin-layer-blocks", "name": "Blocks", "asks": "Do the widgets keep the rules, and does a summary show each?", "has": "registered blocks" },
+    { "id": "assembly", "block": "plugin-layer-assembly", "name": "Assembly", "asks": "Can a person or an agent reach each block and read?", "has": "summaries, MCP tools, skills" },
+    { "id": "code", "block": "plugin-layer-code", "name": "Code", "asks": "Is each thing written once, and worked out behind the API?", "has": "Console and Go files, the domains of the map", "no_use": "code is what the other layers are made of; use is asked of them" }
   ],
   "uses": [
     { "layer": "sources", "id": "events", "short": "events", "what": "event types", "used": "happened on PROD", "idle": "did not happen", "reading": "bus_events", "label": "type", "href": "#brief?b=bus-traffic",

@@ -407,7 +407,7 @@ export function briefReadList(spec: BriefSpec, plan: BriefPlan): AnyBriefRead[] 
       key: 'approvalReadings', on: plan.approvals, label: 'approval readings', engine: { group: 'agents', name: 'approval-readings', params: {} },
       parse: approvalReadingsOf, page: { key: ['readings', 'approvals'], staleTime: 60_000, retry: false },
     }),
-    // The places behind the standard's alignment (sdk-alignment): one scan's, over the last day (a stock: its newest
+    // The places behind the standard's alignment (plugin-alignment): one scan's, over the last day (a stock: its newest
     // record).
     entry<'alignmentPlaces'>({
       key: 'alignmentPlaces', on: plan.alignment, label: 'alignment places', engine: scanPlacesRead(ALIGNMENT_READING, 1),

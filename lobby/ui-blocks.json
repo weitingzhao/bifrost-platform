@@ -330,8 +330,8 @@
         "line-alive",
         "line-capabilities",
         "widget-inventory",
-        "sdk-read-times",
-        "sdk-alignment",
+        "plugin-read-times",
+        "plugin-alignment",
         "brief-use",
         "station-conclusion",
         "station-desk",
@@ -378,14 +378,14 @@
         "foundation-conclusion",
         "foundation-walls",
         "approvals-readings",
-        "sdk-conclusion",
-        "sdk-layer-sources",
-        "sdk-layer-reads",
-        "sdk-layer-blocks",
-        "sdk-layer-assembly",
-        "sdk-layer-code",
-        "sdk-rules",
-        "sdk-orders",
+        "plugin-conclusion",
+        "plugin-layer-sources",
+        "plugin-layer-reads",
+        "plugin-layer-blocks",
+        "plugin-layer-assembly",
+        "plugin-layer-code",
+        "plugin-rules",
+        "plugin-orders",
         "brief-answers",
         "ui-stable",
         "agent-runners",
@@ -3192,7 +3192,7 @@
       }
     },
     {
-      "id": "sdk-conclusion",
+      "id": "plugin-conclusion",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -3200,16 +3200,16 @@
         "S",
         "XL"
       ],
-      "name": "SDK",
+      "name": "Plugin", "was": ["sdk-conclusion"],
       "tab": "Five layers",
       "own_card": true,
-      "answers": "How whole the SDK is: five layers (sources, reads, blocks, assembly, code), each asked the same three questions: Connected (is what the layer has used by the layer above), Standard (does it follow the SDK's rules), Used (did anyone use it in the window)",
+      "answers": "How whole the plugin is: five layers (sources, reads, blocks, assembly, code), each asked the same three questions: Connected (is what the layer has used by the layer above), Standard (does it follow the plugin's rules), Used (did anyone use it in the window)",
       "ask": [
-        "SDK 覆盖全了吗",
+        "插件覆盖全了吗",
         "整个系统都看得到吗"
       ],
       "ask_source": "guessed",
-      "url": "#brief?b=sdk-conclusion",
+      "url": "#brief?b=plugin-conclusion",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
@@ -3245,7 +3245,7 @@
       ],
       "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
       "summary": {
-        "goal": "Every place in the SDK's five layers keeps the design",
+        "goal": "Every place in the plugin's five layers keeps the design",
         "main": "layers connected of four: a layer is connected when every check of it reads 0 gaps (law_scan_ui_* readings)",
         "say": "where the gaps are, or that every layer is connected; before the first daily scan, that Connected is not measured yet",
         "state": "watch while any layer has gaps or a business domain has no summary; clear when all four are connected and every domain has one",
@@ -3287,7 +3287,7 @@
       ],
       "summary": {
         "goal": "Every widget is registered with every part",
-        "counted_in": "sdk-layer-blocks",
+        "counted_in": "plugin-layer-blocks",
         "main": "widgets with every part, of all of them",
         "say": "how many of them have every part, and the line that lacks the most",
         "state": "watch while any lacks a part",
@@ -3298,17 +3298,17 @@
       }
     },
     {
-      "id": "sdk-read-times",
+      "id": "plugin-read-times",
       "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
-      "name": "Slowest reads",
+      "name": "Slowest reads", "was": ["sdk-read-times"],
       "own_card": true,
       "answers": "Which engine reads take longest over the last day on PROD (p90 and median, as the engine records them), how often each is read, and how many are slow enough to keep their card waiting",
       "ask": ["哪个读数最慢", "页面为什么慢", "哪个 widget 加载慢"],
       "ask_source": "guessed",
-      "url": "#brief?b=sdk-read-times",
+      "url": "#brief?b=plugin-read-times",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "within": null,
@@ -3327,19 +3327,19 @@
       }
     },
     {
-      "id": "sdk-alignment",
+      "id": "plugin-alignment",
       "no_widget": "Widgets (widget-inventory) counts the same blocks",
       "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "M", "L"],
-      "name": "Standard alignment",
+      "name": "Standard alignment", "was": ["sdk-alignment"],
       "tab": "Alignment",
       "own_card": true,
       "answers": "How far every line's blocks keep the widget standard: the checks missed, by line and by clause (S, card, line, ask, tab, own card, a big size, shown by a summary, asks in someone's own words), and how that moved since the window before; with line=, one line's own blocks",
       "ask": ["各线的 widget 守没守标准", "我的 widget 还缺什么", "标准对齐到哪了"],
       "ask_source": "said",
-      "url": "#brief?b=sdk-alignment",
+      "url": "#brief?b=plugin-alignment",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "within": null,
@@ -3366,7 +3366,7 @@
       ],
       "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_block_standard",
       "summary": {
-        "counted_in": "sdk-layer-blocks",
+        "counted_in": "plugin-layer-blocks",
         "main": "misses: checks of the widget standard the blocks miss, of blocks x clauses",
         "say": "how many blocks miss part of the standard, and the change since the window before",
         "state": "watch while any block misses a clause",
@@ -5387,8 +5387,8 @@
       }
     },
     {
-      "id": "sdk-layer-sources",
-      "no_widget": "a row of Five layers (sdk-conclusion)",
+      "id": "plugin-layer-sources",
+      "no_widget": "a row of Five layers (plugin-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5396,7 +5396,7 @@
         "S",
         "XL"
       ],
-      "name": "Sources",
+      "name": "Sources", "was": ["sdk-layer-sources"],
       "own_card": true,
       "answers": "Whether what happens in the system is seen: event types a block sees; Standard and Used for the layer (Brief spec 5b)",
       "ask": [
@@ -5404,7 +5404,7 @@
         "哪些事件没人看"
       ],
       "ask_source": "guessed",
-      "url": "#brief?b=sdk-layer-sources",
+      "url": "#brief?b=plugin-layer-sources",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
@@ -5445,8 +5445,8 @@
       }
     },
     {
-      "id": "sdk-layer-reads",
-      "no_widget": "a row of Five layers (sdk-conclusion)",
+      "id": "plugin-layer-reads",
+      "no_widget": "a row of Five layers (plugin-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5454,7 +5454,7 @@
         "S",
         "XL"
       ],
-      "name": "Reads",
+      "name": "Reads", "was": ["sdk-layer-reads"],
       "own_card": true,
       "answers": "Whether what the platform opens is read by a block: GET routes and reading names; the rules on how views read (Brief spec 5b)",
       "ask": [
@@ -5462,7 +5462,7 @@
         "哪些读数没有块点名"
       ],
       "ask_source": "guessed",
-      "url": "#brief?b=sdk-layer-reads",
+      "url": "#brief?b=plugin-layer-reads",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
@@ -5504,8 +5504,8 @@
       }
     },
     {
-      "id": "sdk-layer-blocks",
-      "no_widget": "a row of Five layers (sdk-conclusion)",
+      "id": "plugin-layer-blocks",
+      "no_widget": "a row of Five layers (plugin-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5513,7 +5513,7 @@
         "S",
         "XL"
       ],
-      "name": "Blocks",
+      "name": "Blocks", "was": ["sdk-layer-blocks"],
       "own_card": true,
       "answers": "How far blocks drift from the rules, and which blocks an agent read (Brief spec 5b)",
       "ask": [
@@ -5521,7 +5521,7 @@
         "积木守规范了吗"
       ],
       "ask_source": "guessed",
-      "url": "#brief?b=sdk-layer-blocks",
+      "url": "#brief?b=plugin-layer-blocks",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
@@ -5564,8 +5564,8 @@
       }
     },
     {
-      "id": "sdk-layer-assembly",
-      "no_widget": "a row of Five layers (sdk-conclusion)",
+      "id": "plugin-layer-assembly",
+      "no_widget": "a row of Five layers (plugin-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5573,7 +5573,7 @@
         "S",
         "XL"
       ],
-      "name": "Assembly",
+      "name": "Assembly", "was": ["sdk-layer-assembly"],
       "own_card": true,
       "answers": "Whether a person or an agent can reach each block and read: blocks in a summary, GET routes an MCP tool calls, skill addresses that name a block; tools called and skills run (Brief spec 5b)",
       "ask": [
@@ -5582,7 +5582,7 @@
         "skill 里的块地址都对吗"
       ],
       "ask_source": "guessed",
-      "url": "#brief?b=sdk-layer-assembly",
+      "url": "#brief?b=plugin-layer-assembly",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
@@ -5626,8 +5626,8 @@
       }
     },
     {
-      "id": "sdk-layer-code",
-      "no_widget": "a row of Five layers (sdk-conclusion)",
+      "id": "plugin-layer-code",
+      "no_widget": "a row of Five layers (plugin-conclusion)",
       "class": "health",
       "product": "brief",
       "kind": "block",
@@ -5635,7 +5635,7 @@
         "S",
         "XL"
       ],
-      "name": "Code",
+      "name": "Code", "was": ["sdk-layer-code"],
       "own_card": true,
       "answers": "Whether the code is written once (Console, Go), what the page works out is behind the API, and each domain keeps to itself (cohesion, contracts, tables), each with its share and where it is off",
       "ask": [
@@ -5644,7 +5644,7 @@
         "后端聚不聚合"
       ],
       "ask_source": "guessed",
-      "url": "#brief?b=sdk-layer-code",
+      "url": "#brief?b=plugin-layer-code",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
@@ -5686,23 +5686,23 @@
       }
     },
     {
-      "id": "sdk-rules",
-      "no_widget": "Five layers (sdk-conclusion) counts the same drift",
+      "id": "plugin-rules",
+      "no_widget": "Five layers (plugin-conclusion) counts the same drift",
       "class": "health",
       "product": "brief",
       "kind": "block",
       "families": ["S", "L", "XL"],
-      "name": "Rules and guards",
+      "name": "Rules and guards", "was": ["sdk-rules"],
       "tab": "Rules",
       "own_card": true,
-      "answers": "The Standard question of the SDK: which rules the frame holds, which a daily scan measures and how far they drift, and which nothing checks yet, each rule under its layer",
+      "answers": "The Standard question of the plugin: which rules the frame holds, which a daily scan measures and how far they drift, and which nothing checks yet, each rule under its layer",
       "ask": [
         "规范谁在守",
         "有多少漂移",
         "哪些规则没人查"
       ],
       "ask_source": "guessed",
-      "url": "#brief?b=sdk-rules",
+      "url": "#brief?b=plugin-rules",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
@@ -5723,7 +5723,7 @@
       ],
       "number_read": "/api/v1/readings/evaluation?name=law_scan_ui_api_direct",
       "summary": {
-        "counted_in": "sdk-conclusion",
+        "counted_in": "plugin-conclusion",
         "main": "measured rules that drift, of the rules a daily scan measures (law_scan_ui_* readings)",
         "say": "how many rules the frame holds, the scan measures and nothing checks",
         "state": "watch while a measured rule drifts or a rule has no check; clear when every measured rule reads 0; unmeasured before the first record",
@@ -5744,7 +5744,7 @@
       }
     },
     {
-      "id": "sdk-orders",
+      "id": "plugin-orders",
       "class": "build",
       "product": "brief",
       "kind": "block",
@@ -5752,15 +5752,15 @@
         "S",
         "XL"
       ],
-      "name": "Orders",
-      "answers": "Which work the SDK ordered from each line, where each order stands, and what that line's blocks still miss",
+      "name": "Orders", "was": ["sdk-orders"],
+      "answers": "Which work the plugin ordered from each line, where each order stands, and what that line's blocks still miss",
       "ask": [
         "派给谁了，改了没有",
         "哪条线还没对齐",
         "他们有没有对齐"
       ],
       "ask_source": "said",
-      "url": "#brief?b=sdk-orders",
+      "url": "#brief?b=plugin-orders",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "reads": [
@@ -5771,8 +5771,8 @@
       "own_card": true,
       "summary": {
         "goal": "No order is past due or waiting to be checked",
-        "main": "orders of the last 30 days delivered (accepted, or handed back to be checked), of those and the ones still open (the task letters the SDK's seat sent another line)",
-        "say": "how many are with the lines, handed back for the SDK to check, past due, and how many were accepted in 30 days",
+        "main": "orders of the last 30 days delivered (accepted, or handed back to be checked), of those and the ones still open (the task letters the plugin's seat sent another line)",
+        "say": "how many are with the lines, handed back for the plugin to check, past due, and how many were accepted in 30 days",
         "state": "watch when one is past due or handed back and not judged, clear otherwise; unmeasured when the letters or the roster are not read",
         "exceptions": "the past due, then the handed back, at most 3",
         "reads": [
@@ -6403,32 +6403,32 @@
   ],
   "presets": [
     {
-      "id": "sdk",
-      "name": "SDK",
+      "id": "plugin", "was": ["sdk"],
+      "name": "Plugin",
       "goal": "People can see everything in the system and agents can use it, all built to one standard",
-      "answers": "Whether the SDK's five layers (sources, reads, blocks, assembly, code) cover the whole system, and what the SDK gives every line (widgets, skills, hooks, MCP tools): how many of each, how much each is used, and which keep the standard, one card per block",
+      "answers": "Whether the plugin's five layers (sources, reads, blocks, assembly, code) cover the whole system, and what the plugin gives every line (widgets, skills, hooks, MCP tools): how many of each, how much each is used, and which keep the standard, one card per block",
       "ask": [
-        "SDK 怎么样",
+        "插件怎么样",
         "系统里有多少个 widget",
         "skill 和钩子用得怎么样",
         "MCP 工具有多少"
       ],
-      "url": "#brief?preset=sdk&line=sdk-widget-shell",
+      "url": "#brief?preset=plugin&line=sdk-widget-shell",
       "owner": "ui",
       "line": "sdk-widget-shell",
       "group": "cross",
       "blocks": [
-        "sdk-conclusion",
-        "sdk-layer-sources",
-        "sdk-layer-reads",
-        "sdk-layer-blocks",
-        "sdk-layer-assembly",
-        "sdk-layer-code",
-        "sdk-alignment",
-        "sdk-orders",
-        "sdk-rules",
+        "plugin-conclusion",
+        "plugin-layer-sources",
+        "plugin-layer-reads",
+        "plugin-layer-blocks",
+        "plugin-layer-assembly",
+        "plugin-layer-code",
+        "plugin-alignment",
+        "plugin-orders",
+        "plugin-rules",
         "widget-inventory",
-        "sdk-read-times",
+        "plugin-read-times",
         "services-skills",
         "services-hooks",
         "services-tools",
@@ -6630,7 +6630,7 @@
         "law-conclusion",
         "bus-conclusion",
         "foundation-conclusion",
-        "sdk-conclusion"
+        "plugin-conclusion"
       ],
       "plain": "S"
     },

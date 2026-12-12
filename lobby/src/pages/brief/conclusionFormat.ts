@@ -18,7 +18,7 @@ export const CONCLUSION_FORMAT: readonly string[] = [
   'map-conclusion',
   'foundation-conclusion',
   'plan-conclusion',
-  'sdk-conclusion',
+  'plugin-conclusion',
 ]
 
 /** The seats whose newest brief note the page reads for the conclusions it shows (each conclusion's registered line):

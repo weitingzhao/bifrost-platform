@@ -15,7 +15,7 @@ import scan  # noqa: E402
 
 PLATFORM = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ARGS = ['--id', 'try-queue', '--line', 'seat-a', '--owner', 'ui', '--name', 'Queue', '--answers', 'How long work waits',
-        '--ask', '排队怎么样', '--readings', 'brief_block_reads,law_scan_ui_block_lacks', '--preset', 'sdk', '--goal', 'Nothing waits over an hour', '--made', '2026-12-08']
+        '--ask', '排队怎么样', '--readings', 'brief_block_reads,law_scan_ui_block_lacks', '--preset', 'plugin', '--goal', 'Nothing waits over an hour', '--made', '2026-12-08']
 
 
 class NewBlock(unittest.TestCase):
@@ -50,7 +50,7 @@ class NewBlock(unittest.TestCase):
         self.assertEqual((b['id'], b['line'], b['families'], b['url']), ('try-queue', 'seat-a', ['S', 'XL'], '#brief?b=try-queue'))
         self.assertEqual(b['reads'], ['/api/v1/readings/evaluation?name=brief_block_reads', '/api/v1/readings/evaluation?name=law_scan_ui_block_lacks'])
         self.assertEqual(set(b['summary']), {'main', 'say', 'state', 'exceptions', 'reads', 'chart', 'size', 'goal'})
-        self.assertIn('try-queue', next(p for p in reg['presets'] if p['id'] == 'sdk')['blocks'])
+        self.assertIn('try-queue', next(p for p in reg['presets'] if p['id'] == 'plugin')['blocks'])
         self.assertIn('try-queue', next(p for p in reg['products'] if p['id'] == 'brief')['blocks'])  # 12-08: the scaffold left it out
         self.assertTrue(b['own_card'])  # 12-09: left out, registryOwnCard.test failed on every made block
         mod = self.read('lobby/src/pages/brief/blockModules.ts')
@@ -85,13 +85,13 @@ class NewBlock(unittest.TestCase):
             self.assertEqual(self.read(rel), text)
         self.assertFalse(os.path.exists(os.path.join(self.root, 'lobby/src/pages/brief/widgetInventoryBlock.ts')))
         # Positive control: the same arguments with a free id, a known domain and a served reading are written.
-        good = ['--id', 'try-other', '--line', 'x', '--owner', 'ui', '--name', 'n', '--answers', 'a', '--ask', 'q', '--readings', 'brief_block_reads', '--preset', 'sdk', '--goal', 'All of it']
+        good = ['--id', 'try-other', '--line', 'x', '--owner', 'ui', '--name', 'n', '--answers', 'a', '--ask', 'q', '--readings', 'brief_block_reads', '--preset', 'plugin', '--goal', 'All of it']
         self.assertEqual(new_block.main([*good, '--root', self.root]), 0)
 
     def test_a_source_block_declares_its_own_source(self):
         # sdk-widget-shell/I36: a block reading its line's own route touches no framework file either.
         src = ['--id', 'try-desk', '--line', 'seat-a', '--owner', 'ui', '--name', 'Desk', '--answers', 'What waits',
-               '--ask', '桌上有什么', '--source', '/api/v1/approvals/readings', '--engine', 'agents.approval-readings', '--preset', 'sdk', '--goal', 'All of it', '--made', '2026-12-09']
+               '--ask', '桌上有什么', '--source', '/api/v1/approvals/readings', '--engine', 'agents.approval-readings', '--preset', 'plugin', '--goal', 'All of it', '--made', '2026-12-09']
         self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
         b = json.loads(self.read('lobby/ui-blocks.json'))['blocks'][-1]
         self.assertEqual((b['reads'], b['own_card']), (['/api/v1/approvals/readings'], True))
@@ -103,7 +103,7 @@ class NewBlock(unittest.TestCase):
     def test_a_source_without_an_engine_read_is_refused(self):
         # ZONE-2: a view reads only through the engine, so a source names the engine read or nothing is written.
         before = self.read('lobby/ui-blocks.json')
-        base = ['--id', 'try-desk', '--line', 'x', '--owner', 'ui', '--name', 'n', '--answers', 'a', '--ask', 'q', '--preset', 'sdk', '--goal', 'All of it', '--root', self.root]
+        base = ['--id', 'try-desk', '--line', 'x', '--owner', 'ui', '--name', 'n', '--answers', 'a', '--ask', 'q', '--preset', 'plugin', '--goal', 'All of it', '--root', self.root]
         self.assertEqual(new_block.main([*base, '--source', '/api/v1/x']), 2)
         self.assertEqual(new_block.main([*base, '--source', 'http://elsewhere/x', '--engine', 'agents.x']), 2)
         self.assertEqual(new_block.main([*base, '--source', '/api/v1/x', '--engine', 'not a read']), 2)
@@ -115,7 +115,7 @@ class NewBlock(unittest.TestCase):
         # sdk-widget-shell/I17 pilot (pg-backups): the list skeleton read a status object as 0 rows, all clear.
         src = ['--id', 'try-status', '--line', 'seat-a', '--owner', 'ui', '--name', 'Status', '--answers', 'Is it fine',
                '--ask', '好不好', '--source', '/api/v1/cluster/postgres/backup-status', '--engine', 'infra.cluster.postgres-backup',
-               '--shape', 'object', '--preset', 'sdk', '--goal', 'All of it', '--made', '2026-12-09']
+               '--shape', 'object', '--preset', 'plugin', '--goal', 'All of it', '--made', '2026-12-09']
         self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
         block = self.read('lobby/src/pages/brief/tryStatusBlock.ts')
         self.assertIn("engine: { group: 'infra', name: 'cluster.postgres-backup', params: {} }", block)
@@ -125,7 +125,7 @@ class NewBlock(unittest.TestCase):
 
     def test_a_list_skeleton_refuses_what_it_does_not_know(self):
         src = ['--id', 'try-desk', '--line', 'seat-a', '--owner', 'ui', '--name', 'Desk', '--answers', 'What waits',
-               '--ask', '桌上有什么', '--source', '/api/v1/x', '--engine', 'agents.x', '--preset', 'sdk', '--goal', 'All of it', '--made', '2026-12-09']
+               '--ask', '桌上有什么', '--source', '/api/v1/x', '--engine', 'agents.x', '--preset', 'plugin', '--goal', 'All of it', '--made', '2026-12-09']
         self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
         block = self.read('lobby/src/pages/brief/tryDeskBlock.ts')
         # The refusals themselves are sourceBlock.ts's answerRows (sourceBlock.test.ts).
@@ -137,7 +137,7 @@ class NewBlock(unittest.TestCase):
     def test_a_made_source_block_copies_nothing_the_framework_has(self):
         for id_, shape in (('try-list', 'list'), ('try-object', 'object')):
             src = ['--id', id_, '--line', 'seat-a', '--owner', 'ui', '--name', 'Desk', '--answers', 'What waits', '--ask', 'q',
-                   '--source', '/api/v1/x', '--engine', 'agents.x', '--shape', shape, '--preset', 'sdk', '--goal', 'All of it']
+                   '--source', '/api/v1/x', '--engine', 'agents.x', '--shape', shape, '--preset', 'plugin', '--goal', 'All of it']
             self.assertEqual(new_block.main([*src, '--root', self.root]), 0)
             block = self.read(f'lobby/src/pages/brief/{new_block.camel(id_)}Block.ts')
             for copied in ('plainReason', 'READ_MISS_TEXT', 'new Map(UI_BLOCKS', 'const isObj', "every: '60 s'", 'blockModule('):
@@ -152,7 +152,7 @@ class NewBlock(unittest.TestCase):
 
     def test_a_long_name_needs_a_tab(self):
         base = ['--id', 'try-long', '--line', 'x', '--owner', 'ui', '--name', 'A name past fourteen', '--answers', 'a',
-                '--ask', 'q', '--readings', 'brief_block_reads', '--preset', 'sdk', '--goal', 'All of it', '--root', self.root]
+                '--ask', 'q', '--readings', 'brief_block_reads', '--preset', 'plugin', '--goal', 'All of it', '--root', self.root]
         self.assertEqual(new_block.main(base), 2)
         self.assertEqual(new_block.main([*base, '--tab', 'far too long a tab']), 2)
         self.assertEqual(new_block.main([*base, '--tab', 'Long']), 0)
@@ -201,17 +201,17 @@ class NewBlock(unittest.TestCase):
         i = ARGS.index('--goal')
         bare = [*ARGS[:i], *ARGS[i + 2:], '--root', self.root]
         before = self.read('lobby/ui-blocks.json')
-        for extra in ([], ['--goal', ' '], ['--counted-in', 'no-such-block'], ['--goal', 'All', '--counted-in', 'sdk-conclusion']):
+        for extra in ([], ['--goal', ' '], ['--counted-in', 'no-such-block'], ['--goal', 'All', '--counted-in', 'plugin-conclusion']):
             self.assertEqual(new_block.main([*bare, *extra]), 2)
         self.assertEqual(self.read('lobby/ui-blocks.json'), before)
         # Positive control: a summary with no goal asks for none, and another cut of a counted block is written so.
         none = next(p['id'] for p in json.loads(before)['presets'] if not p.get('goal'))
         free = [*bare, '--preset', none, '--id', 'try-free']
         self.assertEqual(new_block.main(free), 0)
-        self.assertEqual(new_block.main([*bare, '--counted-in', 'sdk-conclusion']), 0)
+        self.assertEqual(new_block.main([*bare, '--counted-in', 'plugin-conclusion']), 0)
         made = {b['id']: b.get('summary', {}) for b in json.loads(self.read('lobby/ui-blocks.json'))['blocks']}
         self.assertNotIn('goal', made['try-free'])
-        self.assertEqual(made['try-queue']['counted_in'], 'sdk-conclusion')
+        self.assertEqual(made['try-queue']['counted_in'], 'plugin-conclusion')
 
     # Origin: 12-09, foundation and CI: every line added its block at the same end of the registry and the module list,
     # so nearly every landing conflicted, and one line hid three blocks inside another module to stay out of it.

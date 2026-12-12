@@ -1,5 +1,5 @@
 /*
- * Rules and guards (#brief?b=sdk-rules; line sdk-widget-shell): every rule of the SDK standard and what keeps it, so
+ * Rules and guards (#brief?b=plugin-rules; line sdk-widget-shell): every rule of the SDK standard and what keeps it, so
  * drift is found by the system, not by the Owner (Owner 12-08, the SDK page's review: drift found, counted, stopped).
  * These are the Standard question of the SDK's frame (sdkGrid.ts): how a thing is made. Whether it is connected to
  * the layer above (events seen, routes read, widgets registered, blocks in a summary) is the Connected question, read
@@ -21,7 +21,7 @@ import { blockModule } from './blockModule'
 import { type Probe, PROBE_SINCE, probeOf, probeText } from './sdkProbes'
 import { BOOK_CHECKS, type BookLayerId, checkRows, placesHref, readCheck, readoutNames, SCAN_RULE, shareText, totalOf } from './sdkBook'
 
-export const SDK_RULES_BLOCKS = defineBlocks('sdk-rules')
+export const SDK_RULES_BLOCKS = defineBlocks('plugin-rules')
 export type SdkRulesId = (typeof SDK_RULES_BLOCKS)[number]
 
 type Held = 'frame' | 'scan' | 'none'
@@ -45,14 +45,14 @@ export const SDK_RULE_LIST: Rule[] = [
   { id: 'phone', layer: 'blocks', held: 'none', rule: 'A widget reads on a phone: nothing one character a line, nothing cut off', guard: 'nothing checks it yet' },
 ]
 
-export const SDK_RULES_READINGS: Record<SdkRulesId, string[]> = { 'sdk-rules': readoutNames(SDK_RULE_LIST.flatMap(r => (r.reading ? [r.reading] : []))) }
+export const SDK_RULES_READINGS: Record<SdkRulesId, string[]> = { 'plugin-rules': readoutNames(SDK_RULE_LIST.flatMap(r => (r.reading ? [r.reading] : []))) }
 
-const LINE = UI_BLOCKS.find(b => b.id === 'sdk-rules')?.line ?? ''
-const HREF = `#brief?b=sdk-rules${LINE ? `&line=${LINE}` : ''}`
+const LINE = UI_BLOCKS.find(b => b.id === 'plugin-rules')?.line ?? ''
+const HREF = `#brief?b=plugin-rules${LINE ? `&line=${LINE}` : ''}`
 const HELD_WORD: Record<Held, string> = { frame: 'the frame', scan: 'daily scan', none: 'nothing' }
 const heldWord = (r: Rule) => (r.reading?.startsWith('map_') ? 'the map' : HELD_WORD[r.held])
 const COLUMNS = ['Rule', 'Held by', 'Guard', 'Drift now']
-const SOURCE = 'the rules of the SDK standard (sdkRulesBlock.ts) · drift from law_scan_ui_* (GET /api/v1/readings/evaluation; scripts/ui-blocks/scan.py, run by the daily laws-checkup)'
+const SOURCE = 'the rules of the plugin standard (sdkRulesBlock.ts) · drift from law_scan_ui_* (GET /api/v1/readings/evaluation; scripts/ui-blocks/scan.py, run by the daily laws-checkup)'
 const NOTES = [
   'Held by the frame: every block is drawn so, a line cannot drift from it; the guard is the test that fails if the frame breaks it.',
   'Held by the daily scan: the count is what drifts today, read from the scan of main; a rule not measured has no record from the scan yet.',
@@ -116,7 +116,7 @@ function cardTable(ds: Drift[]): CardTable {
 function block(id: SdkRulesId, src: BriefSources, now: number): Block {
   const title = BLOCK_NAME.get(id) ?? id
   const count = (h: Held) => SDK_RULE_LIST.filter(r => r.held === h).length
-  const base = { id, name: title, scope: 'every rule of the SDK standard', every: '60 s', href: HREF, source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString(), chart: null, family: 'L' as const }
+  const base = { id, name: title, scope: 'every rule of the plugin standard', every: '60 s', href: HREF, source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString(), chart: null, family: 'L' as const }
   const read = driftsOf(src, now)
   if (!read.ok) {
     return { id, title, columns: COLUMNS, rows: SDK_RULE_LIST.map(r => [{ text: r.rule }, { text: heldWord(r) }, { text: r.reading ?? r.guard }, muted('–')]), source: SOURCE, notes: NOTES,

@@ -400,7 +400,7 @@ describe('brief text from the platform', () => {
     for (const hash of ['#brief?preset=no-such', '#brief?b=no-such,nor-this']) {
       const paths: string[] = []
       const text = await briefTextFromPlatform(parseBriefHash(hash), p => { paths.push(p); return Promise.reject(new Error('read')) })
-      expect(text, hash).toMatch(/^No summary or block of that name\. Summaries \(preset=\): .*\bsdk\b/)
+      expect(text, hash).toMatch(/^No summary or block of that name\. Summaries \(preset=\): .*\bplugin\b/)
       expect(paths, hash).toEqual([])
     }
     for (const hash of ['#brief?preset=no-such&b=ci-runs', '#brief?b=no-such,ci-runs', '#brief?preset=sdk', '#brief?b=ci-runs@S', '#brief?b=line-plan&line=x', '#brief?days=3']) expect(parseBriefHash(hash).noSuch, hash).toBeUndefined()

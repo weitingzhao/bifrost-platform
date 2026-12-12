@@ -21,7 +21,7 @@ describe('slowest reads', () => {
   })
 
   it('lists the reads slowest first and counts the slow ones on its card', () => {
-    const spec = parseBriefHash('#brief?b=sdk-read-times')
+    const spec = parseBriefHash('#brief?b=plugin-read-times')
     const src = { evaluation: { ok: true, data: { readings: [] } }, 'src:read-times': { ok: true, data: readTimesOf(answer) } } as unknown as BriefSources
     const [b] = buildBlocks(spec, src)
     expect(b!.rows.map(r => r[0]!.text)).toEqual(['telemetry.overview', 'ledger-lines', 'laws', 'seats'])
@@ -34,7 +34,7 @@ describe('slowest reads', () => {
 
   it('says why when the read failed, never 0', () => {
     const src = { evaluation: { ok: true, data: { readings: [] } }, 'src:read-times': { ok: false, reason: 'engine: unknown query engine.reads.slow' } } as unknown as BriefSources
-    const [b] = buildBlocks(parseBriefHash('#brief?b=sdk-read-times'), src)
+    const [b] = buildBlocks(parseBriefHash('#brief?b=plugin-read-times'), src)
     expect(b!.card!.state).toBe('unmeasured')
     expect(b!.empty).toMatch(/unknown query/)
   })

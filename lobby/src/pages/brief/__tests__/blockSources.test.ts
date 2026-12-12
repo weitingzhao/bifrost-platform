@@ -50,7 +50,7 @@ describe('block sources', () => {
   })
 
   it('reach the text face: a failed read is a reason the block can say, never absent', async () => {
-    const { sources } = await readBriefSources(parseBriefHash('#brief?b=sdk-read-times'), () => Promise.reject(new Error('HTTP 503')))
+    const { sources } = await readBriefSources(parseBriefHash('#brief?b=plugin-read-times'), () => Promise.reject(new Error('HTTP 503')))
     const r = READ_TIMES_SOURCE.of(sources)
     expect(r.ok).toBe(false)
     expect(r.ok ? '' : r.reason).toMatch(/read times/)

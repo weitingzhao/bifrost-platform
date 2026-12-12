@@ -130,10 +130,10 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
   return {
     // The CI page's Merge flow reads the landing and deploy readings besides the blocks' own (I39).
     names: [...readingNames(b), ...(isCiPage(spec) ? CI_FLOW_READINGS : [])],
-    tools: needs(b, 'services', 'services-tools') || GRID.some(l => usesTools(l) && needs(b, l.id)) || needs(b, 'sdk-conclusion'),
+    tools: needs(b, 'services', 'services-tools') || GRID.some(l => usesTools(l) && needs(b, l.id)) || needs(b, 'plugin-conclusion'),
     actions: needs(b, 'services', 'services-actions', 'services-can'),
     hooks: needs(b, 'services', 'services-skills', 'services-hooks'),
-    instruments: needs(b, 'services-skills', 'services-tools') || GRID.some(l => usesSkills(l) && needs(b, l.id)) || needs(b, 'sdk-conclusion'),
+    instruments: needs(b, 'services-skills', 'services-tools') || GRID.some(l => usesSkills(l) && needs(b, l.id)) || needs(b, 'plugin-conclusion'),
     overview: needs(b, 'services', 'services-current', 'services-reach'),
     sessions: needs(b, 'services', 'services-current', 'services-reach', 'line-plan'),
     reach: needs(b, 'services-reach', 'line-plan', 'ci-stuck', 'ci-flow'),
@@ -147,7 +147,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     debtAll: owed && spec.line == null,
     scanPlaces: [...new Set([...(needs(b, 'owed-list') && (spec.of == null || spec.of === 'scan') ? OWED_SCANS : []), ...GRID.filter(l => needs(b, l.id)).flatMap(gridPlaces),
       // The SDK card breaks its count down by whose each place is: every scanned rule's places and every check's.
-      ...(needs(b, 'sdk-conclusion') ? [...SDK_RULE_LIST.flatMap(r => (r.held === 'scan' && r.reading ? readoutNames([r.reading]) : [])), ...GRID.flatMap(gridPlaces)] : [])])],
+      ...(needs(b, 'plugin-conclusion') ? [...SDK_RULE_LIST.flatMap(r => (r.held === 'scan' && r.reading ? readoutNames([r.reading]) : [])), ...GRID.flatMap(gridPlaces)] : [])])],
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan', 'ci-needs-owner'),
     busObserve: needs(b, 'bus-conclusion', 'mail-asks', 'bus-traffic'),
     mailboxes: needs(b, 'bus-conclusion', 'mail-backlog'),
@@ -161,7 +161,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     // Every line's conclusion carries the Interface line (interfaceLine), read from the same map answer.
     // A conclusion asked as a card (preset=plan puts plan-conclusion in cards, not blocks) or a full form reads it too.
     // The SDK's route probes are shown right against the map: routes in the code with no contract (sdkProbes.ts).
-    capabilities: needs(b, 'line-capabilities', 'map-whole', 'map-division', 'map-unclaimed', 'map-fixes', 'sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-assembly', 'sdk-layer-code', 'sdk-rules') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
+    capabilities: needs(b, 'line-capabilities', 'map-whole', 'map-division', 'map-unclaimed', 'map-fixes', 'plugin-conclusion', 'plugin-layer-sources', 'plugin-layer-reads', 'plugin-layer-assembly', 'plugin-layer-code', 'plugin-rules') || [...b, ...(spec.cards ?? []), ...(spec.full ?? [])].some(id => CONCLUSION_FORMAT.includes(id)),
     capRefs: needs(b, 'line-capabilities') && (spec.scope ?? spec.line) === 'domains',
     capParts: needs(b, 'map-division'),
     overlap: needs(b, 'map-division'),
@@ -174,7 +174,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     map: needs(b, 'map-conclusion'),
     // The whole reads how much there is of each kind of thing from it.
     mapStatus: needs(b, ...MAP_BLOCKS),
-    alignment: needs(b, 'sdk-alignment', 'sdk-conclusion', 'sdk-orders'),
+    alignment: needs(b, 'plugin-alignment', 'plugin-conclusion', 'plugin-orders'),
     mapOff: needs(b, 'map-off-map') ? offMapRepo(spec) : null,
     auditTasks: needs(b, 'audit-desk'),
     issues: needs(b, 'law-conclusion', 'law-issues'),

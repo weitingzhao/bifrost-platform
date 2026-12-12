@@ -90,7 +90,7 @@ export type BriefSources = {
   /** The sources block files declare for themselves (blockSource.ts), each under src:<name>. */
   [source: `src:${string}`]: Read<unknown> | undefined
   evaluation: Read<Evaluation>
-  /** The places law_scan_ui_block_standard found, each a block and a clause it misses (sdk-alignment, BRIEF-SPEC 5k). */
+  /** The places law_scan_ui_block_standard found, each a block and a clause it misses (plugin-alignment, BRIEF-SPEC 5k). */
   alignmentPlaces?: Read<import('./scanPlaces').ScanPlacesOne>
   mcpTools?: Read<{ tools: McpToolEntry[]; implemented_count: number }>
   actions?: Read<ActionEntry[]>

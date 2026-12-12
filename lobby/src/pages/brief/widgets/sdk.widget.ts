@@ -1,12 +1,12 @@
 import { blockHome } from '../plugged'
 import { type Bar, pct, widget } from './widget'
 
-const LAYERS = ['sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-blocks', 'sdk-layer-assembly', 'sdk-layer-code'] as const
+const LAYERS = ['plugin-layer-sources', 'plugin-layer-reads', 'plugin-layer-blocks', 'plugin-layer-assembly', 'plugin-layer-code'] as const
 
 /** The SDK whole: its five layers, each by the share of its places that keep the design. A layer with a check not
  *  measured is not measured, and the whole is at its goal only when every layer is. */
 export default widget({
-  block: 'sdk-conclusion',
+  block: 'plugin-conclusion',
   with: LAYERS,
   make: d => {
     const cards = LAYERS.map(id => d.cards.get(id))
@@ -19,7 +19,7 @@ export default widget({
     if (!low) return 'none of its five layers was measured'
     const met = seen.length === rows.length && good === of
     return {
-      id: 'sdk-conclusion', kind: 'health', domain: blockHome('sdk-conclusion'), name: 'Five layers', value: pct(good, of), unit: `${good} of ${of} places keep the design`,
+      id: 'plugin-conclusion', kind: 'health', domain: blockHome('plugin-conclusion'), name: 'Five layers', value: pct(good, of), unit: `${good} of ${of} places keep the design`,
       say: low.good === low.of ? 'Every layer measured keeps the design.' : `${low.name} is the furthest off: ${low.good} of ${low.of}.`,
       met, share: { good, of }, ...(met ? {} : { tone: 'warn' as const, ...(low.good < low.of ? { wrong: `${low.good} of ${low.of} ${low.name.toLowerCase()} keep the design.` } : {}) }), worst: { value: low.name, note: `${pct(low.good, low.of)} keep the design` },
       draw: { as: 'bars', rows },

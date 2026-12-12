@@ -10,7 +10,7 @@
  *   Code      what the four are made of: Console and Go files, the domains of the map
  * Questions:
  *   Connected  is what the layer has used by the layer above (have or lack: the hard count)
- *   Standard   does it follow the SDK's rules (drift; the rules and their guards are sdk-rules)
+ *   Standard   does it follow the SDK's rules (drift; the rules and their guards are plugin-rules)
  *   Used       did anyone use it in the window (value)
  * Denominator: a thing is connected, a gap (it should be and is not, listed by the line it belongs to), or exempt (it
  * needs no consumer, with a registered reason: routes_no_block of ui-blocks.json). An exempt one is in no count; the
@@ -31,11 +31,11 @@ import type { ScanPlaces, ScanPlacesOne } from './scanPlaces'
 export type QuestionId = 'wired' | 'rules' | 'used'
 export const QUESTIONS: { id: QuestionId; name: string; asks: string }[] = [
   { id: 'wired', name: 'Connected', asks: 'is what the layer has used by the layer above' },
-  { id: 'rules', name: 'Standard', asks: "does it follow the SDK's rules (drift)" },
+  { id: 'rules', name: 'Standard', asks: "does it follow the plugin's rules (drift)" },
   { id: 'used', name: 'Used', asks: 'did anyone use it in the window' },
 ]
 
-export type GridLayerId = 'sdk-layer-sources' | 'sdk-layer-reads' | 'sdk-layer-blocks' | 'sdk-layer-assembly' | 'sdk-layer-code'
+export type GridLayerId = 'plugin-layer-sources' | 'plugin-layer-reads' | 'plugin-layer-blocks' | 'plugin-layer-assembly' | 'plugin-layer-code'
 
 /** One check of Connected: the scan's reading (its value the gaps, its of label the total), its words, and where the
  *  line a gap belongs to is found: the place's ref ("foundation: GET …"), the file's owner, or nowhere. */
@@ -158,7 +158,7 @@ export function wiredCell(l: LayerRead): GridCell {
 /** Standard, in one cell: how many of the layer's rules drift, and what nothing checks. */
 export function rulesCell(l: LayerRead): GridCell {
   const rs = l.rules
-  if (!rs.length) return { text: 'no rule, no probe', verdict: 'todo', title: `No SDK rule is written for ${l.layer.layer.toLowerCase()} yet` }
+  if (!rs.length) return { text: 'no rule, no probe', verdict: 'todo', title: `No plugin rule is written for ${l.layer.layer.toLowerCase()} yet` }
   const drifting = rs.filter(d => d.rule.held === 'scan' && (d.value ?? 0) > 0)
   const unread = rs.filter(d => d.rule.held === 'scan' && d.value == null)
   const none = rs.filter(d => d.rule.held === 'none')

@@ -5,7 +5,7 @@ import { layout } from '../cards/cardLayout'
 // 2026-12-08, BRIEF-SPEC 5i: widgets grouped in one place of a summary, drawn L or XL.
 describe('groups', () => {
   it('reads groups from the platform', () => {
-    const pages = pagesOf({ pages: { sdk: { blocks: ['sdk-conclusion', 'group-1'], groups: { 'group-1': { title: 'Use', size: 'L', blocks: ['services-hooks', 'services-skills'] }, 'bad': { size: 'L', blocks: [] }, 'group-2': { size: 'M', blocks: [] } } } } }).pages
+    const pages = pagesOf({ pages: { sdk: { blocks: ['plugin-conclusion', 'group-1'], groups: { 'group-1': { title: 'Use', size: 'L', blocks: ['services-hooks', 'services-skills'] }, 'bad': { size: 'L', blocks: [] }, 'group-2': { size: 'M', blocks: [] } } } } }).pages
     expect(Object.keys(pages.sdk!.groups!)).toEqual(['group-1'])
   })
 

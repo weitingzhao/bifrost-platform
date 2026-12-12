@@ -1,7 +1,7 @@
 /*
- * The SDK's conclusion and its five layer blocks (#brief?preset=sdk; Brief spec 5b), drawn from the frame of
+ * The SDK's conclusion and its five layer blocks (#brief?preset=plugin; Brief spec 5b), drawn from the frame of
  * sdkGrid.ts: five layers × three questions (Connected, Standard, Used).
- *   sdk-conclusion   the matrix: a row a layer, a cell a question, each cell its share and its verdict
+ *   plugin-conclusion   the matrix: a row a layer, a cell a question, each cell its share and its verdict
  *   sdk-layer-*      one layer: what it asks and has, then the three questions as three sections; under Connected
  *                    each check's gaps by the line they belong to, linked to the places (file and line each)
  * A cell nothing measures says so; a reading with no record says not measured, never 0 (LAW-8). This file lays out
@@ -25,19 +25,19 @@ import {
   byLineText, gapsByLine, gridRead, gridReadings, mapRoutes, pct, placesHref, probeText, rulesCell, usedCell, wiredCell,
 } from './sdkGrid'
 
-export const SDK_LAYER_BLOCKS = defineBlocks('sdk-conclusion', 'sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-blocks', 'sdk-layer-assembly', 'sdk-layer-code')
+export const SDK_LAYER_BLOCKS = defineBlocks('plugin-conclusion', 'plugin-layer-sources', 'plugin-layer-reads', 'plugin-layer-blocks', 'plugin-layer-assembly', 'plugin-layer-code')
 export type SdkLayerId = (typeof SDK_LAYER_BLOCKS)[number]
 
 export const SDK_LAYER_READINGS: Record<SdkLayerId, string[]> = {
-  'sdk-conclusion': [...GRID_READINGS, ALIGNMENT_READING],
+  'plugin-conclusion': [...GRID_READINGS, ALIGNMENT_READING],
   ...(Object.fromEntries(GRID.map(l => [l.id, gridReadings(l)])) as Record<GridLayerId, string[]>),
 }
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 /** The line the blocks serve: the registry's, not written here (ui_hardcoded_ids). */
-const LINE = UI_BLOCKS.find(b => b.id === 'sdk-conclusion')?.line ?? ''
+const LINE = UI_BLOCKS.find(b => b.id === 'plugin-conclusion')?.line ?? ''
 const href = (id: string) => `#brief?b=${id}${LINE ? `&line=${LINE}` : ''}`
-const RULES_HREF = href('sdk-rules')
+const RULES_HREF = href('plugin-rules')
 
 /** The business domains besides Ops (spine D13: Trade, Research, Ops; the Console is Ops's own): each builds its own
  *  summary (preset group domain), the SDK only shows which have none. */
@@ -109,9 +109,9 @@ export function kindsOf(reads: CheckRead[], src: BriefSources): Kind[] {
       const blocks = r.of != null ? Math.round(r.of / Object.keys(c.clauses).length) : null
       const by = Object.entries(c.clauses).map(([k, x]) => ({ k, x, ms: misses.filter(m => m.clause === k) })).filter(y => y.ms.length)
       if (ap?.ok && by.reduce((k, y) => k + y.ms.length, 0) === r.n) {
-        return by.map(({ k, x, ms }) => ({ ...base, label: k, what: x.what, n: ms.length, of: blocks, unit: 'blocks', before: null, whose: tally(ms.map(m => m.line)), effort: x.effort, fix: x.fix, href: '#brief?b=sdk-alignment' }))
+        return by.map(({ k, x, ms }) => ({ ...base, label: k, what: x.what, n: ms.length, of: blocks, unit: 'blocks', before: null, whose: tally(ms.map(m => m.line)), effort: x.effort, fix: x.fix, href: '#brief?b=plugin-alignment' }))
       }
-      return [{ ...base, label: c.short, what: c.rule!, whose: 'by line on Standard alignment', href: '#brief?b=sdk-alignment' }]
+      return [{ ...base, label: c.short, what: c.rule!, whose: 'by line on Standard alignment', href: '#brief?b=plugin-alignment' }]
     }
     if (c.from === 'map') return [{ ...base, label: c.short, what: c.rule!, whose: r.n ? 'the map names them' : '' }]
     if (c.question === 'connected') {
@@ -184,7 +184,7 @@ function breakdownRows(kinds: Kind[]): Cell[][] {
 }
 
 function conclusionBlock(src: BriefSources, now: number): Block {
-  const id = 'sdk-conclusion'
+  const id = 'plugin-conclusion'
   const title = NAME.get(id) ?? id
   const gap = businessGap()
   const base = { id, name: title, scope: 'how far from the design: every check, by layer and question', every: '60 s', href: href(id), source: 'system' as const, size: 'hero' as const, fit: true, at: new Date(now).toISOString() }
@@ -212,7 +212,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
     main: all.in ? { value: String(all.off), unit: 'places off the design', tone: gradeOf({ good: all.keep, of: all.of }).key, grade: gradeOf({ good: all.keep, of: all.of }).word,
         aside: [`${all.keep} of ${all.of} keep it (${shareText(all)})`, partText('Connected', byQ('connected')), partText('Standard', byQ('standard')), ...outText].filter(Boolean).join(' · ') }
       : { value: '–', unit: 'places off the design', aside: [`no check with its total yet: the next daily scan sends each total`, ...outText].join(' · ') },
-    say: `${BOOK_LAYERS.map(l => { const t = totalOf(reads.filter(r => r.check.layer === l.id)); return `${l.name} ${t.in ? `${t.keep} of ${t.of}` : '–'}` }).join(' · ')}${all.in ? ` · SDK ${all.keep} of ${all.of}` : ''}.${outText.length ? ` Not in the sum: ${outText.join(', ')}.` : ''}`,
+    say: `${BOOK_LAYERS.map(l => { const t = totalOf(reads.filter(r => r.check.layer === l.id)); return `${l.name} ${t.in ? `${t.keep} of ${t.of}` : '–'}` }).join(' · ')}${all.in ? ` · Plugin ${all.keep} of ${all.of}` : ''}.${outText.length ? ` Not in the sum: ${outText.join(', ')}.` : ''}`,
     state: all.in && all.off === 0 && !all.out.length && !gap.without.length ? 'clear' : 'watch',
     exceptions: [],
     chart: bar,
@@ -240,7 +240,7 @@ function conclusionBlock(src: BriefSources, now: number): Block {
 const drifting = (l: LayerRead) => l.rules.some(d => d.rule.held === 'scan' && (d.value ?? 0) > 0)
 
 const head = (text: string): Cell[] => [{ text, head: true, span: 7 }]
-const NO_PROBE = muted('no probe', 'nothing measures this yet: a gap of the SDK, said so it shows')
+const NO_PROBE = muted('no probe', 'nothing measures this yet: a gap of the plugin, said so it shows')
 const STEP_TONE = (s: Ladder['has']) => (s.ok === false ? { tone: 'down' as const } : s.ok == null ? { tone: 'muted' as const } : {})
 /** A probe's first two steps on the layer's page: it exists, it is right. */
 const stepCells = (l: Ladder): Cell[] => [{ text: l.has.text, title: l.has.title, ...STEP_TONE(l.has) }, { text: l.right.text, title: l.right.title, ...STEP_TONE(l.right) }]
@@ -289,7 +289,7 @@ function layerRows(l: LayerRead, src: BriefSources, days: number, now: number): 
         ...(d.rule.reading && ladder.get(d.rule.reading) ? stepCells(ladder.get(d.rule.reading)!) : NO_STEPS),
         (d.rule.reading ? drifted(ladder.get(d.rule.reading)) : null) ?? (x.why != null ? (x.key ? { text: x.text, tone: 'down' as const, title: x.why } : muted(x.text.replace(/^probe ready · /, ''), x.why)) : { text: x.text, ...(x.key === 'idle' ? { tone: 'down' as const } : x.key === 'todo' ? { tone: 'muted' as const } : {}), ...(x.href ? { href: x.href } : {}) }), muted('–'), muted('–')]
     })
-    : [[muted(`no SDK rule is written for ${l.layer.layer.toLowerCase()} yet`, 'a gap of the standard: sdk-rules lists every rule'), NO_PROBE, ...NO_STEPS, muted('–'), muted('–'), muted('–')]]
+    : [[muted(`no plugin rule is written for ${l.layer.layer.toLowerCase()} yet`, 'a gap of the standard: plugin-rules lists every rule'), NO_PROBE, ...NO_STEPS, muted('–'), muted('–'), muted('–')]]
   const used = l.used.length ? l.used.map(u => useRow(u, ladder.get(u.use.reading)!)) : [[muted(`whether ${l.layer.has} are used`), NO_PROBE, ...NO_STEPS, muted('–'), muted('–'), muted('–')]]
   return [
     head(`${q(0)}${l.layer.key === 'reads' && ROUTES_NO_BLOCK.length ? ` · ${ROUTES_NO_BLOCK.length} GET routes exempt, each with why` : ''}`), ...l.wired.map(g => wiredRow(g, src, ladder.get(g.check.reading)!)),
@@ -381,8 +381,8 @@ function layerBlock(layer: GridLayer, spec: BriefSpec, src: BriefSources, now: n
   // A layer card is a row of the SDK card opened up: it says which of the five it is and links back up, so a summary
   // that lays every card side by side still reads as one SDK and its five layers.
   const nth = GRID.findIndex(l => l.id === id) + 1
-  const base = { id, name: title, scope: `SDK layer ${nth} of ${GRID.length} · ${layer.has}`, every: '60 s', href: href(id), source: 'system' as const, size: 'hero' as const, at: new Date(now).toISOString(),
-    link: { text: 'SDK ›', href: href('sdk-conclusion'), title: 'the SDK card: this layer is one of its five rows' } }
+  const base = { id, name: title, scope: `Plugin layer ${nth} of ${GRID.length} · ${layer.has}`, every: '60 s', href: href(id), source: 'system' as const, size: 'hero' as const, at: new Date(now).toISOString(),
+    link: { text: 'Plugin ›', href: href('plugin-conclusion'), title: 'the Plugin card: this layer is one of its five rows' } }
   // Probe first, then what it measured: whether there is a probe and whether it has measured are two questions.
   // Each probe in order (Owner 12-08): it exists (Has), it is right (Right), then what it measured (Now, Gap, Whose).
   const columns = ['Check', 'Probe', 'Has', 'Right', 'Now', 'Gap', 'Whose']

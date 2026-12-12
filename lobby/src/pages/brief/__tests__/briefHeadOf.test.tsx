@@ -75,12 +75,12 @@ describe('every brief head names its seat and agent', () => {
 // the lobby's groups, the page's own marked, an empty group kept with what it lacks.
 describe('a summary head leads across to the other summaries', () => {
   it('lists every summary in the lobby groups, the current one marked', () => {
-    const k = kindOf(parseBriefHash('#brief?preset=sdk&line=seat-x'))!
+    const k = kindOf(parseBriefHash('#brief?preset=plugin&line=seat-x'))!
     expect(k.level).toBe('summary')
     const titles = k.others!.map(g => g.title)
     expect(titles).toEqual(['Whole project', 'Business domains', 'Interface lines', 'Cross-cutting'])
     expect(k.others!.find(g => g.title === 'Business domains')!.items).toEqual([])
-    expect(k.others!.flatMap(g => g.items).filter(i => i.on).map(i => i.name)).toEqual(['SDK'])
+    expect(k.others!.flatMap(g => g.items).filter(i => i.on).map(i => i.name)).toEqual(['Plugin'])
     expect(k.others!.flatMap(g => g.items).every(i => !i.href.includes('<'))).toBe(true)
   })
 })
@@ -89,13 +89,13 @@ describe('a summary head leads across to the other summaries', () => {
 // and the addresses up, down and across, from the same kindOf as the page head.
 describe('the agent view says where it sits', () => {
   it('a widget names its summary and the lobby', () => {
-    expect(whereText(parseBriefHash('#brief?b=services-skills&line=seat-x'))).toBe('where: Lobby #brief?line=seat-x › Summary SDK #brief?preset=sdk&line=sdk-widget-shell › Widget Skills (this)')
+    expect(whereText(parseBriefHash('#brief?b=services-skills&line=seat-x'))).toBe('where: Lobby #brief?line=seat-x › Summary Plugin #brief?preset=plugin&line=sdk-widget-shell › Widget Skills (this)')
   })
   it('a summary lists its widgets one level down and the other summaries across', () => {
-    const t = whereText(parseBriefHash('#brief?preset=sdk&line=seat-x'), ['sdk-conclusion', 'services-skills'])!
+    const t = whereText(parseBriefHash('#brief?preset=plugin&line=seat-x'), ['plugin-conclusion', 'services-skills'])!
     const [where, down, across] = t.split('\n')
-    expect(where).toBe('where: Lobby #brief?line=seat-x › Summary SDK (this)')
-    expect(down).toBe('down: one widget alone b=<id>: sdk-conclusion, services-skills')
+    expect(where).toBe('where: Lobby #brief?line=seat-x › Summary Plugin (this)')
+    expect(down).toBe('down: one widget alone b=<id>: plugin-conclusion, services-skills')
     expect(across).toContain('Board #brief?preset=plan&line=seat-x')
     expect(across).not.toContain('SDK #brief')
   })

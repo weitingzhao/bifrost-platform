@@ -10,11 +10,11 @@ import type { BriefSources, Reading } from '../briefCells'
 // standard with what holds it, the frame, the daily scan or nothing, and the drift each scanned rule reads now.
 
 const now = Date.parse('2026-12-08T18:00:00Z')
-const spec = parseBriefHash('#brief?b=sdk-rules')
+const spec = parseBriefHash('#brief?b=plugin-rules')
 const sources = (readings: Reading[] | null) => ({ evaluation: readings ? { ok: true, data: { readings } } : { ok: false, reason: 'readings: HTTP 502' } }) as BriefSources
 const r = (scan: string, value: number | null): Reading => ({ name: `law_scan_ui_${scan}`, value, ...(value == null ? { note: 'no law.scan.recorded for this scan in the window' } : {}) })
 
-describe('sdk-rules', () => {
+describe('plugin-rules', () => {
   it('names a guard for every rule: a test for the frame, a reading for the scan, the gap for the rest', () => {
     for (const x of SDK_RULE_LIST) {
       if (x.held === 'scan') expect(x.reading).toMatch(/^(law_scan_ui_|map_standard_)/)
@@ -23,7 +23,7 @@ describe('sdk-rules', () => {
     expect(new Set(SDK_RULE_LIST.map(x => x.id)).size).toBe(SDK_RULE_LIST.length)
   })
 
-  // 2026-12-08, the Owner's second review: a measure needs a frame first. sdk-rules is the Standard question alone;
+  // 2026-12-08, the Owner's second review: a measure needs a frame first. plugin-rules is the Standard question alone;
   // whether a thing is connected to the layer above (events seen, widgets registered) is Connected, on the layer blocks.
   it('holds only rules of how a thing is made, each under its layer; the connected checks are not rules', () => {
     const connected = GRID.flatMap(l => l.wired.map(c => c.reading))
@@ -32,7 +32,7 @@ describe('sdk-rules', () => {
   })
 
   it('counts the measured rules that drift, the biggest first, and says what nothing checks', () => {
-    const b = sdkRulesBlock('sdk-rules', spec, sources([r('api_direct', 395), r('api_imports', 272), r('layer_unset', 53), r('hardcoded_ids', 0), r('block_standard', null)]), now)
+    const b = sdkRulesBlock('plugin-rules', spec, sources([r('api_direct', 395), r('api_imports', 272), r('layer_unset', 53), r('hardcoded_ids', 0), r('block_standard', null)]), now)
     expect(b.card).toMatchObject({ state: 'watch', main: { value: '3 of 4', unit: 'drifting', aside: 'of the rules measured' } })
     expect(b.card!.exceptions.map(e => e.aside)).toEqual(['395 files', '272 files', '53 blocks'])
     expect(b.card!.legend!.map(p => [p.label, p.value])).toEqual([['Frame', 6], ['Drifting', 3], ['Probe, no number yet', 10], ['Nothing checks', 2]])
@@ -47,7 +47,7 @@ describe('sdk-rules', () => {
   // 2026-12-08 evening, the Owner: the share, not a count of rules, so the card adds up with the SDK card's Standard.
   it('says the share that keeps the rules over every file and block they checked, once the scan sends its wholes', () => {
     const w = (scan: string, value: number, of: number): Reading => ({ name: `law_scan_ui_${scan}`, value, labels: { of: String(of), rule: '2' } })
-    const b = sdkRulesBlock('sdk-rules', spec, sources([w('api_direct', 92, 1003), w('api_imports', 209, 816), w('hardcoded_ids', 0, 1093)]), now)
+    const b = sdkRulesBlock('plugin-rules', spec, sources([w('api_direct', 92, 1003), w('api_imports', 209, 816), w('hardcoded_ids', 0, 1093)]), now)
     expect(b.card!.main).toMatchObject({ value: '89.7%', unit: 'keep the rules', aside: '2611 of 2912 · 2 of 3 rules drifting · 11 not in the sum' })
   })
 
@@ -55,7 +55,7 @@ describe('sdk-rules', () => {
   // counted them as 3 of 7 rules drifting, 395 "files" that were lines: the Standard column and this card disagreed.
   it('a reading counted under another rule version of the scan is no drift and in no sum, as on the SDK card', () => {
     const old = (scan: string, value: number, rule = '1'): Reading => ({ name: `law_scan_ui_${scan}`, value, labels: { rule } })
-    const b = sdkRulesBlock('sdk-rules', spec, sources([old('api_direct', 395), old('api_imports', 272, '1, 2'), old('layer_unset', 53), r('hardcoded_ids', 0)]), now)
+    const b = sdkRulesBlock('plugin-rules', spec, sources([old('api_direct', 395), old('api_imports', 272, '1, 2'), old('layer_unset', 53), r('hardcoded_ids', 0)]), now)
     expect(b.card!.main).toMatchObject({ value: '0 of 1', unit: 'drifting' })
     expect(b.card!.exceptions).toEqual([])
     const cell = b.rows.find(row => row[2]!.text === 'law_scan_ui_api_direct')![3]!
@@ -64,7 +64,7 @@ describe('sdk-rules', () => {
   })
 
   it('a failed read says why and draws no drift', () => {
-    const b = sdkRulesBlock('sdk-rules', spec, sources(null), now)
+    const b = sdkRulesBlock('plugin-rules', spec, sources(null), now)
     expect(b.card).toMatchObject({ state: 'unmeasured', say: 'read failed: readings: HTTP 502' })
     expect(b.rows.every(row => row[3]!.text === '–')).toBe(true)
   })

@@ -1,7 +1,7 @@
 /*
- * How far the blocks keep the widget standard (BRIEF-SPEC 5k; #brief?b=sdk-alignment): the standard gets finer
+ * How far the blocks keep the widget standard (BRIEF-SPEC 5k; #brief?b=plugin-alignment): the standard gets finer
  * release by release, and every line's blocks are brought up to it over time; this block shows where that stands,
- * by line and by clause, and how it moved since the window before. A line's own blocks: #brief?b=sdk-alignment&line=<seat>
+ * by line and by clause, and how it moved since the window before. A line's own blocks: #brief?b=plugin-alignment&line=<seat>
  * (its Board, or get_brief).
  *
  * The number is law_scan_ui_block_standard's own (scripts/ui-blocks/scan.py block_standard, the daily laws-checkup
@@ -20,7 +20,7 @@ import { wasOf } from './sdkDays'
 import { scanPlacesRead, type ScanPlacesOne } from './scanPlaces'
 import { checkOf, CLAUSE_LIST, readCheck, STANDARD_READING } from './sdkBook'
 
-export const ALIGNMENT_BLOCKS = defineBlocks('sdk-alignment')
+export const ALIGNMENT_BLOCKS = defineBlocks('plugin-alignment')
 export type AlignmentId = (typeof ALIGNMENT_BLOCKS)[number]
 
 export const ALIGNMENT_READING = STANDARD_READING
@@ -30,8 +30,8 @@ export const CLAUSES: Record<string, string> = Object.fromEntries(Object.entries
 /** What a line does to keep each clause, for the SDK card's breakdown. */
 export const CLAUSE_FIX: Record<string, string> = Object.fromEntries(Object.entries(CLAUSE_LIST).map(([c, x]) => [c, x.fix]))
 
-const SELF = UI_BLOCKS.find(b => b.id === 'sdk-alignment')
-const hrefFor = (line?: string | null) => `#brief?b=sdk-alignment${line ? `&line=${encodeURIComponent(line)}` : ''}`
+const SELF = UI_BLOCKS.find(b => b.id === 'plugin-alignment')
+const hrefFor = (line?: string | null) => `#brief?b=plugin-alignment${line ? `&line=${encodeURIComponent(line)}` : ''}`
 const PLACES = addressOf(scanPlacesRead(ALIGNMENT_READING, 1)).replace(/&days=1$/, '')
 
 /** One miss as the scanner names it: "<line>/<block>: <clause>". */
@@ -48,13 +48,13 @@ const by = <T>(xs: readonly T[], key: (x: T) => string) => {
 }
 
 /** The line the address cuts to: a line's own Board or get_brief line=; the SDK's own summary shows every line. */
-const cutTo = (spec: BriefSpec) => (spec.line && spec.preset !== 'sdk' ? spec.line : null)
+const cutTo = (spec: BriefSpec) => (spec.line && spec.preset !== 'plugin' ? spec.line : null)
 
 function build(_id: AlignmentId, spec: BriefSpec, src: BriefSources): Block {
-  const title = BLOCK_NAME.get('sdk-alignment') ?? 'Standard alignment'
+  const title = BLOCK_NAME.get('plugin-alignment') ?? 'Standard alignment'
   const line = cutTo(spec)
-  const base = { id: 'sdk-alignment' as const, title, source: `${ALIGNMENT_READING} (scripts/ui-blocks/scan.py block_standard, daily laws-checkup); places: ${PLACES}` }
-  const cardBase = { id: 'sdk-alignment', name: title, tab: SELF?.tab ?? 'Alignment', scope: line ? `${line}'s blocks` : 'every line\'s blocks', at: null, every: 'daily', href: hrefFor(line), source: 'system' as const, chart: null,
+  const base = { id: 'plugin-alignment' as const, title, source: `${ALIGNMENT_READING} (scripts/ui-blocks/scan.py block_standard, daily laws-checkup); places: ${PLACES}` }
+  const cardBase = { id: 'plugin-alignment', name: title, tab: SELF?.tab ?? 'Alignment', scope: line ? `${line}'s blocks` : 'every line\'s blocks', at: null, every: 'daily', href: hrefFor(line), source: 'system' as const, chart: null,
     // Half a row, by Rules and guards, measured or not (Owner 12-08 evening: an S card here read too small).
     family: 'L' as const }
   const reason = !src.evaluation.ok ? src.evaluation.reason : null
@@ -99,9 +99,9 @@ function build(_id: AlignmentId, spec: BriefSpec, src: BriefSources): Block {
     rows: placesWhy && !misses.length ? [[{ text: 'places' }, notMeasured(placesWhy), { text: String(total) }, { text: '' }]] : rows,
     empty: 'every block keeps the whole standard',
     lead: total ? `${total} misses${Number.isFinite(of) && !line ? ` of ${of} checks` : ''}${trend}` : undefined,
-    notes: [`Clauses: ${Object.entries(CLAUSES).map(([c, w]) => `${c}: ${w}`).join('; ')}.`, 'A line\'s own blocks: #brief?b=sdk-alignment&line=<seat>.'],
+    notes: [`Clauses: ${Object.entries(CLAUSES).map(([c, w]) => `${c}: ${w}`).join('; ')}.`, 'A line\'s own blocks: #brief?b=plugin-alignment&line=<seat>.'],
     card,
   }
 }
 
-export const ALIGNMENT = blockModule({ ids: ALIGNMENT_BLOCKS, readings: { 'sdk-alignment': [ALIGNMENT_READING] }, build, card: true })
+export const ALIGNMENT = blockModule({ ids: ALIGNMENT_BLOCKS, readings: { 'plugin-alignment': [ALIGNMENT_READING] }, build, card: true })

@@ -178,9 +178,22 @@ test('get_brief opens a summary page at a class, a domain and the widgets picked
   assert.equal(briefAddress({ at: 'compute', lead: 'debt', w: 'a,b' }).replace('%2C', ','), '#brief?at=compute&lead=debt&w=a,b')
   const dead = async () => { throw new Error('503') }
   const text = await briefText({ lead: 'now' }, dead)
-  assert.match(text.split('\n')[0]!, /^All domains, Now \(#brief\?lead=now\), \d+ not read: /)
-  assert.match((await briefText({}, dead)).split('\n')[0]!, /^All domains, all classes \(#brief\)/)
-  assert.match(JSON.parse(await briefText({ lead: 'now', format: 'json' }, dead)).text, /^All domains, Now/)
+  // The page's head comes first, as the page says it (pageText.ts); where it was read is said below it.
+  assert.match(text.split('\n')[0]!, /^All · Now — /)
+  assert.match(text, /^All domains, Now \(#brief\?lead=now\), \d+ not read: /m)
+  const all = await briefText({}, dead)
+  assert.match(all.split('\n')[0]!, /^All — /)
+  assert.match(all, /^All domains, all classes \(#brief\)/m)
+  assert.match(JSON.parse(await briefText({ lead: 'now', format: 'json' }, dead)).text, /^All · Now — /)
+})
+
+test('get_brief reads a page on its goal side, as the bar does (sdk-audit 12-11)', async () => {
+  assert.equal(briefAddress({ at: 'ci', side: 'goal' }), '#brief?at=ci&side=goal')
+  assert.equal(briefAddress({ side: 'widgets' }), '#brief')
+  const dead = async () => { throw new Error('503') }
+  const goal = await briefText({ at: 'ci', side: 'goal' }, dead), widgets = await briefText({ at: 'ci' }, dead)
+  assert.match(goal, /^CI\/CD — Goal /m)
+  assert.notEqual(goal, widgets)
 })
 
 // Task m_01M9GETJ3Y (12-10): agents read by the page's door. One address is written in one place (the engine's), so a

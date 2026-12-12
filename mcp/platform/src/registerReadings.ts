@@ -117,10 +117,11 @@ export function registerReadingsTools(reg: Reg): void {
     'get_brief',
     GET_BRIEF_DESCRIPTION,
     {
-      preset: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('A domain\'s page: ci, compute, map, station, bus, foundation, law, approvals, sdk; or plan (with line), owed, verify; lobby for every domain'),
+      preset: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('A domain\'s page: ci, compute, map, station, bus, foundation, law, approvals, plugin; or plan (with line), owed, verify; lobby for every domain'),
       settings: z.enum(['plugins']).optional().describe('plugins: what is plugged into the Lobby, every widget at its domain and class, which are not counted and why, and what calls changed; with w, one widget\'s passport'),
       lead: z.enum(['now', 'health', 'build', 'debt', 'history', 'all']).optional().describe('The class a summary page opens at: now (what is stopped or waits), health (at their goals), build (delivered of planned), debt (owed), history (came true); all for the five; default all'),
       at: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('With no preset: a domain of the lobby (ci, compute, map, metrics...)'),
+      side: z.enum(['widgets', 'sources', 'goal']).optional().describe('The side of the pyramid a page is read on, as the bar\'s three: widgets (default), sources (each source\'s score), goal (the goal\'s claims and how each stands); with at, that domain\'s, else All\'s'),
       w: z.string().regex(/^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,39}$/).optional().describe('Widgets by id, comma-separated. Alone (w=ci-issues): what that widget says now, in one call. With lead or at: that page, of these widgets alone'),
       b: z.string().regex(/^(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})(?:,(?:[a-z0-9-]{1,40}|note-[0-9a-f]{12}@[a-z-]{1,40})){0,19}$/).optional().describe('Blocks, comma-separated; with neither b nor preset, the lobby of every summary page'),
       pipeline: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One CI pipeline by short name'),

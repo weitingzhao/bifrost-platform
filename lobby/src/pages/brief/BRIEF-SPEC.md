@@ -52,7 +52,7 @@ agent 拼给人看时，按问题选最小的够用的那一种：
 
 Agent view 的层级（v1.8，2026-12-08）：页面上能点的上下层，文字版（get_brief、as=text）用一行地址说出来，和页头出自同一个函数（headWhere.kindOf）：widget 写 `where: Lobby … › Summary <名> <地址> › Widget <名> (this)`；summary 写 `where`，再加 `down:`（这页每块单独开的 b= id）和 `across:`（别的 summary 的地址）。人点，agent 按地址读；两边说的是同一个层级。
 
-规则和守法（v1.8，2026-12-08；块 sdk-rules，在 preset=sdk；v1.9 起只收「守没守规范」一问，接没接上归 5b 的 Connected）：SDK 规范的每条规则写明所属的层和靠什么守住，三种之一：框架（每块都这样画，各线偏不了，框架坏了有测试会失败）、每日扫描（law_scan_ui_* 读数，数就是今天的漂移，点进去是文件和行）、没人查（照实写出来，缺口一眼可见）。规则表在 sdkRulesBlock.ts，新规则加在那里；没有守法的规则不算立住。
+规则和守法（v1.8，2026-12-08；块 plugin-rules，在 preset=plugin；v1.9 起只收「守没守规范」一问，接没接上归 5b 的 Connected）：SDK 规范的每条规则写明所属的层和靠什么守住，三种之一：框架（每块都这样画，各线偏不了，框架坏了有测试会失败）、每日扫描（law_scan_ui_* 读数，数就是今天的漂移，点进去是文件和行）、没人查（照实写出来，缺口一眼可见）。规则表在 sdkRulesBlock.ts，新规则加在那里；没有守法的规则不算立住。
 
 1. 一个问题一块答完：单块 `b=<id>`。
 2. 几个问题：临时拼 `b=<id>@s,<id>@s,…`，不为一次提问新建 summary。
@@ -163,7 +163,7 @@ export const DESK = sourceBlock({ ids, source: DESK_SOURCE, scope: '…', frame:
 
 - `engine` 必填（ZONE-2）：页面和 get_brief 都经引擎读，同一个门。读的平台地址只写在引擎里（`engineReads.json` 是引擎 `read-paths.json` 的拷贝）。引擎读不到就是没读到，两面都不另找一条路去读，也从来不是 0。引擎没有的读，找引擎线加。
 - `name` 用 kebab-case，全部模块里不重名（`blockSources.test.ts` 守）。
-- 框架里原有的源（`BriefSources` 的具名字段）照旧，搬不搬由它的主人定。第一个搬过来的是 `sdk-read-times`。
+- 框架里原有的源（`BriefSources` 的具名字段）照旧，搬不搬由它的主人定。第一个搬过来的是 `plugin-read-times`。
 
 **积木由命令生成（v1.7；读自己接口的块 v1.24；分列表和对象 v2.0）。** 读 evaluation 读数：`python3 scripts/ui-blocks/new_block.py --id … --line … --owner … --readings …`；读线自己的接口：把 `--readings` 换成 `--source /api/v1/… --engine <group>.<name>`，块文件就带上自己的源；接口回一个对象（一份状态、一份报告）再加 `--shape object`。
 一次写好四个文件：登记条目、块文件、测试、模块表里的一行。生成出来的骨架就能过全部契约检查，线只填它要说的话。
@@ -184,7 +184,7 @@ export const DESK = sourceBlock({ ids, source: DESK_SOURCE, scope: '…', frame:
 
 | 件 | 清单在哪 | 规范在哪 |
 |---|---|---|
-| widget | `lobby/ui-blocks.json`；SDK summary `#brief?preset=sdk&line=sdk-widget-shell` 的 Widgets 块 | 本页 |
+| widget | `lobby/ui-blocks.json`；SDK summary `#brief?preset=plugin&line=sdk-widget-shell` 的 Widgets 块 | 本页 |
 | skill | `bifrost-trade-infra/agent-config/claude/skills/`；Skills 块 | `claude/skills/README.md`（S1–S8），`check_skills.py` 只报 |
 | 钩子 | `agent-config/claude/hooks/`、`git-hooks/`；Hooks 块 | 待写（v2） |
 | MCP 服务 | `api/internal/mcp/tools.json`（生成）、`mcp/platform/shared/servers.json`；MCP tools 块 | `mcp/platform/naming.json` v3、`mcp/README.md` |
@@ -226,13 +226,13 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 **每层报「接上的 / 总数」（v1.7，12-08 晚）。** 每条记录除了孤儿数 `count`，还带 `of`：这次扫描看了多少个（事件种数、GET 读口数、
 读数名数、brief 积木数、skill 地址数）。读数把各仓库的 `of`
 加起来放在标签 `of` 里；有一个仓库没带就不给这个标签，页面写「total not read」，不自己算。SDK summary 一层一张卡
-（`sdk-layer-sources`、`-reads`、`-blocks`、`-assembly`），再由 `sdk-conclusion` 报四层里几层是整的（每个数都是 0 孤儿）；
+（`plugin-layer-sources`、`-reads`、`-blocks`、`-assembly`），再由 `plugin-conclusion` 报四层里几层是整的（每个数都是 0 孤儿）；
 业务域（Trade、Research）有没有自己的 summary（preset 的 group 是 domain）也写在结论里，各领域自己建。
 
 ## 5b. 评价体系：五层 × 三问（v1.9，Owner 12-08 晚；Code 层 v2.3）
 
 先有分类和评价，才谈得上量。SDK 页上的每个数都要说得出四件事：属于哪一层，回答哪一问，分母是什么，缺口归谁。
-定义只有一份，在 `sdkGrid.ts`；结论卡、五张层卡、sdk-rules 都从它取。
+定义只有一份，在 `sdkGrid.ts`；结论卡、五张层卡、plugin-rules 都从它取。
 
 **分类：五层**，前四层是一件事被看到要走的路（5a 的四层），第五层 Code 是这四层用什么写成的。
 
@@ -246,7 +246,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 
 **评价：每层问同样三件事。**
 - Connected，接上没有：这层的东西有没有被上一层用到。这是有无，硬指标。
-- Standard，守没守规范：这层的规则漂了多少。规则、守法和逐条漂移见 sdk-rules。
+- Standard，守没守规范：这层的规则漂了多少。规则、守法和逐条漂移见 plugin-rules。
 - Used，有没有人用：窗口里有没有人用过。这是价值。
 
 | | Connected | Standard | Used |
@@ -273,7 +273,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
 - places 没给 ref 时，写明拿不到，不拿合约文件的主人去猜。
 
 **页面。**
-- `sdk-conclusion` 是一张矩阵：一行一层、一列一问，每格写通过的比例，用点表示结论。没人量的格子写「nothing measures」，Connected 没读数时写「after the daily scan」，都不写 0。
+- `plugin-conclusion` 是一张矩阵：一行一层、一列一问，每格写通过的比例，用点表示结论。没人量的格子写「nothing measures」，Connected 没读数时写「after the daily scan」，都不写 0。
 - 层页先说这层问什么、有什么，再分三段：
   - Connected：每项「现在、缺口、归谁」；
   - Standard：这层的规则，各自的守法和漂移；
@@ -399,7 +399,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
    - 超过 40 万字符的答复不存；浏览器存满时，先清最旧的一半。
 3. **等久了要说出来。** 还在读的卡：3 秒内写「reading…」；超过 3 秒写「still reading <什么> · 8 s」；超过 10 秒前面加「slow:」，字变成警告色。
 4. **慢的读数要看得见。**
-   - SDK 页加一块「Slowest reads」（sdk-read-times）：引擎自己记的每个读数（engine_read_seconds）过去一天在 PROD 的 p90、中位数和每天读几次，由 Prometheus 算，积木只排序。p90 到 2.5 秒算慢，卡片数慢的有几个，列最慢的三个。
+   - SDK 页加一块「Slowest reads」（plugin-read-times）：引擎自己记的每个读数（engine_read_seconds）过去一天在 PROD 的 p90、中位数和每天读几次，由 Prometheus 算，积木只排序。p90 到 2.5 秒算慢，卡片数慢的有几个，列最慢的三个。
    - 引擎的直方图最高一档是 10 秒，到顶写「≥ 10 s」。
    - 读数经引擎的三条命名查询来（engine.reads.slow、engine.reads.median、engine.reads.calls），由引擎线登记；登记之前，卡上写引擎拒绝的原因，不写 0。
    - 慢的读数归它的主人修（LAW-7.4）：本块只负责让它被看见。
@@ -420,7 +420,7 @@ v2 把 skill、钩子、MCP 的「守没守规范」也做成积木放进 SDK su
    - 条款：S（有 S 档）、card（登记里有卡片摘要）、line（写了归属的线）、ask（写了提问）、tab（Summary 的 tab 不超过 14 个字符：登记里的 `tab`，没有就看名字）、own-card（自己算卡面，不用框架的通用 S 面）、big（有比 S 大的档，而且由自己的卡画）、（in-summary 归 5m 的 `blocks_no_summary`；ask-said 在 v2.3 去掉：存在的东西先展示出来，人看得见才问得出来。）
    - 规范加一条，同一个提交里就在 `STANDARD` 加一项检查；没有检查的条款不算立住（同 v1.8 的守法）。
    - 登记里能由代码算出的字段由代码生成，不手写：`reads`（v1.x）、`own_card`（本版，`registryOwnCard.test.ts`）。`tab` 由各线自己写进登记，卡片的 tab 从登记取。
-2. **在 SDK 页上看全貌。** 积木「Standard alignment」（sdk-alignment）：按线列缺几处、缺哪几条、和上一个窗口比多了还是少了。点一条线就只看这条线的积木（`#brief?b=sdk-alignment&line=<线>`），列出每块缺哪几条。数是读数自己的，积木只做分组。
+2. **在 SDK 页上看全貌。** 积木「Standard alignment」（plugin-alignment）：按线列缺几处、缺哪几条、和上一个窗口比多了还是少了。点一条线就只看这条线的积木（`#brief?b=plugin-alignment&line=<线>`），列出每块缺哪几条。数是读数自己的，积木只做分组。
 3. **人和 agent 在同一处看。** agent 用 `get_brief` 读同一个地址，各线的 Board 也能放这块。
 4. **在改的地方提醒。** 改到积木文件或块登记时，提示钩子 `block-standard-hint.py` 列出这几块还缺哪几条，用的是同一个扫描器。只提醒，不拦。
 5. **SDK 页按设计分组。** 一个预设可以在登记里带默认的组（`groups`：标题、L 或 XL、放哪几块）。用户没存过自己的排法时，页面按默认组打开；存过的，以用户的为准。SDK 页的四组是：
@@ -474,7 +474,7 @@ Owner 12-08 晚定：不能写死，定义要清晰，逻辑要自洽，不能�
 
 ### 5p. 代码只写一份，算在后端（v2.3，2026-12-09，sdk-widget-shell/I43）
 
-SDK 页的 Code 一层（积木 `sdk-layer-code`）量三件事，各有读数、分母和去处，加进 5m 那本账：
+SDK 页的 Code 一层（积木 `plugin-layer-code`）量三件事，各有读数、分母和去处，加进 5m 那本账：
 
 | 问什么 | 检查 | 怎么才算对 |
 |---|---|---|
