@@ -202,7 +202,6 @@ deny	GET /api/v1/network/audit
 deny	GET /api/v1/network/bandwidth
 deny	GET /api/v1/network/clients
 deny	POST /api/v1/network/clients/fixed-ip
-deny	GET /api/v1/network/clients/{mac}
 deny	GET /api/v1/network/devices
 deny	POST /api/v1/network/firewall/apply
 deny	GET /api/v1/network/health

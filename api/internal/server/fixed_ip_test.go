@@ -23,42 +23,6 @@ type fixedIPTransport func(*http.Request) (*http.Response, error)
 
 func (f fixedIPTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestFixedIPReadRequiresViewer(t *testing.T) {
-	s := reachServer(t)
-	calls := 0
-	s.network = network.NewHandler(nil, network.WithDial(func(context.Context) (*unifi.Client, error) {
-		calls++
-		return nil, unifi.ErrNotConfigured
-	}))
-	router := s.Router()
-	for _, p := range append(slices.Clone(reachPrincipals), "invalid-token") {
-		t.Run(p, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/api/v1/network/clients/68:1d:ef:5f:29:dd", nil)
-			if p != "" {
-				token := reachTokens[p]
-				if p == "invalid-token" {
-					token = "fixture-invalid"
-				}
-				req.Header.Set("Authorization", "Bearer "+token)
-			}
-			before := calls
-			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, req)
-			allowed := slices.Contains([]string{"viewer", "reporter", "operator", "admin", "trade-satellite"}, p)
-			want, wantCalls := http.StatusUnauthorized, 0
-			if allowed {
-				want, wantCalls = http.StatusServiceUnavailable, 1
-			}
-			if p == "collector:h1" {
-				want = http.StatusForbidden // refused at the collector's gate (R5:5.5-12 §1.3)
-			}
-			if rec.Code != want || calls-before != wantCalls {
-				t.Fatalf("status=%d want=%d controller calls=%d want=%d", rec.Code, want, calls-before, wantCalls)
-			}
-		})
-	}
-}
-
 // The route walk stops before the handler-level approval guard. Match the
 // firewall's middleware reach, then exercise both guarded HTTP routes below.
 func TestFixedIPWriteMatchesFirewallApprovalBoundary(t *testing.T) {
@@ -267,9 +231,8 @@ func fixedIPApprovalEndToEnd(t *testing.T, outcome string) {
 	if direct.Code != 403 || writes != 1 {
 		t.Fatalf("post-approval direct=%d writes=%d", direct.Code, writes)
 	}
-	read := call("GET", "/api/v1/network/clients/68:1d:ef:5f:29:dd", "", "fake-viewer")
-	if read.Code != 200 || !strings.Contains(read.Body.String(), `"fixed_ip":"192.168.10.80"`) || strings.Contains(read.Body.String(), "must-not-leak") || strings.Contains(approved.Body.String(), "must-not-leak") {
-		t.Fatalf("read=%d %s", read.Code, read.Body.String())
+	if strings.Contains(approved.Body.String(), "must-not-leak") || (outcome == "success" && !strings.Contains(approved.Body.String(), `"fixed_ip":"192.168.10.80"`)) {
+		t.Fatalf("approved=%s", approved.Body.String())
 	}
 }
 

@@ -7,18 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network/unifi"
 )
-
-func (h *Handler) HandleClientByMAC(w http.ResponseWriter, r *http.Request) {
-	record, err := h.svc.ClientByMAC(r.Context(), chi.URLParam(r, "mac"))
-	if err != nil {
-		h.writeFixedIPError(w, err, nil)
-		return
-	}
-	writeJSON(w, http.StatusOK, record)
-}
 
 // wall: foundation.fixed-ip-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized fixed-IP request to the router revoke: when router writes move to the network line basis: wall_blocks
 func (h *Handler) HandleClientFixedIP(w http.ResponseWriter, r *http.Request) {

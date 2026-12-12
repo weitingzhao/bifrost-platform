@@ -91,7 +91,6 @@
           {"method": "GET", "path": "/api/v1/network/audit", "handler": "api/internal/network.HandleAudit", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/network/bandwidth", "handler": "api/internal/network.HandleBandwidth", "consumers": ["mcp"], "quiet_kept": "mcp/unifi reads it, a server off by D9 until the Owner opens it (0-foundation-decouple/D34, m_01M9B9YMYP)"},
           {"method": "GET", "path": "/api/v1/network/clients", "handler": "api/internal/network.HandleClients", "consumers": ["console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/network/clients/{mac}", "handler": "api/internal/network.HandleClientByMAC", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/network/devices", "handler": "api/internal/network.HandleDevices", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/network/firewall/apply", "handler": "api/internal/network.HandleFirewallApply", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/network/health", "handler": "api/internal/network.HandleHealth", "consumers": ["console", "mcp"], "quiet_kept": "mcp/unifi reads it, a server off by D9 until the Owner opens it (0-foundation-decouple/D34, m_01M9B9YMYP)"},

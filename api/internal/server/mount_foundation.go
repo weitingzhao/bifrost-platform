@@ -47,7 +47,6 @@ func (s *Server) mountFoundation(r chi.Router) {
 	r.Get("/network/audit", s.network.HandleAudit)
 	r.Get("/network/devices", s.network.HandleDevices)
 	r.Get("/network/clients", s.network.HandleClients)
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/network/clients/{mac}", s.network.HandleClientByMAC)
 	r.Get("/network/health", s.network.HandleHealth)
 	r.Get("/network/bandwidth", s.network.HandleBandwidth)
 	r.Get("/network/anomalies", s.network.HandleAnomalies)

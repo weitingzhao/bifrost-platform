@@ -153,22 +153,6 @@ func findClient(records []ClientRecord, mac string) (ClientRecord, error) {
 	return *found, nil
 }
 
-func (s *Service) ClientByMAC(ctx context.Context, mac string) (ClientRecord, error) {
-	mac, err := normalizedMAC(mac)
-	if err != nil {
-		return ClientRecord{}, err
-	}
-	client, err := s.session(ctx)
-	if err != nil {
-		return ClientRecord{}, err
-	}
-	records, err := readClientRecords(ctx, client, "/rest/user")
-	if err != nil {
-		return ClientRecord{}, err
-	}
-	return findClient(records, mac)
-}
-
 func (s *Service) SetClientFixedIP(ctx context.Context, req FixedIPRequest) (map[string]any, error) {
 	mac, err := normalizedMAC(req.MAC)
 	if err != nil {

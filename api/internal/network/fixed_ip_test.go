@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network/unifi"
 )
@@ -131,16 +130,6 @@ func TestFixedIPSuccessNoOpAndRead(t *testing.T) {
 	out, err = s.SetClientFixedIP(context.Background(), req)
 	if err != nil || f.writes != 1 || out["no_op"] != true {
 		t.Fatalf("no-op=%#v err=%v writes=%d", out, err, f.writes)
-	}
-	h := NewHandler(nil, opt)
-	router := chi.NewRouter()
-	router.Get("/clients/{mac}", h.HandleClientByMAC)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest("GET", "/clients/"+req.MAC, nil))
-	var got map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &got)
-	if rec.Code != 200 || got["fixed_ip"] != req.IP || got["name"] != req.Name || len(got) != 6 {
-		t.Fatalf("read=%d %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -332,7 +321,7 @@ func TestFixedIPBoundarySuccess(t *testing.T) {
 
 func TestFixedIPErrorsDoNotExposeControllerBody(t *testing.T) {
 	const private = "controller-private-response-marker"
-	for _, mode := range []string{"read", "prewrite", "readback"} {
+	for _, mode := range []string{"prewrite", "readback"} {
 		t.Run(mode, func(t *testing.T) {
 			var logs bytes.Buffer
 			previous := slog.Default()
@@ -348,14 +337,8 @@ func TestFixedIPErrorsDoNotExposeControllerBody(t *testing.T) {
 			audit := actuation.NewAuditLog(filepath.Join(t.TempDir(), "audit.json"))
 			h := NewHandler(audit, opt)
 			w := httptest.NewRecorder()
-			if mode == "read" {
-				router := chi.NewRouter()
-				router.Get("/api/v1/network/clients/{mac}", h.HandleClientByMAC)
-				router.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/network/clients/"+fixedIPRequest().MAC, nil))
-			} else {
-				body, _ := json.Marshal(fixedIPRequest())
-				h.HandleClientFixedIP(w, httptest.NewRequest("POST", "/", bytes.NewReader(body)))
-			}
+			body, _ := json.Marshal(fixedIPRequest())
+			h.HandleClientFixedIP(w, httptest.NewRequest("POST", "/", bytes.NewReader(body)))
 			var response struct {
 				Error string `json:"error"`
 			}
