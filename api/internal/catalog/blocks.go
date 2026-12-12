@@ -172,7 +172,7 @@ func (s *Scanner) keepUIBlocks(repo string, t Tree) {
 			k.Layers, k.Classes, k.Domains = doc.Layers, doc.Classes, doc.Domains
 			k.Products, k.Presets, k.Blocks = doc.Products, doc.Presets, doc.Blocks
 			k.RoutesNoBlock = doc.NoBlock
-			s.keepBlockFiles(t, doc.Blocks)
+			s.keepBlockFiles(t, file, doc.Blocks)
 		}
 	}
 	if out, err := json.Marshal(k); err == nil {

@@ -94,6 +94,7 @@ func everyonesFile(p string) bool {
 	case "config/domain-ownership.json", "console/domain-ownership.json", "config/catalog-index.json", "config/actions-catalog.json",
 		"lobby/ui-blocks.json", "lobby/page-logic.json", "api/internal/mcp/tools.json", "agent-config/TECH_DEBT.md", "agent-config/charters/seats.yaml",
 		"lobby/src/pages/brief/blockModules.ts", "mcp/platform/src/stdioToolNames.ts", "mcp/platform/naming.json",
+		"ui-blocks.json", "page-logic.json", "src/pages/brief/blockModules.ts",
 		"agent-config/CAPABILITIES.md", "agent-config/RATCHETS.md", "agent-config/charters/README.md", "docs/AGENT_FLOWS.md":
 		return true
 	}
@@ -115,14 +116,20 @@ func everyonesFile(p string) bool {
 
 const keptBlockFiles = "ui-block-files"
 
-const briefDir = "lobby/src/pages/brief/"
+// briefDirOf is where the brief's page modules live, beside the registry
+// file: lobby/ui-blocks.json in bifrost-platform until the Lobby moved to a
+// repository of its own, ui-blocks.json at that one's root (m_01M9MP91FA).
+func briefDirOf(registry string) string {
+	return path.Join(path.Dir(registry), "src/pages/brief") + "/"
+}
 
 var defineBlocks = regexp.MustCompile(`defineBlocks\(([^)]*)\)`)
 var quotedID = regexp.MustCompile(`'([a-z0-9-]+)'`)
 
 // keepBlockFiles keeps which lines' blocks each file of the brief's pages
 // defines (defineBlocks), with the file's test, by the registry's line.
-func (s *Scanner) keepBlockFiles(t Tree, blocks []UIBlock) {
+func (s *Scanner) keepBlockFiles(t Tree, registry string, blocks []UIBlock) {
+	briefDir := briefDirOf(registry)
 	lineOf := map[string]string{}
 	for _, b := range blocks {
 		lineOf[b.ID] = b.Line

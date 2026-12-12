@@ -230,7 +230,7 @@ func TestOverlapCountsByDayAndLeavesOutALinesOwnPart(t *testing.T) {
 		tr.Files = append(tr.Files, p)
 	}
 	_ = s.kept().Write(keptUIBlocks, []byte(`{"repo":"r"}`))
-	s.keepBlockFiles(tr, []UIBlock{{ID: "pg", Line: "1-plan"}, {ID: "mail", Line: "8-2"}})
+	s.keepBlockFiles(tr, "lobby/ui-blocks.json", []UIBlock{{ID: "pg", Line: "1-plan"}, {ID: "mail", Line: "8-2"}})
 	lines := s.blockFiles()
 	for p, want := range map[string]bool{briefDir + "pgBlock.ts": true, briefDir + "__tests__/pgBlock.test.ts": true, briefDir + "__tests__/pg.test.ts": true,
 		briefDir + "mailBlocks.ts": false, briefDir + "helper.ts": false,
@@ -261,5 +261,17 @@ func TestS21IsTheShareOfFilesOutOfDomain(t *testing.T) {
 	now = now.Add(25 * time.Hour)
 	if r := s.outOfDomainRow(); r.Measured {
 		t.Errorf("a day old: %+v", r)
+	}
+}
+
+// The brief's modules sit beside the registry file, in bifrost-platform's
+// lobby/ or at the root of the Lobby's own repository (m_01M9MP91FA).
+var briefDir = briefDirOf("lobby/ui-blocks.json")
+
+func TestBriefDirFollowsTheRegistry(t *testing.T) {
+	for file, want := range map[string]string{"lobby/ui-blocks.json": "lobby/src/pages/brief/", "ui-blocks.json": "src/pages/brief/"} {
+		if got := briefDirOf(file); got != want {
+			t.Errorf("%s: %s, want %s", file, got, want)
+		}
 	}
 }
