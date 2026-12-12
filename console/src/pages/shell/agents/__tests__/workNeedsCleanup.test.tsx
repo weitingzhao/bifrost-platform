@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import prod from '@/api/__fixtures__/plan-view-pv2-prod-r4.json'
 import presenceFixture from '@/api/__fixtures__/agentrt-progress-presence.testdb.json'
@@ -53,17 +53,11 @@ let progress: typeof progressBody
 let hang: boolean
 /** While set, GET /plan?root= never answers. */
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-const urls = () => fetcher.mock.calls.map(([u]) => String(u))
 
 function page(hash: string) {
   window.history.replaceState(null, '', hash)
   return render(<QueryClientProvider client={client}><PlatformAuthContext.Provider value={auth}><OwnerConsolePage entry="work" /></PlatformAuthContext.Provider></QueryClientProvider>)
 }
-async function go(hash: string) {
-  await act(async () => { window.history.replaceState(null, '', hash); window.dispatchEvent(new Event('hashchange')) })
-}
-const summary = () => screen.findByRole('region', { name: 'Where the round stands' })
-const entry = () => document.querySelector<HTMLAnchorElement>('[data-summary-cleanup]')!
 
 beforeEach(() => {
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined, clear: () => undefined } })
@@ -88,56 +82,9 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
-describe('Work\'s first screen', () => {
-  it('the summary counts what needs cleanup and goes to it, with no request of its own', async () => {
-    page('#work')
-    const card = await summary()
-    // Each group with its reach in the visible words (review of 16435ae7): the round, not a total of two reaches.
-    await waitFor(() => expect(entry()).toHaveTextContent('Needs cleanup: 1 external work without heartbeat in Round 5 ›'))
-    expect(entry()).toHaveAttribute('href', '#work?section=activity')
-    expect(entry().title).toContain('Registered external work with no heartbeat for over 60 s 1: Round 5 only')
-    expect(card).toContainElement(entry())
-    // How each group is counted is in "How this is read" too, not in a title alone.
-    const read = within(card).getByText('How this is read').closest('details')!
-    expect(read).toHaveTextContent('Needs cleanup · Registered external work with no heartbeat for over 60 s 1: Round 5 only')
-    // Read from what Work and the shell already read: of the runtime, one plan view and GET /progress;
-    // and the summary's pace line, this round's GET /plan-pace (R5:5.5-13)
-    // (R5:5.7-8).
-    await act(async () => { await new Promise(r => setTimeout(r, 50)) })
-    expect(new Set(urls().filter(u => u.includes('/agentrt/')))).toEqual(new Set(['/api/v1/agentrt/plan-view?root=R5', '/api/v1/agentrt/progress', '/api/v1/agentrt/plan-pace?root=R5']))
-  })
-
-  it('keeps the round an address names on the way to the list', async () => {
-    page('#work?root=R4')
-    await summary()
-    await waitFor(() => expect(entry()).toHaveTextContent('Needs cleanup: 1 external work without heartbeat in Round 4 ›'))
-    expect(entry()).toHaveAttribute('href', '#work?section=activity&root=R4')
-  })
-
-  // PROD 2026-11-01: TD-457 and TD-459 are registered in R4 while Work opens on R5. Round 5's entry must not read as
-  // "1 item" for all there is: it says 0 in Round 5, by name, and R4's are counted on R4.
-  it('names the round of its external work: none in Round 5 is said so, not as a total; R4\'s are on R4', async () => {
-    view = round => planView(round, { working: round === 4 })
-    page('#work')
-    await summary()
-    await waitFor(() => expect(entry()).toHaveTextContent('Needs cleanup: 0 external works without heartbeat in Round 5 ›'))
-    expect(entry().textContent).not.toMatch(/\bitems?\b/)
-    await go('#work?section=activity')
-    const list = await screen.findByRole('region', { name: 'Needs cleanup' })
-    await waitFor(() => expect(list).toHaveTextContent("None in Round 5's plan view."))
-    expect(list).toHaveTextContent("Each other round's registered work is on its own Live tab, not read here.")
-    cleanup(); client.clear()
-    page('#work?root=R4')
-    await summary()
-    await waitFor(() => expect(entry()).toHaveTextContent('Needs cleanup: 1 external work without heartbeat in Round 4 ›'))
-  })
-})
-
 describe('Needs cleanup on Work → Activity', () => {
   it('lists every item the entry counts: the registered work with no heartbeat', async () => {
-    page('#work')
-    await waitFor(() => expect(entry()).toHaveTextContent('Needs cleanup: 1 external work without heartbeat in Round 5 ›'))
-    await go(entry().getAttribute('href')!)
+    page('#work?section=activity')
     const list = await screen.findByRole('region', { name: 'Needs cleanup' })
     await waitFor(() => expect(list).toHaveTextContent('Needs cleanup · 1 external work without heartbeat in Round 5'))
     const silent = within(list).getByRole('list', { name: 'Registered external work with no heartbeat' })
@@ -155,10 +102,7 @@ describe('Needs cleanup on Work → Activity', () => {
   // it and said "None".
   it('lists registered work silent that only external_work holds, not working', async () => {
     view = round => planView(round, { working: false, onlyRecorded: true })
-    page('#work')
-    await summary()
-    await waitFor(() => expect(entry()).toHaveTextContent('Needs cleanup: 1 external work without heartbeat in Round 5 ›'))
-    await go('#work?section=activity')
+    page('#work?section=activity')
     const list = await screen.findByRole('region', { name: 'Needs cleanup' })
     await waitFor(() => expect(within(list).getByRole('list', { name: 'Registered external work with no heartbeat' })).toHaveTextContent('TD-457: fix the landing gate'))
     expect(list).not.toHaveTextContent("None in Round 5's plan view.")
@@ -174,17 +118,10 @@ describe('Needs cleanup on Work → Activity', () => {
   })
 })
 
-describe('what cannot be read says Unknown, on the entry and the list alike', () => {
-  it('a plan view older than 60 s leaves the registered work Unknown, listed as last read and not counted', async () => {
+describe('what cannot be read says Unknown', () => {
+  it('a plan view older than 60 s leaves the registered work Unknown, listed as last read', async () => {
     view = round => planView(round, { asOf: new Date(NOW - 120_000).toISOString() })
-    page('#work')
-    await summary()
-    await waitFor(() => expect(entry()).toHaveTextContent(/^Needs cleanup: external work without heartbeat in Round 5 Unknown: Round 5's plan view is older than 60 s; as of .+ ›$/))
-    // The same old view behind every other count of the page (R5:5.5-4 audit): the tab under the row says its counts
-    // are that snapshot's.
-    const asOf = new Date(NOW - 120_000).toISOString()
-    expect(document.querySelector('[data-tab-stale]')).toHaveTextContent(`As last read · Round 5's plan view is older than 60 s; as of ${asOf}. What this tab counts is that snapshot, not now.`)
-    await go('#work?section=activity')
+    page('#work?section=activity')
     const list = await screen.findByRole('region', { name: 'Needs cleanup' })
     await waitFor(() => expect(list).toHaveTextContent('Registered external work with no heartbeat for over 60 seconds · Unknown · Round 5 only'))
     expect(list).toHaveTextContent('As last read:')
@@ -192,30 +129,3 @@ describe('what cannot be read says Unknown, on the entry and the list alike', ()
   })
 })
 
-// 2026-12-02: plan steps no longer wait on the Owner's sign-off; the lamp counts none.
-describe('the lamp of the round tab', () => {
-  it('is green for this round only', async () => {
-    view = round => planView(round, { clean: true })
-    page('#work')
-    const card = await summary()
-    const lamp = () => card.querySelector('[data-summary-tone]')!
-    await waitFor(() => expect(lamp()).toHaveAttribute('data-summary-tone', 'ok'))
-    expect(lamp().getAttribute('aria-label')).toBe('Nothing for you, as far as read: in Round 5, no step stopped')
-  })
-})
-
-describe('the round list from a GET /progress that stopped answering', () => {
-  const iso = (age: number) => new Date(NOW - age).toISOString()
-
-  it('says no round only from a GET /progress that is now; an old one is as of then, and Needs cleanup gives no number', async () => {
-    const empty = { ...progressBody, plan: [], hosts: progressBody.hosts.map(h => ({ ...h, reported_offline: false })), generated_at: prod.as_of }
-    client.setQueryData(['agent-runtime-progress'], (await import('@/api/agentRuntime')).parseRuntimeProgress(empty), { updatedAt: NOW - 31_000 })
-    hang = true
-    page('#work')
-    const card = await summary()
-    await waitFor(() => expect(card).toHaveTextContent(`The runtime held no round as of ${iso(31_000)}; whether it holds one now is Unknown · GET /progress last answered 31 s ago (${iso(31_000)}).`))
-    expect(card).not.toHaveTextContent('The runtime holds no round yet.')
-    expect(entry()).not.toHaveTextContent(/\d+\+? (offline hosts?|external works?)/)
-    expect(entry()).toHaveTextContent(`which round to read is Unknown: GET /progress last answered 31 s ago (${iso(31_000)}), when it listed no round`)
-  })
-})

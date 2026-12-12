@@ -11,7 +11,7 @@ import { useEffect, useRef } from 'react'
 import { COORDINATOR_WINDOW } from '@/api/agentRuntimeBus'
 import { canonicalQuery, hashNamesSection, scrollAfterShell } from '@/lib/shell/useHashSection'
 import { NeedsCleanupSection } from '../agents/NeedsCleanup'
-import { WorkPlanView } from '../agents/WorkPlanView'
+import { LOBBY, WORK_PAGE } from '@/lib/lobby'
 import { WORK_SECTION_TITLES, useWorkView, type WorkSection } from '../agents/workViewModel'
 import { DeliveryBoundaries } from '../agents/DeliveryBoundaries'
 import { CiSection } from '../ci/CiSection'
@@ -32,7 +32,8 @@ function CoordinatorNote({ view, now }: { view: OwnerConsoleData['coordinator'];
 }
 
 /**
- * Work (R5:5.5-2, Design v3.6 WorkPage): the round's summary and its tabs (WorkPlanView); or, a step away, one of the
+ * Work (R5:5.5-2, Design v3.6 WorkPage): a link to every line's plan in the Lobby (the round's tabs read the old plan
+ * tree, 5-approvals/I5); or, a step away, one of the
  * pages that were further down the same page before: Goals (the goal cards), Activity (the runtime as a whole: what
  * needs cleanup (R5:5.5-4: offline hosts and registered work with no heartbeat, moved off Work's top), Now, open goals,
  * crew, quota, the release lane, threads in progress) and Commit lineage. Each is drawn, and read, only
@@ -58,9 +59,11 @@ export function OwnerWork({ data }: { data: OwnerConsoleData }) {
     window.addEventListener('hashchange', toPlan)
     return () => { cancel(); window.removeEventListener('hashchange', toPlan) }
   }, [key])
+  // The round and its tabs read the old plan tree; the Console sends those addresses to the Lobby (lib/lobby.ts), and
+  // this link is all that is left where it cannot (a server with no Lobby).
   if (view.kind === 'tab') return <section aria-label="Work" className="flex min-w-0 flex-col gap-3">
     <h2 className="sr-only">Work</h2>
-    <WorkPlanView tab={view.tab} />
+    <ActionLink href={`${LOBBY}${WORK_PAGE}`}>Every line's plan and progress · Lobby ›</ActionLink>
   </section>
   return <WorkSectionPage section={view.section} data={data} />
 }

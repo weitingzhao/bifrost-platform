@@ -20,7 +20,6 @@ import type { ConfirmDialogProps } from '@/components/ConfirmDialog'
 import { shellSelfHealthQuery } from '@/domains/foundation/shell/useShellStatusLine'
 import type { PlatformAuthContextValue } from '@/hooks/platformAuthContext'
 
-vi.mock('../../agents/WorkPlanView', () => ({ WorkPlanView: () => <section data-testid="plan-view" /> }))
 // Exercise Command's confirmation contract without loading Radix's separate React instance in CI.
 vi.mock('@/components/ConfirmDialog', () => ({
   ConfirmDialog: ({ open, title, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) => open && (
@@ -395,16 +394,16 @@ describe('Owner Console entries', () => {
 
 
 
-  it('puts the aggregate plan view on Work, and the runtime cards with the release lane on its Activity page', async () => {
+  it('puts a link to every line\'s plan on Work, and the runtime cards with the release lane on its Activity page', async () => {
     show('#work')
-    expect(screen.getByTestId('plan-view')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Every line's plan and progress/ })).toHaveAttribute('href', '/lobby/#brief?b=lines-plan')
     expect(screen.queryByRole('region', { name: 'Coordinator' })).toBeNull()
     await go('#work?section=activity', 'Work')
     const now = screen.getByRole('region', { name: 'Coordinator' })
     for (const name of ['Release lane']) {
       expect(now.compareDocumentPosition(screen.getByRole('region', { name })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
-    expect(screen.queryByTestId('plan-view')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Every line's plan and progress/ })).toBeNull()
   })
 
 
