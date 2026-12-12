@@ -151,6 +151,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	out = append(out, installs...)
 	t.mark("unitInstallReadings")
 	out = append(out, ciFailureReadings(runs, s.tasks, w)...)
+	out = append(out, ciFailedRunReadings(runs, w)...)
 	t.mark("ciFailureReadings")
 	judged, err := s.ofType("prod_release_judged", w.From, farFuture)
 	if err != nil {

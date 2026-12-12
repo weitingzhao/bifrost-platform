@@ -76,7 +76,10 @@ func landRefusalID(b map[string]any) string {
 // LandOutcomesDefinitionVersion is land_outcomes' own version.
 // 2: a refusal's reason is its admission id, not the text before its first
 // colon (every refusal begins "refused:", so all read "refused").
-const LandOutcomesDefinitionVersion = "2"
+// 3: a run with no outcome that carries a refusal is refused, not unrecorded
+// (the pipeline writes outcome only when it landed; a refused run fails and
+// carries refusal: until 2026-12-11 every refusal read unrecorded).
+const LandOutcomesDefinitionVersion = "3"
 
 // trailersAdded says the run added trailers to the commit it landed. The
 // pipeline writes none (or nothing) when it added none.
@@ -110,6 +113,9 @@ func landReadings(rows []eventlog.Row, w Window) []Reading {
 	outcomes := map[string]int{}
 	for _, r := range runs {
 		o := r.outcome
+		if o == "" && r.refusal != "" {
+			o = "refused"
+		}
 		if o == "" {
 			o = "unrecorded"
 		}
@@ -119,7 +125,7 @@ func landReadings(rows []eventlog.Row, w Window) []Reading {
 		}
 		outcomes[key]++
 	}
-	odef := def(src, "runs by outcome (landed, refused, unrecorded when the run has none); refused by the admission id of its refusal (refusal_id, else the id its text matches, else other)")
+	odef := def(src, "runs by outcome (landed; refused when the run carries a refusal; unrecorded when it has neither); refused by the admission id of its refusal (refusal_id, else the id its text matches, else other)")
 	odef.Version = LandOutcomesDefinitionVersion
 	if len(outcomes) == 0 {
 		r := finish(Reading{Name: "land_outcomes", Unit: "count", Window: w, Definition: odef}, false)
