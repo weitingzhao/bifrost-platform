@@ -223,6 +223,11 @@ type CapRoute struct {
 	// absent when the row says none.
 	Means    string `json:"means,omitempty"`
 	Category string `json:"category,omitempty"`
+	// Counts, Gives and Example are the contract row's own too (capDomain),
+	// absent when the row says none.
+	Counts  string `json:"counts,omitempty"`
+	Gives   string `json:"gives,omitempty"`
+	Example string `json:"example,omitempty"`
 }
 
 // uncountedRoutes are routes the request counter does not record, so their
@@ -466,6 +471,14 @@ type capDomain struct {
 			// optional, the domain's line writes them, nothing checks them.
 			Means    string `json:"means"`
 			Category string `json:"category"`
+			// Counts says what the answer counts and what it leaves out;
+			// Gives the answer's shape, its top-level fields in words;
+			// Example one short answer or the part of one a reader looks
+			// at. Optional like Means; the SDK scores an interface's
+			// definition and shape from them (sdk-map-ui m_01M9MPDNRQ).
+			Counts  string `json:"counts"`
+			Gives   string `json:"gives"`
+			Example string `json:"example"`
 		} `json:"request_response"`
 		Commands []struct {
 			Kind   string   `json:"kind"`
@@ -901,7 +914,7 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 					continue
 				}
 				cr := CapRoute{Domain: dID, Method: r.Method, Path: r.Path, Handler: r.Handler, Consumers: nonNil(r.Consumers), CallsMeasured: c.CallsMeasured,
-					Means: r.Means, Category: r.Category}
+					Means: r.Means, Category: r.Category, Counts: r.Counts, Gives: r.Gives, Example: r.Example}
 				if why, ok := uncountedRoutes[r.Path]; ok && c.CallsMeasured {
 					cr.CallsMeasured, cr.CallsWhy = false, why
 				}
