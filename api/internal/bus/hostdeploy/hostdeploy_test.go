@@ -16,7 +16,7 @@ import (
 func TestBodyRefusesWhatTheHostCannotPull(t *testing.T) {
 	ok := Desired{Host: "primary", Component: ComponentOperatorPlane, Version: "4f0bf512b0aa", Digest: "sha256:" + strings.Repeat("a", 64), RequestID: "appr_f6e6bd57db65dccb"}
 	b, err := Body(ok)
-	if err != nil || b["subject"] != "primary/operator-plane" || b["change"] != "desired" || b["ref"] != Ref {
+	if err != nil || b["subject"] != "primary/operator-plane" || b["change"] != "desired" || b["ref"] != Ref("primary") {
 		t.Fatalf("good desire: %v %v", b, err)
 	}
 	if err := eventlog.CheckBody(Type, b); err != nil {

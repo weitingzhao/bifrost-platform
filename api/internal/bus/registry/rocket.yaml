@@ -45,13 +45,13 @@ channels:
   ci.run.started:
     address: ev.rocket.{env}.ci.run.started
     x-bifrost:
-      version: 1
+      version: 2
       lane: event
       guarantee: best-effort
       subject: "<pipelinerun>@<sha40>"
       publisher: gate-cluster
       domain: verification
-      ref: "/api/v1/delivery/runs/{run}"
+      ref: "/api/v1/delivery/runs/{run}/steps"
       reconcile: "gate-cluster relist of PipelineRuns"
       on_unread: stale
       # Display only (2026-11-17): the run's start is for watching; what
@@ -66,13 +66,13 @@ channels:
   ci.run.finished:
     address: ev.rocket.{env}.ci.run.finished
     x-bifrost:
-      version: 1
+      version: 2
       lane: event
       guarantee: durable
       subject: "<pipelinerun>@<sha40>"
       publisher: gate-cluster
       domain: verification
-      ref: "/api/v1/delivery/runs/{run}"
+      ref: "/api/v1/delivery/runs/{run}/steps"
       reconcile: "gate-cluster relist of PipelineRuns"
       on_unread: stale
       retention: 30d
@@ -318,13 +318,13 @@ channels:
   seat.liveness.changed:
     address: ev.rocket.{env}.seat.liveness.changed
     x-bifrost:
-      version: 1
+      version: 2
       lane: event
       guarantee: durable
       subject: "<seat-or-host>"
       publisher: gate-db
       domain: coordination
-      ref: "/api/v1/seats/{seat}"
+      ref: "/api/v1/agent/threads"
       reconcile: "liveness judge rescans last_seen every 30 s"
       on_unread: stale
       retention: 30d
@@ -551,13 +551,13 @@ channels:
   data.job.finished:
     address: ev.rocket.{env}.data.job.finished
     x-bifrost:
-      version: 1
+      version: 2
       lane: event
       guarantee: best-effort
       subject: "<job>"
       publisher: gate-cluster
       domain: payload
-      ref: "/api/v1/data/clone"
+      ref: "/api/v1/cluster/data-clone"
       reconcile: "Job list"
       on_unread: stale
       retention: 30d
@@ -830,13 +830,13 @@ channels:
   host.deploy.desired:
     address: ev.rocket.{env}.host.deploy.desired
     x-bifrost:
-      version: 1
+      version: 2
       lane: event
       guarantee: durable
       subject: "<host>/<component>"
       publisher: gate-db
       domain: foundation
-      ref: "/api/v1/hosts"
+      ref: "/api/v1/hosts/{host}/desired"
       reconcile: "the ledger is the truth; the host converges on its latest desired version and its /health says what it runs"
       on_unread: stale
       retention: 400d

@@ -43,8 +43,8 @@ var (
 	digestR = regexp.MustCompile(`^[0-9a-f]{16}$`)
 )
 
-// RunRef is where a reader of a run event reads the run.
-func RunRef(run string) string { return "/api/v1/delivery/runs/" + run }
+// RunRef is where a reader of a run event reads the run: its steps (the run itself has no GET).
+func RunRef(run string) string { return "/api/v1/delivery/runs/" + run + "/steps" }
 
 // WindowRef is where a reader of a window event reads the window.
 const WindowRef = "/api/v1/delivery/release-window"

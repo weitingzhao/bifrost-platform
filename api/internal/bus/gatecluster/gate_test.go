@@ -205,7 +205,7 @@ func TestStartedOnlyForRunsCreatedAfterTheGateStarts(t *testing.T) {
 		t.Fatalf("%d ci.run.finished for runs that finished before the gate started", n)
 	}
 	e := l.events(RunStream("ci-platform-new"))[0]
-	if e.body["subject"] != "ci-platform-new@"+shaB || e.body["ref"] != "/api/v1/delivery/runs/ci-platform-new" || e.body["change"] != ChangeCreated || e.body["pipeline"] != "bifrost-ci-platform" {
+	if e.body["subject"] != "ci-platform-new@"+shaB || e.body["ref"] != "/api/v1/delivery/runs/ci-platform-new/steps" || e.body["change"] != ChangeCreated || e.body["pipeline"] != "bifrost-ci-platform" {
 		t.Errorf("body %v", e.body)
 	}
 	if len(l.errs) > 0 {

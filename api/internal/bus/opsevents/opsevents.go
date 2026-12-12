@@ -134,7 +134,7 @@ func refOf(e Event) string {
 	case TypePlugin:
 		return "/api/v1/plugins/" + e.Subject + "/status"
 	}
-	return "/api/v1/data/clone"
+	return "/api/v1/cluster/data-clone"
 }
 
 // Valid says the bus can name e.

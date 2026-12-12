@@ -171,7 +171,7 @@ func TestRefusedLandingWakesThePusher(t *testing.T) {
 		}
 	}
 	sha := strings.Repeat("d", 40)
-	ev := Event{ID: "ev-1", Type: "ci.run.finished", Subject: "land-2gmqc@" + sha, Ref: "/api/v1/delivery/runs/land-2gmqc", Change: "failed"}
+	ev := Event{ID: "ev-1", Type: "ci.run.finished", Subject: "land-2gmqc@" + sha, Ref: "/api/v1/delivery/runs/land-2gmqc/steps", Change: "failed"}
 	var asked []string
 	read := func(_ context.Context, repo, commit string) (string, bool, error) {
 		asked = append(asked, repo)
@@ -212,7 +212,7 @@ func TestLandedLandingWakesThePusherWithMainsCommit(t *testing.T) {
 		t.Fatal("no land-landed-to-pusher row")
 	}
 	sha := strings.Repeat("e", 40)
-	ev := Event{ID: "ev-30", Type: "ci.run.finished", Subject: "land-97ngv@" + sha, Ref: "/api/v1/delivery/runs/land-97ngv", Change: "succeeded"}
+	ev := Event{ID: "ev-30", Type: "ci.run.finished", Subject: "land-97ngv@" + sha, Ref: "/api/v1/delivery/runs/land-97ngv/steps", Change: "succeeded"}
 	read := func(_ context.Context, repo, commit string) (string, bool, error) {
 		return "x\n\nClaude-Session: local_pusher\n", repo == "bifrost-platform" && commit == sha, nil
 	}
@@ -261,7 +261,7 @@ func TestRefusedLandingWakeCarriesTheReason(t *testing.T) {
 	row := registry.Subscription{ID: "land-refused-to-pusher", On: []string{"ci.run.finished"}, Match: "land-", Change: "!succeeded",
 		Deliver: registry.DeliverWake, To: "commit.session", Repos: []string{"bifrost-platform"},
 		Params: map[string]string{"detail": "task-result:land/refusal"}, Guarantee: "durable", By: registry.ByDispatcher}
-	ev := Event{ID: "ev-9", Type: "ci.run.finished", Subject: "land-k88n5@" + sha, Ref: "/api/v1/delivery/runs/land-k88n5", Change: "failed"}
+	ev := Event{ID: "ev-9", Type: "ci.run.finished", Subject: "land-k88n5@" + sha, Ref: "/api/v1/delivery/runs/land-k88n5/steps", Change: "failed"}
 	read := func(context.Context, string, string) (string, bool, error) {
 		return "x\n\nClaude-Session: local_pusher\n", true, nil
 	}
@@ -415,7 +415,7 @@ func TestReleaseStarterIsWokenWithOpenRegressions(t *testing.T) {
 // was, and the letter still reads as a wake (the dispatcher's wake counts
 // depend on the "bus: " start).
 func TestWithAskOnlyOnRowsThatAsk(t *testing.T) {
-	ev := Event{ID: "ev-41", Type: "ci.run.finished", Subject: "bifrost-deliver-x-1@" + strings.Repeat("a", 40), Ref: "/api/v1/delivery/runs/x", Change: "failed"}
+	ev := Event{ID: "ev-41", Type: "ci.run.finished", Subject: "bifrost-deliver-x-1@" + strings.Repeat("a", 40), Ref: "/api/v1/delivery/runs/x/steps", Change: "failed"}
 	plain := registry.Subscription{ID: "deploy-failed-to-duty"}
 	asking := registry.Subscription{ID: "deploy-failed-to-duty", Params: map[string]string{"ask_verdict": "delivery"}}
 	letter := Body(plain, ev)

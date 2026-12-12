@@ -31,10 +31,10 @@ import (
 )
 
 // Type is the registered event type of a desired version.
-const (
-	Type = "host.deploy.desired"
-	Ref  = "/api/v1/hosts"
-)
+const Type = "host.deploy.desired"
+
+// Ref is where a reader of the event reads the host's desired version.
+func Ref(host string) string { return "/api/v1/hosts/" + host + "/desired" }
 
 // ComponentOperatorPlane is the one component a host pulls today.
 const ComponentOperatorPlane = "operator-plane"
@@ -101,7 +101,7 @@ func Body(d Desired) (map[string]any, error) {
 	return map[string]any{
 		"subject": d.Host + "/" + d.Component, "host": d.Host, "component": d.Component,
 		"version": d.Version, "digest": d.Digest, "request_id": d.RequestID,
-		"ref": Ref, "change": "desired",
+		"ref": Ref(d.Host), "change": "desired",
 	}, nil
 }
 

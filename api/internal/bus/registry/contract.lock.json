@@ -37,12 +37,12 @@
       "hash": "233c454d9e0eaf96"
     },
     "ci.run.finished": {
-      "version": 1,
-      "hash": "07d82110aab68a9b"
+      "version": 2,
+      "hash": "1ab7ea5101b3f10a"
     },
     "ci.run.started": {
-      "version": 1,
-      "hash": "cc73ab509ebbeb28"
+      "version": 2,
+      "hash": "484374a72f28c9b7"
     },
     "ci.uistable.blocked": {
       "version": 1,
@@ -73,8 +73,8 @@
       "hash": "3896228c84053aa7"
     },
     "data.job.finished": {
-      "version": 1,
-      "hash": "560f303ba315699b"
+      "version": 2,
+      "hash": "437c2d0ed3ab43d0"
     },
     "env.health.changed": {
       "version": 2,
@@ -101,8 +101,8 @@
       "hash": "7206a89ad9f7d8c8"
     },
     "host.deploy.desired": {
-      "version": 1,
-      "hash": "449d2ae5ce61f69c"
+      "version": 2,
+      "hash": "5d7c248dec7b6b31"
     },
     "law.scan.recorded": {
       "version": 1,
@@ -181,8 +181,8 @@
       "hash": "b414435fad9374b5"
     },
     "seat.liveness.changed": {
-      "version": 1,
-      "hash": "8295b1aa1b273cc3"
+      "version": 2,
+      "hash": "0ad2ac09813ddaba"
     },
     "seat.mail.arrived": {
       "version": 1,

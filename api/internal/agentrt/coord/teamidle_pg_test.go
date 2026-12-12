@@ -88,12 +88,12 @@ func TestASideWaitingOnItsCIRunIsNotAnIdleTeamPG(t *testing.T) {
 			return err
 		}))
 	}
-	run("ci.run.started", map[string]any{"run": "ci-platform-wait1", "commit": sha, "pipeline": "bifrost-ci-platform", "change": "created", "subject": "ci-platform-wait1@" + sha, "ref": "/api/v1/delivery/runs/ci-platform-wait1"})
+	run("ci.run.started", map[string]any{"run": "ci-platform-wait1", "commit": sha, "pipeline": "bifrost-ci-platform", "change": "created", "subject": "ci-platform-wait1@" + sha, "ref": "/api/v1/delivery/runs/ci-platform-wait1/steps"})
 	now := time.Now()
 	if n, err := coord.FlagIdleTeams(ctx, db, sides, nil, commits, lines, nil, nil, now); err != nil || n != 0 {
 		t.Fatalf("a side waiting on CI was said idle: %d, %v", n, err)
 	}
-	run("ci.run.finished", map[string]any{"run": "ci-platform-wait1", "commit": sha, "pipeline": "bifrost-ci-platform", "change": "succeeded", "status": "True", "reason": "Succeeded", "subject": "ci-platform-wait1@" + sha, "ref": "/api/v1/delivery/runs/ci-platform-wait1"})
+	run("ci.run.finished", map[string]any{"run": "ci-platform-wait1", "commit": sha, "pipeline": "bifrost-ci-platform", "change": "succeeded", "status": "True", "reason": "Succeeded", "subject": "ci-platform-wait1@" + sha, "ref": "/api/v1/delivery/runs/ci-platform-wait1/steps"})
 	if n, err := coord.FlagIdleTeams(ctx, db, sides, nil, commits, lines, nil, nil, now.Add(time.Minute)); err != nil || n != 1 {
 		t.Fatalf("the run finished, the team is not said: %d, %v", n, err)
 	}
