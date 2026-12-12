@@ -261,8 +261,24 @@ func TestKeptAnswerIsShortAndNeverOutlivesAFailure(t *testing.T) {
 	if again := readNow(t, s); f.reads != reads || again.AsOf != first.AsOf {
 		t.Fatalf("within the minute Gitea was read again (%d to %d reads)", reads, f.reads)
 	}
+	// Past the minute the kept answer is given at once and a newer one is read behind it.
 	now = now.Add(2 * time.Second)
+	if stale := readNow(t, s); stale.AsOf != first.AsOf {
+		t.Fatalf("past the minute the caller waited for a new read: as of %s", stale.AsOf)
+	}
+	s.bg.Wait()
+	if f.reads == reads {
+		t.Fatal("past the minute nothing read a newer answer")
+	}
+	if newer := readNow(t, s); newer.AsOf == first.AsOf {
+		t.Fatalf("the newer answer was not kept: still as of %s", newer.AsOf)
+	}
+	// A read behind the kept answer that fails drops it: the next caller reads, and sees the failure.
+	now = now.Add(keepFor)
 	f.headErr[infraRepo] = errors.New("gitea: main could not be read")
+	readNow(t, s)
+	s.bg.Wait()
+	reads = f.reads
 	failed := readNow(t, s)
 	if f.reads == reads || len(failed.Laws) != 0 || len(failed.Skills) != 0 {
 		t.Fatalf("an expired answer stood in for a failed read: %d laws", len(failed.Laws))
@@ -271,6 +287,12 @@ func TestKeptAnswerIsShortAndNeverOutlivesAFailure(t *testing.T) {
 	delete(f.headErr, infraRepo)
 	if back := readNow(t, s); f.reads == reads || len(back.Laws) != 4 {
 		t.Fatalf("the failed answer was kept: %d laws", len(back.Laws))
+	}
+	// An answer older than staleFor is not given: the caller waits for a new read.
+	reads = f.reads
+	now = now.Add(staleFor)
+	if late := readNow(t, s); f.reads == reads || late.AsOf != now.UTC().Format(time.RFC3339) {
+		t.Fatalf("an answer %s old was given (as of %s)", staleFor, late.AsOf)
 	}
 }
 

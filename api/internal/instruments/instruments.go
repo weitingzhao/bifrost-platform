@@ -15,6 +15,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -29,6 +30,12 @@ const (
 
 	keepFor  = 60 * time.Second
 	readTime = 60 * time.Second
+	// staleFor is how old a kept answer may still be given while a newer one
+	// is read behind it. A read lists both repositories' trees afresh at each
+	// new commit of main and took 5 to 8 s on PROD (sdk-read-times, 12-12),
+	// every minute's first caller waiting for it; past staleFor the caller
+	// waits again, so an answer read once is not shown for hours.
+	staleFor = 30 * time.Minute
 )
 
 // Source reads the repositories. Files maps the path of every file of a commit
@@ -104,14 +111,21 @@ type Report struct {
 	Unread  []Unread `json:"unread"`
 }
 
-// Service keeps a complete answer for a short while. An answer in which a
-// source could not be read is not kept: the next request reads again.
+// Service keeps a complete answer for a short while. Past keepFor it is still
+// given, up to staleFor, while a newer one is read behind it. An answer in
+// which a source could not be read is not kept, and drops the kept one: the
+// next request reads again and names what could not be read.
 type Service struct {
 	src  Source
 	now  func() time.Time
-	gate chan struct{}
+	gate chan struct{} // one build at a time
+	mu   sync.Mutex
 	kept *Report
 	at   time.Time
+	// refreshing is set while a build behind a kept answer runs; bg counts
+	// those builds, for tests to wait on.
+	refreshing bool
+	bg         sync.WaitGroup
 }
 
 // New returns a Service reading from src.
@@ -119,29 +133,76 @@ func New(src Source) *Service {
 	return &Service{src: src, now: time.Now, gate: make(chan struct{}, 1)}
 }
 
-// Read answers from the kept report or from the source; one reader at a time,
+// Read answers from the kept report or from the source; one build at a time,
 // so that a page opened twice reads Gitea once. The only error is ctx ending
-// while waiting for that reader.
+// while waiting for that build.
 func (s *Service) Read(ctx context.Context) (Report, error) {
+	if out, ok := s.fromKept(); ok {
+		return out, nil
+	}
 	select {
 	case s.gate <- struct{}{}:
 		defer func() { <-s.gate }()
 	case <-ctx.Done():
 		return Report{}, ctx.Err()
 	}
-	now := s.now()
-	if s.kept != nil && now.Sub(s.at) < keepFor {
-		return *s.kept, nil
+	// Another caller may have read it while this one waited.
+	if out, ok := s.fromKept(); ok {
+		return out, nil
 	}
-	s.kept = nil
 	// The read outlives a caller who leaves: the next one is waiting for it.
 	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readTime)
 	defer cancel()
-	report, complete := build(readCtx, s.src, now)
+	return s.build(readCtx), nil
+}
+
+// fromKept is the kept answer, if there is one young enough to give; one past
+// keepFor starts a newer read behind it.
+func (s *Service) fromKept() (Report, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.kept == nil {
+		return Report{}, false
+	}
+	age := s.now().Sub(s.at)
+	if age >= staleFor {
+		s.kept = nil
+		return Report{}, false
+	}
+	if age >= keepFor && !s.refreshing {
+		s.refreshing = true
+		s.bg.Add(1)
+		go s.refresh()
+	}
+	return *s.kept, true
+}
+
+// refresh reads a newer answer behind the kept one.
+func (s *Service) refresh() {
+	defer s.bg.Done()
+	s.gate <- struct{}{}
+	defer func() { <-s.gate }()
+	ctx, cancel := context.WithTimeout(context.Background(), readTime)
+	defer cancel()
+	s.build(ctx)
+	s.mu.Lock()
+	s.refreshing = false
+	s.mu.Unlock()
+}
+
+// build reads the answer and keeps it if complete, or drops the kept one.
+// The caller holds the gate.
+func (s *Service) build(ctx context.Context) Report {
+	now := s.now()
+	report, complete := build(ctx, s.src, now)
+	s.mu.Lock()
 	if complete {
 		s.kept, s.at = &report, now
+	} else {
+		s.kept = nil
 	}
-	return report, nil
+	s.mu.Unlock()
+	return report
 }
 
 // reading is one build of the report.
