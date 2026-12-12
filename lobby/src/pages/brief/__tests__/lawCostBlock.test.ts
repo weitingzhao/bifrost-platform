@@ -25,7 +25,7 @@ describe('law-cost', () => {
     const b = lawCostBlock('law-cost', spec, sources([ratio, eta, added, ...blocks, wait]), now)
     expect(b.rows.map(r => r[0]!.text)).toEqual(['law_landing_ratio', 'law_landing_eta_days', 'law_landings_added', 'law_blocks', 'law_blocks', 'law_wait_minutes', 'law_scan_origin', 'law_scan_label'])
     expect(b.rows[3]!.map(c => c.text)).toEqual(['law_blocks', 'kind=prod_refused law=CORE-1', '223'])
-    expect(b.card).toMatchObject({ state: 'clear', main: { value: '84%', unit: 'landed' }, gauge: { good: 107, of: 127 }, say: '1 landed in the window; about 140 days left at this pace' })
+    expect(b.card).toMatchObject({ state: 'clear', main: { value: '84.2%', unit: 'landed' }, gauge: { good: 107, of: 127 }, say: '1 landed in the window; about 140 days left at this pace' })
   })
 
   it('says there is no pace when the readout has no eta, and watches', () => {

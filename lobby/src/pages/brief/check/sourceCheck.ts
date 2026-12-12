@@ -40,7 +40,7 @@ export function compare(line: string, way: Way, bodies: readonly unknown[], now:
 function ownPairs(w: Pick<Widget, 'value' | 'unit' | 'share'>): Pair[] {
   const m = /^([\d,]+) ?(?:of|\/) ?([\d,]+)/.exec(w.unit), shown = m ? { good: +m[1]!.replace(/,/g, ''), of: +m[2]!.replace(/,/g, '') } : w.share
   return [
-    ...(/^\d+%$/.test(w.value) && shown?.of ? [{ what: 'its percent', said: w.value, source: pct(shown.good, shown.of) }] : []),
+    ...(/^\d+(\.\d)?%$/.test(w.value) && shown?.of ? [{ what: 'its percent', said: w.value, source: pct(shown.good, shown.of) }] : []),
     ...(m && w.share ? [{ what: 'its share', said: `${shown!.good} of ${shown!.of}`, source: `${w.share.good} of ${w.share.of}` }] : []),
   ]
 }

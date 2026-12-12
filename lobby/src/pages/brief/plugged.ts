@@ -1,4 +1,4 @@
-import { type CodeLeft, type Data, HOST, type Host, type Plug, type Widget, start } from 'bifrost-sdk/agents'
+import { type AgentReads, type CodeLeft, type Data, HOST, type Host, type Plug, type Widget, start } from 'bifrost-sdk/agents'
 import PROPOSAL from './categories.json'
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
@@ -85,8 +85,9 @@ function opens(hash: string, q: URLSearchParams): string | null | undefined {
   return !preset && !parseBriefHash(hash).lobby ? undefined : dom
 }
 
-/** The seat that keeps the map, where this system's domains are added; its page is its domain's. */
-const MAP_KEEPER = '0-2-catalog'
+/** The seat that keeps the map, where this system's domains are added: the line of the map's page, as the registry
+ *  says it (ui-blocks.json presets map), never written here (scan.py hardcoded_ids); its page is its domain's. */
+const MAP_PAGE = UI_PRESETS.find(p => p.id === 'map'), MAP_KEEPER = (MAP_PAGE && pageLine(MAP_PAGE)) ?? 'the map'
 /** What the platform's MCP calls the three changes. */
 export const CHANGE_CALLS = { try: 'try_widget_change', make: 'make_widget_change', undo: 'undo_widget_change' } as const
 /** Where Bifrost still needs code of its own to plug in, each a list (forms-acceptance 11): read when Plug in is drawn. */
@@ -96,6 +97,31 @@ const codeLeft = (): CodeLeft[] => [
   { kind: 'goes bad', name: 'Can go bad', why: "none in code: whether each widget can go bad is the hourly check's, kept with its report", items: [] },
   { kind: 'domains', name: "A source's domain", why: 'what each thing the platform gives is of, written in categories.json until the map says it', items: Object.entries((PROPOSAL as { things: Record<string, string> }).things).map(([id, of]) => ({ id, name: `${id}: ${of.replace('|', ', ')}` })) },
 ]
+
+/** What agents read of its pages: the platform's count of #brief blocks read, by harness, over the last 7 whole days,
+ *  the Console's left out (api/internal/evalreadings/viewreads.go; the SDK's own Agent reads, sdk-audit 1.0 F). */
+export type ViewReads = { window: { from: string; to: string; days: number }; readings: { name: string; labels?: Record<string, string>; value: number | null }[] }
+export function agentReadsOf(j: ViewReads): AgentReads {
+  const by: Record<string, number> = {}
+  for (const r of j.readings) { const h = r.labels?.harness; if (r.name === 'brief_block_reads' && h && h !== 'console' && r.value) by[h] = (by[h] ?? 0) + r.value }
+  return { by, days: j.window.days, from: j.window.from, to: j.window.to }
+}
+/** How the record is read: handed in by the page (usePlugs.ts), which signs in; what get_brief loads imports nothing of
+ *  the Console's (agentImports.test). */
+type Reader = () => Promise<ViewReads>
+let viewReads: Reader | null = null
+const awaiting = new Set<(f: Reader) => void>()
+export const readViewReadsBy = (f: Reader): void => { viewReads = f; for (const g of [...awaiting]) g(f); awaiting.clear() }
+/** In a browser the page hands the reader in as it loads, maybe after the SDK's page asks (opened at its address): it is
+ *  waited for, READER_WAIT_MS at most, never taken for no record (sdk-audit, check of 1.0.0). Elsewhere none comes. */
+export const READER_WAIT_MS = 10_000
+export const readerOf = (wait: boolean, ms = READER_WAIT_MS): Promise<Reader | null> => viewReads || !wait ? Promise.resolve(viewReads)
+  : new Promise(done => { const f = (r: Reader) => { clearTimeout(t); done(r) }, t = setTimeout(() => { awaiting.delete(f); done(null) }, ms); awaiting.add(f) })
+const agentReads = async (): Promise<AgentReads> => {
+  const read = await readerOf(typeof window !== 'undefined')
+  if (!read) throw new Error('it is read where the Lobby runs, signed in')
+  return agentReadsOf(await read())
+}
 
 export const HOST_OF: Host = {
   // The system a source says it is plugged into, when it is this one (sdk-audit m_01M9KRBP5S).
@@ -115,6 +141,7 @@ export const HOST_OF: Host = {
   domainsFrom: { name: 'map', by: MAP_KEEPER, at: `#brief?${pageOf(DOMAIN_BY_ID.get(domainOfSeat(MAP_KEEPER) ?? '')?.preset) ?? ''}` },
   // Whether each widget can go bad is the hourly check's, kept with its report (check/goesBad.ts): nothing of it is in code.
   codeLeft,
+  agentReads,
   opens, aside: { build: buildAside, history: historyAside },
 }
 start(HOST_OF)

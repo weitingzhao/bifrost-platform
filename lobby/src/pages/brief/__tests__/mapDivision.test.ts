@@ -109,7 +109,7 @@ describe('map-division', () => {
     expect(row(b, 'bus').map(c => c.text)).toEqual(['bus', '2 of 6', '–', '6 of 6', '–', Object.values(gaps).join(' · ')])
     expect(row(b, 'plan')[1]).toMatchObject({ text: '6 of 6', tone: 'up', sub: '3 pkgs (3%)' })
     expect(b.rows.findIndex(r => r[0]!.text === 'bus')).toBeLessThan(b.rows.findIndex(r => r[0]!.text === 'plan'))
-    expect([b.card!.main.value, b.card!.say.split(' · ')[0]]).toEqual(['66%', '1 of 2 domains as designed'])
+    expect([b.card!.main.value, b.card!.say.split(' · ')[0]]).toEqual(['66.6%', '1 of 2 domains as designed'])
     expect(b.card!.exceptions.map(e => e.text)).toEqual(['bus: 2 of 6'])
     // A domain with no code has nothing to be too big or tangled: not a pass.
     const bare = of([judged('audit', { about: 'says nothing of what it is' }, ['size', 'links', 'tables'])])

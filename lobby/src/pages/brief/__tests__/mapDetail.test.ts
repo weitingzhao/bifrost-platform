@@ -71,7 +71,7 @@ describe('preset=map', () => {
 describe('the map detail blocks', () => {
   it('map-off-map: unreviewed first, the oldest unreviewed as exceptions, the places as filters', () => {
     const c = mapBlock('map-off-map', spec('map-off-map'), src(), NOW).card!
-    expect([c.main.value, c.gauge?.good, c.gauge?.of, c.say, c.scope]).toEqual(['33%', 1, 3, '2 entries nobody reviewed yet, oldest 3 d.', 'foundation · bifrost-platform'])
+    expect([c.main.value, c.gauge?.good, c.gauge?.of, c.say, c.scope]).toEqual(['33.3%', 1, 3, '2 entries nobody reviewed yet, oldest 3 d.', 'foundation · bifrost-platform'])
     expect(c.exceptions.map(e => e.text)).toEqual(['old/y', 'new/x'])
     // Where the pool serves its totals, out of every file: one entry more or less never takes it from 0% to 100%.
     const whole = (entries: object[]) => mapBlock('map-off-map', spec('map-off-map'), src({ mapOffPool: { ok: true, data: { ...POOL('bifrost-platform'), entries, total: 100, on_map: 93, off_map: 7, gap: 0 } } } as unknown as Partial<BriefSources>), NOW).card!
@@ -81,7 +81,7 @@ describe('the map detail blocks', () => {
 
   it('map-domains: N good of all, the ones not good listed', () => {
     const b = mapBlock('map-domains', spec('map-domains'), src(), NOW)
-    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['66%', 2, 3])
+    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['66.6%', 2, 3])
     expect(b.card!.exceptions.map(e => e.text)).toEqual(['foundation: problem'])
     expect(b.rows).toHaveLength(3)
   })
@@ -89,7 +89,7 @@ describe('the map detail blocks', () => {
   it('map-agent-services: the unassigned first in the table, the count on the card', () => {
     const b = mapBlock('map-agent-services', spec('map-agent-services'), src(), NOW)
     expect(b.rows.map(r => r.map(x => x.text).join(' '))).toEqual(['no row of its own 81 24', 'foundation 32 1', 'plan 2 0'])
-    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['52%', 91, 172])
+    expect([b.card!.main.value, b.card!.gauge?.good, b.card!.gauge?.of]).toEqual(['52.9%', 91, 172])
   })
 
   // 12-07, the read route's owner (0-2-catalog): seat 51/19 and repository 16/15 were counted as differing; for those
@@ -104,7 +104,7 @@ describe('the map detail blocks', () => {
 
   it('map-inventory: places with a gap, then with stale rows', () => {
     const c = mapBlock('map-inventory', spec('map-inventory'), src(), NOW).card!
-    expect([c.main.value, c.gauge?.good, c.gauge?.of]).toEqual(['99%', 4740, 4751])
+    expect([c.main.value, c.gauge?.good, c.gauge?.of]).toEqual(['99.7%', 4740, 4751])
     expect(c.exceptions.map(e => `${e.text}: ${e.aside}`).slice(0, 2)).toEqual(['bifrost-ui: gap 10', 'platform-db: 2 stale rows'])
   })
 

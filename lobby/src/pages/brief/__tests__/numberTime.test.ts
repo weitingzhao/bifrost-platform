@@ -21,7 +21,7 @@ describe('the time of a number', () => {
       const all = widgetsOf(d as never, [plugOf(b, new Map<string, WidgetModule>([['ci-issues', issues]]))], [])
       return [all.health.whole[0]!.say, pageOf(all, { kind: 'health', dom: 'ci' } as never, d as never).say]
     }
-    expect(of(datedCard(card, new Date(midnight).toISOString()))).toEqual([expect.stringMatching(/^To last midnight: 1 pipeline passes less than its target; platform, 94\.5%/), expect.stringMatching(/(^|, )to last midnight: 1 pipeline passes/i)])
+    expect(of(datedCard(card, new Date(midnight).toISOString()))).toEqual([expect.stringMatching(/^As of last midnight: 1 pipeline passes less than its target; platform, 94\.5%/), expect.stringMatching(/(^|, )as of last midnight: 1 pipeline passes/i)])
     expect(of(card).join()).not.toMatch(/midnight/)
     expect(datedCard({ ...card, id: 'services' }, new Date(midnight).toISOString()).upTo).toBeUndefined()
   })

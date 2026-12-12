@@ -17,7 +17,7 @@ describe('how well a card stands', () => {
     expect(gaugeMain({ good: 0, of: 2 }).value).toBe('0%')
   })
   it('never 100% while something is short', () => {
-    expect([[4552, 4552], [4551, 4552], [4549, 4552], [1, 14]].map(([good, of]) => shareText({ good: good!, of: of! }))).toEqual(['100%', '99%', '99%', '7%'])
+    expect([[4552, 4552], [4551, 4552], [4549, 4552], [1, 14]].map(([good, of]) => shareText({ good: good!, of: of! }))).toEqual(['100%', '99.9%', '99.9%', '7.1%'])
   })
   it('where it was, up or down, and that nothing earlier is kept', () => {
     const g = { good: 14, of: 16, what: 'classes match' }
@@ -28,8 +28,8 @@ describe('how well a card stands', () => {
   })
   it('the text face says the same', () => {
     const gauge = { good: 14, of: 16, what: 'classes match', was: { good: 13, of: 16, since: '12-07' } }
-    expect(gaugeMain(gauge)).toMatchObject({ value: '87%', tone: 'idle', grade: 'Fair' })
-    expect(cardText({ id: 'x', name: 'Class checks', scope: 's', href: '#', say: 'w', state: 'watch', exceptions: [], chart: null, size: 'm', main: gaugeMain(gauge), gauge } as unknown as CardSummary)).toContain('87% · 14 / 16 classes match (+1: 13 → 14 since 12-07)')
+    expect(gaugeMain(gauge)).toMatchObject({ value: '87.5%', tone: 'idle', grade: 'Fair' })
+    expect(cardText({ id: 'x', name: 'Class checks', scope: 's', href: '#', say: 'w', state: 'watch', exceptions: [], chart: null, size: 'm', main: gaugeMain(gauge), gauge } as unknown as CardSummary)).toContain('87.5% · 14 / 16 classes match (+1: 13 → 14 since 12-07)')
   })
 })
 

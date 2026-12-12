@@ -104,7 +104,7 @@ const system: Serving['system'] = own => {
 
 export default {
   id: 'bifrost', name: 'Bifrost', zone: 'America/Chicago', plugged: !!API, who, signs: SIGNS, system,
-  ...(API ? { first, sources: [
+  ...(API ? { first, upstreams: [
     // Asked for one reading: it may answer who is there and read nothing.
     { name: 'Bifrost’s platform', to: API, paths: /^\/(?:api\/|health$)/, check: '/api/v1/readings/evaluation?days=1&name=guard_blocks' },
     { name: 'Bifrost’s UI engine', to: ENGINE, paths: /^\/engine\//, check: '/engine/v1/live' },

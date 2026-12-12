@@ -20,7 +20,7 @@ const PROD: Reading[] = [
 describe('brief-answers', () => {
   it('says how many replies gave a page, of all and by domain', () => {
     const b = briefAnswersBlock('brief-answers', spec, sources(PROD), now)
-    expect(b.card).toMatchObject({ state: 'watch', gauge: { good: 8, of: 94 }, main: { value: '8%' }, say: '8 of 94 replies about progress gave a page' })
+    expect(b.card).toMatchObject({ state: 'watch', gauge: { good: 8, of: 94 }, main: { value: '8.5%' }, say: '8 of 94 replies about progress gave a page' })
     expect(texts(b)).toEqual(['Progress | all | 8 of 94', 'Progress | audit | not measured', 'Progress | ui | 7 of 86', 'CI | all | not measured', 'CI, asked again within 15 minutes | all | not measured'])
   })
   it('is clear only when every reply gave one', () => {

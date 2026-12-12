@@ -7,6 +7,13 @@ import { type Connection, connectionsAfter } from 'bifrost-sdk/agents'
 import { HOOKS_READ } from './briefReadList'
 import { here } from './here'
 import { CHANGES_PATH, CHANGES_READ, standWith } from './widgetChanges'
+import type { ReadDef } from './briefReadList'
+import { type ViewReads, readViewReadsBy } from './plugged'
+
+/** What agents read of the Lobby, for the SDK's own Agent reads (plugged.ts agentReadsOf): the platform's count of #brief
+ *  blocks read, by harness, over the last 7 whole days (api/internal/evalreadings/viewreads.go). */
+export const AGENT_READS_READ: ReadDef<ViewReads> = { label: 'agent reads', engine: { group: 'bus', name: 'evaluation', params: { name: 'brief_block_reads', days: '7' } }, parse: b => b as ViewReads }
+readViewReadsBy(() => pageRead(AGENT_READS_READ))
 
 /** The query the widgets' changes are read under, the Lobby's own. */
 export const CHANGES_KEY = ['scope', 'widget-changes'] as const
@@ -32,7 +39,7 @@ export function usePlugs(): ReturnType<NonNullable<PageHost['usePlugs']>> {
     void client.invalidateQueries({ queryKey: CHANGES_KEY })
     return null
   }
-  return { changes: q.data ?? [], put, told: { skill: told('skill', 'widgets'), hook: told('hook', 'widget-hint') } }
+  return { changes: q.data ?? [], ...(q.data ? { read: true } : {}), put, told: { skill: told('skill', 'widgets'), hook: told('hook', 'widget-hint') } }
 }
 
 const NONE: readonly Connection[] = []

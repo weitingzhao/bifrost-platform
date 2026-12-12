@@ -77,7 +77,7 @@ describe('what the fixes did (History)', () => {
     ]))
     expect(c.verdicts!.map(v => `${v.id} ${v.verdict}`)).toEqual(['S9 met', 'S12 partly', 'S15 missed'])
     expect(c.verdicts![1]!.text).toBe('Title S12: 23 to 7, aim 0')
-    expect(drawn([c]).history.whole[0]).toMatchObject({ value: '33%', unit: '1 of 3 came true', count: { n: 1, of: 3 } })
+    expect(drawn([c]).history.whole[0]).toMatchObject({ value: '33.3%', unit: '1 of 3 came true', count: { n: 1, of: 3 } })
   })
   it('no fix this week is listed and not counted', () => {
     expect(drawn([card('map-fixes', src(status(), [std('S1', 3, 0, null)]))]).history.whole[0]).toMatchObject({ count: null })

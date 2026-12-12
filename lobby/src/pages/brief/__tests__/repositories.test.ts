@@ -35,7 +35,7 @@ describe('the repositories', () => {
     expect(b.notes).toEqual(['Also on the map: cluster (all).', 'Retired: bifrost-old.'])
   })
   it('the number is the map\'s: the places as they were, and the words count the repositories', () => {
-    expect(built(ANSWER).card).toMatchObject({ main: { value: '93%' }, gauge: { good: 139, of: 149 }, say: '2 repositories, 1 of them wholly on the map. 1 public, 1 private. 1 being made.' })
+    expect(built(ANSWER).card).toMatchObject({ main: { value: '93.2%' }, gauge: { good: 139, of: 149 }, say: '2 repositories, 1 of them wholly on the map. 1 public, 1 private. 1 being made.' })
   })
   it('the widget draws every one, once', () => {
     const f = built(ANSWER).card.mapFace!.repos!
