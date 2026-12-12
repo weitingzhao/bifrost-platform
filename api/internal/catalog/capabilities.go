@@ -229,16 +229,17 @@ type CapRoute struct {
 	Gives   string `json:"gives,omitempty"`
 	Example string `json:"example,omitempty"`
 	// Takes is the contract row's own too: the query parameters it is asked
-	// with, by name, absent when the row says none.
-	Takes map[string]CapTake `json:"takes,omitempty"`
+	// with, absent when the row says none ([] when it says it takes none).
+	Takes *[]CapTake `json:"takes,omitempty"`
 }
 
-// CapTake is one parameter a route takes: required when asking without it
-// is refused (HTTP 400); About says what it is, and a rule a lone required
-// flag cannot say (one of two).
+// CapTake is one parameter a route takes, as the SDK's standard/1 writes
+// it: must when asking without it is refused (HTTP 400); About says what it
+// is, and a rule a lone must cannot say (one of two).
 type CapTake struct {
-	Required bool   `json:"required,omitempty"`
-	About    string `json:"about,omitempty"`
+	Name  string `json:"name"`
+	Must  bool   `json:"must,omitempty"`
+	About string `json:"about,omitempty"`
 }
 
 // uncountedRoutes are routes the request counter does not record, so their
@@ -492,7 +493,7 @@ type capDomain struct {
 			Example string `json:"example"`
 			// Takes is the query parameters it is asked with (CapTake), so
 			// an asker knows what a bare ask is refused for (m_01M9MPY3FB).
-			Takes map[string]CapTake `json:"takes"`
+			Takes *[]CapTake `json:"takes"`
 		} `json:"request_response"`
 		Commands []struct {
 			Kind   string   `json:"kind"`
