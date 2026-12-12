@@ -275,3 +275,30 @@ func TestBriefDirFollowsTheRegistry(t *testing.T) {
 		}
 	}
 }
+
+// m_01M9MPY3FB: after a restart the last whole answer kept is served at
+// once; the first request does not wait for a build.
+func TestOverlapRouteServesTheKeptAnswerAfterARestart(t *testing.T) {
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	s := overlapScanner(t, t0.Add(24*time.Hour))
+	f := newOverlapFixture(t0)
+	get := func(rt OverlapRoute) Overlap {
+		t.Helper()
+		w := httptest.NewRecorder()
+		rt.ServeHTTP(w, httptest.NewRequest("GET", "/catalog/overlap", nil))
+		var o Overlap
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &o) != nil {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		return o
+	}
+	first := get(NewOverlapRoute(s, f.inputs()))
+	reads := f.reads
+	// The restarted platform would count one more commit if it built.
+	f.commits = append(f.commits, OverlapCommit{Repo: "r", SHA: "c9", Session: "s2", At: t0.Add(2 * time.Hour)})
+	f.files["c9"] = []string{"api/internal/a/a.go"}
+	again := get(NewOverlapRoute(s, f.inputs()))
+	if f.reads != reads || again.Totals.Commits != first.Totals.Commits || !again.ReadAt.Equal(first.ReadAt) {
+		t.Fatalf("restart: reads %d -> %d, totals %+v, read_at %v want %v", reads, f.reads, again.Totals, again.ReadAt, first.ReadAt)
+	}
+}

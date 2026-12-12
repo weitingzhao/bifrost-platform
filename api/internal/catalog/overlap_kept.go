@@ -205,6 +205,21 @@ func ownPart(seat, repo, p string, blockLines map[string][]string) bool {
 
 const keptOverlapSum = "overlap-sum"
 
+// keptOverlapDoc is the last whole answer, served after a restart until the
+// first build there is done (loadKeptLocked).
+const keptOverlapDoc = "overlap-doc"
+
+// keepOverlapDoc keeps a whole answer for the next restart.
+func (s *Scanner) keepOverlapDoc(o Overlap) {
+	raw, err := json.Marshal(o)
+	if err == nil {
+		err = s.kept().Write(keptOverlapDoc, raw)
+	}
+	if err != nil {
+		slog.Warn("catalog: keep the overlap's answer", "err", err)
+	}
+}
+
 // overlapSumStale is how old the kept sum may be before S21 is not measured.
 const overlapSumStale = 24 * time.Hour
 

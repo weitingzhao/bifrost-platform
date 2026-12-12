@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -37,6 +38,10 @@ const overlapPartialTTL = time.Minute
 
 // overlapEvery is the gap between the builds nobody asks for.
 const overlapEvery = time.Hour
+
+// overlapKeptMax is the oldest kept answer a restarted platform serves while
+// it rebuilds: a day, so a platform down longer starts by building.
+const overlapKeptMax = 24 * time.Hour
 
 // overlapReadsPerBuild bounds the commits whose files one build reads, so a
 // cold start does not ask Gitea for a week of commits at once (TD-619): the
@@ -542,6 +547,7 @@ func (rt OverlapRoute) startBuildLocked() chan struct{} {
 		c.mu.Unlock()
 		if !doc.partial {
 			rt.Scanner.keepOverlapSum(doc)
+			rt.Scanner.keepOverlapDoc(doc)
 		} else {
 			time.AfterFunc(overlapPartialTTL, func() {
 				c.mu.Lock()
@@ -551,6 +557,23 @@ func (rt OverlapRoute) startBuildLocked() chan struct{} {
 		}
 	}()
 	return done
+}
+
+// loadKeptLocked fills an empty cache with the last whole answer kept, so
+// the first request after a restart is served at once, while a rebuild runs
+// behind it, instead of waiting for the build (21 slow or failed in 7 days
+// on PROD, m_01M9MPY3FB). An answer older than overlapKeptMax is not used.
+func (rt OverlapRoute) loadKeptLocked() {
+	c := rt.cache
+	raw, err := rt.Scanner.kept().Read(keptOverlapDoc)
+	if err != nil || raw == nil {
+		return
+	}
+	var doc Overlap
+	if json.Unmarshal(raw, &doc) != nil || doc.ReadAt.IsZero() || rt.Scanner.now().Sub(doc.ReadAt) > overlapKeptMax {
+		return
+	}
+	c.at, c.doc, c.have = doc.ReadAt, doc, true
 }
 
 // Latest is the newest answer in memory (ok false before the first build);
@@ -578,6 +601,9 @@ func (rt OverlapRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		now := rt.Scanner.now()
 		c := rt.cache
 		c.mu.Lock()
+		if !c.have {
+			rt.loadKeptLocked()
+		}
 		if c.have {
 			doc = c.doc
 			ttl := overlapTTL
