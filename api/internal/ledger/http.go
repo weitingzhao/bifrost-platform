@@ -607,7 +607,9 @@ func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Ver
 		if err != nil {
 			return nil, nil, nil, err
 		}
+		stepsOf(ctx).done("rows")
 		latest, all = fold(rows)
+		stepsOf(ctx).done("fold")
 	} else if err := eventlog.InTx(ctx, rt.Host.DB(), func(tx pgx.Tx) error {
 		var err error
 		latest, all, err = readAll(ctx, tx)
@@ -616,6 +618,7 @@ func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Ver
 		return nil, nil, nil, err
 	}
 	pageVersions(ctx, all)
+	stepsOf(ctx).done("versions")
 	var commits []Commit
 	if rt.Evidence.Commits != nil {
 		var err error
@@ -625,6 +628,7 @@ func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Ver
 			}
 		}
 	}
+	stepsOf(ctx).done("commits")
 	return latest, all, commits, nil
 }
 
@@ -1219,6 +1223,9 @@ func partlyUnfixed(d LineDetail, delivered map[string]bool) []string {
 // HandleLines is GET /ledger/lines.
 func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	r = rt.withReadingWait(r)
+	ctx, st := withSteps(r.Context())
+	r = r.WithContext(ctx)
+	defer st.log("lines")
 	latest, all, commits, err := rt.load(r.Context())
 	if err != nil {
 		rt.Host.Fail(w, err)
@@ -1226,7 +1233,9 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	}
 	names := lines(latest)
 	details := rt.details(r.Context(), names, latest, all, commits)
+	st.done("details")
 	debt := rt.readDebt(r.Context())
+	st.done("debt")
 	out := []LineView{}
 	sum := newRollup()
 	acc := Acceptance{}
@@ -1268,6 +1277,8 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 		out = append(out, lv)
 	}
 	sum.finish()
+	st.done("lines")
+	defer st.done("answer")
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "acceptance": acc, "observing": observingOf(details, latest), "owner_waits": ownerWaits(details, latest), "computed_at": time.Now().UTC(), "window": rt.Evidence.Window, "window_days": rt.Evidence.WindowDays,
 		"daily": daily("", daysParam(r), rt.now(), latest, all, commits), "structure": structure(latest, all, rt.now())})
 }
@@ -1275,6 +1286,9 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 // HandleLine is GET /ledger/lines/{line}.
 func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 	r = rt.withReadingWait(r)
+	ctx, st := withSteps(r.Context())
+	r = r.WithContext(ctx)
+	defer st.log("line")
 	line := chi.URLParam(r, "line")
 	latest, all, commits, err := rt.load(r.Context())
 	if err != nil {
@@ -1282,17 +1296,21 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := rt.detail(r.Context(), line, latest, all, commits)
+	st.done("detail")
 	if len(d.Goals)+len(d.Standards)+len(d.Items)+d.Done.Count+len(d.Decided)+len(d.HandedOut)+len(d.HandedIn)+d.Moved.Count == 0 {
 		rt.Host.JSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "no entries for line " + line})
 		return
 	}
 	d.Daily = daily(line, daysParam(r), rt.now(), latest, all, commits)
+	st.done("daily")
 	d.Debt = rt.readDebt(r.Context()).count(line)
+	st.done("debt")
 	var tasks []TaskLetter
 	if rt.Evidence.Tasks != nil {
 		// Not read: the flows go without them.
 		tasks, _ = rt.Evidence.Tasks(r.Context(), line)
 	}
+	st.done("tasks")
 	setFlows(&d, latest, structure(latest, all, rt.now()), tasks, rt.now())
 	// ?parent= named a goal; goals are gone (5-approvals/I41) and it is
 	// ignored: the page is the whole line.
