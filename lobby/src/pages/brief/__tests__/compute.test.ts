@@ -23,6 +23,7 @@ const ALL: TelemetryMetricResult[] = [
   metric('compute_nodes_without_home_now', 'list', [{ labels: { node: 'gpu-server' }, value: 1 }]),
   metric('compute_cpu_headroom_cores', 'cores', [{ labels: { nodename: 'n1' }, value: 6 }, { labels: { nodename: 'n2' }, value: 1.5 }]),
   metric('compute_memory_headroom_gib', 'GiB', [{ labels: { nodename: 'n1' }, value: 20 }]),
+  metric('compute_memory_free_gib_now', 'GiB', [{ labels: { nodename: 'n2' }, value: 10.9 }]),
   metric('compute_disk_write_ms_p99', 'ms', [{ labels: { nodename: 'n1' }, value: 3 }, { labels: { nodename: 'n3' }, value: 140 }]),
   metric('compute_root_disk_growth_gb_per_day', 'GB/day', [{ labels: { nodename: 'n1' }, value: 0.5 }]),
   metric('compute_gpu_hours_on', 'h', [{ value: 0 }]),
@@ -158,6 +159,13 @@ describe('preset=compute', () => {
     const card = computeBlock('compute-room', page, src(DETAIL), 0).card!
     expect(card.main.unit).toContain('n2')
     expect(card.state).toBe('clear')
+  })
+
+  // m_01M9M6AS4X, 12-11: an agent read the headroom against the 7-day peak as memory free now; the card says both, named.
+  it('room says the memory free now apart from the headroom against the 7-day peak', () => {
+    const say = computeBlock('compute-room', page, src(DETAIL), 0).card!.say
+    expect(say).toMatch(/memory free now, least n2 10\.9 GiB/)
+    expect(say).toMatch(/memory headroom vs 7-day peak, least n1 20\.0 GiB/)
   })
 
   // m_01M9K2RJD3, 12-11: which machine is the fullest, and is the 4090 on now, each from the card alone.

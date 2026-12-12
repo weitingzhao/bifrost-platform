@@ -246,7 +246,7 @@ func Queries() []telemetry.QuerySpec {
 		// the system instead of copied by hand (main line "seen and felt").
 		{
 			ID:     "compute_cpu_headroom_cores",
-			Title:  "CPU headroom per node, cores",
+			Title:  "CPU headroom per node against its 7-day peak, cores",
 			Unit:   "cores",
 			Target: "a signal, no target",
 			Note:   "Allocatable CPU minus the highest container use over the window, from the recording rule bifrost_node:container_cpu_used_cores (one point a minute). Peaks on different nodes need not coincide; this is not a budget.",
@@ -254,11 +254,22 @@ func Queries() []telemetry.QuerySpec {
 		},
 		{
 			ID:     "compute_memory_headroom_gib",
-			Title:  "Memory headroom per node, GiB",
+			Title:  "Memory headroom per node against its 7-day peak, GiB",
 			Unit:   "GiB",
 			Target: "a signal, no target",
 			Note:   "Allocatable memory minus the highest container working set over the window, from the recording rule bifrost_node:container_memory_working_set_bytes.",
 			Build:  fixed(`(max by (node) (kube_node_status_allocatable{resource="memory"}) - max_over_time(bifrost_node:container_memory_working_set_bytes[` + w + `])) / 2^30`),
+		},
+		// Free now, beside the headroom against the window's peak: an agent
+		// asked "which machine has the least free memory now" read the
+		// headroom instead (sdk-audit 12-11, m_01M9M6AS4X).
+		{
+			ID:     "compute_memory_free_gib_now",
+			Title:  "Memory free per cluster node now, GiB",
+			Unit:   "GiB",
+			Target: "a signal, no target",
+			Note:   "MemAvailable from the node exporter, now: what the kernel could hand out without swapping. Not the headroom row, which is allocatable memory against the window's peak working set.",
+			Build:  fixed(perHost(`node_memory_MemAvailable_bytes{pod!=""}`) + ` / 2^30`),
 		},
 		// The same peaks as shares, so that nodes of different sizes are ranked by one measure.
 		{

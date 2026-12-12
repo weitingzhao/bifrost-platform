@@ -3908,7 +3908,7 @@
       "families": ["S", "M", "L"],
       "name": "Room per node",
       "own_card": true,
-      "answers": "Which machine is the fullest; how much CPU, memory and root disk each node has left against its 7-day peak, and how the cluster's CPU is used",
+      "answers": "Which machine is the fullest; how much memory each node has free now; how much CPU, memory and root disk each node has left against its 7-day peak, and how the cluster's CPU is used",
       "ask": [
         "还剩多少",
         "哪台快满了",
@@ -3922,8 +3922,8 @@
         "/api/v1/telemetry/overview"
       ],
       "summary": {
-        "main": "the least CPU headroom, and on which node",
-        "say": "the fullest machine (the highest share of its CPU or memory used at its 7-day peak), then the least memory headroom and the fastest root disk growth",
+        "main": "the least CPU headroom against the 7-day peak, and on which node",
+        "say": "the fullest machine (the highest share of its CPU or memory used at its 7-day peak), then the node with the least memory free now, the least memory headroom against the 7-day peak and the fastest root disk growth",
         "state": "watch with any over a stated target",
         "exceptions": "one per reading over: how many, and the worst",
         "reads": [

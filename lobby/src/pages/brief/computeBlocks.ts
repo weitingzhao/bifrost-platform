@@ -128,8 +128,8 @@ export function computeBlock(id: ComputeBlockId, spec: BriefSpec, src: BriefSour
       row('Pods waiting for a node, average', c.pending, 'compute_pods_pending_avg', g => formatReading(sum(g), g.m.unit), '0'),
       row('CI guests on the database homes now', c.guests, 'compute_guests_on_protected_now', count, '–'),
       row('Nodes missing from the home register', c.homeless, 'compute_nodes_without_home_now', g => (g.points.length ? g.points.map(p => who(p.labels)).join(', ') : 'none'), '–'),
-      row('CPU headroom, least', c.cpuRoom, 'compute_cpu_headroom_cores', g => { const e = extreme(g, true); return e ? `${e.who} ${formatReading(e.value, g.m.unit)}` : '–' }, '–'),
-      row('Memory headroom, least', c.memRoom, 'compute_memory_headroom_gib', g => { const e = extreme(g, true); return e ? `${e.who} ${formatReading(e.value, g.m.unit)}` : '–' }, '–'),
+      row('CPU headroom vs 7-day peak, least', c.cpuRoom, 'compute_cpu_headroom_cores', g => { const e = extreme(g, true); return e ? `${e.who} ${formatReading(e.value, g.m.unit)}` : '–' }, '–'),
+      row('Memory headroom vs 7-day peak, least', c.memRoom, 'compute_memory_headroom_gib', g => { const e = extreme(g, true); return e ? `${e.who} ${formatReading(e.value, g.m.unit)}` : '–' }, '–'),
       row('Disk write p99, worst', c.diskP99, 'compute_disk_write_ms_p99', g => { const e = extreme(g, false); return e ? `${e.who} ${formatReading(e.value, g.m.unit)}` : '–' }, '–'),
       row('Root disk growth, fastest', c.rootGrowth, 'compute_root_disk_growth_gb_per_day', g => { const e = extreme(g, false); return e ? `${e.who} ${formatReading(e.value, g.m.unit)}` : '–' }, '–'),
       row('4090 hours on', c.gpuHours, 'compute_gpu_hours_on', g => `${sum(g).toFixed(1)} h`, '–'),
@@ -182,7 +182,7 @@ function computeCard(id: ComputeBlockId, c: Conclusion, all: BriefSources, now: 
       interfaceLine(all.capabilities, COMPUTE_LINE),
       // One short line per fact: the column beside the number cuts a longer one (1280 wide, 12-09).
       `CPU room, least ${edge(c.cpuRoom, true)}`,
-      `Memory room, least ${edge(c.memRoom, true)}`,
+      `Memory headroom vs 7-day peak, least ${edge(c.memRoom, true)}`,
       `Disk p99, worst ${edge(c.diskP99, false)}`,
       gpuText(c),
     ],
@@ -220,8 +220,9 @@ const DETAIL: Record<Exclude<ComputeBlockId, 'compute-conclusion'>, { cols: Col[
     { id: 'compute_oom_kills', head: 'OOM kills' },
   ] },
   'compute-room': { cols: [
-    { id: 'compute_cpu_headroom_cores', head: 'CPU headroom' },
-    { id: 'compute_memory_headroom_gib', head: 'Memory headroom' },
+    { id: 'compute_cpu_headroom_cores', head: 'CPU headroom vs 7-day peak' },
+    { id: 'compute_memory_free_gib_now', head: 'Memory free now' },
+    { id: 'compute_memory_headroom_gib', head: 'Memory headroom vs 7-day peak' },
     { id: 'compute_root_disk_used_now', head: 'Root disk used' },
     { id: 'compute_root_disk_growth_gb_per_day', head: 'Root disk growth' },
   ] },
@@ -417,7 +418,7 @@ function detailCard(id: DetailId, src: Read<TelemetryOverviewResponse>, over: Ov
   }
   if (id === 'compute-room') {
     const cpu = pick('compute_cpu_headroom_cores', true)
-    return { main: cpu ? { value: formatReading(cpu.value, cpu.unit), unit: `CPU headroom, least · ${cpu.who}` } : { value: '–', unit: 'CPU headroom not measured' }, say: `${fullestText(src) ?? 'the fullest machine is not measured'} · memory least ${meanText(src, 'compute_memory_headroom_gib', true)} · root fastest ${meanText(src, 'compute_root_disk_growth_gb_per_day', false)}`, state: cpu ? state : 'unmeasured', exceptions, ...nm }
+    return { main: cpu ? { value: formatReading(cpu.value, cpu.unit), unit: `CPU headroom vs 7-day peak, least · ${cpu.who}` } : { value: '–', unit: 'CPU headroom not measured' }, say: `${fullestText(src) ?? 'the fullest machine is not measured'} · memory free now, least ${meanText(src, 'compute_memory_free_gib_now', true)} · memory headroom vs 7-day peak, least ${meanText(src, 'compute_memory_headroom_gib', true)} · root fastest ${meanText(src, 'compute_root_disk_growth_gb_per_day', false)}`, state: cpu ? state : 'unmeasured', exceptions, ...nm }
   }
   if (id === 'compute-disks') {
     const w = pick('compute_disk_write_ms_p99', false)
