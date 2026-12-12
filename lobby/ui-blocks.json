@@ -3134,14 +3134,16 @@
       "name": "Is each line working",
       "own_card": true,
       "no_summary": "who is awake, answered on the Ledgers landing and the line list (m_01M9E0RHS6)",
-      "answers": "Whether each line is awake and working, and on what",
+      "answers": "Whether each line is awake and working, and on what; asleep means no heartbeat, letter read or commit for a while, not that the line has no work",
       "ask": [
         "各线在干吗",
-        "有没有人空着",
         "有没有 agent 又死了？",
         "他们有在并行的做吗？还是说没有，就是卡住了？"
       ],
       "ask_source": "said",
+      "confused_with": {
+        "lines-now": "问「谁闲」「哪个席位闲得最久」给 lines-now"
+      },
       "url": "#brief?b=line-alive",
       "owner": "ui",
       "line": "10-cockpit",
