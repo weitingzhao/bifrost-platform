@@ -4,6 +4,7 @@ import { OpsSection } from '@/components/layout/OpsSection'
 import { LastRead } from '@/pages/shell/owner/LastRead'
 import { reasonText } from '@/pages/shell/owner/ownerModel'
 import { ARCH_NOT_IMPORTED, useRuntimeArch } from '@/pages/shell/agents/useRuntimePlan'
+import { LINES_PLAN_HASH } from '@/lib/shell/linesPlan'
 
 const TICK: Record<ArchTick, { mark: string; word: string; color: string }> = {
   true: { mark: '✓', word: 'passed', color: 'var(--color-success)' },
@@ -35,6 +36,6 @@ export function CapabilityEvidence() {
     {arch.from === 'error' && <p role="alert">Architecture unavailable: {reasonText(arch.error)}; <LastRead readAt={arch.readAt} openedAt={openedAt.current} />.</p>}
     {arch.from === 'absent' && <p>{ARCH_NOT_IMPORTED}</p>}
     {arch.from === 'runtime' && <Architecture table={arch.table} />}
-    <a href="#work?section=plan">Execution plan and step evidence</a>
+    <a href={LINES_PLAN_HASH}>Every line's plan and progress</a>
   </OpsSection>
 }

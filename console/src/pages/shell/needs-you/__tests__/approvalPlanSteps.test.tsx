@@ -101,7 +101,7 @@ describe('a request and its plan step', () => {
 
   it('says on the request\'s page which step waits on it, that none does, or that the plan could not be read', async () => {
     show(<ApprovalPlanSteps number={16} />)
-    expect(await screen.findByRole('link', { name: STEP_16 })).toHaveAttribute('href', '#work?section=plan')
+    expect(await screen.findByRole('link', { name: STEP_16 })).toHaveAttribute('href', '#brief?b=lines-plan')
     expect(screen.getByRole('link', { name: STEP_16_TOO })).toBeInTheDocument()
     cleanup()
     show(<ApprovalPlanSteps number={99} />)

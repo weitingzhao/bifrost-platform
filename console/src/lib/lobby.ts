@@ -4,6 +4,7 @@
  */
 
 import { WORK_SECTIONS } from '@/pages/shell/agents/workViewModel'
+import { LINES_PLAN_HASH } from '@/lib/shell/linesPlan'
 
 /** The Lobby's address on this host. */
 export const LOBBY = '/lobby/'
@@ -14,7 +15,7 @@ export const LOBBY = '/lobby/'
  * (5-approvals/I5, UI chief of staff's answer m_01M9MRKPPZHVM0WRWDB7Y6Q8JK). Work's other pages (Activity, Delivery,
  * CI, …: WORK_SECTIONS) do not read the tree and stay here.
  */
-export const WORK_PAGE = '#brief?b=lines-plan'
+export const WORK_PAGE = LINES_PLAN_HASH
 
 function readsPlanTree(hash: string): boolean {
   const m = /^#?work(?:\/[^?]*)?(?:\?(.*))?$/.exec(hash)

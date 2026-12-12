@@ -16,6 +16,7 @@ import type { Dept, Person } from '@/pages/shell/crew/crewModel'
 import { useCrew } from '@/pages/shell/crew/useCrew'
 import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { leadTree, moveUnder, newGroup, removeGroup, renameGroup, resetMove, setBy, setShut, toggleArchived, toggleInGroup, togglePinned, useCrewView, type CrewBy, type CrewView } from './crewView'
+import { LINES_PLAN_HASH } from '@/lib/shell/linesPlan'
 
 /*
  * Crew's sidebar (LANE-UIDESIGN, anchor design 2026-12-03): Crew's anchor is the department. Each line is a
@@ -286,7 +287,7 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
   )
 }
 
-const MENU = { plan: '#work?section=plan', work: '#work?section=delivery', now: '#command', laws: '#command?section=laws', audit: '#command?section=audit' }
+const MENU = { plan: LINES_PLAN_HASH, work: '#work?section=delivery', now: '#command', laws: '#command?section=laws', audit: '#command?section=audit' }
 
 /** A section of the seat card that folds and unfolds on its title. */
 function AroundSection({ title, children }: { title: string; children: ReactNode }) {

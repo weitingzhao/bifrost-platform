@@ -260,10 +260,10 @@ describe('NeedsYouPage', () => {
     )
     render(wrapper(<NeedsYouPage />))
     const step = await screen.findByRole('link', { name: 'Plan step 2.1-3 (yours): （你）批 PROD 迁移作业（O10、O11） — item 2.1 数据层：状态库' })
-    expect(step.getAttribute('href')).toBe('#work?section=plan')
+    expect(step.getAttribute('href')).toBe('#brief?b=lines-plan')
     const decide = screen.getByRole('region', { name: 'Decide' })
     const rows = within(decide).getAllByRole('listitem')
-    expect(within(rows[0]).getAllByRole('link').map(l => l.getAttribute('href'))).toEqual(['#approvals?id=ap-16', '#work?section=plan', '#work?section=plan'])
+    expect(within(rows[0]).getAllByRole('link').map(l => l.getAttribute('href'))).toEqual(['#approvals?id=ap-16', '#brief?b=lines-plan', '#brief?b=lines-plan'])
     expect(within(rows[1]).getAllByRole('link').map(l => l.getAttribute('href'))).toEqual(['#approvals?id=ap-99'])
   })
 

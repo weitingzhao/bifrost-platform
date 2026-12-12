@@ -1,4 +1,5 @@
 import { HOME_ROUTE, LEGACY_HASH_REDIRECTS, locationId, resolveConsoleHash, resolveHashTab } from '@/lib/shell/consoleRoutes'
+import { LINES_PLAN_HASH } from '@/lib/shell/linesPlan'
 
 /*
  * The Loop frame: the menus follow the two loops
@@ -78,7 +79,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Framework', href: '#command?section=law-framework' },
   ] },
   { id: 'plan', label: 'Plan', group: 'take-part', segment: 'Administration', question: 'What is in the plan, who has it, how far along, what got through?', tabs: [
-    { label: 'Plan', href: '#work?section=plan' },
+    { label: 'Plan', href: LINES_PLAN_HASH },
     { label: 'Tickets', href: '#command?section=tickets' },
     { label: 'Ledgers', href: '#command?section=ledgers' },
     { label: 'Dispatch', href: '#loop-soon?id=dispatch' },

@@ -447,7 +447,7 @@ it('opened by its number from the plan, says its plan step and approves the reco
   plan = () => json(planApprovals.plan)
   const button = await open('16')
   const step = await screen.findByRole('link', { name: 'Plan step 2.1-3 (yours): （你）批 PROD 迁移作业（O10、O11） — item 2.1 数据层：状态库' })
-  expect(step.getAttribute('href')).toBe('#work?section=plan')
+  expect(step.getAttribute('href')).toBe('#brief?b=lines-plan')
   expect(screen.getByRole('link', { name: 'Plan step 2.4-2: （补强）★（你）批准 — item 2.4 缩进用不换行空格' })).toBeTruthy()
   clickDecisionControl(button)
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })

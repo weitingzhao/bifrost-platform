@@ -1,6 +1,7 @@
 
 import type { ApprovalItem } from '@/api/approvals'
 import { plainTitle, type ApprovalStep } from '@/api/agentRuntimePlan'
+import { LINES_PLAN_HASH } from '@/lib/shell/linesPlan'
 
 export type ProgressPart = { work: string; step: string }
 
@@ -50,8 +51,8 @@ export function partOfLine(part: ProgressPart): string {
   return boundDocumentText(part.step === '' ? `Agent-reported: part of ${part.work}` : `Agent-reported: ${part.work} — ${part.step}`, 120)
 }
 
-/** Where the plan pane opens (Work's "Plan ›"). */
-export const PLAN_SECTION_HREF = '#work?section=plan'
+/** Where a plan step's link goes: every line's plan (Work's plan pane read the old plan tree, 5-approvals/I5). */
+export const PLAN_SECTION_HREF = LINES_PLAN_HASH
 
 /**
  * A plan step a request is the approval for, in one line of at most 160 characters: its label, the Owner's mark, its
