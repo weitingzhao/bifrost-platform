@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 const (
@@ -172,7 +174,7 @@ func (s *Service) fromKept() (Report, bool) {
 	if age >= keepFor && !s.refreshing {
 		s.refreshing = true
 		s.bg.Add(1)
-		go s.refresh()
+		safego.Go("instruments.refresh", s.refresh)
 	}
 	return *s.kept, true
 }
@@ -180,14 +182,17 @@ func (s *Service) fromKept() (Report, bool) {
 // refresh reads a newer answer behind the kept one.
 func (s *Service) refresh() {
 	defer s.bg.Done()
+	defer func() {
+		// A build that panicked leaves no refresh running: the next caller starts one.
+		s.mu.Lock()
+		s.refreshing = false
+		s.mu.Unlock()
+	}()
 	s.gate <- struct{}{}
 	defer func() { <-s.gate }()
 	ctx, cancel := context.WithTimeout(context.Background(), readTime)
 	defer cancel()
 	s.build(ctx)
-	s.mu.Lock()
-	s.refreshing = false
-	s.mu.Unlock()
 }
 
 // build reads the answer and keeps it if complete, or drops the kept one.
