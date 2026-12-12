@@ -6,10 +6,17 @@
 /** The Lobby's address on this host. */
 export const LOBBY = '/lobby/'
 
+/**
+ * Work (#work, with any section or goal) read the old plan tree, which takes no writes any more; every line's plan
+ * and progress is the Lobby's lines-plan page now (5-approvals/I5, UI chief of staff's answer m_01M9MRKPPZHVM0WRWDB7Y6Q8JK).
+ */
+export const WORK_PAGE = '#brief?b=lines-plan'
+
 /** Where an address of the Lobby's leads: the same page there; null for an address of the Console. */
 export function lobbyAddress(hash: string, at: Pick<Location, 'pathname' | 'search'> = window.location): string | null {
   // A server with no Lobby answers its path with this page: sending on from there would never end.
   if (at.pathname.startsWith(LOBBY)) return null
+  if (/^#?work(\?|\/|$)/.test(hash)) return `${LOBBY}${at.search}${WORK_PAGE}`
   return /^#?brief(\?|$)/.test(hash) ? `${LOBBY}${at.search}${hash.startsWith('#') ? hash : `#${hash}`}` : null
 }
 
