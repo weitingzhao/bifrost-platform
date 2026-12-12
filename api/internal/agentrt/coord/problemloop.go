@@ -113,6 +113,10 @@ type ProblemCase struct {
 	VerdictBy string     `json:"verdict_by"`
 	VerdictAt *time.Time `json:"verdict_at"`
 	Closed    bool       `json:"closed"`
+	// AlertResolvedAt is when an alert case's alert last resolved, if the
+	// alert has not fired again since and resolved after the letter; nil
+	// otherwise. It says nothing of the verdict: a case is closed only by one.
+	AlertResolvedAt *time.Time `json:"alert_resolved_at"`
 	// State is where the case stands: closed, judged (a verdict, not closed),
 	// seen (acknowledged, no verdict) or sent.
 	State string `json:"state"`
@@ -131,13 +135,16 @@ type InvalidVerdict struct {
 // acknowledged ones, judged those with a verdict, closed a real problem
 // handled or fixed at the source, or a false one fixed at the source, open the rest.
 type ProblemCounts struct {
-	Raised               int      `json:"raised"`
-	Seen                 int      `json:"seen"`
-	Judged               int      `json:"judged"`
-	Real                 int      `json:"real"`
-	False                int      `json:"false"`
-	Closed               int      `json:"closed"`
-	Open                 int      `json:"open"`
+	Raised int `json:"raised"`
+	Seen   int `json:"seen"`
+	Judged int `json:"judged"`
+	Real   int `json:"real"`
+	False  int `json:"false"`
+	Closed int `json:"closed"`
+	Open   int `json:"open"`
+	// OpenAlertResolved is the open alert cases whose alert has resolved
+	// since its letter (AlertResolvedAt): still owed a verdict, no longer firing.
+	OpenAlertResolved    int      `json:"open_alert_resolved"`
 	AckMedianMinutes     *float64 `json:"ack_median_minutes"`
 	VerdictMedianMinutes *float64 `json:"verdict_median_minutes"`
 	// ClosedMedianMinutes is letter to the verdict that closed it, over the
@@ -246,7 +253,16 @@ func ProblemLoop(ctx context.Context, db eventlog.DB, since time.Time, kinds map
 			}
 			out.Cases = append(out.Cases, c)
 		}
-		return lrows.Err()
+		if err := lrows.Err(); err != nil {
+			return err
+		}
+		lrows.Close()
+		latest, err := latestAlertChanges(ctx, tx, since, out.Cases)
+		if err != nil {
+			return err
+		}
+		markAlertResolved(out.Cases, latest)
+		return nil
 	})
 	if err != nil {
 		return ProblemReport{}, err
@@ -257,6 +273,59 @@ func ProblemLoop(ctx context.Context, db eventlog.DB, since time.Time, kinds map
 		out.Cases = out.Cases[:maxProblemCases]
 	}
 	return out, nil
+}
+
+// alertChange is the latest firing or resolved an alert subject had.
+type alertChange struct {
+	Change string
+	At     time.Time
+}
+
+// latestAlertChanges is, for the subjects of the alert cases, the latest
+// alert.rule.fired event since `since` (the webhook writes firing and resolved
+// under the same type and subject).
+func latestAlertChanges(ctx context.Context, tx pgx.Tx, since time.Time, cases []ProblemCase) (map[string]alertChange, error) {
+	var subjects []string
+	seen := map[string]bool{}
+	for _, c := range cases {
+		if c.Kind == problemloop.KindAlert && !seen[c.Subject] {
+			seen[c.Subject] = true
+			subjects = append(subjects, c.Subject)
+		}
+	}
+	out := map[string]alertChange{}
+	if len(subjects) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (body_json->>'subject') body_json->>'subject', coalesce(body_json->>'change', ''), at
+	  FROM agentrt.event WHERE event_type = 'alert.rule.fired' AND at >= $1 AND body_json->>'subject' = ANY($2)
+	  ORDER BY body_json->>'subject', at DESC, event_id DESC`, since, subjects)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var subject string
+		var c alertChange
+		if err := rows.Scan(&subject, &c.Change, &c.At); err != nil {
+			return nil, err
+		}
+		out[subject] = c
+	}
+	return out, rows.Err()
+}
+
+// markAlertResolved sets AlertResolvedAt on the alert cases whose subject's
+// latest change is a resolve after the case's letter.
+func markAlertResolved(cases []ProblemCase, latest map[string]alertChange) {
+	for i := range cases {
+		c := &cases[i]
+		l, ok := latest[c.Subject]
+		if c.Kind == problemloop.KindAlert && ok && l.Change == "resolved" && l.At.After(c.Letter) {
+			t := l.At
+			c.AlertResolvedAt = &t
+		}
+	}
 }
 
 // countProblems fills each case's Closed and State and counts the cases.
@@ -300,6 +369,9 @@ func countProblems(cases []ProblemCase) ProblemCounts {
 			c.State = "seen"
 		default:
 			c.State = "sent"
+		}
+		if !c.Closed && c.AlertResolvedAt != nil {
+			n.OpenAlertResolved++
 		}
 	}
 	n.Open = n.Raised - n.Closed

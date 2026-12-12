@@ -6,8 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
 )
 
 func verdictBody(t *testing.T, summary string, text any) []byte {
@@ -109,6 +113,20 @@ func TestProblemLoopPG(t *testing.T) {
 		}
 	}
 
+	// After the letters both alerts resolve; Flap's case is still open, so it
+	// counts as open and no longer firing (m_01M9JDV2E1H4Y0945JMG66HBAY).
+	ok2(t, eventlog.InTx(ctx, pool, func(tx pgx.Tx) error {
+		for _, a := range []alerts.Alert{
+			{Name: "KubePodCrashLooping", Namespace: "monitoring", Severity: "warning", Status: "resolved"},
+			{Name: "Flap", Namespace: "monitoring", Severity: "warning", Status: "resolved"},
+		} {
+			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: alerts.Stream(a.Name), Type: alerts.Type, Actor: "controller", Body: alerts.Body(a)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+
 	got, err := coord.ProblemLoop(ctx, pool, time.Now().Add(-time.Hour), kinds)
 	ok2(t, err)
 	by := map[string]coord.ProblemCase{}
@@ -121,7 +139,16 @@ func TestProblemLoopPG(t *testing.T) {
 	if c := by["ev-1"]; !c.Closed || c.State != "closed" || c.VerdictBy != b.Actor || c.Ref != "abc123" || c.Acked == nil || c.Kind != "alert" || c.Receiver != to || c.VerdictAt == nil {
 		t.Errorf("ev-1: %+v", c)
 	}
-	if c := by["ev-2"]; c.Closed || c.State != "judged" || c.Verdict != "false" || c.Acked != nil {
+	if c := by["ev-1"]; c.AlertResolvedAt == nil {
+		t.Errorf("ev-1: its alert resolved after the letter: %+v", c)
+	}
+	if c := by["ev-4"]; c.AlertResolvedAt != nil {
+		t.Errorf("ev-4: a delivery case has no alert: %+v", c)
+	}
+	if got.Counts.OpenAlertResolved != 1 {
+		t.Errorf("open_alert_resolved = %d, want 1 (ev-2; ev-1 is closed)", got.Counts.OpenAlertResolved)
+	}
+	if c := by["ev-2"]; c.Closed || c.State != "judged" || c.Verdict != "false" || c.Acked != nil || c.AlertResolvedAt == nil {
 		t.Errorf("ev-2: %+v", c)
 	}
 	if c := by["ev-4"]; c.Verdict != "" || c.State != "sent" || c.Kind != "delivery" {

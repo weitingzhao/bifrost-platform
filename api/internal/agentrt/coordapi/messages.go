@@ -289,7 +289,7 @@ func (rt Routes) HandleLetterAsks(w http.ResponseWriter, r *http.Request) {
 // roster, which the workforce read does not cover).
 func (rt Routes) HandleMailboxes(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
-	out, err := coord.ReadMailboxes(r.Context(), rt.Host.DB(), rt.roster())
+	out, err := coord.ReadMailboxes(r.Context(), rt.Host.DB(), rt.roster(), time.Now())
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
