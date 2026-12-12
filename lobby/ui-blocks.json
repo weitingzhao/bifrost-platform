@@ -2920,7 +2920,7 @@
     },
     {
       "id": "lines-now",
-      "home": null,
+      "home": "bus",
       "class": "now",
       "product": "brief",
       "kind": "block",
@@ -2952,7 +2952,7 @@
     },
     {
       "id": "lines-plan",
-      "home": null,
+      "home": "law",
       "class": "build",
       "product": "brief",
       "kind": "block",
@@ -3074,7 +3074,7 @@
     },
     {
       "id": "needs-owner",
-      "home": null,
+      "home": "owner",
       "class": "now",
       "product": "brief",
       "kind": "block",
@@ -4504,7 +4504,7 @@
     },
     {
       "id": "owed-list",
-      "home": null,
+      "home": "law",
       "class": "debt",
       "product": "brief",
       "kind": "block",
@@ -4642,7 +4642,6 @@
     },
     {
       "id": "audit-verdicts",
-      "home": null,
       "class": "history",
       "product": "brief",
       "kind": "block",
@@ -4686,7 +4685,6 @@
     },
     {
       "id": "audit-unasked",
-      "home": null,
       "class": "debt",
       "product": "brief",
       "kind": "block",

@@ -16,7 +16,7 @@ export const homeOf = (b: RegisteredBlock): string | null => (b.home !== undefin
 /** The domain a block counts in, by its id: its line's. */
 export const blockHome = (id: string): string | null => { const b = UI_BLOCKS.find(x => x.id === id); return b ? homeOf(b) : null }
 /** Every block that is a widget: of a class, not a scene nor a part of another block's page, and no reason given not to. */
-export const WIDGET_BLOCKS: readonly RegisteredBlock[] = UI_BLOCKS.filter(b => b.class && b.kind === 'block' && b.product === 'brief' && !b.no_widget && (b.home === null || !b.no_summary))
+export const WIDGET_BLOCKS: readonly RegisteredBlock[] = UI_BLOCKS.filter(b => b.class && b.kind === 'block' && b.product === 'brief' && !b.no_widget && (b.home !== undefined || !b.no_summary))
 const COUNTED: ReadonlySet<string> = new Set(WIDGET_BLOCKS.map(b => b.id))
 /** The other blocks a person may still find and put on a page: shown there, and counted nowhere. One that reads a line's
  *  plan (line) needs a page that has a line. */
@@ -84,6 +84,10 @@ function opens(hash: string, q: URLSearchParams): string | null | undefined {
   return !preset && !parseBriefHash(hash).lobby ? undefined : dom
 }
 
+/** The seat that keeps the map, where this system's domains are added; its page is its domain's. */
+const MAP_KEEPER = '0-2-catalog'
+/** What the platform's MCP calls the three changes. */
+export const CHANGE_CALLS = { try: 'try_widget_change', make: 'make_widget_change', undo: 'undo_widget_change' } as const
 export const HOST_OF: Host = {
   // The system a source says it is plugged into, when it is this one (sdk-audit m_01M9KRBP5S).
   root: '#brief', id: 'bifrost.lobby', systemId: 'bifrost', name: 'Bifrost', zone: 'America/Chicago',
@@ -96,6 +100,10 @@ export const HOST_OF: Host = {
   connects: ['*.bifrost.lan'],
   // One domain's Sources as cards first, whole; the rest once the Owner has seen it (row 10, sdk-audit m_01M9JXNK0B).
   cards: DOMAINS.filter(d => d.cards).map(d => d.id),
+  // The platform's MCP tools that change what is plugged in (mcp/platform src/registerWidgets.ts): the page names them (sdk-audit 12-11, 1).
+  calls: CHANGE_CALLS,
+  // Its domains are the map's, kept by the catalog line; the Domain form takes none here (sdk-audit 12-11, 2).
+  domainsFrom: { name: 'map', by: MAP_KEEPER, at: `#brief?${pageOf(DOMAIN_BY_ID.get(domainOfSeat(MAP_KEEPER) ?? '')?.preset) ?? ''}` },
   // Whether each widget can go bad is the hourly check's, kept with its report (check/goesBad.ts): nothing of it is in code.
   opens, aside: { build: buildAside, history: historyAside },
 }

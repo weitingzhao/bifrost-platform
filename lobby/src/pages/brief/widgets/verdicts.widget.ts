@@ -14,7 +14,7 @@ export default splitWidget<Verdict>({ block: 'audit-verdicts', rows: d => {
   if (none) return none.note ?? 'the verdicts were not worked out'
   return rows.flatMap(r => {
     const said = (r.note ?? '').split(',').map(x => x.trim()).filter(Boolean)
-    return Array.from<unknown, Verdict>({ length: Math.round(r.value ?? 0) }, (_, i) => { const id = said[i] ?? `${r.labels?.line ?? ''} ${i + 1}`; return { id, text: subject(id, d.titles), domain: domainOfSeat(r.labels?.line ?? ''), verdict: VERDICT[r.labels?.verdict ?? ''] ?? 'unread' } })
+    return Array.from<unknown, Verdict>({ length: Math.round(r.value ?? 0) }, (_, i) => { const id = said[i] ?? `${r.labels?.line ?? ''} ${i + 1}`; return { id, text: subject(id, d.titles), domain: domainOfSeat(r.labels?.line ?? ''), ...(r.labels?.line ? { line: r.labels.line } : {}), verdict: VERDICT[r.labels?.verdict ?? ''] ?? 'unread' } })
   }).filter(v => v.verdict !== 'unread')
 }, of: own => {
   const n = (k: Verdict['verdict']) => own.filter(v => v.verdict === k).length, met = n('met'), partly = n('partly'), missed = n('missed')

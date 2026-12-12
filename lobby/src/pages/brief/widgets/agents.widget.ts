@@ -13,7 +13,7 @@ export default splitWidget<Heard>({
       if (!p.heard && !live.has(p.thread) && !down.has(p.thread)) return []
       const minutes = live.has(p.thread) || !p.heard ? 0 : Math.max(0, (d.now - Date.parse(p.heard)) / 60_000)
       const off = down.has(p.thread)
-      return minutes > 1440 && !off ? [] : [{ id: p.thread, name: p.name, domain: p.domain, minutes: off ? down.get(p.thread)! / 60 || minutes : minutes, state: off ? 'stopped' as const : live.has(p.thread) ? 'live' as const : 'quiet' as const }]
+      return minutes > 1440 && !off ? [] : [{ id: p.thread, name: p.name, domain: p.domain, line: p.name, minutes: off ? down.get(p.thread)! / 60 || minutes : minutes, state: off ? 'stopped' as const : live.has(p.thread) ? 'live' as const : 'quiet' as const }]
     })
   },
   of: own => {

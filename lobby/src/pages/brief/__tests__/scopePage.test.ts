@@ -25,12 +25,13 @@ const none: ReadonlyMap<string, WidgetModule> = new Map()
 const widgetsOf = (d: ScopeData, blocks?: readonly RegisteredBlock[], modules: ReadonlyMap<string, WidgetModule> = none) => madeOf(d, blocks?.map(b => plugOf(b, modules)))
 
 describe('the registry', () => {
-  it('gives every block a class, and one that counts a home or the reason it has none', () => {
+  // sdk-audit 12-11: every widget lands in one of the map's domains; none is a row of its own (No domain).
+  it('gives every block a class, and every one that counts a domain of the map', () => {
     const blocks = UI_BLOCKS.filter(b => b.kind === 'block' && b.product === 'brief')
     // The drawing of the whole system opens as a page of its own.
     expect(blocks.filter(b => !b.class && !b.no_widget).map(b => b.id)).toEqual(['map-whole'])
     expect(blocks.filter(b => b.class && !CLASS_IDS.includes(b.class)).map(b => b.id)).toEqual([])
-    expect(WIDGET_BLOCKS.filter(b => homeOf(b) != null && !DOMAINS.some(d => d.id === homeOf(b))).map(b => b.id)).toEqual([])
+    expect(WIDGET_BLOCKS.filter(b => !DOMAINS.some(d => d.id === homeOf(b))).map(b => b.id)).toEqual([])
   })
   it('a block off the pages is found and never counted', () => {
     const on = new Set(WIDGET_BLOCKS.map(b => b.id))
