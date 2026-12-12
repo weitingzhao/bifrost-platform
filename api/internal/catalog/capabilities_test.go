@@ -526,7 +526,7 @@ func TestCapabilitiesServeMeansAndCategory(t *testing.T) {
 	var domains []capDomain
 	if err := json.Unmarshal([]byte(`[{"id":"verification","contracts":{
 	  "request_response":[{"method":"GET","path":"/api/v1/a","means":"Whether main is green.","category":"Verdicts","counts":"Runs on main.","gives":"green, at","example":"green: true","takes":[{"name":"repo","must":true,"about":"a repository"}]},{"method":"GET","path":"/api/v1/b"},{"method":"GET","path":"/api/v1/c","takes":[]}],
-	  "commands":[{"kind":"mcp_tool","name":"get_a","category":"Verdicts"},{"kind":"mcp_tool","name":"get_b"}],
+	  "commands":[{"kind":"mcp_tool","name":"get_a","category":"Verdicts","counts":"Runs.","gives":"green","example":"green: true"},{"kind":"mcp_tool","name":"get_b"}],
 	  "events":[{"type":"ci.a","means":"A run ended.","category":"Runs"},{"type":"ci.b"}],
 	  "event_streams":[{"type":"ci.c","guarantee":"ordered","means":"Main turned."}]}}]`), &domains); err != nil {
 		t.Fatal(err)
@@ -547,7 +547,7 @@ func TestCapabilitiesServeMeansAndCategory(t *testing.T) {
 		{l.Routes[0], map[string]any{"means": "Whether main is green.", "category": "Verdicts", "counts": "Runs on main.", "gives": "green, at", "example": "green: true", "takes": []any{map[string]any{"name": "repo", "must": true, "about": "a repository"}}}},
 		{l.Routes[1], map[string]any{}},
 		{l.Routes[2], map[string]any{"takes": []any{}}},
-		{l.Tools[0], map[string]any{"category": "Verdicts"}},
+		{l.Tools[0], map[string]any{"category": "Verdicts", "counts": "Runs.", "gives": "green", "example": "green: true"}},
 		{l.Tools[1], map[string]any{}},
 		{l.Events[0], map[string]any{"means": "A run ended.", "category": "Runs"}},
 		{l.Events[1], map[string]any{}},

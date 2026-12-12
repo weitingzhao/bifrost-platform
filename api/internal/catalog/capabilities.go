@@ -258,6 +258,10 @@ type CapTool struct {
 	Live bool `json:"live"`
 	// Category is the contract row's own; what a tool means its server says.
 	Category string `json:"category,omitempty"`
+	// Counts, Gives and Example: see CapRoute; a tool row's own.
+	Counts  string `json:"counts,omitempty"`
+	Gives   string `json:"gives,omitempty"`
+	Example string `json:"example,omitempty"`
 }
 
 type CapAction struct {
@@ -507,6 +511,11 @@ type capDomain struct {
 			SplitKept string `json:"split_kept"`
 			// Category: see RequestResponse.
 			Category string `json:"category"`
+			// Counts, Gives and Example: see RequestResponse; for an MCP
+			// tool (m_01M9MQ2CXZ).
+			Counts  string `json:"counts"`
+			Gives   string `json:"gives"`
+			Example string `json:"example"`
 		} `json:"commands"`
 		Events []capEventRow `json:"events"`
 		// EventStreams are the events kept to be read back in order.
@@ -977,7 +986,8 @@ func buildCapabilities(in capInputs, now time.Time) Capabilities {
 						continue
 					}
 					_, live := in.Live[cmd.Name]
-					cl.Tools = append(cl.Tools, CapTool{Domain: dID, Name: cmd.Name, Servers: nonNil(servers[cmd.Name]), Routes: nonNil(cmd.Routes), Live: live, Category: cmd.Category})
+					cl.Tools = append(cl.Tools, CapTool{Domain: dID, Name: cmd.Name, Servers: nonNil(servers[cmd.Name]), Routes: nonNil(cmd.Routes), Live: live, Category: cmd.Category,
+						Counts: cmd.Counts, Gives: cmd.Gives, Example: cmd.Example})
 					for _, f := range findings[cmd.Name] {
 						cl.Probes.MCP = append(cl.Probes.MCP, f)
 						flagged["mcp "+f.Probe+" "+f.Tool+" "+f.Kind] = true
