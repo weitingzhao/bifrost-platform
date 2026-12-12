@@ -3,20 +3,31 @@
  * Console has of it is this address: an address of the time the two were one (#brief…) still leads where it led.
  */
 
+import { WORK_SECTIONS } from '@/pages/shell/agents/workViewModel'
+
 /** The Lobby's address on this host. */
 export const LOBBY = '/lobby/'
 
 /**
- * Work (#work, with any section or goal) read the old plan tree, which takes no writes any more; every line's plan
- * and progress is the Lobby's lines-plan page now (5-approvals/I5, UI chief of staff's answer m_01M9MRKPPZHVM0WRWDB7Y6Q8JK).
+ * Work's round, its tabs, its goals and its plan (#work, #work?tab=…, ?section=plan|goals, ?goal=…) read the old plan
+ * tree, which takes no writes any more; every line's plan and progress is the Lobby's lines-plan page now
+ * (5-approvals/I5, UI chief of staff's answer m_01M9MRKPPZHVM0WRWDB7Y6Q8JK). Work's other pages (Activity, Delivery,
+ * CI, …: WORK_SECTIONS) do not read the tree and stay here.
  */
 export const WORK_PAGE = '#brief?b=lines-plan'
+
+function readsPlanTree(hash: string): boolean {
+  const m = /^#?work(?:\/[^?]*)?(?:\?(.*))?$/.exec(hash)
+  if (!m) return false
+  const section = new URLSearchParams(m[1] ?? '').get('section')
+  return !(WORK_SECTIONS as readonly string[]).includes(section ?? '')
+}
 
 /** Where an address of the Lobby's leads: the same page there; null for an address of the Console. */
 export function lobbyAddress(hash: string, at: Pick<Location, 'pathname' | 'search'> = window.location): string | null {
   // A server with no Lobby answers its path with this page: sending on from there would never end.
   if (at.pathname.startsWith(LOBBY)) return null
-  if (/^#?work(\?|\/|$)/.test(hash)) return `${LOBBY}${at.search}${WORK_PAGE}`
+  if (readsPlanTree(hash)) return `${LOBBY}${at.search}${WORK_PAGE}`
   return /^#?brief(\?|$)/.test(hash) ? `${LOBBY}${at.search}${hash.startsWith('#') ? hash : `#${hash}`}` : null
 }
 
