@@ -103,3 +103,19 @@ func contains(s, sub string) bool {
 	}
 	return false
 }
+
+// 2026-12-12, task m_01M9MP6SS5W2KF9FWXZPY92X7G: the Lobby (bifrost-platform-widgets)
+// is released on its own; its image build starts while someone else holds the
+// platform's window, and with no window at all.
+func TestWindowFreePipelineStartsWhoeverHoldsTheWindow(t *testing.T) {
+	held := map[string]any{"who": "platform-session", "what": "bifrost-platform,bifrost-ui"}
+	if msg := decideReleaseWindow(true, held, "bifrost-build-widgets", "lobby-session"); msg != "" {
+		t.Fatalf("held by someone else: %s", msg)
+	}
+	if msg := decideReleaseWindow(false, nil, "bifrost-build-widgets", ""); msg != "" {
+		t.Fatalf("no window: %s", msg)
+	}
+	if msg := decideReleaseWindow(true, held, "bifrost-build-lobby", "lobby-session"); msg == "" {
+		t.Fatal("the old build from platform's lobby/ still goes by the platform's window")
+	}
+}

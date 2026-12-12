@@ -66,6 +66,11 @@ rules:
     lane: platform
     env: operator-plane
     deploys: false
+  # The Lobby (bifrost-platform-widgets): an image build; a pin push in k8s/overlays/platform-{stg,prod}/lobby.yaml deploys it
+  - match: { pipeline: bifrost-build-widgets }
+    lane: widgets
+    env: image
+    deploys: false
   - match: { pipeline: bifrost-build-market-data }
     lane: market-data
     env: image

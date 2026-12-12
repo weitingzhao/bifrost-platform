@@ -702,7 +702,7 @@ func pipelineTakesRevision(name string) bool {
 		"bifrost-deliver-research", "bifrost-build-research-dagster",
 		"bifrost-build-market-data", "bifrost-build-flex-query",
 		"bifrost-build-ib-gateway", "bifrost-ci-infra", "bifrost-build-ci-infra-tools",
-		"bifrost-build-operator-plane", "bifrost-build-lobby":
+		"bifrost-build-operator-plane", "bifrost-build-lobby", "bifrost-build-widgets":
 		return true
 	}
 	return false
@@ -774,7 +774,7 @@ func pipelineRunWorkspaces(pipelineName string) []map[string]any {
 			{"name": "frontend-source", "emptyDir": map[string]any{}},
 		}
 	case "bifrost-deliver-research", "bifrost-build-frontend-stg", "bifrost-build-market-data",
-		"bifrost-build-operator-plane", "bifrost-build-lobby":
+		"bifrost-build-operator-plane", "bifrost-build-lobby", "bifrost-build-widgets":
 		return []map[string]any{buildContextPVC}
 	case "bifrost-ci-infra":
 		return []map[string]any{{"name": "source", "volumeClaimTemplate": map[string]any{"spec": map[string]any{

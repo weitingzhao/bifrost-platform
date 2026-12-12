@@ -40,6 +40,17 @@ var windowPipelines = map[string]windowPipeline{
 	"bifrost-build-lobby":            {setOf("bifrost-platform", "bifrost-ui"), false},
 }
 
+// windowFreePipelines start whoever holds the release window, and whether one
+// is held: each builds one image under its own commit and deploys nothing (a
+// pin push deploys it), so a run replaces nothing that runs and holds up no
+// one's release. bifrost-build-widgets is the Lobby (bifrost-platform-widgets),
+// released on its own and never waiting on the platform's window (2026-12-12,
+// task m_01M9MP6SS5W2KF9FWXZPY92X7G). They are in neither window table (here
+// and infra scripts/release/window_decision.py) and carry no window task.
+var windowFreePipelines = map[string]bool{
+	"bifrost-build-widgets": true,
+}
+
 // Revisions that must be a full git SHA (TD-95, TD-122).
 var shaRevisionPipelines = map[string]bool{
 	"bifrost-deliver-research":       true,
@@ -47,6 +58,7 @@ var shaRevisionPipelines = map[string]bool{
 	"bifrost-build-ib-gateway":       true,
 	"bifrost-build-operator-plane":   true,
 	"bifrost-build-lobby":            true,
+	"bifrost-build-widgets":          true,
 }
 
 func setOf(names ...string) map[string]bool {
@@ -135,6 +147,9 @@ func releaseWindowExpired(window map[string]any, now time.Time) bool {
 }
 
 func decideReleaseWindow(found bool, window map[string]any, pipeline, callerWho string) string {
+	if windowFreePipelines[pipeline] {
+		return ""
+	}
 	if found && releaseWindowExpired(window, time.Now().UTC()) {
 		found = false
 		window = nil
