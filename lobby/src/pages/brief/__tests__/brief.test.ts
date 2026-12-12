@@ -61,12 +61,24 @@ const ev: Evaluation = {
 // The page shows the readout's own values; it never fills a missing one (LAW-8).
 describe('brief blocks', () => {
   it('asks the readout only for the readings its blocks show', () => {
-    expect(readingNames(['ci-runs', 'ci-duration'])).toEqual(['ci_success_ratio', 'ci_run_p50_seconds'])
+    expect(readingNames(['ci-runs', 'ci-duration'])).toEqual(['ci_success_ratio', 'ci_failed_runs', 'ci_run_p50_seconds'])
+  })
+  // sdk-audit m_01M9M6ASH5: "which pipeline failed most" was answered from the success ratio and missed the landing.
+  it('gives each pipeline its failed runs counted once, and the landing on its own row with its refusals', () => {
+    const fr = (pipeline: string, value: number, samples: number, cls?: string) => ({ name: 'ci_failed_runs', labels: { pipeline, ...(cls ? { class: cls } : {}) }, value, unit: 'count', status: 'ok', samples })
+    const sr = (pipeline: string, value: number, samples: number) => ({ name: 'ci_success_ratio', labels: { pipeline }, value, unit: 'ratio', status: 'ok', samples })
+    const data = { readings: [sr('all', 0.958, 4523), sr('bifrost-ci-platform', 0.946, 3235), sr('bifrost-ci-infra', 0.986, 1288), fr('bifrost-ci-platform', 175, 3235), fr('bifrost-ci-infra', 18, 1288), fr('bifrost-land', 270, 1952, 'refused'), fr('bifrost-land', 5, 1952, 'other')] }
+    const [runs] = buildBlocks(parseBriefHash('#brief?b=ci-runs'), { evaluation: { ok: true, data } })
+    expect(runs.columns).toEqual(['Pipeline', 'Runs', 'Failed', 'Success', 'Before', 'Change'])
+    expect(runs.rows.map(r => r.slice(0, 3).map(c => c.text))).toEqual([['all', '4523', '193'], ['platform', '3235', '175'], ['infra', '1288', '18'], ['land', '1952', '275']])
+    expect(runs.notes?.[0]).toContain('land: 275 failed = 270 refused at admission + 5 other')
+    const [platform] = buildBlocks(parseBriefHash('#brief?b=ci-runs&pipeline=platform'), { evaluation: { ok: true, data } })
+    expect(platform.rows.map(r => r[0].text)).toEqual(['platform'])
   })
   it('shows CI rows as the readout gives them, scoped to a pipeline', () => {
     const spec = parseBriefHash('#brief?b=ci-runs,ci-duration,ci-queue,ci-failures&pipeline=platform')
     const [runs, time, queue, fails] = buildBlocks(spec, { evaluation: { ok: true, data: ev } })
-    expect(runs.rows.map(r => r.map(c => c.text))).toEqual([['platform', '2304', '93.4%', '95.8%', '−2.4']])
+    expect(runs.rows.map(r => r.map(c => c.text))).toEqual([['platform', '2304', 'not measured', '93.4%', '95.8%', '−2.4']])
     expect(time.rows[0].map(c => c.text)).toEqual(['platform', '4m 15s', '2m 55s', '+1m 21s'])
     expect(time.rows[0][3].tone).toBe('down')
     expect(queue.rows).toEqual([])
@@ -407,7 +419,7 @@ describe('brief text from the platform', () => {
   })
   it('reads the sources the blocks need and says why a read failed', async () => {
     const { briefPlan, briefTextFromPlatform } = await import('../briefText')
-    expect(briefPlan(parseBriefHash('#brief?b=ci-runs'))).toMatchObject({ names: ['ci_success_ratio'], tools: false, actions: false, hooks: false, overview: false })
+    expect(briefPlan(parseBriefHash('#brief?b=ci-runs'))).toMatchObject({ names: ['ci_success_ratio', 'ci_failed_runs'], tools: false, actions: false, hooks: false, overview: false })
     const asked: string[] = []
     const text = await briefTextFromPlatform(parseBriefHash('#brief?b=ci-runs,services-tools'), p => {
       asked.push(p.split('?')[0])

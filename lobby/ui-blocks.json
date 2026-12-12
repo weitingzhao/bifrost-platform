@@ -471,6 +471,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failed_runs",
         "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -519,6 +520,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failed_runs",
         "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -569,6 +571,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failed_runs",
         "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -615,6 +618,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failed_runs",
         "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -669,6 +673,7 @@
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
         "/api/v1/delivery/released",
         "/api/v1/delivery/unreleased",
+        "/api/v1/readings/evaluation?name=ci_failed_runs",
         "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -722,6 +727,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failed_runs",
         "/api/v1/readings/evaluation?name=ci_failures",
         "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
         "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
@@ -2505,6 +2511,7 @@
       "line": "8-5-ci-brief",
       "reads": [
         "/api/v1/agentrt/ledger/lines/3-4-verify-release-ci",
+        "/api/v1/readings/evaluation?name=ci_failed_runs",
         "/api/v1/readings/evaluation?name=ci_success_ratio"
       ],
       "number_read": "/api/v1/readings/evaluation?name=ci_success_ratio",

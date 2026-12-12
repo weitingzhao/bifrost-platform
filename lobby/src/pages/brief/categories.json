@@ -189,6 +189,7 @@
 "event git.mirror.settled": "foundation|Where a change is",
 "number lane_commits": "foundation|Where a change is",
 "number lane_last_commit_age_days": "foundation|Where a change is",
+"number ci_failed_runs": "ci|Checks",
 "number ci_failures": "ci|Checks",
 "number ci_queue_p50_seconds": "ci|Checks",
 "number ci_queue_p90_seconds": "ci|Checks",

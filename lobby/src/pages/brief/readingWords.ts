@@ -11,6 +11,7 @@ const WORDS: Record<string, string> = {
   ci_unit_install_p50_seconds: 'How long CI installs packages | CI 装依赖多久 | 安装依赖要多长时间',
   ci_unit_shared_tree_hit_ratio: 'CI installs reused | CI 依赖复用率 | 共享依赖命中率',
   ci_unit_install_errors: 'CI installs that failed | CI 装依赖失败几次 | 安装出错多少次',
+  ci_failed_runs: 'Failed CI runs by pipeline | 哪条流水线失败最多 | 失败了几次 | land 被拒几次',
   ci_failures: 'CI failures by task | CI 失败了几次 | CI 哪一步老失败 | 哪个任务挂得最多',
   wall_blocks: 'Changes each wall stopped | 哪道墙拦得最多 | 墙拦了多少次',
   line_wall_blocks: 'Changes walls stopped, by line | 哪条线被墙拦得最多',

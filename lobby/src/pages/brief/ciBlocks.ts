@@ -13,7 +13,7 @@ export const CI_BLOCKS = defineBlocks('ci-highlights', 'ci-runs', 'ci-duration',
 export type CiBlockId = (typeof CI_BLOCKS)[number]
 
 export const CI_READINGS: Record<CiBlockId, string[]> = {
-  'ci-runs': ['ci_success_ratio'],
+  'ci-runs': ['ci_success_ratio', 'ci_failed_runs'],
   'ci-duration': ['ci_run_p50_seconds'],
   'ci-queue': ['ci_queue_p50_seconds'],
   'ci-failures': ['ci_failures'],
@@ -30,18 +30,13 @@ function worseLead(rows: Block['rows']): string | undefined {
   return worse.length ? `Worse than before: ${worse.join(', ')}` : undefined
 }
 
+const LAND = 'bifrost-land'
+
 function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec, sources?: BriefSources): Block {
   const src = 'evaluation readings, the window before beside each'
   const none = (what: string) => (spec.pipeline ? 'no reading for this pipeline in the window' : what)
   if (id === 'ci-highlights') return highlightsBlock(ev, spec, sources)
-  if (id === 'ci-runs') {
-    const rs = rowsOf(ev, 'ci_success_ratio').filter(r => inScope(r.labels?.pipeline, spec))
-    return {
-      id, title: 'CI runs and success', columns: ['Pipeline', 'Runs', 'Success', 'Before', 'Change'], source: src,
-      rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: String(r.samples ?? 0) }, valueText(r), prevText(r), deltaText(r, false)]),
-      ...(rs.length ? {} : { empty: none('no CI run finished in the window') }),
-    }
-  }
+  if (id === 'ci-runs') return runsBlock(ev, spec, src, none)
   if (id === 'ci-duration') {
     const rs = rowsOf(ev, 'ci_run_p50_seconds').filter(r => inScope(r.labels?.pipeline, spec))
     return {
@@ -65,6 +60,38 @@ function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec, sources?: Brief
     cols: [{ width: '26%' }, { width: '43%', role: 'wrap', wrap: 'word' }],
     rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: stepName(r.labels?.failed_task), ...(r.labels?.failed_task?.startsWith('reason:') ? { title: r.labels.failed_task } : {}) }, valueText(r), prevText(r)]),
     ...(rs.length ? {} : { empty: none('no failed CI run in the window') }),
+  }
+}
+
+/**
+ * "How many runs failed, on which pipeline": ci_success_ratio's runs and share beside ci_failed_runs' count, each failed
+ * run once (ci_failures counts a run once per failed step, so its rows do not add up to runs). The landing pipeline has
+ * no success ratio and rides last on its own row: its failed runs are the refused landings plus the other failures, and
+ * a refusal is any landing turned away at admission (a rebase conflict, a superseded branch), not only a red check.
+ * The all row's failed count is the CI pipelines' own counts added: the landing is not in "all" (sdk-audit m_01M9M6ASH5).
+ */
+function runsBlock(ev: Evaluation, spec: BriefSpec, src: string, none: (what: string) => string): Block {
+  const rs = rowsOf(ev, 'ci_success_ratio').filter(r => inScope(r.labels?.pipeline, spec))
+  const failed = rowsOf(ev, 'ci_failed_runs')
+  const count = (n: number | null | undefined) => (n == null ? NOT_MEASURED : n.toLocaleString('en-US'))
+  const failedOf = (p: string | undefined): string => {
+    if (!failed.length) return NOT_MEASURED
+    if (p === 'all') return count(failed.filter(r => r.labels?.pipeline !== LAND && r.value != null).reduce((s, r) => s + r.value!, 0))
+    return count(failed.find(r => r.labels?.pipeline === p)?.value)
+  }
+  const rows: Block['rows'] = rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: String(r.samples ?? 0) }, { text: failedOf(r.labels?.pipeline) }, valueText(r), prevText(r), deltaText(r, false)])
+  const land = failed.filter(r => r.labels?.pipeline === LAND)
+  const refused = land.find(r => r.labels?.class === 'refused')?.value ?? 0
+  const other = land.find(r => r.labels?.class === 'other')?.value ?? 0
+  const showLand = land.length > 0 && inScope(LAND, spec)
+  if (showLand) {
+    rows.push([{ text: shortPipeline(LAND) }, { text: String(land[0]!.samples ?? 0) }, { text: count(refused + other), title: `${refused} refused at admission, ${other} other` }, { text: '–' }, { text: '–' }, { text: '–' }])
+  }
+  const notes = showLand ? [`${shortPipeline(LAND)}: ${count(refused + other)} failed = ${count(refused)} refused at admission + ${count(other)} other; a refusal is any landing turned away (rebase conflict, superseded branch, a red check), land_outcomes names each; land has no success ratio and is not in all`] : []
+  return {
+    id: 'ci-runs', title: 'CI runs and success', columns: ['Pipeline', 'Runs', 'Failed', 'Success', 'Before', 'Change'], source: src,
+    rows, ...(notes.length ? { notes } : {}),
+    ...(rows.length ? {} : { empty: none('no CI run finished in the window') }),
   }
 }
 
