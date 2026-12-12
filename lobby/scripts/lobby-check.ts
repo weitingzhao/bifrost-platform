@@ -4,6 +4,7 @@ import { CHECKS_PATH, type CheckReport } from '../src/pages/brief/check/checks'
 import { type EngineRead, engineAnswer } from '../src/pages/brief/engineReads'
 import { checkSources } from '../src/pages/brief/check/sourceCheck'
 import { goesBadFrom, keeping } from '../src/pages/brief/check/goesBad'
+import { DOMAINS, groupFaults } from '../src/pages/brief/scopeDomains'
 
 /*
  * The hourly check as a program (lobby-check.mjs beside the Lobby's page, built by vite.check.config.ts; the CronJob
@@ -51,6 +52,11 @@ if (n(true) === 0) { say('no widget could be checked; nothing posted'); env.exit
 const goes_bad: CheckReport['goes_bad'] = await goesBadFrom(kept.reads, started).then(
   x => { say(`can go bad: ${Object.values(x.by).filter(Boolean).length} of ${Object.keys(x.by).length}; ${Object.entries(x.why).map(([id, w]) => `${id} (${w})`).join(', ') || 'none that cannot'}`); return { at: new Date(started).toISOString(), by: x.by } },
   (e: unknown) => { const why = `not worked out: ${e instanceof Error ? e.message : String(e)}`.slice(0, 400); say(`can go bad ${why}`); return { why } },
+)
+// The Lobby's groups against the map's own domains, as the map answers now (sdk-audit m_01M9KQAWZX).
+await ask('/api/v1/catalog/status').then(
+  x => { const ids = ((x as { domains?: { id?: unknown }[] }).domains ?? []).map(d => String(d.id)), f = groupFaults(DOMAINS, ids); say(`groups: ${DOMAINS.length} cover the map's ${ids.length} domains${f.length ? `; WRONG ${f.join('; ')}` : ', each once'}`) },
+  (e: unknown) => say(`groups not checked: ${e instanceof Error ? e.message : String(e)}`),
 )
 const report: CheckReport = { checked_at: new Date().toISOString(), widgets: rows, goes_bad }
 if (!env.env.DRY) say(JSON.stringify(await ask(CHECKS_PATH, { method: 'PUT', body: JSON.stringify(report) }, LOBBY)))

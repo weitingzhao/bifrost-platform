@@ -26,7 +26,7 @@ describe('the scan (Now)', () => {
     const c = card('map-scan', src(status()))
     expect([c.gauge, c.say, c.stops]).toEqual([{ good: 2, of: 2, what: 'places read', was: null }, 'Every place was read 5 min ago, in 3.5 s.', []])
     expect(c.mapFace!.rows.map(r => r.text)).toEqual(['big', 'small'])
-    expect(drawn([c]).now.whole[0]).toMatchObject({ value: '100%', unit: '2 of 2', domain: 'map', count: { n: 0 } })
+    expect(drawn([c]).now.whole[0]).toMatchObject({ value: '100%', unit: '2 of 2', domain: 'foundation', count: { n: 0 } })
     expect(mapStatusPath()).toContain('round')
   })
   it('a place that failed, and a scan that stopped, are stops', () => {
@@ -87,5 +87,6 @@ describe('what the fixes did (History)', () => {
 it('the map has a widget in every class it has something to say in, each at home in the map', () => {
   const mine = WIDGET_BLOCKS.filter(b => b.id.startsWith('map-'))
   expect(mine.map(b => `${b.class} ${b.id}`).sort()).toEqual(['debt map-unclaimed', 'health map-checks', 'health map-division', 'health map-domains', 'health map-inventory', 'health map-kept-up', 'history map-fixes', 'now map-scan'])
-  expect(new Set(mine.map(homeOf))).toEqual(new Set(['map']))
+  // The map's line works on the map's domain foundation (its seat's, the roster's): the Lobby's Foundation (sdk-audit m_01M9KQAWZX).
+  expect(new Set(mine.map(homeOf))).toEqual(new Set(['foundation']))
 })

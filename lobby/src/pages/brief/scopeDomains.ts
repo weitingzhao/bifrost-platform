@@ -61,3 +61,16 @@ export function peopleOf(map: AliveMap): Map<string, Person> {
   }
   return out
 }
+
+/** What is wrong of the groups against the map's own domains (sdk-audit m_01M9KQAWZX): each of the map's domains is in one
+ *  group and only one, and a group has one of them at least. The map's list is the map's answer, never one written here. */
+export function groupFaults(groups: readonly Pick<Domain, 'id' | 'map'>[], onTheMap: readonly string[]): string[] {
+  const out: string[] = []
+  for (const g of groups) if (!g.map?.some(m => onTheMap.includes(m))) out.push(`${g.id}: none of the map's domains is in it`)
+  for (const m of onTheMap) {
+    const in_ = groups.filter(g => g.map?.includes(m)).map(g => g.id)
+    if (in_.length !== 1) out.push(in_.length ? `${m}: in ${in_.join(' and ')}` : `${m}: in no group`)
+  }
+  for (const g of groups) for (const m of g.map ?? []) if (!onTheMap.includes(m)) out.push(`${g.id}: ${m} is not on the map`)
+  return out
+}

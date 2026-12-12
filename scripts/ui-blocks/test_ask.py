@@ -26,10 +26,10 @@ SAID = {  # owner_said id: the classes it asks for, in the order it asks
 }
 SEATS = {  # the thread a sentence was said to: its seat, and the domain its page is of (None: all of them)
     'local_7de640c4': ('3-4-verify-release-ci', 'ci'), 'local_74255995': ('3-4-verify-release-ci', 'ci'),
-    'local_27485a24': ('11-station', 'station'), 'local_9f9e1202': ('sdk-map-ui', 'map'),
+    'local_27485a24': ('11-station', 'station'), 'local_9f9e1202': ('sdk-map-ui', 'ui'),
     'local_51a4cfcc': ('0-foundation-decouple', 'foundation'), 'local_716b8924': ('ui-chief', 'ui'),
 }
-NAMED = {'19367bfb': 'metrics', '53dcf4cc': 'ui'}  # the sentence names another domain than its seat's
+NAMED = {'19367bfb': 'bus', '53dcf4cc': 'ui'}  # the sentence names another domain than its seat's
 
 
 class Said(unittest.TestCase):
@@ -61,7 +61,7 @@ class Five(unittest.TestCase):
     ASKS = {'now': '现在在做什么', 'health': '状态怎么样', 'build': '做到哪了', 'debt': '有什么债', 'history': '说的做到了吗，有没有用'}
 
     def test_five_questions_five_pages_of_the_seats_own_domain(self):
-        for seat, dom in (('3-4-verify-release-ci', 'ci'), ('6-compute', 'compute'), ('0-2-catalog', 'map')):
+        for seat, dom in (('3-4-verify-release-ci', 'ci'), ('6-compute', 'compute'), ('0-2-catalog', 'foundation')):
             got = [ask.ask(REG, t, seat) for t in self.ASKS.values()]
             self.assertEqual([g[2] for g in got], list(self.ASKS), seat)
             self.assertEqual({g[1] for g in got}, {dom}, seat)
@@ -87,8 +87,9 @@ class Five(unittest.TestCase):
         self.assertTrue(ask.unclassed(REG))
         self.assertEqual([x for x in ask.unclassed(REG) if x.endswith('no reason said')], [])
 
+    # sdk-audit m_01M9KQAW (12-11): the groups are of the map's domains only; the Map is in Foundation, Metrics in Bus.
     def test_no_class_heard_is_all_of_them(self):
-        self.assertEqual(ask.ask(REG, '看看 Map', ''), ('#brief?preset=map&line=0-2-catalog', 'map', None))
+        self.assertEqual(ask.ask(REG, '看看 Map', ''), ('#brief?preset=foundation&line=0-foundation-decouple', 'foundation', None))
 
 
 if __name__ == '__main__':

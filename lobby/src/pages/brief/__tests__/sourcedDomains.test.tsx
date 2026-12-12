@@ -20,11 +20,15 @@ const GITEA = { source: 'openapi', id: 'gitea', name: 'Gitea', at: 'http://gitea
 const PUT = [{ n: 1, by: 'thread:local_a', id: 'gitea', after: GITEA } as unknown as Change]
 const get = async () => { throw new Error('HTTP 404') }
 
-describe('every domain the engine stands on, with a source put in', () => {
-  beforeAll(() => { standWith(PUT) })
-  afterAll(() => { standWith([]) })
-  it('has the system put in among them, of no line', () => {
-    expect(HOST.domains.map(d => d.id)).toContain('gitea')
+// sdk-audit m_01M9KRBP5S (2026-12-11): another system is its own whole, never a domain here. Put in before a list said
+// which system it is of, it is read as a system of its own; seen from its own page (sys=), it is the domain it has.
+describe.each([null, 'gitea'])('every domain the engine stands on, with a source put in, on system %s', sys => {
+  beforeAll(() => { standWith(PUT, sys) })
+  afterAll(() => { standWith([], null) })
+  it('has the system put in beside it, never among its domains, and of no line', () => {
+    expect(HOST.systems?.map(s => s.id)).toEqual(sys ? [] : ['gitea'])
+    if (sys) expect(HOST.of?.id).toBe('bifrost')
+    expect(HOST.domains.map(d => d.id).includes('gitea')).toBe(sys === 'gitea')
     expect(domainLine('gitea')).toBeNull()
   })
   it('draws the page head of each', () => {
@@ -37,9 +41,9 @@ describe('every domain the engine stands on, with a source put in', () => {
   it('answers each, front and back, to an agent', async () => {
     for (const d of HOST.domains) {
       expect(scopeOf(`#brief?at=${d.id}`)).toMatchObject({ dom: d.id })
-      await expect(scopeTextFromPlatform(`#brief?at=${d.id}`, get, [], Date.parse('2026-12-11T09:00:00Z'))).resolves.toEqual(expect.any(String))
+      await expect(scopeTextFromPlatform(`#brief?at=${d.id}${sys ? `&sys=${sys}` : ''}`, get, [], Date.parse('2026-12-11T09:00:00Z'))).resolves.toEqual(expect.any(String))
       const keep = { all: async () => PUT, add: async () => { throw new Error('nothing is changed from here') } }
-      await expect(widgetSystem(get, keep, { asks: async () => (await readScope(WIDE, get, Date.now(), undefined, standWith(PUT), undefined, PUT)).data.asked }).turned!(`#brief?at=${d.id}&side=sources`)).resolves.toEqual(expect.any(String))
+      await expect(widgetSystem(get, keep, { asks: async () => (await readScope(WIDE, get, Date.now(), undefined, standWith(PUT, sys), undefined, PUT)).data.asked }).turned!(`#brief?at=${d.id}&side=sources`)).resolves.toEqual(expect.any(String))
     }
   })
 })

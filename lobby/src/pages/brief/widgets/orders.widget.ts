@@ -1,3 +1,4 @@
+import { blockHome } from '../plugged'
 import { cardWidget } from './card'
 import { widget } from './widget'
 
@@ -7,6 +8,7 @@ export default widget({
   make: (d, card) => {
     if (!card) return d.dark.get('sdk-orders')
     if (card.reading) return undefined
-    return cardWidget(card, 'build', 'sdk')
+    // Counted where its block's line is (the SDK is no domain here: sdk-audit m_01M9KQAW).
+    return cardWidget(card, 'build', blockHome('sdk-orders'))
   },
 })

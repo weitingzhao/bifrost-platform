@@ -400,7 +400,7 @@ function stuck(spec: BriefSpec, src: BriefSources, now: number): Block {
       }),
       ...(owner.length ? [{ id: 'trade-prod', text: 'Trade, not released', title: owner.map(p => `${p.repo} ${p.behind} behind main`).join('; '), station: 3, seconds: Math.max(0, ...owner.map(p => p.wait)), state: 'waiting' as const }] : []),
     ] },
-    // How far each place is behind main, as delivery/unreleased counts it: what CI/CD's goal counts (domainGoals.ts).
+    // How far each place is behind main, as delivery/unreleased counts it: what CI/CD's goal counts, as its line put it in (the Goal form).
     facts: { behind: places.map(p => ({ repo: p.repo, deliverable: p.deliverable, env: p.env, n: parseInt(p.behind), at_least: p.behind.endsWith('+'), waited: p.wait, release: p.owner })) },
     // Each stop's repositories, by the stop's id: the furthest behind first.
     names: Object.fromEntries([...new Set(stuckOnes.filter(over).map(p => p.deliverable))].map(d => [`stuck-${d}`,

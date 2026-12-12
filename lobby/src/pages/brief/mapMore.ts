@@ -124,7 +124,7 @@ export function fixesBlock(base: MoreBase, src: BriefSources, now: number): Bloc
       ...(fixes.length ? gauged({ good: met, of: fixes.length, what: 'fixes came true', was: null }) : { main: { value: '–', unit: 'no fix this week' } }),
       say: !fixes.length ? 'Nothing that was short of its aim moved this week.' : short.length ? `${short.map(f => `${cap(f.x.title)} went from ${f.from} to ${f.to}`).join(' · ')}.` : 'Every one reached its aim.',
       exceptions: short.slice(0, 3).map(f => ({ key: 'waiting' as const, text: f.x.title, aside: `${f.from} to ${f.to}`, href: base.href })),
-      verdicts: fixes.map(f => ({ id: f.x.id, text: text(f), domain: 'map', verdict: f.verdict })),
+      verdicts: fixes.map(f => ({ id: f.x.id, text: text(f), domain: 'foundation', verdict: f.verdict })),
     }),
   }
 }

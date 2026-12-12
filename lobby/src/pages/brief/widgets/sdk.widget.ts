@@ -1,3 +1,4 @@
+import { blockHome } from '../plugged'
 import { type Bar, pct, widget } from './widget'
 
 const LAYERS = ['sdk-layer-sources', 'sdk-layer-reads', 'sdk-layer-blocks', 'sdk-layer-assembly', 'sdk-layer-code'] as const
@@ -18,7 +19,7 @@ export default widget({
     if (!low) return 'none of its five layers was measured'
     const met = seen.length === rows.length && good === of
     return {
-      id: 'sdk-conclusion', kind: 'health', domain: 'sdk', name: 'Five layers', value: pct(good, of), unit: `${good} of ${of} places keep the design`,
+      id: 'sdk-conclusion', kind: 'health', domain: blockHome('sdk-conclusion'), name: 'Five layers', value: pct(good, of), unit: `${good} of ${of} places keep the design`,
       say: low.good === low.of ? 'Every layer measured keeps the design.' : `${low.name} is the furthest off: ${low.good} of ${low.of}.`,
       met, share: { good, of }, ...(met ? {} : { tone: 'warn' as const, ...(low.good < low.of ? { wrong: `${low.good} of ${low.of} ${low.name.toLowerCase()} keep the design.` } : {}) }), worst: { value: low.name, note: `${pct(low.good, low.of)} keep the design` },
       draw: { as: 'bars', rows },

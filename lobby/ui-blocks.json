@@ -432,17 +432,15 @@
   "domains": [
     {"id": "ci", "name": "CI/CD", "heard": ["(?<![A-Za-z])C ?I(?![A-Za-z])", "流水线", "成功率"], "seats": ["3-4-verify-release-ci", "8-5-ci-brief"], "map": ["verification", "delivery"], "preset": "ci", "cards": true},
     {"id": "compute", "name": "Compute", "heard": ["compute", "算力", "(?<![A-Za-z])GPU(?![A-Za-z])"], "seats": ["6-compute", "sdk-compute-ui"], "map": ["compute"], "preset": "compute"},
-    {"id": "map", "name": "Map", "heard": ["(?<![A-Za-z])map(?![A-Za-z])", "地图"], "seats": ["0-2-catalog", "sdk-map-ui"], "preset": "map"},
-    {"id": "foundation", "name": "Foundation", "heard": ["foundation", "(?<!发布)底座"], "seats": ["0-foundation-decouple", "sdk-foundation-ui", "2-lineage"], "map": ["foundation", "assembly", "lineage"], "preset": "foundation"},
+    {"id": "foundation", "name": "Foundation", "heard": ["foundation", "(?<!发布)底座", "(?<![A-Za-z])map(?![A-Za-z])", "地图"], "seats": ["0-foundation-decouple", "sdk-foundation-ui", "2-lineage", "0-2-catalog"], "map": ["foundation", "assembly", "lineage"], "preset": "foundation"},
     {"id": "station", "name": "Station", "heard": ["station", "工坊"], "seats": ["11-station", "11-station-desk", "11-station-tools", "8-6-station-brief"], "map": ["station"], "preset": "station"},
-    {"id": "bus", "name": "Bus", "heard": ["(?<![A-Za-z])bus(?![A-Za-z])", "总线", "信箱"], "seats": ["8-2-comm-desk", "sdk-bus-ui"], "map": ["coordination"], "preset": "bus"},
+    {"id": "bus", "name": "Bus", "heard": ["(?<![A-Za-z])bus(?![A-Za-z])", "总线", "信箱", "metrics", "指标"], "seats": ["8-2-comm-desk", "sdk-bus-ui", "8-3-metrics"], "map": ["coordination"], "preset": "bus"},
     {"id": "cards", "name": "Cards", "heard": ["(?<![A-Za-z])cards(?![A-Za-z])", "审批"], "seats": ["5-approvals"], "map": ["approvals"], "preset": "approvals"},
     {"id": "law", "name": "Law", "heard": ["(?<![A-Za-z])law(?![A-Za-z-])", "立法"], "seats": ["1-plan", "sdk-govern-ui"], "map": ["plan"], "preset": "law"},
     {"id": "audit", "name": "Audit", "heard": ["audit", "审计"], "seats": ["12-audit", "sdk-audit"], "map": ["audit"], "preset": "verify"},
-    {"id": "metrics", "name": "Metrics", "heard": ["metrics", "指标"], "seats": ["8-3-metrics"]},
-    {"id": "ui", "name": "UI", "heard": ["(?<![A-Za-z])UI(?![A-Za-z])", "界面"], "seats": ["10-cockpit", "ui-*"], "map": ["ui"], "preset": "architecture"},
-    {"id": "sdk", "name": "SDK", "heard": ["(?<![A-Za-z])SDK(?![A-Za-z])"], "seats": ["sdk-widget-shell", "sdk-skill-hooks", "8-4-cadence", "13-mcp"], "preset": "sdk"},
-    {"id": "payload", "name": "Payload", "heard": ["payload"], "seats": ["7-payload"], "map": ["payload"]}
+    {"id": "ui", "name": "UI", "heard": ["(?<![A-Za-z])UI(?![A-Za-z])", "界面"], "seats": ["10-cockpit", "ui-*", "sdk-map-ui", "sdk-widget-shell", "sdk-skill-hooks", "8-4-cadence", "13-mcp"], "map": ["ui"], "preset": "architecture"},
+    {"id": "payload", "name": "Payload", "heard": ["payload"], "seats": ["7-payload"], "map": ["payload"]},
+    {"id": "owner", "name": "Owner", "heard": ["(?<![A-Za-z])owner(?![A-Za-z])"], "seats": [], "map": ["owner"]}
   ],
   "classes": [
     {"id": "now", "name": "Now", "asks": "What is happening?", "heard": ["(?:在|正在)(?:做|干|忙|弄)(?:什么|啥|嘛)", "在(?:并行的?|一直)?(?:做|干|推|跑)吗", "有没有在", "谁在(?:做|干|修)", "排队", "卡(?:在哪|住|死|着)", "停(?:在哪|了|着)", "有没有等我", "需要我", "等我(?:的|什么|批)", "在等(?:我|谁|什么)", "都在工作", "闲着", "有空", "又?死了"], "stand_in": ["line-alive"], "lobby": ["lines-now", "needs-owner"]},

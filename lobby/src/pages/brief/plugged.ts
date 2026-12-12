@@ -2,7 +2,6 @@ import { type Data, HOST, type Host, type Plug, type Widget, start } from 'bifro
 import { type BandKind, CLASSES as BLOCK_CLASSES, UI_BLOCKS, UI_PRESETS, pageLine, presetAddress, type RegisteredBlock } from './blockRegistry'
 import { buildAside, historyAside } from './asides'
 import { BRIEF_KEYS, LOBBY_KEYS, isPlanCard, isSummaryWidget, parseBriefHash } from './briefSpec'
-import { GOALS } from './domainGoals'
 import { DOMAINS, DOMAIN_BY_ID, domainOfSeat, onMap } from './scopeDomains'
 import { cardWidget } from './widgets/card'
 import type { ScopeData, WidgetModule } from './widgets/widget'
@@ -14,6 +13,8 @@ import type { ScopeData, WidgetModule } from './widgets/widget'
 
 /** A block's home domain: the one it is counted in; null: none, so it counts in the lobby alone. */
 export const homeOf = (b: RegisteredBlock): string | null => (b.home !== undefined ? b.home : domainOfSeat(b.line))
+/** The domain a block counts in, by its id: its line's. */
+export const blockHome = (id: string): string | null => { const b = UI_BLOCKS.find(x => x.id === id); return b ? homeOf(b) : null }
 /** Every block that is a widget: of a class, not a scene nor a part of another block's page, and no reason given not to. */
 export const WIDGET_BLOCKS: readonly RegisteredBlock[] = UI_BLOCKS.filter(b => b.class && b.kind === 'block' && b.product === 'brief' && !b.no_widget && (b.home === null || !b.no_summary))
 const COUNTED: ReadonlySet<string> = new Set(WIDGET_BLOCKS.map(b => b.id))
@@ -84,8 +85,10 @@ function opens(hash: string, q: URLSearchParams): string | null | undefined {
 }
 
 export const HOST_OF: Host = {
-  root: '#brief', id: 'bifrost.lobby', name: 'Bifrost', zone: 'America/Chicago',
-  domains: DOMAINS.map(d => ({ id: d.id, name: d.name, page: pageOf(d.preset), about: onMap(d.id), boards: boardsOf(d.id), ...(d.heard ? { heard: d.heard } : {}), ...(GOALS[d.id] ? { goal: GOALS[d.id]! } : {}) })),
+  // The system a source says it is plugged into, when it is this one (sdk-audit m_01M9KRBP5S).
+  root: '#brief', id: 'bifrost.lobby', systemId: 'bifrost', name: 'Bifrost', zone: 'America/Chicago',
+  // Its keeper: the seats that work on it; none, and the page says it has no keeper (onboarding.md, first answer).
+  domains: DOMAINS.map(d => ({ id: d.id, name: d.name, page: pageOf(d.preset), about: onMap(d.id), boards: boardsOf(d.id), ...(d.heard ? { heard: d.heard } : {}), ...(d.seats.length ? { keeper: d.seats.join(', ') } : {}) })),
   plugs: [...WIDGET_BLOCKS.map(b => plugOf(b)), ...SPARE_BLOCKS.map(spareOf)],
   heard: Object.fromEntries(BLOCK_CLASSES.map(c => [c.id, c.heard])),
   classes: BLOCK_CLASSES.map(({ id, name, asks }) => ({ id, name, asks })),

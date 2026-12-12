@@ -1,4 +1,4 @@
-import { type Change, connectionsAfter, formsAfter, type Host, HOST, hostWith, pluggedAfter, type Read, type Reading, sourcesAfter, start, taken, unplugged, type WidgetForm } from 'bifrost-sdk/agents'
+import { type Change, connectionsAfter, formsAfter, type Host, HOST, hostWith, pluggedAfter, sysIn, type Read, type Reading, sourcesAfter, start, taken, unplugged, type WidgetForm } from 'bifrost-sdk/agents'
 import type { Evaluation, Read as Answered } from './briefCells'
 import type { ReadDef } from './briefReadList'
 import { HOST_OF } from './plugged'
@@ -19,10 +19,12 @@ export const CHANGES_READ: ReadDef<Change[]> = {
 
 let on: { host: Host; of: string } | null = null
 /** The engine standing on this Console's own widgets and what the changes left; nothing is done again for the same ones. */
-export function standWith(changes: readonly Change[]): readonly WidgetForm[] {
-  const bare = HOST.unplugged, all = bare ? connectionsAfter(changes) : pluggedAfter(changes), now = JSON.stringify(all)
+export function standWith(changes: readonly Change[], on_?: string | null): readonly WidgetForm[] {
+  // Which system the page is on: another plugged in is seen as its own whole (sys=; sdk-audit m_01M9KRBP5S).
+  const sys = on_ !== undefined ? on_ : typeof location === 'undefined' ? null : sysIn(location.hash)
+  const bare = HOST.unplugged, all = bare ? connectionsAfter(changes) : pluggedAfter(changes), now = JSON.stringify([sys, all])
   // Between two calls of one server's, a call of another's may have stood it on its own (bifrost-sdk, standOn).
-  if (on?.host !== HOST || now !== on.of) { start(hostWith(bare ? unplugged(HOST_OF, bare) : HOST_OF, all)); on = { host: HOST, of: now } }
+  if (on?.host !== HOST || now !== on.of) { start(hostWith(bare ? unplugged(HOST_OF, bare) : HOST_OF, all, sys)); on = { host: HOST, of: now } }
   return bare ? [] : formsAfter(changes)
 }
 /** Numbers read now by the Lobby's server, by id: those sources put in here bring, which the platform does not keep. */

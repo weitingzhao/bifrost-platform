@@ -1,7 +1,7 @@
 import { ownTime } from '../../api/readAges'
 import { askedIn } from './asked'
 import { bookOf } from './askedBook'
-import { awaySaid, backSaid, type Change, everyView, HOST, standsSaid, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, pageText, type Stand, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
+import { awaySaid, backSaid, type Change, everyView, HOST, standsSaid, pageOf, pluginsText, type Plug, PLUG_BY_ID, PLUGS, type Scope, scopeOf, sysIn, pageText, type Stand, type WidgetForm, type Widgets, widgetsOf } from 'bifrost-sdk/agents'
 import { UI_BLOCKS } from './blockRegistry'
 import { addressOfRead } from './engineReads'
 import type { Read } from './briefCells'
@@ -41,8 +41,8 @@ export const WIDE: Scope = { ...scopeOf('#lobby')!, every: true, dom: null }
 /** The words of the page an address opens; null when it opens none of the lobby's. */
 export async function scopeTextFromPlatform(address: string, get: PlatformGet, files: readonly string[], now = Date.now()): Promise<string | null> {
   if (!scopeOf(address)) return null
-  // With the widgets put in by a call; a platform that keeps none has none.
-  const changes = dataOf(await readFromPlatform(CHANGES_READ, get)) ?? [], forms = standWith(changes)
+  // With the widgets put in by a call; a platform that keeps none has none. On the system the address names (sys=).
+  const sys = sysIn(address), changes = dataOf(await readFromPlatform(CHANGES_READ, get)) ?? [], forms = standWith(changes, sys)
   const scope = scopeOf(address)!
   const q = new URLSearchParams(address.split('?')[1] ?? ''), named = q.get('at')
   if (named && !scope.dom && !q.get('preset')) return `No domain is called ${named}; there are ${HOST.domains.map(d => d.id).join(', ')}.`
@@ -55,7 +55,7 @@ export async function scopeTextFromPlatform(address: string, get: PlatformGet, f
   if (scope.side || scope.goal) return system.turned!(address)
   // Not one of the page's numbers, so its hour does not make the page an hour old.
   const [checks, away] = await Promise.all([readFromPlatform(CHECKS_READ, get), readFromPlatform(SOURCES_READ, get)])
-  const [{ all, data, at }, stand] = await Promise.all([readScope(scope, get, now, dataOf(checks), forms, () => standWith(changes), changes), system.standing!().then(x => x as Stand, () => null)])
+  const [{ all, data, at }, stand] = await Promise.all([readScope(scope, get, now, dataOf(checks), forms, () => standWith(changes, sys), changes), system.standing!().then(x => x as Stand, () => null)])
   if (scope.plugs) return pluginsText(all, data, changes, scope)
   const act = (scope.only ?? []).flatMap(id => { const tools = PLUG_BY_ID.get(id)?.tools; return tools?.length ? [`To act on it: ${tools.join(', ')}.`] : [] })
   // What a widget leaves out of itself is on its block's own table (a first reader, sdk-audit 12-11, did not find it).
