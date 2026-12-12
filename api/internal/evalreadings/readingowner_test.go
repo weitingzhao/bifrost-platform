@@ -104,3 +104,22 @@ func TestHandlerAnswersOwnerDomain(t *testing.T) {
 		}
 	}
 }
+
+// Task m_01M9K0DHQNH7M31E1WP0ZHQMTN (2026-12-11): a reading's card on the Lobby's Sources page says what the number
+// tells a person and sorts under its domain's category, from a table each line fills; a name it lacks has neither.
+func TestReadingMeaningsFromTheTable(t *testing.T) {
+	saved := readingMeanings
+	defer func() { readingMeanings = saved }()
+	readingMeanings = map[string]readingMeaning{"prod_deploys": {means: "How often PROD changed.", category: "release rhythm"}}
+	list := withOwners([]Reading{{Name: "prod_deploys"}, {Name: "stg_deploys"}})
+	if d := list[0].Definition; d.Means != "How often PROD changed." || d.Category != "release rhythm" {
+		t.Fatalf("named: %+v", d)
+	}
+	if d := list[1].Definition; d.Means != "" || d.Category != "" {
+		t.Fatalf("not named: %+v", d)
+	}
+	b, _ := json.Marshal(list[1].Definition)
+	if strings.Contains(string(b), "means") || strings.Contains(string(b), "category") {
+		t.Fatalf("empty fields are left out: %s", b)
+	}
+}

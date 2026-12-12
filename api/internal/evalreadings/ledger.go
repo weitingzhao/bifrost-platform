@@ -708,6 +708,7 @@ func (s ledgerSource) deployReadings(w Window) ([]Reading, error) {
 	var out []Reading
 	for _, env := range []string{"prod", "stg"} {
 		out = append(out, envDeployReadings(env, rows, earlier, mains, w)...)
+		out = append(out, repoDeployReadings(env, earlier, rows, w)...)
 	}
 	return append(out, mainAdvanceReadings(mains, w)...), nil
 }
@@ -769,6 +770,84 @@ func envDeployReadings(env string, rows, earlier, mains []eventlog.Row, w Window
 		Definition: def("event ledger git.main.advanced and "+src, "median of (first "+env+" deploy of a commit) - (commit reached main), deployed commits only, main looked up 30 days back"),
 		Note:       note}, true)
 	return []Reading{deploys, lead}
+}
+
+// repoDeployReadings: <env>_deploys_by_repo, a row per repository, the
+// successful deploys in the window that brought that repository a commit the
+// lane's deploy before in the env did not run (the repos field: repo@sha). A
+// repository carried at the same commit is not counted: a platform deploy
+// always carries bifrost-ui (3-4, ask m_01M9K759CVYBJRSX9Z4M8NF944). Compared
+// within the lane, as two lanes may carry one repository at different commits.
+// Deploys recorded before repos was (event 473519, 2026-12-11) say nothing of
+// what they carried: while the window holds one, or a repository's deploy
+// before is one, no row has a value.
+func repoDeployReadings(env string, earlier, rows []eventlog.Row, w Window) []Reading {
+	name := env + "_deploys_by_repo"
+	d := def("event ledger release.deploy.finished env="+env+" change=succeeded, its repos (repo@sha)",
+		"per repository, deploys finished in window whose repos give it a commit other than the one the same lane's deploy before in "+env+" gave (that deploy looked up 30 days back); a repository first seen in a lane counts")
+	all := append(append([]eventlog.Row{}, earlier...), rows...)
+	sort.SliceStable(all, func(i, j int) bool { return all[i].At.Before(all[j].At) })
+	type key struct{ lane, repo string }
+	last := map[key]string{}
+	blind := map[string]bool{} // lanes whose deploy before named no repos
+	counts := map[string]int{}
+	unknown, bare := 0, 0
+	for _, r := range all {
+		b := r.Body
+		if str(b, "env") != env || str(b, "change") != "succeeded" {
+			continue
+		}
+		lane := str(b, "lane")
+		list, _ := b["repos"].([]any)
+		inWin := in(r.At, w)
+		if len(list) == 0 {
+			blind[lane] = true
+			if inWin {
+				bare++
+			}
+			continue
+		}
+		for _, x := range list {
+			repo, sha, ok := strings.Cut(fmt.Sprint(x), "@")
+			if !ok || repo == "" {
+				continue
+			}
+			k := key{lane, repo}
+			prev, seen := last[k]
+			if inWin {
+				switch {
+				case !seen && blind[lane]:
+					unknown++
+				case prev != sha:
+					counts[repo]++
+				}
+			}
+			last[k] = sha
+		}
+		blind[lane] = false
+	}
+	if bare > 0 || unknown > 0 {
+		r := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
+			Note: fmt.Sprintf("%d deploys in the window name no repos and %d repositories follow one that named none: no value until a window holds only deploys that name them", bare, unknown)}, false)
+		r.Status = StatusTooFew
+		return []Reading{r}
+	}
+	if len(counts) == 0 {
+		r := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d}, false)
+		measuredZero(&r)
+		return []Reading{r}
+	}
+	repos := make([]string, 0, len(counts))
+	for repo := range counts {
+		repos = append(repos, repo)
+	}
+	sort.Strings(repos)
+	out := make([]Reading, 0, len(repos))
+	for _, repo := range repos {
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"repo": repo}, Value: count(counts[repo]), Unit: "count",
+			Samples: counts[repo], Window: w, Definition: d}, false))
+	}
+	return out
 }
 
 // mainAdvanceReadings: how often main moved in the window, a row per

@@ -89,6 +89,17 @@ func readingOwner(name string) string {
 func withOwners(list []Reading) []Reading {
 	for i := range list {
 		list[i].OwnerDomain = readingOwner(list[i].Name)
+		m := readingMeanings[list[i].Name]
+		list[i].Definition.Means, list[i].Definition.Category = m.means, m.category
 	}
 	return list
 }
+
+// readingMeaning is what a reading tells a person in one plain sentence, and
+// the category it sorts under in its domain (the Lobby's Sources cards).
+type readingMeaning struct{ means, category string }
+
+// readingMeanings is each reading's meaning by its exact name. The line of
+// the reading's domain (readingOwners) writes its own rows; nothing else here
+// reads them, so a row changes no number (task m_01M9K0DHQNH7M31E1WP0ZHQMTN).
+var readingMeanings = map[string]readingMeaning{}
