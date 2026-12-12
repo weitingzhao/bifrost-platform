@@ -285,34 +285,29 @@ type alertChange struct {
 // alert.rule.fired event since `since` (the webhook writes firing and resolved
 // under the same type and subject).
 func latestAlertChanges(ctx context.Context, tx pgx.Tx, since time.Time, cases []ProblemCase) (map[string]alertChange, error) {
-	var subjects []string
-	seen := map[string]bool{}
+	want := map[string]bool{}
 	for _, c := range cases {
-		if c.Kind == problemloop.KindAlert && !seen[c.Subject] {
-			seen[c.Subject] = true
-			subjects = append(subjects, c.Subject)
+		if c.Kind == problemloop.KindAlert {
+			want[c.Subject] = true
 		}
 	}
 	out := map[string]alertChange{}
-	if len(subjects) == 0 {
+	if len(want) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (body_json->>'subject') body_json->>'subject', coalesce(body_json->>'change', ''), at
-	  FROM agentrt.event WHERE event_type = 'alert.rule.fired' AND at >= $1 AND body_json->>'subject' = ANY($2)
-	  ORDER BY body_json->>'subject', at DESC, event_id DESC`, since, subjects)
+	rows, err := eventlog.LatestByKey(ctx, tx, "alert.rule.fired", "subject", since)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var subject string
-		var c alertChange
-		if err := rows.Scan(&subject, &c.Change, &c.At); err != nil {
-			return nil, err
+	for _, r := range rows {
+		subject, _ := r.Body["subject"].(string)
+		if !want[subject] {
+			continue
 		}
-		out[subject] = c
+		change, _ := r.Body["change"].(string)
+		out[subject] = alertChange{Change: change, At: r.At}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // markAlertResolved sets AlertResolvedAt on the alert cases whose subject's
